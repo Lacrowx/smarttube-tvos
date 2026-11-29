@@ -64,7 +64,8 @@ struct OriginalAudioFormatTests {
 
     @Test func bestAdaptiveAudioURL_singleLanguage_highestBitrate() {
         let low = VideoFormat(
-            label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4", url: URL(string: "https://example.com/low"),
+            label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4",
+            url: URL(string: "https://example.com/low"),
             bitrate: 48_000)
         let high = VideoFormat(
             label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4",

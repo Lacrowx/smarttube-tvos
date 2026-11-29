@@ -41,7 +41,8 @@ public struct VP9Configuration: Equatable, Sendable {
         let base = String(format: "vp09.%02d.%02d.%02d", profile, level, bitDepth)
         guard profile != 0 || bitDepth != 8 || transfer != 1 else { return base }
         return base
-            + String(format: ".%02d.%02d.%02d.%02d.%02d", chromaSubsampling, primaries, transfer, matrix, fullRange ? 1 : 0)
+            + String(
+                format: ".%02d.%02d.%02d.%02d.%02d", chromaSubsampling, primaries, transfer, matrix, fullRange ? 1 : 0)
     }
 }
 
@@ -102,7 +103,10 @@ public enum FragmentedMP4 {
             "stbl",
             fullBox("stsd", stsd.bytes) + fullBox("stts", emptyTable) + fullBox("stsc", emptyTable)
                 + fullBox("stsz", [0, 0, 0, 0, 0, 0, 0, 0]) + fullBox("stco", emptyTable))
-        let minf = box("minf", fullBox("vmhd", flags: 1, [UInt8](repeating: 0, count: 8)) + box("dinf", fullBox("dref", dref.bytes)) + stbl)
+        let minf = box(
+            "minf",
+            fullBox("vmhd", flags: 1, [UInt8](repeating: 0, count: 8)) + box("dinf", fullBox("dref", dref.bytes)) + stbl
+        )
         let mdia = box("mdia", fullBox("mdhd", mdhd.bytes) + fullBox("hdlr", hdlr.bytes) + minf)
         let trak = box("trak", fullBox("tkhd", flags: 3, tkhd.bytes) + mdia)
 

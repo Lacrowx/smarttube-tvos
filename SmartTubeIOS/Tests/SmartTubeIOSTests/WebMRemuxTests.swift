@@ -43,7 +43,10 @@ struct WebMRemuxTests {
         let tracks = element([0x16, 0x54, 0xAE, 0x6B], element([0xAE], element([0xE0], video)))
         let clusterA = cluster(
             timecode: 0,
-            blocks: [simpleBlock(relativeMs: 0, key: true, data: [1, 2, 3]), simpleBlock(relativeMs: 40, key: false, data: [4, 5])])
+            blocks: [
+                simpleBlock(relativeMs: 0, key: true, data: [1, 2, 3]),
+                simpleBlock(relativeMs: 40, key: false, data: [4, 5]),
+            ])
         let clusterB = cluster(timecode: 5000, blocks: [simpleBlock(relativeMs: 0, key: true, data: [6])])
         func cues(_ first: UInt32, _ second: UInt32) -> [UInt8] {
             func point(_ time: UInt32, _ position: UInt32) -> [UInt8] {
@@ -75,7 +78,10 @@ struct WebMRemuxTests {
         let index = try index(bytes)
         #expect(index.width == 3840 && index.height == 2160)
         #expect(index.durationMs == 10_000)
-        #expect(index.colour == WebMIndex.Colour(bitsPerChannel: 10, matrixCoefficients: 9, transferCharacteristics: 16, primaries: 9))
+        #expect(
+            index.colour
+                == WebMIndex.Colour(
+                    bitsPerChannel: 10, matrixCoefficients: 9, transferCharacteristics: 16, primaries: 9))
         #expect(index.segments.map(\.startMs) == [0, 5000])
         #expect(index.segments.map(\.endMs) == [5000, 10_000])
         #expect(index.segments.first?.start == Int64(firstCluster))
@@ -143,9 +149,10 @@ struct WebMRemuxTests {
         #expect(top.map(\.type) == ["moof", "mdat"])
         let moofSize = top[0].size
         // trun: after its 8-byte header and version/flags come sample_count and data_offset.
-        let trun = try #require(segment.indices.first { offset in
-            offset + 4 <= segment.count && String(bytes: segment[offset..<offset + 4], encoding: .ascii) == "trun"
-        })
+        let trun = try #require(
+            segment.indices.first { offset in
+                offset + 4 <= segment.count && String(bytes: segment[offset..<offset + 4], encoding: .ascii) == "trun"
+            })
         let count = segment[trun + 8..<trun + 12].reduce(0) { $0 << 8 | Int($1) }
         let offset = segment[trun + 12..<trun + 16].reduce(0) { $0 << 8 | Int($1) }
         #expect(count == 2)

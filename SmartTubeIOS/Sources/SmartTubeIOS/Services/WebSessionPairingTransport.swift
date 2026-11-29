@@ -86,7 +86,8 @@ final class WebSessionPairingReceiver {
         on connection: NWConnection, invitation: WebSessionPairing.Invitation,
         adopt: @escaping @MainActor ([HTTPCookie]) async -> Bool
     ) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) { [weak self] data, _, isComplete, error in
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 64 * 1024) {
+            [weak self] data, _, isComplete, error in
             Task { @MainActor in
                 guard let self else { return }
                 if let data { self.payload.append(data) }
@@ -104,7 +105,8 @@ final class WebSessionPairingReceiver {
         }
     }
 
-    private func finish(invitation: WebSessionPairing.Invitation, adopt: @MainActor ([HTTPCookie]) async -> Bool) async {
+    private func finish(invitation: WebSessionPairing.Invitation, adopt: @MainActor ([HTTPCookie]) async -> Bool) async
+    {
         defer { stop() }
         guard let cookies = try? WebSessionPairing.open(payload, for: invitation) else {
             state = .failed("The received sign-in couldn't be read. Scan the code again.")
