@@ -511,38 +511,90 @@ private struct TVNativeDescriptionView: View {
     }
 }
 
-/// Top-level comments, loaded the first time the tab is shown.
+/// Top-level comments of the current video, loaded when the tab is first shown and paged as
+/// focus nears the end. Each comment takes focus, so swiping moves through them; Select shows
+/// a long comment in full.
 private struct TVNativeCommentsView: View {
     let vm: PlaybackViewModel
 
+    private var comments: CommentsController { vm.comments }
+
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
-                if vm.comments.isLoading && vm.comments.comments.isEmpty {
-                    ProgressView()
-                } else if vm.comments.comments.isEmpty {
-                    Text("No comments")
-                        .foregroundStyle(.secondary)
+            LazyVStack(alignment: .leading, spacing: 12) {
+                ForEach(comments.comments) { comment in
+                    TVCommentRow(comment: comment)
+                        .onAppear {
+                            if comment.id == comments.comments.dropLast(5).last?.id
+                                || comment.id == comments.comments.last?.id
+                            {
+                                comments.loadMore()
+                            }
+                        }
                 }
-                ForEach(vm.comments.comments) { comment in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(comment.author)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Text(comment.text)
-                            .font(.callout)
-                    }
-                }
+                status
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(40)
+            .padding(.horizontal, 40)
+            .padding(.vertical, 24)
         }
         .frame(height: TVNativeInfoPanel.height)
-        .clipped()
-        .focusable()
-        .onAppear {
-            if let id = vm.currentVideo?.id { vm.comments.load(videoId: id) }
+        .task(id: vm.currentVideo?.id) {
+            if let id = vm.currentVideo?.id { comments.load(videoId: id) }
         }
+    }
+
+    /// Loading, empty or failed: below the list, so focus can still reach it.
+    @ViewBuilder private var status: some View {
+        if comments.isLoading {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+        } else if comments.failed {
+            HStack(spacing: 24) {
+                Text("Couldn't load comments.")
+                    .foregroundStyle(.secondary)
+                Button("Try Again") { comments.retry() }
+            }
+        } else if comments.comments.isEmpty {
+            Text("No comments")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .focusable()
+        }
+    }
+}
+
+/// One comment: author, age and likes above the text. Select expands a long comment.
+private struct TVCommentRow: View {
+    let comment: Comment
+    @State private var isExpanded = false
+
+    var body: some View {
+        Button {
+            isExpanded.toggle()
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(meta)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(comment.text)
+                    .font(.callout)
+                    .lineLimit(isExpanded ? nil : 3)
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 14)
+        }
+        .buttonStyle(.card)
+    }
+
+    private var meta: String {
+        var parts = [comment.author]
+        if !comment.publishedTime.isEmpty { parts.append(comment.publishedTime) }
+        if !comment.likeCount.isEmpty, comment.likeCount != "0" { parts.append("\(comment.likeCount) likes") }
+        if !comment.replyCount.isEmpty, comment.replyCount != "0" { parts.append("\(comment.replyCount) replies") }
+        return parts.joined(separator: " · ")
     }
 }
 // MARK: - PlayerView wiring

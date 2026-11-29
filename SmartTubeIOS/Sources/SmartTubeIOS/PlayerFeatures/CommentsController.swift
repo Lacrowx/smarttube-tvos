@@ -4,18 +4,25 @@ import SmartTubeIOSCore
 // MARK: - Comments
 //
 // Shared between PlaybackViewModel (standard player) and TOSPlayerViewModel
-// (TOS player) — both fetched top-level comments via InnerTubeAPI with an
-// identical "skip if already loaded or in flight" guard. `videoId` is
-// supplied per call so each adapter can keep its own video-id resolution
-// (`(vm.playerInfo?.video ?? video).id` vs. `self.videoId`).
+// (TOS player). `videoId` is supplied per call so each adapter can keep its own
+// video-id resolution (`(vm.playerInfo?.video ?? video).id` vs. `self.videoId`).
 
-/// Fetches and caches top-level comments for a video.
+/// Fetches and caches the top-level comments of one video, page by page.
 @MainActor
 @Observable
 final class CommentsController {
 
     private(set) var comments: [Comment] = []
     private(set) var isLoading = false
+    /// The last request failed (shown as an error with Try Again, not as "No comments").
+    private(set) var failed = false
+    /// The video `comments` belong to; another video starts over.
+    private(set) var videoId: String?
+    private var continuation: String?
+    /// A video's comments: a new video's load cancels the old one.
+    private var task: Task<Void, Never>?
+
+    var hasMore: Bool { continuation != nil }
 
     private let api: InnerTubeAPI
     private let logError: (String) -> Void
@@ -25,14 +32,47 @@ final class CommentsController {
         self.logError = logError
     }
 
-    /// Fetches top-level comments for `videoId`. No-op if already loaded or in flight.
+    /// Fetches the first page for `videoId`. No-op if that video's comments are loaded or
+    /// loading; another video replaces them.
     func load(videoId: String) {
-        guard comments.isEmpty, !isLoading else { return }
+        if self.videoId == videoId, !comments.isEmpty || isLoading { return }
+        task?.cancel()
+        self.videoId = videoId
+        comments = []
+        continuation = nil
+        fetch(videoId: videoId) { [api] in try await api.fetchComments(videoId: videoId) }
+    }
+
+    /// Fetches the next page, if there is one.
+    func loadMore() {
+        guard let videoId, let token = continuation, !isLoading else { return }
+        fetch(videoId: videoId) { [api] in try await api.fetchMoreComments(continuation: token) }
+    }
+
+    /// Tries the failed request again.
+    func retry() {
+        guard let videoId else { return }
+        if comments.isEmpty {
+            self.videoId = nil
+            load(videoId: videoId)
+        } else {
+            loadMore()
+        }
+    }
+
+    private func fetch(videoId: String, _ request: @escaping @Sendable () async throws -> CommentsPage) {
         isLoading = true
-        Task {
+        failed = false
+        task = Task {
             do {
-                comments = try await api.fetchComments(videoId: videoId)
+                let page = try await request()
+                guard !Task.isCancelled, self.videoId == videoId else { return }
+                let known = Set(comments.map(\.id))
+                comments += page.comments.filter { !known.contains($0.id) }
+                continuation = page.continuation
             } catch {
+                guard !Task.isCancelled, self.videoId == videoId else { return }
+                failed = true
                 logError("fetchComments failed: \(String(describing: error))")
             }
             isLoading = false

@@ -38,6 +38,14 @@ public struct Comment: Sendable, Identifiable {
     public let likeCount: String
     public let publishedTime: String
     public let isLiked: Bool
+    /// e.g. "749"; empty when there are none.
+    public var replyCount: String = ""
+}
+
+/// One page of top-level comments; `continuation` fetches the next.
+public struct CommentsPage: Sendable {
+    public let comments: [Comment]
+    public let continuation: String?
 }
 
 // MARK: - EndCard
