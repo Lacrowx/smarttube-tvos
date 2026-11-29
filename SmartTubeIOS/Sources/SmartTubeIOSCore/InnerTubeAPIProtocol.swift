@@ -58,11 +58,23 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     /// On-demand feedback when no pre-fetched token is available (TV-client home feed).
     /// `iconType` is one of `"NOT_INTERESTED"`, `"DISLIKE"`, or `"BLOCK_CHANNEL"`.
     func sendFeedbackForVideo(videoId: String, iconType: String) async throws
+    /// Sends "Not interested" (`NOT_INTERESTED`), "Don't like" (`DISLIKE`) or "Don't recommend
+    /// channel" (`BLOCK_CHANNEL`) for `video`, using whichever token source the video has.
+    func sendFeedback(for video: Video, iconType: String) async throws
 }
 
 // MARK: - Default-parameter convenience wrappers
 
 public extension InnerTubeAPIProtocol {
+
+    /// Default for fakes: the video's own token, else the on-demand lookup.
+    func sendFeedback(for video: Video, iconType: String) async throws {
+        if let token = video.feedbackToken(iconType: iconType) {
+            try await sendFeedback(token: token)
+        } else {
+            try await sendFeedbackForVideo(videoId: video.id, iconType: iconType)
+        }
+    }
 
     /// Fetches the flat recommended home feed from the first page.
     func fetchHome() async throws -> VideoGroup {

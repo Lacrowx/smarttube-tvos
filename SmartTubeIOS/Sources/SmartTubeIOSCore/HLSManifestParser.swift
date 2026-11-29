@@ -301,6 +301,7 @@ public func filterHLSMasterManifest(
 }
 
 private func hlsMediaLineIsOriginalAudio(_ line: String) -> Bool {
+    if line.localizedCaseInsensitiveContains("descriptive") { return false }
     if line.localizedCaseInsensitiveContains("original")
         && !line.localizedCaseInsensitiveContains("dubbed")
     {
@@ -313,6 +314,7 @@ private func hlsMediaLineIsOriginalAudio(_ line: String) -> Bool {
     guard let data = Data(base64Encoded: padded) else { return false }
     return data.range(of: Data("original".utf8)) != nil
         && data.range(of: Data("dubbed".utf8)) == nil
+        && data.range(of: Data("descriptive".utf8)) == nil
 }
 
 // MARK: - Selected variant lookup (Stats for Nerds)

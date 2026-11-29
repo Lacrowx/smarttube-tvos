@@ -265,11 +265,7 @@ private struct TVFeaturedMenuItems: View {
         if isSignedIn {
             Button(role: .destructive) {
                 Task {
-                    if let token = video.notInterestedToken {
-                        try? await api.sendFeedback(token: token)
-                    } else {
-                        try? await api.sendFeedbackForVideo(videoId: video.id, iconType: "NOT_INTERESTED")
-                    }
+                    try? await api.sendFeedback(for: video, iconType: "NOT_INTERESTED")
                     NotificationCenter.default.post(
                         name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": video.id])
                 }

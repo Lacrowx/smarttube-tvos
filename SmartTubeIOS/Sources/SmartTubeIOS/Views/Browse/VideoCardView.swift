@@ -87,7 +87,7 @@ public struct VideoCardView: View {
     #endif
 
     private var effectiveProgress: Double? {
-        localProgress ?? video.watchProgress
+        video.resolvedWatchProgress(local: localProgress)
     }
 
     /// #125: falls back to `video.playlistId` when the caller doesn't explicitly pass
@@ -313,11 +313,7 @@ public struct VideoCardView: View {
             if authService.isSignedIn {
                 Button(role: .destructive) {
                     Task {
-                        if let token = video.notInterestedToken {
-                            try? await api.sendFeedback(token: token)
-                        } else {
-                            try? await api.sendFeedbackForVideo(videoId: video.id, iconType: "NOT_INTERESTED")
-                        }
+                        try? await api.sendFeedback(for: video, iconType: "NOT_INTERESTED")
                         NotificationCenter.default.post(
                             name: .hideVideoFromFeed,
                             object: nil,
@@ -330,11 +326,7 @@ public struct VideoCardView: View {
                 if let channelId = video.channelId, !channelId.isEmpty {
                     Button(role: .destructive) {
                         Task {
-                            if let token = video.hideChannelToken {
-                                try? await api.sendFeedback(token: token)
-                            } else {
-                                try? await api.sendFeedbackForVideo(videoId: video.id, iconType: "BLOCK_CHANNEL")
-                            }
+                            try? await api.sendFeedback(for: video, iconType: "BLOCK_CHANNEL")
                             store.settings.blockedChannels[channelId] = video.channelTitle
                             NotificationCenter.default.post(
                                 name: .hideChannelFromFeed,

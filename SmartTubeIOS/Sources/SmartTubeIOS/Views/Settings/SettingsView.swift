@@ -233,6 +233,7 @@ public struct SettingsView: View {
             #endif
 
             Toggle("Loop Video", isOn: $store.settings.loopEnabled)
+            Toggle("Keep Up with Live", isOn: $store.settings.keepUpWithLive)
             Toggle("Shuffle", isOn: $store.settings.shuffleEnabled)
 
             Toggle("Autoplay next video", isOn: $store.settings.autoplayEnabled)

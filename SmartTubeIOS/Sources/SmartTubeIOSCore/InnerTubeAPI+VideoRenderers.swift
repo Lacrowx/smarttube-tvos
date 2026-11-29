@@ -731,7 +731,8 @@ extension InnerTubeAPI {
             isShort: isShort,
             watchProgress: watchProgress,
             setVideoId: setVideoId,
-            badges: []
+            badges: [],
+            feedbackPanel: FeedbackPanelRef.parse(fromTile: tile)
         )
     }
 

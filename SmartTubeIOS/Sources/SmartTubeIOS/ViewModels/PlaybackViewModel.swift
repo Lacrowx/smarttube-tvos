@@ -246,6 +246,8 @@ public final class PlaybackViewModel {
     var history: [Video] = []
     /// The video currently loaded (nil before first load).
     var currentVideo: Video? = nil
+    /// When "Keep up with live" last jumped to the live edge.
+    @ObservationIgnored var lastLiveCatchUp: Date?
 
     // MARK: - AVPlayer
 

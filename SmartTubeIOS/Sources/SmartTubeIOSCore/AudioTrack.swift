@@ -20,16 +20,57 @@ public struct AudioTrack: Identifiable, Hashable, Sendable {
     /// lacks a `YT-EXT-AUDIO-CONTENT-ID` attribute. When `nil`, the proxy keeps
     /// variants that have *no* `YT-EXT-AUDIO-CONTENT-ID` (i.e. the original stream).
     public let contentID: String?
+    /// `true` for an audio description track (a narrated version for blind and low-vision
+    /// viewers). YouTube gives these the content ID suffix `.2` (`en.2`), the original `.4`.
+    /// They are never auto-selected and never treated as the original.
+    public let isAudioDescription: Bool
 
     public init(
         id: String, name: String, languageCode: String, isOriginal: Bool,
-        contentID: String? = nil
+        contentID: String? = nil, isAudioDescription: Bool = false
     ) {
         self.id = id
         self.name = name
         self.languageCode = languageCode
-        self.isOriginal = isOriginal
+        self.isOriginal = isOriginal && !isAudioDescription
         self.contentID = contentID
+        self.isAudioDescription = isAudioDescription
+    }
+
+    /// A copy with a different `isOriginal` flag, keeping every other field.
+    public func withOriginal(_ isOriginal: Bool) -> AudioTrack {
+        AudioTrack(
+            id: id, name: name, languageCode: languageCode, isOriginal: isOriginal,
+            contentID: contentID, isAudioDescription: isAudioDescription)
+    }
+
+    /// Display name for an audio description track, e.g. "English (audio description)".
+    public static func audioDescriptionName(for languageName: String) -> String {
+        "\(languageName) (audio description)"
+    }
+}
+
+// MARK: - YouTube audio content IDs
+
+/// What the numeric suffix of a YouTube audio content ID (`"de-DE.4"`) says about the track.
+public enum YouTubeAudioContentKind: Equatable, Sendable {
+    /// Suffix `.4`: the creator's original audio.
+    case original
+    /// Suffix `.2`: audio description.
+    case audioDescription
+    /// Any other suffix, or none: a dub (human or AI).
+    case other
+
+    public init(contentID: String) {
+        guard let dot = contentID.lastIndex(of: ".") else {
+            self = .other
+            return
+        }
+        switch contentID[contentID.index(after: dot)...] {
+        case "4": self = .original
+        case "2": self = .audioDescription
+        default: self = .other
+        }
     }
 }
 
@@ -40,6 +81,7 @@ public extension Array where Element == AudioTrack {
     func sortedForPicker() -> [AudioTrack] {
         func rank(_ track: AudioTrack) -> Int {
             if track.isOriginal { return 0 }
+            if track.isAudioDescription { return 4 }
             let base = track.languageCode.components(separatedBy: "-").first?.lowercased() ?? ""
             switch base {
             case "en": return 1
@@ -59,8 +101,11 @@ public extension AudioTrack {
     /// The track a video starts with. Every video starts in its original language. The Settings
     /// language (`preferredLanguage`) is only a fallback for when no track is marked original;
     /// then English, then the first track. The device language is deliberately not used: on a
-    /// German Apple TV it picked German AI dubs.
-    static func autoSelect(from tracks: [AudioTrack], preferredLanguage: String?) -> AudioTrack? {
+    /// German Apple TV it picked German AI dubs. Audio description tracks are never picked
+    /// automatically unless they are the only tracks.
+    static func autoSelect(from allTracks: [AudioTrack], preferredLanguage: String?) -> AudioTrack? {
+        let regular = allTracks.filter { !$0.isAudioDescription }
+        let tracks = regular.isEmpty ? allTracks : regular
         if let original = tracks.first(where: \.isOriginal) { return original }
         if let lang = preferredLanguage, lang != "original" {
             let base = lang.components(separatedBy: "-").first ?? lang

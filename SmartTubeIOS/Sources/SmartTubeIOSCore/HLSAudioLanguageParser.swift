@@ -19,6 +19,9 @@ public func extractQuotedHLSAttribute(_ name: String, from line: String) -> Stri
 /// per unique content ID and inserts a synthetic "Original" entry when the
 /// original-audio variants carry no content ID.
 ///
+/// Audio description tracks (content ID suffix `.2`, or `descriptive` in the tags) are
+/// labelled as such and never marked original.
+///
 /// Returns an array sorted: original first, then remaining tracks alphabetically.
 public func parseHLSAudioLanguages(from manifest: String) -> [AudioTrack] {
     let lines = manifest.components(separatedBy: "\n")
@@ -45,7 +48,7 @@ public func parseHLSAudioLanguages(from manifest: String) -> [AudioTrack] {
         }
 
         // Decode YT-EXT-XTAGS (base64 protobuf) to check for acont=original vs dubbed-auto.
-        let isOriginal: Bool
+        let decodedTags: String?
         if let xtags = extractQuotedHLSAttribute("YT-EXT-XTAGS", from: trimmed),
             let padded = { () -> Data? in
                 let s = xtags + String(repeating: "=", count: (4 - xtags.count % 4) % 4)
@@ -54,16 +57,23 @@ public func parseHLSAudioLanguages(from manifest: String) -> [AudioTrack] {
             let decoded = String(data: padded, encoding: .utf8)
                 ?? String(data: padded, encoding: .isoLatin1)
         {
-            isOriginal = decoded.contains("original") && !decoded.contains("dubbed")
+            decodedTags = decoded
         } else {
-            isOriginal = false
+            decodedTags = nil
         }
+        let isAudioDescription =
+            YouTubeAudioContentKind(contentID: contentID) == .audioDescription
+            || decodedTags?.contains("descriptive") == true
+        let isOriginal =
+            !isAudioDescription && decodedTags.map { $0.contains("original") && !$0.contains("dubbed") } == true
 
-        let name = Locale.current.localizedString(forLanguageCode: langCode) ?? langCode
+        let languageName = Locale.current.localizedString(forLanguageCode: langCode) ?? langCode
+        let name = isAudioDescription ? AudioTrack.audioDescriptionName(for: languageName) : languageName
         tracks.append(
             AudioTrack(
                 id: contentID, name: name, languageCode: langCode,
-                isOriginal: isOriginal, contentID: contentID))
+                isOriginal: isOriginal, contentID: contentID,
+                isAudioDescription: isAudioDescription))
     }
 
     // If dubbed tracks were found but none is marked isOriginal, the original-audio
