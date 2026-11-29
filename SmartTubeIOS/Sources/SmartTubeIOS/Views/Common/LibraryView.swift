@@ -53,6 +53,8 @@ public struct LibraryView: View {
         #endif
 
         var id: String { rawValue }
+        /// The chip's label; `rawValue` stays the identifier ("Subs" fits the iPhone picker).
+        var title: String { self == .subscriptions ? "Subscriptions" : rawValue }
         var browseSectionType: BrowseSection.SectionType {
             switch self {
             case .subscriptions: return .subscriptions
@@ -113,7 +115,7 @@ public struct LibraryView: View {
                                 selectedSection = sec
                             }
                         } label: {
-                            Text(sec.rawValue)
+                            Text(sec.title)
                                 .font(.headline)
                         }
                         .buttonStyle(.tvChip(isSelected: isSelected))
@@ -220,6 +222,10 @@ public struct LibraryView: View {
                     .refreshable { reloadSection() }
                 }
             }
+            #if os(tvOS)
+            // Fill the space below the chips, so a short empty state doesn't pull them down.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #endif
         }
         .onChange(of: selectedSection) { _, section in
             guard section != .rss && section != .downloads else { return }
@@ -348,7 +354,7 @@ public struct LibraryView: View {
     private var segmentSignInPrompt: some View {
         EmptyStateView(
             symbol: AppSymbol.personCircleQuestion,
-            title: "Sign in to see your \(selectedSection.rawValue.lowercased())"
+            title: "Sign in to see your \(selectedSection.title.lowercased())"
         ) {
             NavigationLink("Sign In") {
                 SignInView()

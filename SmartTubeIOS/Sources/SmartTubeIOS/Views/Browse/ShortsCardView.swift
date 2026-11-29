@@ -30,6 +30,29 @@ struct ShortsCardView: View {
     }
 
     var body: some View {
+        #if os(tvOS)
+        // The card is the button, so a long press reaches its context menu (inside a
+        // button's label it never would) and Select plays.
+        Button(action: onTap) {
+            card.hoverEffect(.highlight)
+        }
+        .buttonStyle(.borderless)
+        .contextMenu { menuItems }
+        .alert(item: $watchLaterAlert) { item in
+            Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
+        }
+        #else
+        card
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onTap)
+            .contextMenu { menuItems }
+            .alert(item: $watchLaterAlert) { item in
+                Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
+            }
+        #endif
+    }
+
+    private var card: some View {
         ZStack(alignment: .bottom) {
             ThumbnailFillView(primaryURL: primaryURL, fallbackURLs: video.thumbnailFallbackURLs)
 
@@ -61,118 +84,114 @@ struct ShortsCardView: View {
                     .padding(6)
             }
         }
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
-        .contextMenu {
-            #if !os(tvOS)
-            if let shareURL = video.shareURL {
-                ShareLink(item: shareURL) {
-                    Label("Share", systemImage: AppSymbol.share)
-                }
+    }
+
+    @ViewBuilder private var menuItems: some View {
+        #if !os(tvOS)
+        if let shareURL = video.shareURL {
+            ShareLink(item: shareURL) {
+                Label("Share", systemImage: AppSymbol.share)
             }
-            #endif
-            if let channelId = video.channelId, !channelId.isEmpty {
-                Button {
-                    NotificationCenter.default.post(
-                        name: .openChannel,
-                        object: nil,
-                        userInfo: ["channelId": channelId, "channelTitle": video.channelTitle]
-                    )
-                } label: {
-                    Label("Open Channel", systemImage: AppSymbol.personRectangle)
-                }
-            }
-            if authService.isSignedIn {
-                Button {
-                    Task {
-                        do {
-                            try await api.addToWatchLater(videoId: video.id)
-                            watchLaterAlert = DownloadAlertItem(
-                                title: String(localized: "Saved to Watch Later", bundle: .module),
-                                message: String(
-                                    localized: "\"\(video.title)\" was added to your Watch Later playlist.",
-                                    bundle: .module)
-                            )
-                        } catch {
-                            watchLaterAlert = DownloadAlertItem(
-                                title: String(localized: "Could Not Save", bundle: .module),
-                                message: error.localizedDescription
-                            )
-                        }
-                    }
-                } label: {
-                    Label("Save to Watch Later", systemImage: AppSymbol.watchLater)
-                }
-            }
+        }
+        #endif
+        if let channelId = video.channelId, !channelId.isEmpty {
             Button {
-                Task { await CurrentQueueStore.shared.append(video) }
+                NotificationCenter.default.post(
+                    name: .openChannel,
+                    object: nil,
+                    userInfo: ["channelId": channelId, "channelTitle": video.channelTitle]
+                )
             } label: {
-                Label("Add to Queue", systemImage: "text.badge.plus")
+                Label("Open Channel", systemImage: AppSymbol.personRectangle)
             }
+        }
+        if authService.isSignedIn {
             Button {
                 Task {
-                    let count = await CurrentQueueStore.shared.videos.count
-                    await CurrentQueueStore.shared.insertNext(video, afterIndex: count - 1)
+                    do {
+                        try await api.addToWatchLater(videoId: video.id)
+                        watchLaterAlert = DownloadAlertItem(
+                            title: String(localized: "Saved to Watch Later", bundle: .module),
+                            message: String(
+                                localized: "\"\(video.title)\" was added to your Watch Later playlist.",
+                                bundle: .module)
+                        )
+                    } catch {
+                        watchLaterAlert = DownloadAlertItem(
+                            title: String(localized: "Could Not Save", bundle: .module),
+                            message: error.localizedDescription
+                        )
+                    }
                 }
             } label: {
-                Label("Play Next", systemImage: "text.insert")
+                Label("Save to Watch Later", systemImage: AppSymbol.watchLater)
             }
-            if authService.isSignedIn {
+        }
+        Button {
+            Task { await CurrentQueueStore.shared.append(video) }
+        } label: {
+            Label("Add to Queue", systemImage: "text.badge.plus")
+        }
+        Button {
+            Task {
+                let count = await CurrentQueueStore.shared.videos.count
+                await CurrentQueueStore.shared.insertNext(video, afterIndex: count - 1)
+            }
+        } label: {
+            Label("Play Next", systemImage: "text.insert")
+        }
+        if authService.isSignedIn {
+            Button(role: .destructive) {
+                Task {
+                    try? await api.sendFeedback(for: video, iconType: "NOT_INTERESTED")
+                    NotificationCenter.default.post(
+                        name: .hideVideoFromFeed,
+                        object: nil,
+                        userInfo: ["videoId": video.id]
+                    )
+                }
+            } label: {
+                Label("Not Interested", systemImage: "hand.raised")
+            }
+            Button(role: .destructive) {
+                Task {
+                    try? await api.sendFeedback(for: video, iconType: "DISLIKE")
+                    NotificationCenter.default.post(
+                        name: .hideVideoFromFeed,
+                        object: nil,
+                        userInfo: ["videoId": video.id]
+                    )
+                }
+            } label: {
+                Label("Don't Like This Video", systemImage: "hand.thumbsdown")
+            }
+            if let channelId = video.channelId, !channelId.isEmpty {
                 Button(role: .destructive) {
                     Task {
-                        try? await api.sendFeedback(for: video, iconType: "NOT_INTERESTED")
+                        try? await api.sendFeedback(for: video, iconType: "BLOCK_CHANNEL")
+                        store.settings.blockedChannels[channelId] = video.channelTitle
                         NotificationCenter.default.post(
-                            name: .hideVideoFromFeed,
+                            name: .hideChannelFromFeed,
                             object: nil,
-                            userInfo: ["videoId": video.id]
+                            userInfo: ["channelId": channelId]
                         )
                     }
                 } label: {
-                    Label("Not Interested", systemImage: "hand.raised")
-                }
-                Button(role: .destructive) {
-                    Task {
-                        try? await api.sendFeedback(for: video, iconType: "DISLIKE")
-                        NotificationCenter.default.post(
-                            name: .hideVideoFromFeed,
-                            object: nil,
-                            userInfo: ["videoId": video.id]
-                        )
-                    }
-                } label: {
-                    Label("Don't Like This Video", systemImage: "hand.thumbsdown")
-                }
-                if let channelId = video.channelId, !channelId.isEmpty {
-                    Button(role: .destructive) {
-                        Task {
-                            try? await api.sendFeedback(for: video, iconType: "BLOCK_CHANNEL")
-                            store.settings.blockedChannels[channelId] = video.channelTitle
-                            NotificationCenter.default.post(
-                                name: .hideChannelFromFeed,
-                                object: nil,
-                                userInfo: ["channelId": channelId]
-                            )
-                        }
-                    } label: {
-                        Label("Don't Recommend Channel", systemImage: "person.slash")
-                    }
+                    Label("Don't Recommend Channel", systemImage: "person.slash")
                 }
             }
-            #if !os(tvOS) && ENABLE_DOWNLOADS
-            Button {
-                downloadService.download(video: video)
-            } label: {
-                if downloadService.state.isActive {
-                    Label("Downloading…", systemImage: AppSymbol.download)
-                } else {
-                    Label("Download to Gallery", systemImage: AppSymbol.download)
-                }
+        }
+        #if !os(tvOS) && ENABLE_DOWNLOADS
+        Button {
+            downloadService.download(video: video)
+        } label: {
+            if downloadService.state.isActive {
+                Label("Downloading…", systemImage: AppSymbol.download)
+            } else {
+                Label("Download to Gallery", systemImage: AppSymbol.download)
             }
-            .disabled(downloadService.state.isActive)
-            #endif
         }
-        .alert(item: $watchLaterAlert) { item in
-            Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
-        }
+        .disabled(downloadService.state.isActive)
+        #endif
     }
 }

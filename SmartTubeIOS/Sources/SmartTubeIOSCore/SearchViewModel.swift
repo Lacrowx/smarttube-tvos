@@ -25,7 +25,7 @@ public final class SearchViewModel {
     private var hideObserverTasks: [Task<Void, Never>] = []
 
     private static let recommendedTerms: [String] = [
-        "trending videos", "music 2025", "cooking recipes", "travel vlog",
+        "new music", "news today", "cooking recipes", "travel vlog",
         "programming tutorial", "workout", "movie trailer", "lofi hip hop",
         "documentary", "gaming highlights",
     ]
@@ -123,6 +123,7 @@ public final class SearchViewModel {
     private func performSearch(query: String, continuationToken: String? = nil, filter: SearchFilter = .default) async {
         isLoading = true
         defer { isLoading = false }
+        if continuationToken == nil { error = nil }
         do {
             let group = try await retryWithBackoff(label: "SearchVM") {
                 try await api.search(query: query, continuationToken: continuationToken, filter: filter)

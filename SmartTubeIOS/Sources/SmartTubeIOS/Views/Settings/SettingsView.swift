@@ -14,8 +14,8 @@ public struct SettingsView: View {
     @State private var confirmSignOut = false
     @State private var showWebSignIn = false
     #if os(tvOS)
-    @State private var showGithubQR = false
-    @FocusState private var focusedCategory: TVCategory?
+    @State var showGithubQR = false
+    @FocusState var focusedCategory: TVCategory?
     #endif
     /// #126: whether the current visit to this screen has already passed the PIN
     /// check. Reset to `false` on `.onDisappear` (see body) so leaving and coming back
@@ -23,7 +23,7 @@ public struct SettingsView: View {
     /// only had to be entered once per app launch wouldn't stop a kid who's already
     /// seen the tab switch away and back.
     @State private var isUnlocked = false
-    @State private var parentalControlsSheetMode: ParentalControlsMode?
+    @State var parentalControlsSheetMode: ParentalControlsMode?
 
     public init() {}
 
@@ -79,7 +79,7 @@ public struct SettingsView: View {
 
     // MARK: - Parental Controls
 
-    private var parentalControlsSection: some View {
+    var parentalControlsSection: some View {
         Section {
             if store.settings.settingsPINHash == nil {
                 Button("Set PIN") { parentalControlsSheetMode = .set }
@@ -99,7 +99,7 @@ public struct SettingsView: View {
 
     // MARK: - Account
 
-    private var accountSection: some View {
+    var accountSection: some View {
         Section("Account") {
             if auth.isSignedIn {
                 HStack {
@@ -165,7 +165,7 @@ public struct SettingsView: View {
 
     // MARK: - Player
 
-    private var playerSection: some View {
+    var playerSection: some View {
         @Bindable var store = store
         return Section("Player") {
             Picker("Playback Speed", selection: $store.settings.playbackSpeed) {
@@ -264,7 +264,7 @@ public struct SettingsView: View {
 
     // MARK: - General
 
-    private var generalSection: some View {
+    var generalSection: some View {
         @Bindable var store = store
         return Section {
             Picker("Watch History", selection: $store.settings.historyState) {
@@ -331,7 +331,7 @@ public struct SettingsView: View {
     }
 
     /// Theme, accent colour, thumbnails (and grid columns on iOS).
-    @ViewBuilder private var appearanceRows: some View {
+    @ViewBuilder var appearanceRows: some View {
         @Bindable var store = store
         Picker("Theme", selection: $store.settings.themeName) {
             ForEach(AppSettings.ThemeName.allCases, id: \.self) { t in
@@ -371,7 +371,7 @@ public struct SettingsView: View {
     }
 
     /// What the feeds leave out.
-    @ViewBuilder private var feedRows: some View {
+    @ViewBuilder var feedRows: some View {
         @Bindable var store = store
         Toggle("Hide Shorts", isOn: $store.settings.hideShorts)
             .accessibilityIdentifier("settings.hideShortsToggle")
@@ -404,7 +404,7 @@ public struct SettingsView: View {
 
     // MARK: - SponsorBlock
 
-    private var sponsorBlockSection: some View {
+    var sponsorBlockSection: some View {
         @Bindable var store = store
         return Section {
             Toggle("Enable SponsorBlock", isOn: $store.settings.sponsorBlockEnabled)
@@ -455,7 +455,7 @@ public struct SettingsView: View {
 
     // MARK: - DeArrow
 
-    private var deArrowSection: some View {
+    var deArrowSection: some View {
         @Bindable var store = store
         return Section {
             Toggle("Enable DeArrow", isOn: $store.settings.deArrowEnabled)
@@ -486,7 +486,7 @@ public struct SettingsView: View {
 
     // MARK: - About
 
-    private var aboutSection: some View {
+    var aboutSection: some View {
         @Bindable var store = store
         return Section {
             LabeledContent("Version", value: appVersion)
@@ -528,58 +528,6 @@ public struct SettingsView: View {
         return "\(v) (\(b))"
     }
 }
-
-// MARK: - GitHubQRView (tvOS)
-
-#if os(tvOS)
-private struct GitHubQRView: View {
-    @Environment(\.dismiss) private var dismiss
-
-    private let githubURL = "https://github.com/Lacrowx/smarttube-tvos"
-
-    var body: some View {
-        ZStack(alignment: .topTrailing) {
-            Color.black.opacity(0.85).ignoresSafeArea()
-
-            VStack(spacing: 32) {
-                VStack(spacing: 12) {
-                    Image(systemName: "chevron.left.forwardslash.chevron.right")
-                        .font(.system(size: 56))
-                        .foregroundStyle(.white)
-
-                    Text("SmartTube on GitHub")
-                        .font(.largeTitle).fontWeight(.bold)
-
-                    Text("Scan the QR code with your phone to view the project on GitHub.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-
-                QRCodeView(content: githubURL)
-                    .frame(width: 280, height: 280)
-                    .padding(16)
-                    .background(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-
-                Text(githubURL)
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(60)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            Button {
-                dismiss()
-            } label: {
-                Label("Close", systemImage: "xmark")
-                    .font(.headline)
-            }
-            .padding(40)
-        }
-    }
-}
-#endif
 
 // MARK: - SectionsSettingsView
 
@@ -696,124 +644,3 @@ struct SponsorBlockExcludedChannelsView: View {
         #endif
     }
 }
-
-// MARK: - tvOS: categories
-
-#if os(tvOS)
-extension SettingsView {
-    /// The top level of tvOS Settings; each category opens its own page.
-    enum TVCategory: String, CaseIterable, Identifiable {
-        case account, homeAndFeeds, player, sponsorBlock, interface, about
-
-        var id: Self { self }
-
-        var title: LocalizedStringKey {
-            switch self {
-            case .account: return "Account"
-            case .homeAndFeeds: return "Home & Feeds"
-            case .player: return "Player"
-            case .sponsorBlock: return "SponsorBlock & DeArrow"
-            case .interface: return "Interface"
-            case .about: return "About"
-            }
-        }
-
-        var symbol: String {
-            switch self {
-            case .account: return AppSymbol.personCircle
-            case .homeAndFeeds: return AppSymbol.home
-            case .player: return AppSymbol.tvPlay
-            case .sponsorBlock: return AppSymbol.skipSegment
-            case .interface: return AppSymbol.appearance
-            case .about: return AppSymbol.info
-            }
-        }
-    }
-
-    /// Category list on the right; the focused category's symbol large on the left, like the
-    /// system Settings app.
-    var tvSettingsRoot: some View {
-        HStack(spacing: 80) {
-            Image(systemName: (focusedCategory ?? .account).symbol)
-                .font(.system(size: 300, weight: .light))
-                .foregroundStyle(.secondary)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(maxWidth: .infinity)
-                .accessibilityHidden(true)
-            List {
-                ForEach(TVCategory.allCases) { category in
-                    NavigationLink {
-                        tvCategoryPage(category)
-                    } label: {
-                        HStack(spacing: 24) {
-                            Image(systemName: category.symbol)
-                                .frame(width: 48)
-                            Text(category.title)
-                        }
-                    }
-                    .focused($focusedCategory, equals: category)
-                    .accessibilityIdentifier(AccessibilityID.settingsCategory(category.rawValue))
-                }
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showGithubQR) {
-            GitHubQRView()
-        }
-        .sheet(item: $parentalControlsSheetMode) { mode in
-            ParentalControlsSheet(mode: mode)
-        }
-    }
-
-    private func tvCategoryPage(_ category: TVCategory) -> some View {
-        Form {
-            switch category {
-            case .account:
-                accountSection
-                parentalControlsSection
-            case .homeAndFeeds:
-                Section {
-                    homeRowsLink
-                    feedRows
-                }
-                generalSection
-            case .player:
-                playerSection
-            case .sponsorBlock:
-                sponsorBlockSection
-                deArrowSection
-            case .interface:
-                Section {
-                    appearanceRows
-                }
-            case .about:
-                aboutSection
-            }
-        }
-        .navigationTitle(category.title)
-    }
-
-    /// tvOS Home is rows, not chips.
-    var homeRowsLink: some View {
-        NavigationLink("Home Rows") {
-            TVHomeRowsSettingsView()
-        }
-        .accessibilityIdentifier(AccessibilityID.settingsHomeRowsLink)
-    }
-}
-
-/// Red while unfocused; the system's focused label colour on the white focus platter.
-private struct TVDestructiveRowLabel: View {
-    let title: LocalizedStringKey
-    @Environment(\.isFocused) private var isFocused
-
-    var body: some View {
-        if isFocused {
-            Text(title)
-        } else {
-            Text(title).foregroundStyle(.red)
-        }
-    }
-}
-#endif

@@ -201,9 +201,12 @@ struct TVVideoGridLine: View, Equatable {
     let columnCount: Int
     var spacing: CGFloat = videoGridRowSpacing
     let onSelect: (Video) -> Void
+    /// Home's Because You Watched: a See All card after the videos.
+    var onSeeAll: (() -> Void)?
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.videos == rhs.videos && lhs.columnCount == rhs.columnCount && lhs.spacing == rhs.spacing
+            && (lhs.onSeeAll == nil) == (rhs.onSeeAll == nil)
     }
 
     var body: some View {
@@ -213,7 +216,12 @@ struct TVVideoGridLine: View, Equatable {
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("video.card.\(video.id)")
             }
-            ForEach(0..<max(columnCount - videos.count, 0), id: \.self) { _ in
+            if let onSeeAll {
+                TVSeeAllCard(action: onSeeAll)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier(AccessibilityID.homeSeeAll)
+            }
+            ForEach(0..<max(columnCount - videos.count - (onSeeAll == nil ? 0 : 1), 0), id: \.self) { _ in
                 Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
             }
         }

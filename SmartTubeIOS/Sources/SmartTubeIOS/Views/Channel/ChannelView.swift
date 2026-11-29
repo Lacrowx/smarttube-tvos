@@ -86,6 +86,10 @@ public struct ChannelView: View {
         } message: { err in
             Text(err.localizedDescription)
         }
+        #if os(tvOS)
+        // The header shows the name; a navigation bar would float over the videos.
+        .toolbar(.hidden, for: .navigationBar)
+        #else
         .toolbar {
             if let channel = vm.channel {
                 #if os(macOS)
@@ -113,11 +117,12 @@ public struct ChannelView: View {
                                 ? "person.crop.circle.badge.checkmark" : "person.crop.circle.badge.minus"
                         )
                     }
-                    .accessibilityIdentifier("channel.sponsorBlockButton")
+                    .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
                 }
                 #endif
             }
         }
+        #endif
     }
 
     private var content: some View {
@@ -134,6 +139,27 @@ public struct ChannelView: View {
                 }
 
                 // All / Shorts filter
+                #if os(tvOS)
+                // The same glass chips as Library.
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        ForEach(ChannelFilter.allCases, id: \.self) { tab in
+                            Button {
+                                filter = tab
+                            } label: {
+                                Text(tab.rawValue).font(.headline)
+                            }
+                            .buttonStyle(.tvChip(isSelected: filter == tab))
+                            .accessibilityAddTraits(filter == tab ? [.isSelected] : [])
+                        }
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 10)
+                .focusSection()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(AccessibilityID.channelFilterPicker)
+                #else
                 Picker("Filter", selection: $filter) {
                     ForEach(ChannelFilter.allCases, id: \.self) { tab in
                         Text(tab.rawValue).tag(tab)
@@ -142,7 +168,8 @@ public struct ChannelView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
                 .padding(.vertical, 10)
-                .accessibilityIdentifier("channel.filterPicker")
+                .accessibilityIdentifier(AccessibilityID.channelFilterPicker)
+                #endif
 
                 let filtered = filteredVideos
                 if filter == .shorts {
@@ -301,6 +328,20 @@ public struct ChannelView: View {
                 }
             }
             Spacer()
+            #if os(tvOS)
+            // iOS has this in the navigation bar.
+            let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
+            Button {
+                toggleSponsorBlockExclusion(for: channel)
+            } label: {
+                Label(isExcluded ? "Skip Sponsors: Off" : "Skip Sponsors: On", systemImage: AppSymbol.skipSegment)
+            }
+            .secondaryActionButtonStyle()
+            .accessibilityHint(
+                isExcluded ? "Skips sponsors on this channel again" : "Stops skipping sponsors on this channel"
+            )
+            .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
+            #endif
             if !auth.isSignedIn {
                 Button {
                     Task { await toggleFollow(channel) }

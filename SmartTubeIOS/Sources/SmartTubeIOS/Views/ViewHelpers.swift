@@ -206,6 +206,10 @@ enum AccessibilityID {
     static let homeFeatured = "home.featured"
     static let homeFeaturedPlay = "home.featured.play"
     static let homeSeeAll = "home.seeAll"
+    static let homeRefreshing = "home.refreshing"
+    static let settingsPageHeader = "settings.pageHeader"
+    static let channelFilterPicker = "channel.filterPicker"
+    static let channelSponsorBlockButton = "channel.sponsorBlockButton"
     static func homeRowSeeAll(_ rowId: String) -> String { "home.row.\(rowId).seeAll" }
     static let homeSignInBanner = "home.signInBanner"
     static func homeRow(_ rowId: String) -> String { "home.row.\(rowId)" }

@@ -5,10 +5,10 @@ import SwiftUI
 // MARK: - TVHomeRowView
 //
 // One titled row of the tvOS Home screen: a horizontal list of cards and, at the end, a
-// See All card. The title is a See All button too (Up from the row reaches it). Each row is
-// its own focus section, so Up/Down moves between rows and Left/Right within one. The
-// discovery rows (Because You Watched, Recommended for You) are grids of four per line
-// instead, so they are browsed with Up/Down only.
+// See All card. Titles don't take focus, so Down goes from one row's cards straight to the
+// next row's. Each row is its own focus section, so Up/Down moves between rows and
+// Left/Right within one. The discovery rows (Because You Watched, Recommended for You) are
+// grids of four per line instead; Because You Watched ends with its See All card.
 
 struct TVHomeRowView: View {
     let row: HomeRow
@@ -48,21 +48,24 @@ struct TVHomeRowView: View {
     }
 
     private var header: some View {
-        TVHomeRowHeader(row: row, onSeeAll: onSeeAll)
+        TVHomeRowHeader(title: row.title)
     }
 
     /// Four cards per line. LazyVStack of HStacks rather than LazyVGrid: the focus engine
     /// can't reach LazyVGrid cells that aren't laid out yet (see `VideoGridSection`).
     private var grid: some View {
         LazyVStack(alignment: .leading, spacing: Self.cardSpacing) {
-            ForEach(Array(stride(from: 0, to: row.videos.count, by: Self.gridColumns)), id: \.self) { start in
-                let line = Array(row.videos[start..<min(start + Self.gridColumns, row.videos.count)])
-                // Equatable lines: a new Recommended page redraws only the new lines.
+            // The See All card takes the slot after the last video.
+            let slots = row.videos.count + (onSeeAll == nil ? 0 : 1)
+            ForEach(Array(stride(from: 0, to: slots, by: Self.gridColumns)), id: \.self) { start in
+                let line = Array(
+                    row.videos[min(start, row.videos.count)..<min(start + Self.gridColumns, row.videos.count)])
+                let endsWithSeeAll = start + Self.gridColumns >= slots
                 TVVideoGridLine(
                     videos: line, columnCount: Self.gridColumns, spacing: Self.cardSpacing,
-                    onSelect: { [videos = row.videos, onSelectVideo] video in onSelectVideo(video, videos) }
+                    onSelect: { [videos = row.videos, onSelectVideo] video in onSelectVideo(video, videos) },
+                    onSeeAll: endsWithSeeAll ? onSeeAll : nil
                 )
-                .equatable()
             }
         }
         .padding(.horizontal, Self.horizontalInset)
@@ -74,8 +77,9 @@ struct TVHomeRowView: View {
             LazyHStack(alignment: .top, spacing: Self.cardSpacing) {
                 cards
                 if let onSeeAll {
-                    TVSeeAllCard(
-                        width: row.kind == .shorts ? Self.shortsCardWidth : Self.videoCardWidth, action: onSeeAll)
+                    TVSeeAllCard(isPortrait: row.kind == .shorts, action: onSeeAll)
+                        .frame(width: row.kind == .shorts ? Self.shortsCardWidth : Self.videoCardWidth)
+                        .accessibilityIdentifier(AccessibilityID.homeRowSeeAll(row.id))
                 }
             }
             .padding(.horizontal, Self.horizontalInset)
@@ -93,14 +97,9 @@ struct TVHomeRowView: View {
             }
         case .shorts:
             ForEach(row.videos) { video in
-                Button {
-                    onSelectVideo(video, row.videos)
-                } label: {
-                    ShortsCardView(video: video, onTap: { onSelectVideo(video, row.videos) })
-                        .frame(width: Self.shortsCardWidth, height: Self.shortsCardWidth * 16 / 9)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
+                ShortsCardView(video: video, onTap: { onSelectVideo(video, row.videos) })
+                    .frame(width: Self.shortsCardWidth, height: Self.shortsCardWidth * 16 / 9)
+                    .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
             }
         default:
             ForEach(row.videos) { video in
@@ -118,36 +117,16 @@ struct TVHomeRowView: View {
 
 // MARK: - Row header
 
-/// A row's title; with `onSeeAll`, a See All button in a full-width focus section, so Up from
-/// any card in the row lands on it.
+/// A row's title. Not focusable: See All is the card at the end of the row.
 struct TVHomeRowHeader: View {
-    let row: HomeRow
-    var onSeeAll: (() -> Void)?
+    let title: String
 
     var body: some View {
-        if let onSeeAll {
-            HStack {
-                Button(action: onSeeAll) {
-                    HStack(spacing: 12) {
-                        Text(row.title)
-                            .lineLimit(1)
-                        Image(systemName: AppSymbol.chevronRight)
-                            .foregroundStyle(.secondary)
-                    }
-                    .font(.title3.weight(.semibold))
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier(AccessibilityID.homeRowSeeAll(row.id))
-                Spacer(minLength: 0)
-            }
+        Text(title)
+            .font(.title3.weight(.semibold))
+            .lineLimit(1)
             .padding(.horizontal, TVHomeRowView.horizontalInset)
-            .focusSection()
-        } else {
-            Text(row.title)
-                .font(.title3.weight(.semibold))
-                .lineLimit(1)
-                .padding(.horizontal, TVHomeRowView.horizontalInset)
-        }
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -159,11 +138,10 @@ struct TVHomeRowHeader: View {
 struct TVHomeGridLines: View {
     let row: HomeRow
     let onSelectVideo: (Video, [Video]) -> Void
-    var onSeeAll: (() -> Void)?
     var onNearEnd: (() -> Void)?
 
     var body: some View {
-        TVHomeRowHeader(row: row, onSeeAll: onSeeAll)
+        TVHomeRowHeader(title: row.title)
         ForEach(Array(stride(from: 0, to: row.videos.count, by: TVHomeRowView.gridColumns)), id: \.self) { start in
             let line = Array(row.videos[start..<min(start + TVHomeRowView.gridColumns, row.videos.count)])
             TVVideoGridLine(
@@ -183,22 +161,29 @@ struct TVHomeGridLines: View {
 
 // MARK: - See All card
 
-private struct TVSeeAllCard: View {
-    let width: CGFloat
+/// The last card of a row: a thumbnail-sized tile that lifts like the video cards.
+struct TVSeeAllCard: View {
+    /// Shorts rows: a 9:16 tile.
+    var isPortrait = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 12) {
-                Image(systemName: AppSymbol.seeAll)
-                    .font(.title)
-                Text("See All")
-                    .font(.headline)
-            }
-            .frame(width: width * 0.6, height: width * 9 / 16)
+            RoundedRectangle(cornerRadius: 8)
+                .fill(.fill.tertiary)
+                .aspectRatio(isPortrait ? 9 / 16 : 16 / 9, contentMode: .fit)
+                .overlay {
+                    VStack(spacing: 12) {
+                        Image(systemName: AppSymbol.seeAll)
+                            .font(.title)
+                        Text("See All")
+                            .font(.headline)
+                    }
+                    .foregroundStyle(.secondary)
+                }
+                .hoverEffect(.highlight)
         }
-        .buttonStyle(.glass)
-        .accessibilityIdentifier(AccessibilityID.homeSeeAll)
+        .buttonStyle(.borderless)
     }
 }
 

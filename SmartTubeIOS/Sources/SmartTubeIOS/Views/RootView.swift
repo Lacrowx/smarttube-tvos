@@ -377,6 +377,9 @@ struct MainTVTabView: View {
     @State private var selectedTab: AppSection = .home
     /// Set by Home's See All to open a Library chip.
     @State private var requestedLibrarySection: LibraryView.LibrarySection?
+    /// Changes when the Settings tab is left, so coming back starts at its top level instead
+    /// of inside the category page that was open.
+    @State private var settingsStackID = UUID()
     @Environment(\.innerTubeAPI) private var api
 
     var body: some View {
@@ -384,13 +387,17 @@ struct MainTVTabView: View {
             ForEach(AppSection.allCases) { section in
                 Tab(value: section, role: section == .search ? .search : nil) {
                     NavigationStack { destination(for: section) }
+                        .id(section == .settings ? settingsStackID.uuidString : section.rawValue)
                 } label: {
                     Label(section.rawValue, systemImage: section.icon)
                 }
             }
         }
         .environment(searchVM)
-        // Clicking the selected Home tab again reloads Home (tvOS has no pull-to-refresh).
+        .onChange(of: selectedTab) { old, _ in
+            if old == .settings { settingsStackID = UUID() }
+        }
+        // Clicking the selected Home tab again scrolls Home to the top, then reloads it.
         .background(
             TVTabReselectDetector {
                 guard selectedTab == .home else { return }

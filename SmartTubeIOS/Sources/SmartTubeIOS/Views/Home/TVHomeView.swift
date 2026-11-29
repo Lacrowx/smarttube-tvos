@@ -3,7 +3,7 @@ import SmartTubeIOSCore
 import SwiftUI
 
 extension Notification.Name {
-    /// The Home tab was clicked while already selected: reload Home and scroll to the top.
+    /// The Home tab was clicked while already selected: scroll to the top; at the top, reload.
     static let tvHomeTabReselected = Notification.Name("com.smarttube.tvHomeTabReselected")
     /// Open the Library tab on a chip. userInfo: `["section": LibraryView.LibrarySection.rawValue]`.
     static let tvShowLibrarySection = Notification.Name("com.smarttube.tvShowLibrarySection")
@@ -28,8 +28,15 @@ struct TVHomeView: View {
     /// The `HomeRow.id` whose See All grid is open.
     @State private var seeAll: String?
     @State private var showSignIn = false
+    /// Home is scrolled to (or near) the top, so clicking the Home tab again reloads.
+    @State private var isAtTop = true
+    /// A reload the user asked for: shows the Refreshing badge until it finishes.
+    @State private var isManualRefresh = false
 
     private static let topID = "tvHome.top"
+    /// How far down still counts as the top: the featured card can sit a little below it.
+    private static let atTopTolerance: CGFloat = 200
+    private static let refreshBadgeMinimum: Duration = .seconds(1.2)
 
     init(api: InnerTubeAPI) {
         self.api = api
@@ -57,7 +64,6 @@ struct TVHomeView: View {
                             TVHomeGridLines(
                                 row: row,
                                 onSelectVideo: { video, list in play(video, from: list) },
-                                onSeeAll: seeAllAction(for: row),
                                 onNearEnd: { vm.loadMoreRecommended() })
                         } else {
                             TVHomeRowView(
@@ -77,9 +83,28 @@ struct TVHomeView: View {
             .ignoresSafeArea(edges: [.horizontal, .top])
             .accessibilityIdentifier(AccessibilityID.homeFeed)
             .overlay { emptyState }
+            .overlay(alignment: .top) { refreshingBadge }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top < Self.atTopTolerance
+            } action: { _, atTop in
+                isAtTop = atTop
+            }
+            // Like the Apple TV app: the first click goes back to the top, a click at the top
+            // reloads (tvOS has no pull-to-refresh).
             .onReceive(NotificationCenter.default.publisher(for: .tvHomeTabReselected)) { _ in
-                withAnimation { proxy.scrollTo(Self.topID, anchor: .top) }
-                vm.load()
+                if isAtTop {
+                    isManualRefresh = true
+                    vm.load()
+                } else {
+                    withAnimation { proxy.scrollTo(Self.topID, anchor: .top) }
+                }
+            }
+            // A first paint can take well under a second: keep the badge up long enough to read.
+            .task(id: isManualRefresh && !vm.isLoading) {
+                guard isManualRefresh, !vm.isLoading else { return }
+                try? await Task.sleep(for: Self.refreshBadgeMinimum)
+                guard !Task.isCancelled else { return }
+                withAnimation { isManualRefresh = false }
             }
         }
         .navigationDestination(item: $selectedVideo) { video in
@@ -134,6 +159,23 @@ struct TVHomeView: View {
         .padding(.top, 140)  // below the tab bar
         .focusSection()
         .accessibilityIdentifier(AccessibilityID.homeSignInBanner)
+    }
+
+    /// Shown during a reload the user asked for, below the tab bar.
+    @ViewBuilder private var refreshingBadge: some View {
+        if isManualRefresh, !vm.feed.rows.isEmpty {
+            HStack(spacing: 16) {
+                ProgressView()
+                Text("Refreshing")
+                    .font(.headline)
+            }
+            .padding(.horizontal, 32)
+            .padding(.vertical, 16)
+            .glassEffect(.regular, in: Capsule())
+            .padding(.top, auth.isSignedIn ? 140 : 300)  // below the tab bar (and the sign-in banner)
+            .transition(.opacity)
+            .accessibilityIdentifier(AccessibilityID.homeRefreshing)
+        }
     }
 
     @ViewBuilder private var emptyState: some View {
@@ -192,12 +234,35 @@ private struct TVHomeSeeAllView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text(row?.title ?? "")
                     .font(.title2.weight(.bold))
-                VideoGridSection(
-                    videos: videos, onSelect: { onSelect($0, videos) },
-                    loadMore: row?.kind == .recommended ? { vm.loadMoreRecommended() } : nil)
+                if row?.kind == .shorts {
+                    shortsGrid(videos)
+                } else {
+                    VideoGridSection(
+                        videos: videos, onSelect: { onSelect($0, videos) },
+                        loadMore: row?.kind == .recommended ? { vm.loadMoreRecommended() } : nil)
+                }
             }
             .padding(.horizontal, TVHomeRowView.horizontalInset)
         }
     }
+
+    /// Shorts stay portrait, as in their Home row: lines of `shortsColumns`.
+    private func shortsGrid(_ videos: [Video]) -> some View {
+        LazyVStack(alignment: .leading, spacing: TVHomeRowView.cardSpacing) {
+            ForEach(Array(stride(from: 0, to: videos.count, by: Self.shortsColumns)), id: \.self) { start in
+                HStack(spacing: TVHomeRowView.cardSpacing) {
+                    ForEach(videos[start..<min(start + Self.shortsColumns, videos.count)]) { video in
+                        ShortsCardView(video: video, onTap: { onSelect(video, videos) })
+                            .frame(width: TVHomeRowView.shortsCardWidth, height: TVHomeRowView.shortsCardWidth * 16 / 9)
+                            .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
+                    }
+                }
+                .focusSection()
+            }
+        }
+        .padding(.vertical, 20)
+    }
+
+    private static let shortsColumns = 7
 }
 #endif

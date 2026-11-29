@@ -84,7 +84,17 @@ struct TVSearchView: View {
             if vm.isLoading {
                 ProgressView().frame(maxWidth: .infinity).padding()
             }
-        } else if !vm.query.isEmpty, vm.error != nil || !vm.isLoading {
+        } else if !vm.query.isEmpty, vm.error != nil {
+            ContentUnavailableView {
+                Label("Couldn't Search", systemImage: AppSymbol.warning)
+            } description: {
+                Text("Check your connection and try again.")
+            } actions: {
+                Button("Try Again") { vm.search() }
+                    .primaryActionButtonStyle()
+            }
+            .padding(.top, 60)
+        } else if !vm.query.isEmpty, !vm.isLoading {
             ContentUnavailableView {
                 Label("No Results for “\(vm.query)”", systemImage: AppSymbol.search)
             } description: {

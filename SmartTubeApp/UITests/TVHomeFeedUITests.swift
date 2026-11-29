@@ -4,7 +4,7 @@ import XCTest
 // MARK: - TVHomeFeedUITests
 //
 // Verifies the tvOS Home tab: the featured videos and rows load, no error state on launch,
-// and clicking the selected Home tab again reloads Home and returns to the top.
+// and clicking the selected Home tab again returns to the top (and, at the top, reloads).
 //
 // Run against the "SmartTube tvOS" tvOS scheme:
 //   xcodebuild test -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS"
@@ -150,7 +150,7 @@ final class TVHomeFeedUITests: XCTestCase {
                 .matching(NSPredicate(format: "identifier BEGINSWITH 'home.' OR identifier BEGINSWITH 'video.card.'"))
                 .firstMatch.exists,
             "Up from the featured card must reach the tab bar")
-        // Select on the (selected) Home tab: reload and scroll to the top.
+        // Select on the (selected) Home tab: at the top, it reloads.
         remote.press(.select)
         XCTAssertTrue(element("home.featured.play").waitForExistence(timeout: 20), "Home must reload")
         Thread.sleep(forTimeInterval: 1.5)
