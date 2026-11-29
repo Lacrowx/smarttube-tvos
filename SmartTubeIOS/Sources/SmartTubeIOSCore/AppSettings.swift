@@ -36,6 +36,9 @@ public struct AppSettings: Codable {
 
     /// When `true`, the current video replays from the start instead of advancing.
     public var loopEnabled: Bool
+    /// When `true`, a live stream that falls behind the live edge jumps back to it
+    /// (see `LiveEdgePolicy`). Off by default.
+    public var keepUpWithLive: Bool
     /// When `true`, autoplay picks a random video from the related-videos list.
     public var shuffleEnabled: Bool
     /// When `true`, playing from the Current Queue picks a random remaining video instead of the next sequential one.
@@ -365,6 +368,7 @@ public struct AppSettings: Codable {
         controlsHideTimeout = 4
         videoGravityMode = .fit
         loopEnabled = false
+        keepUpWithLive = false
         shuffleEnabled = false
         queueShuffleEnabled = false
         defaultSection = BrowseSection.SectionType.home.rawValue
@@ -458,6 +462,7 @@ extension AppSettings {
         case controlsHideTimeout
         case videoGravityMode
         case loopEnabled
+        case keepUpWithLive
         case shuffleEnabled
         case queueShuffleEnabled
         case defaultSection
@@ -514,6 +519,7 @@ extension AppSettings {
         controlsHideTimeout = c.safeDecode(Int.self, forKey: .controlsHideTimeout, default: d.controlsHideTimeout)
         videoGravityMode = c.safeDecode(VideoGravityMode.self, forKey: .videoGravityMode, default: d.videoGravityMode)
         loopEnabled = c.safeDecode(Bool.self, forKey: .loopEnabled, default: d.loopEnabled)
+        keepUpWithLive = c.safeDecode(Bool.self, forKey: .keepUpWithLive, default: d.keepUpWithLive)
         shuffleEnabled = c.safeDecode(Bool.self, forKey: .shuffleEnabled, default: d.shuffleEnabled)
         queueShuffleEnabled = c.safeDecode(Bool.self, forKey: .queueShuffleEnabled, default: d.queueShuffleEnabled)
         defaultSection = c.safeDecode(String.self, forKey: .defaultSection, default: d.defaultSection)

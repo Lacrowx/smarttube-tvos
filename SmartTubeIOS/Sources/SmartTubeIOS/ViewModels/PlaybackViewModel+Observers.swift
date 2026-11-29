@@ -33,11 +33,25 @@ extension PlaybackViewModel {
                 self.checkSponsorSkip(at: seconds)
                 self.updateCaptionCue(for: seconds)
                 if self.statsForNerdsVisible { self.updateStatsSnapshot() }
+                self.keepUpWithLiveIfNeeded(position: seconds)
                 if self.isPlaying, self.settings.historyState == .enabled, self.duration > 0 {
                     await self.tracker.checkpointIfDue(position: seconds, duration: self.duration)
                 }
             }
         }
+    }
+
+    /// Settings > Keep up with live: jumps a lagging live stream back near the live edge.
+    private func keepUpWithLiveIfNeeded(position: TimeInterval) {
+        guard settings.keepUpWithLive, isPlaying, (playerInfo?.video.isLive ?? currentVideo?.isLive) == true,
+            let edge = player.currentItem?.seekableTimeRanges.last?.timeRangeValue.end.seconds
+        else { return }
+        let since = lastLiveCatchUp.map { Date().timeIntervalSince($0) }
+        guard let target = LiveEdgePolicy.catchUpTarget(position: position, liveEdge: edge, sinceLastCatchUp: since)
+        else { return }
+        lastLiveCatchUp = Date()
+        playerLog.notice("[live] \(Int(edge - position))s behind the live edge — jumping to \(Int(target))s")
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
 
     /// While Apple's player owns play/pause, a rate change is the user's play/pause: sync
