@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 #if canImport(FoundationNetworking)
@@ -29,20 +30,30 @@ public actor SponsorBlockService {
 
     /// Fetches sponsor segments for `videoId`.  Returns an empty array if the
     /// video has no segments or the request fails.
+    ///
+    /// Uses SponsorBlock's privacy lookup: the request carries only the first 4 hex
+    /// characters of the video ID's SHA-256, so the server never learns which video is
+    /// playing. It answers with every video sharing that prefix; ours is picked locally.
     public func fetchSegments(videoId: String, categories: Set<SponsorSegment.Category>) async -> [SponsorSegment] {
         guard !categories.isEmpty else { return [] }
         let cats = categories.map { "\"\($0.rawValue)\"" }.joined(separator: ",")
-        let urlStr = "\(baseURL)/skipSegments?videoID=\(videoId)&categories=[\(cats)]"
+        let urlStr = "\(baseURL)/skipSegments/\(Self.hashPrefix(of: videoId))?categories=[\(cats)]"
         guard let url = URL(string: urlStr.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? urlStr)
         else { return [] }
 
         do {
             let (data, _) = try await session.data(from: url)
-            let raw = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? []
+            let videos = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? []
+            let raw = videos.first { $0["videoID"] as? String == videoId }?["segments"] as? [[String: Any]] ?? []
             return raw.compactMap { parse($0) }
         } catch {
             return []
         }
+    }
+
+    /// First 4 hex characters of the SHA-256 of `videoId`, as SponsorBlock's hash lookup expects.
+    static func hashPrefix(of videoId: String) -> String {
+        SHA256.hash(data: Data(videoId.utf8)).prefix(2).map { String(format: "%02x", $0) }.joined()
     }
 
     private func parse(_ dict: [String: Any]) -> SponsorSegment? {

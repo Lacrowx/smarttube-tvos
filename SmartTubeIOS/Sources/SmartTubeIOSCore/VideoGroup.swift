@@ -261,6 +261,7 @@ public struct SponsorSegment: Identifiable, Codable, Equatable, Sendable {
         case intro = "intro"
         case outro = "outro"
         case preview = "preview"
+        case hook = "hook"
         case filler = "filler"
         case musicOfftopic = "music_offtopic"
         case poiHighlight = "poi_highlight"

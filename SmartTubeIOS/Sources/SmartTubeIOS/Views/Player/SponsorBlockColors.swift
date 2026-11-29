@@ -16,6 +16,7 @@ extension SponsorSegment.Category {
         case .intro: return Color(red: 0.00, green: 1.00, blue: 1.00)  // #00ffff
         case .outro: return Color(red: 0.01, green: 0.01, blue: 0.93)  // #0202ed
         case .preview: return Color(red: 0.00, green: 0.56, blue: 0.84)  // #008fd6
+        case .hook: return Color(red: 0.22, green: 0.34, blue: 0.60)  // #395699
         case .filler: return Color(red: 0.45, green: 0.00, blue: 0.67)  // #7300ab
         case .musicOfftopic: return Color(red: 1.00, green: 0.60, blue: 0.00)  // #ff9900
         case .poiHighlight: return Color(red: 1.00, green: 0.09, blue: 0.52)  // #ff1684
@@ -31,6 +32,7 @@ extension SponsorSegment.Category {
         case .intro: return String(localized: "Intro/Recap", bundle: .module)
         case .outro: return String(localized: "Outro/Credits", bundle: .module)
         case .preview: return String(localized: "Preview/Hook", bundle: .module)
+        case .hook: return String(localized: "Hook/Greetings", bundle: .module)
         case .filler: return String(localized: "Filler Tangent", bundle: .module)
         case .musicOfftopic: return String(localized: "Music (Off-Topic)", bundle: .module)
         case .poiHighlight: return String(localized: "Highlight", bundle: .module)

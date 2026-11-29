@@ -65,7 +65,7 @@ extension TOSPlayerViewModel {
         // Format: "<start>-<end>:<category>[,<start>-<end>:<category>...]"
         //   e.g. "--uitesting-inject-sponsor-segments=2-6:sponsor"
         // <category> must match a SponsorSegment.Category rawValue (sponsor, selfpromo,
-        // interaction, intro, outro, preview, filler, music_offtopic, poi_highlight).
+        // interaction, intro, outro, preview, hook, filler, music_offtopic, poi_highlight).
         if let injectArg = ProcessInfo.processInfo.arguments.first(where: {
             $0.hasPrefix("--uitesting-inject-sponsor-segments=")
         }) {

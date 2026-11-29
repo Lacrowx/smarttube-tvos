@@ -51,7 +51,10 @@ struct SponsorBlockServiceTests {
     @Test("fetchSegments parses the API's own segment UUID into apiUUID")
     func fetchSegmentsParsesApiUUID() async {
         let responseJSON: [[String: Any]] = [
-            ["segment": [10.0, 30.0], "category": "sponsor", "UUID": "abc123def456"]
+            [
+                "videoID": "testvid",
+                "segments": [["segment": [10.0, 30.0], "category": "sponsor", "UUID": "abc123def456"]],
+            ]
         ]
         let body = try! JSONSerialization.data(withJSONObject: responseJSON)
         StubURLProtocol.responses = ["skipSegments": (200, body)]
@@ -68,7 +71,7 @@ struct SponsorBlockServiceTests {
     @Test("fetchSegments leaves apiUUID nil when the API response omits it")
     func fetchSegmentsHandlesMissingUUID() async {
         let responseJSON: [[String: Any]] = [
-            ["segment": [10.0, 30.0], "category": "sponsor"]
+            ["videoID": "testvid", "segments": [["segment": [10.0, 30.0], "category": "sponsor"]]]
         ]
         let body = try! JSONSerialization.data(withJSONObject: responseJSON)
         StubURLProtocol.responses = ["skipSegments": (200, body)]
@@ -78,6 +81,31 @@ struct SponsorBlockServiceTests {
 
         #expect(segments.count == 1)
         #expect(segments.first?.apiUUID == nil)
+    }
+
+    @Test("fetchSegments sends only a hash prefix and keeps only the requested video")
+    func fetchSegmentsUsesHashPrefix() async throws {
+        let responseJSON: [[String: Any]] = [
+            ["videoID": "othervid", "segments": [["segment": [1.0, 2.0], "category": "sponsor"]]],
+            ["videoID": "testvid", "segments": [["segment": [5.0, 9.0], "category": "hook"]]],
+        ]
+        let body = try JSONSerialization.data(withJSONObject: responseJSON)
+        StubURLProtocol.responses = ["skipSegments": (200, body)]
+        StubURLProtocol.capturedURLs = [:]
+        let service = makeService()
+
+        let segments = await service.fetchSegments(videoId: "testvid", categories: [.sponsor, .hook])
+
+        #expect(segments.map(\.category) == [.hook])
+        let url = StubURLProtocol.capturedURLs["skipSegments"]
+        #expect(url?.path == "/api/skipSegments/\(SponsorBlockService.hashPrefix(of: "testvid"))")
+        #expect(url?.absoluteString.contains("testvid") == false)
+    }
+
+    @Test("hashPrefix is the first 4 hex characters of the video ID's SHA-256")
+    func hashPrefixMatchesSHA256() {
+        // printf dQw4w9WgXcQ | shasum -a 256 starts with "5f6b"
+        #expect(SponsorBlockService.hashPrefix(of: "dQw4w9WgXcQ") == "5f6b")
     }
 
     @Test("reportIncorrect sends a downvote (type=0) with the segment's UUID")
