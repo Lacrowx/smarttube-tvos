@@ -40,7 +40,7 @@ struct TVHomeFeedViewModelTests {
     @Test("Signed in: every row appears; subscribed channels stay out of Because You Watched only")
     func signedInRows() async {
         let mock = signedInMock()
-        let vm = TVHomeFeedViewModel(api: mock)
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
@@ -60,7 +60,7 @@ struct TVHomeFeedViewModelTests {
     @Test("Signed out: no personal requests, only recommendations and Shorts")
     func signedOut() async {
         let mock = signedInMock()
-        let vm = TVHomeFeedViewModel(api: mock)
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
         await settle { vm.feed.rows.contains { $0.kind == .shorts } }
@@ -73,7 +73,7 @@ struct TVHomeFeedViewModelTests {
 
     @Test("Hide Shorts removes the Shorts row")
     func hideShorts() async {
-        let vm = TVHomeFeedViewModel(api: signedInMock(), hideShorts: true)
+        let vm = TVHomeFeedViewModel(api: signedInMock(), hideShorts: true, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
@@ -83,7 +83,7 @@ struct TVHomeFeedViewModelTests {
 
     @Test("Not interested removes the video from the page")
     func hideVideo() async {
-        let vm = TVHomeFeedViewModel(api: signedInMock())
+        let vm = TVHomeFeedViewModel(api: signedInMock(), localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
@@ -99,7 +99,7 @@ struct TVHomeFeedViewModelTests {
     func reloadAfterFailedLoad() async {
         let mock = signedInMock()
         mock.errorToThrow = APIError.httpError(401)
-        let vm = TVHomeFeedViewModel(api: mock)
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("expired")
         await settle { vm.loadedAt != nil }
@@ -114,7 +114,7 @@ struct TVHomeFeedViewModelTests {
     @Test("A routine token refresh after a good load doesn't reload Home")
     func noReloadOnRoutineRefresh() async {
         let mock = signedInMock()
-        let vm = TVHomeFeedViewModel(api: mock)
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
@@ -130,7 +130,7 @@ struct TVHomeFeedViewModelTests {
         mock.historyResult = VideoGroup(
             title: "History", videos: [video("h1", progress: 0.5), video("h2"), video("h3")])
         mock.relatedResults = ["h1": [video("a")], "h2": [video("b")], "h3": [video("c")]]
-        let vm = TVHomeFeedViewModel(api: mock)
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         let sources = { vm.feed.rows.compactMap(\.relatedSourceID) }
@@ -147,7 +147,7 @@ struct TVHomeFeedViewModelTests {
         let mock = signedInMock()
         mock.searchResult = VideoGroup(title: "Trending", videos: (1...10).map { video("t\($0)") })
         mock.relatedResults["r-sub"] = (1...10).map { video("more\($0)") }
-        let vm = TVHomeFeedViewModel(api: mock)
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
@@ -171,7 +171,7 @@ struct TVHomeFeedViewModelTests {
         let mock = signedInMock()
         mock.relatedResults["r-sub"] = [video("r2")]  // already shown
         mock.relatedResults["r1"] = (1...8).map { video("next\($0)") }
-        let vm = TVHomeFeedViewModel(api: mock)
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
@@ -182,5 +182,29 @@ struct TVHomeFeedViewModelTests {
         await settle { recommended().contains("next8") }
 
         #expect(recommended().contains("next8"))
+    }
+
+    @Test("Continue Watching starts with this device's videos and their progress here")
+    func continueWatchingUsesDeviceHistory() async {
+        let mock = signedInMock()
+        mock.historyResult = VideoGroup(
+            title: "History", videos: [video("acc1", progress: 0.4), video("both", progress: 0.1)])
+        let local = [video("dev1", progress: 0.5), video("both", progress: 0.6)]
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { local })
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        let continueWatching = { vm.feed.rows.first { $0.kind == .continueWatching }?.videos ?? [] }
+        await settle { continueWatching().count == 3 }
+
+        #expect(continueWatching().map(\.id) == ["dev1", "both", "acc1"])
+        #expect(continueWatching().first { $0.id == "both" }?.watchProgress == 0.6)
+    }
+
+    @Test("Merging keeps the account's progress when this device has none")
+    func mergingFallsBackToAccountProgress() {
+        let merged = TVHomeFeedViewModel.merging(
+            local: [video("a")], account: [video("a", progress: 0.3), video("b", progress: 0.2)])
+        #expect(merged.map(\.id) == ["a", "b"])
+        #expect(merged.first?.watchProgress == 0.3)
     }
 }

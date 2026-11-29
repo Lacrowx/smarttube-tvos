@@ -51,10 +51,8 @@ public struct ChannelView: View {
             guard let id = vm.channel?.id else { return }
             isFollowedLocally = await LocalSubscriptionStore.shared.isFollowing(id)
         }
-        #if !os(iOS) && !os(macOS)
-        .fullScreenCover(item: $selectedVideo) { video in
-            PlayerView(video: video, api: api)
-        }
+        #if os(tvOS)
+        .tvPlayerCover(item: $selectedVideo, api: api)
         #endif
         #if os(macOS)
         .navigationDestination(item: $selectedVideo) { video in

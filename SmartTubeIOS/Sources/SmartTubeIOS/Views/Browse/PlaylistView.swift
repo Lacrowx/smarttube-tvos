@@ -71,9 +71,7 @@ public struct PlaylistView: View {
             vm.load(playlistId: playlistId)
         }
         #if os(tvOS)
-        .navigationDestination(item: $selectedVideo) { video in
-            PlayerView(video: video, api: api)
-        }
+        .tvPlayerCover(item: $selectedVideo, api: api)
         #endif
         .navigationDestination(item: $channelDestination) { dest in
             ChannelView(channelId: dest.channelId)

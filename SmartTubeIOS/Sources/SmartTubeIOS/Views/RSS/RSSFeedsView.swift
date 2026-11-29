@@ -65,9 +65,7 @@ struct RSSFeedsView: View {
             ManageRSSFeedsView()
         }
         #if os(tvOS)
-        .navigationDestination(item: $selectedVideo) { video in
-            PlayerView(video: video, api: api)
-        }
+        .tvPlayerCover(item: $selectedVideo, api: api)
         #endif
         .task {
             vm.load()

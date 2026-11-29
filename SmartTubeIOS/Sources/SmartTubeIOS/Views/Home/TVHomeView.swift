@@ -107,9 +107,7 @@ struct TVHomeView: View {
                 withAnimation { isManualRefresh = false }
             }
         }
-        .navigationDestination(item: $selectedVideo) { video in
-            PlayerView(video: video, api: api)
-        }
+        .tvPlayerCover(item: $selectedVideo, api: api)
         .navigationDestination(item: $selectedPlaylist) { playlist in
             PlaylistView(playlistId: playlist.id, playlistTitle: playlist.title, api: api)
         }
@@ -132,6 +130,10 @@ struct TVHomeView: View {
         }
         // Back from the player or another tab: the app can stay in the foreground for days.
         .onAppear { vm.refreshIfStale() }
+        // Back from the player: the video just watched belongs in Continue Watching.
+        .onChange(of: selectedVideo) { old, new in
+            if old != nil, new == nil { vm.refreshContinueWatching() }
+        }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
         .onChange(of: store.settings.tvHiddenBecauseYouWatched) { _, hidden in vm.hiddenRelatedSources = hidden }
         .onChange(of: store.settings.hideShorts) { _, hide in vm.hideShorts = hide }

@@ -57,6 +57,10 @@ public final class TVHomeFeedViewModel {
     }
 
     private let api: any InnerTubeAPIProtocol
+    /// Videos started on this device, newest first, with their progress here. YouTube doesn't
+    /// reliably credit the app's playback to the account's history, so Continue Watching
+    /// starts with these.
+    private let localHistory: @MainActor () async -> [Video]
     private var hasAuthToken = false
     private var authToken: String?
     /// The last load's signed-in requests failed (e.g. an expired token after the TV slept).
@@ -79,9 +83,11 @@ public final class TVHomeFeedViewModel {
         api: any InnerTubeAPIProtocol,
         enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
         hideShorts: Bool = false,
-        hiddenRelatedSources: Set<String> = []
+        hiddenRelatedSources: Set<String> = [],
+        localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory
     ) {
         self.api = api
+        self.localHistory = localHistory
         self.enabledRows = enabledRows
         self.hideShorts = hideShorts
         self.hiddenRelatedSources = hiddenRelatedSources
@@ -142,7 +148,7 @@ public final class TVHomeFeedViewModel {
 
             async let history = Self.history(api)
             async let playlists = Self.playlists(api)
-            sources.history = await history
+            sources.history = Self.merging(local: await localHistory(), account: await history)
             guard !Task.isCancelled else { return }
             recompose()
             sources.related = await Self.related(api, history: sources.history, hidden: hiddenRelatedSources)
@@ -159,6 +165,51 @@ public final class TVHomeFeedViewModel {
         guard !isLoading, let loadedAt else { return }
         if Date().timeIntervalSince(loadedAt) > threshold { load() }
     }
+
+    /// Updates Continue Watching after a video was watched (back from the player): this
+    /// device's progress first, then the account's history again.
+    public func refreshContinueWatching() {
+        guard hasAuthToken, loadedAt != nil else { return }
+        let api = self.api
+        Task {
+            let local = await localHistory()
+            sources.history = Self.merging(local: local, account: sources.history)
+            recompose()
+            let account = await Self.history(api)
+            guard !account.isEmpty else { return }
+            sources.history = Self.merging(local: local, account: account)
+            recompose()
+        }
+    }
+
+    /// This device's history first (newest first), then the account's videos not in it. A
+    /// video's progress on this device wins: the account's lags behind or is missing.
+    nonisolated static func merging(local: [Video], account: [Video]) -> [Video] {
+        let localIDs = Set(local.map(\.id))
+        let accountByID = Dictionary(account.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let merged = local.map { video in
+            guard let fromAccount = accountByID[video.id] else { return video }
+            var merged = fromAccount
+            merged.watchProgress = video.watchProgress ?? fromAccount.watchProgress
+            return merged
+        }
+        return merged + account.filter { !localIDs.contains($0.id) }
+    }
+
+    /// The default `localHistory`: `LocalWatchHistoryStore`'s videos with their saved
+    /// progress from `VideoStateStore` (nil when none is saved, e.g. finished).
+    public static func deviceHistory() async -> [Video] {
+        var videos: [Video] = []
+        for entry in LocalWatchHistoryStore.shared.entries.prefix(localHistoryLimit) {
+            var video = entry.video
+            video.watchProgress = await VideoStateStore.shared.state(for: video.id)?.watchedFraction
+            videos.append(video)
+        }
+        return videos
+    }
+
+    /// How many of this device's recent videos Continue Watching looks at.
+    static let localHistoryLimit = 50
 
     /// Fetches Because You Watched again, so a hidden row's place goes to the next watched video.
     private func reloadRelated() {

@@ -83,7 +83,9 @@ public struct LibraryView: View {
         #if os(iOS) || os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
-        #if !os(iOS)
+        #if os(tvOS)
+        .tvPlayerCover(item: $selectedVideo, api: api)
+        #elseif !os(iOS)
         .navigationDestination(item: $selectedVideo) { video in
             PlayerView(video: video, api: api)
         }

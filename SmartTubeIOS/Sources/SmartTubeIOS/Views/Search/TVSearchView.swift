@@ -45,9 +45,7 @@ struct TVSearchView: View {
             guard !Task.isCancelled else { return }
             vm.search(recordHistory: false)
         }
-        .navigationDestination(item: $selectedVideo) { video in
-            PlayerView(video: video, api: api)
-        }
+        .tvPlayerCover(item: $selectedVideo, api: api)
         .navigationDestination(item: $channelDestination) { destination in
             ChannelView(channelId: destination.channelId)
         }
