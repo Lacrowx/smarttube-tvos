@@ -761,7 +761,7 @@ struct BrowseViewModelTests {
         let section = BrowseSection(id: "watchLater", title: "Watch Later", type: .watchLater)
         let vm = BrowseViewModel(api: mock, initialSection: section, watchLaterMembership: membership)
         await vm.updateAuthToken("fake-token")
-        await waitForTasks(timeout: 5, until: { vm.videoGroups.first?.videos.count == 2 })
+        await waitForTasks(until: { vm.videoGroups.first?.videos.count == 2 })
         #expect(vm.videoGroups.first?.videos.map(\.id) == ["justsaved_CCCC", "wlvid_AAAA"])
         #expect(vm.videoGroups.first?.videos.first?.playlistId == "WL")
     }
@@ -798,7 +798,7 @@ struct BrowseViewModelTests {
         await waitForTasks()  // updateAuthToken reloads the section; measure only the load below
         mock.calls.removeAll()
         vm.loadContent(for: section, refresh: true, source: "test")
-        await waitForTasks(timeout: 5, until: { mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 2 })
+        await waitForTasks(until: { mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 2 })
 
         #expect(mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 2)
     }
