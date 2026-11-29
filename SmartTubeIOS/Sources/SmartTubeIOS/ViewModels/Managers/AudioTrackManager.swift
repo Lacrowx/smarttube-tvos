@@ -160,11 +160,19 @@ final class AudioTrackManager {
                 playerLog.notice(
                     "  AudioOption: locale=\(locale) isMainContent=\(isMainContent) isAuxiliary=\(isAuxiliary) isDefault=\(isDefault) isOriginal=\(isOriginal) displayName=\(displayName)"
                 )
+                let isAudioDescription =
+                    option.hasMediaCharacteristic(.describesVideoForAccessibility)
+                    || option.displayName.localizedCaseInsensitiveContains("descriptive")
+                // An audio description track usually shares its locale with the original, so it
+                // gets its own ID to keep both selectable.
+                let trackID = isAudioDescription ? "\(locale).audio-description" : locale
                 let track = AudioTrack(
-                    id: locale, name: displayName,
-                    languageCode: locale, isOriginal: isOriginal)
+                    id: trackID,
+                    name: isAudioDescription ? AudioTrack.audioDescriptionName(for: displayName) : displayName,
+                    languageCode: locale, isOriginal: isOriginal,
+                    isAudioDescription: isAudioDescription)
                 tracks.append(track)
-                optionMap[locale] = option
+                optionMap[trackID] = option
             }
             var originalCount = tracks.filter(\.isOriginal).count
             playerLog.notice(
@@ -176,16 +184,13 @@ final class AudioTrackManager {
             if originalCount == 0, tracks.count > 1 {
                 let nonAuxiliaryLocales = optionMap.filter { _, opt in
                     !opt.hasMediaCharacteristic(.isAuxiliaryContent)
+                        && !opt.hasMediaCharacteristic(.describesVideoForAccessibility)
                 }.map(\.key)
                 playerLog.notice(
                     "AudioTrackManager: Phase 3 — \(nonAuxiliaryLocales.count) non-auxiliary track(s): \(nonAuxiliaryLocales.joined(separator: ", "))"
                 )
                 if nonAuxiliaryLocales.count == 1, let locale = nonAuxiliaryLocales.first {
-                    tracks = tracks.map { t in
-                        AudioTrack(
-                            id: t.id, name: t.name, languageCode: t.languageCode,
-                            isOriginal: t.id == locale)
-                    }
+                    tracks = tracks.map { $0.withOriginal($0.id == locale) }
                     originalCount = 1
                     playerLog.notice("AudioTrackManager: Phase 3 — marked \(locale) as original")
                 }
@@ -195,15 +200,11 @@ final class AudioTrackManager {
             // audio LAST in the HLS manifest when other tracks are AI dubs. Confirmed in
             // logs: all 13 tracks had isMainProgramContent=true, defaultOption=nil, and
             // the original English (en-US) was the final option.
-            if originalCount == 0, let lastTrack = tracks.last {
+            if originalCount == 0, let lastTrack = tracks.last(where: { !$0.isAudioDescription }) {
                 playerLog.notice(
                     "AudioTrackManager: Phase 4 — marking last track (\(lastTrack.id)) as original (YouTube puts creator audio last)"
                 )
-                tracks = tracks.map { t in
-                    AudioTrack(
-                        id: t.id, name: t.name, languageCode: t.languageCode,
-                        isOriginal: t.id == lastTrack.id)
-                }
+                tracks = tracks.map { $0.withOriginal($0.id == lastTrack.id) }
                 originalCount = 1
             }
 
