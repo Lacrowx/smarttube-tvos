@@ -45,17 +45,12 @@ public struct FeedbackPanelTokens: Equatable, Sendable {
 
     /// Parses `content.engagementPanelSectionListRenderer.content.listViewModel.listItems`.
     public static func parse(panelResponse json: [String: Any]) -> FeedbackPanelTokens {
-        let items =
-            ((((json["content"] as? [String: Any])?["engagementPanelSectionListRenderer"] as? [String: Any])?[
-                "content"] as? [String: Any])?["listViewModel"] as? [String: Any])?["listItems"] as? [[String: Any]]
-            ?? []
+        let listPath = ["content", "engagementPanelSectionListRenderer", "content", "listViewModel"]
+        let items = dictionary(json, at: listPath)?["listItems"] as? [[String: Any]] ?? []
+        let commandPath = ["listItemViewModel", "rendererContext", "commandContext", "onTap", "innertubeCommand"]
         var tokens = FeedbackPanelTokens()
         for item in items {
-            guard
-                let command = ((((item["listItemViewModel"] as? [String: Any])?["rendererContext"] as? [String: Any])?[
-                    "commandContext"] as? [String: Any])?["onTap"] as? [String: Any])?["innertubeCommand"]
-                    as? [String: Any]
-            else { continue }
+            guard let command = dictionary(item, at: commandPath) else { continue }
             if let token = (command["feedbackEndpoint"] as? [String: Any])?["feedbackToken"] as? String {
                 tokens.notInterested = tokens.notInterested ?? token
             } else if let popup = command["openPopupAction"], let token = firstFeedbackToken(in: popup) {
@@ -63,6 +58,12 @@ public struct FeedbackPanelTokens: Equatable, Sendable {
             }
         }
         return tokens
+    }
+
+    private static func dictionary(_ root: [String: Any], at path: [String]) -> [String: Any]? {
+        var current: [String: Any]? = root
+        for key in path { current = current?[key] as? [String: Any] }
+        return current
     }
 
     private static func firstFeedbackToken(in value: Any, depth: Int = 0) -> String? {
