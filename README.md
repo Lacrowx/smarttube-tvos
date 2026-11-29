@@ -74,16 +74,20 @@ open SmartTube.xcworkspace
 Select the **SmartTube tvOS** scheme (the tvOS app) and run it on an Apple TV simulator or device.
 `just build-tvos` builds it for the simulator from the command line without signing.
 
-To run on a real Apple TV, copy `SmartTubeApp/Config/Secrets.xcconfig.example` to
-`SmartTubeApp/Config/Secrets.xcconfig` and fill in your Apple Developer Team ID:
+### Running on your Apple TV
 
-```
-DEVELOPMENT_TEAM = YOUR_TEAM_ID
-SMARTTUBE_TV_TEAM = YOUR_TEAM_ID
-```
+A free Apple ID is enough; no paid developer account is needed.
 
-`Secrets.xcconfig` is gitignored. No other keys or accounts are needed: sign-in uses YouTube's
-TV device-code flow.
+1. In Xcode, add your Apple ID under **Settings → Accounts**.
+2. Select the **SmartTube tvOS** target → **Signing & Capabilities**, keep "Automatically manage
+   signing" on, and pick your **Personal Team**.
+3. Change the **Bundle Identifier** if Xcode says `com.lacrowx.smarttube` is taken (any unique
+   ID, e.g. `com.yourname.smarttube`).
+4. Pair your Apple TV with Xcode (**Window → Devices and Simulators**) and run.
+
+With a free account the app has to be reinstalled every 7 days. Don't commit the team or bundle
+ID change Xcode makes in `project.pbxproj`. No other keys are needed: sign-in uses YouTube's TV
+device-code flow.
 
 ### Project structure
 

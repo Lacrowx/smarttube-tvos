@@ -37,7 +37,8 @@ to list the commands.
    `fix(player): keep the selected caption track (#42)`.
 6. Open a pull request and fill in the template.
 
-Never commit `Secrets.xcconfig` or any other file with credentials.
+Never commit your signing team or bundle ID change in `project.pbxproj`, or any file with
+credentials.
 
 ## License
 
