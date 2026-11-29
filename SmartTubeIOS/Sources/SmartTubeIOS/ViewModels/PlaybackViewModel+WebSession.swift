@@ -53,13 +53,18 @@ extension PlaybackViewModel {
     private func fetchAdaptivePlayerInfoThroughWebSession(videoId: String) async -> PlayerInfo? {
         if hasAuthToken {
             let api = self.api
-            if let info = await solvedAdaptivePlayerInfo(
-                videoId: videoId, route: "TV sign-in",
-                fetch: { sts in
-                    try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: videoId, signatureTimestamp: sts)
-                })
-            {
-                return info
+            // A second request: some videos' files are all refused for a while, and fresh URLs
+            // are sometimes served where the first ones weren't.
+            for attempt in 1...Self.tvSignInAttempts {
+                if let info = await solvedAdaptivePlayerInfo(
+                    videoId: videoId, route: "TV sign-in (attempt \(attempt))",
+                    fetch: { sts in
+                        try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: videoId, signatureTimestamp: sts)
+                    })
+                {
+                    return info
+                }
+                guard !Task.isCancelled else { return nil }
             }
         }
         guard let sapisid = WebSession.storedSAPISID() else { return nil }
@@ -94,7 +99,11 @@ extension PlaybackViewModel {
             let ladder = solved.av1VideoLadder(maximumHeight: nil).compactMap(\.url)
             if !ladder.isEmpty {
                 let refused = await Self.refusedTop(of: ladder)
-                guard refused.count < ladder.count else { return nil }
+                guard refused.count < ladder.count else {
+                    webSessionLog.error(
+                        "\(route, privacy: .public): every AV1 file refused for \(videoId, privacy: .public)")
+                    return nil
+                }
                 if !refused.isEmpty {
                     solved = solved.droppingFormats(at: Set(refused))
                     webSessionLog.notice(
@@ -112,6 +121,9 @@ extension PlaybackViewModel {
         }
     }
 
+    /// How many times the TV sign-in route asks for fresh URLs when the CDN refuses them all.
+    static let tvSignInAttempts = 2
+
     /// The URLs at the top of `ladder` (best first) the CDN refuses, up to the first one it
     /// serves: the top gets the usual wait for fresh URLs, the rest one check each.
     private static func refusedTop(of ladder: [URL]) async -> [URL] {
@@ -121,6 +133,7 @@ extension PlaybackViewModel {
                 index == 0
                 ? (200..<300).contains(await WebSessionHLS.waitUntilServed(url)) : await WebSessionHLS.isServed(url)
             if served { break }
+            webSessionLog.notice("refused: \(url.host() ?? "?", privacy: .public) rung \(index + 1)/\(ladder.count)")
             refused.append(url)
         }
         return refused
