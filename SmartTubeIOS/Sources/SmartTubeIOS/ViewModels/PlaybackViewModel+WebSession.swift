@@ -70,14 +70,23 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Runs `fetch` with the current player script's signatureTimestamp, solves every format's
-    /// `n`, and waits until the CDN serves the top AV1 file.
+    /// Runs `fetch` with the current player script's signatureTimestamp, solves the scrambled
+    /// URLs some videos come with and every format's `n`, and waits until the CDN serves the top
+    /// AV1 file.
     private func solvedAdaptivePlayerInfo(
         videoId: String, route: String, fetch: (Int) async throws -> PlayerInfo
     ) async -> PlayerInfo? {
         do {
             let player = try await NChallengeSolver.shared.currentPlayer()
-            let info = try await fetch(player.signatureTimestamp)
+            var info = try await fetch(player.signatureTimestamp)
+            if !info.signatureChallenges.isEmpty {
+                let signatures = try await NChallengeSolver.shared.solve(
+                    info.signatureChallenges, kind: "sig", player: player)
+                info = info.solvingSignatures(signatures)
+                webSessionLog.notice(
+                    "\(route, privacy: .public): solved \(signatures.count) scrambled URLs for \(videoId, privacy: .public)"
+                )
+            }
             let solutions = try await NChallengeSolver.shared.solve(info.nChallenges, player: player)
             let solved = info.solvingNChallenges(solutions)
             // The CDN refuses fresh URLs for a moment; wait until the top file is served.

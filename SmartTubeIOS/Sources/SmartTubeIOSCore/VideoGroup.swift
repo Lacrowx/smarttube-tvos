@@ -201,10 +201,13 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
     /// Audio formats of multi-language videos: `true` for the creator's original track,
     /// `false` for a dub, `nil` when YouTube gives no language info (single-track videos).
     public var isOriginalAudio: Bool?
+    /// A format whose URL YouTube sent scrambled (`url` is nil until it's solved, see
+    /// `PlayerInfo.solvingSignatures`).
+    public var signatureCipher: SignatureCipher?
 
     public init(
         id: UUID = UUID(), label: String, width: Int, height: Int, fps: Int, mimeType: String, url: URL? = nil,
-        bitrate: Int? = nil, isOriginalAudio: Bool? = nil
+        bitrate: Int? = nil, isOriginalAudio: Bool? = nil, signatureCipher: SignatureCipher? = nil
     ) {
         self.id = id
         self.label = label
@@ -215,6 +218,7 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
         self.url = url
         self.bitrate = bitrate
         self.isOriginalAudio = isOriginalAudio
+        self.signatureCipher = signatureCipher
     }
 
     /// Quality tier from YouTube's own label (`"2160p60"` → 2160), falling back to the pixel

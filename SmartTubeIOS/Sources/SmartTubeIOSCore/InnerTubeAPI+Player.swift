@@ -304,7 +304,9 @@ extension InnerTubeAPI {
             "contentPlaybackContext": ["html5Preference": "HTML5_PREF_WANTS", "signatureTimestamp": signatureTimestamp]
         ]
         let data = try await postTVSamsung(body: body, bearerToken: bearerToken)
-        return try parsePlayerInfo(from: data, videoId: videoId)
+        // Some videos come back with scrambled URLs; the caller solves them with the player
+        // script whose signatureTimestamp is sent here.
+        return try parsePlayerInfo(from: data, videoId: videoId, acceptsSignatureCipher: true)
     }
 
     /// Adaptive formats through the web session for the 4K routes after a bot check: the
@@ -739,7 +741,9 @@ extension InnerTubeAPI {
         return .unavailable(reason)
     }
 
-    private func parsePlayerInfo(from json: [String: Any], videoId: String) throws -> PlayerInfo {
+    private func parsePlayerInfo(
+        from json: [String: Any], videoId: String, acceptsSignatureCipher: Bool = false
+    ) throws -> PlayerInfo {
         let videoDetails = json["videoDetails"] as? [String: Any]
         let title = videoDetails?["title"] as? String ?? ""
         let channelTitle = videoDetails?["author"] as? String ?? ""
@@ -792,7 +796,8 @@ extension InnerTubeAPI {
                 let bitrate = f["bitrate"] as? Int
                 return VideoFormat(
                     label: quality, width: width, height: height, fps: fps, mimeType: mimeType, url: url,
-                    bitrate: bitrate, isOriginalAudio: Self.isOriginalAudio(format: f))
+                    bitrate: bitrate, isOriginalAudio: Self.isOriginalAudio(format: f),
+                    signatureCipher: url == nil ? SignatureCipher(format: f) : nil)
             }
         }
 
@@ -817,10 +822,7 @@ extension InnerTubeAPI {
         // variant, all with distinct URLs). Keep unique by URL string; fall back to
         // index-based dedup for formats without a URL.
         var seen = Set<String>()
-        formats = formats.filter { fmt in
-            let key = fmt.url?.absoluteString ?? "\(fmt.mimeType)-\(fmt.label)-\(fmt.bitrate ?? 0)"
-            return seen.insert(key).inserted
-        }
+        formats = formats.filter { seen.insert($0.deduplicationKey).inserted }
 
         let hlsURL = (streamingData?["hlsManifestUrl"] as? String).flatMap { URL(string: $0) }
         let dashURL = (streamingData?["dashManifestUrl"] as? String).flatMap { URL(string: $0) }
@@ -909,7 +911,8 @@ extension InnerTubeAPI {
         // cipher-protected URLs that we cannot decode (signatureCipher / cipher fields).
         // Treat this as unavailable so the caller's fallback chain (Android client) fires
         // rather than surfacing a confusing "No stream URL" decoding error.
-        let hasAnyURL = hlsURL != nil || formats.contains { $0.url != nil }
+        let hasAnyURL =
+            hlsURL != nil || formats.contains { $0.url != nil || acceptsSignatureCipher && $0.signatureCipher != nil }
         if !hasAnyURL {
             tubeLog.error("❌ parsePlayerInfo: streamingData present but all format URLs are nil (cipher-protected?)")
             throw APIError.unavailable("Stream URLs require decryption — not supported by this client")

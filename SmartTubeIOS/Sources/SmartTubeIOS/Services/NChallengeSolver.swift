@@ -63,7 +63,8 @@ actor NChallengeSolver {
 
     private var context: JSContext?
     private var preparedVersion: String?
-    private var solved: [String: String] = [:]
+    /// Solutions by challenge kind ("n" or "sig"), then challenge.
+    private var solved: [String: [String: String]] = [:]
     private var player: (script: YouTubePlayerScript, fetched: Date)?
     private static let playerLifetime: TimeInterval = 3600
 
@@ -78,7 +79,8 @@ actor NChallengeSolver {
     }
 
     /// Returns `challenge → solution` for each `n` challenge.
-    func solve(_ challenges: [String], player: YouTubePlayerScript) throws -> [String: String] {
+    /// Solves `n` challenges (`kind` "n") or scrambled signatures (`kind` "sig") for `player`.
+    func solve(_ challenges: [String], kind: String = "n", player: YouTubePlayerScript) throws -> [String: String] {
         let context = try loadedContext()
         if preparedVersion != player.version {
             solved = [:]
@@ -90,19 +92,20 @@ actor NChallengeSolver {
             context.evaluateScript("delete globalThis.__stPlayer")
             preparedVersion = player.version
         }
-        let missing = challenges.filter { solved[$0] == nil }
+        let missing = challenges.filter { solved[kind]?[$0] == nil }
         if !missing.isEmpty {
             context.setObject(missing, forKeyedSubscript: "__stChallenges" as NSString)
+            context.setObject(kind, forKeyedSubscript: "__stKind" as NSString)
             let json = try run(
                 "JSON.stringify(jsc({type:'preprocessed',preprocessed_player:__stPrepared,"
-                    + "requests:[{type:'n',challenges:__stChallenges}]}))",
+                    + "requests:[{type:__stKind,challenges:__stChallenges}]}))",
                 in: context)
             for (challenge, solution) in try Self.solutions(fromJSON: json) {
-                solved[challenge] = solution
+                solved[kind, default: [:]][challenge] = solution
             }
         }
         return challenges.reduce(into: [:]) { result, challenge in
-            result[challenge] = solved[challenge]
+            result[challenge] = solved[kind]?[challenge]
         }
     }
 
