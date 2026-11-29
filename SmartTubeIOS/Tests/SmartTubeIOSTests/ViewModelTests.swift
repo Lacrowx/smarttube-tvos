@@ -229,7 +229,9 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 /// fixed delay elapsed). Pass `until:` for any assertion that depends on a
 /// specific condition to poll for it directly instead of guessing a delay.
 @MainActor
-func waitForTasks(timeout: TimeInterval = 2, until condition: (@MainActor () -> Bool)? = nil) async {
+// 10 s, not 2: the hosted CI runner is slow enough under `swift test --parallel` that loads
+// took longer than 2 s. The poll returns as soon as the condition holds.
+func waitForTasks(timeout: TimeInterval = 10, until condition: (@MainActor () -> Bool)? = nil) async {
     guard let condition else {
         for _ in 0..<3 { await Task.yield() }
         try? await Task.sleep(for: .milliseconds(50))
