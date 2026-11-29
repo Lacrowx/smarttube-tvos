@@ -55,7 +55,7 @@ struct HomeFeedComposerTests {
             feed.featured.map(\.source) == [.subscription, .recommended, .subscription, .recommended, .subscription])
     }
 
-    @Test("Featured skips started, Short and subscribed-channel recommendations")
+    @Test("Featured skips started uploads and Shorts")
     func featuredSkips() {
         let feed = HomeFeedComposer.compose(
             input(
@@ -65,7 +65,7 @@ struct HomeFeedComposerTests {
                 ],
                 recommendations: [video("r1", channel: "sub"), video("r2")],
                 subscribedChannelIDs: ["sub"]))
-        #expect(feed.featured.map(\.video.id) == ["s3", "r2"])
+        #expect(feed.featured.map(\.video.id) == ["s3", "r1", "r2"])
     }
 
     @Test("When one source runs short, the other fills the featured slots")
@@ -108,7 +108,7 @@ struct HomeFeedComposerTests {
         #expect(row(.becauseYouWatched, in: feed)?.videos.map(\.id) == ["n1"])
     }
 
-    @Test("Recommended and related rows drop subscribed channels")
+    @Test("Recommended keeps subscribed channels, like YouTube's home; related rows drop them")
     func discoveryFilter() {
         let feed = HomeFeedComposer.compose(
             input(
@@ -121,7 +121,7 @@ struct HomeFeedComposerTests {
                 ],
                 subscribedChannelIDs: ["sub"]))
         let ids = feed.featured.map(\.video.id) + (row(.recommended, in: feed)?.videos.map(\.id) ?? [])
-        #expect(!ids.contains("a"))
+        #expect(ids.contains("a"))
         #expect(row(.becauseYouWatched, in: feed)?.videos.map(\.id) == ["y"])
     }
 

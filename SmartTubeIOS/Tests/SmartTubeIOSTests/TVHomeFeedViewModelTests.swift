@@ -37,7 +37,7 @@ struct TVHomeFeedViewModelTests {
         return mock
     }
 
-    @Test("Signed in: every row appears and subscribed channels stay out of discovery")
+    @Test("Signed in: every row appears; subscribed channels stay out of Because You Watched only")
     func signedInRows() async {
         let mock = signedInMock()
         let vm = TVHomeFeedViewModel(api: mock)
@@ -49,10 +49,10 @@ struct TVHomeFeedViewModelTests {
             vm.feed.rows.map(\.kind) == [
                 .continueWatching, .subscriptions, .becauseYouWatched, .shorts, .playlists, .recommended,
             ])
-        let discovery = vm.feed.rows.filter { $0.kind == .recommended || $0.kind == .becauseYouWatched }
-            .flatMap(\.videos).map(\.id)
-        #expect(!discovery.contains("r-sub"))
-        #expect(!discovery.contains("rel-sub"))
+        let related = vm.feed.rows.filter { $0.kind == .becauseYouWatched }.flatMap(\.videos).map(\.id)
+        #expect(!related.contains("rel-sub"))
+        let shown = vm.feed.featured.map(\.video.id) + vm.feed.rows.flatMap(\.videos).map(\.id)
+        #expect(shown.contains("r-sub"))
         #expect(vm.feed.featured.count == 5)
         #expect(vm.loadedAt != nil)
     }
@@ -134,23 +134,19 @@ struct TVHomeFeedViewModelTests {
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         let sources = { vm.feed.rows.compactMap(\.relatedSourceID) }
-        await settle { sources() == ["h1", "h2"] }
-        #expect(sources() == ["h1", "h2"])
+        await settle { sources() == ["h1"] }
+        #expect(sources() == ["h1"])
 
         vm.hiddenRelatedSources = ["h1"]
-        await settle { sources() == ["h2", "h3"] }
-        #expect(sources() == ["h2", "h3"])
+        await settle { sources() == ["h2"] }
+        #expect(sources() == ["h2"])
     }
 
-    @Test("When YouTube's feed ends, Recommended continues with related videos")
-    func recommendedContinuesWithRelated() async {
+    @Test("When YouTube's feed ends, Recommended takes turns between trending and related videos")
+    func recommendedContinuesWithTrendingAndRelated() async {
         let mock = signedInMock()
-        mock.historyResult = VideoGroup(
-            title: "History", videos: [video("h1", progress: 0.5), video("h2"), video("h3")])
-        mock.relatedResults = [
-            "h1": [video("byw1")], "h2": [video("byw2")],
-            "h3": (1...10).map { video("more\($0)") },
-        ]
+        mock.searchResult = VideoGroup(title: "Trending", videos: (1...10).map { video("t\($0)") })
+        mock.relatedResults["r-sub"] = (1...10).map { video("more\($0)") }
         let vm = TVHomeFeedViewModel(api: mock)
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
@@ -160,30 +156,31 @@ struct TVHomeFeedViewModelTests {
 
         vm.loadMoreRecommended()
         await settle { recommended().count > before.count }
+        #expect(Array(recommended().dropFirst(before.count)) == (1...10).map { "t\($0)" })
 
-        // h1 and h2 already feed the Because You Watched rows, so h3 is next.
-        #expect(Array(recommended().dropFirst(before.count)) == (1...10).map { "more\($0)" })
+        // Then related videos of the first recommendation (not of watch history).
+        let afterTrending = recommended()
+        vm.loadMoreRecommended()
+        await settle { recommended().count > afterTrending.count }
+        #expect(Array(recommended().dropFirst(afterTrending.count)) == (1...10).map { "more\($0)" })
+        #expect(mock.calls.contains { $0.method == "search" })
     }
 
-    @Test("A related fetch that adds nothing visible doesn't stop paging")
+    @Test("A fetch that adds nothing visible doesn't stop paging")
     func emptyFetchKeepsPaging() async {
         let mock = signedInMock()
-        mock.historyResult = VideoGroup(
-            title: "History", videos: [video("h1", progress: 0.5), video("h2"), video("h3"), video("h4")])
-        mock.relatedResults = [
-            "h3": [video("sub-only", channel: "sub")],  // filtered: subscribed channel
-            "h4": (1...8).map { video("next\($0)") },
-        ]
+        mock.relatedResults["r-sub"] = [video("r2")]  // already shown
+        mock.relatedResults["r1"] = (1...8).map { video("next\($0)") }
         let vm = TVHomeFeedViewModel(api: mock)
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
         let recommended = { vm.feed.rows.first { $0.kind == .recommended }?.videos.map(\.id) ?? [] }
 
+        // Trending (empty), related of r-sub (nothing new), trending again, related of r1.
         vm.loadMoreRecommended()
         await settle { recommended().contains("next8") }
 
         #expect(recommended().contains("next8"))
-        #expect(!recommended().contains("sub-only"))
     }
 }

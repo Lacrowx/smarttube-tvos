@@ -40,7 +40,11 @@ public final class TVHomeFeedViewModel {
     static let loadMoreTarget = 8
     static let maxFetchesPerLoad = 4
     /// How many recently watched videos get a "Because You Watched" row.
-    nonisolated static let relatedSourceCount = 2
+    nonisolated static let relatedSourceCount = 1
+    /// Popular this week (YouTube has no Trending page any more): each topic is searched,
+    /// sorted by views. Signed out, Recommended starts with these; signed in, they follow
+    /// YouTube's own feed, taking turns with related videos of the recommendations.
+    nonisolated static let trendingTopics = ["music", "gaming", "news", "sports", "comedy", "movies", "science"]
 
     private struct Sources {
         var subscriptions: [Video] = []
@@ -63,6 +67,10 @@ public final class TVHomeFeedViewModel {
     /// row). YouTube's TV feed ends after a page or two; Recommended then continues with
     /// related videos of recently watched videos, then of the recommendations themselves.
     private var usedRelatedSeeds = Set<String>()
+    /// The next of `trendingTopics` to fetch.
+    private var nextTrendingTopic = 0
+    /// After YouTube's feed: the next fetch is a trending page (else related videos).
+    private var trendingTurn = true
     private var isLoadingMoreRecommended = false
     private var loadTask: Task<Void, Never>?
     private var observerTasks: [Task<Void, Never>] = []
@@ -102,7 +110,7 @@ public final class TVHomeFeedViewModel {
             // First paint: subscriptions, recommendations, subscribed channels.
             async let subscriptions = signedIn ? Self.subscriptions(api) : []
             async let channelIDs = signedIn ? Self.subscribedChannelIDs(api) : []
-            async let recommendations = Self.recommendations(api, token: nil)
+            async let recommendations = Self.recommendations(api, token: nil, trendingTopic: Self.trendingTopics[0])
             async let shorts = Self.shorts(api)
             let (subsResult, ids, recs) = await (subscriptions, channelIDs, recommendations)
             guard !Task.isCancelled else { return }
@@ -114,6 +122,8 @@ public final class TVHomeFeedViewModel {
             next.recommendations = recs.videos
             recommendationsToken = recs.token
             usedRelatedSeeds = []
+            nextTrendingTopic = recs.usedTrending ? 1 : 0
+            trendingTurn = true
             sources = next
             recompose()
             isLoading = false
@@ -171,13 +181,16 @@ public final class TVHomeFeedViewModel {
         Task { await loadNextRecommendationPage() }
     }
 
-    private var hasMoreRecommendations: Bool { recommendationsToken != nil || nextRelatedSeed() != nil }
+    private var hasMoreRecommendations: Bool {
+        recommendationsToken != nil || nextRelatedSeed() != nil || nextTrendingTopic < Self.trendingTopics.count
+    }
 
     private var visibleRecommendedCount: Int { feed.rows.first { $0.kind == .recommended }?.videos.count ?? 0 }
 
-    /// The next video to fetch related videos for: recently watched first, then recommended.
+    /// The next recommendation to fetch related videos for. Not watch history: that is what
+    /// Because You Watched is for.
     private func nextRelatedSeed() -> Video? {
-        (sources.history + sources.recommendations).first {
+        sources.recommendations.first {
             !$0.isShort && !usedRelatedSeeds.contains($0.id) && !hiddenRelatedSources.contains($0.id)
         }
     }
@@ -227,13 +240,21 @@ public final class TVHomeFeedViewModel {
         for _ in 0..<Self.maxFetchesPerLoad where !Task.isCancelled {
             let videos: [Video]
             let source: String
+            let hasTrending = nextTrendingTopic < Self.trendingTopics.count
             if let token = recommendationsToken {
-                let page = await Self.recommendations(api, token: token)
+                let page = await Self.recommendations(api, token: token, trendingTopic: nil)
                 recommendationsToken = page.token
                 videos = page.videos
                 source = "feed page"
+            } else if hasTrending, trendingTurn || nextRelatedSeed() == nil {
+                let topic = Self.trendingTopics[nextTrendingTopic]
+                nextTrendingTopic += 1
+                trendingTurn = false
+                videos = await Self.trending(api, topic: topic)
+                source = "trending \(topic)"
             } else if let seed = nextRelatedSeed() {
                 usedRelatedSeeds.insert(seed.id)
+                trendingTurn = true
                 videos = (try? await api.fetchNextInfo(videoId: seed.id).relatedVideos) ?? []
                 source = "related"
             } else {
@@ -296,23 +317,44 @@ public final class TVHomeFeedViewModel {
         }
     }
 
+    struct RecommendationsPage: Sendable {
+        var videos: [Video]
+        var token: String?
+        /// The page is a trending topic's (YouTube's feed was empty).
+        var usedTrending = false
+    }
+
+    /// YouTube's home feed. When it's empty (signed out, or no watch history yet), the
+    /// `trendingTopic` page instead (`usedTrending`).
     nonisolated private static func recommendations(
-        _ api: any InnerTubeAPIProtocol, token: String?
-    ) async -> (videos: [Video], token: String?) {
+        _ api: any InnerTubeAPIProtocol, token: String?, trendingTopic: String?
+    ) async -> RecommendationsPage {
         do {
             let rows = try await api.fetchHomeRows(continuationToken: token)
             var seen = Set<String>()
             let videos = rows.flatMap(\.videos).filter { seen.insert($0.id).inserted }
             let next = rows.last(where: { $0.nextPageToken != nil })?.nextPageToken
-            if videos.isEmpty, token == nil {
-                // No watch history yet (or signed out with an empty home): popular videos.
-                let popular = try await api.search(query: "popular")
-                return (popular.videos, nil)
+            if videos.isEmpty, let trendingTopic {
+                return RecommendationsPage(videos: await trending(api, topic: trendingTopic), usedTrending: true)
             }
-            return (videos, next)
+            return RecommendationsPage(videos: videos, token: next)
         } catch {
             tvHomeLog.error("recommendations failed: \(error.localizedDescription)")
-            return ([], nil)
+            return RecommendationsPage(videos: [])
+        }
+    }
+
+    /// This week's most viewed videos about `topic`.
+    nonisolated private static func trending(_ api: any InnerTubeAPIProtocol, topic: String) async -> [Video] {
+        var filter = SearchFilter()
+        filter.sortOrder = .viewCount
+        filter.uploadDate = .thisWeek
+        filter.type = .video
+        do {
+            return try await api.search(query: topic, continuationToken: nil, filter: filter).videos
+        } catch {
+            tvHomeLog.error("trending \(topic, privacy: .public) failed: \(error.localizedDescription)")
+            return []
         }
     }
 

@@ -145,8 +145,8 @@ public enum HomeFeedComposer {
     /// Continue Watching: started but not finished.
     static let continueWatchingRange: ClosedRange<Double> = 0.05...0.95
     static let watchLaterPlaylistID = "WL"
-    /// Two grid lines of four on the Home screen.
-    static let becauseYouWatchedLimit = 8
+    /// Two grid lines of four on the Home screen, the last slot being See All.
+    static let becauseYouWatchedLimit = 7
 
     public static func compose(_ input: HomeFeedInput) -> HomeFeed {
         var seen = Set<String>()
@@ -175,7 +175,9 @@ public enum HomeFeedComposer {
                 }
                 .map(\.element)
             : []
-        let recommendedVideos = input.recommendations.filter { !$0.isShort && isDiscovery($0) }
+        // Like YouTube's home: subscribed channels too (Subscriptions has the newest uploads;
+        // `take` keeps a video in one row only).
+        let recommendedVideos = input.recommendations.filter { !$0.isShort }
 
         // Featured: new (unstarted) uploads and recommendations, interleaved; one source fills
         // the other's slots when it runs short.
