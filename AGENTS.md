@@ -1,19 +1,19 @@
 # SmartTube for Apple TV — agent guide
 
 Native Swift/SwiftUI YouTube client for tvOS (26+). The only supported app is the tvOS one
-(scheme `SmartTube tvOS`). The iOS/iPadOS (17+) and macOS Catalyst (14+) code is inherited from
-upstream SmartTubeIOS and unsupported: keep it compiling, add no features to it.
+(scheme `SmartTube tvOS`). The iPhone/iPad/Mac app and its extensions were removed (last at tag
+`ios-app-final`); the package still has iOS/macOS branches: keep them compiling, add no features to them.
 Package `SmartTubeIOS/` (targets `SmartTubeIOSCore` = Foundation-only models/API/stores,
 `SmartTubeIOS` = SwiftUI views, view models, services) + Xcode project `SmartTubeApp/`
-(iOS+Catalyst app, tvOS app, Share/Safari extensions, Download widget, UI-test targets).
+(tvOS app and its UI-test target `SmartTubeTVUITests`).
 Glossary: CONTEXT.md · Docs index: docs/README.md. Design docs, plans, specs and research are local only
 (gitignored): never commit them or link to them from tracked files.
 
 ## Commands (always via `just`; run `just` to list)
 - `just ci` — secrets check + format check + lint + unit tests. Run before every commit.
-- `just build` / `just build-tvos` — simulator builds, no signing needed.
+- `just build-tvos` — simulator build, no signing needed.
 - `just test-unit` / `just test-unit-filter <Name>` — Swift Testing package tests (no simulator).
-- `just test-smoke` — hermetic UI smoke plan. `just test-ui` — live UI plan (needs signed-in simulator; 3 workers max, see docs/how-to/run-tests.md).
+- `just test-ui` / `just test-ui-one <id>` — tvOS UI tests (live ones need a signed-in simulator; 3 workers max, see docs/how-to/run-tests.md).
 - `just format` — swift-format in place. `just lint` — SwiftLint against the committed baseline.
 
 ## Rules that differ from defaults

@@ -14,9 +14,9 @@ logged, not just whether an assertion passed.
 ```bash
 RESULT=/tmp/smarttube-test-$(date +%s).xcresult
 xcodebuild test \
-  -workspace SmartTube.xcworkspace -scheme SmartTube \
+  -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS" \
   -destination "id=<SIMULATOR_UDID>" \  # see docs/how-to/run-tests.md#target-simulator
-  -only-testing:SmartTubeUITests/<SuiteClass>/<testMethod> \
+  -only-testing:SmartTubeTVUITests/<SuiteClass>/<testMethod> \
   -resultBundlePath "$RESULT" 2>&1 | tee /tmp/smarttube-test-xcodebuild.log
 
 LOG_DIR=/tmp/smarttube-diag-$(date +%s)

@@ -9,14 +9,8 @@ All commands are `just` recipes (run `just` from the repo root to list them). Do
 
 ## Target simulator
 
-Single source of truth for the iOS/Catalyst target simulator — don't copy this UDID into other
-docs, link here instead.
-
-| Property | Value |
-|---|---|
-| Name | iPhone 17 |
-| UDID | `6CEE2FAC-7D50-4BD0-95E2-1361EDD7FAF6` |
-| OS | iOS 26.4.1 |
+The UI tests run on a tvOS simulator. The default is set once in `justfile` (`sim`, currently
+`Apple TV 4K (4th generation)`); override it with `SMARTTUBE_SIM` or `just sim="<name>" test-ui`.
 
 ### One-time simulator setup
 
@@ -24,12 +18,12 @@ Disable the crash dialog so a mid-test crash doesn't block subsequent tests (per
 reboots, reset if the simulator is erased):
 
 ```bash
-xcrun simctl boot 6CEE2FAC-7D50-4BD0-95E2-1361EDD7FAF6 2>/dev/null; sleep 3
-xcrun simctl spawn 6CEE2FAC-7D50-4BD0-95E2-1361EDD7FAF6 \
+xcrun simctl boot "Apple TV 4K (4th generation)" 2>/dev/null; sleep 3
+xcrun simctl spawn "Apple TV 4K (4th generation)" \
   defaults write com.apple.CrashReporter DialogType none
 ```
 
-Verify: `xcrun simctl spawn 6CEE2FAC-7D50-4BD0-95E2-1361EDD7FAF6 defaults read com.apple.CrashReporter DialogType` should print `none`.
+Verify: `xcrun simctl spawn "Apple TV 4K (4th generation)" defaults read com.apple.CrashReporter DialogType` should print `none`.
 
 ## Memory ceiling
 
@@ -40,7 +34,6 @@ it without more RAM.
 ## Commands
 
 - `just test-unit` — Swift Testing package tests, no simulator.
-- `just test-ui-legacy` — UI tests, 3 parallel workers. Temporary until WS3-T3.4 adds the
-  `Smoke`/`Live` test plans, at which point `just test-smoke`/`just test-ui` take over.
-- `just test-ui-one <SmartTubeUITests/Suite/testMethod>` — a single UI test.
+- `just test-ui` — tvOS UI tests (`SmartTubeTVUITests`), 3 parallel workers.
+- `just test-ui-one <SmartTubeTVUITests/Suite/testMethod>` — a single UI test.
 - Device/app log capture during a test run: `docs/how-to/device-logs.md`.

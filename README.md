@@ -99,10 +99,10 @@ SmartTube.xcworkspace/ Xcode workspace that references both
 
 ### About the iOS, iPadOS and macOS code
 
-The upstream project also shipped an iPhone, iPad and Mac app. That code is still in the
-repository (the `SmartTube` scheme, the Share/Safari extensions and the download widget), and the
-package tests currently run through it. It is **not supported**: it isn't tested, released, or
-kept working. New work targets tvOS only.
+The upstream project also shipped an iPhone, iPad and Mac app. Its app target, the Share/Safari
+extensions and the download widget have been removed; the last commit that has them is tagged
+`ios-app-final`. The Swift package still contains iOS and macOS code paths, which are **not
+supported**. New work targets tvOS only.
 
 ---
 
