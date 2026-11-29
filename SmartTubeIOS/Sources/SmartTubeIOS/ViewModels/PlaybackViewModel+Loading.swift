@@ -1039,6 +1039,8 @@ extension PlaybackViewModel {
                         if let video = self.currentVideo {
                             self.exhaustiveRetryTask?.cancel()
                             self.exhaustiveRetryTask = Task {
+                                // A failed item's stream URLs must not come back from a cache.
+                                await self.invalidateStreamCaches(for: video.id)
                                 await self.exhaustiveRetry(video: video, originalError: item.error)
                             }
                         } else {

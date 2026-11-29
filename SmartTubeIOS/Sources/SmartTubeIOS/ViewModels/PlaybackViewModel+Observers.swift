@@ -41,6 +41,15 @@ extension PlaybackViewModel {
         }
     }
 
+    /// Drops every cached stream URL for `videoId` (player response, HLS variants, WebView HLS
+    /// URL) so the next attempt fetches fresh ones.
+    func invalidateStreamCaches(for videoId: String) async {
+        await VideoPreloadCache.shared.invalidatePlayerInfo(for: videoId)
+        await VideoPreloadCache.shared.invalidateWKHLSURL(for: videoId)
+        HLSManifestCache.shared.invalidate(for: videoId)
+        playerLog.notice("[recovery] invalidated cached stream URLs for \(videoId)")
+    }
+
     /// Settings > Keep up with live: jumps a lagging live stream back near the live edge.
     private func keepUpWithLiveIfNeeded(position: TimeInterval) {
         guard settings.keepUpWithLive, isPlaying, (playerInfo?.video.isLive ?? currentVideo?.isLive) == true,
@@ -150,6 +159,10 @@ extension PlaybackViewModel {
                                 ]
                             )
                             self.exhaustiveRetryTask = Task {
+                                // The stalling stream URLs are likely throttled or expired, so the
+                                // retry must not reuse them from a cache (as SmartTube for Android
+                                // does before a reload).
+                                await self.invalidateStreamCaches(for: video.id)
                                 await self.exhaustiveRetry(video: video, originalError: loopError)
                             }
                         }
