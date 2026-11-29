@@ -287,7 +287,10 @@ public struct AppSettings: Codable {
     // MARK: Types
 
     /// Canonical ordered list of selectable playback speeds — single source of truth.
-    public static let availableSpeeds: [Double] = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+    /// Includes the in-between steps 1.35, 1.45, 1.6 and 1.8 (as in SmartTube for Android).
+    public static let availableSpeeds: [Double] = [
+        0.25, 0.5, 0.75, 1.0, 1.25, 1.35, 1.45, 1.5, 1.6, 1.75, 1.8, 2.0,
+    ]
 
     /// Canonical ordered list of selectable seek-interval values (seconds) — used by Stepper on iOS and Picker on tvOS.
     public static let availableSeekOptions: [Int] = [5, 10, 15, 20, 30, 45, 60]

@@ -82,6 +82,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         vm.transportIsSystemOwned = true
         // PlayerDisplayMatcher owns Match Content and the HDR10 setting.
         controller.appliesPreferredDisplayCriteriaAutomatically = false
+        // The system speed menu offers the app's speeds, including the in-between steps.
+        controller.speeds = AppSettings.availableSpeeds.map { speed in
+            AVPlaybackSpeed(rate: Float(speed), localizedName: speed.formatted() + "×")
+        }
 
         // Captions, the loading placeholder and stats sit under the transport bar.
         let overlay = UIHostingController(
@@ -213,6 +217,13 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 items.append(
                     UIAction(title: "Next Video", image: UIImage(systemName: AppSymbol.nextTrack)) { _ in
                         vm.playNext()
+                    })
+            }
+            if !state.chapters.isEmpty {
+                // Jump straight to the next chapter without scrubbing (no-op in the last one).
+                items.append(
+                    UIAction(title: "Next Chapter", image: UIImage(systemName: AppSymbol.nextChapter)) { _ in
+                        vm.skipToNextChapter()
                     })
             }
             if let captions = captionsMenu(for: state, vm: vm) { items.append(captions) }
