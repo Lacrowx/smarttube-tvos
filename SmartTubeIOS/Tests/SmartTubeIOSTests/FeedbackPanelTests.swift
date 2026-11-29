@@ -19,7 +19,8 @@ struct FeedbackPanelTests {
                 "identifier": {"tag": "PAcontext_menu"},
                 "globalConfiguration": {"params": "abc%3D%3D"}}}}
             """)
-        #expect(FeedbackPanelRef.parse(fromTile: tile) == FeedbackPanelRef(panelId: "PAcontext_menu", params: "abc%3D%3D"))
+        let expected = FeedbackPanelRef(panelId: "PAcontext_menu", params: "abc%3D%3D")
+        #expect(FeedbackPanelRef.parse(fromTile: tile) == expected)
     }
 
     @Test func noPanelRefWithoutEndpoint() throws {

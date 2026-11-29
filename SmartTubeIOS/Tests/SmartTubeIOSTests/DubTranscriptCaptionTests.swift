@@ -15,8 +15,9 @@ struct DubTranscriptCaptionTests {
     }
 
     @Test func detectsDubTranscriptURL() {
-        #expect(CaptionTrack.isDubTranscriptURL("https://www.youtube.com/api/timedtext?v=x&lang=de-DE&variant=timing-optimized"))
-        #expect(!CaptionTrack.isDubTranscriptURL("https://www.youtube.com/api/timedtext?v=x&lang=de"))
+        let base = "https://www.youtube.com/api/timedtext?v=x"
+        #expect(CaptionTrack.isDubTranscriptURL(base + "&lang=de-DE&variant=timing-optimized"))
+        #expect(!CaptionTrack.isDubTranscriptURL(base + "&lang=de"))
     }
 
     @Test func preferredMatchSkipsDubTranscript() {
@@ -31,7 +32,9 @@ struct DubTranscriptCaptionTests {
     }
 
     @Test func menuListsDubTranscriptsLast() {
-        let tracks = [track("a.de-DE", "de-DE", auto: true, dub: true), track(".en", "en"), track("a.en", "en", auto: true)]
+        let tracks = [
+            track("a.de-DE", "de-DE", auto: true, dub: true), track(".en", "en"), track("a.en", "en", auto: true),
+        ]
         #expect(tracks.sortedForMenu().map(\.id) == [".en", "a.en", "a.de-DE"])
     }
 
