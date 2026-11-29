@@ -16,8 +16,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "67E6B67A2F9535CD00CD372F"
-               BuildableName = "Smart Tube.app"
-               BlueprintName = "Smart Tube"
+               BuildableName = "SmartTube tvOS.app"
+               BlueprintName = "SmartTube tvOS"
                ReferencedContainer = "container:SmartTubeApp.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -57,8 +57,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "67E6B67A2F9535CD00CD372F"
-            BuildableName = "Smart Tube.app"
-            BlueprintName = "Smart Tube"
+            BuildableName = "SmartTube tvOS.app"
+            BlueprintName = "SmartTube tvOS"
             ReferencedContainer = "container:SmartTubeApp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -76,8 +76,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "67E6B67A2F9535CD00CD372F"
-            BuildableName = "Smart Tube.app"
-            BlueprintName = "Smart Tube"
+            BuildableName = "SmartTube tvOS.app"
+            BlueprintName = "SmartTube tvOS"
             ReferencedContainer = "container:SmartTubeApp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

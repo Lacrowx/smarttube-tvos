@@ -7,8 +7,8 @@ import XCTest
 // plays signed out in the Simulator, as an HLS stream) and drives the transport bar with the
 // remote. The app's menus sit next to Apple's Subtitles and Audio buttons.
 //
-// Run against the "Smart Tube" tvOS scheme:
-//   xcodebuild test -workspace SmartTube.xcworkspace -scheme "Smart Tube"
+// Run against the "SmartTube tvOS" tvOS scheme:
+//   xcodebuild test -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS"
 //     -destination "platform=tvOS Simulator,name=Apple TV 4K (4th generation)"
 //     -only-testing:SmartTubeTVUITests/TVNativePlayerUITests
 

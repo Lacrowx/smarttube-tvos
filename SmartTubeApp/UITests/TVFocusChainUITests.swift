@@ -7,7 +7,7 @@ import XCTest
 //   First row → ↑ → featured card (no video plays)
 //   Featured card → → → next featured video, focus stays on the card
 //
-// Run against the "Smart Tube" tvOS target.
+// Run against the "SmartTube tvOS" tvOS target.
 // XCUIRemote simulates Siri Remote D-pad, select, and menu (back) presses.
 
 final class TVFocusChainUITests: XCTestCase {

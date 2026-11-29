@@ -1,7 +1,7 @@
 # SmartTube for Apple TV — agent guide
 
 Native Swift/SwiftUI YouTube client for tvOS (26+). The only supported app is the tvOS one
-(scheme `Smart Tube`). The iOS/iPadOS (17+) and macOS Catalyst (14+) code is inherited from
+(scheme `SmartTube tvOS`). The iOS/iPadOS (17+) and macOS Catalyst (14+) code is inherited from
 upstream SmartTubeIOS and unsupported: keep it compiling, add no features to it.
 Package `SmartTubeIOS/` (targets `SmartTubeIOSCore` = Foundation-only models/API/stores,
 `SmartTubeIOS` = SwiftUI views, view models, services) + Xcode project `SmartTubeApp/`

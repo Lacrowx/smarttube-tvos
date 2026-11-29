@@ -20,7 +20,7 @@ cd smarttube-tvos
 open SmartTube.xcworkspace
 ```
 
-Use the **Smart Tube** scheme on an Apple TV simulator. Install [`just`](https://github.com/casey/just),
+Use the **SmartTube tvOS** scheme on an Apple TV simulator. Install [`just`](https://github.com/casey/just),
 `swift-format` (ships with Xcode) and [SwiftLint](https://github.com/realm/SwiftLint). Run `just`
 to list the commands.
 

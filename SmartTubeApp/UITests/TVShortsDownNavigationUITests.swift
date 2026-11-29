@@ -9,7 +9,7 @@ import XCTest
 //   tab bar →(↓)→ featured Play →(↓ …)→ Shorts row →(↓)→ next row
 //
 // Run:
-//   xcodebuild test -workspace SmartTube.xcworkspace -scheme "Smart Tube" \
+//   xcodebuild test -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS" \
 //     -destination "id=<simulator-udid>" \
 //     -only-testing:SmartTubeTVUITests/TVShortsDownNavigationUITests
 

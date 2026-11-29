@@ -3,7 +3,7 @@ included:
   - SmartTubeIOS/Tests
   - SmartTubeApp/Sources
   - SmartTubeApp/UITests
-  - SmartTubeApp/Smart Tube
+  - SmartTubeApp/SmartTube tvOS
 excluded:
   - SmartTubeIOS/.build
   - "**/Resources"

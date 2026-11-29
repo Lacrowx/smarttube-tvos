@@ -71,7 +71,7 @@ cd smarttube-tvos
 open SmartTube.xcworkspace
 ```
 
-Select the **Smart Tube** scheme (the tvOS app) and run it on an Apple TV simulator or device.
+Select the **SmartTube tvOS** scheme (the tvOS app) and run it on an Apple TV simulator or device.
 `just build-tvos` builds it for the simulator from the command line without signing.
 
 To run on a real Apple TV, copy `SmartTubeApp/Config/Secrets.xcconfig.example` to
@@ -89,7 +89,7 @@ TV device-code flow.
 
 ```
 SmartTubeIOS/          Swift package: models, InnerTube API, SponsorBlock, DeArrow, views
-SmartTubeApp/          Xcode project: the tvOS app ("Smart Tube") and its UI tests
+SmartTubeApp/          Xcode project: the tvOS app ("SmartTube tvOS") and its UI tests
 SmartTube.xcworkspace/ Xcode workspace that references both
 ```
 

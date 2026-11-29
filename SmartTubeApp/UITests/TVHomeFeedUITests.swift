@@ -6,8 +6,8 @@ import XCTest
 // Verifies the tvOS Home tab: the featured videos and rows load, no error state on launch,
 // and clicking the selected Home tab again reloads Home and returns to the top.
 //
-// Run against the "Smart Tube" tvOS scheme:
-//   xcodebuild test -workspace SmartTube.xcworkspace -scheme "Smart Tube"
+// Run against the "SmartTube tvOS" tvOS scheme:
+//   xcodebuild test -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS"
 //     -destination "id=<simulator-udid>"
 //     -only-testing:SmartTubeTVUITests/TVHomeFeedUITests
 

@@ -114,7 +114,7 @@
 			containerPortal = CF958B49C3E80CFAE3F092E3 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 67E6B67A2F9535CD00CD372F;
-			remoteInfo = "Smart Tube";
+			remoteInfo = "SmartTube tvOS";
 		};
 		49607BD3D63D4720113FA32C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -178,7 +178,7 @@
 		67B1B1722FA5384E0059D847 /* VideoPlaybackRegressionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlaybackRegressionUITests.swift; sourceTree = "<group>"; };
 		67E2B0732FAD1BBE005F70E6 /* MiniPlayerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayerUITests.swift; sourceTree = "<group>"; };
 		67E2B0B12FADFE59005F70E6 /* PlayerDoubleTapUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerDoubleTapUITests.swift; sourceTree = "<group>"; };
-		67E6B67B2F9535CD00CD372F /* Smart Tube.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Smart Tube.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		67E6B67B2F9535CD00CD372F /* SmartTube tvOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "SmartTube tvOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		6ACA5CEA633CF065619F786C /* SmartTube.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SmartTube.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		79E77E6DD18B12CA7A5341D0 /* SmartTubeDownloadWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SmartTubeDownloadWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		8937147FE98F4B8490EB7D0A /* TVShortsDownNavigationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVShortsDownNavigationUITests.swift; sourceTree = "<group>"; };
@@ -289,9 +289,9 @@
 			path = SafariExtension;
 			sourceTree = "<group>";
 		};
-		67E6B67C2F9535CD00CD372F /* Smart Tube */ = {
+		67E6B67C2F9535CD00CD372F /* SmartTube tvOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "Smart Tube";
+			path = "SmartTube tvOS";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -347,7 +347,7 @@
 				32582044D5D706C4EC49DA00 /* SmartTubeApp */,
 				9084B7F6DD70E282DD4342A7 /* Sources */,
 				30B4BA37D4FD93516937E9D9 /* UITests */,
-				67E6B67C2F9535CD00CD372F /* Smart Tube */,
+				67E6B67C2F9535CD00CD372F /* SmartTube tvOS */,
 				67A5E7F42FB3932400C53D61 /* SafariExtension */,
 				5EF0B6AF2643BF476B25C7C0 /* Products */,
 				A6606018E9CE8927C08D84DF /* Frameworks */,
@@ -474,7 +474,7 @@
 				DA3810E40296738F4C5E0B95 /* SmartTubeUITests.xctest */,
 				79E77E6DD18B12CA7A5341D0 /* SmartTubeDownloadWidget.appex */,
 				AA01000000000000000000A3 /* SmartTubeShareExtension.appex */,
-				67E6B67B2F9535CD00CD372F /* Smart Tube.app */,
+				67E6B67B2F9535CD00CD372F /* SmartTube tvOS.app */,
 				1A2B3C4D5E6F1A2B3C4D5E61 /* SmartTubeTVUITests.xctest */,
 				67A5E7F32FB3932400C53D61 /* SafariExtension.appex */,
 			);
@@ -604,9 +604,9 @@
 			productReference = 67A5E7F32FB3932400C53D61 /* SafariExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
-		67E6B67A2F9535CD00CD372F /* Smart Tube */ = {
+		67E6B67A2F9535CD00CD372F /* SmartTube tvOS */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 67E6B6852F9535CD00CD372F /* Build configuration list for PBXNativeTarget "Smart Tube" */;
+			buildConfigurationList = 67E6B6852F9535CD00CD372F /* Build configuration list for PBXNativeTarget "SmartTube tvOS" */;
 			buildPhases = (
 				67E6B6772F9535CD00CD372F /* Sources */,
 				67E6B6782F9535CD00CD372F /* Frameworks */,
@@ -617,14 +617,14 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				67E6B67C2F9535CD00CD372F /* Smart Tube */,
+				67E6B67C2F9535CD00CD372F /* SmartTube tvOS */,
 			);
-			name = "Smart Tube";
+			name = "SmartTube tvOS";
 			packageProductDependencies = (
 				67E6B6862F9535CD00CD372F /* SmartTubeIOS */,
 			);
-			productName = "Smart Tube";
-			productReference = 67E6B67B2F9535CD00CD372F /* Smart Tube.app */;
+			productName = "SmartTube tvOS";
+			productReference = 67E6B67B2F9535CD00CD372F /* SmartTube tvOS.app */;
 			productType = "com.apple.product-type.application";
 		};
 		92FF8ABD9CCECACCB7D9D2F1 /* SmartTubeDownloadWidget */ = {
@@ -730,7 +730,7 @@
 				38EEA5DF9BAA36788D776AB0 /* SmartTubeUITests */,
 				92FF8ABD9CCECACCB7D9D2F1 /* SmartTubeDownloadWidget */,
 				AA01000000000000000000A7 /* SmartTubeShareExtension */,
-				67E6B67A2F9535CD00CD372F /* Smart Tube */,
+				67E6B67A2F9535CD00CD372F /* SmartTube tvOS */,
 				1A2B3C4D5E6F1A2B3C4D5E64 /* SmartTubeTVUITests */,
 				67A5E7F22FB3932400C53D61 /* SafariExtension */,
 			);
@@ -927,7 +927,7 @@
 		};
 		1A2B3C4D5E6F1A2B3C4D5E6A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 67E6B67A2F9535CD00CD372F /* Smart Tube */;
+			target = 67E6B67A2F9535CD00CD372F /* SmartTube tvOS */;
 			targetProxy = 1A2B3C4D5E6F1A2B3C4D5E69 /* PBXContainerItemProxy */;
 		};
 		67A5E80A2FB3932400C53D61 /* PBXTargetDependency */ = {
@@ -966,7 +966,7 @@
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = SmartTubeApp/Info.plist;
 				"INFOPLIST_FILE[sdk=macosx*]" = "SmartTubeApp/Info-macOS.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Smart Tube";
+				INFOPLIST_KEY_CFBundleDisplayName = SmartTube;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_NSHumanReadableCopyright = DeadPixels;
 				INFOPLIST_KEY_UILaunchStoryboardName = "Launch Screen";
@@ -1008,7 +1008,7 @@
 				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
 				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = 3;
-				TEST_TARGET_NAME = "Smart Tube";
+				TEST_TARGET_NAME = "SmartTube tvOS";
 				TVOS_DEPLOYMENT_TARGET = 26.6;
 			};
 			name = Debug;
@@ -1030,7 +1030,7 @@
 				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
 				SWIFT_VERSION = 5.9;
 				TARGETED_DEVICE_FAMILY = 3;
-				TEST_TARGET_NAME = "Smart Tube";
+				TEST_TARGET_NAME = "SmartTube tvOS";
 				TVOS_DEPLOYMENT_TARGET = 26.6;
 				VALIDATE_PRODUCT = YES;
 			};
@@ -1239,7 +1239,7 @@
 					"$(inherited)",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Smart Tube";
+				INFOPLIST_KEY_CFBundleDisplayName = SmartTube;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -1280,7 +1280,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Smart Tube";
+				INFOPLIST_KEY_CFBundleDisplayName = SmartTube;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -1455,7 +1455,7 @@
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = SmartTubeApp/Info.plist;
 				"INFOPLIST_FILE[sdk=macosx*]" = "SmartTubeApp/Info-macOS.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Smart Tube";
+				INFOPLIST_KEY_CFBundleDisplayName = SmartTube;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_NSHumanReadableCopyright = DeadPixels;
 				INFOPLIST_KEY_UILaunchStoryboardName = "Launch Screen";
@@ -1570,7 +1570,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		67E6B6852F9535CD00CD372F /* Build configuration list for PBXNativeTarget "Smart Tube" */ = {
+		67E6B6852F9535CD00CD372F /* Build configuration list for PBXNativeTarget "SmartTube tvOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				67E6B6832F9535CD00CD372F /* Debug */,

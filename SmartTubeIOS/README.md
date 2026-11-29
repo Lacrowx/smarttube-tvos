@@ -96,7 +96,7 @@ cd smarttube-tvos
 open SmartTube.xcworkspace
 ```
 
-Select the **Smart Tube** scheme (tvOS) and run on an Apple TV simulator or device.
+Select the **SmartTube tvOS** scheme (tvOS) and run on an Apple TV simulator or device.
 
 ### 2. Authentication
 
