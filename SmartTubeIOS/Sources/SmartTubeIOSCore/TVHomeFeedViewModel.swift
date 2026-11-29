@@ -1,0 +1,353 @@
+import Foundation
+import Observation
+import os
+
+private let tvHomeLog = Logger(subsystem: appSubsystem, category: "TVHome")
+
+// MARK: - TVHomeFeedViewModel
+//
+// Loads the feeds behind the tvOS Home screen and publishes the composed `HomeFeed`.
+// Subscriptions, recommendations and the subscribed channels come first (first paint);
+// Shorts, history, playlists and the "Because You Watched" related videos follow. The
+// previous feed stays on screen during a refresh until the new first paint is ready.
+
+@MainActor
+@Observable
+public final class TVHomeFeedViewModel {
+
+    public private(set) var feed = HomeFeed()
+    public private(set) var isLoading = false
+    /// The last time a load finished its first paint.
+    public private(set) var loadedAt: Date?
+    public var enabledRows: Set<HomeRowKind> { didSet { recompose() } }
+    public var hideShorts: Bool { didSet { recompose() } }
+    /// Watched videos whose Because You Watched row the user hid; the next watched videos
+    /// take their place.
+    public var hiddenRelatedSources: Set<String> {
+        didSet {
+            guard hiddenRelatedSources != oldValue else { return }
+            recompose()
+            reloadRelated()
+        }
+    }
+
+    /// Recommended for You is paged until this many videos survive the subscribed-channel
+    /// filter, at most `maxRecommendationPages` pages.
+    static let recommendedTarget = 20
+    static let maxRecommendationPages = 3
+    /// One "load more" fetches until this many more Recommended videos show (two grid
+    /// lines), at most `maxFetchesPerLoad` requests.
+    static let loadMoreTarget = 8
+    static let maxFetchesPerLoad = 4
+    /// How many recently watched videos get a "Because You Watched" row.
+    nonisolated static let relatedSourceCount = 2
+
+    private struct Sources {
+        var subscriptions: [Video] = []
+        var recommendations: [Video] = []
+        var history: [Video] = []
+        var related: [HomeFeedInput.Related] = []
+        var shorts: [Video] = []
+        var playlists: [PlaylistInfo] = []
+        var subscribedChannelIDs: Set<String> = []
+    }
+
+    private let api: any InnerTubeAPIProtocol
+    private var hasAuthToken = false
+    private var authToken: String?
+    /// The last load's signed-in requests failed (e.g. an expired token after the TV slept).
+    private var lastLoadFailed = false
+    private var sources = Sources()
+    private var recommendationsToken: String?
+    /// Videos whose related videos already went into Recommended (or a Because You Watched
+    /// row). YouTube's TV feed ends after a page or two; Recommended then continues with
+    /// related videos of recently watched videos, then of the recommendations themselves.
+    private var usedRelatedSeeds = Set<String>()
+    private var isLoadingMoreRecommended = false
+    private var loadTask: Task<Void, Never>?
+    private var observerTasks: [Task<Void, Never>] = []
+
+    public init(
+        api: any InnerTubeAPIProtocol,
+        enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
+        hideShorts: Bool = false,
+        hiddenRelatedSources: Set<String> = []
+    ) {
+        self.api = api
+        self.enabledRows = enabledRows
+        self.hideShorts = hideShorts
+        self.hiddenRelatedSources = hiddenRelatedSources
+        observeFeedHideNotifications()
+    }
+
+    // MARK: - Loading
+
+    /// Signs in or out; reloads when the signed-in state changes, and on a token refresh
+    /// after a load that failed (the old token had expired).
+    public func updateAuthToken(_ token: String?) async {
+        let wasSignedIn = hasAuthToken
+        let tokenChanged = token != authToken
+        hasAuthToken = token != nil
+        authToken = token
+        await api.setAuthToken(token)
+        if hasAuthToken != wasSignedIn || loadedAt == nil || (tokenChanged && lastLoadFailed) { load() }
+    }
+
+    public func load() {
+        loadTask?.cancel()
+        isLoading = true
+        let signedIn = hasAuthToken
+        let api = self.api
+        loadTask = Task {
+            // First paint: subscriptions, recommendations, subscribed channels.
+            async let subscriptions = signedIn ? Self.subscriptions(api) : []
+            async let channelIDs = signedIn ? Self.subscribedChannelIDs(api) : []
+            async let recommendations = Self.recommendations(api, token: nil)
+            async let shorts = Self.shorts(api)
+            let (subsResult, ids, recs) = await (subscriptions, channelIDs, recommendations)
+            guard !Task.isCancelled else { return }
+            let subs = subsResult ?? []
+            lastLoadFailed = signedIn && subsResult == nil
+            var next = Sources()
+            next.subscriptions = subs
+            next.subscribedChannelIDs = Set(ids)
+            next.recommendations = recs.videos
+            recommendationsToken = recs.token
+            usedRelatedSeeds = []
+            sources = next
+            recompose()
+            isLoading = false
+            loadedAt = Date()
+            let newestSubs = subs.prefix(3).map { $0.publishedTimeText ?? "?" }.joined(separator: ", ")
+            tvHomeLog.notice(
+                "first paint: subs=\(subs.count) (newest: \(newestSubs, privacy: .public)) recs=\(recs.videos.count) subscribedChannels=\(ids.count) failed=\(self.lastLoadFailed)"
+            )
+
+            sources.shorts = await shorts
+            guard !Task.isCancelled else { return }
+            recompose()
+
+            await fillRecommendations()
+            guard signedIn, !Task.isCancelled else { return }
+
+            async let history = Self.history(api)
+            async let playlists = Self.playlists(api)
+            sources.history = await history
+            guard !Task.isCancelled else { return }
+            recompose()
+            sources.related = await Self.related(api, history: sources.history, hidden: hiddenRelatedSources)
+            usedRelatedSeeds.formUnion(sources.related.map(\.source.id))
+            sources.playlists = await playlists
+            guard !Task.isCancelled else { return }
+            recompose()
+        }
+    }
+
+    /// Reloads when the last load is older than `threshold` (default 15 min). The first
+    /// load belongs to `updateAuthToken`, which knows whether the user is signed in.
+    public func refreshIfStale(threshold: TimeInterval = 15 * 60) {
+        guard !isLoading, let loadedAt else { return }
+        if Date().timeIntervalSince(loadedAt) > threshold { load() }
+    }
+
+    /// Fetches Because You Watched again, so a hidden row's place goes to the next watched video.
+    private func reloadRelated() {
+        guard hasAuthToken, !sources.history.isEmpty else { return }
+        let api = self.api
+        let history = sources.history
+        let hidden = hiddenRelatedSources
+        Task {
+            let related = await Self.related(api, history: history, hidden: hidden)
+            guard hidden == hiddenRelatedSources else { return }
+            sources.related = related
+            usedRelatedSeeds.formUnion(related.map(\.source.id))
+            recompose()
+        }
+    }
+
+    /// Called when the Recommended row nears its end.
+    public func loadMoreRecommended() {
+        guard !isLoadingMoreRecommended, hasMoreRecommendations else { return }
+        Task { await loadNextRecommendationPage() }
+    }
+
+    private var hasMoreRecommendations: Bool { recommendationsToken != nil || nextRelatedSeed() != nil }
+
+    private var visibleRecommendedCount: Int { feed.rows.first { $0.kind == .recommended }?.videos.count ?? 0 }
+
+    /// The next video to fetch related videos for: recently watched first, then recommended.
+    private func nextRelatedSeed() -> Video? {
+        (sources.history + sources.recommendations).first {
+            !$0.isShort && !usedRelatedSeeds.contains($0.id) && !hiddenRelatedSources.contains($0.id)
+        }
+    }
+
+    public func cancel() {
+        loadTask?.cancel()
+        observerTasks.forEach { $0.cancel() }
+    }
+
+    // MARK: - Composition
+
+    private func recompose() {
+        var rows = enabledRows
+        if hideShorts { rows.remove(.shorts) }
+        feed = HomeFeedComposer.compose(
+            HomeFeedInput(
+                subscriptions: sources.subscriptions,
+                recommendations: sources.recommendations,
+                history: sources.history,
+                related: sources.related,
+                shorts: hideShorts ? [] : sources.shorts,
+                playlists: sources.playlists,
+                subscribedChannelIDs: sources.subscribedChannelIDs,
+                isSignedIn: hasAuthToken,
+                enabledRows: rows,
+                hiddenRelatedSources: hiddenRelatedSources))
+    }
+
+    /// Pages recommendations until enough survive the subscribed-channel filter.
+    private func fillRecommendations() async {
+        var pages = 1
+        while pages < Self.maxRecommendationPages, recommendationsToken != nil, !Task.isCancelled {
+            guard visibleRecommendedCount < Self.recommendedTarget else { return }
+            await loadNextRecommendationPage()
+            pages += 1
+        }
+    }
+
+    /// Fetches until two more grid lines show: YouTube's next page while there is one, then
+    /// related videos. A fetch whose videos are all filtered out doesn't end paging (no new
+    /// card would appear to ask for more).
+    private func loadNextRecommendationPage() async {
+        guard !isLoadingMoreRecommended else { return }
+        isLoadingMoreRecommended = true
+        defer { isLoadingMoreRecommended = false }
+        let before = visibleRecommendedCount
+        for _ in 0..<Self.maxFetchesPerLoad where !Task.isCancelled {
+            let videos: [Video]
+            let source: String
+            if let token = recommendationsToken {
+                let page = await Self.recommendations(api, token: token)
+                recommendationsToken = page.token
+                videos = page.videos
+                source = "feed page"
+            } else if let seed = nextRelatedSeed() {
+                usedRelatedSeeds.insert(seed.id)
+                videos = (try? await api.fetchNextInfo(videoId: seed.id).relatedVideos) ?? []
+                source = "related"
+            } else {
+                break
+            }
+            let known = Set(sources.recommendations.map(\.id))
+            sources.recommendations += videos.filter { !known.contains($0.id) }
+            recompose()
+            tvHomeLog.notice(
+                "recommendations \(source, privacy: .public): \(videos.count) videos, visible=\(self.visibleRecommendedCount)"
+            )
+            if visibleRecommendedCount >= before + Self.loadMoreTarget { break }
+        }
+    }
+
+    // MARK: - Feed hiding ("Not interested", "Don't recommend channel")
+
+    private func observeFeedHideNotifications() {
+        observerTasks.append(
+            Task { [weak self] in
+                for await note in NotificationCenter.default.notifications(named: .hideVideoFromFeed) {
+                    guard let self, let id = note.userInfo?["videoId"] as? String else { continue }
+                    self.remove { $0.id == id }
+                }
+            })
+        observerTasks.append(
+            Task { [weak self] in
+                for await note in NotificationCenter.default.notifications(named: .hideChannelFromFeed) {
+                    guard let self, let id = note.userInfo?["channelId"] as? String else { continue }
+                    self.remove { $0.channelId == id }
+                }
+            })
+    }
+
+    private func remove(where shouldRemove: (Video) -> Bool) {
+        sources.subscriptions.removeAll(where: shouldRemove)
+        sources.recommendations.removeAll(where: shouldRemove)
+        sources.history.removeAll(where: shouldRemove)
+        sources.shorts.removeAll(where: shouldRemove)
+        sources.related = sources.related.map {
+            HomeFeedInput.Related(source: $0.source, videos: $0.videos.filter { !shouldRemove($0) })
+        }
+        recompose()
+    }
+
+    // MARK: - Fetching (nonisolated so requests overlap)
+
+    /// `nil` when the request failed.
+    nonisolated private static func subscriptions(_ api: any InnerTubeAPIProtocol) async -> [Video]? {
+        do { return try await api.fetchSubscriptions().videos } catch {
+            tvHomeLog.error("subscriptions failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    nonisolated private static func subscribedChannelIDs(_ api: any InnerTubeAPIProtocol) async -> [String] {
+        do { return try await api.fetchSubscribedChannels().map(\.id) } catch {
+            tvHomeLog.error("subscribed channels failed: \(error.localizedDescription)")
+            return []
+        }
+    }
+
+    nonisolated private static func recommendations(
+        _ api: any InnerTubeAPIProtocol, token: String?
+    ) async -> (videos: [Video], token: String?) {
+        do {
+            let rows = try await api.fetchHomeRows(continuationToken: token)
+            var seen = Set<String>()
+            let videos = rows.flatMap(\.videos).filter { seen.insert($0.id).inserted }
+            let next = rows.last(where: { $0.nextPageToken != nil })?.nextPageToken
+            if videos.isEmpty, token == nil {
+                // No watch history yet (or signed out with an empty home): popular videos.
+                let popular = try await api.search(query: "popular")
+                return (popular.videos, nil)
+            }
+            return (videos, next)
+        } catch {
+            tvHomeLog.error("recommendations failed: \(error.localizedDescription)")
+            return ([], nil)
+        }
+    }
+
+    nonisolated private static func shorts(_ api: any InnerTubeAPIProtocol) async -> [Video] {
+        (try? await api.fetchShorts().videos) ?? []
+    }
+
+    nonisolated private static func history(_ api: any InnerTubeAPIProtocol) async -> [Video] {
+        (try? await api.fetchHistory().videos) ?? []
+    }
+
+    nonisolated private static func playlists(_ api: any InnerTubeAPIProtocol) async -> [PlaylistInfo] {
+        (try? await api.fetchUserPlaylists()) ?? []
+    }
+
+    /// Related videos of the most recently watched distinct videos, in history order,
+    /// skipping the ones whose row the user hid.
+    nonisolated private static func related(
+        _ api: any InnerTubeAPIProtocol, history: [Video], hidden: Set<String>
+    ) async -> [HomeFeedInput.Related] {
+        var seen = hidden
+        let sourcesToUse = history.filter { !$0.isShort && seen.insert($0.id).inserted }
+            .prefix(relatedSourceCount)
+        return await withTaskGroup(of: (Int, HomeFeedInput.Related?).self) { group in
+            for (index, source) in sourcesToUse.enumerated() {
+                group.addTask {
+                    let videos = (try? await api.fetchNextInfo(videoId: source.id).relatedVideos) ?? []
+                    return (index, videos.isEmpty ? nil : HomeFeedInput.Related(source: source, videos: videos))
+                }
+            }
+            var results: [(Int, HomeFeedInput.Related)] = []
+            for await (index, related) in group {
+                if let related { results.append((index, related)) }
+            }
+            return results.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+    }
+}

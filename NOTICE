@@ -1,0 +1,24 @@
+SmartTube for Apple TV
+https://github.com/Lacrowx/smarttube-tvos
+
+This program is a modified version of SmartTubeIOS
+(https://github.com/milika/SmartTubeIOS), Copyright (C) Milika Delic and
+contributors, which is inspired by SmartTube for Android TV
+(https://github.com/yuliskov/SmartTube) by Yurii Liskov and contributors.
+
+Modifications since October 2026 by Lacrowx and contributors:
+the project was turned into a tvOS-only app, with changes to playback
+(4K and VP9 paths, Apple's native player), the Home, Search and Settings
+screens, and the removal of Firebase Analytics and Crashlytics. A summary of
+the changes is in CHANGELOG.md.
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See LICENSE for the full text.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE.
+
+Not affiliated with or endorsed by YouTube or Google.
