@@ -803,7 +803,11 @@ extension PlaybackViewModel {
 
             // Restore saved watch position (mirrors VideoStateController)
             let savedState = await VideoStateStore.shared.state(for: video.id)
-            if let pos = savedState?.position, pos > 5 {
+            if savedState != nil, video.isFinishedRemotely {
+                // Finished on another device: the local position is stale, start from the top.
+                await VideoStateStore.shared.clear(videoId: video.id)
+                playerLog.notice("Not restoring position for \(video.id): finished on another device")
+            } else if let pos = savedState?.position, pos > 5 {
                 savedPositionToRestore = pos
                 playerLog.notice("Restoring position \(Int(pos))s for \(video.id)")
             }

@@ -87,7 +87,7 @@ public struct VideoCardView: View {
     #endif
 
     private var effectiveProgress: Double? {
-        localProgress ?? video.watchProgress
+        video.resolvedWatchProgress(local: localProgress)
     }
 
     /// #125: falls back to `video.playlistId` when the caller doesn't explicitly pass

@@ -145,6 +145,24 @@ public extension Video {
         URL(string: "https://i.ytimg.com/vi/\(id)/hqdefault.jpg")
     }
 
+    /// YouTube progress at or above this counts as finished. Matches the 95 % cut-off
+    /// `VideoStateStore` uses for local positions.
+    static let remoteFinishedFraction = 0.95
+
+    /// `true` when YouTube reports this video as (nearly) fully watched, for example after it
+    /// was finished on a phone or the website.
+    var isFinishedRemotely: Bool {
+        (watchProgress ?? 0) >= Video.remoteFinishedFraction
+    }
+
+    /// The progress to show for this video, given the locally saved fraction. The local value
+    /// is usually fresher, but when YouTube says the video is finished, that wins over an older
+    /// local position (ported from SmartTube for Android).
+    func resolvedWatchProgress(local: Double?) -> Double? {
+        if isFinishedRemotely { return watchProgress }
+        return local ?? watchProgress
+    }
+
     /// #121: true when `watchProgress` (YouTube's own resume-progress signal, not a
     /// local-only tracker) is at or past `threshold`. `nil` watchProgress (never
     /// started, or the API didn't report one) is never considered watched.
