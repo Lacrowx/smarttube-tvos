@@ -56,4 +56,20 @@ struct SignatureCipherTests {
         #expect(Set(solved.nChallenges) == ["abc", "xyz"])
         #expect(solved.signatureChallenges.isEmpty)
     }
+
+    @Test("Dropping refused files keeps the others and formats without a URL")
+    func droppingFormats() throws {
+        let refused = try #require(URL(string: "https://x.test/top"))
+        let info = PlayerInfo(
+            video: Video(id: "v", title: "", channelTitle: ""),
+            formats: [
+                VideoFormat(label: "1080p", width: 1920, height: 1080, fps: 30, mimeType: "video/mp4", url: refused),
+                VideoFormat(
+                    label: "720p", width: 1280, height: 720, fps: 30, mimeType: "video/mp4",
+                    url: URL(string: "https://x.test/720")),
+                VideoFormat(label: "480p", width: 854, height: 480, fps: 30, mimeType: "video/mp4"),
+            ],
+            hlsURL: nil, dashURL: nil, captionTracks: [], trackingURLs: nil, endCards: [])
+        #expect(info.droppingFormats(at: [refused]).formats.map(\.label) == ["720p", "480p"])
+    }
 }

@@ -72,6 +72,11 @@ enum WebSessionHLS {
         return text
     }
 
+    /// One check (no waiting) whether the CDN serves `url`.
+    static func isServed(_ url: URL) async -> Bool {
+        (200..<300).contains(await statusCode(of: url))
+    }
+
     private static func statusCode(of segment: URL) async -> Int {
         var request = request(for: segment)
         request.setValue("bytes=0-1023", forHTTPHeaderField: "Range")

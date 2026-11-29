@@ -57,6 +57,13 @@ extension PlayerInfo {
         Array(Set(formats.compactMap { $0.signatureCipher?.signature }))
     }
 
+    /// A copy without the formats at `urls` (files the CDN refuses).
+    public func droppingFormats(at urls: Set<URL>) -> PlayerInfo {
+        PlayerInfo(
+            video: video, formats: formats.filter { $0.url.map { !urls.contains($0) } ?? true }, hlsURL: hlsURL,
+            dashURL: dashURL, captionTracks: captionTracks, trackingURLs: trackingURLs, endCards: endCards)
+    }
+
     /// A copy whose scrambled formats carry their solved URLs; those without a solution stay
     /// without a URL.
     public func solvingSignatures(_ solutions: [String: String]) -> PlayerInfo {

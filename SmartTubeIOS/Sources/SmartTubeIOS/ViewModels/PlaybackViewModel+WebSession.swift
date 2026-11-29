@@ -72,7 +72,8 @@ extension PlaybackViewModel {
 
     /// Runs `fetch` with the current player script's signatureTimestamp, solves the scrambled
     /// URLs some videos come with and every format's `n`, and waits until the CDN serves the top
-    /// AV1 file.
+    /// AV1 file. Some videos' top file stays refused (403) while the lower ones are served: those
+    /// refused files are dropped, so the video plays from the best one that is served.
     private func solvedAdaptivePlayerInfo(
         videoId: String, route: String, fetch: (Int) async throws -> PlayerInfo
     ) async -> PlayerInfo? {
@@ -88,10 +89,18 @@ extension PlaybackViewModel {
                 )
             }
             let solutions = try await NChallengeSolver.shared.solve(info.nChallenges, player: player)
-            let solved = info.solvingNChallenges(solutions)
+            var solved = info.solvingNChallenges(solutions)
             // The CDN refuses fresh URLs for a moment; wait until the top file is served.
-            if let top = solved.av1VideoLadder(maximumHeight: nil).first?.url {
-                guard (200..<300).contains(await WebSessionHLS.waitUntilServed(top)) else { return nil }
+            let ladder = solved.av1VideoLadder(maximumHeight: nil).compactMap(\.url)
+            if !ladder.isEmpty {
+                let refused = await Self.refusedTop(of: ladder)
+                guard refused.count < ladder.count else { return nil }
+                if !refused.isEmpty {
+                    solved = solved.droppingFormats(at: Set(refused))
+                    webSessionLog.notice(
+                        "\(route, privacy: .public): dropped \(refused.count) refused top file(s) for \(videoId, privacy: .public)"
+                    )
+                }
             }
             webSessionLog.notice(
                 "\(route, privacy: .public): adaptive formats ready for \(videoId, privacy: .public)")
@@ -101,6 +110,20 @@ extension PlaybackViewModel {
                 "\(route, privacy: .public) adaptive failed: \(String(describing: error), privacy: .public)")
             return nil
         }
+    }
+
+    /// The URLs at the top of `ladder` (best first) the CDN refuses, up to the first one it
+    /// serves: the top gets the usual wait for fresh URLs, the rest one check each.
+    private static func refusedTop(of ladder: [URL]) async -> [URL] {
+        var refused: [URL] = []
+        for (index, url) in ladder.enumerated() {
+            let served =
+                index == 0
+                ? (200..<300).contains(await WebSessionHLS.waitUntilServed(url)) : await WebSessionHLS.isServed(url)
+            if served { break }
+            refused.append(url)
+        }
+        return refused
     }
 
     #if os(tvOS)
