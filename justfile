@@ -35,8 +35,9 @@ doc-links:
 build-tvos:
     xcodebuild build -workspace {{workspace}} -scheme "SmartTube tvOS" -destination "generic/platform=tvOS Simulator" -derivedDataPath {{derived}} CODE_SIGNING_ALLOWED=NO -quiet
 
+# prints the last 30 lines, plus every failure when a test fails
 test-unit:
-    cd {{package}} && swift test --parallel 2>&1 | tail -30
+    log=$(mktemp); cd {{package}} && if swift test --parallel > "$log" 2>&1; then tail -30 "$log"; else grep -E "✘|recorded an issue|error:" "$log" | head -100; tail -5 "$log"; exit 1; fi
 
 # filter: `just test-unit-filter HLSManifestParserTests`
 test-unit-filter name:
