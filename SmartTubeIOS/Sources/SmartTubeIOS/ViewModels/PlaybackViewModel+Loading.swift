@@ -383,6 +383,7 @@ extension PlaybackViewModel {
         webSessionHLSLoader = nil
         webSessionTallestFormat = nil
         webSessionAdaptive = nil
+        blockedWithoutHLS = false
         webSessionRoute = nil
         // Note: isLoading = false is set in the AVPlayerItem .readyToPlay observer so the
         // spinner stays visible until the first frame is actually ready. It was previously
@@ -674,10 +675,28 @@ extension PlaybackViewModel {
                         // and the parallel tracking request has not reached /player yet.
                         authTrackingTask?.cancel()
                         await VideoPreloadCache.shared.pauseForNetworkBlock()
+                        #if os(tvOS)
+                        // The TV sign-in still gets adaptive formats (see fetchPlayerInfoTVSamsungSignedIn);
+                        // without a website sign-in that is the only way to play.
+                        if WebSession.storedSAPISID() == nil, hasAuthToken,
+                            let signedInInfo = await adaptivePlayerInfoThroughWebSession(videoId: video.id)
+                        {
+                            blockedWithoutHLS = true
+                            info = signedInInfo
+                        } else {
+                            // Else one request through the web session (website sign-in),
+                            // or report the block.
+                            guard let webInfo = await playerInfoThroughWebSession(videoId: video.id) else {
+                                throw error
+                            }
+                            info = webInfo
+                        }
+                        #else
                         // A web session (website sign-in) passes the bot check: one request
                         // through it, otherwise report the block.
                         guard let webInfo = await playerInfoThroughWebSession(videoId: video.id) else { throw error }
                         info = webInfo
+                        #endif
                     } else if case APIError.unavailable = error, hasAuthToken {
                         playerLog.notice("⚠️ iOS client returned unavailable — retrying with authenticated TV client")
                         do {
@@ -712,7 +731,7 @@ extension PlaybackViewModel {
                     }
                 }
                 // A web-session stream needs this load's solved n; don't cache it for prefetch.
-                if webSessionNChallenge == nil {
+                if webSessionNChallenge == nil, !blockedWithoutHLS {
                     await VideoPreloadCache.shared.store(playerInfo: info, for: video.id)
                 }
             }

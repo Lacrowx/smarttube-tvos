@@ -274,6 +274,21 @@ extension InnerTubeAPI {
     /// is sent here.
     public func fetchPlayerInfoTVSamsungWebSession(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo
     {
+        try await fetchPlayerInfoTVSamsung(videoId: videoId, signatureTimestamp: signatureTimestamp, bearerToken: nil)
+    }
+
+    /// The Samsung TV client with the TV sign-in (device-code OAuth token): the same adaptive
+    /// formats as the web-session request, without a website sign-in. Throws
+    /// `notAuthenticated` without a TV sign-in.
+    public func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
+        guard let authToken else { throw APIError.notAuthenticated }
+        return try await fetchPlayerInfoTVSamsung(
+            videoId: videoId, signatureTimestamp: signatureTimestamp, bearerToken: authToken)
+    }
+
+    private func fetchPlayerInfoTVSamsung(
+        videoId: String, signatureTimestamp: Int, bearerToken: String?
+    ) async throws -> PlayerInfo {
         typealias Client = InnerTubeClients.TVSamsung
         var body = makeBody(client: [
             "client": [
@@ -288,7 +303,7 @@ extension InnerTubeAPI {
         body["playbackContext"] = [
             "contentPlaybackContext": ["html5Preference": "HTML5_PREF_WANTS", "signatureTimestamp": signatureTimestamp]
         ]
-        let data = try await postTVSamsung(body: body)
+        let data = try await postTVSamsung(body: body, bearerToken: bearerToken)
         return try parsePlayerInfo(from: data, videoId: videoId)
     }
 

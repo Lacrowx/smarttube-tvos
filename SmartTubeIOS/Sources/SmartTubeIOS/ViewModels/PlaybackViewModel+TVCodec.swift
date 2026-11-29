@@ -48,12 +48,21 @@ extension PlaybackViewModel {
             return false
         }
         let choice = settings.tvVideoCodec
-        let order = tvCodecPlaybackOrder
+        // Through the TV sign-in there is no H.264 HLS stream to fall back to, so AV1 / VP9 are
+        // used even when the Video Codec setting is H.264.
+        let order =
+            blockedWithoutHLS && tvCodecPlaybackOrder.isEmpty
+            ? AppSettings.TVVideoCodec.av1.playbackOrder(
+                vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
+                av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
+            : tvCodecPlaybackOrder
         if order.first != choice, choice != .h264 {
             playerLog.notice(
                 "[VisionOS] \(choice.rawValue) not decodable on this device — trying \(order.map(\.rawValue))")
         }
         guard !order.isEmpty else { return false }
+        // The regular request was already refused; don't send the VisionOS one too.
+        if blockedWithoutHLS { return await tryUHDThroughWebSession(video: video, order: order) }
         // One VisionOS request serves both AV1 and VP9; reuse the one loadAsync started.
         let result: Result<PlayerInfo, any Error>
         if Self.forcesBotCheck {
@@ -127,7 +136,7 @@ extension PlaybackViewModel {
         let ladder = info.av1VideoLadder(maximumHeight: cap).filter { format in
             hdrOK || DASHToHLS.codecs(fromMimeType: format.mimeType).map(DASHToHLS.videoRange(fromCodecs:)) == "SDR"
         }
-        guard ladder.contains(where: { $0.nominalHeight > 1080 }),
+        guard blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
             let audioURL = info.bestAdaptiveAudioURL,
             let audio = info.formats.first(where: { $0.url == audioURL }),
             let audioCodec = DASHToHLS.codecs(fromMimeType: audio.mimeType)
@@ -165,7 +174,7 @@ extension PlaybackViewModel {
                     frameRate: format.fps, peakBitrate: index.peakBitrate, averageBitrate: index.averageBitrate))
         }
         let indexedUHD = ladder.contains { format in
-            format.nominalHeight > 1080 && format.url.map { indexes[$0] != nil } == true
+            (blockedWithoutHLS || format.nominalHeight > 1080) && format.url.map { indexes[$0] != nil } == true
         }
         guard indexedUHD else {
             playerLog.notice("[VisionOS/AV1] UHD index unavailable — falling back")

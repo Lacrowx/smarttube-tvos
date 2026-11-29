@@ -39,10 +39,10 @@ extension PlaybackViewModel {
         }
     }
 
-    /// After YouTube's bot check: the Samsung TV client (or MWEB) through the web session, with
-    /// every format's `n` solved, for the tvOS UHD paths (the WEB response's AV1/VP9 formats are
-    /// SABR-only).
-    /// Nil without a web session or when the files can't be prepared.
+    /// After a network block: the Samsung TV client with the TV sign-in, else the Samsung TV
+    /// client (or MWEB) through the web session, with every format's `n` solved, for the tvOS
+    /// UHD paths (the WEB response's AV1/VP9 formats are SABR-only).
+    /// Nil when neither sign-in gets formats or the files can't be prepared.
     func adaptivePlayerInfoThroughWebSession(videoId: String) async -> PlayerInfo? {
         if let cached = webSessionAdaptive, cached.videoId == videoId { return cached.info }
         let info = await fetchAdaptivePlayerInfoThroughWebSession(videoId: videoId)
@@ -51,22 +51,45 @@ extension PlaybackViewModel {
     }
 
     private func fetchAdaptivePlayerInfoThroughWebSession(videoId: String) async -> PlayerInfo? {
+        if hasAuthToken {
+            let api = self.api
+            if let info = await solvedAdaptivePlayerInfo(
+                videoId: videoId, route: "TV sign-in",
+                fetch: { sts in
+                    try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: videoId, signatureTimestamp: sts)
+                })
+            {
+                return info
+            }
+        }
         guard let sapisid = WebSession.storedSAPISID() else { return nil }
         await api.setSAPISID(sapisid)
+        let api = self.api
+        return await solvedAdaptivePlayerInfo(videoId: videoId, route: "web session") { sts in
+            try await api.fetchAdaptivePlayerInfoWebSession(videoId: videoId, signatureTimestamp: sts)
+        }
+    }
+
+    /// Runs `fetch` with the current player script's signatureTimestamp, solves every format's
+    /// `n`, and waits until the CDN serves the top AV1 file.
+    private func solvedAdaptivePlayerInfo(
+        videoId: String, route: String, fetch: (Int) async throws -> PlayerInfo
+    ) async -> PlayerInfo? {
         do {
             let player = try await NChallengeSolver.shared.currentPlayer()
-            let info = try await api.fetchAdaptivePlayerInfoWebSession(
-                videoId: videoId, signatureTimestamp: player.signatureTimestamp)
+            let info = try await fetch(player.signatureTimestamp)
             let solutions = try await NChallengeSolver.shared.solve(info.nChallenges, player: player)
             let solved = info.solvingNChallenges(solutions)
             // The CDN refuses fresh URLs for a moment; wait until the top file is served.
             if let top = solved.av1VideoLadder(maximumHeight: nil).first?.url {
                 guard (200..<300).contains(await WebSessionHLS.waitUntilServed(top)) else { return nil }
             }
-            webSessionLog.notice("web session: adaptive formats ready for \(videoId, privacy: .public)")
+            webSessionLog.notice(
+                "\(route, privacy: .public): adaptive formats ready for \(videoId, privacy: .public)")
             return solved
         } catch {
-            webSessionLog.error("web session adaptive failed: \(String(describing: error), privacy: .public)")
+            webSessionLog.error(
+                "\(route, privacy: .public) adaptive failed: \(String(describing: error), privacy: .public)")
             return nil
         }
     }
@@ -99,7 +122,8 @@ extension PlaybackViewModel {
     func tryWebMRemuxPlayback(video: Video, info: PlayerInfo) async -> Bool {
         let cap = effectiveQuality.maxHeight
         let hdrLadder = info.vp9VideoLadder(hdr: true, maximumHeight: cap)
-        let wantsHDR = AVPlayer.eligibleForHDRPlayback && hdrLadder.contains { $0.nominalHeight > 1080 }
+        let wantsHDR =
+            AVPlayer.eligibleForHDRPlayback && hdrLadder.contains { blockedWithoutHLS || $0.nominalHeight > 1080 }
         if wantsHDR, await playWebM(video: video, info: info, ladder: hdrLadder, hdr: true) { return true }
         return await playWebM(
             video: video, info: info, ladder: info.vp9VideoLadder(hdr: false, maximumHeight: cap), hdr: false)
@@ -110,7 +134,8 @@ extension PlaybackViewModel {
         // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only).
         let audio = info.formats.filter { $0.mimeType.hasPrefix("audio/mp4") && $0.url != nil }
             .max { ($0.bitrate ?? 0) < ($1.bitrate ?? 0) }
-        guard ladder.contains(where: { $0.nominalHeight > 1080 }), let audio else {
+        guard blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty, let audio
+        else {
             webSessionLog.notice("[\(label, privacy: .public)] no VP9 above 1080p or no MP4 audio")
             return false
         }

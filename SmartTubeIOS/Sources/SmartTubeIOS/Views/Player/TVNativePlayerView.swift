@@ -402,8 +402,10 @@ private struct TVNativeContentOverlay: View {
             }
             if let error = vm.error {
                 // Text over video: the regular glass variant keeps it legible.
-                Text(error.localizedDescription)
+                Text(message(for: error))
                     .font(.callout)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 1100)
                     .padding(.horizontal, 32)
                     .padding(.vertical, 20)
                     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
@@ -418,6 +420,15 @@ private struct TVNativeContentOverlay: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// A network block says what to do next (sign in, or send a website sign-in).
+    private func message(for error: any Error) -> String {
+        if let apiError = error as? APIError, case .ipBlocked = apiError {
+            return PlaybackBlockGuidance.message(
+                signedIn: vm.hasAuthToken, hasWebSession: WebSession.storedSAPISID() != nil)
+        }
+        return error.localizedDescription
     }
 
     private var loadingPlaceholder: some View {

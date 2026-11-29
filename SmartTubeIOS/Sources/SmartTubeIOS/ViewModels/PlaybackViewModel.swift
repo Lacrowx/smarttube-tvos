@@ -276,6 +276,10 @@ public final class PlaybackViewModel {
     /// The web session's MWEB formats for one video (nil inside: the request failed), so the
     /// AV1 and VP9 paths share one request; reset on every load.
     @ObservationIgnored var webSessionAdaptive: (videoId: String, info: PlayerInfo?)?
+    /// After a network block the current video came through the TV sign-in's Samsung TV request,
+    /// which has no HLS stream: only the AV1 byte-range and VP9 WebM paths can play it, at any
+    /// height. Reset on every load.
+    @ObservationIgnored var blockedWithoutHLS = false
     /// Serves the current video's VP9 WebM files as HLS when they came through the web session
     /// (`PlaybackViewModel+WebSession.swift`); stopped on every load.
     @ObservationIgnored var webMRemuxServer: WebMRemuxServer?

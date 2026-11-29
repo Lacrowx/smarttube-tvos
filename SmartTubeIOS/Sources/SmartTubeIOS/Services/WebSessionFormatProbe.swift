@@ -36,7 +36,12 @@ public enum WebSessionFormatProbe {
         var extraBody: [String: Any] = [:]
         var sendsSignatureTimestamp = true
         var sendsVisitorData = false
+        /// `.bearer` sends the TV sign-in's OAuth token to youtubei.googleapis.com instead of the
+        /// web session; `.none` sends no auth at all.
+        var auth: Auth = .webSession
     }
+
+    private enum Auth { case webSession, bearer, none }
 
     static func run(videoId: String) async {
         var lines = ["web-session format probe — video \(videoId) — \(Date())"]
@@ -46,6 +51,8 @@ public enum WebSessionFormatProbe {
         lines.append("cookies for youtube.com: \(cookies.count), SAPISID: \(WebSession.sapisid(in: cookies) != nil)")
         let sts = await signatureTimestamp(timeout: .seconds(10))
         lines.append("signatureTimestamp: \(sts.map(String.init) ?? "unavailable")")
+        let bearerToken = try? await MainActor.run { AuthService() }.validAccessToken()
+        lines.append("TV sign-in token: \(bearerToken != nil)")
 
         typealias C = InnerTubeClients
         let variants: [Variant] = [
@@ -76,6 +83,32 @@ public enum WebSessionFormatProbe {
                     "userAgent": C.TVSamsung.userAgent,
                 ]),
             Variant(
+                label: "TVHTML5 Samsung, TV sign-in (Bearer)", clientName: C.TVSamsung.name,
+                clientID: C.TVSamsung.nameID, version: C.TVSamsung.version, userAgent: C.TVSamsung.userAgent,
+                extraClient: [
+                    "deviceMake": C.TVSamsung.deviceMake, "deviceModel": C.TVSamsung.deviceModel,
+                    "osName": C.TVSamsung.osName, "osVersion": C.TVSamsung.osVersion,
+                    "userAgent": C.TVSamsung.userAgent,
+                ], auth: .bearer),
+            Variant(
+                label: "TVHTML5 Samsung, signed out", clientName: C.TVSamsung.name,
+                clientID: C.TVSamsung.nameID, version: C.TVSamsung.version, userAgent: C.TVSamsung.userAgent,
+                extraClient: [
+                    "deviceMake": C.TVSamsung.deviceMake, "deviceModel": C.TVSamsung.deviceModel,
+                    "osName": C.TVSamsung.osName, "osVersion": C.TVSamsung.osVersion,
+                    "userAgent": C.TVSamsung.userAgent,
+                ], auth: .none),
+            Variant(
+                label: "iOS, TV sign-in (Bearer)", clientName: C.iOS.name, clientID: C.iOS.nameID,
+                version: C.iOS.version, userAgent: C.iOS.userAgent,
+                extraClient: [
+                    "deviceMake": "Apple", "deviceModel": "iPhone16,2", "osName": "iPhone", "osVersion": "18.3.2",
+                ],
+                auth: .bearer),
+            Variant(
+                label: "TVHTML5, TV sign-in (Bearer)", clientName: C.TV.name, clientID: C.TV.nameID,
+                version: C.TV.version, userAgent: C.TV.userAgent, auth: .bearer),
+            Variant(
                 label: "WEB_EMBEDDED_PLAYER", clientName: C.TVEmbedded.name, clientID: C.TVEmbedded.nameID,
                 version: C.TVEmbedded.version, userAgent: C.WebSafari.userAgent,
                 extraBody: ["thirdParty": ["embedUrl": "https://www.reddit.com/"]]),
@@ -87,7 +120,7 @@ public enum WebSessionFormatProbe {
         var visitorData: String?
         for variant in variants {
             let (line, responseVisitorData) = await probe(
-                videoId: videoId, variant: variant, sts: sts, visitorData: visitorData)
+                videoId: videoId, variant: variant, sts: sts, visitorData: visitorData, bearerToken: bearerToken)
             visitorData = visitorData ?? responseVisitorData
             lines.append("\(variant.label): \(line)")
             write(lines + ["running…"])
@@ -154,23 +187,34 @@ public enum WebSessionFormatProbe {
     }
 
     private static func probe(
-        videoId: String, variant: Variant, sts: Int?, visitorData: String?
+        videoId: String, variant: Variant, sts: Int?, visitorData: String?, bearerToken: String?
     ) async -> (String, String?) {
-        guard let url = URL(string: "https://www.youtube.com/youtubei/v1/player?prettyPrint=false") else {
+        let host = variant.auth == .bearer ? "youtubei.googleapis.com" : "www.youtube.com"
+        if variant.auth == .bearer && bearerToken == nil { return ("no TV sign-in token", nil) }
+        guard let url = URL(string: "https://\(host)/youtubei/v1/player?prettyPrint=false") else {
             return ("bad URL", nil)
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(variant.origin, forHTTPHeaderField: "Origin")
-        request.setValue(variant.origin, forHTTPHeaderField: "X-Origin")
+        if variant.auth != .bearer {
+            request.setValue(variant.origin, forHTTPHeaderField: "Origin")
+            request.setValue(variant.origin, forHTTPHeaderField: "X-Origin")
+            request.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
+        }
         request.setValue(variant.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(variant.clientID, forHTTPHeaderField: "X-YouTube-Client-Name")
         request.setValue(variant.version, forHTTPHeaderField: "X-YouTube-Client-Version")
-        request.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
-        let cookies = HTTPCookieStorage.shared.cookies(for: url) ?? []
-        if let auth = WebSession.authorization(cookies: cookies, origin: variant.origin) {
-            request.setValue(auth, forHTTPHeaderField: "Authorization")
+        switch variant.auth {
+        case .webSession:
+            let cookies = HTTPCookieStorage.shared.cookies(for: url) ?? []
+            if let auth = WebSession.authorization(cookies: cookies, origin: variant.origin) {
+                request.setValue(auth, forHTTPHeaderField: "Authorization")
+            }
+        case .bearer:
+            if let bearerToken { request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization") }
+        case .none:
+            request.httpShouldHandleCookies = false
         }
 
         var client: [String: Any] = [
@@ -198,7 +242,10 @@ public enum WebSessionFormatProbe {
             let dataSync =
                 ((json["responseContext"] as? [String: Any])?["mainAppWebResponseContext"] as? [String: Any])?[
                     "datasyncId"] as? String
-            return ("HTTP \(code) " + summary(json) + " datasyncId=\(dataSync ?? "nil")", responseVisitorData)
+            let apiError = ((json["error"] as? [String: Any])?["message"] as? String).map { " error=\"\($0)\"" } ?? ""
+            return (
+                "HTTP \(code)\(apiError) " + summary(json) + " datasyncId=\(dataSync ?? "nil")", responseVisitorData
+            )
         } catch {
             return ("error \(error.localizedDescription)", nil)
         }

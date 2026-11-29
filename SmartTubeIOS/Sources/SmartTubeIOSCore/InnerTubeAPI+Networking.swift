@@ -675,26 +675,35 @@ extension InnerTubeAPI {
         return json
     }
 
-    /// Samsung TV client (`InnerTubeClients.TVSamsung`) player request on www.youtube.com,
-    /// signed with the web session (cookies + SAPISIDHASH, see WebSession).
-    func postTVSamsung(body: [String: Any]) async throws -> [String: Any] {
+    /// Samsung TV client (`InnerTubeClients.TVSamsung`) player request. With `bearerToken` (the
+    /// TV sign-in) it goes to youtubei.googleapis.com with Bearer auth and no API key, like the
+    /// other signed-in TV requests; otherwise to www.youtube.com, signed with the web session
+    /// (cookies + SAPISIDHASH, see WebSession).
+    func postTVSamsung(body: [String: Any], bearerToken: String? = nil) async throws -> [String: Any] {
+        let base = bearerToken == nil ? baseURL : playerBaseURL
         guard
             var comps = URLComponents(
-                url: baseURL.appendingPathComponent("player"),
+                url: base.appendingPathComponent("player"),
                 resolvingAgainstBaseURL: false)
         else {
             throw APIError.invalidURL("player")
         }
-        comps.queryItems = [URLQueryItem(name: "key", value: apiKey)]
+        if bearerToken == nil { comps.queryItems = [URLQueryItem(name: "key", value: apiKey)] }
         guard let url = comps.url else { throw APIError.invalidURL("player") }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
         request.setValue(InnerTubeClients.TVSamsung.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(InnerTubeClients.TVSamsung.nameID, forHTTPHeaderField: "X-YouTube-Client-Name")
         request.setValue(InnerTubeClients.TVSamsung.version, forHTTPHeaderField: "X-YouTube-Client-Version")
-        if let sid = sapisid { applyWebSessionAuth(sapisid: sid, to: &request) }
+        if let bearerToken {
+            // googleapis.com answers HTTP 400 to a Bearer request that carries an Origin header.
+            request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+            activeChannel.apply(to: &request)
+        } else {
+            request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
+            if let sid = sapisid { applyWebSessionAuth(sapisid: sid, to: &request) }
+        }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let videoId = body["videoId"] as? String ?? ""
         tubeLog.notice("POST /player [TVSamsung] videoId=\(videoId, privacy: .public)")

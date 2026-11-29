@@ -131,6 +131,40 @@ struct TVSamsungWebSessionTests {
         #expect(info.formats.first?.url?.absoluteString == "https://example.com/TVHTML5/401?n=abc")
     }
 
+    @Test("with the TV sign-in: Bearer auth on googleapis.com, no Origin, no API key, no web session")
+    func sendsSignedInSamsungTVRequest() async throws {
+        PlayerStubURLProtocol.reset()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [PlayerStubURLProtocol.self]
+        let api = InnerTubeAPI(authToken: "tv-token", session: URLSession(configuration: config))
+
+        let info = try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: "video-a", signatureTimestamp: 20779)
+
+        let sent = try #require(PlayerStubURLProtocol.captured.first)
+        #expect(sent.request.url?.host == "youtubei.googleapis.com")
+        #expect(sent.request.url?.query?.contains("key=") != true)
+        #expect(sent.request.value(forHTTPHeaderField: "Authorization") == "Bearer tv-token")
+        #expect(sent.request.value(forHTTPHeaderField: "Origin") == nil)
+        #expect(sent.request.value(forHTTPHeaderField: "User-Agent") == InnerTubeClients.TVSamsung.userAgent)
+        #expect(sent.client["deviceModel"] as? String == "UKS9800")
+        let playback = (sent.body["playbackContext"] as? [String: Any])?["contentPlaybackContext"] as? [String: Any]
+        #expect(playback?["signatureTimestamp"] as? Int == 20779)
+        #expect(info.formats.first?.url?.absoluteString == "https://example.com/TVHTML5/401?n=abc")
+    }
+
+    @Test("with the TV sign-in but signed out: no request")
+    func signedInRequestNeedsToken() async {
+        PlayerStubURLProtocol.reset()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [PlayerStubURLProtocol.self]
+        let api = InnerTubeAPI(authToken: nil, session: URLSession(configuration: config))
+
+        await #expect(throws: APIError.self) {
+            try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: "video-a", signatureTimestamp: 20779)
+        }
+        #expect(PlayerStubURLProtocol.captured.isEmpty)
+    }
+
     @Test("adaptive formats come from the Samsung TV client without asking MWEB")
     func adaptivePrefersSamsungTV() async throws {
         PlayerStubURLProtocol.reset()
@@ -152,5 +186,30 @@ struct TVSamsungWebSessionTests {
 
         #expect(PlayerStubURLProtocol.captured.map(\.clientName) == ["TVHTML5", "MWEB"])
         #expect(info.formats.first?.url?.absoluteString == "https://example.com/MWEB/401?n=abc")
+    }
+}
+
+// MARK: - What the TV says when playback is blocked
+
+@Suite("Playback-block guidance")
+struct PlaybackBlockGuidanceTests {
+    @Test("signed out: sign in on the TV")
+    func signedOut() {
+        let text = PlaybackBlockGuidance.message(signedIn: false, hasWebSession: false)
+        #expect(text.contains("Sign in with Google in Settings → Account"))
+    }
+
+    @Test("signed in without a website sign-in: sign in again, then the iPhone website sign-in")
+    func signedInOnly() {
+        let text = PlaybackBlockGuidance.message(signedIn: true, hasWebSession: false)
+        #expect(text.contains("Sign out and sign in again"))
+        #expect(text.contains("Use YouTube Website Sign-In from iPhone"))
+    }
+
+    @Test("website sign-in present: renew it")
+    func withWebSession() {
+        let text = PlaybackBlockGuidance.message(signedIn: true, hasWebSession: true)
+        #expect(text.contains("Sign Out of YouTube Website"))
+        #expect(text.contains("send a new one from your iPhone"))
     }
 }
