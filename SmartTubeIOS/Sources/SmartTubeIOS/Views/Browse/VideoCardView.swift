@@ -578,7 +578,7 @@ public struct VideoCardView: View {
         guard store.settings.deArrowEnabled,
             let ts = video.deArrowThumbnailTimestamp
         else { return nil }
-        return URL(string: "https://i.ytimg.com/vi/\(video.id)/\(Int(ts)).jpg")
+        return DeArrowService.thumbnailURL(videoId: video.id, timestamp: ts)
     }
 
     /// The title to show — community de-arrow title when enabled, raw title otherwise.

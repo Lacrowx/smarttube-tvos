@@ -128,14 +128,38 @@ public actor DeArrowService {
         }
         do {
             let (data, _) = try await session.data(from: url)
-            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-            let titles = json["titles"] as? [[String: Any]]
-            let title = titles?.first(where: { ($0["votes"] as? Int ?? 0) >= 0 })?["title"] as? String
-            let thumbs = json["thumbnails"] as? [[String: Any]]
-            let ts = thumbs?.first(where: { ($0["votes"] as? Int ?? 0) >= 0 })?["timestamp"] as? Double
-            return BrandingInfo(title: title, thumbnailTimestamp: ts)
+            return Self.parseBranding(data)
         } catch {
             return BrandingInfo(title: nil, thumbnailTimestamp: nil)
         }
+    }
+
+    /// Picks the community title and thumbnail from a `/api/branding` response. The API
+    /// sorts submissions best first; the first one that is locked or not downvoted wins.
+    /// A winner marked `original` means the community keeps YouTube's own title or
+    /// thumbnail, so there is nothing to replace.
+    static func parseBranding(_ data: Data) -> BrandingInfo {
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        func best(_ key: String) -> [String: Any]? {
+            let winner = (json[key] as? [[String: Any]])?.first {
+                ($0["locked"] as? Bool ?? false) || ($0["votes"] as? Int ?? 0) >= 0
+            }
+            return (winner?["original"] as? Bool ?? false) ? nil : winner
+        }
+        return BrandingInfo(
+            title: best("titles")?["title"] as? String,
+            thumbnailTimestamp: best("thumbnails")?["timestamp"] as? Double
+        )
+    }
+
+    /// The DeArrow thumbnail server's frame of `videoId` at `timestamp` seconds. It answers
+    /// 204 with no image while the frame is not rendered yet, so callers need a fallback.
+    public static func thumbnailURL(videoId: String, timestamp: Double) -> URL? {
+        var comps = URLComponents(string: "https://dearrow-thumb.ajay.app/api/v1/getThumbnail")
+        comps?.queryItems = [
+            URLQueryItem(name: "videoID", value: videoId),
+            URLQueryItem(name: "time", value: String(timestamp)),
+        ]
+        return comps?.url
     }
 }
