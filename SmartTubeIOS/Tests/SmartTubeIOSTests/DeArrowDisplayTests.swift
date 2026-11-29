@@ -8,7 +8,7 @@ import Testing
 // Unit tests for the DeArrow community title and thumbnail integration (#52).
 //
 // These tests cover:
-//  1. `Video.deArrowThumbnailTimestamp` → correct YouTube CDN URL construction
+//  1. DeArrow thumbnail URL construction and branding response parsing
 //  2. `Video.deArrowTitle` → displayTitle logic when enabled / disabled
 //  3. Edge cases: nil timestamp, nil title, setting disabled
 
@@ -17,53 +17,77 @@ struct DeArrowDisplayTests {
 
     // MARK: - Thumbnail URL construction
 
-    @Test("deArrowThumbnailURL is nil when deArrowThumbnailTimestamp is nil")
-    func thumbnailURL_nilWhenNoTimestamp() {
-        var video = Video(id: "abc123", title: "Original", channelTitle: "Channel")
-        video.deArrowThumbnailTimestamp = nil
+    @Test("thumbnailURL asks the DeArrow thumbnail server for the exact frame")
+    func thumbnailURL_pointsAtDeArrowThumbnailServer() {
+        let url = DeArrowService.thumbnailURL(videoId: "xyzVideoId", timestamp: 42.7)
+        let comps = url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
 
-        // Simulate the VideoCardView helper logic directly:
-        let url: URL? = video.deArrowThumbnailTimestamp.flatMap {
-            URL(string: "https://i.ytimg.com/vi/\(video.id)/\(Int($0)).jpg")
-        }
-
-        #expect(url == nil)
+        #expect(comps?.host == "dearrow-thumb.ajay.app")
+        #expect(comps?.path == "/api/v1/getThumbnail")
+        #expect(comps?.queryItems?.contains(URLQueryItem(name: "videoID", value: "xyzVideoId")) == true)
+        #expect(comps?.queryItems?.contains(URLQueryItem(name: "time", value: "42.7")) == true)
     }
 
-    @Test("deArrowThumbnailURL builds correct URL from integer-truncated timestamp")
-    func thumbnailURL_buildsCorrectURL() {
-        var video = Video(id: "xyzVideoId", title: "Clickbait Title", channelTitle: "Channel")
-        video.deArrowThumbnailTimestamp = 42.7
-
-        let url: URL? = video.deArrowThumbnailTimestamp.flatMap {
-            URL(string: "https://i.ytimg.com/vi/\(video.id)/\(Int($0)).jpg")
-        }
-
-        #expect(url?.absoluteString == "https://i.ytimg.com/vi/xyzVideoId/42.jpg")
-    }
-
-    @Test("deArrowThumbnailURL truncates (not rounds) timestamp")
-    func thumbnailURL_truncatesTimestamp() {
-        var video = Video(id: "vid", title: "T", channelTitle: "C")
-        video.deArrowThumbnailTimestamp = 99.99
-
-        let url: URL? = video.deArrowThumbnailTimestamp.flatMap {
-            URL(string: "https://i.ytimg.com/vi/\(video.id)/\(Int($0)).jpg")
-        }
-
-        #expect(url?.absoluteString == "https://i.ytimg.com/vi/vid/99.jpg")
-    }
-
-    @Test("deArrowThumbnailURL handles zero timestamp")
+    @Test("thumbnailURL keeps a zero timestamp")
     func thumbnailURL_zeroTimestamp() {
-        var video = Video(id: "vid0", title: "T", channelTitle: "C")
-        video.deArrowThumbnailTimestamp = 0.0
+        let url = DeArrowService.thumbnailURL(videoId: "vid0", timestamp: 0)
+        let comps = url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
 
-        let url: URL? = video.deArrowThumbnailTimestamp.flatMap {
-            URL(string: "https://i.ytimg.com/vi/\(video.id)/\(Int($0)).jpg")
-        }
+        #expect(comps?.queryItems?.contains(URLQueryItem(name: "time", value: "0.0")) == true)
+    }
 
-        #expect(url?.absoluteString == "https://i.ytimg.com/vi/vid0/0.jpg")
+    // MARK: - Branding response parsing
+
+    private func branding(_ json: [String: Any]) throws -> DeArrowService.BrandingInfo {
+        DeArrowService.parseBranding(try JSONSerialization.data(withJSONObject: json))
+    }
+
+    @Test("parseBranding takes the first title and thumbnail that are not downvoted")
+    func parseBranding_firstNonDownvoted() throws {
+        let info = try branding([
+            "titles": [
+                ["title": "Downvoted", "original": false, "votes": -1, "locked": false],
+                ["title": "Community title", "original": false, "votes": 0, "locked": false],
+            ],
+            "thumbnails": [["timestamp": 12.5, "original": false, "votes": 3, "locked": false]],
+        ])
+
+        #expect(info.title == "Community title")
+        #expect(info.thumbnailTimestamp == 12.5)
+    }
+
+    @Test("parseBranding takes a locked submission even when it has negative votes")
+    func parseBranding_lockedWins() throws {
+        let info = try branding([
+            "titles": [["title": "Locked title", "original": false, "votes": -2, "locked": true]]
+        ])
+
+        #expect(info.title == "Locked title")
+    }
+
+    @Test("parseBranding keeps YouTube's own title and thumbnail when the winner is original")
+    func parseBranding_originalMeansNoOverride() throws {
+        let info = try branding([
+            "titles": [
+                ["title": "Same as YouTube", "original": true, "votes": 5, "locked": false],
+                ["title": "Other", "original": false, "votes": 1, "locked": false],
+            ],
+            "thumbnails": [
+                ["timestamp": NSNull(), "original": true, "votes": 9, "locked": false],
+                ["timestamp": 3.7, "original": false, "votes": 6, "locked": false],
+            ],
+        ])
+
+        #expect(info.title == nil)
+        #expect(info.thumbnailTimestamp == nil)
+    }
+
+    @Test("parseBranding returns nothing for an empty or invalid response")
+    func parseBranding_invalid() {
+        let info = DeArrowService.parseBranding(Data("not json".utf8))
+
+        #expect(info.title == nil)
+        #expect(info.thumbnailTimestamp == nil)
     }
 
     // MARK: - Title display logic

@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import SmartTubeIOSCore
 import os.log
 
 #if targetEnvironment(simulator)
@@ -348,7 +349,7 @@ actor YouTubeNDescrambler {
 
         var clientCtx: [String: Any] = [
             "clientName": "WEB",
-            "clientVersion": "2.20260114.08.00",
+            "clientVersion": InnerTubeClients.WebSafari.version,
             "osName": "Macintosh",
             "osVersion": "10_15_7",
             "platform": "DESKTOP",
@@ -375,13 +376,9 @@ actor YouTubeNDescrambler {
         apiReq.httpMethod = "POST"
         apiReq.setValue("application/json", forHTTPHeaderField: "Content-Type")
         apiReq.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
-        // WebSafari UA — matches InnerTubeClients.WebSafari.userAgent
-        apiReq.setValue(
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
-            forHTTPHeaderField: "User-Agent"
-        )
+        apiReq.setValue(InnerTubeClients.WebSafari.userAgent, forHTTPHeaderField: "User-Agent")
         apiReq.setValue("1", forHTTPHeaderField: "X-YouTube-Client-Name")
-        apiReq.setValue("2.20260114.08.00", forHTTPHeaderField: "X-YouTube-Client-Version")
+        apiReq.setValue(InnerTubeClients.WebSafari.version, forHTTPHeaderField: "X-YouTube-Client-Version")
         if let vd = visitorData { apiReq.setValue(vd, forHTTPHeaderField: "X-Goog-Visitor-Id") }
         apiReq.httpBody = bodyData
 

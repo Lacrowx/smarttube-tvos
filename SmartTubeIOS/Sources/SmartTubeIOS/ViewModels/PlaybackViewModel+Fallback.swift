@@ -28,7 +28,7 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
     static func resolve(label: String, isHLS: Bool, allowsVP9: Bool = false, allowsHDR: Bool = false) -> Self {
         guard isHLS else {
             return Self(
-                userAgent: "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)",
+                userAgent: InnerTubeClients.iOS.userAgent,
                 maximumHeight: nil,
                 filtersMasterManifest: false,
                 allowedVideoCodecs: nil
@@ -52,7 +52,7 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
             )
         }
         return Self(
-            userAgent: "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)",
+            userAgent: InnerTubeClients.iOS.userAgent,
             maximumHeight: nil,
             filtersMasterManifest: false,
             allowedVideoCodecs: nil
@@ -1192,10 +1192,7 @@ extension PlaybackViewModel {
                     let capturedAuthToken = currentAuthToken
                     Task.detached {
                         var diagReq = URLRequest(url: variantURL)
-                        diagReq.setValue(
-                            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
-                            forHTTPHeaderField: "User-Agent"
-                        )
+                        diagReq.setValue(InnerTubeClients.WebSafari.userAgent, forHTTPHeaderField: "User-Agent")
                         diagReq.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
                         diagReq.setValue("https://www.youtube.com/", forHTTPHeaderField: "Referer")
                         diagReq.timeoutInterval = 8
@@ -1231,10 +1228,7 @@ extension PlaybackViewModel {
                         // Also test first segment URL (if absolute) to see if segments need auth
                         if firstSegURL.hasPrefix("https://"), let segURL = URL(string: firstSegURL) {
                             var segReq = URLRequest(url: segURL)
-                            segReq.setValue(
-                                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
-                                forHTTPHeaderField: "User-Agent"
-                            )
+                            segReq.setValue(InnerTubeClients.WebSafari.userAgent, forHTTPHeaderField: "User-Agent")
                             segReq.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
                             segReq.setValue("https://www.youtube.com/", forHTTPHeaderField: "Referer")
                             segReq.timeoutInterval = 8
@@ -1256,9 +1250,7 @@ extension PlaybackViewModel {
                             if let bearerToken = capturedAuthToken, hasRqh {
                                 var segBearerReq = URLRequest(url: segURL)
                                 segBearerReq.setValue(
-                                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
-                                    forHTTPHeaderField: "User-Agent"
-                                )
+                                    InnerTubeClients.WebSafari.userAgent, forHTTPHeaderField: "User-Agent")
                                 segBearerReq.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
                                 segBearerReq.setValue("https://www.youtube.com/", forHTTPHeaderField: "Referer")
                                 segBearerReq.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
@@ -2186,7 +2178,7 @@ extension PlaybackViewModel {
     /// the descrambled n, it embeds the descrambled n in all segment URLs it returns, so
     /// AVPlayer can fetch every segment without receiving 403.
     private func descrambledVariantURL(_ variantURL: URL, label: String) async -> (URL, HLSVariantProxy?) {
-        let ua = "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)"
+        let ua = InnerTubeClients.iOS.userAgent
 
         // 1. Fetch the variant playlist to obtain segment URLs.
         var req = URLRequest(url: variantURL)
@@ -2795,7 +2787,7 @@ extension PlaybackViewModel {
     /// Loads a yt-dlp `hls_playlist` URL directly into AVPlayer. Kept for backward compatibility.
     private func tryYtDlpHLS(_ url: URL, for video: Video) async -> Bool {
         playerLog.notice("[ytDlp[sim]/HLS]: \(url.absoluteString.prefix(120))")
-        let ua = "com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)"
+        let ua = InnerTubeClients.iOS.userAgent
         let uaOpts: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]]
         let asset = AVURLAsset(url: url, options: uaOpts)
         let item = AVPlayerItem(asset: asset)

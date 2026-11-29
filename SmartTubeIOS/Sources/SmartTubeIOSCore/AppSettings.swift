@@ -391,6 +391,7 @@ public struct AppSettings: Codable {
             .intro: .showToast,
             .outro: .nothing,
             .preview: .showToast,
+            .hook: .nothing,
             .filler: .nothing,
             .musicOfftopic: .showToast,
             .poiHighlight: .nothing,
