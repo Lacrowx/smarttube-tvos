@@ -136,6 +136,36 @@ extension InnerTubeAPI {
         try await sendFeedback(token: token)
     }
 
+    /// Sends feedback for `video`: its own token first, then the TV home tile's feedback panel
+    /// (`get_panel`, the format YouTube moved to in September 2026), then the `/next` lookup.
+    public func sendFeedback(for video: Video, iconType: String) async throws {
+        if let token = video.feedbackToken(iconType: iconType) {
+            try await sendFeedback(token: token)
+            return
+        }
+        if let panel = video.feedbackPanel, iconType != "DISLIKE" {
+            let tokens = try? await fetchFeedbackPanelTokens(panel)
+            let token = iconType == "BLOCK_CHANNEL" ? tokens?.dontRecommendChannel : tokens?.notInterested
+            if let token {
+                try await sendFeedback(token: token)
+                return
+            }
+            tubeLog.warning(
+                "sendFeedback: feedback panel had no \(iconType, privacy: .public) token for videoId=\(video.id, privacy: .public)"
+            )
+        }
+        try await sendFeedbackForVideo(videoId: video.id, iconType: iconType)
+    }
+
+    /// Loads a TV home tile's feedback panel and returns its tokens. Requires authentication.
+    public func fetchFeedbackPanelTokens(_ panel: FeedbackPanelRef) async throws -> FeedbackPanelTokens {
+        var body = makeBody(client: tvClientContext)
+        body["panelId"] = panel.panelId
+        body["params"] = panel.params
+        let json = try await postTV(endpoint: "get_panel", body: body)
+        return FeedbackPanelTokens.parse(panelResponse: json)
+    }
+
     /// Walks a `/next` (WEB) response and returns the first `feedbackEndpoint` token
     /// whose `menuServiceItemRenderer.icon.iconType` matches `iconType`.
     private func parseFeedbackToken(iconType: String, from json: [String: Any]) -> String? {

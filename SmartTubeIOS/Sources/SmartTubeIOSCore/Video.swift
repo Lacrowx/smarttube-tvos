@@ -39,6 +39,8 @@ public struct Video: Identifiable, Hashable, Codable, Sendable {
     public var notInterestedToken: String?  // "Not interested" — hide this video
     public var dontLikeToken: String?  // "Don't like this video"
     public var hideChannelToken: String?  // "Don't recommend channel"
+    /// TV home tiles: where to load the tokens above when the tile carries none.
+    public var feedbackPanel: FeedbackPanelRef?
     // MARK: DeArrow overrides (applied from VideoPreloadCache after cache consume)
     public var deArrowTitle: String?
     public var deArrowThumbnailTimestamp: Double?
@@ -53,7 +55,7 @@ public struct Video: Identifiable, Hashable, Codable, Sendable {
         case id, title, channelTitle, channelId, description, thumbnailURL, duration
         case viewCount, publishedAt, publishedTimeText, isLive, isUpcoming, isShort, hasPortraitThumbnail
         case watchProgress, playlistId, playlistIndex, setVideoId, badges
-        case notInterestedToken, dontLikeToken, hideChannelToken
+        case notInterestedToken, dontLikeToken, hideChannelToken, feedbackPanel
         case deArrowTitle, deArrowThumbnailTimestamp
         // localFileURL intentionally omitted — runtime only, never persisted to cache JSON
     }
@@ -80,7 +82,8 @@ public struct Video: Identifiable, Hashable, Codable, Sendable {
         badges: [String] = [],
         notInterestedToken: String? = nil,
         dontLikeToken: String? = nil,
-        hideChannelToken: String? = nil
+        hideChannelToken: String? = nil,
+        feedbackPanel: FeedbackPanelRef? = nil
     ) {
         self.id = id
         self.title = title
@@ -104,6 +107,7 @@ public struct Video: Identifiable, Hashable, Codable, Sendable {
         self.notInterestedToken = notInterestedToken
         self.dontLikeToken = dontLikeToken
         self.hideChannelToken = hideChannelToken
+        self.feedbackPanel = feedbackPanel
     }
 }
 
@@ -143,6 +147,17 @@ public extension Video {
     /// High-quality thumbnail URL using YouTube's image CDN (480×360, always available).
     var highQualityThumbnailURL: URL? {
         URL(string: "https://i.ytimg.com/vi/\(id)/hqdefault.jpg")
+    }
+
+    /// The pre-fetched feedback token for `iconType` (`NOT_INTERESTED`, `DISLIKE`,
+    /// `BLOCK_CHANNEL`), if the feed response carried one.
+    func feedbackToken(iconType: String) -> String? {
+        switch iconType {
+        case "NOT_INTERESTED": return notInterestedToken
+        case "DISLIKE": return dontLikeToken
+        case "BLOCK_CHANNEL": return hideChannelToken
+        default: return nil
+        }
     }
 
     /// YouTube progress at or above this counts as finished. Matches the 95 % cut-off
