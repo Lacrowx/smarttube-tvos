@@ -52,9 +52,11 @@ public extension Array where Element == CaptionTrack {
     /// other track matches.
     func preferredMatch(for code: String) -> CaptionTrack? {
         let base = code.components(separatedBy: "-").first ?? code
-        let ordered = sortedForMenu()
-        return ordered.first(where: { $0.languageCode == code })
-            ?? ordered.first(where: { $0.languageCode.hasPrefix(base) })
+        func match(in tracks: [CaptionTrack]) -> CaptionTrack? {
+            tracks.first(where: { $0.languageCode == code })
+                ?? tracks.first(where: { $0.languageCode.hasPrefix(base) })
+        }
+        return match(in: filter { !$0.isDubTranscript }) ?? match(in: filter(\.isDubTranscript))
     }
 }
 
