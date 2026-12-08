@@ -35,6 +35,26 @@ extension InnerTubeAPI {
         return info
     }
 
+    /// The iOS client's answer, or VisionOS's when YouTube gives the iOS client formats without
+    /// any URL. `visionOS` is only called in that case.
+    /// Throws VisionOS's `ipBlocked`, so the caller takes its route for a blocked network.
+    public func fetchPlayerInfo(
+        videoId: String, withoutURLs visionOS: @Sendable () async -> Result<PlayerInfo, any Error>
+    ) async throws -> (info: PlayerInfo, isVisionOS: Bool) {
+        do {
+            return (try await fetchPlayerInfo(videoId: videoId), false)
+        } catch let error as APIError where error.isMissingStreamURLs {
+            tubeLog.notice("iOS answer has no URLs for \(videoId, privacy: .public) — using VisionOS")
+            switch await visionOS() {
+            case .success(let info): return (info, true)
+            case .failure(let blocked as APIError):
+                if case .ipBlocked = blocked { throw blocked }
+                throw error
+            case .failure: throw error
+            }
+        }
+    }
+
     /// Fetches player info using the Web client, which returns muxed (video+audio)
     /// MP4 streams suitable for direct file download and saving to Photos.
     /// The iOS client only returns adaptive-only streams; the Web client includes
@@ -908,14 +928,14 @@ extension InnerTubeAPI {
             throw APIError.unavailable("This video is unavailable")
         }
         // If streamingData is present but every format URL is nil, the server returned
-        // cipher-protected URLs that we cannot decode (signatureCipher / cipher fields).
-        // Treat this as unavailable so the caller's fallback chain (Android client) fires
+        // formats without URLs (SABR only) or cipher-protected ones this caller doesn't solve.
+        // Treat this as unavailable so the caller's fallback chain fires
         // rather than surfacing a confusing "No stream URL" decoding error.
         let hasAnyURL =
             hlsURL != nil || formats.contains { $0.url != nil || acceptsSignatureCipher && $0.signatureCipher != nil }
         if !hasAnyURL {
-            tubeLog.error("❌ parsePlayerInfo: streamingData present but all format URLs are nil (cipher-protected?)")
-            throw APIError.unavailable("Stream URLs require decryption — not supported by this client")
+            tubeLog.error("❌ parsePlayerInfo: streamingData present but all format URLs are nil (SABR only or cipher)")
+            throw APIError.missingStreamURLs
         }
         let endCards = parseEndCards(from: json)
         tubeLog.notice("parsePlayerInfo: endCards=\(endCards.count, privacy: .public)")
