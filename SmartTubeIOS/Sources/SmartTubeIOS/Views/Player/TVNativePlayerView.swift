@@ -343,6 +343,9 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
 
         private func infoControllers(for state: TVNativePlayerState, vm: PlaybackViewModel) -> [UIViewController] {
             var controllers: [UIViewController] = []
+            let related = UIHostingController(rootView: TVNativeRelatedView(vm: vm))
+            related.title = "Related"
+            controllers.append(related)
             if !state.description.isEmpty {
                 let description = UIHostingController(rootView: TVNativeDescriptionView(text: state.description))
                 description.title = "Description"
@@ -514,6 +517,93 @@ private struct TVNativeDescriptionView: View {
 /// Top-level comments of the current video, loaded when the tab is first shown and paged as
 /// focus nears the end. Each comment takes focus, so swiping moves through them; Select shows
 /// a long comment in full.
+/// Related videos for the playing video, as one horizontal row of cards. Selecting a card
+/// plays it in the same player, like Next Video does with the first one.
+private struct TVNativeRelatedView: View {
+    let vm: PlaybackViewModel
+
+    private static let cardWidth: CGFloat = 360
+
+    var body: some View {
+        Group {
+            if vm.relatedVideos.isEmpty {
+                Text("No related videos")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 40)
+                    .focusable()
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 40) {
+                        ForEach(vm.relatedVideos) { video in
+                            TVRelatedCard(video: video, width: Self.cardWidth) {
+                                CrashlyticsLogger.setIntendedVideo(id: video.id, title: video.title)
+                                vm.load(video: video)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 40)
+                    .padding(.vertical, 24)
+                }
+                .focusSection()
+            }
+        }
+        .frame(height: TVNativeInfoPanel.height)
+    }
+}
+
+/// A video card for the Related tab. Self-contained on purpose: the info panel's hosting
+/// controllers sit outside the app's SwiftUI tree, so VideoCardView's @Environment services
+/// (AuthService, SettingsStore, ...) are missing there and it traps on first draw.
+private struct TVRelatedCard: View {
+    let video: Video
+    let width: CGFloat
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack(alignment: .bottomTrailing) {
+                    AsyncImage(url: video.thumbnailURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Color.secondary.opacity(0.2)
+                    }
+                    .frame(width: width, height: width * 9 / 16)
+                    .clipped()
+                    if let duration = video.duration, duration > 0 {
+                        Text(Self.format(duration))
+                            .font(.caption2.monospacedDigit())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 4))
+                            .padding(8)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .hoverEffect(.highlight)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(video.title)
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(2)
+                    Text(video.channelTitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(width: width, alignment: .leading)
+            }
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private static func format(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds)
+        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+}
+
 private struct TVNativeCommentsView: View {
     let vm: PlaybackViewModel
 
