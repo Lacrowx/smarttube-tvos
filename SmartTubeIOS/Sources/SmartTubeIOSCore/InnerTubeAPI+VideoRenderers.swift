@@ -827,6 +827,12 @@ extension InnerTubeAPI {
         let thumbnails = (thumbVM?["image"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
         let thumbURL = thumbnails?.last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
 
+        // duration: the length badge on the thumbnail, contentImage.thumbnailViewModel.overlays,
+        // as thumbnailOverlayBadgeViewModel.thumbnailBadges[] or (newer)
+        // thumbnailBottomOverlayViewModel.badges[], each a thumbnailBadgeViewModel whose text
+        // is "12:34". Badges like "LIVE" don't parse as a duration and are skipped.
+        let duration = (thumbVM?["overlays"]).flatMap { lockupBadgeDuration(in: $0) }
+
         // isShort: only one signal currently (reelWatchEndpoint) — unlike parseVideoRenderer's
         // four signals. GitHub #41 ("Hide Shorts" still leaking through in Home/Subscriptions,
         // confirmed on 4.7) is suspected to be Shorts arriving here via a regular watchEndpoint
@@ -834,7 +840,8 @@ extension InnerTubeAPI {
         // parseVideoRenderer — but parseVideoRenderer's extra signals (overlay style,
         // ustreamerConfig, vertical thumbnail) all need a duration guard to avoid
         // misclassifying landscape videos with portrait thumbnails (task #201), and
-        // lockupViewModel never exposes a parsed duration. Rather than ship an unguarded
+        // lockupViewModel only has the thumbnail badge's duration, not yet checked against
+        // real Shorts. Rather than ship an unguarded
         // (and therefore riskier) heuristic without a live sample to verify against, log
         // the cases that fall through so the next real occurrence gives a concrete renderer
         // shape to fix precisely.
@@ -873,7 +880,7 @@ extension InnerTubeAPI {
 
         return Video(
             id: videoId, title: title, channelTitle: channelTitle, channelId: channelId,
-            thumbnailURL: thumbURL, duration: nil,
+            thumbnailURL: thumbURL, duration: duration,
             viewCount: {
                 // BUG-011 fix: extract viewCount from contentMetadataViewModel metadataRows.
                 // Row index 1 (second row) often contains "N views" or compact count.
@@ -891,6 +898,28 @@ extension InnerTubeAPI {
             publishedAt: publishedAt,
             isLive: false, isShort: isShort, badges: []
         )
+    }
+
+    /// The first `thumbnailBadgeViewModel.text` under a lockup's thumbnail overlays that parses
+    /// as a duration ("12:34", "1:02:03").
+    private func lockupBadgeDuration(in obj: Any, depth: Int = 0) -> TimeInterval? {
+        guard depth < 8 else { return nil }
+        if let dict = obj as? [String: Any] {
+            if let badge = dict["thumbnailBadgeViewModel"] as? [String: Any],
+                let text = badge["text"] as? String,
+                let duration = parseDuration(text.trimmingCharacters(in: .whitespaces))
+            {
+                return duration
+            }
+            for value in dict.values {
+                if let duration = lockupBadgeDuration(in: value, depth: depth + 1) { return duration }
+            }
+        } else if let array = obj as? [Any] {
+            for item in array {
+                if let duration = lockupBadgeDuration(in: item, depth: depth + 1) { return duration }
+            }
+        }
+        return nil
     }
 
     // MARK: – Shorts reelItemRenderer parser
