@@ -50,6 +50,21 @@ extension PlaybackViewModel {
         playerLog.notice("[recovery] invalidated cached stream URLs for \(videoId)")
     }
 
+    /// Reloads `video` after a playback error or a stall loop with fresh stream URLs, resuming
+    /// where it stopped instead of from the top (as SmartTube for Android reloads in place).
+    func reloadInPlace(video: Video, originalError: Error?) async {
+        let isLive = playerInfo?.video.isLive ?? video.isLive
+        savedPositionToRestore = ReloadPosition.resume(
+            current: currentTime, pending: savedPositionToRestore, isLive: isLive)
+        if let position = savedPositionToRestore {
+            playerLog.notice("[recovery] reload resumes at \(Int(position))s for \(video.id)")
+        }
+        // The failed or stalling stream URLs are likely throttled or expired, so the retry
+        // must not reuse them from a cache.
+        await invalidateStreamCaches(for: video.id)
+        await exhaustiveRetry(video: video, originalError: originalError)
+    }
+
     /// Settings > Keep up with live: jumps a lagging live stream back near the live edge.
     private func keepUpWithLiveIfNeeded(position: TimeInterval) {
         guard settings.keepUpWithLive, isPlaying, (playerInfo?.video.isLive ?? currentVideo?.isLive) == true,
@@ -159,11 +174,7 @@ extension PlaybackViewModel {
                                 ]
                             )
                             self.exhaustiveRetryTask = Task {
-                                // The stalling stream URLs are likely throttled or expired, so the
-                                // retry must not reuse them from a cache (as SmartTube for Android
-                                // does before a reload).
-                                await self.invalidateStreamCaches(for: video.id)
-                                await self.exhaustiveRetry(video: video, originalError: loopError)
+                                await self.reloadInPlace(video: video, originalError: loopError)
                             }
                         }
                     } else if recoveryCount <= 3 {
