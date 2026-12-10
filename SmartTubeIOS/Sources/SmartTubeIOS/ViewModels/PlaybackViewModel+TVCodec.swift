@@ -27,6 +27,16 @@ extension PlaybackViewModel {
         tvCodecInfoFetch = (videoId, Task { await Self.visionOSInfo(api: api, videoId: videoId) })
     }
 
+    /// The VisionOS answer for `videoId`: the request already running for it, else a new one
+    /// that `tryTVPreferredCodecPlayback` then reuses.
+    func visionOSInfo(videoId: String) async -> Result<PlayerInfo, any Error> {
+        if let fetch = tvCodecInfoFetch, fetch.videoId == videoId { return await fetch.task.value }
+        let api = self.api
+        let task = Task { await Self.visionOSInfo(api: api, videoId: videoId) }
+        tvCodecInfoFetch = (videoId, task)
+        return await task.value
+    }
+
     /// The VisionOS player request, keeping its error: a bot check sends the UHD paths through
     /// the web session.
     private static func visionOSInfo(api: InnerTubeAPI, videoId: String) async -> Result<PlayerInfo, any Error> {
@@ -67,10 +77,8 @@ extension PlaybackViewModel {
         let result: Result<PlayerInfo, any Error>
         if Self.forcesBotCheck {
             result = .failure(APIError.ipBlocked("simulated for testing"))
-        } else if let fetch = tvCodecInfoFetch, fetch.videoId == video.id {
-            result = await fetch.task.value
         } else {
-            result = await Self.visionOSInfo(api: api, videoId: video.id)
+            result = await visionOSInfo(videoId: video.id)
         }
         let info: PlayerInfo
         switch result {

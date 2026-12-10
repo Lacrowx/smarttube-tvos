@@ -307,6 +307,14 @@ public enum APIError: LocalizedError {
             return "This video is age-restricted or requires sign in to watch."
         }
     }
+
+    /// YouTube answered "OK" but none of the formats has a URL this client can play.
+    static let missingStreamURLs = APIError.unavailable(missingStreamURLsReason)
+    private static let missingStreamURLsReason = "YouTube sent no playable stream for this video. Try again."
+
+    var isMissingStreamURLs: Bool {
+        if case .unavailable(Self.missingStreamURLsReason) = self { true } else { false }
+    }
 }
 
 // MARK: - Safe array subscript
