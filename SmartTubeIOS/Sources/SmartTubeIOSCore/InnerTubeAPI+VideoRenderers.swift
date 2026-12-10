@@ -827,6 +827,11 @@ extension InnerTubeAPI {
         let thumbnails = (thumbVM?["image"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
         let thumbURL = thumbnails?.last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
 
+        // duration: the length badge on the thumbnail, contentImage.thumbnailViewModel.overlays,
+        // as thumbnailOverlayBadgeViewModel.thumbnailBadges[] or (newer)
+        // thumbnailBottomOverlayViewModel.badges[], each a thumbnailBadgeViewModel whose text
+        // is "12:34". Badges like "LIVE" don't parse as a duration and are skipped.
+
         // isShort: only one signal currently (reelWatchEndpoint) — unlike parseVideoRenderer's
         // four signals. GitHub #41 ("Hide Shorts" still leaking through in Home/Subscriptions,
         // confirmed on 4.7) is suspected to be Shorts arriving here via a regular watchEndpoint
@@ -834,7 +839,8 @@ extension InnerTubeAPI {
         // parseVideoRenderer — but parseVideoRenderer's extra signals (overlay style,
         // ustreamerConfig, vertical thumbnail) all need a duration guard to avoid
         // misclassifying landscape videos with portrait thumbnails (task #201), and
-        // lockupViewModel never exposes a parsed duration. Rather than ship an unguarded
+        // lockupViewModel only has the thumbnail badge's duration, not yet checked against
+        // real Shorts. Rather than ship an unguarded
         // (and therefore riskier) heuristic without a live sample to verify against, log
         // the cases that fall through so the next real occurrence gives a concrete renderer
         // shape to fix precisely.
@@ -873,7 +879,7 @@ extension InnerTubeAPI {
 
         return Video(
             id: videoId, title: title, channelTitle: channelTitle, channelId: channelId,
-            thumbnailURL: thumbURL, duration: nil,
+            thumbnailURL: thumbURL, duration: (thumbVM?["overlays"]).flatMap { lockupBadgeDuration(in: $0) },
             viewCount: {
                 // BUG-011 fix: extract viewCount from contentMetadataViewModel metadataRows.
                 // Row index 1 (second row) often contains "N views" or compact count.
