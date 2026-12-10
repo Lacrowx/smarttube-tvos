@@ -58,6 +58,7 @@ struct SmartTubeTVApp: App {
                         await api.setAuthToken(newToken)
                         await browseViewModel.updateAuthToken(newToken)
                     }
+                    warmUpSolverIfSignedIn()
                 }
                 .onChange(of: authService.sapisid, initial: true) { _, newSapisid in
                     Task { await api.setSAPISID(newSapisid) }
@@ -77,7 +78,15 @@ struct SmartTubeTVApp: App {
                     await authService.refreshIfNeeded()
                     authService.handleForeground()
                 }
+                warmUpSolverIfSignedIn()
             }
         }
+    }
+
+    /// The signed-in stream routes solve YouTube's `n` challenge; preparing the solver ahead
+    /// makes the first video start sooner. Re-run on wake picks up a newer player script.
+    private func warmUpSolverIfSignedIn() {
+        guard authService.accessToken != nil || authService.sapisid != nil else { return }
+        NChallengeSolverWarmUp.start()
     }
 }
