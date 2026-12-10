@@ -39,6 +39,9 @@ public struct AppSettings: Codable {
     /// When `true`, a live stream that falls behind the live edge jumps back to it
     /// (see `LiveEdgePolicy`). Off by default.
     public var keepUpWithLive: Bool
+    /// When `true`, pressing Up on the remote while the player's controls are hidden jumps to
+    /// the next chapter (tvOS player). Off by default, as in SmartTube for Android.
+    public var upSkipsToNextChapter: Bool
     /// When `true`, autoplay picks a random video from the related-videos list.
     public var shuffleEnabled: Bool
     /// When `true`, playing from the Current Queue picks a random remaining video instead of the next sequential one.
@@ -369,6 +372,7 @@ public struct AppSettings: Codable {
         videoGravityMode = .fit
         loopEnabled = false
         keepUpWithLive = false
+        upSkipsToNextChapter = false
         shuffleEnabled = false
         queueShuffleEnabled = false
         defaultSection = BrowseSection.SectionType.home.rawValue
@@ -463,6 +467,7 @@ extension AppSettings {
         case videoGravityMode
         case loopEnabled
         case keepUpWithLive
+        case upSkipsToNextChapter
         case shuffleEnabled
         case queueShuffleEnabled
         case defaultSection
@@ -520,6 +525,8 @@ extension AppSettings {
         videoGravityMode = c.safeDecode(VideoGravityMode.self, forKey: .videoGravityMode, default: d.videoGravityMode)
         loopEnabled = c.safeDecode(Bool.self, forKey: .loopEnabled, default: d.loopEnabled)
         keepUpWithLive = c.safeDecode(Bool.self, forKey: .keepUpWithLive, default: d.keepUpWithLive)
+        upSkipsToNextChapter = c.safeDecode(
+            Bool.self, forKey: .upSkipsToNextChapter, default: d.upSkipsToNextChapter)
         shuffleEnabled = c.safeDecode(Bool.self, forKey: .shuffleEnabled, default: d.shuffleEnabled)
         queueShuffleEnabled = c.safeDecode(Bool.self, forKey: .queueShuffleEnabled, default: d.queueShuffleEnabled)
         defaultSection = c.safeDecode(String.self, forKey: .defaultSection, default: d.defaultSection)
