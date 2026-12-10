@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+
+@testable import SmartTubeIOSCore
+
+@Suite("Scrub previews")
+struct ScrubPreviewsTests {
+    private let multivariant = """
+        #EXTM3U
+        #EXT-X-INDEPENDENT-SEGMENTS
+        #EXT-X-STREAM-INF:BANDWIDTH=2300000,CODECS="avc1.640028,mp4a.40.2",RESOLUTION=1920x1080,FRAME-RATE=25
+        https://manifest.googlevideo.com/a/1080/index.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=168130,CODECS="avc1.4D400C,mp4a.40.5",RESOLUTION=256x144,FRAME-RATE=25
+        https://manifest.googlevideo.com/a/144/index.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=300694,CODECS="avc1.4D4015,mp4a.40.5",RESOLUTION=426x240,FRAME-RATE=25
+        https://manifest.googlevideo.com/a/240/index.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=190888,CODECS="vp09.00.20.08,mp4a.40.5",RESOLUTION=426x240,FRAME-RATE=25
+        https://manifest.googlevideo.com/a/vp9/index.m3u8
+        """
+
+    @Test("The small H.264 variant becomes the preview track")
+    func previewTrack() {
+        let lines = ScrubPreviews.added(toMultivariant: multivariant, scheme: "ytwebhls").components(separatedBy: "\n")
+        #expect(lines[0] == "#EXTM3U")
+        #expect(
+            lines[1]
+                == #"#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=300694,CODECS="avc1.4D4015",RESOLUTION=426x240,URI="ytwebhls://manifest.googlevideo.com/a/240/index.m3u8?scrub-previews""#
+        )
+        #expect(lines.dropFirst(2).joined(separator: "\n") == multivariant.dropFirst("#EXTM3U\n".count))
+    }
+
+    @Test("Nothing added to media playlists, live streams, or when no variant fits")
+    func untouched() {
+        let media = "#EXTM3U\n#EXTINF:5.2,\nhttps://a.googlevideo.com/seg.ts\n#EXT-X-ENDLIST"
+        #expect(ScrubPreviews.added(toMultivariant: media, scheme: "x") == media)
+        let live = multivariant.replacingOccurrences(of: "/a/", with: "/source/yt_live_broadcast/")
+        #expect(ScrubPreviews.added(toMultivariant: live, scheme: "x") == live)
+        let vp9 = multivariant.replacingOccurrences(of: "avc1", with: "vp09")
+        #expect(ScrubPreviews.added(toMultivariant: vp9, scheme: "x") == vp9)
+    }
+
+    @Test("A preview playlist URL leads back to the variant's own")
+    func url() throws {
+        let preview = try #require(URL(string: "https://manifest.googlevideo.com/a/index.m3u8?scrub-previews"))
+        #expect(ScrubPreviews.variant(of: preview)?.absoluteString == "https://manifest.googlevideo.com/a/index.m3u8")
+        let variant = try #require(URL(string: "https://manifest.googlevideo.com/a/index.m3u8"))
+        #expect(ScrubPreviews.variant(of: variant) == nil)
+        let added = ScrubPreviews.added(toMultivariant: multivariant, scheme: "ytwebhls")
+        #expect(
+            ScrubPreviews.variant(inMultivariant: added)?.absoluteString
+                == "ytwebhls://manifest.googlevideo.com/a/240/index.m3u8")
+        #expect(ScrubPreviews.variant(inMultivariant: multivariant) == nil)
+    }
+
+    @Test("The variant's playlist is marked as keyframes only")
+    func media() {
+        let media = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:7\n#EXTINF:5.2,\nhttps://a/seg.ts\n#EXT-X-ENDLIST"
+        #expect(
+            ScrubPreviews.keyframePlaylist(fromMedia: media)
+                == "#EXTM3U\n#EXT-X-VERSION:4\n#EXT-X-I-FRAMES-ONLY\n#EXT-X-TARGETDURATION:7\n#EXTINF:5.2,\nhttps://a/seg.ts\n#EXT-X-ENDLIST"
+        )
+        let version7 = "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:7"
+        #expect(
+            ScrubPreviews.keyframePlaylist(fromMedia: version7)
+                == "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-I-FRAMES-ONLY\n#EXT-X-TARGETDURATION:7")
+    }
+}

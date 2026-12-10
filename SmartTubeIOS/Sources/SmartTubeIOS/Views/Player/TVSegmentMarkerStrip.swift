@@ -77,7 +77,7 @@ final class TVSegmentMarkerStrip: UIView {
         }
     }
 
-    private static func find(_ className: String, in view: UIView) -> UIView? {
+    static func find(_ className: String, in view: UIView) -> UIView? {
         if String(describing: type(of: view)) == className { return view }
         for subview in view.subviews {
             if let match = find(className, in: subview) { return match }
