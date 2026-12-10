@@ -4,6 +4,28 @@ All notable changes to SmartTube for Apple TV are documented here.
 
 ---
 
+## [5.7] – 2026-12-10
+
+### Added
+- Related tab in the player: swipe down during playback to see the video's related videos and
+  play one in the same player. Contributed by [lupomancer](https://github.com/lupomancer)
+- SponsorBlock segments are drawn in their colours inside the progress bar
+- Setting "Up Button Skips to Next Chapter" (off by default): with the controls hidden, Up jumps
+  to the next chapter
+
+### Changed
+- Home's Recommended row continues with videos related to your recommendations before trending
+  ones. Contributed by [lupomancer](https://github.com/lupomancer)
+- When signed in, the player script some videos need is prepared at launch, so those start sooner
+- yt-dlp's ejs solver updated to 0.9.0
+- New README and screenshots
+
+### Fixed
+- When a video fails or keeps stalling and reloads, it continues where it stopped instead of
+  starting over
+
+---
+
 ## [5.6] – 2026-12-10 – SmartTube for Apple TV
 
 The project is now its own tvOS-only app, based on SmartTubeIOS 4.5.
