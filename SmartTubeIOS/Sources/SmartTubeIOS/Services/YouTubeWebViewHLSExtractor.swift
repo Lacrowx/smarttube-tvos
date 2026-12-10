@@ -162,10 +162,11 @@ final class YouTubeWebViewHLSExtractor: NSObject {
 
                 // Inject the EJS AST-based n-challenge solver (lib + core) BEFORE
                 // our interceptor so that `jsc` is available when solveNFromPlayerJS runs.
-                if let solverScripts = Self.ejsSolverUserScripts() {
-                    for script in solverScripts {
-                        contentController.addUserScript(script)
-                    }
+                if let solver = EJSSolverScripts.bundled() {
+                    contentController.addUserScript(
+                        WKUserScript(source: solver, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                } else {
+                    extractLog.warning("⚠️ [webView] EJS solver scripts not found in bundle")
                 }
 
                 // Inject the interceptor BEFORE the document loads so it can hook into
@@ -324,34 +325,6 @@ final class YouTubeWebViewHLSExtractor: NSObject {
         }
         pendingSerialTask = newTask
         return await newTask.value
-    }
-
-    // MARK: - EJS Solver Scripts
-
-    /// Loads the yt-dlp EJS AST-based n-challenge solver scripts from the app bundle
-    /// and returns them as ordered WKUserScript instances ready for injection.
-    ///
-    /// Injection order matters:
-    ///   1. lib.min.js  — defines `var lib = {meriyah, astring}` (JS AST parser + code-gen)
-    ///   2. bridge       — exposes `meriyah` and `astring` as top-level globals
-    ///   3. core.min.js — defines `var jsc = (function(e,n){...})(meriyah, astring)` (solver)
-    private static func ejsSolverUserScripts() -> [WKUserScript]? {
-        guard let libURL = Bundle.module.url(forResource: "yt.solver.lib.min", withExtension: "js"),
-            let coreURL = Bundle.module.url(forResource: "yt.solver.core.min", withExtension: "js"),
-            let libCode = try? String(contentsOf: libURL, encoding: .utf8),
-            let coreCode = try? String(contentsOf: coreURL, encoding: .utf8)
-        else {
-            extractLog.warning("⚠️ [webView] EJS solver scripts not found in bundle")
-            return nil
-        }
-        let bridgeCode =
-            "var meriyah = (typeof lib !== 'undefined' && lib.meriyah) || undefined; "
-            + "var astring = (typeof lib !== 'undefined' && lib.astring) || undefined;"
-        return [
-            WKUserScript(source: libCode, injectionTime: .atDocumentStart, forMainFrameOnly: true),
-            WKUserScript(source: bridgeCode, injectionTime: .atDocumentStart, forMainFrameOnly: true),
-            WKUserScript(source: coreCode, injectionTime: .atDocumentStart, forMainFrameOnly: true),
-        ]
     }
 
     // MARK: - JavaScript Interceptor
