@@ -87,9 +87,7 @@ actor YouTubeNDescrambler {
         let encodedPath = jsonString(playerPath)
 
         let script = """
-            \(libCode)
-            Object.assign(globalThis, lib);
-            \(coreCode)
+            \(EJSSolverScripts.script(lib: libCode, core: coreCode))
             const playerJs = await Deno.readTextFile(\(encodedPath));
             const result = jsc({type:'player',player:playerJs,requests:[{type:'n',challenges:[\(encodedN)]}]});
             console.log(JSON.stringify(result));
