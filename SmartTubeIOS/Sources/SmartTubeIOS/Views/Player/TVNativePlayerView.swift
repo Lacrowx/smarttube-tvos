@@ -557,15 +557,40 @@ private struct TVRelatedCard: View {
     let width: CGFloat
     let action: () -> Void
 
+    /// Index into `video.thumbnailFallbackURLs`; -1 = the API-provided `thumbnailURL`.
+    @State private var thumbnailFallbackIndex = -1
+
+    /// The thumbnail to try now: the API's URL first, then the static CDN fallbacks
+    /// (sddefault, hqdefault, mqdefault) one by one as each fails, like VideoCardView.
+    private var thumbnailURL: URL? {
+        let fallbacks = video.thumbnailFallbackURLs
+        if thumbnailFallbackIndex < 0 { return video.thumbnailURL ?? fallbacks.first }
+        return thumbnailFallbackIndex < fallbacks.count ? fallbacks[thumbnailFallbackIndex] : nil
+    }
+
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .bottomTrailing) {
-                    AsyncImage(url: video.thumbnailURL) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        Color.secondary.opacity(0.2)
+                    AsyncImage(url: thumbnailURL) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image.resizable().scaledToFill()
+                        case .failure:
+                            Color.secondary.opacity(0.2)
+                                .onAppear {
+                                    nativeLog.notice(
+                                        "[related] thumbnail failed id=\(video.id) url=\(thumbnailURL?.absoluteString ?? "nil")"
+                                    )
+                                    if thumbnailFallbackIndex + 1 < video.thumbnailFallbackURLs.count {
+                                        thumbnailFallbackIndex += 1
+                                    }
+                                }
+                        default:
+                            Color.secondary.opacity(0.2)
+                        }
                     }
+                    .id(thumbnailURL)
                     .frame(width: width, height: width * 9 / 16)
                     .clipped()
                     if let duration = video.duration, duration > 0 {
@@ -587,6 +612,13 @@ private struct TVRelatedCard: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                    let views = video.formattedViewCount
+                    if !views.isEmpty {
+                        Text(views)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 .frame(width: width, alignment: .leading)
             }
