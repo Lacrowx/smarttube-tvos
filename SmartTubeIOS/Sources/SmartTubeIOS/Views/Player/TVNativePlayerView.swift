@@ -31,6 +31,8 @@ struct TVNativePlayerState: Equatable {
     /// `nil` when the video isn't played from the queue (no shuffle to toggle).
     var queueShuffle: Bool?
     var hasChannel: Bool
+    /// Settings: Up on the remote jumps to the next chapter while the controls are hidden.
+    var upSkipsToNextChapter: Bool
 
     @MainActor init(vm: PlaybackViewModel, video: Video, settings: AppSettings) {
         formats = vm.availableFormats
@@ -52,6 +54,7 @@ struct TVNativePlayerState: Equatable {
         audioOnly = vm.isAudioOnlyMode
         queueShuffle = current.playlistId == CurrentQueueStore.playlistID ? settings.queueShuffleEnabled : nil
         hasChannel = (current.channelId ?? video.channelId)?.isEmpty == false
+        upSkipsToNextChapter = settings.upSkipsToNextChapter
     }
 }
 
@@ -124,7 +127,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
     // MARK: - Coordinator
 
     @MainActor
-    final class Coordinator {
+    final class Coordinator: NSObject, @preconcurrency AVPlayerViewControllerDelegate {
         let overlayModel = TVNativeOverlayModel()
         fileprivate(set) weak var vm: PlaybackViewModel?
         private weak var controller: AVPlayerViewController?
@@ -134,11 +137,17 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         private var actions: TVNativePlayerActions?
         private var displayID: ObjectIdentifier?
         private var subtitleCheck: Task<Void, Never>?
+        private var chapterShortcut: TVNativeChapterShortcut?
 
         func attach(controller: AVPlayerViewController, player: AVPlayer) {
             self.controller = controller
             self.player = player
             displayID = ObjectIdentifier(controller)
+            controller.delegate = self
+            chapterShortcut = TVNativeChapterShortcut(on: controller.view) { [weak self] in
+                guard let vm = self?.vm, vm.hasNextChapter else { return }
+                vm.skipToNextChapter()
+            }
             itemObservation = player.observe(\.currentItem, options: [.initial, .new]) { [weak self] _, _ in
                 Task { @MainActor in self?.itemChanged() }
             }
@@ -164,15 +173,24 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 controller.customInfoViewControllers = infoControllers(for: state, vm: vm)
             }
             if previous?.chapters != state.chapters {
-                applyChapters(state.chapters, to: player?.currentItem)
+                TVNativeChapterMarkers.apply(state.chapters, to: player?.currentItem)
             }
+            chapterShortcut?.isEnabled = state.upSkipsToNextChapter && !state.chapters.isEmpty
+        }
+
+        func playerViewController(
+            _ playerViewController: AVPlayerViewController,
+            willTransitionToVisibilityOfTransportBar visible: Bool,
+            with coordinator: any AVPlayerViewControllerAnimationCoordinator
+        ) {
+            chapterShortcut?.transportBarVisible = visible
         }
 
         private func itemChanged() {
             let item = player?.currentItem
             if item != nil { overlayModel.hadItem = true }
             reportDisplay()
-            if let lastState { applyChapters(lastState.chapters, to: item) }
+            if let lastState { TVNativeChapterMarkers.apply(lastState.chapters, to: item) }
             checkSubtitles(of: item)
         }
 
@@ -359,28 +377,6 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 controller.preferredContentSize = CGSize(width: 1920, height: TVNativeInfoPanel.height)
             }
             return controllers
-        }
-
-        // MARK: Chapters
-
-        private func applyChapters(_ chapters: [Chapter], to item: AVPlayerItem?) {
-            guard let item else { return }
-            let duration = item.duration.isNumeric ? item.duration.seconds : nil
-            let sorted = chapters.sorted { $0.startTime < $1.startTime }
-            let markers: [AVTimedMetadataGroup] = sorted.enumerated().map { index, chapter in
-                let end = index + 1 < sorted.count ? sorted[index + 1].startTime : (duration ?? chapter.startTime + 1)
-                let title = AVMutableMetadataItem()
-                title.identifier = .commonIdentifierTitle
-                title.value = chapter.title as NSString
-                title.extendedLanguageTag = "und"
-                let range = CMTimeRange(
-                    start: CMTime(seconds: chapter.startTime, preferredTimescale: 600),
-                    end: CMTime(seconds: max(end, chapter.startTime + 1), preferredTimescale: 600))
-                return AVTimedMetadataGroup(items: [title], timeRange: range)
-            }
-            item.navigationMarkerGroups =
-                markers.isEmpty ? [] : [AVNavigationMarkersGroup(title: nil, timedNavigationMarkers: markers)]
-            nativeLog.notice("[native] chapters=\(markers.count)")
         }
     }
 }
