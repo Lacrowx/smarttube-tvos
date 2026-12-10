@@ -645,6 +645,13 @@ extension PlaybackViewModel {
             // If YouTube returns UNPLAYABLE/LOGIN_REQUIRED and the user is signed in,
             // automatically retry with the authenticated TV client before showing an error.
             let info: PlayerInfo
+            // The iOS answer had no URLs and `info` is VisionOS's; its HLS stream needs the
+            // VisionOS handling (codec filter, user agent), not the regular path below.
+            #if os(tvOS)
+            var isVisionOSInfo = false
+            #else
+            let isVisionOSInfo = false
+            #endif
             if let cachedInfo = cached.playerInfo {
                 playerLog.notice(
                     "PREFETCH_HIT: playerInfo for \(video.id) — skipping network (hls=\(cachedInfo.hlsURL != nil) dash=\(cachedInfo.dashURL != nil) formats=\(cachedInfo.formats.count))"
@@ -659,8 +666,11 @@ extension PlaybackViewModel {
                 do {
                     #if os(tvOS)
                     if Self.forcesBotCheck { throw APIError.ipBlocked("simulated for testing") }
-                    #endif
+                    (info, isVisionOSInfo) = try await api.fetchPlayerInfo(
+                        videoId: video.id, withoutURLs: { await self.visionOSInfo(videoId: video.id) })
+                    #else
                     info = try await api.fetchPlayerInfo(videoId: video.id)
+                    #endif
                 } catch {
                     if case APIError.ipBlocked(let reason) = error {
                         // NW-6-FIX: IP-block short-circuit. Every extra /player call from a
@@ -731,7 +741,8 @@ extension PlaybackViewModel {
                     }
                 }
                 // A web-session stream needs this load's solved n; don't cache it for prefetch.
-                if webSessionNChallenge == nil, !blockedWithoutHLS {
+                // Nor a VisionOS one: a cached answer is played as an iOS one.
+                if webSessionNChallenge == nil, !blockedWithoutHLS, !isVisionOSInfo {
                     await VideoPreloadCache.shared.store(playerInfo: info, for: video.id)
                 }
             }
@@ -819,7 +830,7 @@ extension PlaybackViewModel {
             // HLS variant fetch is NOT on the critical path: we use the master URL for
             // initial playback, so AVPlayer does not need variant URLs to show the first
             // frame. Fetch in a background Task and update the quality picker when done.
-            if let hlsURL = info.hlsURL {
+            if let hlsURL = info.hlsURL, !isVisionOSInfo {
                 Task { [weak self] in
                     let variantURLs = await self?.fetchHLSVariantURLs(url: hlsURL) ?? [:]
                     guard let self, !Task.isCancelled, !variantURLs.isEmpty else { return }
@@ -838,6 +849,11 @@ extension PlaybackViewModel {
             #if os(tvOS)
             // Settings → video codec (VP9 / AV1): try before the regular path, which caps at 1080p H.264.
             if await tryTVPreferredCodecPlayback(video: video) { return }
+            if isVisionOSInfo {
+                // H.264 setting, or nothing above 1080p: exhaustiveRetry starts with VisionOS's H.264 stream.
+                await exhaustiveRetry(video: video, originalError: nil, playerInfo: info, cached: cached)
+                return
+            }
             #endif
             // Build player item — preferredStreamURL is guaranteed non-nil here because
             // parsePlayerInfo throws APIError.unavailable when streamingData is absent.
