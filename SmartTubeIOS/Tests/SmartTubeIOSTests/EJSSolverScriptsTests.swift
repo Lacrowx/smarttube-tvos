@@ -39,3 +39,22 @@ struct EJSSolverScriptsTests {
         #expect(solutions == ["abc": "cba"])
     }
 }
+
+// MARK: - structuredClone
+
+@Suite("EJS solver in a bare JavaScriptCore context")
+struct EJSSolverStructuredCloneTests {
+
+    @Test("A plain JSContext has no structuredClone, so the solver must bring one")
+    func parsesShorthandPropertiesWithoutStructuredClone() throws {
+        let solver = try #require(EJSSolverScripts.bundled())
+        let context = try #require(JSContext())
+        context.evaluateScript(solver)
+        #expect(context.exception == nil, "\(context.exception?.toString() ?? "")")
+        // meriyah 7 clones identifiers with structuredClone while parsing shorthand properties.
+        let parsed = context.evaluateScript(
+            "var L = lib.lib || lib; JSON.stringify(L.meriyah.parse('x = {a, b}').body.length)")
+        #expect(context.exception == nil, "\(context.exception?.toString() ?? "")")
+        #expect(parsed?.toString() == "1")
+    }
+}
