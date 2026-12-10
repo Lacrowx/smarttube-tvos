@@ -573,7 +573,10 @@ extension AppSettings {
         tvVideoCodec = c.safeDecode(
             TVVideoCodec.self, forKey: .tvVideoCodec, default: preferH264 ? .h264 : d.tvVideoCodec)
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: d.tvDisplayMode)
-        tvHomeRows = c.safeDecode(Set<HomeRowKind>.self, forKey: .tvHomeRows, default: d.tvHomeRows)
+        // By name: settings saved before a row was removed still list it.
+        tvHomeRows = Set(
+            c.safeDecode([String].self, forKey: .tvHomeRows, default: d.tvHomeRows.map(\.rawValue))
+                .compactMap(HomeRowKind.init))
         iCloudSyncEnabled = c.safeDecode(Bool.self, forKey: .iCloudSyncEnabled, default: d.iCloudSyncEnabled)
         useTOSPlayerOnMac = c.safeDecode(Bool.self, forKey: .useTOSPlayerOnMac, default: d.useTOSPlayerOnMac)
     }

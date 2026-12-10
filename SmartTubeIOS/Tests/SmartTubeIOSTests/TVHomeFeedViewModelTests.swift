@@ -37,7 +37,7 @@ struct TVHomeFeedViewModelTests {
         return mock
     }
 
-    @Test("Signed in: every row appears; subscribed channels stay out of the watch history grid only")
+    @Test("Signed in: every row appears, Recommended last and with subscribed channels too")
     func signedInRows() async {
         let mock = signedInMock()
         let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
@@ -47,12 +47,11 @@ struct TVHomeFeedViewModelTests {
 
         #expect(
             vm.feed.rows.map(\.kind) == [
-                .continueWatching, .subscriptions, .becauseYouWatched, .shorts, .playlists, .recommended,
+                .continueWatching, .subscriptions, .shorts, .playlists, .recommended,
             ])
-        let related = vm.feed.rows.filter { $0.kind == .becauseYouWatched }.flatMap(\.videos).map(\.id)
-        #expect(!related.contains("rel-sub"))
         let shown = vm.feed.featured.map(\.video.id) + vm.feed.rows.flatMap(\.videos).map(\.id)
         #expect(shown.contains("r-sub"))
+        #expect(shown.contains("rel-sub"))
         #expect(vm.feed.featured.count == 5)
         #expect(vm.loadedAt != nil)
     }
@@ -124,8 +123,8 @@ struct TVHomeFeedViewModelTests {
         #expect(mock.calls.filter { $0.method == "fetchSubscriptions" }.count == 1)
     }
 
-    @Test("The watch history grid draws on recent videos from different channels, not just the last one")
-    func watchHistoryGridUsesManyVideos() async {
+    @Test("Recommended alternates YouTube's picks with picks for many watched videos, not just the last one")
+    func recommendedMixesInHistoryPicks() async {
         let mock = signedInMock()
         mock.historyResult = VideoGroup(
             title: "History",
@@ -133,21 +132,59 @@ struct TVHomeFeedViewModelTests {
                 video("h1", channel: "A"), video("h2", channel: "A"), video("short", channel: "S", short: true),
                 video("h3", channel: "B"), video("h4", channel: "C"),
             ])
+        mock.homeRowsResult = [
+            VideoGroup(title: "Home", videos: ["r1", "r2", "h3", "r3", "r4", "r5"].map { video($0) })
+        ]
         mock.relatedResults = [
-            "h1": [video("h4", channel: "C"), video("a1")], "h2": [video("same-channel")],
-            "short": [video("from-short")], "h3": [], "h4": [video("c1")],
+            "h1": [video("h4", channel: "C"), video("a1"), video("a2")], "h2": [video("same-channel")],
+            "short": [video("from-short")], "h3": [], "h4": [video("r5"), video("c1")],
         ]
         let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
 
-        // One video per channel; h4 was watched already, and h3 has no related videos.
-        #expect(vm.feed.rows.first { $0.kind == .becauseYouWatched }?.videos.map(\.id) == ["a1", "c1"])
+        // One watched video per channel takes turns (a1, c1, a2); h3 and h4 were watched already.
+        // r1 and r2 are featured, and stay so when the history picks arrive.
+        #expect(vm.feed.featured.filter { $0.source == .recommended }.map(\.video.id) == ["r1", "r2"])
+        #expect(
+            vm.feed.rows.first { $0.kind == .recommended }?.videos.map(\.id)
+                == ["a1", "c1", "r3", "a2", "r4", "r5"])
+    }
+
+    @Test("When YouTube's feed ends, the remaining history picks come next, and cards already shown stay put")
+    func recommendedContinuesWithHistoryPicks() async {
+        let mock = signedInMock()
+        mock.relatedResults = ["h1": (1...30).map { video("pick\($0)") }]
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        await settle { vm.feed.rows.contains { $0.kind == .playlists } }
+        let recommended = { vm.feed.rows.first { $0.kind == .recommended }?.videos.map(\.id) ?? [] }
+        await settle { false }
+        let before = recommended()
+
+        vm.loadMoreRecommended()
+        await settle { recommended().count > before.count }
+        #expect(recommended().starts(with: before))
+        #expect(recommended().dropFirst(before.count).allSatisfy { $0.hasPrefix("pick") })
+    }
+
+    @Test("Without YouTube's feed, Recommended still shows the history picks")
+    func recommendedWithoutYouTubeFeed() async {
+        let mock = signedInMock()
+        mock.homeRowsResult = []
+        mock.relatedResults = ["h1": (1...10).map { video("pick\($0)") }]
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        let recommended = { vm.feed.rows.first { $0.kind == .recommended }?.videos ?? [] }
+        await settle { !recommended().isEmpty }
+        #expect(recommended().first?.id == "pick1")
     }
 
     @Test("At most relatedSourceCount watched videos are looked up")
-    func watchHistoryGridSourceLimit() async {
+    func historyPickSourceLimit() async {
         let mock = signedInMock()
         let limit = TVHomeFeedViewModel.relatedSourceCount
         mock.historyResult = VideoGroup(

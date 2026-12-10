@@ -7,8 +7,7 @@ import SwiftUI
 // One titled row of the tvOS Home screen: a horizontal list of cards and, at the end, a
 // See All card. Titles don't take focus, so Down goes from one row's cards straight to the
 // next row's. Each row is its own focus section, so Up/Down moves between rows and
-// Left/Right within one. The discovery rows (Based on Your Watch History, Recommended for You)
-// are grids of four per line instead; Based on Your Watch History ends with its See All card.
+// Left/Right within one. Recommended for You is a grid instead: `TVHomeGridLines`.
 
 struct TVHomeRowView: View {
     let row: HomeRow
@@ -22,16 +21,10 @@ struct TVHomeRowView: View {
     static let cardSpacing: CGFloat = 40
     static let gridColumns = 4
 
-    private var isGrid: Bool { row.kind == .becauseYouWatched || row.kind == .recommended }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
-            if isGrid {
-                grid
-            } else {
-                strip
-            }
+            strip
         }
         .focusSection()
         .accessibilityElement(children: .contain)
@@ -40,27 +33,6 @@ struct TVHomeRowView: View {
 
     private var header: some View {
         TVHomeRowHeader(title: row.title)
-    }
-
-    /// Four cards per line. LazyVStack of HStacks rather than LazyVGrid: the focus engine
-    /// can't reach LazyVGrid cells that aren't laid out yet (see `VideoGridSection`).
-    private var grid: some View {
-        LazyVStack(alignment: .leading, spacing: Self.cardSpacing) {
-            // The See All card takes the slot after the last video.
-            let slots = row.videos.count + (onSeeAll == nil ? 0 : 1)
-            ForEach(Array(stride(from: 0, to: slots, by: Self.gridColumns)), id: \.self) { start in
-                let line = Array(
-                    row.videos[min(start, row.videos.count)..<min(start + Self.gridColumns, row.videos.count)])
-                let endsWithSeeAll = start + Self.gridColumns >= slots
-                TVVideoGridLine(
-                    videos: line, columnCount: Self.gridColumns, spacing: Self.cardSpacing,
-                    onSelect: { [videos = row.videos, onSelectVideo] video in onSelectVideo(video, videos) },
-                    onSeeAll: endsWithSeeAll ? onSeeAll : nil
-                )
-            }
-        }
-        .padding(.horizontal, Self.horizontalInset)
-        .padding(.vertical, 20)
     }
 
     private var strip: some View {

@@ -24,17 +24,15 @@ struct HomeFeedComposerTests {
         subscriptions: [Video] = [],
         recommendations: [Video] = [],
         history: [Video] = [],
-        related: [HomeFeedInput.Related] = [],
         shorts: [Video] = [],
         playlists: [PlaylistInfo] = [],
-        subscribedChannelIDs: Set<String> = [],
         isSignedIn: Bool = true,
-        enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases)
+        enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
+        historyPickIDs: Set<String> = []
     ) -> HomeFeedInput {
         HomeFeedInput(
-            subscriptions: subscriptions, recommendations: recommendations, history: history,
-            related: related, shorts: shorts, playlists: playlists,
-            subscribedChannelIDs: subscribedChannelIDs, isSignedIn: isSignedIn, enabledRows: enabledRows)
+            subscriptions: subscriptions, recommendations: recommendations, historyPickIDs: historyPickIDs,
+            history: history, shorts: shorts, playlists: playlists, isSignedIn: isSignedIn, enabledRows: enabledRows)
     }
 
     private func row(_ kind: HomeRowKind, in feed: HomeFeed) -> HomeRow? {
@@ -48,8 +46,7 @@ struct HomeFeedComposerTests {
         let feed = HomeFeedComposer.compose(
             input(
                 subscriptions: (1...5).map { video("s\($0)", channel: "sub") },
-                recommendations: (1...5).map { video("r\($0)") },
-                subscribedChannelIDs: ["sub"]))
+                recommendations: (1...5).map { video("r\($0)") }))
         #expect(feed.featured.map(\.video.id) == ["s1", "r1", "s2", "r2", "s3"])
         #expect(
             feed.featured.map(\.source) == [.subscription, .recommended, .subscription, .recommended, .subscription])
@@ -63,8 +60,7 @@ struct HomeFeedComposerTests {
                     video("s1", channel: "sub", progress: 0.5), video("s2", channel: "sub", short: true),
                     video("s3", channel: "sub"),
                 ],
-                recommendations: [video("r1", channel: "sub"), video("r2")],
-                subscribedChannelIDs: ["sub"]))
+                recommendations: [video("r1", channel: "sub"), video("r2")]))
         #expect(feed.featured.map(\.video.id) == ["s3", "r1", "r2"])
     }
 
@@ -73,8 +69,7 @@ struct HomeFeedComposerTests {
         let feed = HomeFeedComposer.compose(
             input(
                 subscriptions: [video("s1", channel: "sub")],
-                recommendations: (1...6).map { video("r\($0)") },
-                subscribedChannelIDs: ["sub"]))
+                recommendations: (1...6).map { video("r\($0)") }))
         #expect(feed.featured.map(\.video.id) == ["s1", "r1", "r2", "r3", "r4"])
     }
 
@@ -88,8 +83,7 @@ struct HomeFeedComposerTests {
                 recommendations: (1...8).map { video("r\($0)") },
                 history: [video("h1", progress: 0.4)],
                 shorts: [video("x1", short: true)],
-                playlists: [PlaylistInfo(id: "PL1", title: "Mix")],
-                subscribedChannelIDs: ["sub"]))
+                playlists: [PlaylistInfo(id: "PL1", title: "Mix")]))
         #expect(feed.rows.map(\.kind) == [.continueWatching, .subscriptions, .shorts, .playlists, .recommended])
     }
 
@@ -99,30 +93,20 @@ struct HomeFeedComposerTests {
         let feed = HomeFeedComposer.compose(
             input(
                 subscriptions: [shared] + (1...4).map { video("s\($0)", channel: "sub") },
-                recommendations: (1...4).map { video("r\($0)") },
-                related: [HomeFeedInput.Related(source: video("h1"), videos: [video("r1"), video("n1")])],
-                subscribedChannelIDs: ["sub"]))
+                recommendations: [shared] + (1...8).map { video("r\($0)") }))
         let all = feed.featured.map(\.video.id) + feed.rows.flatMap { $0.videos.map(\.id) }
         #expect(all.count == Set(all).count)
         #expect(feed.featured.first?.video.id == "dup")
-        #expect(row(.becauseYouWatched, in: feed)?.videos.map(\.id) == ["n1"])
     }
 
-    @Test("Recommended keeps subscribed channels, like YouTube's home; related rows drop them")
-    func discoveryFilter() {
+    @Test("Videos picked for the watch history show under Recommended but aren't featured")
+    func historyPicksNotFeatured() {
         let feed = HomeFeedComposer.compose(
             input(
-                recommendations: [
-                    video("a", channel: "sub"), video("b"), video("c"), video("d"), video("e"),
-                    video("f"), video("g"),
-                ],
-                related: [
-                    HomeFeedInput.Related(source: video("h1"), videos: [video("x", channel: "sub"), video("y")])
-                ],
-                subscribedChannelIDs: ["sub"]))
-        let ids = feed.featured.map(\.video.id) + (row(.recommended, in: feed)?.videos.map(\.id) ?? [])
-        #expect(ids.contains("a"))
-        #expect(row(.becauseYouWatched, in: feed)?.videos.map(\.id) == ["y"])
+                recommendations: ["r1", "h1", "r2", "h2", "r3"].map { video($0) },
+                historyPickIDs: ["h1", "h2"]))
+        #expect(feed.featured.map(\.video.id) == ["r1", "r2", "r3"])
+        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["h1", "h2"])
     }
 
     @Test("Continue watching keeps only videos between 5 % and 95 % watched")
@@ -135,27 +119,10 @@ struct HomeFeedComposerTests {
         #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["half"])
     }
 
-    @Test("The watch history grid takes turns between the watched videos, each video once")
-    func watchHistoryInterleaves() {
-        let feed = HomeFeedComposer.compose(
-            input(
-                subscriptions: [video("s1", channel: "sub")],
-                related: [
-                    HomeFeedInput.Related(source: video("h1"), videos: ["s1", "a1", "a2", "a3"].map { video($0) }),
-                    HomeFeedInput.Related(source: video("h2"), videos: ["a1", "b1"].map { video($0) }),
-                    HomeFeedInput.Related(source: video("h3"), videos: ["c1", "c2"].map { video($0) }),
-                ],
-                subscribedChannelIDs: ["sub"]))
-        // s1 is already featured and a1 already taken: that watched video's next one steps in.
-        let grids = feed.rows.filter { $0.kind == .becauseYouWatched }
-        #expect(grids.map { $0.videos.map(\.id) } == [["a1", "b1", "c1", "a2", "c2", "a3"]])
-    }
-
-    @Test("The watch history grid holds two grid lines at most")
-    func becauseYouWatchedLimit() {
-        let feed = HomeFeedComposer.compose(
-            input(related: [HomeFeedInput.Related(source: video("h1"), videos: (1...12).map { video("n\($0)") })]))
-        #expect(row(.becauseYouWatched, in: feed)?.videos.count == HomeFeedComposer.becauseYouWatchedLimit)
+    @Test("Interleaving takes turns between the lists, each video once")
+    func interleaving() {
+        let lists = [["a1", "a2", "a3"], ["a1", "b1"], ["c1", "c2"]].map { $0.map { video($0) } }
+        #expect(HomeFeedComposer.interleaved(lists).map(\.id) == ["a1", "b1", "c1", "a2", "c2", "a3"])
     }
 
     @Test("Subscription uploads are newest first, whatever order the feed sent")
@@ -171,32 +138,9 @@ struct HomeFeedComposerTests {
                 subscriptions: [
                     upload("old", hoursAgo: 72), upload("undated", hoursAgo: nil), upload("new", hoursAgo: 4),
                     upload("mid", hoursAgo: 24),
-                ],
-                subscribedChannelIDs: ["sub"]))
+                ]))
         let order = feed.featured.map(\.video.id) + (row(.subscriptions, in: feed)?.videos.map(\.id) ?? [])
         #expect(order == ["new", "mid", "old", "undated"])
-    }
-
-    @Test("See All on the watch history grid lists the videos past the limit too")
-    func becauseYouWatchedSeeAll() {
-        let feed = HomeFeedComposer.compose(
-            input(
-                subscriptions: [video("n2", channel: "sub")],
-                related: [HomeFeedInput.Related(source: video("h1"), videos: (1...12).map { video("n\($0)") })],
-                subscribedChannelIDs: ["sub"]))
-        let row = row(.becauseYouWatched, in: feed)
-        #expect(row?.videos.count == HomeFeedComposer.becauseYouWatchedLimit)
-        // n2 is already on the page (featured), so Home skips it; See All shows the other 11 once.
-        #expect(row?.allVideos.map(\.id) == (1...12).filter { $0 != 2 }.map { "n\($0)" })
-    }
-
-    @Test("Related videos past the limit can still show under Recommended")
-    func overflowStaysAvailable() {
-        let feed = HomeFeedComposer.compose(
-            input(
-                recommendations: (1...5).map { video("r\($0)") } + [video("n12")],
-                related: [HomeFeedInput.Related(source: video("h1"), videos: (1...12).map { video("n\($0)") })]))
-        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["n12"])
     }
 
     @Test("Shorts stay out of video rows and go to the Shorts row")
@@ -206,8 +150,7 @@ struct HomeFeedComposerTests {
                 subscriptions: (1...8).map { video("s\($0)", channel: "sub") } + [
                     video("ss", channel: "sub", short: true)
                 ],
-                shorts: [video("x1", short: true)],
-                subscribedChannelIDs: ["sub"]))
+                shorts: [video("x1", short: true)]))
         #expect(row(.subscriptions, in: feed)?.videos.contains { $0.isShort } == false)
         #expect(row(.shorts, in: feed)?.videos.map(\.id) == ["x1", "ss"])
     }
@@ -218,7 +161,6 @@ struct HomeFeedComposerTests {
             input(
                 subscriptions: (1...6).map { video("s\($0)", channel: "sub") },
                 shorts: [video("x1", short: true)],
-                subscribedChannelIDs: ["sub"],
                 enabledRows: [.subscriptions]))
         #expect(feed.rows.map(\.kind) == [.subscriptions])
     }
@@ -241,7 +183,6 @@ struct HomeFeedComposerTests {
                 history: [video("h1", progress: 0.5)],
                 shorts: [video("x1", short: true)],
                 playlists: [PlaylistInfo(id: "WL", title: "Watch Later")],
-                subscribedChannelIDs: ["sub"],
                 isSignedIn: false))
         #expect(feed.featured.map(\.video.id) == ["r1", "r2", "r3", "r4", "r5"])
         #expect(feed.rows.map(\.kind) == [.shorts, .recommended])

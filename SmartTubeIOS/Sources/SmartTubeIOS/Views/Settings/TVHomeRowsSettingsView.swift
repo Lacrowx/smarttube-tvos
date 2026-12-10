@@ -16,8 +16,6 @@ struct TVHomeRowsSettingsView: View {
                     Toggle(kind.settingsTitle, isOn: binding(for: kind))
                         .accessibilityIdentifier(AccessibilityID.settingsHomeRow(kind.rawValue))
                 }
-            } footer: {
-                Text("Based on Your Watch History leaves out channels you subscribe to.")
             }
         }
         .navigationTitle("Home Rows")

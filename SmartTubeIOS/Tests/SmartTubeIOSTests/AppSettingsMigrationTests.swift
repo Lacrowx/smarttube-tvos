@@ -190,6 +190,15 @@ struct AppSettingsMigrationTests {
         #expect(decoded.settingsVersion == original.settingsVersion)
     }
 
+    // MARK: - Home rows
+
+    @Test("Home rows saved with a row that no longer exists keep the rest of the choice")
+    func removedHomeRowKeepsChoice() throws {
+        let json = #"{"tvHomeRows": ["subscriptions", "becauseYouWatched"]}"#.data(using: .utf8)!
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(settings.tvHomeRows == [.subscriptions])
+    }
+
     // MARK: - Completely empty JSON → all defaults (no crash)
 
     /// Simulates a completely empty JSON object (e.g. corrupted store).

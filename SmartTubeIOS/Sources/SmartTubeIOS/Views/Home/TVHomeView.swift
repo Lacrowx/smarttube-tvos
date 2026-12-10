@@ -12,7 +12,7 @@ extension Notification.Name {
 // MARK: - TVHomeView
 //
 // tvOS Home: featured videos on top, then rows (Continue Watching, New from Subscriptions,
-// Based on Your Watch History, Shorts, Playlists) and, last, the endless Recommended for You grid. One vertical scroll view, so
+// Shorts, Playlists) and, last, the endless Recommended for You grid. One vertical scroll view, so
 // the system tab bar hides as soon as focus moves into the rows. iOS keeps `HomeView`.
 
 struct TVHomeView: View {
@@ -199,7 +199,7 @@ struct TVHomeView: View {
         case .continueWatching: return { showLibrary(.history) }
         case .subscriptions: return { showLibrary(.subscriptions) }
         case .playlists: return { showLibrary(.playlists) }
-        case .shorts, .recommended, .becauseYouWatched: return { seeAll = row.id }
+        case .shorts, .recommended: return { seeAll = row.id }
         }
     }
 
@@ -217,7 +217,7 @@ struct TVHomeView: View {
     }
 }
 
-// MARK: - See All (Shorts, Recommended, Based on Your Watch History)
+// MARK: - See All (Shorts, Recommended)
 
 private struct TVHomeSeeAllView: View {
     let vm: TVHomeFeedViewModel
@@ -226,7 +226,7 @@ private struct TVHomeSeeAllView: View {
 
     var body: some View {
         let row = vm.feed.rows.first { $0.id == rowID }
-        let videos = row?.allVideos ?? []
+        let videos = row?.videos ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(row?.title ?? "")
