@@ -831,7 +831,6 @@ extension InnerTubeAPI {
         // as thumbnailOverlayBadgeViewModel.thumbnailBadges[] or (newer)
         // thumbnailBottomOverlayViewModel.badges[], each a thumbnailBadgeViewModel whose text
         // is "12:34". Badges like "LIVE" don't parse as a duration and are skipped.
-        let duration = (thumbVM?["overlays"]).flatMap { lockupBadgeDuration(in: $0) }
 
         // isShort: only one signal currently (reelWatchEndpoint) — unlike parseVideoRenderer's
         // four signals. GitHub #41 ("Hide Shorts" still leaking through in Home/Subscriptions,
@@ -880,7 +879,7 @@ extension InnerTubeAPI {
 
         return Video(
             id: videoId, title: title, channelTitle: channelTitle, channelId: channelId,
-            thumbnailURL: thumbURL, duration: duration,
+            thumbnailURL: thumbURL, duration: (thumbVM?["overlays"]).flatMap { lockupBadgeDuration(in: $0) },
             viewCount: {
                 // BUG-011 fix: extract viewCount from contentMetadataViewModel metadataRows.
                 // Row index 1 (second row) often contains "N views" or compact count.
@@ -898,28 +897,6 @@ extension InnerTubeAPI {
             publishedAt: publishedAt,
             isLive: false, isShort: isShort, badges: []
         )
-    }
-
-    /// The first `thumbnailBadgeViewModel.text` under a lockup's thumbnail overlays that parses
-    /// as a duration ("12:34", "1:02:03").
-    private func lockupBadgeDuration(in obj: Any, depth: Int = 0) -> TimeInterval? {
-        guard depth < 8 else { return nil }
-        if let dict = obj as? [String: Any] {
-            if let badge = dict["thumbnailBadgeViewModel"] as? [String: Any],
-                let text = badge["text"] as? String,
-                let duration = parseDuration(text.trimmingCharacters(in: .whitespaces))
-            {
-                return duration
-            }
-            for value in dict.values {
-                if let duration = lockupBadgeDuration(in: value, depth: depth + 1) { return duration }
-            }
-        } else if let array = obj as? [Any] {
-            for item in array {
-                if let duration = lockupBadgeDuration(in: item, depth: depth + 1) { return duration }
-            }
-        }
-        return nil
     }
 
     // MARK: – Shorts reelItemRenderer parser
