@@ -201,7 +201,7 @@ struct TVVideoGridLine: View, Equatable {
     let columnCount: Int
     var spacing: CGFloat = videoGridRowSpacing
     let onSelect: (Video) -> Void
-    /// Home's Because You Watched: a See All card after the videos.
+    /// Home's Based on Your Watch History: a See All card after the videos.
     var onSeeAll: (() -> Void)?
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {

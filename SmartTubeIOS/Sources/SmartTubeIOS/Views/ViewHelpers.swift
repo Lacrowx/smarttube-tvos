@@ -186,7 +186,6 @@ enum AppSymbol {
     static let play = "play.fill"
     static let ellipsis = "ellipsis"
     static let seeAll = "square.grid.2x2"
-    static let hideRow = "eye.slash"
     static let filter = "line.3.horizontal.decrease"
 
     // MARK: - tvOS Settings categories
@@ -221,7 +220,6 @@ enum AccessibilityID {
     // MARK: tvOS Settings
     static let settingsHomeRowsLink = "settings.homeRowsLink"
     static func settingsHomeRow(_ rowKind: String) -> String { "settings.homeRow.\(rowKind)" }
-    static let settingsShowHiddenRows = "settings.homeRows.showHidden"
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
 
     // MARK: Cards

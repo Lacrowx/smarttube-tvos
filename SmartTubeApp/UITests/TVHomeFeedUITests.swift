@@ -85,14 +85,14 @@ final class TVHomeFeedUITests: XCTestCase {
             "The load-error state must not show when the feed loaded")
     }
 
-    /// Because You Watched is a grid: Down from its first line moves to its second line
+    /// Based on Your Watch History is a grid: Down from its first line moves to its second line
     /// (focus stays inside the row) instead of leaving for the next row.
     func testBecauseYouWatchedIsAGrid() throws {
         XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
         guard waitForAny(prefix: "video.card.") else {
             try captureAndSkip("No video cards within 20 s — network unavailable or feed empty", in: app)
         }
-        let focusedInGrid = NSPredicate(format: "identifier BEGINSWITH 'home.row.becauseYouWatched-'")
+        let focusedInGrid = NSPredicate(format: "identifier == 'home.row.becauseYouWatched'")
         func gridWithFocus() -> XCUIElement? {
             let grids = app.descendants(matching: .any).matching(focusedInGrid).allElementsBoundByIndex
             return grids.first {
@@ -108,13 +108,13 @@ final class TVHomeFeedUITests: XCTestCase {
             downs += 1
         }
         guard let grid = gridWithFocus() else {
-            try captureAndSkip("No Because You Watched row reached after \(downs) ↓ (no watch history?)", in: app)
+            try captureAndSkip("No watch history grid reached after \(downs) ↓ (no watch history?)", in: app)
         }
         let gridID = grid.identifier
         let cards = grid.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
         guard cards.count > 4 else {
-            try captureAndSkip("The Because You Watched row has one line only", in: app)
+            try captureAndSkip("The watch history grid has one line only", in: app)
         }
         let firstFocused = cards.matching(NSPredicate(format: "hasFocus == true")).firstMatch.identifier
 

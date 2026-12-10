@@ -22,7 +22,7 @@ public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
         case .continueWatching: return "Continue Watching"
         case .subscriptions: return "New from Subscriptions"
         case .recommended: return "Recommended for You"
-        case .becauseYouWatched: return "Because You Watched"
+        case .becauseYouWatched: return "Based on Your Watch History"
         case .shorts: return "Shorts"
         case .playlists: return "Playlists"
         }
@@ -58,15 +58,13 @@ public struct HomeRow: Identifiable, Sendable {
     public let title: String
     /// What fits on Home.
     public var videos: [Video]
-    /// What See All shows: `videos` plus what Home leaves out (Because You Watched shows 8).
+    /// What See All shows: `videos` plus what Home leaves out (`becauseYouWatchedLimit`).
     public var allVideos: [Video]
     public var playlists: [PlaylistInfo]
-    /// Because You Watched: the watched video the row is based on.
-    public let relatedSourceID: String?
 
     public init(
         id: String, kind: HomeRowKind, title: String, videos: [Video] = [], allVideos: [Video]? = nil,
-        playlists: [PlaylistInfo] = [], relatedSourceID: String? = nil
+        playlists: [PlaylistInfo] = []
     ) {
         self.id = id
         self.kind = kind
@@ -74,7 +72,6 @@ public struct HomeRow: Identifiable, Sendable {
         self.videos = videos
         self.allVideos = allVideos ?? videos
         self.playlists = playlists
-        self.relatedSourceID = relatedSourceID
     }
 }
 
@@ -109,8 +106,6 @@ public struct HomeFeedInput: Sendable {
     public var subscribedChannelIDs: Set<String>
     public var isSignedIn: Bool
     public var enabledRows: Set<HomeRowKind>
-    /// Watched videos whose Because You Watched row the user hid.
-    public var hiddenRelatedSources: Set<String>
 
     public init(
         subscriptions: [Video] = [],
@@ -121,8 +116,7 @@ public struct HomeFeedInput: Sendable {
         playlists: [PlaylistInfo] = [],
         subscribedChannelIDs: Set<String> = [],
         isSignedIn: Bool,
-        enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
-        hiddenRelatedSources: Set<String> = []
+        enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases)
     ) {
         self.subscriptions = subscriptions
         self.recommendations = recommendations
@@ -133,7 +127,6 @@ public struct HomeFeedInput: Sendable {
         self.subscribedChannelIDs = subscribedChannelIDs
         self.isSignedIn = isSignedIn
         self.enabledRows = enabledRows
-        self.hiddenRelatedSources = hiddenRelatedSources
     }
 }
 
@@ -200,10 +193,7 @@ public enum HomeFeedComposer {
         }
 
         var rows: [HomeRow] = []
-        func add(
-            _ kind: HomeRowKind, id: String? = nil, title: String, videos: [Video], limit: Int = .max,
-            relatedSourceID: String? = nil
-        ) {
+        func add(_ kind: HomeRowKind, title: String, videos: [Video], limit: Int = .max) {
             guard input.enabledRows.contains(kind), signedIn || !kind.isPersonal else { return }
             let kept = take(videos, limit: limit)
             guard !kept.isEmpty else { return }
@@ -211,9 +201,7 @@ public enum HomeFeedComposer {
             var listed = seen
             let all = limit == .max ? kept : kept + videos.filter { listed.insert($0.id).inserted }
             rows.append(
-                HomeRow(
-                    id: id ?? kind.rawValue, kind: kind, title: title, videos: kept, allVideos: all,
-                    relatedSourceID: relatedSourceID))
+                HomeRow(id: kind.rawValue, kind: kind, title: title, videos: kept, allVideos: all))
         }
 
         add(
@@ -222,13 +210,11 @@ public enum HomeFeedComposer {
                 !$0.isShort && continueWatchingRange.contains($0.watchProgress ?? 0)
             })
         add(.subscriptions, title: HomeRowKind.subscriptions.settingsTitle, videos: subscriptionVideos)
-        for related in input.related where !input.hiddenRelatedSources.contains(related.source.id) {
-            add(
-                .becauseYouWatched, id: "becauseYouWatched-\(related.source.id)",
-                title: "Because You Watched “\(related.source.title)”",
-                videos: related.videos.filter { !$0.isShort && isDiscovery($0) }, limit: becauseYouWatchedLimit,
-                relatedSourceID: related.source.id)
-        }
+        add(
+            .becauseYouWatched, title: HomeRowKind.becauseYouWatched.settingsTitle,
+            videos: interleaved(
+                input.related.map { $0.videos.filter { !$0.isShort && isDiscovery($0) } }, skipping: seen),
+            limit: becauseYouWatchedLimit)
         add(
             .shorts, title: HomeRowKind.shorts.settingsTitle,
             videos: input.shorts + input.subscriptions.filter(\.isShort))
@@ -246,6 +232,22 @@ public enum HomeFeedComposer {
         add(.recommended, title: HomeRowKind.recommended.settingsTitle, videos: recommendedVideos)
 
         return HomeFeed(featured: featured, rows: rows)
+    }
+
+    /// The lists' videos taking turns (the first of each, then the second of each, …), each
+    /// video once and without the `shown` ones.
+    private static func interleaved(_ lists: [[Video]], skipping shown: Set<String>) -> [Video] {
+        var seen = shown
+        var queues = lists.map { $0[...] }
+        var result: [Video] = []
+        while queues.contains(where: { !$0.isEmpty }) {
+            for index in queues.indices {
+                guard let video = popUnseen(&queues[index], seen: seen) else { continue }
+                seen.insert(video.id)
+                result.append(video)
+            }
+        }
+        return result
     }
 
     private static func popUnseen(_ queue: inout ArraySlice<Video>, seen: Set<String>) -> Video? {

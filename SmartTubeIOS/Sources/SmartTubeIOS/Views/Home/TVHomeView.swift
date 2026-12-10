@@ -12,7 +12,7 @@ extension Notification.Name {
 // MARK: - TVHomeView
 //
 // tvOS Home: featured videos on top, then rows (Continue Watching, New from Subscriptions,
-// Because You Watched, Shorts, Playlists) and, last, the endless Recommended for You grid. One vertical scroll view, so
+// Based on Your Watch History, Shorts, Playlists) and, last, the endless Recommended for You grid. One vertical scroll view, so
 // the system tab bar hides as soon as focus moves into the rows. iOS keeps `HomeView`.
 
 struct TVHomeView: View {
@@ -70,10 +70,7 @@ struct TVHomeView: View {
                                 row: row,
                                 onSelectVideo: { video, list in play(video, from: list) },
                                 onSelectPlaylist: { selectedPlaylist = $0 },
-                                onSeeAll: seeAllAction(for: row),
-                                onHide: row.relatedSourceID.map { id in
-                                    { store.settings.tvHiddenBecauseYouWatched.insert(id) }
-                                })
+                                onSeeAll: seeAllAction(for: row))
                         }
                     }
                 }
@@ -125,7 +122,6 @@ struct TVHomeView: View {
         .task(id: auth.accessToken) {
             vm.enabledRows = store.settings.tvHomeRows
             vm.hideShorts = store.settings.hideShorts
-            vm.hiddenRelatedSources = store.settings.tvHiddenBecauseYouWatched
             await vm.updateAuthToken(auth.accessToken)
         }
         // Back from the player or another tab: the app can stay in the foreground for days.
@@ -135,7 +131,6 @@ struct TVHomeView: View {
             if old != nil, new == nil { vm.refreshContinueWatching() }
         }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
-        .onChange(of: store.settings.tvHiddenBecauseYouWatched) { _, hidden in vm.hiddenRelatedSources = hidden }
         .onChange(of: store.settings.hideShorts) { _, hide in vm.hideShorts = hide }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { vm.refreshIfStale() }
@@ -222,7 +217,7 @@ struct TVHomeView: View {
     }
 }
 
-// MARK: - See All (Shorts, Recommended, Because You Watched)
+// MARK: - See All (Shorts, Recommended, Based on Your Watch History)
 
 private struct TVHomeSeeAllView: View {
     let vm: TVHomeFeedViewModel

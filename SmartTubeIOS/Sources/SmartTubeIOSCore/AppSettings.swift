@@ -251,10 +251,6 @@ public struct AppSettings: Codable {
     /// tvOS: the rows shown on Home (Settings › Home & Feeds › Home Rows). All by default.
     public var tvHomeRows: Set<HomeRowKind>
 
-    /// tvOS: watched videos whose "Because You Watched" row was hidden from Home (long press
-    /// on a card in the row). Settings › Home Rows shows them again.
-    public var tvHiddenBecauseYouWatched: Set<String>
-
     /// Whether adaptive-format selection prefers H.264. On tvOS the Video Codec picker
     /// replaces the "Prefer H.264 Codec" toggle, so choosing H.264 there is the preference.
     public var prefersH264Formats: Bool {
@@ -419,7 +415,6 @@ public struct AppSettings: Codable {
         tvVideoCodec = .vp9
         tvDisplayMode = .matchVideo
         tvHomeRows = Set(HomeRowKind.allCases)
-        tvHiddenBecauseYouWatched = []
         iCloudSyncEnabled = false
         #if os(macOS)
         useTOSPlayerOnMac = true
@@ -501,7 +496,6 @@ extension AppSettings {
         case tvVideoCodec
         case tvDisplayMode
         case tvHomeRows
-        case tvHiddenBecauseYouWatched
         case iCloudSyncEnabled
         case useTOSPlayerOnMac
     }
@@ -580,8 +574,6 @@ extension AppSettings {
             TVVideoCodec.self, forKey: .tvVideoCodec, default: preferH264 ? .h264 : d.tvVideoCodec)
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: d.tvDisplayMode)
         tvHomeRows = c.safeDecode(Set<HomeRowKind>.self, forKey: .tvHomeRows, default: d.tvHomeRows)
-        tvHiddenBecauseYouWatched = c.safeDecode(
-            Set<String>.self, forKey: .tvHiddenBecauseYouWatched, default: d.tvHiddenBecauseYouWatched)
         iCloudSyncEnabled = c.safeDecode(Bool.self, forKey: .iCloudSyncEnabled, default: d.iCloudSyncEnabled)
         useTOSPlayerOnMac = c.safeDecode(Bool.self, forKey: .useTOSPlayerOnMac, default: d.useTOSPlayerOnMac)
     }

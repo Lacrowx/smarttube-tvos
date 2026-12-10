@@ -16,20 +16,6 @@ extension Notification.Name {
     // hideVideoFromFeed and hideChannelFromFeed are defined in SmartTubeIOSCore/FeedFeedbackNotifications.swift
 }
 
-// MARK: - Card menu action
-
-/// An extra long-press menu item that a container adds to the cards inside it
-/// (tvOS Home: hide one "Because You Watched" row).
-struct CardMenuAction {
-    let title: String
-    let systemImage: String
-    let action: () -> Void
-}
-
-extension EnvironmentValues {
-    @Entry var cardMenuAction: CardMenuAction?
-}
-
 // MARK: - VideoCardView
 //
 // A card showing a video thumbnail, title, channel and metadata.
@@ -50,7 +36,6 @@ public struct VideoCardView: View {
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
-    @Environment(\.cardMenuAction) private var cardMenuAction
     #if os(iOS)
     @Environment(PlayerRouter.self) private var playerRouter
     #endif
@@ -337,11 +322,6 @@ public struct VideoCardView: View {
                     } label: {
                         Label("Don't Recommend Channel", systemImage: "person.slash")
                     }
-                }
-            }
-            if let cardMenuAction {
-                Button(action: cardMenuAction.action) {
-                    Label(cardMenuAction.title, systemImage: cardMenuAction.systemImage)
                 }
             }
             #if !os(tvOS) && ENABLE_DOWNLOADS

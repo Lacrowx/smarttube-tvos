@@ -37,7 +37,7 @@ struct TVHomeFeedViewModelTests {
         return mock
     }
 
-    @Test("Signed in: every row appears; subscribed channels stay out of Because You Watched only")
+    @Test("Signed in: every row appears; subscribed channels stay out of the watch history grid only")
     func signedInRows() async {
         let mock = signedInMock()
         let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
@@ -124,22 +124,42 @@ struct TVHomeFeedViewModelTests {
         #expect(mock.calls.filter { $0.method == "fetchSubscriptions" }.count == 1)
     }
 
-    @Test("Hiding a because-you-watched row brings in the next watched video")
-    func hideRelatedRow() async {
+    @Test("The watch history grid draws on recent videos from different channels, not just the last one")
+    func watchHistoryGridUsesManyVideos() async {
         let mock = signedInMock()
         mock.historyResult = VideoGroup(
-            title: "History", videos: [video("h1", progress: 0.5), video("h2"), video("h3")])
-        mock.relatedResults = ["h1": [video("a")], "h2": [video("b")], "h3": [video("c")]]
+            title: "History",
+            videos: [
+                video("h1", channel: "A"), video("h2", channel: "A"), video("short", channel: "S", short: true),
+                video("h3", channel: "B"), video("h4", channel: "C"),
+            ])
+        mock.relatedResults = [
+            "h1": [video("h4", channel: "C"), video("a1")], "h2": [video("same-channel")],
+            "short": [video("from-short")], "h3": [], "h4": [video("c1")],
+        ]
         let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
-        let sources = { vm.feed.rows.compactMap(\.relatedSourceID) }
-        await settle { sources() == ["h1"] }
-        #expect(sources() == ["h1"])
+        await settle { vm.feed.rows.contains { $0.kind == .playlists } }
 
-        vm.hiddenRelatedSources = ["h1"]
-        await settle { sources() == ["h2"] }
-        #expect(sources() == ["h2"])
+        // One video per channel; h4 was watched already, and h3 has no related videos.
+        #expect(vm.feed.rows.first { $0.kind == .becauseYouWatched }?.videos.map(\.id) == ["a1", "c1"])
+    }
+
+    @Test("At most relatedSourceCount watched videos are looked up")
+    func watchHistoryGridSourceLimit() async {
+        let mock = signedInMock()
+        let limit = TVHomeFeedViewModel.relatedSourceCount
+        mock.historyResult = VideoGroup(
+            title: "History", videos: (1...limit + 5).map { video("h\($0)", channel: "channel\($0)") })
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        await settle { vm.feed.rows.contains { $0.kind == .playlists } }
+
+        let lookedUp = mock.calls.filter { $0.method == "fetchNextInfo" }.compactMap(\.args.first)
+            .filter { $0.hasPrefix("h") }
+        #expect(Set(lookedUp) == Set((1...limit).map { "h\($0)" }))
     }
 
     @Test("When YouTube's feed ends, Recommended continues with related videos, not trending")

@@ -7,16 +7,14 @@ import SwiftUI
 // One titled row of the tvOS Home screen: a horizontal list of cards and, at the end, a
 // See All card. Titles don't take focus, so Down goes from one row's cards straight to the
 // next row's. Each row is its own focus section, so Up/Down moves between rows and
-// Left/Right within one. The discovery rows (Because You Watched, Recommended for You) are
-// grids of four per line instead; Because You Watched ends with its See All card.
+// Left/Right within one. The discovery rows (Based on Your Watch History, Recommended for You)
+// are grids of four per line instead; Based on Your Watch History ends with its See All card.
 
 struct TVHomeRowView: View {
     let row: HomeRow
     let onSelectVideo: (Video, [Video]) -> Void
     let onSelectPlaylist: (PlaylistInfo) -> Void
     var onSeeAll: (() -> Void)?
-    /// Because You Watched: hides this row (long press on one of its cards).
-    var onHide: (() -> Void)?
 
     static let videoCardWidth: CGFloat = 400
     static let shortsCardWidth: CGFloat = 200
@@ -29,18 +27,11 @@ struct TVHomeRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
-            Group {
-                if isGrid {
-                    grid
-                } else {
-                    strip
-                }
+            if isGrid {
+                grid
+            } else {
+                strip
             }
-            .environment(
-                \.cardMenuAction,
-                onHide.map { hide in
-                    CardMenuAction(title: "Hide This Row", systemImage: AppSymbol.hideRow, action: hide)
-                })
         }
         .focusSection()
         .accessibilityElement(children: .contain)

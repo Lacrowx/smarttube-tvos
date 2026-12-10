@@ -8,7 +8,7 @@ private let tvHomeLog = Logger(subsystem: appSubsystem, category: "TVHome")
 //
 // Loads the feeds behind the tvOS Home screen and publishes the composed `HomeFeed`.
 // Subscriptions, recommendations and the subscribed channels come first (first paint);
-// Shorts, history, playlists and the "Because You Watched" related videos follow. The
+// Shorts, history, playlists and the videos related to the watch history follow. The
 // previous feed stays on screen during a refresh until the new first paint is ready.
 
 @MainActor
@@ -21,15 +21,6 @@ public final class TVHomeFeedViewModel {
     public private(set) var loadedAt: Date?
     public var enabledRows: Set<HomeRowKind> { didSet { recompose() } }
     public var hideShorts: Bool { didSet { recompose() } }
-    /// Watched videos whose Because You Watched row the user hid; the next watched videos
-    /// take their place.
-    public var hiddenRelatedSources: Set<String> {
-        didSet {
-            guard hiddenRelatedSources != oldValue else { return }
-            recompose()
-            reloadRelated()
-        }
-    }
 
     /// Recommended for You is paged until this many videos survive the subscribed-channel
     /// filter, at most `maxRecommendationPages` pages.
@@ -39,8 +30,9 @@ public final class TVHomeFeedViewModel {
     /// lines), at most `maxFetchesPerLoad` requests.
     static let loadMoreTarget = 8
     static let maxFetchesPerLoad = 4
-    /// How many recently watched videos get a "Because You Watched" row.
-    nonisolated static let relatedSourceCount = 1
+    /// How many recently watched videos (each of another channel) the watch history grid
+    /// mixes related videos of.
+    nonisolated static let relatedSourceCount = 10
     /// Popular this week (YouTube has no Trending page any more): each topic is searched,
     /// sorted by views. Signed out with no feed, Recommended starts with these; otherwise they are
     /// only used once related videos of the recommendations run out.
@@ -67,8 +59,8 @@ public final class TVHomeFeedViewModel {
     private var lastLoadFailed = false
     private var sources = Sources()
     private var recommendationsToken: String?
-    /// Videos whose related videos already went into Recommended (or a Because You Watched
-    /// row). YouTube's TV feed ends after a page or two; Recommended then continues with
+    /// Videos whose related videos already went into Recommended (or the watch history
+    /// grid). YouTube's TV feed ends after a page or two; Recommended then continues with
     /// related videos of recently watched videos, then of the recommendations themselves.
     private var usedRelatedSeeds = Set<String>()
     /// The next of `trendingTopics` to fetch.
@@ -81,14 +73,12 @@ public final class TVHomeFeedViewModel {
         api: any InnerTubeAPIProtocol,
         enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
         hideShorts: Bool = false,
-        hiddenRelatedSources: Set<String> = [],
         localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory
     ) {
         self.api = api
         self.localHistory = localHistory
         self.enabledRows = enabledRows
         self.hideShorts = hideShorts
-        self.hiddenRelatedSources = hiddenRelatedSources
         observeFeedHideNotifications()
     }
 
@@ -148,7 +138,7 @@ public final class TVHomeFeedViewModel {
             sources.history = Self.merging(local: await localHistory(), account: await history)
             guard !Task.isCancelled else { return }
             recompose()
-            sources.related = await Self.related(api, history: sources.history, hidden: hiddenRelatedSources)
+            sources.related = await Self.related(api, history: sources.history)
             usedRelatedSeeds.formUnion(sources.related.map(\.source.id))
             sources.playlists = await playlists
             guard !Task.isCancelled else { return }
@@ -208,21 +198,6 @@ public final class TVHomeFeedViewModel {
     /// How many of this device's recent videos Continue Watching looks at.
     static let localHistoryLimit = 50
 
-    /// Fetches Because You Watched again, so a hidden row's place goes to the next watched video.
-    private func reloadRelated() {
-        guard hasAuthToken, !sources.history.isEmpty else { return }
-        let api = self.api
-        let history = sources.history
-        let hidden = hiddenRelatedSources
-        Task {
-            let related = await Self.related(api, history: history, hidden: hidden)
-            guard hidden == hiddenRelatedSources else { return }
-            sources.related = related
-            usedRelatedSeeds.formUnion(related.map(\.source.id))
-            recompose()
-        }
-    }
-
     /// Called when the Recommended row nears its end.
     public func loadMoreRecommended() {
         guard !isLoadingMoreRecommended, hasMoreRecommendations else { return }
@@ -236,10 +211,10 @@ public final class TVHomeFeedViewModel {
     private var visibleRecommendedCount: Int { feed.rows.first { $0.kind == .recommended }?.videos.count ?? 0 }
 
     /// The next recommendation to fetch related videos for. Not watch history: that is what
-    /// Because You Watched is for.
+    /// the watch history grid is for.
     private func nextRelatedSeed() -> Video? {
         sources.recommendations.first {
-            !$0.isShort && !usedRelatedSeeds.contains($0.id) && !hiddenRelatedSources.contains($0.id)
+            !$0.isShort && !usedRelatedSeeds.contains($0.id)
         }
     }
 
@@ -263,8 +238,7 @@ public final class TVHomeFeedViewModel {
                 playlists: sources.playlists,
                 subscribedChannelIDs: sources.subscribedChannelIDs,
                 isSignedIn: hasAuthToken,
-                enabledRows: rows,
-                hiddenRelatedSources: hiddenRelatedSources))
+                enabledRows: rows))
     }
 
     /// Pages recommendations until enough survive the subscribed-channel filter.
@@ -418,18 +392,23 @@ public final class TVHomeFeedViewModel {
         (try? await api.fetchUserPlaylists()) ?? []
     }
 
-    /// Related videos of the most recently watched distinct videos, in history order,
-    /// skipping the ones whose row the user hid.
+    /// Related videos, without the ones already watched, of the most recently watched videos:
+    /// one per channel, in history order.
     nonisolated private static func related(
-        _ api: any InnerTubeAPIProtocol, history: [Video], hidden: Set<String>
+        _ api: any InnerTubeAPIProtocol, history: [Video]
     ) async -> [HomeFeedInput.Related] {
-        var seen = hidden
-        let sourcesToUse = history.filter { !$0.isShort && seen.insert($0.id).inserted }
-            .prefix(relatedSourceCount)
+        // By title: a channel's ID is missing or an @handle in some feeds.
+        var channels = Set<String>()
+        let sourcesToUse = history.filter {
+            !$0.isShort && channels.insert($0.channelTitle.isEmpty ? $0.id : $0.channelTitle).inserted
+        }
+        .prefix(relatedSourceCount)
+        let watched = Set(history.map(\.id))
         return await withTaskGroup(of: (Int, HomeFeedInput.Related?).self) { group in
             for (index, source) in sourcesToUse.enumerated() {
                 group.addTask {
-                    let videos = (try? await api.fetchNextInfo(videoId: source.id).relatedVideos) ?? []
+                    let videos = ((try? await api.fetchNextInfo(videoId: source.id).relatedVideos) ?? [])
+                        .filter { !watched.contains($0.id) }
                     return (index, videos.isEmpty ? nil : HomeFeedInput.Related(source: source, videos: videos))
                 }
             }

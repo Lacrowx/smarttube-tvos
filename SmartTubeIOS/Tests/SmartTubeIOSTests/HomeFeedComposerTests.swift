@@ -135,19 +135,23 @@ struct HomeFeedComposerTests {
         #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["half"])
     }
 
-    @Test("Because-you-watched rows are titled after their source video")
-    func becauseYouWatchedTitle() {
+    @Test("The watch history grid takes turns between the watched videos, each video once")
+    func watchHistoryInterleaves() {
         let feed = HomeFeedComposer.compose(
-            input(related: [
-                HomeFeedInput.Related(source: video("h1"), videos: [video("a")]),
-                HomeFeedInput.Related(source: video("h2"), videos: [video("b")]),
-            ]))
-        let rows = feed.rows.filter { $0.kind == .becauseYouWatched }
-        #expect(rows.map(\.title) == ["Because You Watched “Title h1”", "Because You Watched “Title h2”"])
-        #expect(Set(rows.map(\.id)).count == 2)
+            input(
+                subscriptions: [video("s1", channel: "sub")],
+                related: [
+                    HomeFeedInput.Related(source: video("h1"), videos: ["s1", "a1", "a2", "a3"].map { video($0) }),
+                    HomeFeedInput.Related(source: video("h2"), videos: ["a1", "b1"].map { video($0) }),
+                    HomeFeedInput.Related(source: video("h3"), videos: ["c1", "c2"].map { video($0) }),
+                ],
+                subscribedChannelIDs: ["sub"]))
+        // s1 is already featured and a1 already taken: that watched video's next one steps in.
+        let grids = feed.rows.filter { $0.kind == .becauseYouWatched }
+        #expect(grids.map { $0.videos.map(\.id) } == [["a1", "b1", "c1", "a2", "c2", "a3"]])
     }
 
-    @Test("A because-you-watched row holds two grid lines at most")
+    @Test("The watch history grid holds two grid lines at most")
     func becauseYouWatchedLimit() {
         let feed = HomeFeedComposer.compose(
             input(related: [HomeFeedInput.Related(source: video("h1"), videos: (1...12).map { video("n\($0)") })]))
@@ -173,7 +177,7 @@ struct HomeFeedComposerTests {
         #expect(order == ["new", "mid", "old", "undated"])
     }
 
-    @Test("See All on a because-you-watched row lists the videos past the limit too")
+    @Test("See All on the watch history grid lists the videos past the limit too")
     func becauseYouWatchedSeeAll() {
         let feed = HomeFeedComposer.compose(
             input(
@@ -184,18 +188,6 @@ struct HomeFeedComposerTests {
         #expect(row?.videos.count == HomeFeedComposer.becauseYouWatchedLimit)
         // n2 is already on the page (featured), so Home skips it; See All shows the other 11 once.
         #expect(row?.allVideos.map(\.id) == (1...12).filter { $0 != 2 }.map { "n\($0)" })
-        #expect(row?.relatedSourceID == "h1")
-    }
-
-    @Test("A hidden because-you-watched row stays off Home")
-    func hiddenRelatedSource() {
-        var input = input(related: [
-            HomeFeedInput.Related(source: video("h1"), videos: [video("a")]),
-            HomeFeedInput.Related(source: video("h2"), videos: [video("b")]),
-        ])
-        input.hiddenRelatedSources = ["h1"]
-        let feed = HomeFeedComposer.compose(input)
-        #expect(feed.rows.filter { $0.kind == .becauseYouWatched }.map(\.relatedSourceID) == ["h2"])
     }
 
     @Test("Related videos past the limit can still show under Recommended")
