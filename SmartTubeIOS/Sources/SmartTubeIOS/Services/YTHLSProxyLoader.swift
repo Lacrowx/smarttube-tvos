@@ -171,7 +171,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             var responseData = data
             if isPlaylist {
                 if let text = String(data: data, encoding: .utf8) {
-                    let rewritten = self.rewritePlaylist(text, baseURL: realURL)
+                    let rewritten = StreamHosts.shared.reroute(playlist: self.rewritePlaylist(text, baseURL: realURL))
                     responseData = rewritten.data(using: .utf8) ?? data
                 }
             }

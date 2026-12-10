@@ -261,6 +261,7 @@ public final class PlaybackViewModel {
     /// Retains the playlist loader behind the tvOS "4K via AV1" item (AVAssetResourceLoader
     /// holds its delegate weakly). Replaced on each AV1 attempt.
     @ObservationIgnored var av1PlaylistLoader: InMemoryPlaylistLoader?
+    @ObservationIgnored var connectionWatch = ConnectionWatch()
     #if os(tvOS)
     /// The VisionOS player request for the tvOS VP9/AV1 path, started at the top of
     /// `loadAsync` so it runs alongside the regular request. Shared by the AV1 and VP9 attempts.
