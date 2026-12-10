@@ -119,6 +119,44 @@ struct HomeFeedComposerTests {
         #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["half"])
     }
 
+    private func recommended(_ id: String, daysOld: Double?) -> Video {
+        var video = video(id)
+        video.publishedAt = daysOld.map { Date(timeIntervalSinceNow: -$0 * 86_400) }
+        return video
+    }
+
+    @Test("The age filter leaves only recent videos under Recommended, and doesn't touch the featured ones")
+    func recommendedAgeFilter() {
+        var input = input(
+            recommendations: (1...5).map { recommended("featured\($0)", daysOld: 900) } + [
+                recommended("new", daysOld: 29), recommended("old", daysOld: 30), recommended("undated", daysOld: nil),
+            ])
+        #expect(
+            row(.recommended, in: HomeFeedComposer.compose(input))?.videos.map(\.id) == ["new", "old", "undated"])
+
+        input.recommendedAge = .thirtyDays
+        let feed = HomeFeedComposer.compose(input)
+        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["new"])
+        #expect(feed.featured.count == 5)
+    }
+
+    @Test("An age no recommendation passes keeps the empty row: its header has the filter button")
+    func recommendedAgeFilterKeepsRow() {
+        var input = input(recommendations: (1...8).map { recommended("r\($0)", daysOld: 900) })
+        input.recommendedAge = .sevenDays
+        #expect(row(.recommended, in: HomeFeedComposer.compose(input))?.videos.isEmpty == true)
+
+        input.enabledRows.remove(.recommended)
+        #expect(row(.recommended, in: HomeFeedComposer.compose(input)) == nil)
+    }
+
+    @Test("A live video has no date but passes every age")
+    func liveVideoPassesAge() {
+        var live = video("live")
+        live.isLive = true
+        #expect(RecommendedAge.allCases.allSatisfy { $0.includes(live) })
+    }
+
     @Test("Interleaving takes turns between the lists, each video once")
     func interleaving() {
         let lists = [["a1", "a2", "a3"], ["a1", "b1"], ["c1", "c2"]].map { $0.map { video($0) } }

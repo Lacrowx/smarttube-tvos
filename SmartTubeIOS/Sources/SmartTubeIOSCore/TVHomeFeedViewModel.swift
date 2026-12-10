@@ -21,6 +21,15 @@ public final class TVHomeFeedViewModel {
     public private(set) var loadedAt: Date?
     public var enabledRows: Set<HomeRowKind> { didSet { recompose() } }
     public var hideShorts: Bool { didSet { recompose() } }
+    /// How old the videos in Recommended for You may be.
+    public var recommendedAge = RecommendedAge.anyTime {
+        didSet {
+            guard recommendedAge != oldValue else { return }
+            recompose()
+            guard loadedAt != nil else { return }
+            Task { await fillRecommendations() }
+        }
+    }
 
     /// Recommended for You is paged until this many videos show, at most
     /// `maxRecommendationPages` pages.
@@ -29,7 +38,7 @@ public final class TVHomeFeedViewModel {
     /// One "load more" fetches until this many more Recommended videos show (two grid
     /// lines), at most `maxFetchesPerLoad` requests.
     static let loadMoreTarget = 8
-    static let maxFetchesPerLoad = 4
+    static let maxFetchesPerLoad = 10
     /// How many recently watched videos (each of another channel) Recommended mixes in related
     /// videos of.
     nonisolated static let relatedSourceCount = 10
@@ -243,7 +252,8 @@ public final class TVHomeFeedViewModel {
                 shorts: hideShorts ? [] : sources.shorts,
                 playlists: sources.playlists,
                 isSignedIn: hasAuthToken,
-                enabledRows: rows))
+                enabledRows: rows,
+                recommendedAge: recommendedAge))
     }
 
     /// Adds new videos (no Shorts, nothing already watched or there) to Recommended, a watch
@@ -256,20 +266,25 @@ public final class TVHomeFeedViewModel {
         }
     }
 
-    /// Adds the next watch history pick that isn't `known` to Recommended.
-    private func appendHistoryPick(known: inout Set<String>) {
+    /// Adds the next watch history pick that isn't `known` to Recommended and returns it.
+    @discardableResult
+    private func appendHistoryPick(known: inout Set<String>) -> Video? {
         while let pick = sources.historyPicks.popFirst() {
             guard known.insert(pick.id).inserted else { continue }
             sources.recommendations.append(pick)
             sources.historyPickIDs.insert(pick.id)
-            return
+            return pick
         }
+        return nil
     }
 
-    /// Pages recommendations until enough show.
+    /// Pages recommendations until enough show. An age filter can need more than YouTube's feed
+    /// and the watch history picks.
     private func fillRecommendations() async {
         var pages = 1
-        while pages < Self.maxRecommendationPages, recommendationsToken != nil || !sources.historyPicks.isEmpty,
+        while pages < Self.maxRecommendationPages,
+            recommendationsToken != nil || !sources.historyPicks.isEmpty
+                || (recommendedAge != .anyTime && hasMoreRecommendations),
             !Task.isCancelled
         {
             guard visibleRecommendedCount < Self.recommendedTarget else { return }
@@ -279,8 +294,8 @@ public final class TVHomeFeedViewModel {
     }
 
     /// Fetches until two more grid lines show: YouTube's next page while there is one, then
-    /// the watch history picks, then related videos. A fetch whose videos are all filtered out doesn't end paging (no new
-    /// card would appear to ask for more).
+    /// the watch history picks, then related videos. A fetch whose videos are all filtered out
+    /// doesn't end paging (no new card would appear to ask for more).
     private func loadNextRecommendationPage() async {
         guard !isLoadingMoreRecommended else { return }
         isLoadingMoreRecommended = true
@@ -297,7 +312,10 @@ public final class TVHomeFeedViewModel {
                 source = "feed page"
             } else if !sources.historyPicks.isEmpty {
                 var known = Set((sources.recommendations + sources.history).map(\.id))
-                for _ in 0..<Self.loadMoreTarget { appendHistoryPick(known: &known) }
+                var shown = 0
+                while shown < Self.loadMoreTarget, let pick = appendHistoryPick(known: &known) {
+                    if recommendedAge.includes(pick) { shown += 1 }
+                }
                 videos = []
                 source = "watch history"
             } else if let seed = nextRelatedSeed() {

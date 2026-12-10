@@ -88,7 +88,7 @@ struct TVHomeRowHeader: View {
         Text(title)
             .font(.title3.weight(.semibold))
             .lineLimit(1)
-            .padding(.horizontal, TVHomeRowView.horizontalInset)
+            .padding(.leading, TVHomeRowView.horizontalInset)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -100,11 +100,24 @@ struct TVHomeRowHeader: View {
 /// stack made every scroll frame cost more the further down it was.
 struct TVHomeGridLines: View {
     let row: HomeRow
+    @Binding var age: RecommendedAge
     let onSelectVideo: (Video, [Video]) -> Void
     var onNearEnd: (() -> Void)?
 
     var body: some View {
-        TVHomeRowHeader(title: row.title)
+        HStack(spacing: 32) {
+            TVHomeRowHeader(title: row.title)
+            ageMenu
+        }
+        // Full width, so Up and Down reach the button from every column.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .focusSection()
+        if row.videos.isEmpty {
+            Text("No recommendations this recent yet.")
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, TVHomeRowView.horizontalInset)
+                .onAppear { onNearEnd?() }
+        }
         ForEach(Array(stride(from: 0, to: row.videos.count, by: TVHomeRowView.gridColumns)), id: \.self) { start in
             let line = Array(row.videos[start..<min(start + TVHomeRowView.gridColumns, row.videos.count)])
             TVVideoGridLine(
@@ -119,6 +132,19 @@ struct TVHomeGridLines: View {
                 if start >= row.videos.count - 2 * TVHomeRowView.gridColumns { onNearEnd?() }
             }
         }
+    }
+
+    private var ageMenu: some View {
+        Menu {
+            Picker("Show Videos From", selection: $age) {
+                ForEach(RecommendedAge.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label(age.title, systemImage: AppSymbol.filter)
+                .accessibilityIdentifier(AccessibilityID.homeRecommendedAge)
+        }
+        .buttonStyle(.glass)
     }
 }
 

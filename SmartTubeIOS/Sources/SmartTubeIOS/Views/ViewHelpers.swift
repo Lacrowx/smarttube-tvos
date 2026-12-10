@@ -210,6 +210,7 @@ enum AccessibilityID {
     static let channelSponsorBlockButton = "channel.sponsorBlockButton"
     static func homeRowSeeAll(_ rowId: String) -> String { "home.row.\(rowId).seeAll" }
     static let homeSignInBanner = "home.signInBanner"
+    static let homeRecommendedAge = "home.recommendedAge"
     static func homeRow(_ rowId: String) -> String { "home.row.\(rowId)" }
 
     // MARK: Search

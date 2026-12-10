@@ -89,6 +89,9 @@ public struct HomeFeedInput: Sendable {
     public var playlists: [PlaylistInfo]
     public var isSignedIn: Bool
     public var enabledRows: Set<HomeRowKind>
+    /// Filters Recommended for You. Not the featured videos, which shouldn't change as more
+    /// recommendations load.
+    public var recommendedAge: RecommendedAge
 
     public init(
         subscriptions: [Video] = [],
@@ -98,7 +101,8 @@ public struct HomeFeedInput: Sendable {
         shorts: [Video] = [],
         playlists: [PlaylistInfo] = [],
         isSignedIn: Bool,
-        enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases)
+        enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
+        recommendedAge: RecommendedAge = .anyTime
     ) {
         self.subscriptions = subscriptions
         self.recommendations = recommendations
@@ -108,6 +112,7 @@ public struct HomeFeedInput: Sendable {
         self.playlists = playlists
         self.isSignedIn = isSignedIn
         self.enabledRows = enabledRows
+        self.recommendedAge = recommendedAge
     }
 }
 
@@ -162,10 +167,10 @@ public enum HomeFeedComposer {
         }
 
         var rows: [HomeRow] = []
-        func add(_ kind: HomeRowKind, title: String, videos: [Video]) {
+        func add(_ kind: HomeRowKind, title: String, videos: [Video], evenIfEmpty: Bool = false) {
             guard input.enabledRows.contains(kind), signedIn || !kind.isPersonal else { return }
             let kept = take(videos)
-            guard !kept.isEmpty else { return }
+            guard evenIfEmpty || !kept.isEmpty else { return }
             rows.append(HomeRow(id: kind.rawValue, kind: kind, title: title, videos: kept))
         }
 
@@ -189,7 +194,11 @@ public enum HomeFeedComposer {
                     title: HomeRowKind.playlists.settingsTitle, playlists: playlists))
         }
 
-        add(.recommended, title: HomeRowKind.recommended.settingsTitle, videos: recommendedVideos)
+        // The row's header has the age filter's button, so filtering everything out keeps the row.
+        add(
+            .recommended, title: HomeRowKind.recommended.settingsTitle,
+            videos: recommendedVideos.filter(input.recommendedAge.includes),
+            evenIfEmpty: input.recommendedAge != .anyTime && !recommendedVideos.isEmpty)
 
         return HomeFeed(featured: featured, rows: rows)
     }

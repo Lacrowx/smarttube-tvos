@@ -183,6 +183,34 @@ struct TVHomeFeedViewModelTests {
         #expect(recommended().first?.id == "pick1")
     }
 
+    @Test("With an age filter, Recommended loads on until enough recent videos show; without it, all are back")
+    func recommendedAgeFilter() async {
+        let mock = signedInMock()
+        // One history pick in ten is recent.
+        mock.relatedResults = [
+            "h1": (1...200).map { index in
+                var pick = video("\(index.isMultiple(of: 10) ? "new" : "old")\(index)")
+                pick.publishedAt = Date(timeIntervalSinceNow: index.isMultiple(of: 10) ? -86_400 : -86_400 * 900)
+                return pick
+            }
+        ]
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        defer { vm.cancel() }
+        let recommended = { vm.feed.rows.first { $0.kind == .recommended }?.videos.map(\.id) ?? [] }
+        await vm.updateAuthToken("token")
+        await settle { recommended().count >= TVHomeFeedViewModel.recommendedTarget }
+        await settle { false }
+        let unfiltered = recommended()
+
+        vm.recommendedAge = .thirtyDays
+        await settle { recommended().count >= 8 }
+        #expect(recommended().count >= 8)
+        #expect(recommended().allSatisfy { $0.hasPrefix("new") })
+
+        vm.recommendedAge = .anyTime
+        #expect(recommended().starts(with: unfiltered))
+    }
+
     @Test("At most relatedSourceCount watched videos are looked up")
     func historyPickSourceLimit() async {
         let mock = signedInMock()

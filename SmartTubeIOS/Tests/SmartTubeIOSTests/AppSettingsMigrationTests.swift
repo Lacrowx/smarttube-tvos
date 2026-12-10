@@ -199,6 +199,16 @@ struct AppSettingsMigrationTests {
         #expect(settings.tvHomeRows == [.subscriptions])
     }
 
+    @Test("The Recommended age filter is saved, and is off in settings saved before it existed")
+    func recommendedAgePersists() throws {
+        var settings = AppSettings()
+        settings.tvRecommendedAge = .thirtyDays
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(saved.tvRecommendedAge == .thirtyDays)
+        let older = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        #expect(older.tvRecommendedAge == .anyTime)
+    }
+
     // MARK: - Completely empty JSON → all defaults (no crash)
 
     /// Simulates a completely empty JSON object (e.g. corrupted store).

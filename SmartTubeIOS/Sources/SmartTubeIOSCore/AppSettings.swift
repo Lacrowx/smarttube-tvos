@@ -251,6 +251,9 @@ public struct AppSettings: Codable {
     /// tvOS: the rows shown on Home (Settings › Home & Feeds › Home Rows). All by default.
     public var tvHomeRows: Set<HomeRowKind>
 
+    /// tvOS: how old the videos in Home's Recommended for You may be.
+    public var tvRecommendedAge: RecommendedAge
+
     /// Whether adaptive-format selection prefers H.264. On tvOS the Video Codec picker
     /// replaces the "Prefer H.264 Codec" toggle, so choosing H.264 there is the preference.
     public var prefersH264Formats: Bool {
@@ -415,6 +418,7 @@ public struct AppSettings: Codable {
         tvVideoCodec = .vp9
         tvDisplayMode = .matchVideo
         tvHomeRows = Set(HomeRowKind.allCases)
+        tvRecommendedAge = .anyTime
         iCloudSyncEnabled = false
         #if os(macOS)
         useTOSPlayerOnMac = true
@@ -496,6 +500,7 @@ extension AppSettings {
         case tvVideoCodec
         case tvDisplayMode
         case tvHomeRows
+        case tvRecommendedAge
         case iCloudSyncEnabled
         case useTOSPlayerOnMac
     }
@@ -577,6 +582,8 @@ extension AppSettings {
         tvHomeRows = Set(
             c.safeDecode([String].self, forKey: .tvHomeRows, default: d.tvHomeRows.map(\.rawValue))
                 .compactMap(HomeRowKind.init))
+        tvRecommendedAge = c.safeDecode(
+            RecommendedAge.self, forKey: .tvRecommendedAge, default: d.tvRecommendedAge)
         iCloudSyncEnabled = c.safeDecode(Bool.self, forKey: .iCloudSyncEnabled, default: d.iCloudSyncEnabled)
         useTOSPlayerOnMac = c.safeDecode(Bool.self, forKey: .useTOSPlayerOnMac, default: d.useTOSPlayerOnMac)
     }
