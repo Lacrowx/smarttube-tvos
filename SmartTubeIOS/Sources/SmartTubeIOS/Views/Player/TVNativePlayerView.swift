@@ -514,9 +514,6 @@ private struct TVNativeDescriptionView: View {
     }
 }
 
-/// Top-level comments of the current video, loaded when the tab is first shown and paged as
-/// focus nears the end. Each comment takes focus, so swiping moves through them; Select shows
-/// a long comment in full.
 /// Related videos for the playing video, as one horizontal row of cards. Selecting a card
 /// plays it in the same player, like Next Video does with the first one.
 private struct TVNativeRelatedView: View {
@@ -572,7 +569,7 @@ private struct TVRelatedCard: View {
                     .frame(width: width, height: width * 9 / 16)
                     .clipped()
                     if let duration = video.duration, duration > 0 {
-                        Text(Self.format(duration))
+                        Text(video.formattedDuration)
                             .font(.caption2.monospacedDigit())
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -596,14 +593,11 @@ private struct TVRelatedCard: View {
         }
         .buttonStyle(.borderless)
     }
-
-    private static func format(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds)
-        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
-    }
 }
 
+/// Top-level comments of the current video, loaded when the tab is first shown and paged as
+/// focus nears the end. Each comment takes focus, so swiping moves through them; Select shows
+/// a long comment in full.
 private struct TVNativeCommentsView: View {
     let vm: PlaybackViewModel
 
