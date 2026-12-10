@@ -26,8 +26,25 @@ enum EJSSolverScripts {
     /// `lib` defines a global `lib`. The core runs inside a function, so the `require` it is
     /// given stays out of the global scope (a web page the script is injected into keeps
     /// seeing no `require`). Needs ejs 0.9.0 or later.
+    ///
+    /// ejs 0.9.0's meriyah (7.x) copies identifiers with `structuredClone`, which a plain
+    /// JavaScriptCore context (`JSContext`, used on tvOS) doesn't have, so every player failed
+    /// to preprocess there. The script adds a plain deep copy when it's missing; web views and
+    /// Deno keep their own.
     static func script(lib: String, core: String) -> String {
         """
+        if (typeof globalThis.structuredClone !== 'function') {
+          globalThis.structuredClone = function structuredClone(value) {
+            if (value === null || typeof value !== 'object') { return value; }
+            if (Array.isArray(value)) { return value.map(structuredClone); }
+            if (value instanceof RegExp) { return new RegExp(value.source, value.flags); }
+            var copy = {};
+            for (var key in value) {
+              if (Object.prototype.hasOwnProperty.call(value, key)) { copy[key] = structuredClone(value[key]); }
+            }
+            return copy;
+          };
+        }
         \(lib)
         ;(function () {
           var libs = (typeof lib !== 'undefined' && (lib.lib || lib)) || {};
