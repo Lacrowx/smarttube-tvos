@@ -140,16 +140,21 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         private var actions: TVNativePlayerActions?
         private var displayID: ObjectIdentifier?
         private var subtitleCheck: Task<Void, Never>?
-        private var chapterShortcut: TVNativeChapterShortcut?
+        private var chapterShortcut: TVNativePressShortcut?
+        private var skipShortcut: TVNativePressShortcut?
 
         func attach(controller: AVPlayerViewController, player: AVPlayer) {
             self.controller = controller
             self.player = player
             displayID = ObjectIdentifier(controller)
             controller.delegate = self
-            chapterShortcut = TVNativeChapterShortcut(on: controller.view) { [weak self] in
+            chapterShortcut = TVNativePressShortcut(.upArrow, on: controller.view) { [weak self] in
                 guard let vm = self?.vm, vm.hasNextChapter else { return }
+                nativeLog.notice("[native] Up → next chapter")
                 vm.skipToNextChapter()
+            }
+            skipShortcut = TVNativePressShortcut(.select, on: controller.view) { [weak self] in
+                self?.vm?.skipToastSegment()
             }
             itemObservation = player.observe(\.currentItem, options: [.initial, .new]) { [weak self] _, _ in
                 Task { @MainActor in self?.itemChanged() }
@@ -171,7 +176,6 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             lastState = state
 
             rebuildMenus()
-            controller.contextualActions = skipActions(for: state, vm: vm)
             if controller.customInfoViewControllers.isEmpty || previous?.description != state.description {
                 controller.customInfoViewControllers = infoControllers(for: state, vm: vm)
             }
@@ -179,6 +183,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 TVNativeChapterMarkers.apply(state.chapters, to: player?.currentItem)
             }
             chapterShortcut?.isEnabled = state.upSkipsToNextChapter && !state.chapters.isEmpty
+            skipShortcut?.isEnabled = state.skipSegment != nil
             segmentStrip.spans = state.segmentMarkers
             // AVKit may build or rebuild its progress bar at any time; a no-op while attached.
             segmentStrip.attach(in: controller.view)
@@ -190,6 +195,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             with coordinator: any AVPlayerViewControllerAnimationCoordinator
         ) {
             chapterShortcut?.transportBarVisible = visible
+            skipShortcut?.transportBarVisible = visible
+            overlayModel.transportBarVisible = visible
         }
 
         private func itemChanged() {
@@ -354,15 +361,6 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             return UIMenu(title: "More", image: UIImage(systemName: AppSymbol.more), children: children)
         }
 
-        // MARK: SponsorBlock
-
-        /// Apple's on-screen action button while a "show Skip button" segment plays. Auto-skip
-        /// segments are handled by the view model as before.
-        private func skipActions(for state: TVNativePlayerState, vm: PlaybackViewModel) -> [UIAction] {
-            guard state.skipSegment != nil else { return [] }
-            return [UIAction(title: "Skip") { _ in vm.skipToastSegment() }]
-        }
-
         // MARK: Info panel
 
         private func infoControllers(for state: TVNativePlayerState, vm: PlaybackViewModel) -> [UIViewController] {
@@ -397,6 +395,8 @@ final class TVNativeOverlayModel {
     /// The current item has subtitle renditions, shown by Apple's Subtitles menu instead of
     /// the app's own captions.
     var itemHasSubtitles = false
+    /// Apple's controls are on screen: Select belongs to them, so the Skip button hides.
+    var transportBarVisible = false
 }
 
 /// The custom info panel tabs' height (Related, Description, Comments).
@@ -431,6 +431,17 @@ private struct TVNativeContentOverlay: View {
                 CaptionCueView(text: cue.text)
                     .padding(.bottom, 40)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
+            // A "show Skip button" segment. Not focusable and not one of AVKit's contextual actions:
+            // those take focus, and with it every press but Select. Select is `skipShortcut`.
+            if vm.currentToastSegment != nil, !model.transportBarVisible {
+                Text("Skip")
+                    .font(.callout.weight(.semibold))
+                    .padding(.horizontal, 56)
+                    .padding(.vertical, 16)
+                    .glassEffect(.regular, in: Capsule())
+                    // In the safe area, which AVKit shrinks to keep clear of its own controls.
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
             if vm.statsForNerdsVisible {
                 StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
