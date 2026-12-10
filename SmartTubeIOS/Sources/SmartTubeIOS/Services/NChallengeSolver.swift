@@ -111,15 +111,10 @@ actor NChallengeSolver {
 
     private func loadedContext() throws -> JSContext {
         if let context { return context }
-        guard let libURL = Bundle.module.url(forResource: "yt.solver.lib.min", withExtension: "js"),
-            let coreURL = Bundle.module.url(forResource: "yt.solver.core.min", withExtension: "js"),
-            let lib = try? String(contentsOf: libURL, encoding: .utf8),
-            let core = try? String(contentsOf: coreURL, encoding: .utf8),
-            let context = JSContext()
-        else { throw SolverError.scriptsMissing }
-        context.evaluateScript(lib)
-        context.evaluateScript("Object.assign(globalThis, lib);")
-        context.evaluateScript(core)
+        guard let solver = EJSSolverScripts.bundled(), let context = JSContext() else {
+            throw SolverError.scriptsMissing
+        }
+        context.evaluateScript(solver)
         if let exception = context.exception { throw SolverError.javaScript(exception.toString()) }
         self.context = context
         return context
