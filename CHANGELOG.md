@@ -4,7 +4,7 @@ All notable changes to SmartTube for Apple TV are documented here.
 
 ---
 
-## [Unreleased] – SmartTube for Apple TV
+## [5.6] – 2026-12-10 – SmartTube for Apple TV
 
 The project is now its own tvOS-only app, based on SmartTubeIOS 4.5.
 
@@ -17,6 +17,9 @@ The project is now its own tvOS-only app, based on SmartTubeIOS 4.5.
 - Playback uses Apple's native tvOS player; the classic player is removed
 - tvOS minimum raised to 26
 - The iOS, iPadOS and macOS code is no longer supported
+
+### Fixed
+- Videos that stopped with "Stream URLs require decryption" play again, in 4K where available
 
 ### Removed
 - Firebase Analytics and Crashlytics, the "Disable Analytics & Crash Reporting" toggle and the
