@@ -85,6 +85,10 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 There is no App Store version. You build the app with Xcode and install it on your own Apple TV.
 A free Apple ID is enough.
 
+Every [release](https://github.com/Lacrowx/smarttube-tvos/releases) also has an unsigned
+`SmartTube-<version>.ipa`. Sideloading tools that sign apps with your own Apple ID, such as
+[atvloadly](https://github.com/bitxeno/atvloadly), can install it without Xcode.
+
 <details>
 <summary><b>Install on your Apple TV with a free Apple ID</b></summary>
 
