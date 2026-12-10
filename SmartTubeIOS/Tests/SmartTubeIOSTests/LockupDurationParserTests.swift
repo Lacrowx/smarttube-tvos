@@ -43,7 +43,8 @@ struct LockupDurationParserTests {
         ]
     }
 
-    private func parse(_ response: [String: Any]) async throws -> Video {
+    /// `sending`: each test builds its response locally and hands it over to the API actor.
+    private func parse(_ response: sending [String: Any]) async throws -> Video {
         let group = try await InnerTubeAPI().parseVideoGroupForTesting(response, title: nil)
         return try #require(group.videos.first)
     }
@@ -80,7 +81,9 @@ struct LockupDurationParserTests {
                 ]
             ]
         ]
-        #expect(try await parse(makeResponse(overlays: live)).duration == nil)
-        #expect(try await parse(makeResponse(overlays: nil)).duration == nil)
+        let liveVideo = try await parse(makeResponse(overlays: live))
+        let bareVideo = try await parse(makeResponse(overlays: nil))
+        #expect(liveVideo.duration == nil)
+        #expect(bareVideo.duration == nil)
     }
 }
