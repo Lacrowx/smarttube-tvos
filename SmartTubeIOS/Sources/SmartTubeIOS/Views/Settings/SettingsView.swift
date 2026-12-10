@@ -234,6 +234,9 @@ public struct SettingsView: View {
 
             Toggle("Loop Video", isOn: $store.settings.loopEnabled)
             Toggle("Keep Up with Live", isOn: $store.settings.keepUpWithLive)
+            #if os(tvOS)
+            Toggle("Up Button Skips to Next Chapter", isOn: $store.settings.upSkipsToNextChapter)
+            #endif
             Toggle("Shuffle", isOn: $store.settings.shuffleEnabled)
 
             Toggle("Autoplay next video", isOn: $store.settings.autoplayEnabled)
