@@ -38,15 +38,4 @@ struct EJSSolverScriptsTests {
         let solutions = try NChallengeSolver.solutions(fromJSON: json)
         #expect(solutions == ["abc": "cba"])
     }
-
-    @Test("A core from before 0.9.0 still loads through the same wrapper")
-    func olderCoreStillLoads() throws {
-        let lib = "var lib = { meriyah: { parse: 1 }, astring: { generate: 2 } };"
-        let oldStyleCore =
-            "var jsc = function (e, n) { return function () { return e.parse + n.generate; }; }(meriyah, astring);"
-        let context = try #require(JSContext())
-        context.evaluateScript(EJSSolverScripts.script(lib: lib, core: oldStyleCore))
-        #expect(context.exception == nil)
-        #expect(context.evaluateScript("jsc()").toInt32() == 3)
-    }
 }

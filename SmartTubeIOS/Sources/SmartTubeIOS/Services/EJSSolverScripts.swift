@@ -6,7 +6,8 @@ import Foundation
 ///
 /// Since ejs 0.9.0 the core loads its libraries with `require` and exports the solver as
 /// `jsc.default`. `script(lib:core:)` hands the core a `require` of its own and defines a
-/// global `jsc(input)` function, so callers don't depend on the ejs version.
+/// global `jsc(input)` function. Every solver caller (JavaScriptCore, the web view and the
+/// simulator's Deno path) loads it through `bundled()`.
 enum EJSSolverScripts {
 
     /// The bundled solver as one script that defines a global `jsc` function, or `nil` if the
@@ -22,10 +23,9 @@ enum EJSSolverScripts {
 
     /// Joins an ejs `lib` and `core` script into one that defines a global `jsc` function.
     ///
-    /// `lib` defines a global `lib`. The core runs inside a function, so the `require`,
-    /// `meriyah` and `astring` it is given stay out of the global scope (a web page the script
-    /// is injected into keeps seeing no `require`). Cores before 0.9.0 read `meriyah` and
-    /// `astring`; 0.9.0 and later call `require`.
+    /// `lib` defines a global `lib`. The core runs inside a function, so the `require` it is
+    /// given stays out of the global scope (a web page the script is injected into keeps
+    /// seeing no `require`). Needs ejs 0.9.0 or later.
     static func script(lib: String, core: String) -> String {
         """
         \(lib)
@@ -35,9 +35,8 @@ enum EJSSolverScripts {
             if (!(name in libs)) { throw new Error('Missing library: ' + name); }
             return libs[name];
           };
-          var meriyah = libs.meriyah, astring = libs.astring;
         \(core)
-          globalThis.jsc = typeof jsc === 'function' ? jsc : jsc.default;
+          globalThis.jsc = jsc.default;
         })();
         """
     }
