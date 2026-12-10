@@ -95,7 +95,7 @@ private struct TVRelatedCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .hoverEffect(.highlight)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(video.title)
+                    VideoTitle(video: video)
                         .font(.subheadline.weight(.medium))
                         .lineLimit(2)
                     Text(video.channelTitle)

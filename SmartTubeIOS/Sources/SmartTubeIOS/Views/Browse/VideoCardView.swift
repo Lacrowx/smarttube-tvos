@@ -458,7 +458,7 @@ public struct VideoCardView: View {
                 #endif
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(displayTitle)
+                VideoTitle(video: video, deArrowTitle: deArrowTitle)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(2, reservesSpace: true)
                     .accessibilityIdentifier("video.card.title")
@@ -515,7 +515,7 @@ public struct VideoCardView: View {
                     if WatchLaterMembershipStore.shared.contains(video.id) { watchLaterSavedBadge }
                 }
             VStack(alignment: .leading, spacing: 3) {
-                Text(displayTitle)
+                VideoTitle(video: video, deArrowTitle: deArrowTitle)
                     .font(.subheadline)
                     .lineLimit(2)
                     .accessibilityIdentifier("video.card.title")
@@ -553,10 +553,10 @@ public struct VideoCardView: View {
         return DeArrowService.thumbnailURL(videoId: video.id, timestamp: ts)
     }
 
-    /// The title to show — community de-arrow title when enabled, raw title otherwise.
-    private var displayTitle: String {
-        if store.settings.deArrowEnabled, let t = video.deArrowTitle { return t }
-        return video.title
+    /// The community de-arrow title, when enabled.
+    private var deArrowTitle: String? {
+        guard store.settings.deArrowEnabled else { return nil }
+        return video.deArrowTitle
     }
 
     @ViewBuilder

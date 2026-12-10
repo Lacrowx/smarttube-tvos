@@ -474,7 +474,7 @@ private struct TVNativeContentOverlay: View {
             }
             .overlay(Color.black.opacity(0.55))
             .ignoresSafeArea()
-            let title = vm.playerInfo?.video.title ?? video.title
+            let title = vm.playerInfo?.video.title ?? OriginalTitles.shared.cached(video.id) ?? video.title
             if !title.isEmpty {
                 Text(title)
                     .font(.title3.weight(.semibold))
