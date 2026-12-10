@@ -755,14 +755,16 @@ struct BrowseViewModelTests {
     @Test("Watch Later: a recent save YouTube hasn't indexed yet is shown on top after loading (#157)")
     func watchLaterLoadShowsUnindexedSave() async {
         let mock = MockInnerTubeAPI()
-        mock.playlistVideosResult = VideoGroup(title: "Watch Later", videos: [makeVideo("wlvid_AAAA")])
+        // Its own video ID: Watch Later changes are broadcast app-wide, and a parallel test removes
+        // wlvid_AAAA from every open list.
+        mock.playlistVideosResult = VideoGroup(title: "Watch Later", videos: [makeVideo("wlvid_DDDD")])
         let membership = WatchLaterMembershipStore(defaults: UserDefaults(suiteName: "wl-\(UUID().uuidString)")!)
         membership.markSaved(makeVideo("justsaved_CCCC"), setVideoId: "SETVID_C")
         let section = BrowseSection(id: "watchLater", title: "Watch Later", type: .watchLater)
         let vm = BrowseViewModel(api: mock, initialSection: section, watchLaterMembership: membership)
         await vm.updateAuthToken("fake-token")
         await waitForTasks(until: { vm.videoGroups.first?.videos.count == 2 })
-        #expect(vm.videoGroups.first?.videos.map(\.id) == ["justsaved_CCCC", "wlvid_AAAA"])
+        #expect(vm.videoGroups.first?.videos.map(\.id) == ["justsaved_CCCC", "wlvid_DDDD"])
         #expect(vm.videoGroups.first?.videos.first?.playlistId == "WL")
     }
 
