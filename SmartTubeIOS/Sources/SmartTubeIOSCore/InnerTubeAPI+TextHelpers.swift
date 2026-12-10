@@ -128,9 +128,21 @@ extension InnerTubeAPI {
         return nil
     }
 
+    /// "11mo ago" → "11 months ago": related videos abbreviate their dates. Other text stays
+    /// as it is.
+    func spellingOutRelativeDate(_ text: String) -> String {
+        let units = [
+            "s": "second", "sec": "second", "m": "minute", "min": "minute", "h": "hour", "hr": "hour", "d": "day",
+            "w": "week", "wk": "week", "mo": "month", "y": "year", "yr": "year",
+        ]
+        guard let match = text.firstMatch(of: /(\d+)\s*([a-z]+?)s?\s+ago/), let unit = units[String(match.2)]
+        else { return text }
+        return text.replacingCharacters(in: match.range, with: "\(match.1) \(unit)\(match.1 == "1" ? "" : "s") ago")
+    }
+
     func parseRelativeDate(_ text: String) -> Date? {
         let stripped =
-            text
+            spellingOutRelativeDate(text)
             .replacingOccurrences(of: #"^(Streamed|Premiered|Started)\s+"#, with: "", options: .regularExpression)
             .lowercased()
         let pattern = #"(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago"#
