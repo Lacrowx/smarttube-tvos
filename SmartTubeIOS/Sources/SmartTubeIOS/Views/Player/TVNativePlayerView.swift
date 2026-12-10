@@ -397,7 +397,8 @@ final class TVNativeOverlayModel {
     var itemHasSubtitles = false
 }
 
-private enum TVNativeInfoPanel {
+/// The custom info panel tabs' height (Related, Description, Comments).
+enum TVNativeInfoPanel {
     static let height: CGFloat = 400
 }
 
@@ -511,87 +512,6 @@ private struct TVNativeDescriptionView: View {
         .frame(height: TVNativeInfoPanel.height)
         .clipped()
         .focusable()
-    }
-}
-
-/// Related videos for the playing video, as one horizontal row of cards. Selecting a card
-/// plays it in the same player, like Next Video does with the first one.
-private struct TVNativeRelatedView: View {
-    let vm: PlaybackViewModel
-
-    private static let cardWidth: CGFloat = 360
-
-    var body: some View {
-        Group {
-            if vm.relatedVideos.isEmpty {
-                Text("No related videos")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 40)
-                    .focusable()
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 40) {
-                        ForEach(vm.relatedVideos) { video in
-                            TVRelatedCard(video: video, width: Self.cardWidth) {
-                                CrashlyticsLogger.setIntendedVideo(id: video.id, title: video.title)
-                                vm.load(video: video)
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 40)
-                    .padding(.vertical, 24)
-                }
-                .focusSection()
-            }
-        }
-        .frame(height: TVNativeInfoPanel.height)
-    }
-}
-
-/// A video card for the Related tab. Self-contained on purpose: the info panel's hosting
-/// controllers sit outside the app's SwiftUI tree, so VideoCardView's @Environment services
-/// (AuthService, SettingsStore, ...) are missing there and it traps on first draw.
-private struct TVRelatedCard: View {
-    let video: Video
-    let width: CGFloat
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
-                ZStack(alignment: .bottomTrailing) {
-                    AsyncImage(url: video.thumbnailURL) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        Color.secondary.opacity(0.2)
-                    }
-                    .frame(width: width, height: width * 9 / 16)
-                    .clipped()
-                    if let duration = video.duration, duration > 0 {
-                        Text(video.formattedDuration)
-                            .font(.caption2.monospacedDigit())
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 4))
-                            .padding(8)
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .hoverEffect(.highlight)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(video.title)
-                        .font(.subheadline.weight(.medium))
-                        .lineLimit(2)
-                    Text(video.channelTitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .frame(width: width, alignment: .leading)
-            }
-        }
-        .buttonStyle(.borderless)
     }
 }
 
