@@ -1,0 +1,60 @@
+# Attaches an unsigned SmartTube-<version>.ipa to every published release, for sideloading tools
+# that sign the app themselves (e.g. atvloadly). Based on lupomancer's build-ipa workflow.
+name: Release IPA
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach the IPA to (e.g. v5.7)"
+        required: true
+permissions:
+  contents: write
+concurrency: { group: "release-ipa-${{ inputs.tag || github.event.release.tag_name }}" }
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "refs/tags/${{ env.TAG }}" }
+      - name: Select newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Archive for Apple TV (unsigned)
+        run: |
+          xcodebuild archive -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS" \
+            -configuration Release -destination "generic/platform=tvOS" \
+            -archivePath build/SmartTube.xcarchive -derivedDataPath build/derived \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" -quiet
+      - name: Package IPA
+        run: |
+          APP="build/SmartTube.xcarchive/Products/Applications/SmartTube tvOS.app"
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::App version $VERSION does not match tag $TAG"; exit 1
+          fi
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/SmartTube.app
+          rm -rf build/ipa/Payload/SmartTube.app/_CodeSignature build/ipa/Payload/SmartTube.app/embedded.mobileprovision
+          (cd build/ipa && zip -qryX "../SmartTube-$VERSION.ipa" Payload)
+          echo "IPA=build/SmartTube-$VERSION.ipa" >> "$GITHUB_ENV"
+          ls -lh "build/SmartTube-$VERSION.ipa"
+      - name: Check the IPA is unsigned
+        run: |
+          APP=build/ipa/Payload/SmartTube.app
+          if find "$APP" -name embedded.mobileprovision -o -name _CodeSignature -o -name '*.xcent' | grep .; then
+            echo "::error::IPA contains signing files"; exit 1
+          fi
+          if codesign -d --entitlements - "$APP" 2>/dev/null | grep -q team-identifier; then
+            echo "::error::IPA carries a team identifier"; exit 1
+          fi
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$IPA" --clobber

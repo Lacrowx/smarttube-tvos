@@ -14,6 +14,9 @@
    Commits since the last tag (`cliff.toml`, WS1-T1.7). Review and edit before committing — it's a
    draft, not a final copy-paste.
 3. `just ci` — must pass before tagging.
+4. Publishing a GitHub release runs `.github/workflows/release-ipa.yml`, which builds an unsigned
+   `SmartTube-<version>.ipa` and attaches it to the release. The tag must be `v` + the app's
+   version (e.g. `v5.7`). To add the IPA to an older release, run the workflow by hand with that tag.
 
 ## Not yet documented
 
