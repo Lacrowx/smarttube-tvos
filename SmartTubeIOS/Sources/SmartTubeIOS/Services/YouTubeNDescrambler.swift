@@ -10,7 +10,7 @@ import os.log
 /// segment URLs that contain the scrambled `n`, the CDN returns HTTP 403.
 /// Replacing `n` with its descrambled form makes all segment requests succeed (HTTP 200).
 ///
-/// This implementation uses Deno + yt-dlp's EJS AST solver via `posix_spawn`, which is
+/// This implementation runs the bundled EJS solver (`EJSSolverScripts`) in Deno via `posix_spawn`, which is
 /// available in the iOS Simulator (the app runs as a native macOS process against the iOS SDK).
 /// A production implementation would port the n-cipher to JavaScriptCore by extracting
 /// the cipher function from player.js at runtime.
@@ -69,17 +69,8 @@ actor YouTubeNDescrambler {
             playerPath = path
         }
 
-        guard let libPath = await findSolverFile("yt.solver.deno.lib.js"),
-            let corePath = await findSolverFile("yt.solver.core.js")
-        else {
-            log.error("yt-dlp EJS solver scripts not found under /opt/homebrew")
-            return nil
-        }
-
-        guard let libCode = try? String(contentsOfFile: libPath, encoding: .utf8),
-            let coreCode = try? String(contentsOfFile: corePath, encoding: .utf8)
-        else {
-            log.error("Failed to read yt-dlp solver scripts")
+        guard let solver = EJSSolverScripts.bundled() else {
+            log.error("EJS solver scripts not found in bundle")
             return nil
         }
 
@@ -87,9 +78,7 @@ actor YouTubeNDescrambler {
         let encodedPath = jsonString(playerPath)
 
         let script = """
-            \(libCode)
-            Object.assign(globalThis, lib);
-            \(coreCode)
+            \(solver)
             const playerJs = await Deno.readTextFile(\(encodedPath));
             const result = jsc({type:'player',player:playerJs,requests:[{type:'n',challenges:[\(encodedN)]}]});
             console.log(JSON.stringify(result));
@@ -141,20 +130,6 @@ actor YouTubeNDescrambler {
         guard parts.count >= 2 else { return nil }
         let version = parts[parts.count - 2]
         return version.isEmpty ? nil : version
-    }
-
-    // MARK: - Solver file discovery
-
-    /// Finds the yt-dlp EJS vendor file under Homebrew using `posix_spawn`/`find`.
-    private func findSolverFile(_ filename: String) async -> String? {
-        return await Task.detached(priority: .background) { [filename] in
-            let args = [
-                "/usr/bin/find", "/opt/homebrew", "-name", filename,
-                "-path", "*/yt_dlp/*", "-maxdepth", "15",
-            ]
-            let output = YouTubeNDescrambler.spawnAndRead(path: "/usr/bin/find", args: args)
-            return output.components(separatedBy: "\n").first { !$0.isEmpty }
-        }.value
     }
 
     // MARK: - Deno runner
