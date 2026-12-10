@@ -46,6 +46,16 @@ struct YouTubePlayerScript: Sendable {
     }
 }
 
+// MARK: - NChallengeSolverWarmUp
+
+/// Starts the solver's warm-up from the app. Only the TV sign-in and web-session stream routes
+/// solve `n`, so it only runs when there is a sign-in.
+public enum NChallengeSolverWarmUp {
+    public static func start() {
+        Task(priority: .utility) { await NChallengeSolver.shared.warmUp() }
+    }
+}
+
 // MARK: - NChallengeSolver
 
 /// Solves YouTube's `n` challenges with yt-dlp's EJS solver (the bundled
@@ -66,6 +76,9 @@ actor NChallengeSolver {
     /// Solutions by challenge kind ("n" or "sig"), then challenge.
     private var solved: [String: [String: String]] = [:]
     private var player: (script: YouTubePlayerScript, fetched: Date)?
+    /// The fetch in flight, so a video that starts during the warm-up waits for it instead of
+    /// fetching the script a second time.
+    private var playerFetch: Task<YouTubePlayerScript, any Error>?
     private static let playerLifetime: TimeInterval = 3600
 
     /// The current player script, fetched at most once an hour.
@@ -73,9 +86,30 @@ actor NChallengeSolver {
         if let player, Date().timeIntervalSince(player.fetched) < Self.playerLifetime {
             return player.script
         }
-        let script = try await YouTubePlayerScript.fetchCurrent()
+        if let playerFetch { return try await playerFetch.value }
+        let fetch = Task { try await YouTubePlayerScript.fetchCurrent() }
+        playerFetch = fetch
+        defer { playerFetch = nil }
+        let script = try await fetch.value
         player = (script, Date())
         return script
+    }
+
+    /// Fetches the current player script and preprocesses it, so the first video that needs
+    /// its `n` solved doesn't wait for that (a script download and ~1.5 s of parsing). A no-op
+    /// while the prepared script is less than an hour old. As SmartTube for Android warms up
+    /// its JS challenge runtime.
+    func warmUp() async {
+        let started = Date()
+        do {
+            let player = try await currentPlayer()
+            guard preparedVersion != player.version else { return }
+            _ = try solve([], player: player)
+            let ms = Int(Date().timeIntervalSince(started) * 1000)
+            solverLog.notice("warm-up: player \(player.version, privacy: .public) ready in \(ms) ms")
+        } catch {
+            solverLog.error("warm-up failed: \(String(describing: error), privacy: .public)")
+        }
     }
 
     /// Returns `challenge → solution` for each `n` challenge.
