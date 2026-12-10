@@ -20,6 +20,7 @@ struct TVNativePlayerState: Equatable {
     var captions: [CaptionTrack]
     var selectedCaptionID: String?
     var chapters: [Chapter]
+    var segmentMarkers: [SegmentMarkerSpan]
     var skipSegment: SponsorSegment?
     var hasNext: Bool
     var hasPrevious: Bool
@@ -43,6 +44,7 @@ struct TVNativePlayerState: Equatable {
         captions = vm.availableCaptions
         selectedCaptionID = vm.selectedCaption?.id
         chapters = vm.chapters
+        segmentMarkers = SegmentMarkerLayout.spans(for: vm.sponsorSegments, duration: vm.duration)
         skipSegment = vm.currentToastSegment
         hasNext = vm.hasNext
         hasPrevious = vm.hasPrevious
@@ -129,6 +131,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
     @MainActor
     final class Coordinator: NSObject, @preconcurrency AVPlayerViewControllerDelegate {
         let overlayModel = TVNativeOverlayModel()
+        private let segmentStrip = TVSegmentMarkerStrip()
         fileprivate(set) weak var vm: PlaybackViewModel?
         private weak var controller: AVPlayerViewController?
         private weak var player: AVPlayer?
@@ -176,6 +179,9 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 TVNativeChapterMarkers.apply(state.chapters, to: player?.currentItem)
             }
             chapterShortcut?.isEnabled = state.upSkipsToNextChapter && !state.chapters.isEmpty
+            segmentStrip.spans = state.segmentMarkers
+            // AVKit may build or rebuild its progress bar at any time; a no-op while attached.
+            segmentStrip.attach(in: controller.view)
         }
 
         func playerViewController(
