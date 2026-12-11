@@ -167,14 +167,16 @@ extension PlaybackViewModel {
             playerLog.notice("[VisionOS/AV1] audio index unavailable — falling back")
             return false
         }
-        var playlists = ["audio.m3u8": DASHToHLS.mediaPlaylist(url: audioURL, index: audioIndex)]
+        var playlists = [
+            "audio.m3u8": DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(audioURL), index: audioIndex)
+        ]
         var variants: [DASHToHLS.Variant] = []
         for format in ladder {
             guard let url = format.url, let index = indexes[url],
                 let codecs = DASHToHLS.codecs(fromMimeType: format.mimeType)
             else { continue }
             let name = "video\(format.height).m3u8"
-            playlists[name] = DASHToHLS.mediaPlaylist(url: url, index: index)
+            playlists[name] = DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(url), index: index)
             variants.append(
                 DASHToHLS.Variant(
                     uri: name, codecs: codecs,

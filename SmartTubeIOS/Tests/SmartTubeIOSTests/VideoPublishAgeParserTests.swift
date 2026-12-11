@@ -183,6 +183,28 @@ struct LockupViewModelPublishAgeTests {
             "publishedAt should be approximately 2 years ago")
     }
 
+    /// What YouTube's related videos carry since 2026: "11mo ago" instead of "11 months ago".
+    @Test(
+        "parseLockupViewModel reads abbreviated dates and spells them out",
+        arguments: [
+            ("5m ago", "5 minutes ago", 5.0 / 1440), ("3h ago", "3 hours ago", 3.0 / 24), ("1d ago", "1 day ago", 1),
+            ("2w ago", "2 weeks ago", 14), ("11mo ago", "11 months ago", 330), ("16y ago", "16 years ago", 5840),
+            ("Streamed 2w ago", "Streamed 2 weeks ago", 14), ("2 years ago", "2 years ago", 730),
+        ] as [(String, String, Double)])
+    func lockupViewModel_abbreviatedDate(text: String, spelledOut: String, days: Double) async throws {
+        let rows: [[String: Any]] = [
+            ["metadataParts": [["text": ["content": "Channel Name"]]]],
+            ["metadataParts": [["text": ["content": "1.9M"]], ["text": ["content": text]]]],
+        ]
+        let response = makeLockupViewModelAgeResponse(makeLockup(metadataRows: rows))
+        let group = try await InnerTubeAPI().parseVideoGroupForTesting(response, title: nil)
+        let video = try #require(group.videos.first)
+        let publishedAt = try #require(video.publishedAt)
+        #expect(abs(-publishedAt.timeIntervalSinceNow - days * 86_400) < 60)
+        #expect(video.publishedTimeText == spelledOut)
+        #expect(video.viewCount == 1_900_000)
+    }
+
     @Test("parseLockupViewModel with no relative-date text leaves publishedAt nil")
     func lockupViewModel_noRelativeDate_publishedAtIsNil() async throws {
         let rows: [[String: Any]] = [

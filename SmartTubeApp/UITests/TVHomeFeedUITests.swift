@@ -85,48 +85,6 @@ final class TVHomeFeedUITests: XCTestCase {
             "The load-error state must not show when the feed loaded")
     }
 
-    /// Because You Watched is a grid: Down from its first line moves to its second line
-    /// (focus stays inside the row) instead of leaving for the next row.
-    func testBecauseYouWatchedIsAGrid() throws {
-        XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
-        guard waitForAny(prefix: "video.card.") else {
-            try captureAndSkip("No video cards within 20 s — network unavailable or feed empty", in: app)
-        }
-        let focusedInGrid = NSPredicate(format: "identifier BEGINSWITH 'home.row.becauseYouWatched-'")
-        func gridWithFocus() -> XCUIElement? {
-            let grids = app.descendants(matching: .any).matching(focusedInGrid).allElementsBoundByIndex
-            return grids.first {
-                $0.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists
-            }
-        }
-
-        // Down row by row (featured, Continue Watching, Subscriptions, …) into the first grid.
-        var downs = 0
-        while gridWithFocus() == nil, downs < 6 {
-            remote.press(.down)
-            Thread.sleep(forTimeInterval: 0.8)
-            downs += 1
-        }
-        guard let grid = gridWithFocus() else {
-            try captureAndSkip("No Because You Watched row reached after \(downs) ↓ (no watch history?)", in: app)
-        }
-        let gridID = grid.identifier
-        let cards = grid.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
-        guard cards.count > 4 else {
-            try captureAndSkip("The Because You Watched row has one line only", in: app)
-        }
-        let firstFocused = cards.matching(NSPredicate(format: "hasFocus == true")).firstMatch.identifier
-
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.8)
-
-        XCTAssertEqual(gridWithFocus()?.identifier, gridID, "↓ in the first grid line must stay in the grid")
-        XCTAssertNotEqual(
-            cards.matching(NSPredicate(format: "hasFocus == true")).firstMatch.identifier, firstFocused,
-            "↓ must move to the second grid line")
-    }
-
     /// Clicking the selected Home tab again scrolls back to the top: after moving into the
     /// rows and back up to the tab bar, Down lands on the featured card again.
     func testReselectingHomeTabReturnsToTop() throws {

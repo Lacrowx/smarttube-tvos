@@ -7,16 +7,13 @@ import SwiftUI
 // One titled row of the tvOS Home screen: a horizontal list of cards and, at the end, a
 // See All card. Titles don't take focus, so Down goes from one row's cards straight to the
 // next row's. Each row is its own focus section, so Up/Down moves between rows and
-// Left/Right within one. The discovery rows (Because You Watched, Recommended for You) are
-// grids of four per line instead; Because You Watched ends with its See All card.
+// Left/Right within one. Recommended for You is a grid instead: `TVHomeGridLines`.
 
 struct TVHomeRowView: View {
     let row: HomeRow
     let onSelectVideo: (Video, [Video]) -> Void
     let onSelectPlaylist: (PlaylistInfo) -> Void
     var onSeeAll: (() -> Void)?
-    /// Because You Watched: hides this row (long press on one of its cards).
-    var onHide: (() -> Void)?
 
     static let videoCardWidth: CGFloat = 400
     static let shortsCardWidth: CGFloat = 200
@@ -24,23 +21,10 @@ struct TVHomeRowView: View {
     static let cardSpacing: CGFloat = 40
     static let gridColumns = 4
 
-    private var isGrid: Bool { row.kind == .becauseYouWatched || row.kind == .recommended }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
-            Group {
-                if isGrid {
-                    grid
-                } else {
-                    strip
-                }
-            }
-            .environment(
-                \.cardMenuAction,
-                onHide.map { hide in
-                    CardMenuAction(title: "Hide This Row", systemImage: AppSymbol.hideRow, action: hide)
-                })
+            strip
         }
         .focusSection()
         .accessibilityElement(children: .contain)
@@ -49,27 +33,6 @@ struct TVHomeRowView: View {
 
     private var header: some View {
         TVHomeRowHeader(title: row.title)
-    }
-
-    /// Four cards per line. LazyVStack of HStacks rather than LazyVGrid: the focus engine
-    /// can't reach LazyVGrid cells that aren't laid out yet (see `VideoGridSection`).
-    private var grid: some View {
-        LazyVStack(alignment: .leading, spacing: Self.cardSpacing) {
-            // The See All card takes the slot after the last video.
-            let slots = row.videos.count + (onSeeAll == nil ? 0 : 1)
-            ForEach(Array(stride(from: 0, to: slots, by: Self.gridColumns)), id: \.self) { start in
-                let line = Array(
-                    row.videos[min(start, row.videos.count)..<min(start + Self.gridColumns, row.videos.count)])
-                let endsWithSeeAll = start + Self.gridColumns >= slots
-                TVVideoGridLine(
-                    videos: line, columnCount: Self.gridColumns, spacing: Self.cardSpacing,
-                    onSelect: { [videos = row.videos, onSelectVideo] video in onSelectVideo(video, videos) },
-                    onSeeAll: endsWithSeeAll ? onSeeAll : nil
-                )
-            }
-        }
-        .padding(.horizontal, Self.horizontalInset)
-        .padding(.vertical, 20)
     }
 
     private var strip: some View {
@@ -125,7 +88,7 @@ struct TVHomeRowHeader: View {
         Text(title)
             .font(.title3.weight(.semibold))
             .lineLimit(1)
-            .padding(.horizontal, TVHomeRowView.horizontalInset)
+            .padding(.leading, TVHomeRowView.horizontalInset)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -137,11 +100,24 @@ struct TVHomeRowHeader: View {
 /// stack made every scroll frame cost more the further down it was.
 struct TVHomeGridLines: View {
     let row: HomeRow
+    @Binding var age: RecommendedAge
     let onSelectVideo: (Video, [Video]) -> Void
     var onNearEnd: (() -> Void)?
 
     var body: some View {
-        TVHomeRowHeader(title: row.title)
+        HStack(spacing: 32) {
+            TVHomeRowHeader(title: row.title)
+            ageMenu
+        }
+        // Full width, so Up and Down reach the button from every column.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .focusSection()
+        if row.videos.isEmpty {
+            Text("No recommendations this recent yet.")
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, TVHomeRowView.horizontalInset)
+                .onAppear { onNearEnd?() }
+        }
         ForEach(Array(stride(from: 0, to: row.videos.count, by: TVHomeRowView.gridColumns)), id: \.self) { start in
             let line = Array(row.videos[start..<min(start + TVHomeRowView.gridColumns, row.videos.count)])
             TVVideoGridLine(
@@ -156,6 +132,19 @@ struct TVHomeGridLines: View {
                 if start >= row.videos.count - 2 * TVHomeRowView.gridColumns { onNearEnd?() }
             }
         }
+    }
+
+    private var ageMenu: some View {
+        Menu {
+            Picker("Show Videos From", selection: $age) {
+                ForEach(RecommendedAge.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label(age.title, systemImage: AppSymbol.filter)
+                .accessibilityIdentifier(AccessibilityID.homeRecommendedAge)
+        }
+        .buttonStyle(.glass)
     }
 }
 

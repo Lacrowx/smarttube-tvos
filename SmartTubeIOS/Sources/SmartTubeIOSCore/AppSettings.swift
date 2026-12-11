@@ -251,9 +251,8 @@ public struct AppSettings: Codable {
     /// tvOS: the rows shown on Home (Settings › Home & Feeds › Home Rows). All by default.
     public var tvHomeRows: Set<HomeRowKind>
 
-    /// tvOS: watched videos whose "Because You Watched" row was hidden from Home (long press
-    /// on a card in the row). Settings › Home Rows shows them again.
-    public var tvHiddenBecauseYouWatched: Set<String>
+    /// tvOS: how old the videos in Home's Recommended for You may be.
+    public var tvRecommendedAge: RecommendedAge
 
     /// Whether adaptive-format selection prefers H.264. On tvOS the Video Codec picker
     /// replaces the "Prefer H.264 Codec" toggle, so choosing H.264 there is the preference.
@@ -419,7 +418,7 @@ public struct AppSettings: Codable {
         tvVideoCodec = .vp9
         tvDisplayMode = .matchVideo
         tvHomeRows = Set(HomeRowKind.allCases)
-        tvHiddenBecauseYouWatched = []
+        tvRecommendedAge = .anyTime
         iCloudSyncEnabled = false
         #if os(macOS)
         useTOSPlayerOnMac = true
@@ -501,7 +500,7 @@ extension AppSettings {
         case tvVideoCodec
         case tvDisplayMode
         case tvHomeRows
-        case tvHiddenBecauseYouWatched
+        case tvRecommendedAge
         case iCloudSyncEnabled
         case useTOSPlayerOnMac
     }
@@ -579,9 +578,12 @@ extension AppSettings {
         tvVideoCodec = c.safeDecode(
             TVVideoCodec.self, forKey: .tvVideoCodec, default: preferH264 ? .h264 : d.tvVideoCodec)
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: d.tvDisplayMode)
-        tvHomeRows = c.safeDecode(Set<HomeRowKind>.self, forKey: .tvHomeRows, default: d.tvHomeRows)
-        tvHiddenBecauseYouWatched = c.safeDecode(
-            Set<String>.self, forKey: .tvHiddenBecauseYouWatched, default: d.tvHiddenBecauseYouWatched)
+        // By name: settings saved before a row was removed still list it.
+        tvHomeRows = Set(
+            c.safeDecode([String].self, forKey: .tvHomeRows, default: d.tvHomeRows.map(\.rawValue))
+                .compactMap(HomeRowKind.init))
+        tvRecommendedAge = c.safeDecode(
+            RecommendedAge.self, forKey: .tvRecommendedAge, default: d.tvRecommendedAge)
         iCloudSyncEnabled = c.safeDecode(Bool.self, forKey: .iCloudSyncEnabled, default: d.iCloudSyncEnabled)
         useTOSPlayerOnMac = c.safeDecode(Bool.self, forKey: .useTOSPlayerOnMac, default: d.useTOSPlayerOnMac)
     }

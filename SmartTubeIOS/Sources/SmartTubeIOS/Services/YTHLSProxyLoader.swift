@@ -98,7 +98,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             return false
         }
 
-        var request = URLRequest(url: realURL, timeoutInterval: 30)
+        var request = URLRequest(url: ScrubPreviews.variant(of: realURL) ?? realURL, timeoutInterval: 30)
         request.setValue(ua, forHTTPHeaderField: "User-Agent")
         // All googlevideo.com requests (both manifest and segment CDN) need Origin/Referer
         // matching youtube.com so the CDN accepts the cross-origin request.
@@ -171,7 +171,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             var responseData = data
             if isPlaylist {
                 if let text = String(data: data, encoding: .utf8) {
-                    let rewritten = self.rewritePlaylist(text, baseURL: realURL)
+                    let rewritten = self.servedPlaylist(text, from: realURL)
                     responseData = rewritten.data(using: .utf8) ?? data
                 }
             }
@@ -220,6 +220,15 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     }
 
     // MARK: Playlist rewriting
+
+    /// `playlist` as AVPlayer gets it, with the scrub-preview track in the multivariant one.
+    private func servedPlaylist(_ playlist: String, from url: URL) -> String {
+        let withPreviews = ScrubPreviews.added(toMultivariant: playlist, scheme: proxyScheme)
+        let rewritten = rewritePlaylist(withPreviews, baseURL: url)
+        let isPreviewTrack = ScrubPreviews.variant(of: url) != nil
+        return StreamHosts.shared.reroute(
+            playlist: isPreviewTrack ? ScrubPreviews.keyframePlaylist(fromMedia: rewritten) : rewritten)
+    }
 
     /// Rewrites all URI lines in an HLS M3U8 to use our proxy scheme so that
     /// AVPlayer routes segment/sub-playlist requests through this delegate.

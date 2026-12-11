@@ -186,7 +186,6 @@ enum AppSymbol {
     static let play = "play.fill"
     static let ellipsis = "ellipsis"
     static let seeAll = "square.grid.2x2"
-    static let hideRow = "eye.slash"
     static let filter = "line.3.horizontal.decrease"
 
     // MARK: - tvOS Settings categories
@@ -205,13 +204,13 @@ enum AccessibilityID {
     static let homeFeed = "home.feed"
     static let homeFeatured = "home.featured"
     static let homeFeaturedPlay = "home.featured.play"
-    static let homeSeeAll = "home.seeAll"
     static let homeRefreshing = "home.refreshing"
     static let settingsPageHeader = "settings.pageHeader"
     static let channelFilterPicker = "channel.filterPicker"
     static let channelSponsorBlockButton = "channel.sponsorBlockButton"
     static func homeRowSeeAll(_ rowId: String) -> String { "home.row.\(rowId).seeAll" }
     static let homeSignInBanner = "home.signInBanner"
+    static let homeRecommendedAge = "home.recommendedAge"
     static func homeRow(_ rowId: String) -> String { "home.row.\(rowId)" }
 
     // MARK: Search
@@ -221,7 +220,6 @@ enum AccessibilityID {
     // MARK: tvOS Settings
     static let settingsHomeRowsLink = "settings.homeRowsLink"
     static func settingsHomeRow(_ rowKind: String) -> String { "settings.homeRow.\(rowKind)" }
-    static let settingsShowHiddenRows = "settings.homeRows.showHidden"
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
 
     // MARK: Cards

@@ -4,6 +4,28 @@ All notable changes to SmartTube for Apple TV are documented here.
 
 ---
 
+## [5.8] – 2026-12-11
+
+### Added
+- Preview pictures while scrubbing through a video
+- Videos show their original titles instead of machine-translated English ones
+- Button next to Home's Recommended for You that limits it to the last 7 days, 30 days, 3 months
+  or year
+
+### Changed
+- Recommended for You now mixes YouTube's picks with videos related to the last 10 you watched.
+  It replaces the Because You Watched row, leaves out videos you have already watched and no
+  longer leaves out channels you subscribe to
+
+### Fixed
+- When one connection to YouTube gets stuck slow and the picture quality drops, the player
+  switches to a faster one and continues at the same position
+- The remote keeps working while the SponsorBlock Skip button is on screen; Select skips the
+  segment
+- Related videos show how old they are
+
+---
+
 ## [5.7] – 2026-12-10
 
 ### Added

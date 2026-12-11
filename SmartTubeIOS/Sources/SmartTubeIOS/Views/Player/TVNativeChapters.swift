@@ -32,36 +32,36 @@ enum TVNativeChapterMarkers {
     }
 }
 
-// MARK: - Up → next chapter
+// MARK: - Remote shortcuts
 
-/// Settings › Up Button Skips to Next Chapter: Up on the remote jumps to the next chapter in
-/// Apple's player. It only takes presses that start while the transport bar is hidden, so Up
-/// keeps moving focus in AVKit's own controls and panels.
+/// A remote button the app handles in Apple's player while the transport bar is hidden: Up jumps
+/// to the next chapter (Settings › Up Button Skips to Next Chapter), Select skips a segment. It
+/// only takes presses that start while the bar is hidden, so the button keeps working in AVKit's
+/// own controls and panels.
 @MainActor
-final class TVNativeChapterShortcut: NSObject, @preconcurrency UIGestureRecognizerDelegate {
+final class TVNativePressShortcut: NSObject, @preconcurrency UIGestureRecognizerDelegate {
     var isEnabled: Bool {
-        get { upPress.isEnabled }
-        set { upPress.isEnabled = newValue }
+        get { recognizer.isEnabled }
+        set { recognizer.isEnabled = newValue }
     }
     /// Kept up to date from AVPlayerViewController's delegate.
     var transportBarVisible = false
 
-    private let upPress = UITapGestureRecognizer()
-    private let skip: () -> Void
+    private let recognizer = UITapGestureRecognizer()
+    private let action: () -> Void
 
-    init(on view: UIView, skip: @escaping () -> Void) {
-        self.skip = skip
+    init(_ press: UIPress.PressType, on view: UIView, action: @escaping () -> Void) {
+        self.action = action
         super.init()
-        upPress.addTarget(self, action: #selector(upPressed))
-        upPress.allowedPressTypes = [NSNumber(value: UIPress.PressType.upArrow.rawValue)]
-        upPress.isEnabled = false
-        upPress.delegate = self
-        view.addGestureRecognizer(upPress)
+        recognizer.addTarget(self, action: #selector(pressed))
+        recognizer.allowedPressTypes = [NSNumber(value: press.rawValue)]
+        recognizer.isEnabled = false
+        recognizer.delegate = self
+        view.addGestureRecognizer(recognizer)
     }
 
-    @objc private func upPressed() {
-        chapterLog.notice("[native] Up → next chapter")
-        skip()
+    @objc private func pressed() {
+        action()
     }
 
     /// Decided when the press starts: AVKit shows the transport bar during the press itself.
@@ -69,7 +69,7 @@ final class TVNativeChapterShortcut: NSObject, @preconcurrency UIGestureRecogniz
         !transportBarVisible
     }
 
-    /// AVKit's own Up handling (it shows the transport bar) waits until the chapter tap fails.
+    /// AVKit's own handling of the press (it shows the transport bar) waits until the tap fails.
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer

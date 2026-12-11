@@ -650,7 +650,7 @@ extension InnerTubeAPI {
                         let str = extractText(text)
                     else { continue }
                     if let date = parseRelativeDate(str) {
-                        publishedTimeText = str
+                        publishedTimeText = spellingOutRelativeDate(str)
                         tubeLog.notice(
                             "tileRenderer id=\(videoId, privacy: .public) publishedTimeText='\(str, privacy: .public)'")
                         return date
@@ -864,14 +864,14 @@ extension InnerTubeAPI {
             }
         }
 
-        let publishedAt: Date? = {
+        let publishedTimeText: String? = {
             for row in metaRows.dropFirst() {
                 guard let parts = row["metadataParts"] as? [[String: Any]] else { continue }
                 for part in parts {
                     guard let text = part["text"] as? [String: Any],
                         let str = text["content"] as? String ?? extractText(text)
                     else { continue }
-                    if let date = parseRelativeDate(str) { return date }
+                    if parseRelativeDate(str) != nil { return spellingOutRelativeDate(str) }
                 }
             }
             return nil
@@ -894,7 +894,8 @@ extension InnerTubeAPI {
                 }
                 return nil
             }(),
-            publishedAt: publishedAt,
+            publishedAt: publishedTimeText.flatMap { parseRelativeDate($0) },
+            publishedTimeText: publishedTimeText,
             isLive: false, isShort: isShort, badges: []
         )
     }

@@ -12,7 +12,7 @@ extension Notification.Name {
 // MARK: - TVHomeView
 //
 // tvOS Home: featured videos on top, then rows (Continue Watching, New from Subscriptions,
-// Because You Watched, Shorts, Playlists) and, last, the endless Recommended for You grid. One vertical scroll view, so
+// Shorts, Playlists) and, last, the endless Recommended for You grid. One vertical scroll view, so
 // the system tab bar hides as soon as focus moves into the rows. iOS keeps `HomeView`.
 
 struct TVHomeView: View {
@@ -63,6 +63,7 @@ struct TVHomeView: View {
                         if row.kind == .recommended {
                             TVHomeGridLines(
                                 row: row,
+                                age: Bindable(store).settings.tvRecommendedAge,
                                 onSelectVideo: { video, list in play(video, from: list) },
                                 onNearEnd: { vm.loadMoreRecommended() })
                         } else {
@@ -70,10 +71,7 @@ struct TVHomeView: View {
                                 row: row,
                                 onSelectVideo: { video, list in play(video, from: list) },
                                 onSelectPlaylist: { selectedPlaylist = $0 },
-                                onSeeAll: seeAllAction(for: row),
-                                onHide: row.relatedSourceID.map { id in
-                                    { store.settings.tvHiddenBecauseYouWatched.insert(id) }
-                                })
+                                onSeeAll: seeAllAction(for: row))
                         }
                     }
                 }
@@ -125,7 +123,7 @@ struct TVHomeView: View {
         .task(id: auth.accessToken) {
             vm.enabledRows = store.settings.tvHomeRows
             vm.hideShorts = store.settings.hideShorts
-            vm.hiddenRelatedSources = store.settings.tvHiddenBecauseYouWatched
+            vm.recommendedAge = store.settings.tvRecommendedAge
             await vm.updateAuthToken(auth.accessToken)
         }
         // Back from the player or another tab: the app can stay in the foreground for days.
@@ -135,8 +133,8 @@ struct TVHomeView: View {
             if old != nil, new == nil { vm.refreshContinueWatching() }
         }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
-        .onChange(of: store.settings.tvHiddenBecauseYouWatched) { _, hidden in vm.hiddenRelatedSources = hidden }
         .onChange(of: store.settings.hideShorts) { _, hide in vm.hideShorts = hide }
+        .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { vm.refreshIfStale() }
         }
@@ -204,7 +202,7 @@ struct TVHomeView: View {
         case .continueWatching: return { showLibrary(.history) }
         case .subscriptions: return { showLibrary(.subscriptions) }
         case .playlists: return { showLibrary(.playlists) }
-        case .shorts, .recommended, .becauseYouWatched: return { seeAll = row.id }
+        case .shorts, .recommended: return { seeAll = row.id }
         }
     }
 
@@ -222,7 +220,7 @@ struct TVHomeView: View {
     }
 }
 
-// MARK: - See All (Shorts, Recommended, Because You Watched)
+// MARK: - See All (Shorts, Recommended)
 
 private struct TVHomeSeeAllView: View {
     let vm: TVHomeFeedViewModel
@@ -231,7 +229,7 @@ private struct TVHomeSeeAllView: View {
 
     var body: some View {
         let row = vm.feed.rows.first { $0.id == rowID }
-        let videos = row?.allVideos ?? []
+        let videos = row?.videos ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(row?.title ?? "")

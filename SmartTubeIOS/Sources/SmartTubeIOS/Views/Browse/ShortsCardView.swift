@@ -63,7 +63,7 @@ struct ShortsCardView: View {
                 endPoint: .bottom
             )
             .overlay(alignment: .bottomLeading) {
-                Text(video.title)
+                VideoTitle(video: video)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.white)
                     .lineLimit(2)

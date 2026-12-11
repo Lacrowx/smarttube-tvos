@@ -16,20 +16,6 @@ extension Notification.Name {
     // hideVideoFromFeed and hideChannelFromFeed are defined in SmartTubeIOSCore/FeedFeedbackNotifications.swift
 }
 
-// MARK: - Card menu action
-
-/// An extra long-press menu item that a container adds to the cards inside it
-/// (tvOS Home: hide one "Because You Watched" row).
-struct CardMenuAction {
-    let title: String
-    let systemImage: String
-    let action: () -> Void
-}
-
-extension EnvironmentValues {
-    @Entry var cardMenuAction: CardMenuAction?
-}
-
 // MARK: - VideoCardView
 //
 // A card showing a video thumbnail, title, channel and metadata.
@@ -50,7 +36,6 @@ public struct VideoCardView: View {
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
-    @Environment(\.cardMenuAction) private var cardMenuAction
     #if os(iOS)
     @Environment(PlayerRouter.self) private var playerRouter
     #endif
@@ -339,11 +324,6 @@ public struct VideoCardView: View {
                     }
                 }
             }
-            if let cardMenuAction {
-                Button(action: cardMenuAction.action) {
-                    Label(cardMenuAction.title, systemImage: cardMenuAction.systemImage)
-                }
-            }
             #if !os(tvOS) && ENABLE_DOWNLOADS
             Button {
                 downloadService.download(video: video)
@@ -478,7 +458,7 @@ public struct VideoCardView: View {
                 #endif
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(displayTitle)
+                VideoTitle(video: video, deArrowTitle: deArrowTitle)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(2, reservesSpace: true)
                     .accessibilityIdentifier("video.card.title")
@@ -535,7 +515,7 @@ public struct VideoCardView: View {
                     if WatchLaterMembershipStore.shared.contains(video.id) { watchLaterSavedBadge }
                 }
             VStack(alignment: .leading, spacing: 3) {
-                Text(displayTitle)
+                VideoTitle(video: video, deArrowTitle: deArrowTitle)
                     .font(.subheadline)
                     .lineLimit(2)
                     .accessibilityIdentifier("video.card.title")
@@ -573,10 +553,10 @@ public struct VideoCardView: View {
         return DeArrowService.thumbnailURL(videoId: video.id, timestamp: ts)
     }
 
-    /// The title to show — community de-arrow title when enabled, raw title otherwise.
-    private var displayTitle: String {
-        if store.settings.deArrowEnabled, let t = video.deArrowTitle { return t }
-        return video.title
+    /// The community de-arrow title, when enabled.
+    private var deArrowTitle: String? {
+        guard store.settings.deArrowEnabled else { return nil }
+        return video.deArrowTitle
     }
 
     @ViewBuilder

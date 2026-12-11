@@ -86,7 +86,7 @@ struct TVFeaturedView: View {
             }
         }
         .accessibilityIdentifier(AccessibilityID.homeFeaturedPlay)
-        .accessibilityLabel(current.video.title)
+        .accessibilityLabel(OriginalTitles.shared.cached(current.video.id) ?? current.video.title)
         .accessibilityHint("Swipe left or right for more videos. Press and hold for more options.")
         .onChange(of: isFocused) { _, focused in
             if focused { onFocusEnter() }
@@ -142,7 +142,7 @@ struct TVFeaturedView: View {
             Text(label(for: item))
                 .font(.callout.weight(.semibold))
                 .foregroundStyle(.white.opacity(0.8))
-            Text(video.title)
+            VideoTitle(video: video)
                 .font(.title2.weight(.bold))
                 .foregroundStyle(.white)
                 .lineLimit(2)

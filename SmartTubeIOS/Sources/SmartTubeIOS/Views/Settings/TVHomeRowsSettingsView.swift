@@ -16,20 +16,6 @@ struct TVHomeRowsSettingsView: View {
                     Toggle(kind.settingsTitle, isOn: binding(for: kind))
                         .accessibilityIdentifier(AccessibilityID.settingsHomeRow(kind.rawValue))
                 }
-            } footer: {
-                Text("Recommended for You and Because You Watched leave out channels you subscribe to.")
-            }
-            let hidden = store.settings.tvHiddenBecauseYouWatched.count
-            if hidden > 0 {
-                Section {
-                    Button("Show Hidden Rows Again") { store.settings.tvHiddenBecauseYouWatched = [] }
-                        .accessibilityIdentifier(AccessibilityID.settingsShowHiddenRows)
-                } footer: {
-                    Text(
-                        hidden == 1
-                            ? "1 Because You Watched row is hidden."
-                            : "\(hidden) Because You Watched rows are hidden.")
-                }
             }
         }
         .navigationTitle("Home Rows")

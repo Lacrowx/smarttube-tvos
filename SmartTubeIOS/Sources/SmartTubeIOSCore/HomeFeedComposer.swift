@@ -3,14 +3,13 @@ import Foundation
 // MARK: - Home feed (tvOS Home screen)
 //
 // The tvOS Home screen shows a few featured videos and a fixed list of rows. `HomeFeedComposer`
-// builds both from the raw feeds in one pure function, so every rule (dedup, the subscribed-channel
-// filter, the featured mix) lives in one place and is unit-tested.
+// builds both from the raw feeds in one pure function, so every rule (dedup, the featured mix)
+// lives in one place and is unit-tested.
 
 /// The rows of the tvOS Home screen, in display order.
 public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
     case continueWatching
     case subscriptions
-    case becauseYouWatched
     case shorts
     case playlists
     /// Last: an endless grid that loads more as it scrolls.
@@ -22,7 +21,6 @@ public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
         case .continueWatching: return "Continue Watching"
         case .subscriptions: return "New from Subscriptions"
         case .recommended: return "Recommended for You"
-        case .becauseYouWatched: return "Because You Watched"
         case .shorts: return "Shorts"
         case .playlists: return "Playlists"
         }
@@ -31,7 +29,7 @@ public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
     /// Rows that need a signed-in account.
     var isPersonal: Bool {
         switch self {
-        case .continueWatching, .subscriptions, .becauseYouWatched, .playlists: return true
+        case .continueWatching, .subscriptions, .playlists: return true
         case .recommended, .shorts: return false
         }
     }
@@ -56,25 +54,17 @@ public struct HomeRow: Identifiable, Sendable {
     public let id: String
     public let kind: HomeRowKind
     public let title: String
-    /// What fits on Home.
     public var videos: [Video]
-    /// What See All shows: `videos` plus what Home leaves out (Because You Watched shows 8).
-    public var allVideos: [Video]
     public var playlists: [PlaylistInfo]
-    /// Because You Watched: the watched video the row is based on.
-    public let relatedSourceID: String?
 
     public init(
-        id: String, kind: HomeRowKind, title: String, videos: [Video] = [], allVideos: [Video]? = nil,
-        playlists: [PlaylistInfo] = [], relatedSourceID: String? = nil
+        id: String, kind: HomeRowKind, title: String, videos: [Video] = [], playlists: [PlaylistInfo] = []
     ) {
         self.id = id
         self.kind = kind
         self.title = title
         self.videos = videos
-        self.allVideos = allVideos ?? videos
         self.playlists = playlists
-        self.relatedSourceID = relatedSourceID
     }
 }
 
@@ -89,51 +79,40 @@ public struct HomeFeed: Sendable {
 }
 
 public struct HomeFeedInput: Sendable {
-    /// Related videos of one recently watched video.
-    public struct Related: Sendable {
-        public let source: Video
-        public let videos: [Video]
-
-        public init(source: Video, videos: [Video]) {
-            self.source = source
-            self.videos = videos
-        }
-    }
-
     public var subscriptions: [Video]
     public var recommendations: [Video]
+    /// The ones among `recommendations` that come from the watch history, not from YouTube's
+    /// feed. They load later, so they aren't featured: the featured videos would change.
+    public var historyPickIDs: Set<String>
     public var history: [Video]
-    public var related: [Related]
     public var shorts: [Video]
     public var playlists: [PlaylistInfo]
-    public var subscribedChannelIDs: Set<String>
     public var isSignedIn: Bool
     public var enabledRows: Set<HomeRowKind>
-    /// Watched videos whose Because You Watched row the user hid.
-    public var hiddenRelatedSources: Set<String>
+    /// Filters Recommended for You. Not the featured videos, which shouldn't change as more
+    /// recommendations load.
+    public var recommendedAge: RecommendedAge
 
     public init(
         subscriptions: [Video] = [],
         recommendations: [Video] = [],
+        historyPickIDs: Set<String> = [],
         history: [Video] = [],
-        related: [Related] = [],
         shorts: [Video] = [],
         playlists: [PlaylistInfo] = [],
-        subscribedChannelIDs: Set<String> = [],
         isSignedIn: Bool,
         enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
-        hiddenRelatedSources: Set<String> = []
+        recommendedAge: RecommendedAge = .anyTime
     ) {
         self.subscriptions = subscriptions
         self.recommendations = recommendations
+        self.historyPickIDs = historyPickIDs
         self.history = history
-        self.related = related
         self.shorts = shorts
         self.playlists = playlists
-        self.subscribedChannelIDs = subscribedChannelIDs
         self.isSignedIn = isSignedIn
         self.enabledRows = enabledRows
-        self.hiddenRelatedSources = hiddenRelatedSources
+        self.recommendedAge = recommendedAge
     }
 }
 
@@ -145,25 +124,13 @@ public enum HomeFeedComposer {
     /// Continue Watching: started but not finished.
     static let continueWatchingRange: ClosedRange<Double> = 0.05...0.95
     static let watchLaterPlaylistID = "WL"
-    /// Two grid lines of four on the Home screen, the last slot being See All.
-    static let becauseYouWatchedLimit = 7
 
     public static func compose(_ input: HomeFeedInput) -> HomeFeed {
         var seen = Set<String>()
-        /// The first `limit` videos not shown yet; only those count as shown.
-        func take(_ videos: [Video], limit: Int) -> [Video] {
-            var kept: [Video] = []
-            for video in videos where kept.count < limit && seen.insert(video.id).inserted {
-                kept.append(video)
-            }
-            return kept
-        }
+        /// The videos not shown yet.
+        func take(_ videos: [Video]) -> [Video] { videos.filter { seen.insert($0.id).inserted } }
 
         let signedIn = input.isSignedIn
-        let isDiscovery: (Video) -> Bool = { video in
-            guard signedIn, let channelId = video.channelId else { return true }
-            return !input.subscribedChannelIDs.contains(channelId)
-        }
         // Newest first, like Library › Subscriptions: YouTube's TV feed mixes ages
         // ("4 hours ago, 3 days ago, 1 day ago"). Undated videos keep their place at the end.
         let subscriptionVideos =
@@ -182,7 +149,7 @@ public enum HomeFeedComposer {
         // Featured: new (unstarted) uploads and recommendations, interleaved; one source fills
         // the other's slots when it runs short.
         var newUploads = subscriptionVideos.filter { ($0.watchProgress ?? 0) < continueWatchingRange.lowerBound }[...]
-        var picks = recommendedVideos[...]
+        var picks = recommendedVideos.filter { !input.historyPickIDs.contains($0.id) }[...]
         var featured: [FeaturedVideo] = []
         for wanted in featuredPattern {
             let order: [FeaturedVideo.Source] =
@@ -200,20 +167,11 @@ public enum HomeFeedComposer {
         }
 
         var rows: [HomeRow] = []
-        func add(
-            _ kind: HomeRowKind, id: String? = nil, title: String, videos: [Video], limit: Int = .max,
-            relatedSourceID: String? = nil
-        ) {
+        func add(_ kind: HomeRowKind, title: String, videos: [Video], evenIfEmpty: Bool = false) {
             guard input.enabledRows.contains(kind), signedIn || !kind.isPersonal else { return }
-            let kept = take(videos, limit: limit)
-            guard !kept.isEmpty else { return }
-            // See All keeps what Home dropped for the limit, not what other rows already show.
-            var listed = seen
-            let all = limit == .max ? kept : kept + videos.filter { listed.insert($0.id).inserted }
-            rows.append(
-                HomeRow(
-                    id: id ?? kind.rawValue, kind: kind, title: title, videos: kept, allVideos: all,
-                    relatedSourceID: relatedSourceID))
+            let kept = take(videos)
+            guard evenIfEmpty || !kept.isEmpty else { return }
+            rows.append(HomeRow(id: kind.rawValue, kind: kind, title: title, videos: kept))
         }
 
         add(
@@ -222,13 +180,6 @@ public enum HomeFeedComposer {
                 !$0.isShort && continueWatchingRange.contains($0.watchProgress ?? 0)
             })
         add(.subscriptions, title: HomeRowKind.subscriptions.settingsTitle, videos: subscriptionVideos)
-        for related in input.related where !input.hiddenRelatedSources.contains(related.source.id) {
-            add(
-                .becauseYouWatched, id: "becauseYouWatched-\(related.source.id)",
-                title: "Because You Watched “\(related.source.title)”",
-                videos: related.videos.filter { !$0.isShort && isDiscovery($0) }, limit: becauseYouWatchedLimit,
-                relatedSourceID: related.source.id)
-        }
         add(
             .shorts, title: HomeRowKind.shorts.settingsTitle,
             videos: input.shorts + input.subscriptions.filter(\.isShort))
@@ -243,9 +194,29 @@ public enum HomeFeedComposer {
                     title: HomeRowKind.playlists.settingsTitle, playlists: playlists))
         }
 
-        add(.recommended, title: HomeRowKind.recommended.settingsTitle, videos: recommendedVideos)
+        // The row's header has the age filter's button, so filtering everything out keeps the row.
+        add(
+            .recommended, title: HomeRowKind.recommended.settingsTitle,
+            videos: recommendedVideos.filter(input.recommendedAge.includes),
+            evenIfEmpty: input.recommendedAge != .anyTime && !recommendedVideos.isEmpty)
 
         return HomeFeed(featured: featured, rows: rows)
+    }
+
+    /// The lists' videos taking turns (the first of each, then the second of each, …), each
+    /// video once.
+    static func interleaved(_ lists: [[Video]]) -> [Video] {
+        var seen = Set<String>()
+        var queues = lists.map { $0[...] }
+        var result: [Video] = []
+        while queues.contains(where: { !$0.isEmpty }) {
+            for index in queues.indices {
+                guard let video = popUnseen(&queues[index], seen: seen) else { continue }
+                seen.insert(video.id)
+                result.append(video)
+            }
+        }
+        return result
     }
 
     private static func popUnseen(_ queue: inout ArraySlice<Video>, seen: Set<String>) -> Video? {
