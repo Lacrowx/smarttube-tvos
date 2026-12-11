@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: November 29, 2026
+Last updated: December 11, 2026
 
 This policy covers **SmartTube for Apple TV** ("the app"), an open-source project published at
 [github.com/Lacrowx/smarttube-tvos](https://github.com/Lacrowx/smarttube-tvos).
@@ -27,6 +27,11 @@ privacy policies apply to those connections:
 - **SponsorBlock and DeArrow** (sponsor.ajay.app): the app sends the ID of the video you are
   watching to fetch skip segments and community titles and thumbnails. See the
   [SponsorBlock privacy policy](https://gist.github.com/ajayyy/aa9f8ded2b573d4f73a3ffa0ef74f796).
+- **GitHub** (api.github.com): once a day, to look for a new release of the app. See
+  [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+When you press Install Update, the app also looks for atvloadly on your own network and asks it to
+install the update.
 
 If you sign in, the app stores the access token it receives from Google on the device so you stay
 signed in. You can sign out in Settings at any time.

@@ -1,0 +1,215 @@
+import Foundation
+import Testing
+
+@testable import SmartTubeIOS
+@testable import SmartTubeIOSCore
+
+private struct FakeServer: UpdateServer {
+    let baseURL: URL
+    var failure: ATVLoadlyClient.Failure?
+    var installing = false
+    private static let record = Data(#"{"ID":2,"udid":"tv","bundle_identifier":"app"}"#.utf8)
+
+    func installedApp(bundleID: String, tvAddress: String?) throws -> ATVLoadlyClient.App {
+        if let failure { throw failure }
+        return try JSONDecoder().decode(ATVLoadlyClient.App.self, from: Self.record)
+    }
+    func startUpdate(of app: ATVLoadlyClient.App) {}
+    func isInstalling(_ app: ATVLoadlyClient.App) -> Bool { installing }
+}
+
+/// What the model gets from outside, and what it did with it.
+@MainActor
+private final class World {
+    let defaults: UserDefaults
+    var now = Date(timeIntervalSince1970: 1_800_000_000)
+    var release: AppUpdate? = AppUpdate(version: "5.9", sections: [])
+    var offline = false
+    var fetches = 0
+    /// Where atvloadly answers.
+    var server: FakeServer?
+    var searches: [[String]] = []
+    /// How often the app closed itself.
+    var quits = 0
+    var stepsWhileWaiting: [AppUpdateModel.Step] = []
+    private(set) var model: AppUpdateModel!
+
+    init() throws {
+        let suite = "AppUpdateModelTests.\(UUID().uuidString)"
+        defaults = try #require(UserDefaults(suiteName: suite))
+        restart()
+    }
+
+    func restart() {
+        model = AppUpdateModel(
+            installedVersion: "5.8", defaults: defaults, now: { self.now }, tvAddress: { "192.168.1.20" },
+            fetch: { _ in
+                self.fetches += 1
+                if self.offline { throw URLError(.notConnectedToInternet) }
+                return self.release
+            },
+            find: { addresses in
+                self.searches.append(addresses.map(\.absoluteString))
+                guard let server = self.server, addresses.contains(server.baseURL) else { return nil }
+                return server
+            },
+            sleep: { _ in self.stepsWhileWaiting.append(self.model.step) },
+            quit: { self.quits += 1 })
+    }
+
+    func startServer(failure: ATVLoadlyClient.Failure? = nil, installing: Bool = false) throws {
+        server = FakeServer(
+            baseURL: try #require(URL(string: "http://192.168.1.5:5533")), failure: failure, installing: installing)
+    }
+
+    func checkAndShow() async {
+        await model.checkIfDue()
+        model.showPending()
+    }
+}
+
+@MainActor
+@Suite("AppUpdateModel")
+struct AppUpdateModelTests {
+
+    // MARK: - Checking
+
+    @Test("A new release is shown once a day")
+    func daily() async throws {
+        let world = try World()
+        await world.checkAndShow()
+        #expect(world.model.presented?.version == "5.9")
+
+        world.restart()
+        world.now += 23 * 60 * 60
+        await world.checkAndShow()
+        #expect(world.model.presented == nil)
+        #expect(world.fetches == 1)
+
+        world.now += 2 * 60 * 60
+        await world.checkAndShow()
+        #expect(world.model.presented?.version == "5.9")
+    }
+
+    @Test("The daily check alone shows nothing")
+    func waitsToBeShown() async throws {
+        let world = try World()
+        await world.model.checkIfDue()
+        #expect(world.model.presented == nil)
+    }
+
+    @Test("A failed check is repeated the next time")
+    func offline() async throws {
+        let world = try World()
+        world.offline = true
+        await world.checkAndShow()
+        #expect(world.model.lastCheck == .failed)
+        world.offline = false
+        await world.checkAndShow()
+        #expect(world.model.presented?.version == "5.9")
+    }
+
+    @Test("A skipped version comes back only when asked for")
+    func skipped() async throws {
+        let world = try World()
+        await world.checkAndShow()
+        world.model.skip(try #require(world.model.presented))
+        #expect(world.model.presented == nil)
+
+        world.now += 25 * 60 * 60
+        await world.checkAndShow()
+        #expect(world.model.presented == nil)
+
+        await world.model.checkNow()
+        #expect(world.model.presented?.version == "5.9")
+    }
+
+    @Test("Nothing newer")
+    func upToDate() async throws {
+        let world = try World()
+        world.release = nil
+        await world.model.checkNow()
+        #expect(world.model.presented == nil)
+        #expect(world.model.lastCheck == .upToDate)
+    }
+
+    // MARK: - Installing
+
+    @Test("atvloadly is found on the network, and remembered")
+    func findsServer() async throws {
+        let world = try World()
+        try world.startServer()
+        await world.model.install()
+        #expect(world.searches.map(\.count) == [254])
+        #expect(world.stepsWhileWaiting.allSatisfy { $0 == .installing })
+        #expect(!world.stepsWhileWaiting.isEmpty)
+
+        world.restart()
+        world.searches = []
+        await world.model.install()
+        #expect(world.searches == [["http://192.168.1.5:5533"]])
+    }
+
+    @Test("A remembered atvloadly that moved is searched again")
+    func serverMoved() async throws {
+        let world = try World()
+        try world.startServer()
+        await world.model.install()
+        world.server = FakeServer(baseURL: try #require(URL(string: "http://192.168.1.6:5533")))
+        world.searches = []
+        await world.model.install()
+        #expect(world.searches.map(\.count) == [1, 254])
+        #expect(world.model.step == .failed("atvloadly didn't install the update. Its log shows why."))
+    }
+
+    @Test("Without atvloadly, the set-up page")
+    func notFound() async throws {
+        let world = try World()
+        await world.model.install()
+        #expect(world.model.step == .setUp(.notFound))
+        #expect(world.model.addressPrefix == "192.168.1.")
+    }
+
+    @Test("A typed address is the only one tried")
+    func typedAddress() async throws {
+        let world = try World()
+        await world.model.install(typedAddress: "192.168.1.7")
+        #expect(world.searches == [["http://192.168.1.7:5533"]])
+        #expect(world.model.step == .setUp(.noAnswer(at: "192.168.1.7")))
+    }
+
+    @Test("An atvloadly that didn't install SmartTube")
+    func notInstalledByIt() async throws {
+        let world = try World()
+        try world.startServer(failure: .notInstalledByIt)
+        await world.model.install()
+        let url = try #require(world.server?.baseURL)
+        #expect(world.model.step == .setUp(.notInstalledByIt(url)))
+    }
+
+    @Test("Still running after the install means it failed")
+    func installFailed() async throws {
+        let world = try World()
+        try world.startServer()
+        await world.model.install()
+        #expect(world.model.step == .failed("atvloadly didn't install the update. Its log shows why."))
+        #expect(world.quits == 0)
+    }
+
+    @Test("The app closes itself, because the Apple TV doesn't replace an open app")
+    func closesItself() async throws {
+        let world = try World()
+        try world.startServer(installing: true)
+        await world.checkAndShow()
+        await world.model.install()
+        #expect(world.quits == 1)
+    }
+
+    @Test("Keep Watching leaves the app open")
+    func keepWatching() async throws {
+        let world = try World()
+        try world.startServer(installing: true)
+        await world.model.install()
+        #expect(world.quits == 0)
+    }
+}

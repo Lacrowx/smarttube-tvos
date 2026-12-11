@@ -4,6 +4,16 @@ All notable changes to SmartTube for Apple TV are documented here.
 
 ---
 
+## [5.9] – 2026-12-11
+
+### Added
+- SmartTube looks for a new release once a day, shows what changed and can have
+  [atvloadly](https://github.com/bitxeno/atvloadly) install it. The README's
+  [Updates](https://github.com/Lacrowx/smarttube-tvos#updates) section explains the set-up
+- Check for Updates in Settings
+
+---
+
 ## [5.8] – 2026-12-11
 
 ### Added

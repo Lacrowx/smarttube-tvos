@@ -41,6 +41,7 @@ public struct RootView: View {
             #if os(tvOS)
             MainTVTabView()
                 .tvCardPresenter(cardPresenter, api: api)
+                .tvAppUpdates()
             #elseif os(macOS)
             MainSidebarView()
             #else
