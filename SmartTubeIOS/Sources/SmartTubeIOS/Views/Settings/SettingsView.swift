@@ -168,33 +168,26 @@ public struct SettingsView: View {
     var playerSection: some View {
         @Bindable var store = store
         return Section("Player") {
-            Picker("Playback Speed", selection: $store.settings.playbackSpeed) {
-                ForEach(AppSettings.availableSpeeds, id: \.self) { s in
-                    Text(s == 1.0 ? "Normal" : "\(s, specifier: "%.2g")×").tag(s)
-                }
+            SettingsPicker(
+                "Playback Speed", selection: $store.settings.playbackSpeed, options: AppSettings.availableSpeeds
+            ) { s in
+                Text(s == 1.0 ? "Normal" : "\(s, specifier: "%.2g")×")
             }
 
             #if !os(iOS)
-            Picker("Default Quality", selection: $store.settings.preferredQuality) {
-                ForEach(AppSettings.VideoQuality.allCases, id: \.self) { q in
-                    Text(q.rawValue.capitalized).tag(q)
-                }
+            SettingsPicker(
+                "Default Quality", selection: $store.settings.preferredQuality,
+                options: AppSettings.VideoQuality.allCases
+            ) { q in
+                Text(q.rawValue.capitalized)
             }
             .accessibilityIdentifier("settings.preferredQualityPicker")
 
-            Picker("Preferred Audio Language", selection: $store.settings.preferredAudioLanguage) {
-                Text("System Default").tag(nil as String?)
-                Divider()
-                Text("English").tag("en" as String?)
-                Text("Spanish").tag("es" as String?)
-                Text("French").tag("fr" as String?)
-                Text("German").tag("de" as String?)
-                Text("Japanese").tag("ja" as String?)
-                Text("Korean").tag("ko" as String?)
-                Text("Portuguese (Brazil)").tag("pt-BR" as String?)
-                Text("Chinese (Simplified)").tag("zh-Hans" as String?)
-                Divider()
-                Text("Original Track Only").tag("original" as String?)
+            SettingsPicker(
+                "Preferred Audio Language", selection: $store.settings.preferredAudioLanguage,
+                options: Self.audioLanguageCodes
+            ) { code in
+                Self.audioLanguageName(code)
             }
             .accessibilityIdentifier("settings.preferredAudioLanguageRow")
             #endif
@@ -246,22 +239,42 @@ public struct SettingsView: View {
                 .accessibilityIdentifier("settings.preferH264Toggle")
             #endif
             #if os(tvOS)
-            Picker("Video Codec", selection: $store.settings.tvVideoCodec) {
-                ForEach(AppSettings.TVVideoCodec.allCases, id: \.self) { codec in
-                    Text(
-                        codec.pickerLabel(
-                            vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
-                            av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
-                    )
-                    .tag(codec)
-                }
+            SettingsPicker(
+                "Video Codec", selection: $store.settings.tvVideoCodec, options: AppSettings.TVVideoCodec.allCases
+            ) { codec in
+                Text(
+                    codec.pickerLabel(
+                        vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
+                        av1Supported: HLSPlaybackPolicy.av1DecoderAvailable))
             }
-            Picker("Display Mode", selection: $store.settings.tvDisplayMode) {
-                ForEach(AppSettings.TVDisplayMode.allCases, id: \.self) { mode in
-                    Text(mode.pickerLabel).tag(mode)
-                }
+            SettingsPicker(
+                "Display Mode", selection: $store.settings.tvDisplayMode, options: AppSettings.TVDisplayMode.allCases
+            ) { mode in
+                Text(mode.pickerLabel)
             }
             #endif
+        }
+    }
+
+    /// Preferred Audio Language choices: `nil` is the system default, "original" the video's
+    /// own track.
+    static let audioLanguageCodes: [String?] = [
+        nil, "en", "es", "fr", "de", "ja", "ko", "pt-BR", "zh-Hans", "original",
+    ]
+
+    static func audioLanguageName(_ code: String?) -> Text {
+        switch code {
+        case nil: return Text("System Default")
+        case "en"?: return Text("English")
+        case "es"?: return Text("Spanish")
+        case "fr"?: return Text("French")
+        case "de"?: return Text("German")
+        case "ja"?: return Text("Japanese")
+        case "ko"?: return Text("Korean")
+        case "pt-BR"?: return Text("Portuguese (Brazil)")
+        case "zh-Hans"?: return Text("Chinese (Simplified)")
+        case "original"?: return Text("Original Track Only")
+        case let other?: return Text(verbatim: other)
         }
     }
 
@@ -270,9 +283,13 @@ public struct SettingsView: View {
     var generalSection: some View {
         @Bindable var store = store
         return Section {
-            Picker("Watch History", selection: $store.settings.historyState) {
-                Text("Enabled").tag(AppSettings.HistoryState.enabled)
-                Text("Disabled").tag(AppSettings.HistoryState.disabled)
+            SettingsPicker(
+                "Watch History", selection: $store.settings.historyState, options: AppSettings.HistoryState.allCases
+            ) { state in
+                switch state {
+                case .enabled: Text("Enabled")
+                case .disabled: Text("Disabled")
+                }
             }
             if !LocalWatchHistoryStore.shared.entries.isEmpty {
                 destructiveRow("Clear Watch History on This Device") {
@@ -293,8 +310,16 @@ public struct SettingsView: View {
 
     // MARK: - UI
 
-    private enum ThumbnailStyle: Hashable {
+    private enum ThumbnailStyle: Hashable, CaseIterable {
         case standard, highResolution, compact
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .standard: return "Standard"
+            case .highResolution: return "High Resolution"
+            case .compact: return "Compact"
+            }
+        }
     }
 
     /// UI-only view over the two independent `compactThumbnails` / `highResThumbnails` flags.
@@ -336,27 +361,22 @@ public struct SettingsView: View {
     /// Theme, accent colour, thumbnails (and grid columns on iOS).
     @ViewBuilder var appearanceRows: some View {
         @Bindable var store = store
-        Picker("Theme", selection: $store.settings.themeName) {
-            ForEach(AppSettings.ThemeName.allCases, id: \.self) { t in
-                Text(t.rawValue).tag(t)
-            }
+        SettingsPicker("Theme", selection: $store.settings.themeName, options: AppSettings.ThemeName.allCases) { t in
+            Text(t.rawValue)
         }
         .accessibilityIdentifier("settings.themeRow")
-        Picker("Accent Color", selection: $store.settings.accentColor) {
-            ForEach(AppSettings.AccentColorChoice.allCases, id: \.self) { choice in
-                Label {
-                    Text(choice.displayName)
-                } icon: {
-                    choice.swatch
-                }
-                .tag(choice)
+        SettingsPicker(
+            "Accent Color", selection: $store.settings.accentColor, options: AppSettings.AccentColorChoice.allCases
+        ) { choice in
+            Label {
+                Text(choice.displayName)
+            } icon: {
+                choice.swatch
             }
         }
         .accessibilityIdentifier("settings.accentColorPicker")
-        Picker("Thumbnails", selection: thumbnailStyle) {
-            Text("Standard").tag(ThumbnailStyle.standard)
-            Text("High Resolution").tag(ThumbnailStyle.highResolution)
-            Text("Compact").tag(ThumbnailStyle.compact)
+        SettingsPicker("Thumbnails", selection: thumbnailStyle, options: ThumbnailStyle.allCases) { style in
+            Text(style.title)
         }
         .accessibilityIdentifier("settings.thumbnailStylePicker")
         #if !os(tvOS)
@@ -389,10 +409,11 @@ public struct SettingsView: View {
         if store.settings.hideWatchedVideos {
             #if os(tvOS)
             // tvOS has no Stepper.
-            Picker("Watched threshold", selection: $store.settings.hideWatchedThreshold) {
-                ForEach(Array(stride(from: 50, through: 100, by: 5)), id: \.self) { percent in
-                    Text("\(percent)%").tag(Double(percent) / 100)
-                }
+            SettingsPicker(
+                "Watched threshold", selection: $store.settings.hideWatchedThreshold,
+                options: stride(from: 50, through: 100, by: 5).map { Double($0) / 100 }
+            ) { threshold in
+                Text("\(Int((threshold * 100).rounded()))%")
             }
             .accessibilityIdentifier("settings.hideWatchedThresholdStepper")
             #else
@@ -415,32 +436,36 @@ public struct SettingsView: View {
 
             if store.settings.sponsorBlockEnabled {
                 ForEach(SponsorSegment.Category.allCases, id: \.self) { cat in
-                    HStack {
-                        Circle()
-                            .fill(cat.color)
-                            .frame(width: 10, height: 10)
-                        Picker(
-                            cat.displayName,
-                            selection: Binding(
-                                get: { store.settings.sponsorBlockActions[cat] ?? .nothing },
-                                set: { store.settings.sponsorBlockActions[cat] = $0 }
-                            )
-                        ) {
-                            Text("Skip").tag(AppSettings.SponsorBlockAction.skip)
-                            Text("Show Toast").tag(AppSettings.SponsorBlockAction.showToast)
-                            Text("Nothing").tag(AppSettings.SponsorBlockAction.nothing)
+                    SettingsPicker(
+                        selection: Binding(
+                            get: { store.settings.sponsorBlockActions[cat] ?? .nothing },
+                            set: { store.settings.sponsorBlockActions[cat] = $0 }
+                        ),
+                        options: AppSettings.SponsorBlockAction.allCases
+                    ) { action in
+                        switch action {
+                        case .skip: Text("Skip")
+                        case .showToast: Text("Show Toast")
+                        case .nothing: Text("Nothing")
                         }
-                        .accessibilityIdentifier("settings.sponsorBlock.\(cat.rawValue)")
+                    } label: {
+                        Label {
+                            Text(cat.displayName)
+                        } icon: {
+                            Circle()
+                                .fill(cat.color)
+                                .frame(width: 10, height: 10)
+                        }
                     }
+                    .accessibilityIdentifier("settings.sponsorBlock.\(cat.rawValue)")
                 }
 
                 // Minimum segment duration
-                Picker("Min. Segment Length", selection: $store.settings.sponsorBlockMinSegmentDuration) {
-                    Text("Off").tag(0.0)
-                    Text("1s").tag(1.0)
-                    Text("2s").tag(2.0)
-                    Text("5s").tag(5.0)
-                    Text("10s").tag(10.0)
+                SettingsPicker(
+                    "Min. Segment Length", selection: $store.settings.sponsorBlockMinSegmentDuration,
+                    options: [0.0, 1.0, 2.0, 5.0, 10.0]
+                ) { seconds in
+                    if seconds == 0 { Text("Off") } else { Text("\(Int(seconds))s") }
                 }
 
                 // Excluded channels

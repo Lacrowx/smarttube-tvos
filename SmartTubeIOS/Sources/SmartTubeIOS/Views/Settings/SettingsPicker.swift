@@ -1,0 +1,121 @@
+import SwiftUI
+
+// MARK: - SettingsPicker
+//
+// A Settings picker over a fixed list of options. On tvOS it is a row like the toggles (name on
+// the left, current value on the right) that opens its options in a sheet. The system picker
+// can't be used there: its options page, pushed onto the Settings stack, comes up blank on an
+// Apple TV, and the menu style draws its own pill inside the row and drops the name.
+// Elsewhere it is a plain `Picker`.
+
+struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>: View {
+    @Binding private var selection: SelectionValue
+    private let options: [SelectionValue]
+    private let optionLabel: (SelectionValue) -> OptionLabel
+    private let title: Title
+    #if os(tvOS)
+    @State private var isChoosing = false
+    #endif
+
+    init(
+        selection: Binding<SelectionValue>,
+        options: [SelectionValue],
+        @ViewBuilder optionLabel: @escaping (SelectionValue) -> OptionLabel,
+        @ViewBuilder label: () -> Title
+    ) {
+        _selection = selection
+        self.options = options
+        self.optionLabel = optionLabel
+        title = label()
+    }
+
+    var body: some View {
+        #if os(tvOS)
+        Button {
+            isChoosing = true
+        } label: {
+            LabeledContent {
+                optionLabel(selection)
+            } label: {
+                title
+            }
+        }
+        .sheet(isPresented: $isChoosing) {
+            SettingsChoiceList(title: title, selection: $selection, options: options, optionLabel: optionLabel)
+        }
+        #else
+        Picker(selection: $selection) {
+            ForEach(options, id: \.self) { option in
+                optionLabel(option).tag(option)
+            }
+        } label: {
+            title
+        }
+        #endif
+    }
+}
+
+extension SettingsPicker where Title == Text {
+    init(
+        _ titleKey: LocalizedStringKey,
+        selection: Binding<SelectionValue>,
+        options: [SelectionValue],
+        @ViewBuilder optionLabel: @escaping (SelectionValue) -> OptionLabel
+    ) {
+        self.init(selection: selection, options: options, optionLabel: optionLabel) { Text(titleKey) }
+    }
+}
+
+// MARK: - SettingsChoiceList (tvOS)
+
+#if os(tvOS)
+/// A `SettingsPicker`'s options, full screen: the current one is ticked and focused first.
+/// Choosing one (even the current one) closes the list; Back closes it without a change.
+private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionLabel: View>: View {
+    let title: Title
+    @Binding var selection: SelectionValue
+    let options: [SelectionValue]
+    let optionLabel: (SelectionValue) -> OptionLabel
+
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focusedOption: SelectionValue?
+
+    // Explicit: the private properties would make the memberwise initializer private.
+    init(
+        title: Title,
+        selection: Binding<SelectionValue>,
+        options: [SelectionValue],
+        optionLabel: @escaping (SelectionValue) -> OptionLabel
+    ) {
+        self.title = title
+        _selection = selection
+        self.options = options
+        self.optionLabel = optionLabel
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(options, id: \.self) { option in
+                    Button {
+                        selection = option
+                        dismiss()
+                    } label: {
+                        HStack {
+                            optionLabel(option)
+                            Spacer()
+                            if option == selection {
+                                Image(systemName: AppSymbol.checkmark)
+                            }
+                        }
+                    }
+                    .focused($focusedOption, equals: option)
+                }
+            } header: {
+                title
+            }
+        }
+        .defaultFocus($focusedOption, selection)
+    }
+}
+#endif
