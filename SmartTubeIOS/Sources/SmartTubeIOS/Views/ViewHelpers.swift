@@ -161,6 +161,7 @@ enum AppSymbol {
     static let share = "square.and.arrow.up"
     static let copyDoc = "doc.on.doc"
     static let download = "arrow.down.to.line"
+    static let update = "arrow.down.circle"
     static let watchLater = "clock.badge"
     static let audioOnly = "waveform.circle"
 
@@ -221,6 +222,12 @@ enum AccessibilityID {
     static let settingsHomeRowsLink = "settings.homeRowsLink"
     static func settingsHomeRow(_ rowKind: String) -> String { "settings.homeRow.\(rowKind)" }
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
+    static let settingsCheckForUpdates = "settings.checkForUpdates"
+
+    // MARK: tvOS updates
+    static let updateTitle = "update.title"
+    static let updateInstall = "update.install"
+    static let updateAddress = "update.address"
 
     // MARK: Cards
     static func videoCard(_ videoId: String) -> String { "video.card.\(videoId)" }

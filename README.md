@@ -45,7 +45,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 | 🧭 **Related tab** | Related videos, the description and comments, one swipe down from the video |
 | ⬆️ **Up for the next chapter** | Optionally, press Up on the remote to jump to the next chapter |
 | ⚡ **Fast start** | The player gets ready at launch, so the first video starts sooner |
-| 🚫 **No ads, no tracking** | No analytics and no crash reporting. Nothing leaves your Apple TV except requests to YouTube, SponsorBlock and DeArrow ([privacy policy](PRIVACY_POLICY.md)) |
+| 🚫 **No ads, no tracking** | No analytics and no crash reporting. Nothing leaves your Apple TV except requests to YouTube, SponsorBlock, DeArrow and, for updates, GitHub ([privacy policy](PRIVACY_POLICY.md)) |
 
 <details>
 <summary><b>Full feature list</b></summary>
@@ -132,6 +132,22 @@ extensions and the download widget have been removed; the last commit that has t
 supported**. New work targets tvOS only.
 
 </details>
+
+## Updates
+
+SmartTube looks for a new release once a day and shows what changed. **Install Update** then has
+[atvloadly](https://github.com/bitxeno/atvloadly) install it. To set that up once:
+
+1. Install [atvloadly](https://github.com/bitxeno/atvloadly#installation) on a Mac, PC or home
+   server in the same network as your Apple TV. On a Mac or PC, turn on **Allow LAN Access** in its
+   settings. It has no password, so do this only on a network you trust.
+2. Pair your Apple TV in atvloadly and install SmartTube from this GitHub source:
+   ```
+   Lacrowx/smarttube-tvos
+   ```
+
+That's all: SmartTube finds atvloadly by itself. You can also check for updates in
+**Settings → About**.
 
 ## Requirements
 

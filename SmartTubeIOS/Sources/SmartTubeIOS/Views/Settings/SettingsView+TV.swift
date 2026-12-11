@@ -9,7 +9,7 @@ import SwiftUI
 struct GitHubQRView: View {
     @Environment(\.dismiss) private var dismiss
 
-    private let githubURL = "https://github.com/Lacrowx/smarttube-tvos"
+    private let githubURL = ProjectLinks.page
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -173,6 +173,7 @@ extension SettingsView {
                     appearanceRows
                 }
             case .about:
+                Section { TVUpdateCheckRow() }
                 aboutSection
             }
         }
