@@ -38,12 +38,6 @@ public enum ScrubPreviews {
         return URL(string: String(url.absoluteString.dropLast(marker.count + 1)))
     }
 
-    /// The variant playlist behind the keyframe track `added(toMultivariant:scheme:)` made.
-    public static func variant(inMultivariant multivariant: String) -> URL? {
-        multivariant.firstMatch(of: /#EXT-X-I-FRAME-STREAM-INF:.*URI="([^"]*)"/)
-            .flatMap { URL(string: String($0.1)) }.flatMap(variant(of:))
-    }
-
     /// A variant's playlist marked as keyframes only, which takes at least HLS version 4.
     public static func keyframePlaylist(fromMedia playlist: String) -> String {
         playlist.components(separatedBy: "\n").flatMap { line -> [String] in

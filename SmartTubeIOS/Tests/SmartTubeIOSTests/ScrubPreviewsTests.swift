@@ -45,11 +45,6 @@ struct ScrubPreviewsTests {
         #expect(ScrubPreviews.variant(of: preview)?.absoluteString == "https://manifest.googlevideo.com/a/index.m3u8")
         let variant = try #require(URL(string: "https://manifest.googlevideo.com/a/index.m3u8"))
         #expect(ScrubPreviews.variant(of: variant) == nil)
-        let added = ScrubPreviews.added(toMultivariant: multivariant, scheme: "ytwebhls")
-        #expect(
-            ScrubPreviews.variant(inMultivariant: added)?.absoluteString
-                == "ytwebhls://manifest.googlevideo.com/a/240/index.m3u8")
-        #expect(ScrubPreviews.variant(inMultivariant: multivariant) == nil)
     }
 
     @Test("The variant's playlist is marked as keyframes only")

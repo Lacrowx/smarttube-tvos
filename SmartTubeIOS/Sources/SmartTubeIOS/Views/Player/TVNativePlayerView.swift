@@ -132,7 +132,6 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
     final class Coordinator: NSObject, @preconcurrency AVPlayerViewControllerDelegate {
         let overlayModel = TVNativeOverlayModel()
         private let segmentStrip = TVSegmentMarkerStrip()
-        private let scrubPreview = TVScrubPreview()
         fileprivate(set) weak var vm: PlaybackViewModel?
         private weak var controller: AVPlayerViewController?
         private weak var player: AVPlayer?
@@ -188,7 +187,6 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             segmentStrip.spans = state.segmentMarkers
             // AVKit may build or rebuild its progress bar at any time; a no-op while attached.
             segmentStrip.attach(in: controller.view)
-            scrubPreview.attach(in: controller.view, player: player)
         }
 
         func playerViewController(
