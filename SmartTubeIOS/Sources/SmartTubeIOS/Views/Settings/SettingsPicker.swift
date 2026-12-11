@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - SettingsPicker
 //
 // A Settings picker over a fixed list of options. On tvOS it is a row like the toggles (name on
-// the left, current value on the right) that opens its options in a sheet. The system picker
+// the left, current value on the right) that opens its options full screen. The system picker
 // can't be used there: its options page, pushed onto the Settings stack, comes up blank on an
 // Apple TV, and the menu style draws its own pill inside the row and drops the name.
 // Elsewhere it is a plain `Picker`.
@@ -40,7 +40,9 @@ struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>:
                 title
             }
         }
-        .sheet(isPresented: $isChoosing) {
+        // Not a sheet: on tvOS 26 that is a small glass card whose rows have no insets and whose
+        // focused row keeps white text on the white focus platter.
+        .fullScreenCover(isPresented: $isChoosing) {
             SettingsChoiceList(title: title, selection: $selection, options: options, optionLabel: optionLabel)
         }
         #else
@@ -69,8 +71,10 @@ extension SettingsPicker where Title == Text {
 // MARK: - SettingsChoiceList (tvOS)
 
 #if os(tvOS)
-/// A `SettingsPicker`'s options, full screen: the current one is ticked and focused first.
-/// Choosing one (even the current one) closes the list; Back closes it without a change.
+/// A `SettingsPicker`'s options on a page of their own, laid out like the Settings category
+/// pages: the setting's name on the left, its options on the right. The current option is
+/// ticked and focused first. Choosing one (even the current one) closes the page; Back closes
+/// it without a change.
 private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionLabel: View>: View {
     let title: Title
     @Binding var selection: SelectionValue
@@ -94,8 +98,13 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
     }
 
     var body: some View {
-        Form {
-            Section {
+        HStack(spacing: 80) {
+            title
+                .font(.title2.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .accessibilityAddTraits(.isHeader)
+            Form {
                 ForEach(options, id: \.self) { option in
                     Button {
                         selection = option
@@ -111,11 +120,11 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
                     }
                     .focused($focusedOption, equals: option)
                 }
-            } header: {
-                title
             }
+            .frame(maxWidth: .infinity)
         }
         .defaultFocus($focusedOption, selection)
+        .onExitCommand { dismiss() }
     }
 }
 #endif
