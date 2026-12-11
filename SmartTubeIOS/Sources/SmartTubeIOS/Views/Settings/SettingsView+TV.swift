@@ -177,6 +177,10 @@ extension SettingsView {
                 aboutSection
             }
         }
+        // The default (navigation link) picker style pushes its options as a third page onto
+        // the Settings stack, and on device that page comes up blank. A menu opens over this
+        // page instead, as Home's Recommended age menu does.
+        .pickerStyle(.menu)
     }
 
     /// tvOS Home is rows, not chips.
