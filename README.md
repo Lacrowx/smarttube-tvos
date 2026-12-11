@@ -139,8 +139,9 @@ SmartTube looks for a new release once a day and shows what changed. **Install U
 [atvloadly](https://github.com/bitxeno/atvloadly) install it. To set that up once:
 
 1. Install [atvloadly](https://github.com/bitxeno/atvloadly#installation) on a Mac, PC or home
-   server in the same network as your Apple TV. On a Mac or PC, turn on **Allow LAN Access** in its
-   settings. It has no password, so do this only on a network you trust.
+   server in the same network as your Apple TV. On a Mac or PC, click its menu bar or tray
+   icon, turn on **Allow LAN Access** under **Settings**, then quit and reopen it. It has no
+   password, so do this only on a network you trust.
 2. Pair your Apple TV in atvloadly and install SmartTube from this GitHub source:
    ```
    Lacrowx/smarttube-tvos

@@ -52,7 +52,11 @@ struct TVUpdateView: View {
                 ProgressView()
                 Text("Installing…")
             }
-            Text("SmartTube closes when the update is ready. Open it again to use the new version.")
+            Text(
+                "SmartTube closes in half a minute, so that the Apple TV can install the update. Open it again a minute later."
+            )
+            .foregroundStyle(.secondary)
+            Text("If you keep watching, the update is installed when you close SmartTube.")
                 .foregroundStyle(.secondary)
             Button("Keep Watching") { model.presented = nil }
                 .secondaryActionButtonStyle()
@@ -153,12 +157,16 @@ struct TVUpdateView: View {
         case .notFound:
             Text("Updates are installed by atvloadly, a free app for a Mac, PC or home server.")
             Text("Scan the code with your phone to set it up.")
-            Text("Already running it? On a Mac or PC, turn on “Allow LAN Access” in its settings, then search again.")
-                .foregroundStyle(.secondary)
+            Text(
+                "Already running it? On a Mac or PC, click its menu bar or tray icon, turn on “Allow LAN Access” under Settings, restart it, then search again."
+            )
+            .foregroundStyle(.secondary)
         case .noAnswer(let address):
             Text("atvloadly doesn't answer at \(address).")
-            Text("Check that it is running. On a Mac or PC, turn on “Allow LAN Access” in its settings.")
-                .foregroundStyle(.secondary)
+            Text(
+                "Check that it is running. On a Mac or PC, click its menu bar or tray icon, turn on “Allow LAN Access” under Settings and restart it."
+            )
+            .foregroundStyle(.secondary)
         case .notInstalledByIt(let server):
             Text("atvloadly is running, but SmartTube wasn't installed with it.")
             Text("Scan the code to open it on your phone, and install SmartTube from this GitHub source once:")

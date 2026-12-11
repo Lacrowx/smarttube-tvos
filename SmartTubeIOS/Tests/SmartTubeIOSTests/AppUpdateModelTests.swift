@@ -7,6 +7,7 @@ import Testing
 private struct FakeServer: UpdateServer {
     let baseURL: URL
     var failure: ATVLoadlyClient.Failure?
+    var installing = false
     private static let record = Data(#"{"ID":2,"udid":"tv","bundle_identifier":"app"}"#.utf8)
 
     func installedApp(bundleID: String, tvAddress: String?) throws -> ATVLoadlyClient.App {
@@ -14,7 +15,7 @@ private struct FakeServer: UpdateServer {
         return try JSONDecoder().decode(ATVLoadlyClient.App.self, from: Self.record)
     }
     func startUpdate(of app: ATVLoadlyClient.App) {}
-    func isInstalling(_ app: ATVLoadlyClient.App) -> Bool { false }
+    func isInstalling(_ app: ATVLoadlyClient.App) -> Bool { installing }
 }
 
 /// What the model gets from outside, and what it did with it.
@@ -28,6 +29,8 @@ private final class World {
     /// Where atvloadly answers.
     var server: FakeServer?
     var searches: [[String]] = []
+    /// How often the app closed itself.
+    var quits = 0
     var stepsWhileWaiting: [AppUpdateModel.Step] = []
     private(set) var model: AppUpdateModel!
 
@@ -50,11 +53,13 @@ private final class World {
                 guard let server = self.server, addresses.contains(server.baseURL) else { return nil }
                 return server
             },
-            sleep: { _ in self.stepsWhileWaiting.append(self.model.step) })
+            sleep: { _ in self.stepsWhileWaiting.append(self.model.step) },
+            quit: { self.quits += 1 })
     }
 
-    func startServer(failure: ATVLoadlyClient.Failure? = nil) throws {
-        server = FakeServer(baseURL: try #require(URL(string: "http://192.168.1.5:5533")), failure: failure)
+    func startServer(failure: ATVLoadlyClient.Failure? = nil, installing: Bool = false) throws {
+        server = FakeServer(
+            baseURL: try #require(URL(string: "http://192.168.1.5:5533")), failure: failure, installing: installing)
     }
 
     func checkAndShow() async {
@@ -188,5 +193,23 @@ struct AppUpdateModelTests {
         try world.startServer()
         await world.model.install()
         #expect(world.model.step == .failed("atvloadly didn't install the update. Its log shows why."))
+        #expect(world.quits == 0)
+    }
+
+    @Test("The app closes itself, because the Apple TV doesn't replace an open app")
+    func closesItself() async throws {
+        let world = try World()
+        try world.startServer(installing: true)
+        await world.checkAndShow()
+        await world.model.install()
+        #expect(world.quits == 1)
+    }
+
+    @Test("Keep Watching leaves the app open")
+    func keepWatching() async throws {
+        let world = try World()
+        try world.startServer(installing: true)
+        await world.model.install()
+        #expect(world.quits == 0)
     }
 }

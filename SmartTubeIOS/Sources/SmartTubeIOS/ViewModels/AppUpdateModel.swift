@@ -42,6 +42,7 @@ final class AppUpdateModel {
     @ObservationIgnored private let fetch: @MainActor (_ installedVersion: String) async throws -> AppUpdate?
     @ObservationIgnored private let find: @MainActor ([URL]) async -> (any UpdateServer)?
     @ObservationIgnored private let sleep: @MainActor (Duration) async -> Void
+    @ObservationIgnored private let quit: @MainActor () -> Void
 
     private enum Key {
         static let lastCheck = "appUpdate.lastCheck"
@@ -58,7 +59,8 @@ final class AppUpdateModel {
             try await AppUpdate.fetch(installedVersion: $0)
         },
         find: @escaping @MainActor ([URL]) async -> (any UpdateServer)? = { await ATVLoadlyClient.find(among: $0) },
-        sleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+        sleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        quit: @escaping @MainActor () -> Void = { exit(0) }
     ) {
         self.installedVersion = installedVersion
         self.defaults = defaults
@@ -67,6 +69,7 @@ final class AppUpdateModel {
         self.fetch = fetch
         self.find = find
         self.sleep = sleep
+        self.quit = quit
     }
 
     // MARK: - Checking
@@ -157,12 +160,17 @@ final class AppUpdateModel {
         return await find(tvAddress().map(ATVLoadlyClient.candidates(near:)) ?? [])
     }
 
-    /// A successful install closes the app, so only a failed one gets to the end of this.
+    /// The Apple TV installs the update only once the app is closed, so the app closes itself,
+    /// unless the user left the update screen. The half minute before that is for showing an
+    /// install that fails right away. Waits no longer than atvloadly does: an hour.
     private func waitForInstall(of app: ATVLoadlyClient.App, by server: any UpdateServer) async {
-        for _ in 0..<240 {
+        for poll in 1...720 {
             await sleep(.seconds(5))
             // An unanswered question is no answer: keep waiting.
-            guard let installing = try? await server.isInstalling(app), !installing else { continue }
+            guard let installing = try? await server.isInstalling(app), !installing else {
+                if poll >= 6, presented != nil { return quit() }
+                continue
+            }
             await sleep(.seconds(15))
             break
         }
