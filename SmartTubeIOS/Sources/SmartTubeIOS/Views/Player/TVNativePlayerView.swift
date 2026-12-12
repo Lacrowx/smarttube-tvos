@@ -392,26 +392,38 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         /// without input; this one stays until Back or `TVCommentsPage.idleTimeout`.
         private func presentComments(startingAt comment: Comment) {
             guard let controller, let vm else { return }
-            // Above anything AVKit itself presents; never a second comments page.
-            var presenter: UIViewController = controller
-            while let next = presenter.presentedViewController { presenter = next }
-            guard !(presenter is UIHostingController<TVCommentsPage?>) else { return }
+            // Never a second comments page.
+            var top: UIViewController = controller
+            while let next = top.presentedViewController { top = next }
+            guard !(top is UIHostingController<TVCommentsPage?>) else { return }
             let page = UIHostingController<TVCommentsPage?>(rootView: nil)
             page.rootView = TVCommentsPage(comments: vm.comments, startingAt: comment) { [weak page, weak controller] in
                 // Only this page: dismiss on a controller that isn't presented would close the player.
                 guard let page, page.presentingViewController != nil else { return }
                 page.dismiss(animated: true)
+                controller?.playbackControlsIncludeInfoViews = true
                 controller?.showsPlaybackControls = true
             }
-            // AVKit's controls go while the panel is open, its Comments tab with them: one list
-            // of comments, not two.
-            controller.showsPlaybackControls = false
             // Over the video, which keeps playing beside the panel. Fades in: the panel isn't
             // a sheet coming up from the bottom.
             page.modalPresentationStyle = .overFullScreen
             page.modalTransitionStyle = .crossDissolve
             page.view.backgroundColor = .clear
-            presenter.present(page, animated: true)
+            // AVKit's controls stay hidden while the panel is open. Its info panel, with the
+            // Comments tab, is presented over the player and doesn't hide with them: it's closed
+            // first, so there is one list of comments, not two.
+            controller.showsPlaybackControls = false
+            if let infoPanel = controller.presentedViewController {
+                nativeLog.notice("[native] comments panel closes \(String(describing: type(of: infoPanel)))")
+                infoPanel.dismiss(animated: false) { [weak controller] in
+                    controller?.present(page, animated: true)
+                }
+            } else {
+                // Not presented after all: take the info views away until the panel closes.
+                nativeLog.notice("[native] comments panel: AVKit presents nothing to close")
+                controller.playbackControlsIncludeInfoViews = false
+                controller.present(page, animated: true)
+            }
         }
     }
 }
