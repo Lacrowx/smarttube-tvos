@@ -381,14 +381,15 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             controllers.append(comments)
             for controller in controllers {
                 controller.view.backgroundColor = .clear
-                controller.preferredContentSize = CGSize(width: 1920, height: TVNativeInfoPanel.height)
+                let height = controller === comments ? TVNativeInfoPanel.commentsHeight : TVNativeInfoPanel.height
+                controller.preferredContentSize = CGSize(width: 1920, height: height)
             }
             return controllers
         }
 
-        /// A comment selected in the Comments tab: the comments full screen over the video. AVKit
-        /// closes its info panel after a few seconds without input and keeps it low on the screen;
-        /// this page has the whole screen and stays until Back or `TVCommentsPage.idleTimeout`.
+        /// A comment selected in the Comments tab: the comments in a full-height panel docked on
+        /// the right, beside the playing video. AVKit closes its info panel after a few seconds
+        /// without input; this one stays until Back or `TVCommentsPage.idleTimeout`.
         private func presentComments(startingAt comment: Comment) {
             guard let controller, let vm else { return }
             // Above anything AVKit itself presents; never a second comments page.
@@ -401,8 +402,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 guard let page, page.presentingViewController != nil else { return }
                 page.dismiss(animated: true)
             }
-            // Over the video, which keeps playing behind the page's blur.
+            // Over the video, which keeps playing beside the panel. Fades in: the panel isn't
+            // a sheet coming up from the bottom.
             page.modalPresentationStyle = .overFullScreen
+            page.modalTransitionStyle = .crossDissolve
             page.view.backgroundColor = .clear
             presenter.present(page, animated: true)
         }
@@ -423,9 +426,11 @@ final class TVNativeOverlayModel {
     var transportBarVisible = false
 }
 
-/// The custom info panel tabs' height (Related, Description, Comments).
+/// The custom info panel tabs' height (Related, Description).
 enum TVNativeInfoPanel {
     static let height: CGFloat = 400
+    /// Comments are read, not glanced at: their tab takes most of the screen.
+    static let commentsHeight: CGFloat = 720
 }
 
 /// Drawn in AVPlayerViewController's contentOverlayView: under the transport bar, over the video.
@@ -580,7 +585,7 @@ private struct TVNativeCommentsView: View {
             .padding(.horizontal, 40)
             .padding(.vertical, 24)
         }
-        .frame(height: TVNativeInfoPanel.height)
+        .frame(height: TVNativeInfoPanel.commentsHeight)
         .task(id: vm.currentVideo?.id) {
             if let id = vm.currentVideo?.id { comments.load(videoId: id) }
         }

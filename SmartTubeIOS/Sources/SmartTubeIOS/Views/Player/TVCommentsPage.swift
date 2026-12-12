@@ -4,14 +4,16 @@ import SwiftUI
 
 // MARK: - TVCommentsPage
 //
-// A video's comments full screen, over the playing video. Opened from the player's Comments tab,
-// whose panel AVKit closes after a few seconds without input and keeps to the bottom of the
-// screen. Selecting a comment with replies opens them; Back returns to the comments, then to
+// A video's comments in a panel docked on the right, full height, beside the playing video.
+// Opened from the player's Comments tab, whose panel AVKit closes after a few seconds without
+// input. Selecting a comment with replies opens them; Back returns to the comments, then to
 // the video. So does `idleTimeout` without input.
 
 struct TVCommentsPage: View {
     /// Closes the page after this long without a press or a focus move.
     static let idleTimeout: Duration = .seconds(20)
+    /// The panel's content width; its blur reaches on to the screen's right edge.
+    static let panelWidth: CGFloat = 760
 
     let comments: CommentsController
     let close: @MainActor () -> Void
@@ -30,22 +32,28 @@ struct TVCommentsPage: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            TVCommentsList(
-                comments: comments, startID: startID, noteActivity: noteActivity,
-                openReplies: { path.append($0.id) }
-            )
-            .onExitCommand { close() }
-            .navigationDestination(for: Comment.ID.self) { id in
-                if let comment = comments.comments.first(where: { $0.id == id }),
-                    let replies = comments.replies(of: comment)
-                {
-                    TVCommentRepliesList(replies: replies, noteActivity: noteActivity)
+        HStack(spacing: 0) {
+            // The video, left uncovered.
+            Spacer(minLength: 0)
+            NavigationStack(path: $path) {
+                TVCommentsList(
+                    comments: comments, startID: startID, noteActivity: noteActivity,
+                    openReplies: { path.append($0.id) }
+                )
+                .onExitCommand { close() }
+                .navigationDestination(for: Comment.ID.self) { id in
+                    if let comment = comments.comments.first(where: { $0.id == id }),
+                        let replies = comments.replies(of: comment)
+                    {
+                        TVCommentRepliesList(replies: replies, noteActivity: noteActivity)
+                    }
                 }
             }
+            .frame(width: Self.panelWidth)
+            // Behind both pages, so it stays put when the replies slide in; out to the screen's
+            // top, bottom and right edges.
+            .background(.thickMaterial, ignoresSafeAreaEdges: [.vertical, .trailing])
         }
-        // Behind both pages, so it stays put when the replies slide in.
-        .background(.thickMaterial, ignoresSafeAreaEdges: .all)
         .onChange(of: path) { noteActivity() }
         .task(id: activity) {
             try? await Task.sleep(for: Self.idleTimeout)
@@ -95,6 +103,9 @@ private struct TVCommentsList: View {
 
 /// One comment in full, and its replies under it, paged as focus nears the end.
 private struct TVCommentRepliesList: View {
+    /// Replies sit this far right of the comment they answer.
+    static var replyIndent: CGFloat { 40 }
+
     let replies: CommentRepliesController
     let noteActivity: @MainActor () -> Void
     @FocusState private var focusedID: Comment.ID?
@@ -105,7 +116,7 @@ private struct TVCommentRepliesList: View {
                 .focused($focusedID, equals: replies.comment.id)
             ForEach(replies.replies) { reply in
                 TVCommentCard(comment: reply, lineLimit: 4, onSelect: noteActivity)
-                    .padding(.leading, 80)
+                    .padding(.leading, Self.replyIndent)
                     .focused($focusedID, equals: reply.id)
                     .onAppear {
                         if isNearEnd(reply, of: replies.replies) { replies.loadMore() }
@@ -115,7 +126,7 @@ private struct TVCommentRepliesList: View {
                 isLoading: replies.isLoading, failed: replies.failed, isEmpty: replies.replies.isEmpty,
                 emptyText: "No replies", retry: { replies.loadMore() }
             )
-            .padding(.leading, 80)
+            .padding(.leading, Self.replyIndent)
         }
         .defaultFocus($focusedID, replies.comment.id)
         .onChange(of: focusedID) { noteActivity() }
@@ -132,28 +143,31 @@ private func isNearEnd(_ comment: Comment, of list: [Comment]) -> Bool {
 
 /// A title over a scrolling column of cards.
 private struct TVCommentsPageLayout<Content: View>: View {
+    /// The cards' (and the title's) distance from the panel's sides.
+    static var inset: CGFloat { 40 }
+
     let title: LocalizedStringKey
     @ViewBuilder let content: () -> Content
     var onAppear: @MainActor (ScrollViewProxy) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 16) {
             Text(title)
                 .font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, Self.inset)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 16) {
                         content()
                     }
                     // Room for a focused card to grow without being cut off.
-                    .padding(.horizontal, 60)
+                    .padding(.horizontal, Self.inset)
                     .padding(.vertical, 30)
                 }
                 .onAppear { onAppear(proxy) }
             }
         }
-        .frame(maxWidth: 1500)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .toolbar(.hidden, for: .navigationBar)
     }
