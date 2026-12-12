@@ -126,8 +126,8 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
         .defaultFocus($focusedOption, selection)
         .onExitCommand { dismiss() }
         // A full-screen cover is see-through on tvOS 26: without this the Settings page shows
-        // through the options. The background style is black or white to suit the theme.
-        .presentationBackground(.background)
+        // through the options. Blurred, like the update page.
+        .presentationBackground(.thickMaterial)
     }
 }
 #endif
