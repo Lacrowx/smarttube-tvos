@@ -397,11 +397,15 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             while let next = presenter.presentedViewController { presenter = next }
             guard !(presenter is UIHostingController<TVCommentsPage?>) else { return }
             let page = UIHostingController<TVCommentsPage?>(rootView: nil)
-            page.rootView = TVCommentsPage(comments: vm.comments, startingAt: comment) { [weak page] in
+            page.rootView = TVCommentsPage(comments: vm.comments, startingAt: comment) { [weak page, weak controller] in
                 // Only this page: dismiss on a controller that isn't presented would close the player.
                 guard let page, page.presentingViewController != nil else { return }
                 page.dismiss(animated: true)
+                controller?.showsPlaybackControls = true
             }
+            // AVKit's controls go while the panel is open, its Comments tab with them: one list
+            // of comments, not two.
+            controller.showsPlaybackControls = false
             // Over the video, which keeps playing beside the panel. Fades in: the panel isn't
             // a sheet coming up from the bottom.
             page.modalPresentationStyle = .overFullScreen
