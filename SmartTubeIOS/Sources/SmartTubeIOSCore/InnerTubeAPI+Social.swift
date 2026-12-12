@@ -250,7 +250,8 @@ extension InnerTubeAPI {
         return page
     }
 
-    /// The next page of comments, from a page's `continuation`.
+    /// The next page of comments, from a page's `continuation`. Also a comment's replies, from
+    /// its `repliesContinuation`: they come back in the same shape, with a next-page token too.
     public func fetchMoreComments(continuation: String) async throws -> CommentsPage {
         let body = makeBody(client: webClientContext, continuationToken: continuation)
         let data = try await post(endpoint: "next", body: body)
@@ -291,6 +292,33 @@ extension InnerTubeAPI {
             }
         }
         return nil
+    }
+
+    /// Each comment thread's replies token, by comment ID. A thread is a
+    /// `commentThreadRenderer`: its comment (`commentViewModel`, or the legacy `commentRenderer`)
+    /// and, when it has replies, a `continuationItemRenderer` in `replies.commentRepliesRenderer`.
+    static func parseReplyTokens(from json: [String: Any]) -> [String: String] {
+        var tokens: [String: String] = [:]
+        func walk(_ obj: Any, depth: Int) {
+            guard depth < 30 else { return }
+            if let dict = obj as? [String: Any] {
+                if let thread = dict["commentThreadRenderer"] as? [String: Any] {
+                    let viewModel = (thread["commentViewModel"] as? [String: Any])?["commentViewModel"]
+                    let legacy = (thread["comment"] as? [String: Any])?["commentRenderer"]
+                    let id = ((viewModel ?? legacy) as? [String: Any])?["commentId"] as? String
+                    let replies = (thread["replies"] as? [String: Any])?["commentRepliesRenderer"] as? [String: Any]
+                    let item = (replies?["contents"] as? [[String: Any]])?
+                        .lazy.compactMap { $0["continuationItemRenderer"] }.first
+                    if let id, let item, let token = findContinuationToken(in: item) { tokens[id] = token }
+                    return
+                }
+                for value in dict.values { walk(value, depth: depth + 1) }
+            } else if let array = obj as? [Any] {
+                for item in array { walk(item, depth: depth + 1) }
+            }
+        }
+        walk(json, depth: 0)
+        return tokens
     }
 
     /// A comment's like or reply count as shown, or "" when it has none: YouTube sends a blank
@@ -489,8 +517,19 @@ extension InnerTubeAPI {
         return nil
     }
 
-    /// Parses `commentRenderer` objects from a comments continuation `/next` response.
+    /// The comments of a comments (or replies) continuation `/next` response, each with its
+    /// replies token when it has replies.
     private func parseComments(from json: [String: Any]) -> [Comment] {
+        let replyTokens = Self.parseReplyTokens(from: json)
+        return parseCommentList(from: json).map { comment in
+            var comment = comment
+            comment.repliesContinuation = replyTokens[comment.id]
+            return comment
+        }
+    }
+
+    /// Parses `commentRenderer` objects from a comments continuation `/next` response.
+    private func parseCommentList(from json: [String: Any]) -> [Comment] {
         var comments: [Comment] = []
 
         // New entity-based format (YouTube InnerTube v2):

@@ -373,7 +373,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 description.title = "Description"
                 controllers.append(description)
             }
-            let comments = UIHostingController(rootView: TVNativeCommentsView(vm: vm))
+            let comments = UIHostingController(
+                rootView: TVNativeCommentsView(vm: vm) { [weak self] comment in
+                    self?.presentComments(startingAt: comment)
+                })
             comments.title = "Comments"
             controllers.append(comments)
             for controller in controllers {
@@ -381,6 +384,27 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 controller.preferredContentSize = CGSize(width: 1920, height: TVNativeInfoPanel.height)
             }
             return controllers
+        }
+
+        /// A comment selected in the Comments tab: the comments full screen over the video. AVKit
+        /// closes its info panel after a few seconds without input and keeps it low on the screen;
+        /// this page has the whole screen and stays until Back or `TVCommentsPage.idleTimeout`.
+        private func presentComments(startingAt comment: Comment) {
+            guard let controller, let vm else { return }
+            // Above anything AVKit itself presents; never a second comments page.
+            var presenter: UIViewController = controller
+            while let next = presenter.presentedViewController { presenter = next }
+            guard !(presenter is UIHostingController<TVCommentsPage?>) else { return }
+            let page = UIHostingController<TVCommentsPage?>(rootView: nil)
+            page.rootView = TVCommentsPage(comments: vm.comments, startingAt: comment) { [weak page] in
+                // Only this page: dismiss on a controller that isn't presented would close the player.
+                guard let page, page.presentingViewController != nil else { return }
+                page.dismiss(animated: true)
+            }
+            // Over the video, which keeps playing behind the page's blur.
+            page.modalPresentationStyle = .overFullScreen
+            page.view.backgroundColor = .clear
+            presenter.present(page, animated: true)
         }
     }
 }
@@ -529,10 +553,11 @@ private struct TVNativeDescriptionView: View {
 }
 
 /// Top-level comments of the current video, loaded when the tab is first shown and paged as
-/// focus nears the end. Each comment takes focus, so swiping moves through them; Select shows
-/// a long comment in full.
+/// focus nears the end. Each comment takes focus, so swiping moves through them; Select opens
+/// the comments full screen at that one (`open`), on its replies when it has some.
 private struct TVNativeCommentsView: View {
     let vm: PlaybackViewModel
+    let open: @MainActor (Comment) -> Void
 
     private var comments: CommentsController { vm.comments }
 
@@ -540,7 +565,7 @@ private struct TVNativeCommentsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(comments.comments) { comment in
-                    TVCommentRow(comment: comment)
+                    TVCommentCard(comment: comment, open: { open(comment) })
                         .onAppear {
                             if comment.id == comments.comments.dropLast(5).last?.id
                                 || comment.id == comments.comments.last?.id
@@ -581,43 +606,6 @@ private struct TVNativeCommentsView: View {
     }
 }
 
-/// One comment: author, age and likes above the text. Select expands a long comment.
-private struct TVCommentRow: View {
-    let comment: Comment
-    @State private var isExpanded = false
-
-    var body: some View {
-        Button {
-            isExpanded.toggle()
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(meta)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Text(comment.text)
-                    .font(.callout)
-                    .lineLimit(isExpanded ? nil : 3)
-                    .multilineTextAlignment(.leading)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
-        }
-        .buttonStyle(.card)
-    }
-
-    private var meta: String {
-        var parts = [comment.author]
-        if !comment.publishedTime.isEmpty { parts.append(comment.publishedTime) }
-        if !comment.likeCount.isEmpty {
-            parts.append(comment.likeCount == "1" ? "1 like" : "\(comment.likeCount) likes")
-        }
-        if !comment.replyCount.isEmpty {
-            parts.append(comment.replyCount == "1" ? "1 reply" : "\(comment.replyCount) replies")
-        }
-        return parts.joined(separator: " · ")
-    }
-}
 // MARK: - PlayerView wiring
 
 extension PlayerView {

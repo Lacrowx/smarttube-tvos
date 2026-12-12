@@ -86,6 +86,79 @@ struct CommentsParsingTests {
         #expect(InnerTubeAPI.parseCommentsNextPageToken(from: json) == "page2")
     }
 
+    @Test("Each thread with replies gives its comment's replies token")
+    func replyTokens() {
+        func repliesItem(_ token: String) -> [String: Any] {
+            [
+                "commentRepliesRenderer": [
+                    "contents": [
+                        [
+                            "continuationItemRenderer": [
+                                "continuationEndpoint": ["continuationCommand": ["token": token]]
+                            ]
+                        ]
+                    ]
+                ]
+            ]
+        }
+        let json: [String: Any] = [
+            "onResponseReceivedEndpoints": [
+                [
+                    "reloadContinuationItemsCommand": [
+                        "continuationItems": [
+                            [
+                                "commentThreadRenderer": [
+                                    "commentViewModel": ["commentViewModel": ["commentId": "c1"]],
+                                    "replies": repliesItem("replies-c1"),
+                                ]
+                            ],
+                            // No replies.
+                            [
+                                "commentThreadRenderer": [
+                                    "commentViewModel": ["commentViewModel": ["commentId": "c2"]]
+                                ]
+                            ],
+                            // The legacy layout.
+                            [
+                                "commentThreadRenderer": [
+                                    "comment": ["commentRenderer": ["commentId": "c3"]],
+                                    "replies": repliesItem("replies-c3"),
+                                ]
+                            ],
+                        ]
+                    ]
+                ]
+            ]
+        ]
+        #expect(InnerTubeAPI.parseReplyTokens(from: json) == ["c1": "replies-c1", "c3": "replies-c3"])
+    }
+
+    @Test("A replies page's next token is its last item's Show more replies button")
+    func moreRepliesToken() {
+        let json: [String: Any] = [
+            "onResponseReceivedEndpoints": [
+                [
+                    "appendContinuationItemsAction": [
+                        "continuationItems": [
+                            ["commentViewModel": ["commentId": "c1.r1"]],
+                            [
+                                "continuationItemRenderer": [
+                                    "button": [
+                                        "buttonRenderer": [
+                                            "command": ["continuationCommand": ["token": "more-replies"]]
+                                        ]
+                                    ]
+                                ]
+                            ],
+                        ]
+                    ]
+                ]
+            ]
+        ]
+        #expect(InnerTubeAPI.parseCommentsNextPageToken(from: json) == "more-replies")
+        #expect(InnerTubeAPI.parseReplyTokens(from: json).isEmpty)
+    }
+
     @Test("The last page has no next token")
     func lastPage() {
         let json: [String: Any] = [

@@ -40,6 +40,9 @@ public struct Comment: Sendable, Identifiable {
     public let isLiked: Bool
     /// e.g. "749"; empty when there are none.
     public var replyCount: String = ""
+    /// Loads the first page of replies (`InnerTubeAPI.fetchMoreComments(continuation:)`);
+    /// nil for a reply, or a comment without replies.
+    public var repliesContinuation: String? = nil
 }
 
 /// One page of top-level comments; `continuation` fetches the next.
