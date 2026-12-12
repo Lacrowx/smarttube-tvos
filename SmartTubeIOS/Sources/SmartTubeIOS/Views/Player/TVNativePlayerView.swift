@@ -381,8 +381,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             controllers.append(comments)
             for controller in controllers {
                 controller.view.backgroundColor = .clear
-                let height = controller === comments ? TVNativeInfoPanel.commentsHeight : TVNativeInfoPanel.height
-                controller.preferredContentSize = CGSize(width: 1920, height: height)
+                controller.preferredContentSize = CGSize(width: 1920, height: TVNativeInfoPanel.height)
             }
             return controllers
         }
@@ -442,11 +441,10 @@ final class TVNativeOverlayModel {
     var transportBarVisible = false
 }
 
-/// The custom info panel tabs' height (Related, Description).
+/// The custom info panel tabs' height (Related, Description, Comments). AVKit sizes its panel to
+/// the tallest tab, so they all share it: most of the screen, for reading.
 enum TVNativeInfoPanel {
-    static let height: CGFloat = 400
-    /// Comments are read, not glanced at: their tab takes most of the screen.
-    static let commentsHeight: CGFloat = 720
+    static let height: CGFloat = 720
 }
 
 /// Drawn in AVPlayerViewController's contentOverlayView: under the transport bar, over the video.
@@ -601,7 +599,7 @@ private struct TVNativeCommentsView: View {
             .padding(.horizontal, 40)
             .padding(.vertical, 24)
         }
-        .frame(height: TVNativeInfoPanel.commentsHeight)
+        .frame(height: TVNativeInfoPanel.height)
         .task(id: vm.currentVideo?.id) {
             if let id = vm.currentVideo?.id { comments.load(videoId: id) }
         }
