@@ -121,8 +121,7 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
                     .focused($focusedOption, equals: option)
                 }
             }
-            // The focused option grows past the list's edges; unclipped, it keeps its rounded ends.
-            .scrollClipDisabled()
+            .unclippedFocusedRows()
             .frame(maxWidth: .infinity)
         }
         .defaultFocus($focusedOption, selection)

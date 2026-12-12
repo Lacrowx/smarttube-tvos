@@ -18,6 +18,7 @@ struct TVHomeRowsSettingsView: View {
                 }
             }
         }
+        .unclippedFocusedRows()
         .navigationTitle("Home Rows")
     }
 

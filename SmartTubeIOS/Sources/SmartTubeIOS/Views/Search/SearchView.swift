@@ -413,6 +413,7 @@ struct SearchFilterSheet: View {
                     .labelsHidden()
                 }
             }
+            .unclippedFocusedRows()
             .navigationTitle("Search filters")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

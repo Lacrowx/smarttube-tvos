@@ -43,6 +43,21 @@ func videoGridColumns(_ settings: AppSettings, landscape: Bool) -> [GridItem] {
 }
 #endif
 
+// MARK: - Focused list rows
+
+extension View {
+    /// tvOS: a focused List or Form row grows past the list's edges, and a list that clips its
+    /// content cuts the row's rounded ends off square. Use on every List and Form tvOS shows;
+    /// elsewhere it changes nothing.
+    func unclippedFocusedRows() -> some View {
+        #if os(tvOS)
+        scrollClipDisabled()
+        #else
+        self
+        #endif
+    }
+}
+
 // MARK: - Layout orientation
 
 private struct IsLandscapeLayoutKey: EnvironmentKey {

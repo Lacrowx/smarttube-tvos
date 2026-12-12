@@ -113,6 +113,7 @@ extension SettingsView {
                     .accessibilityIdentifier(AccessibilityID.settingsCategory(category.rawValue))
                 }
             }
+            .unclippedFocusedRows()
             .frame(maxWidth: .infinity)
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -177,6 +178,7 @@ extension SettingsView {
                 aboutSection
             }
         }
+        .unclippedFocusedRows()
     }
 
     /// tvOS Home is rows, not chips.

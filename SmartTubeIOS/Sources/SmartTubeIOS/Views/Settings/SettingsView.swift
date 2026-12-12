@@ -662,6 +662,7 @@ struct SponsorBlockExcludedChannelsView: View {
                 }
             }
         }
+        .unclippedFocusedRows()
         .navigationTitle("Excluded Channels")
         #if os(iOS)
         .toolbar(.visible, for: .navigationBar)

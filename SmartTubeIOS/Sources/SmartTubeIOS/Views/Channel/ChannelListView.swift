@@ -21,6 +21,7 @@ struct ChannelListView: View {
                 ChannelListRow(channel: channel)
             }
         }
+        .unclippedFocusedRows()
         .focusSection()
         #else
         ScrollView {

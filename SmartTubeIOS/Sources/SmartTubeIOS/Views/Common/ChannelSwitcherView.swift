@@ -36,6 +36,7 @@ struct ChannelSwitcherView: View {
                 List(auth.channels.filter(\.isPrimary) + auth.channels.filter { !$0.isPrimary }) { channel in
                     channelRow(channel)
                 }
+                .unclippedFocusedRows()
             }
         }
         .navigationTitle("Channel")

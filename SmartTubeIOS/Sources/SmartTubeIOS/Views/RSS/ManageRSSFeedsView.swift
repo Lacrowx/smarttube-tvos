@@ -29,6 +29,7 @@ struct ManageRSSFeedsView: View {
                         }
                         .onDelete(perform: deleteFeeds)
                     }
+                    .unclippedFocusedRows()
                 }
             }
             .navigationTitle("Manage RSS Feeds")

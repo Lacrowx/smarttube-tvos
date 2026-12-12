@@ -61,6 +61,7 @@ struct PlaylistPickerSheet: View {
                         }
                         .disabled(isSubmitting)
                     }
+                    .unclippedFocusedRows()
                 }
             }
             .navigationTitle(

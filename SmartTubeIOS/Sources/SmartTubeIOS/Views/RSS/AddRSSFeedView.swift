@@ -62,6 +62,7 @@ struct AddRSSFeedView: View {
                     .foregroundStyle(.secondary)
                 }
             }
+            .unclippedFocusedRows()
             .navigationTitle("Add RSS Feed")
             #if !os(macOS) && !os(tvOS)
             .navigationBarTitleDisplayMode(.inline)
