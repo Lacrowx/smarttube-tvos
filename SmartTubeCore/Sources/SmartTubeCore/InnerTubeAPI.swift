@@ -257,7 +257,8 @@ public actor InnerTubeAPI {
         // stuck requests and tolerance for temporarily slow cellular connections.
         config.timeoutIntervalForRequest = Self.requestTimeoutInterval
         config.timeoutIntervalForResource = 60
-        config.waitsForConnectivity = true
+        // Offline: fail at once with an error instead of waiting out the resource timeout.
+        config.waitsForConnectivity = false
         self.session = URLSession(configuration: config)
         self.authToken = authToken
         self.poTokenProvider = poTokenProvider

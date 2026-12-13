@@ -32,7 +32,7 @@ struct RetryWithBackoffTests {
         #expect(result == 42)
     }
 
-    @Test func retriesOnTransientTimedOutThenSucceeds() async throws {
+    @Test func retriesOnTransientConnectionLossThenSucceeds() async throws {
         var callCount = 0
         let result: Int = try await retryWithBackoff(
             maxAttempts: 3,
@@ -40,12 +40,28 @@ struct RetryWithBackoffTests {
             maxDelay: fastMaxDelay
         ) {
             callCount += 1
-            if callCount < 3 { throw URLError(.timedOut) }
+            if callCount < 3 { throw URLError(.networkConnectionLost) }
             return 99
         }
 
         #expect(result == 99)
         #expect(callCount == 3)
+    }
+
+    /// Each timeout already took the full request timeout: one retry, then the error.
+    @Test func retriesATimeoutOnlyOnce() async throws {
+        var callCount = 0
+        await #expect(throws: URLError.self) {
+            try await retryWithBackoff(
+                maxAttempts: 3,
+                initialDelay: fastInitialDelay,
+                maxDelay: fastMaxDelay
+            ) {
+                callCount += 1
+                throw URLError(.timedOut)
+            }
+        }
+        #expect(callCount == 2)
     }
 
     @Test(arguments: Self.transientCodes)
@@ -74,7 +90,7 @@ struct RetryWithBackoffTests {
                 maxDelay: fastMaxDelay
             ) {
                 callCount += 1
-                throw URLError(.timedOut)
+                throw URLError(.cannotConnectToHost)
             }
         }
 

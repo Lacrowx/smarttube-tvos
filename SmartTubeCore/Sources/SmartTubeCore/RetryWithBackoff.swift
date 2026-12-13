@@ -27,12 +27,16 @@ func retryWithBackoff<T>(
     ]
     var delay = initialDelay
     var lastError: (any Error)?
+    var timeouts = 0
     for attempt in 1...maxAttempts {
         do {
             return try await operation()
         } catch let urlError as URLError
             where transientCodes.contains(urlError.code) && attempt < maxAttempts
+            // A timeout already waited the whole request timeout: retry it once only.
+            && !(urlError.code == .timedOut && timeouts >= 1)
         {
+            if urlError.code == .timedOut { timeouts += 1 }
             let tag = label.isEmpty ? "" : "[\(label)] "
             retryLog.notice(
                 "\(tag)attempt \(attempt)/\(maxAttempts) failed (\(urlError.code.rawValue)), retrying in \(Int(delay))s"
