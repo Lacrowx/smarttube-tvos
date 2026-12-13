@@ -10,7 +10,7 @@ Glossary: CONTEXT.md · Docs index: docs/README.md. Design docs, plans, specs an
 (gitignored): never commit them or link to them from tracked files.
 
 ## Commands (always via `just`; run `just` to list)
-- `just ci` — secrets check + format check + lint + unit tests. Run before every commit.
+- `just ci` — secrets check + doc links + format check + lint + unit tests. Run before every commit.
 - `just build-tvos` — simulator build, no signing needed.
 - `just test-unit` — all unit tests (Swift Testing): `just test-core` (SmartTubeCore, `swift test` on the Mac)
   then `just test-tv` (SmartTubeTV, tvOS Simulator). Filters: `just test-unit-filter <Name>` (Core), `just test-tv-filter <Name>` (TV).
@@ -24,14 +24,14 @@ Glossary: CONTEXT.md · Docs index: docs/README.md. Design docs, plans, specs an
 - Never nest `NavigationStack`s.
 - Never hand-edit `project.pbxproj` (a hook blocks it). New Swift files under synchronized folders are picked up automatically; UI-test files must be added in Xcode.
 - Tests: Swift Testing for unit tests; no `Task.sleep`, no live network, fakes at protocol seams. UI tests use `AccessibilityID` and `waitForExistence`, never `sleep`.
-- Logging via `os.Logger` (subsystem `AppSubsystem`), never `print`.
-- Commits: Conventional Commits with the task ID, e.g. `fix(player): … (#312)`.
+- Logging via `os.Logger` (subsystem `appSubsystem`; `AppLogger` in SmartTubeTV), never `print`.
+- Commits: Conventional Commits, e.g. `fix(player): …` (see `git log`).
 
 ## Gotchas
-- The Simulator cannot decode VP9/AV1 and cannot run PiP; assert stream *selection* in tests, not decoding.
-- Authenticated InnerTube calls use the TVHTML5 client on youtubei.googleapis.com with a Bearer token and no API key; the WEB client rejects Bearer tokens. Never call `/oauth2/v3/userinfo` for account info (the TV OAuth client isn't Data-API-v3-enabled) — use `account/accounts` with the TVHTML5 context instead.
+- The Simulator cannot decode VP9/AV1; assert stream *selection* in tests, not decoding.
+- Authenticated InnerTube calls use the TVHTML5 client on youtubei.googleapis.com with a Bearer token and no API key; the WEB client rejects Bearer tokens. Never call `/oauth2/v3/userinfo` for account info (the TV OAuth client isn't Data-API-v3-enabled) — use `account/accounts_list` with the TVHTML5 context instead.
 - The 16 GB build Mac stalls with > 3 parallel simulator clones; `just` hardcodes 3.
-- Playback fallback code (`PlaybackViewModel+Fallback.swift`) is under active decomposition (WS4). Do not add branches there; add a `StreamSource`.
+- The playback fallback clients and their order live in `FallbackCascade`. Add a client as a `FallbackSource` case there, not as a new branch in `PlaybackViewModel+Fallback.swift`.
 
 ## Where things are
 - Tests how-to: docs/how-to/run-tests.md · Device logs: docs/how-to/device-logs.md

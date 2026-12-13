@@ -1,10 +1,10 @@
-> status: current (2026-09-11), partial — see "Not yet documented" below
+> status: current (2026-12-13)
 
 # How to cut a release
 
-**When to use:** bumping the version and preparing a changelog entry before shipping a build.
+**When to use:** bumping the version, preparing a changelog entry and publishing a release.
 
-## What's actually automated today
+## Steps
 
 1. Bump the version of the **SmartTube tvOS** target in Xcode (General → Identity): Version
    (`MARKETING_VERSION`, user-facing, e.g. `5.9`) and Build (`CURRENT_PROJECT_VERSION`, a
@@ -17,10 +17,8 @@
    `SmartTube-<version>.ipa` and attaches it to the release. The tag must be `v` + the app's
    version (e.g. `v5.7`). To add the IPA to an older release, run the workflow by hand with that tag.
 
-## Not yet documented
+## How the app ships
 
-Signing, archiving (`xcodebuild archive`), and TestFlight/App Store Connect upload steps are
-currently done by hand and have no written runbook anywhere in either repo (checked: no
-`archive`/`TestFlight`/`App Store Connect` process doc exists). Whoever runs a release should
-write down the actual steps here the next time they do one, rather than this doc guessing at a
-generic Apple process that might not match how this project actually ships.
+There is no TestFlight or App Store upload. A release is a GitHub release: the workflow archives the
+app without signing and attaches the IPA, and users sideload it with a tool that signs it for their
+own Apple ID (for example atvloadly). Nothing in the repository needs a signing identity.

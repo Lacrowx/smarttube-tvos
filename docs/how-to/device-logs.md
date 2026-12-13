@@ -1,4 +1,4 @@
-> status: current (2026-09-11)
+> status: current (2026-12-13)
 
 # How to capture device/app logs
 
@@ -28,9 +28,6 @@ wc -l "$APP_LOG"
 **Do NOT use `log stream`** for this — it's unreliable (the simulator can be shut down before the
 stream starts, timing races cause truncation). `-resultBundlePath` is atomic and reliable.
 
-Full grep patterns for quality-switch events, network/playback events, and skip classification:
-`.github/skills/ui-tests-with-logs/SKILL.md` (private repo).
-
 ## From a physical device (live, manual reproduction)
 
 For an **intermittent bug that scripted UI taps can't reproduce** after several attempts, live
@@ -54,5 +51,4 @@ physical device.
 
 Tests that require log inspection after every run carry a structured comment block at the top of
 their file (`// AGENT-POST-RUN-CHECK: ui-tests-with-logs`). When running such a test, always
-extract the device log and classify every skip before considering the task done — see
-`.github/skills/ui-tests-with-logs/SKILL.md` (private repo) for the marker standard.
+extract the app log as above and check the reason for every skip before considering the task done.

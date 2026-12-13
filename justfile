@@ -8,7 +8,7 @@ tv        := root + "/SmartTubeTV"
 derived   := env_var_or_default("SMARTTUBE_DERIVED_DATA", env_var("HOME") + "/DevTemp/smarttube/derived-data/xcode")
 # Single source of truth for the target simulator. Override: `just sim="Apple TV 4K (3rd generation)" test-ui`.
 sim       := env_var_or_default("SMARTTUBE_SIM", "Apple TV 4K (4th generation)")
-workers   := "3"   # 16 GB Mac Mini ceiling; 5 stalls clone boot (docs/running-tests.md)
+workers   := "3"   # 16 GB Mac Mini ceiling; 5 stalls clone boot (docs/how-to/run-tests.md)
 
 default:
     @just --list
@@ -71,7 +71,7 @@ ci: secrets-check doc-links format-check lint test-unit
 changelog:
     git-cliff --config {{root}}/cliff.toml --unreleased --prepend {{root}}/CHANGELOG.md
 
-# --- metrics (ratchet, see docs/adr/0001) -------------------------------------
+# --- metrics (maintainability ratchet) ---------------------------------------
 metrics:
     @echo "largest files:"; find {{core}}/Sources {{tv}}/Sources -name '*.swift' -exec wc -l {} + | sort -rn | head -11
     @echo "AGENTS.md bytes/lines:"; wc -c -l {{root}}/AGENTS.md

@@ -7,18 +7,20 @@ Naming a new module after a concept not listed here requires adding the term in 
 ## Domain terms
 
 - **Video** — a single YouTube video, the base content unit.
-- **Short** — a vertical, short-form video; classified independently by 7 renderer parsers plus a
-  `duration <= 180` heuristic (a known duplication, `docs/modernization/AUDIT.md` §2.1).
+- **Short** — a vertical, short-form video; recognised by the renderer parsers (reel endpoints,
+  vertical thumbnails) plus a `duration <= 180` heuristic.
 - **Feed / Feed row / Continuation** — a screen section (Home, Subscriptions, Search results, …)
   is a *feed*; a horizontal group within it is a *row*; the pagination token to fetch more of a
   feed is a *continuation*.
-- **Stream source / Stream method** — one way of resolving a playable URL for a video (e.g. iOS
-  HLS, DASH composition, embed, yt-dlp-style, n-descrambled). *Rejected*: "playback method",
-  "fallback path" — both blur the distinction between a method and the cascade that orders them.
-- **Client profile** — an InnerTube client context: WEB, iOS, TVHTML5, Android, AndroidVR,
-  VisionOS, WebSafari. Each has its own auth rules, API key, and available fields.
-  Playback falls back through VisionOS, AndroidVR, the signed-in TV client, iOS and the Android
-  progressive file (`FallbackCascade`); WebSafari only fetches watch-history tracking URLs.
+- **Stream source / Stream method** — one way of resolving a playable stream for a video: an HLS
+  manifest, a DASH composition of separate video and audio streams, or a progressive (muxed) file.
+  *Rejected*: "playback method", "fallback path" — both blur the distinction between a method and
+  the cascade that orders them.
+- **Client profile** — an InnerTube client context (`InnerTubeClients`): WEB, iOS, TVHTML5,
+  Android, AndroidVR, VisionOS, WebSafari. Each has its own auth rules, API key, and available
+  fields. Playback starts with iOS and falls back through VisionOS, AndroidVR, the TV client with a
+  sign-in (signed-in users only), iOS and the Android progressive file (`FallbackCascade`);
+  WebSafari only fetches watch-history tracking URLs.
 - **AVPlayer path** — how every video plays: resolve a raw stream URL and hand it to AVPlayer,
   shown in AVKit's native tvOS player.
 - **Queue** — the ordered list of upcoming videos (`CurrentQueueStore`), independent of any one
