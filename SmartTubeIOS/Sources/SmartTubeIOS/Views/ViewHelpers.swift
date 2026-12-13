@@ -166,7 +166,7 @@ enum AppSymbol {
 
     // MARK: - Player menus (tvOS transport bar)
     static let captions = "captions.bubble"
-    static let comments = "text.bubble"
+    static let comments = "bubble.left.and.bubble.right"
     static let audioLanguage = "globe"
     static let quality = "film.stack"
     static let stats = "chart.bar.xaxis"
