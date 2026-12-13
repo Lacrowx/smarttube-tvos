@@ -162,7 +162,6 @@ public struct LibraryView: View {
                             ProgressView().frame(maxWidth: .infinity).padding()
                         }
                     }
-                    .refreshable { reloadSection() }
                 }
             }
             // Fill the space below the chips, so a short empty state doesn't pull them down.

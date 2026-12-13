@@ -170,7 +170,6 @@ public struct PlaylistView: View {
             }
         }
         .accessibilityIdentifier("playlistView.feed")
-        .refreshable { vm.load(playlistId: playlistId, refresh: true) }
     }
 
     private var displayVideos: [Video] {

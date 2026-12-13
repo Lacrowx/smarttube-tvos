@@ -25,9 +25,7 @@ public struct VideoCardView: View {
     /// Pass `"WL"` when inside the Watch Later playlist so the context menu shows
     /// "Remove from Watch Later" instead of "Save to Watch Later".
     public var currentPlaylistId: String? = nil
-    /// Called when the user taps/selects the card on tvOS (via `.onTapGesture`).
-    /// iOS call sites continue using their own tap handlers; this is only invoked
-    /// from the `#else` (tvOS) modifier block below.
+    /// Called when the user selects the card (the action of the card's Button).
     public var onSelect: (() -> Void)? = nil
 
     @Environment(AuthService.self) private var authService
@@ -295,10 +293,6 @@ public struct VideoCardView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .onTapGesture {
-                        guard let channelId = video.channelId, !channelId.isEmpty else { return }
-                        openChannel?(channelId)
-                    }
                     .accessibilityIdentifier("video.card.channelName")
                 HStack(spacing: 4) {
                     let vc = video.formattedViewCount
@@ -347,10 +341,6 @@ public struct VideoCardView: View {
                 Text(video.channelTitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .onTapGesture {
-                        guard let channelId = video.channelId, !channelId.isEmpty else { return }
-                        openChannel?(channelId)
-                    }
                     .accessibilityIdentifier("video.card.channelName")
                 let vc = video.formattedViewCount
                 if !vc.isEmpty {

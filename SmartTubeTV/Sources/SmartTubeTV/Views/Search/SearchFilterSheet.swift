@@ -71,7 +71,6 @@ struct SearchFilterSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
         .accessibilityIdentifier("search.filterSheet")
     }
 }

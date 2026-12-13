@@ -121,7 +121,6 @@ public struct ChannelView: View {
                 }
             }
         }
-        .refreshable { vm.load(channelId: channelId) }
         .accessibilityIdentifier("channel.view")
     }
 
@@ -142,14 +141,10 @@ public struct ChannelView: View {
             if compact {
                 LazyVStack(spacing: 0) {
                     ForEach(videos) { video in
-                        // onSelect is the tvOS card button's action; iOS uses the tap gesture.
                         VideoCardView(video: video, compact: true, onSelect: { selectedVideo = video })
                             .padding(.horizontal)
                             .padding(.vertical, 6)
                             .accessibilityIdentifier("video.card.\(video.id)")
-                            .onTapGesture {
-                                selectedVideo = video
-                            }
                             .onAppear {
                                 if video.id == vm.videos.last?.id { vm.loadMore() }
                             }
@@ -190,7 +185,6 @@ public struct ChannelView: View {
             ForEach(videos) { video in
                 VideoCardView(video: video, onSelect: { selectShort(video, from: videos) })
                     .aspectRatio(9 / 16, contentMode: .fit)
-                    .onTapGesture { selectShort(video, from: videos) }
             }
         }
         .padding(.horizontal)

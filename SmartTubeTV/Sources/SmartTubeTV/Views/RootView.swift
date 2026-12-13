@@ -4,13 +4,10 @@ import SwiftUI
 
 // MARK: - RootView
 //
-// Entry point that decides whether to show the main tab UI or the
-// sign-in screen.
+// Entry point: the main tab UI. Signing in is optional and offered where it is needed.
 
 public struct RootView: View {
-    @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
-    @Environment(BrowseViewModel.self) private var browseVM
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.scenePhase) private var scenePhase
     @State private var cardPresenter = TVCardPresenter()
@@ -18,11 +15,6 @@ public struct RootView: View {
     public init() {}
 
     public var body: some View {
-        @Bindable var browseVM = browseVM
-        // Explicitly read cardDownloadService.state in body so SwiftUI's
-        // @Observable tracking engine registers this view as a subscriber.
-        // Without this, onChange(of: cardDownloadService.state) may not fire
-        // when the state changes on an environment-injected @Observable object.
         Group {
             MainTVTabView()
                 .tvCardPresenter(cardPresenter, api: api)
@@ -37,14 +29,7 @@ public struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { PlayerDisplayMatcher.shared.sceneBecameActive() }
         }
-        .sheet(isPresented: .constant(!auth.isSignedIn && requiresAuth)) {
-            // Sign-in prompt is shown as a dismissible sheet so users
-            // can still browse without being signed in.
-            SignInView()
-        }
     }
-
-    private var requiresAuth: Bool { false }  // guest browsing is allowed
 }
 
 // MARK: - AppSection
