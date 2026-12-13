@@ -1,0 +1,42 @@
+import AVFoundation
+import Foundation
+import Testing
+
+@testable import SmartTubeCore
+@testable import SmartTubeTV
+
+@Suite("Player lifecycle")
+@MainActor
+struct PlayerLifecycleTests {
+    @Test("Coming back to a paused player re-installs the observers suspend removed")
+    func reattachRestoresObservers() {
+        let vm = PlaybackViewModel()
+        vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
+        vm.suspend()
+        #expect(vm.rateObserver == nil)
+        #expect(vm.endObserverTask == nil)
+
+        vm.reattach()
+
+        #expect(vm.rateObserver != nil)
+        #expect(vm.endObserverTask != nil)
+        #expect(vm.playbackFailureObserverTask != nil)
+        #expect(!vm.isPlaying)
+    }
+
+    @Test("Closing the player releases its item, timer and observers")
+    func closeTearsDown() {
+        let vm = PlaybackViewModel()
+        vm.currentVideo = Video(id: "close-1", title: "Video", channelTitle: "Ch")
+        vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
+        vm.setSleepTimer(minutes: 15)
+
+        vm.close()
+
+        #expect(vm.player.currentItem == nil)
+        #expect(vm.parkedVideoId == nil)
+        #expect(vm.sleepTimerMinutes == nil)
+        #expect(vm.endObserverTask == nil)
+        #expect(vm.rateObserver == nil)
+    }
+}

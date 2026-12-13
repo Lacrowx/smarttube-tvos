@@ -437,12 +437,17 @@ public final class PlaybackViewModel {
         }
     }
 
-    deinit {
+    isolated deinit {
         if let obs = timeObserver { player.removeTimeObserver(obs) }
         rateObserver?.invalidate()
         playbackFailureObserverTask?.cancel()
         errorLogObserverTask?.cancel()
         itemStatusObserver?.invalidate()
+        for task in [loadTask, exhaustiveRetryTask, itemObserverTask, endObserverTask, stallObserverTask] {
+            task?.cancel()
+        }
+        for task in [durationObserverTask, phase2Task, prefetchTask] { task?.cancel() }
+        webMRemuxServer?.stop()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.removeTarget(nil)

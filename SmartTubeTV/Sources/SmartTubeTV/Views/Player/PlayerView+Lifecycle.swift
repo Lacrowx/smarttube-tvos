@@ -78,15 +78,17 @@ extension PlayerView {
             vm.updateSettings(store.settings)
             vm.updateAuthToken(authService.accessToken)
             vm.persistCaptionLanguage = { store.settings.preferredCaptionLanguage = $0 }
-            if vm.currentVideoId == video.id {
-                // Spurious appear (e.g. a sheet temporarily covered us) — only resume
-                // if playback was active before the view disappeared, so an intentional
-                // user pause is not overridden (e.g. pause → background → foreground).
+            if let current = vm.currentVideo, vm.player.currentItem != nil {
+                // Back from the channel page: keep the video autoplay or Next moved on to. Only
+                // resume if it was playing, so an intentional pause is not overridden.
+                swipeLog.notice("[PlayerView] back on \(current.id)")
                 if vm.wasPlayingBeforeSuspend {
                     vm.resume()
+                } else {
+                    vm.reattach()
                 }
             } else {
-                vm.load(video: video)
+                vm.load(video: vm.currentVideo ?? video)
             }
             // After the settings: the channel's remembered speed needs them.
             vm.setPlaybackSpeed(vm.effectivePlaybackSpeed)
@@ -96,7 +98,12 @@ extension PlayerView {
             swipeLog.notice("[PlayerView] onDisappear id=\(video.id) isInBackground=\(isInBackground)")
             isVisible = false
             guard !isInBackground else { return }
-            vm.suspend()
+            // The channel page pushed over the player keeps it; otherwise the cover was closed.
+            if channelDestination != nil {
+                vm.suspend()
+            } else {
+                vm.close()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
