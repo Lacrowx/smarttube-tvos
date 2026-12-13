@@ -23,11 +23,12 @@ struct AppSettingsMigrationTests {
     // MARK: - Missing new field → default, other fields preserved
 
     /// Simulates loading settings stored by an old app version that doesn't have
-    /// a field that was added in the current version (e.g. `settingsVersion`).
+    /// a field that was added in a later version (e.g. `tvRecommendedAge`).
     /// The decode must succeed and return the stored values, not fall back to defaults.
     @Test("Old JSON missing new field decodes successfully with stored values preserved")
     func oldJSONMissingNewFieldDecodeSucceeds() throws {
-        // JSON without `settingsVersion` (a field added in the current version)
+        // JSON without `tvRecommendedAge` (a field added in a later version), with keys of
+        // removed settings (`enabledSections`, `settingsVersion`, …) that must be ignored.
         let json = """
             {
                 "preferredQuality": "1080p",
@@ -57,7 +58,8 @@ struct AppSettingsMigrationTests {
                 "deArrowEnabled": true,
                 "audioOnlyMode": true,
                 "preferH264": true,
-                "iCloudSyncEnabled": true
+                "iCloudSyncEnabled": true,
+                "settingsVersion": 1
             }
             """.data(using: .utf8)!
 
@@ -76,12 +78,11 @@ struct AppSettingsMigrationTests {
         #expect(settings.sponsorBlockMinSegmentDuration == 2.5)
         #expect(settings.deArrowEnabled == true)
         #expect(settings.audioOnlyMode == true)
-        #expect(settings.preferH264 == true)
+        // The removed "Prefer H.264" toggle becomes the H.264 codec choice
+        #expect(settings.tvVideoCodec == .h264)
 
-        // Missing field must decode to 0 (the pre-migration sentinel)
-        #expect(
-            settings.settingsVersion == 0,
-            "Old JSON without settingsVersion should decode as 0 (migration sentinel), not fail")
+        // Missing field gets its default
+        #expect(settings.tvRecommendedAge == .anyTime)
     }
 
     // MARK: - Type-mismatched field → default for that field, others preserved
@@ -135,13 +136,11 @@ struct AppSettingsMigrationTests {
         // All other stored values must survive
         #expect(settings.preferredQuality == .q720)
         #expect(settings.playbackSpeed == 2.0)
-        #expect(settings.settingsVersion == 1)
     }
 
     // MARK: - Round-trip: encode then decode preserves all values
 
-    /// Verifies that a full encode → decode cycle preserves every field including
-    /// settingsVersion. This confirms the custom init(from:) and synthesized encode(to:)
+    /// Verifies that a full encode → decode cycle preserves every field. This confirms the custom init(from:) and synthesized encode(to:)
     /// are consistent with each other.
     @Test("Full encode/decode round-trip preserves all settings")
     func roundTripPreservesAllSettings() throws {
@@ -155,7 +154,6 @@ struct AppSettingsMigrationTests {
         original.historyState = .disabled
         original.sponsorBlockEnabled = false
         original.deArrowEnabled = true
-        original.settingsVersion = 1
 
         let encoded = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(AppSettings.self, from: encoded)
@@ -169,7 +167,6 @@ struct AppSettingsMigrationTests {
         #expect(decoded.historyState == original.historyState)
         #expect(decoded.sponsorBlockEnabled == original.sponsorBlockEnabled)
         #expect(decoded.deArrowEnabled == original.deArrowEnabled)
-        #expect(decoded.settingsVersion == original.settingsVersion)
     }
 
     // MARK: - Home rows
@@ -208,6 +205,21 @@ struct AppSettingsMigrationTests {
         #expect(!encoded.contains("backgroundPlayback"))
     }
 
+    @Test("Settings saved with the removed sections, H.264 and schema-version keys still decode")
+    func removedSectionsCodecAndVersionKeysStillDecode() throws {
+        let json = Data(
+            """
+            {"enabledSections": ["home"], "preferH264": true, "settingsVersion": 1, "playbackSpeed": 1.5}
+            """.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(settings.playbackSpeed == 1.5)
+        #expect(settings.tvVideoCodec == .h264)
+        let encoded = try #require(String(data: JSONEncoder().encode(settings), encoding: .utf8))
+        #expect(!encoded.contains("enabledSections"))
+        #expect(!encoded.contains("preferH264"))
+        #expect(!encoded.contains("settingsVersion"))
+    }
+
     @Test("Settings saved with the removed proof-of-origin token server URL still decode")
     func removedTokenServerURLStillDecodes() throws {
         let json = Data(
@@ -234,6 +246,5 @@ struct AppSettingsMigrationTests {
         #expect(settings.playbackSpeed == defaults.playbackSpeed)
         #expect(settings.autoplayEnabled == defaults.autoplayEnabled)
         #expect(settings.sponsorBlockEnabled == defaults.sponsorBlockEnabled)
-        #expect(settings.settingsVersion == 0, "Empty JSON should yield settingsVersion=0 (migration sentinel)")
     }
 }

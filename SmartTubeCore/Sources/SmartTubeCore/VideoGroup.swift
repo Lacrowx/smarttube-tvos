@@ -57,8 +57,8 @@ public struct BrowseSection: Identifiable, Hashable, Sendable {
         case watchLater = "watchLater"
         case settings = "settings"
 
-        /// Canonical display title — single source of truth used by defaultSections,
-        /// allSections, and any code that needs a localised label for a section type.
+        /// Canonical display title — single source of truth used by defaultSections
+        /// and any code that needs a localised label for a section type.
         public var defaultTitle: String {
             switch self {
             case .home: return "Home"
@@ -99,19 +99,6 @@ public struct BrowseSection: Identifiable, Hashable, Sendable {
         BrowseSection(type: .playlists),
         BrowseSection(type: .channels),
     ]
-
-    /// All known sections including extended categories (music, gaming, etc.).
-    public static let allSections: [BrowseSection] =
-        defaultSections + [
-            BrowseSection(type: .recommended),
-            BrowseSection(type: .shorts),
-            BrowseSection(type: .music),
-            BrowseSection(type: .gaming),
-            BrowseSection(type: .news),
-            BrowseSection(type: .live),
-            BrowseSection(type: .sports),
-            BrowseSection(type: .watchLater),
-        ]
 }
 
 // MARK: - Channel

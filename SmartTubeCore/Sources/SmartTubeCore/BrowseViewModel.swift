@@ -190,18 +190,6 @@ public final class BrowseViewModel {
         loadContent(for: section, refresh: true, source: "select")
     }
 
-    /// Rebuilds the visible sections list from settings.
-    /// Call this when AppSettings.enabledSections changes.
-    public func configureSections(_ enabledTypes: [BrowseSection.SectionType]) {
-        let allSections = BrowseSection.allSections
-        let ordered = enabledTypes.compactMap { type in allSections.first { $0.type == type } }
-        sections = ordered.isEmpty ? BrowseSection.defaultSections : ordered
-        // If current section is no longer in the list, switch to first
-        if !sections.contains(currentSection), let first = sections.first {
-            currentSection = first
-        }
-    }
-
     // MARK: - Loading
 
     public func loadContent(for section: BrowseSection? = nil, refresh: Bool = false, source: String = "unknown") {

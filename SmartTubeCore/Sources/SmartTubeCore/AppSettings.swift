@@ -45,9 +45,6 @@ public struct AppSettings: Codable, Equatable {
     public var hideVideoPremieres: Bool
     public var themeName: ThemeName
     public var accentColor: AccentColorChoice
-    /// Ordered list of section types visible in the sidebar/tab bar.
-    /// When empty, all default sections are shown.
-    public var enabledSections: [BrowseSection.SectionType]
 
     // MARK: General
 
@@ -116,12 +113,6 @@ public struct AppSettings: Codable, Equatable {
     /// When `true`, videos load only the audio stream and display the thumbnail.
     /// ~90% data reduction vs 1080p. Live streams are excluded automatically.
     public var audioOnlyMode: Bool
-
-    // MARK: Codec preference
-    /// When `true`, restricts adaptive video format selection to H.264 (`avc1`) only.
-    /// Mirrors Android's `limitVideoCodec("avc1")` opt-in for devices with VP9/AV1
-    /// decoder issues. Defaults to `false` (all codecs allowed).
-    public var preferH264: Bool
 
     /// tvOS video codec for playback above 1080p. YouTube's HLS streams carry H.264 only up
     /// to 1080p; higher tiers are VP9 (needs Apple's supplemental VP9 decoder, tvOS 26.2+)
@@ -215,12 +206,6 @@ public struct AppSettings: Codable, Equatable {
         tvVideoCodec == .h264
     }
 
-    // MARK: Schema version
-    /// Persisted schema version. Starts at 1 for newly stored settings.
-    /// Old JSON lacking this key decodes as 0, signalling a pre-migration store.
-    /// Increment when a breaking schema change requires a migration step.
-    public var settingsVersion: Int
-
     // MARK: Types
 
     /// Canonical ordered list of selectable playback speeds — single source of truth.
@@ -295,7 +280,6 @@ public struct AppSettings: Codable, Equatable {
         hideVideoPremieres = false
         themeName = .system
         accentColor = .system
-        enabledSections = BrowseSection.defaultSections.map(\.type)
         historyState = .enabled
         sponsorBlockEnabled = true
         // Default actions mirror Android's SponsorBlockData defaults:
@@ -319,12 +303,10 @@ public struct AppSettings: Codable, Equatable {
         preferredCaptionLanguage = nil
         deArrowEnabled = false
         audioOnlyMode = false
-        preferH264 = false
         tvVideoCodec = .vp9
         tvDisplayMode = .matchVideo
         tvHomeRows = Set(HomeRowKind.allCases)
         tvRecommendedAge = .anyTime
-        settingsVersion = 1
     }
 }
 
@@ -337,7 +319,6 @@ public struct AppSettings: Codable, Equatable {
 // This custom init(from:) uses decodeIfPresent with per-field defaults so that:
 //  - New fields get their default value when absent from old JSON (forward compatibility).
 //  - Renamed/type-changed fields fall back to defaults rather than wiping everything.
-//  - settingsVersion = 0 in old JSON signals a pre-migration store for future use.
 
 private extension KeyedDecodingContainer {
     /// Decodes T if the key exists and the value is the right type; returns `defaultValue`
@@ -350,7 +331,6 @@ private extension KeyedDecodingContainer {
 extension AppSettings {
     // Explicit CodingKeys keep JSON key names stable even if Swift property names change.
     enum CodingKeys: String, CodingKey {
-        case settingsVersion
         case preferredQuality
         case playbackSpeed
         case rememberSpeedPerChannel
@@ -370,7 +350,6 @@ extension AppSettings {
         case hideVideoPremieres
         case themeName
         case accentColor
-        case enabledSections
         case historyState
         case sponsorBlockEnabled
         case sponsorBlockActions
@@ -381,17 +360,20 @@ extension AppSettings {
         case preferredCaptionLanguage
         case deArrowEnabled
         case audioOnlyMode
-        case preferH264
         case tvVideoCodec
         case tvDisplayMode
         case tvHomeRows
         case tvRecommendedAge
     }
 
+    /// Keys of removed settings that decoding still reads to migrate them.
+    private enum LegacyCodingKeys: String, CodingKey {
+        case preferH264
+    }
+
     public init(from decoder: Decoder) throws {
         let d = AppSettings()  // defaults for any missing/mismatched field
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        settingsVersion = c.safeDecode(Int.self, forKey: .settingsVersion, default: 0)
         preferredQuality = c.safeDecode(VideoQuality.self, forKey: .preferredQuality, default: d.preferredQuality)
         playbackSpeed = c.safeDecode(Double.self, forKey: .playbackSpeed, default: d.playbackSpeed)
         rememberSpeedPerChannel = c.safeDecode(
@@ -414,8 +396,6 @@ extension AppSettings {
         hideVideoPremieres = c.safeDecode(Bool.self, forKey: .hideVideoPremieres, default: d.hideVideoPremieres)
         themeName = c.safeDecode(ThemeName.self, forKey: .themeName, default: d.themeName)
         accentColor = c.safeDecode(AccentColorChoice.self, forKey: .accentColor, default: d.accentColor)
-        enabledSections = c.safeDecode(
-            [BrowseSection.SectionType].self, forKey: .enabledSections, default: d.enabledSections)
         historyState = c.safeDecode(HistoryState.self, forKey: .historyState, default: d.historyState)
         sponsorBlockEnabled = c.safeDecode(Bool.self, forKey: .sponsorBlockEnabled, default: d.sponsorBlockEnabled)
         sponsorBlockActions = c.safeDecode(
@@ -432,8 +412,10 @@ extension AppSettings {
             String?.self, forKey: .preferredCaptionLanguage, default: d.preferredCaptionLanguage)
         deArrowEnabled = c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: d.deArrowEnabled)
         audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: d.audioOnlyMode)
-        preferH264 = c.safeDecode(Bool.self, forKey: .preferH264, default: d.preferH264)
         // Settings saved before the Video Codec picker existed: "Prefer H.264 Codec" on means H.264.
+        let preferH264 =
+            (try? decoder.container(keyedBy: LegacyCodingKeys.self))?
+            .safeDecode(Bool.self, forKey: .preferH264, default: false) ?? false
         tvVideoCodec = c.safeDecode(
             TVVideoCodec.self, forKey: .tvVideoCodec, default: preferH264 ? .h264 : d.tvVideoCodec)
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: d.tvDisplayMode)

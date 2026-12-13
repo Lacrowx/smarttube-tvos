@@ -40,9 +40,6 @@ struct SmartTubeTVApp: App {
                     }
                     warmUpSolverIfSignedIn()
                 }
-                .onChange(of: settingsStore.settings.enabledSections) { _, newSections in
-                    browseViewModel.configureSections(newSections)
-                }
                 .onChange(of: settingsStore.settings.historyState, initial: true) { _, newState in
                     browseViewModel.updateHistoryEnabled(newState == .enabled)
                 }
