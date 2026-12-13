@@ -403,24 +403,6 @@ extension PlaybackViewModel {
     /// Awaits the `wkHLSEarlyTask` started in `loadAsync` (already in-flight).
     /// Returns `true` if a stream reached `readyToPlay`.
 
-    /// Path C of the exhaustiveRetry race: Android VR (Oculus Quest) adaptive path.
-    /// CDN-exempt from rqh=1 / pot= token requirements. Runs concurrently with Path A and B.
-    /// Returns `true` if adaptive composition reached `readyToPlay`.
-    func racePathC(video: Video) async -> Bool {
-        guard !Task.isCancelled else { return false }
-        do {
-            let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
-            if await tryAllStreams(video: video, info: vrInfo, label: "AndroidVR/race", skipMuxed: true) {
-                playerLog.notice("[AndroidVR] ✅ Path C won — AndroidVR adaptive composition")
-                return true
-            }
-        } catch {
-            playerLog.notice("[AndroidVR] ⚠️ Path C fetch failed: \(error)")
-        }
-        playerLog.notice("[AndroidVR] Path C done — AndroidVR adaptive failed")
-        return false
-    }
-
     /// Background quality upgrade after AndroidVR wins the race at low quality (maxH < 480).
     ///
     /// Called from the `raceWon / case 2` block when AndroidVR composes at e.g. 240p for
@@ -1471,47 +1453,6 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Prefetches `AVAssetTrack` metadata for ALL available quality tiers at `.userInitiated`
-    /// priority. Call this when the quality picker opens so that by the time the user taps a
-    /// quality, the tracks are already cached and the switch completes in < 100ms (Fix 2A).
-    func prefetchAllQualityTracks() async {
-        guard let info = playerInfo else { return }
-        guard info.hlsURL == nil else { return }  // HLS doesn't need DASH track prefetch
-        guard let audioURL = info.bestAdaptiveAudioURL else { return }
-        guard !PlaybackQualityManager.urlHasRqhEnforcement(audioURL) else { return }
-
-        let formats = Self.deduplicatedVideoFormats(info.formats)
-        let ua = InnerTubeClients.iOS.userAgent
-
-        // Load audio tracks once — shared across all video qualities.
-        let audioTracks: [AVAssetTrack]
-        if let cached = AVAssetTrackCache.shared.audioTracks(for: audioURL), !cached.isEmpty {
-            audioTracks = cached
-        } else {
-            let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
-            guard let loaded = try? await audioAsset.loadTracks(withMediaType: .audio), !loaded.isEmpty else { return }
-            audioTracks = loaded
-        }
-
-        for fmt in formats.prefix(6) {
-            guard !Task.isCancelled else { return }
-            guard let videoURL = fmt.url else { continue }
-            guard !PlaybackQualityManager.urlHasRqhEnforcement(videoURL) else { continue }
-            guard AVAssetTrackCache.shared.videoTracks(for: videoURL) == nil else { continue }
-            let itag =
-                URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
-            let videoAsset = AVURLAsset(url: videoURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
-            playerLog.notice("[prefetch/picker] pre-warming \(fmt.height)p itag=\(itag)")
-            if let vTracks = try? await videoAsset.loadTracks(withMediaType: .video), !vTracks.isEmpty {
-                AVAssetTrackCache.shared.store(
-                    videoTracks: vTracks, audioTracks: audioTracks,
-                    videoURL: videoURL, audioURL: audioURL)
-                playerLog.notice("⚡ [prefetch/picker] cached \(fmt.height)p itag=\(itag)")
-            }
-        }
-    }
-
     /// Rebuilds the `AVMutableComposition` during a quality switch for DASH/MP4-only videos
     /// (where `hlsURL == nil`). Mirrors `attemptComposition` but does not reset `playerInfo`
     /// or `availableFormats` and does not call `launchPhase2` — this is a mid-playback swap.
@@ -1689,18 +1630,6 @@ extension PlaybackViewModel {
 
     // MARK: - Helpers
 
-    /// Returns the AVFoundation User-Agent for `url` based on its `c=` signing parameter.
-    /// NOTE: This helper is no longer used by `rebuildCompositionForQuality`, which now always
-    /// uses iOS UA. Kept for reference — the original assumption (Android UA needed for
-    /// c=ANDROID URLs) was incorrect; the initial `attemptComposition` path proves iOS UA
-    /// works for all URL signing variants.
-    static func userAgent(for url: URL) -> String {
-        let client =
-            URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "c" })?.value ?? ""
-        return client.hasPrefix("ANDROID") ? InnerTubeClients.Android.userAgent : InnerTubeClients.iOS.userAgent
-    }
-
     /// Returns the best adaptive video-only MP4 URL, respecting the user's quality preference.
     /// When `preferredQuality != .auto`, filters to formats at or below `maxHeight`, sorts
     /// by height descending then bitrate descending. Falls back to highest bitrate when no
@@ -1741,185 +1670,11 @@ extension PlaybackViewModel {
     // MARK: - HLS n-descrambling (simulator only)
 
     #if targetEnvironment(simulator)
-    /// Probes the first segment of an HLS variant playlist.
-    /// Returns `variantURL` unchanged if the segment is already accessible (n is valid).
-    /// If the segment returns 403 (scrambled n), applies the JS solver to descramble the n
-    /// in `variantURL` and returns the corrected URL. When the CDN receives a request with
-    /// the descrambled n, it embeds the descrambled n in all segment URLs it returns, so
-    /// AVPlayer can fetch every segment without receiving 403.
-    private func descrambledVariantURL(_ variantURL: URL, label: String) async -> (URL, HLSVariantProxy?) {
-        let ua = InnerTubeClients.iOS.userAgent
-
-        // 1. Fetch the variant playlist to obtain segment URLs.
-        var req = URLRequest(url: variantURL)
-        req.setValue(ua, forHTTPHeaderField: "User-Agent")
-        req.timeoutInterval = 8
-        guard let (data, _) = try? await URLSession.shared.data(for: req),
-            let text = String(data: data, encoding: .utf8)
-        else {
-            playerLog.notice("[\(label)] n-probe: playlist fetch failed — using original URL")
-            return (variantURL, nil)
-        }
-
-        // 2. Find the first absolute segment URL in the playlist.
-        let lines = text.components(separatedBy: .newlines)
-        guard let segStr = lines.first(where: { !$0.hasPrefix("#") && !$0.isEmpty && $0.hasPrefix("http") }),
-            let segURL = URL(string: segStr)
-        else {
-            playerLog.notice("[\(label)] n-probe: no segment URL found — using original URL")
-            return (variantURL, nil)
-        }
-
-        // 3. HEAD-probe the segment to detect scrambled n.
-        var segReq = URLRequest(url: segURL)
-        segReq.httpMethod = "HEAD"
-        segReq.setValue(ua, forHTTPHeaderField: "User-Agent")
-        segReq.timeoutInterval = 5
-        if let (_, resp) = try? await URLSession.shared.data(for: segReq),
-            let http = resp as? HTTPURLResponse, http.statusCode == 200
-        {
-            playerLog.notice("[\(label)] n-probe: segment 200 — n is valid, no descrambling needed")
-            return (variantURL, nil)
-        }
-
-        // 4. Segment inaccessible (403) — extract scrambled n from the SEGMENT URL, not the
-        //    variant playlist URL. The segment URLs inside the playlist carry an independent n
-        //    that the CDN does NOT change based on the variant URL's n. Descrambling only the
-        //    variant URL's n leaves segment n values scrambled → AVPlayer still gets 403.
-        //    We must rewrite segment n values in the playlist content itself, then serve the
-        //    modified playlist from a local temp file so AVPlayer fetches descrambled segments.
-        playerLog.notice("[\(label)] n-probe: segment not 200 — rewriting segment n in playlist")
-
-        // Extract n from segment URL (YouTube HLS uses path-based /n/VALUE/ format).
-        let segPathParts = segURL.pathComponents
-        let scrambledSegN: String?
-        if let idx = segPathParts.firstIndex(of: "n"), idx + 1 < segPathParts.count,
-            !segPathParts[idx + 1].isEmpty
-        {
-            scrambledSegN = segPathParts[idx + 1]
-        } else if let nItem = URLComponents(url: segURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "n" }),
-            let val = nItem.value, !val.isEmpty
-        {
-            scrambledSegN = val
-        } else {
-            scrambledSegN = nil
-        }
-
-        guard let scrambledN = scrambledSegN else {
-            playerLog.notice("[\(label)] n-probe: could not extract n from segment URL — using original")
-            return (variantURL, nil)
-        }
-
-        // 5. Descramble the segment n via the JS solver.
-        //    Build a synthetic path-format URL so YouTubeNDescrambler.extractNParam can locate n.
-        guard let syntheticURL = URL(string: "https://googlevideo.com/videoplayback/n/\(scrambledN)/seg.ts") else {
-            return (variantURL, nil)
-        }
-        let descrambledSynthetic = await YouTubeNDescrambler.shared.descrambleURL(syntheticURL)
-        guard descrambledSynthetic != syntheticURL else {
-            playerLog.notice("[\(label)] n-probe: solver returned unchanged URL for segment n — using original")
-            return (variantURL, nil)
-        }
-
-        // Extract the descrambled n value from the synthetic result.
-        let descParts = descrambledSynthetic.pathComponents
-        guard let dIdx = descParts.firstIndex(of: "n"), dIdx + 1 < descParts.count,
-            !descParts[dIdx + 1].isEmpty
-        else {
-            return (variantURL, nil)
-        }
-        let descrambledN = descParts[dIdx + 1]
-        playerLog.notice("[\(label)] n-probe: segment n: \(scrambledN) → \(descrambledN)")
-
-        // 6. Rewrite ALL n occurrences in the playlist (path + query-string formats).
-        //    All segments in a YouTube HLS playlist share the same n value, so a single
-        //    replace-all pass covers every segment URL.
-        var rewritten = text
-        rewritten = rewritten.replacingOccurrences(of: "/n/\(scrambledN)/", with: "/n/\(descrambledN)/")
-        // Also handle query-string format (n=OLD covers ?n=OLD& and &n=OLD& and &n=OLD\n)
-        rewritten = rewritten.replacingOccurrences(of: "n=\(scrambledN)", with: "n=\(descrambledN)")
-
-        // 6b. Verify the rewrite: probe the first rewritten segment to confirm 200.
-        //     If still 403, the descrambled n is wrong (solver/player.js mismatch).
-        let rewrittenLines = rewritten.components(separatedBy: .newlines)
-        if let firstRewrittenSeg = rewrittenLines.first(where: {
-            !$0.hasPrefix("#") && !$0.isEmpty && $0.hasPrefix("http")
-        }),
-            let verifyURL = URL(string: firstRewrittenSeg)
-        {
-            playerLog.notice("[\(label)] n-probe: verifying rewritten seg n=\(descrambledN)")
-            var verifyReq = URLRequest(url: verifyURL)
-            verifyReq.httpMethod = "HEAD"
-            verifyReq.setValue(ua, forHTTPHeaderField: "User-Agent")
-            verifyReq.timeoutInterval = 5
-            if let (_, verifyResp) = try? await URLSession.shared.data(for: verifyReq),
-                let verifyHTTP = verifyResp as? HTTPURLResponse
-            {
-                playerLog.notice("[\(label)] n-probe: post-rewrite verify → HTTP \(verifyHTTP.statusCode)")
-                if verifyHTTP.statusCode == 403 {
-                    playerLog.error(
-                        "[\(label)] n-probe: VERIFY FAILED — descrambled n returns 403; reverting to original URL")
-                    return (variantURL, nil)
-                }
-            } else {
-                playerLog.notice("[\(label)] n-probe: post-rewrite verify timed out or failed — proceeding anyway")
-            }
-        }
-
-        // 7. Serve the rewritten playlist via AVAssetResourceLoader (custom URL scheme).
-        //    Using a file:// URL + AVURLAssetHTTPHeaderFieldsKey causes AVPlayer to silently hang
-        //    in .unknown status indefinitely on the iOS Simulator — AVFoundation never fires
-        //    readyToPlay. The file:// + HTTP-header-options combination appears to suppress the
-        //    AVFoundation networking stack that fetches CDN segments, so the item never becomes
-        //    ready. Using a custom non-http scheme instead routes the initial playlist request
-        //    through AVAssetResourceLoader, which returns our pre-rewritten content. AVPlayer then
-        //    fetches CDN segment URLs (https://) via its normal network stack — no file I/O needed.
-        let proxy = HLSVariantProxy(playlistContent: rewritten)
-        let proxyURL = HLSVariantProxy.makeProxyURL()
-        playerLog.notice("[\(label)] n-probe: HLS proxy ready — serving \(rewritten.count) bytes")
-        return (proxyURL, proxy)
-    }
     #endif
 
     // MARK: - yt-dlp HLS simulator fast-path
 
     #if targetEnvironment(simulator)
-    /// Loads a yt-dlp `hls_playlist` URL directly into AVPlayer. Kept for backward compatibility.
-    private func tryYtDlpHLS(_ url: URL, for video: Video) async -> Bool {
-        playerLog.notice("[ytDlp[sim]/HLS]: \(url.absoluteString.prefix(120))")
-        let ua = InnerTubeClients.iOS.userAgent
-        let uaOpts: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]]
-        let asset = AVURLAsset(url: url, options: uaOpts)
-        let item = AVPlayerItem(asset: asset)
-        item.audioTimePitchAlgorithm = .spectral
-        item.preferredForwardBufferDuration = 2.0
-        Task { [weak item] in
-            try? await Task.sleep(for: .seconds(5))
-            item?.preferredForwardBufferDuration = 0
-        }
-        player.replaceCurrentItem(with: item)
-        itemObserverTask?.cancel()
-        for await status in item.statusStream {
-            switch status {
-            case .readyToPlay:
-                playerLog.notice("[benchmark] readyToPlay — ytDlp/HLS — videoId=\(video.id) title=\(video.title)")
-                playerLog.notice("✅ [ytDlp[sim]/HLS] readyToPlay")
-                needsQuickStartup = false
-                isLoading = false
-                player.rate = Float(effectivePlaybackSpeed)
-                isPlaying = true
-                return true
-            case .failed:
-                let err = item.error?.localizedDescription ?? "nil"
-                playerLog.error("❌ [ytDlp[sim]/HLS] AVPlayerItem failed: \(err)")
-                return false
-            case .unknown: continue
-            @unknown default: continue
-            }
-        }
-        return false
-    }
     #endif
 
     // MARK: - Single-method probe (testing only)
@@ -2027,47 +1782,4 @@ extension PlaybackViewModel {
 }
 
 #if targetEnvironment(simulator)
-/// Minimal `AVAssetResourceLoaderDelegate` that serves a pre-rewritten HLS variant playlist
-/// via a custom `smarttubehls://` URL scheme. Simulator-only.
-///
-/// Background: `AVURLAsset(url: file://)` + `AVURLAssetHTTPHeaderFieldsKey` hangs indefinitely
-/// in `.unknown` status — AVFoundation never transitions to `.readyToPlay` on the Simulator.
-/// Routing the initial playlist fetch through `AVAssetResourceLoader` avoids the `file://` code
-/// path while still letting AVPlayer request CDN segment URLs (`https://`) normally.
-private final class HLSVariantProxy: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
-    private let playlistData: Data
-
-    init(playlistContent: String) {
-        self.playlistData = playlistContent.data(using: .utf8) ?? Data()
-    }
-
-    /// Returns a unique `smarttubehls://` URL. Each call produces a new value to prevent caching.
-    static func makeProxyURL() -> URL {
-        let ts = UInt64(Date().timeIntervalSince1970 * 1_000)
-        return URL(string: "smarttubehls://variant/\(ts).m3u8")!
-    }
-
-    // MARK: - AVAssetResourceLoaderDelegate
-
-    func resourceLoader(
-        _ resourceLoader: AVAssetResourceLoader,
-        shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest
-    ) -> Bool {
-        if let info = loadingRequest.contentInformationRequest {
-            // UTI for HLS / M3U8 playlists. AVFoundation uses this to decide how to parse
-            // the returned bytes. "public.m3u-playlist" is the registered UTI for .m3u8.
-            info.contentType = "public.m3u-playlist"
-            info.contentLength = Int64(playlistData.count)
-            info.isByteRangeAccessSupported = false
-        }
-        loadingRequest.dataRequest?.respond(with: playlistData)
-        loadingRequest.finishLoading()
-        return true
-    }
-
-    func resourceLoader(
-        _ resourceLoader: AVAssetResourceLoader,
-        didCancel loadingRequest: AVAssetResourceLoadingRequest
-    ) {}
-}
 #endif

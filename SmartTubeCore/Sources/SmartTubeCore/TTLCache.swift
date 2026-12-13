@@ -58,7 +58,4 @@ public struct TTLCache<Key: Hashable, Value> {
         store.removeValue(forKey: key)
     }
 
-    public mutating func invalidateAll() {
-        store.removeAll()
-    }
 }

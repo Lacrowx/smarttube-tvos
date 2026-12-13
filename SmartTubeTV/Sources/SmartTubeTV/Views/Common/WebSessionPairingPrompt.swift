@@ -46,8 +46,4 @@ struct WebSessionPairingPrompt: ViewModifier {
 }
 
 extension View {
-    /// Handles a scanned Apple TV pairing code (see `WebSessionPairingPrompt`).
-    public func webSessionPairingPrompt(_ invitation: Binding<WebSessionPairing.Invitation?>) -> some View {
-        modifier(WebSessionPairingPrompt(invitation: invitation))
-    }
 }

@@ -9,31 +9,6 @@ import Testing
 @Suite("Audio description tracks")
 struct AudioDescriptionTrackTests {
 
-    @Test func contentKindFromSuffix() {
-        #expect(YouTubeAudioContentKind(contentID: "en.4") == .original)
-        #expect(YouTubeAudioContentKind(contentID: "en-US.2") == .audioDescription)
-        #expect(YouTubeAudioContentKind(contentID: "de-DE.10") == .other)
-        #expect(YouTubeAudioContentKind(contentID: "en") == .other)
-    }
-
-    @Test func parserLabelsAudioDescriptionTrack() {
-        let manifest = """
-            #EXTM3U
-            #EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720
-            https://example.com/original.m3u8
-            #EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720,YT-EXT-AUDIO-CONTENT-ID="en.2"
-            https://example.com/en-ad.m3u8
-            #EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720,YT-EXT-AUDIO-CONTENT-ID="ja-JP.1"
-            https://example.com/ja.m3u8
-            """
-        let tracks = parseHLSAudioLanguages(from: manifest)
-        let audioDescription = tracks.first { $0.contentID == "en.2" }
-        #expect(audioDescription?.isAudioDescription == true)
-        #expect(audioDescription?.isOriginal == false)
-        #expect(audioDescription?.name.hasSuffix("(audio description)") == true)
-        #expect(tracks.first { $0.contentID == "ja-JP.1" }?.isAudioDescription == false)
-    }
-
     @Test func audioDescriptionIsNeverOriginal() {
         let track = AudioTrack(
             id: "en.2", name: "English", languageCode: "en", isOriginal: true, isAudioDescription: true)

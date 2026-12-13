@@ -23,7 +23,4 @@ struct ViewModelLogger: Sendable {
         logger.error("\(message, privacy: .public)")
     }
 
-    func debug(_ message: String) {
-        logger.debug("\(message, privacy: .public)")
-    }
 }

@@ -181,20 +181,6 @@ public struct PlayerInfo: Sendable {
         return audioOnly.max { (rank($0), $0.bitrate ?? 0) < (rank($1), $1.bitrate ?? 0) }?.url
     }
 
-    /// Best AV1 video-only MP4 format taller than 1080p and no taller than `maximumHeight`
-    /// (`nil` = no cap). Highest height, then fps, then bitrate wins. Returns `nil` when the
-    /// video has no playable AV1 above 1080p, so callers keep the regular 1080p path.
-    public func bestAV1UHDVideoFormat(maximumHeight: Int?) -> VideoFormat? {
-        formats
-            .filter {
-                $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("av01") && $0.url != nil
-                    && $0.height > 1080 && $0.height <= (maximumHeight ?? .max)
-            }
-            .max {
-                ($0.height, $0.fps, $0.bitrate ?? 0) < ($1.height, $1.fps, $1.bitrate ?? 0)
-            }
-    }
-
     /// AV1 video-only MP4 formats from `minimumHeight` up to `maximumHeight` (`nil` = no cap),
     /// one per height (best fps, then bitrate), tallest first — the variant ladder for the
     /// tvOS DASH→HLS AV1 item so AVPlayer can still switch quality with bandwidth.
@@ -272,29 +258,6 @@ public struct PlayerInfo: Sendable {
         )
     }
 
-    /// Returns a copy that contains only the muxed (combined video+audio) formats,
-    /// with adaptive-only formats and the dashURL removed.
-    ///
-    /// Used in `tryAllStreams` when loading the muxed direct-MP4 fallback: the quality
-    /// picker is driven by `availableFormats` which is set from `playerInfo.formats`.
-    /// If we passed the full client info (which includes adaptive-only video/audio
-    /// formats), the picker would incorrectly show 720p/480p/etc even though adaptive
-    /// streams are unavailable — every client's adaptive CDN URLs are rqh=1 403 or
-    /// DRM-encrypted. Filtering to muxed-only ensures the picker reflects playback reality.
-    public var asMuxedOnly: PlayerInfo {
-        let muxedFormats = formats.filter {
-            $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains(", ") && $0.url != nil
-        }
-        return PlayerInfo(
-            video: video,
-            formats: muxedFormats,
-            hlsURL: nil,
-            dashURL: nil,
-            captionTracks: captionTracks,
-            trackingURLs: trackingURLs,
-            endCards: endCards
-        )
-    }
 }
 
 // MARK: - APIError

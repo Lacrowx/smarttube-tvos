@@ -89,14 +89,6 @@ public final class SearchViewModel {
         history = await historyStore.all
     }
 
-    /// Removes a single entry from history.
-    public func removeHistoryEntry(_ query: String) {
-        Task {
-            await historyStore.remove(query)
-            history = await historyStore.all
-        }
-    }
-
     /// Clears all history entries.
     public func clearHistory() {
         Task {

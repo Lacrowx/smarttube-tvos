@@ -83,25 +83,6 @@ struct SearchHistoryStoreTests {
 
     // MARK: - Remove
 
-    @Test("Removing a query deletes only that entry")
-    func removeDeletesSingleEntry() async {
-        let store = makeStore()
-        await store.add("to remove")
-        await store.add("to keep")
-        await store.remove("to remove")
-        let entries = await store.all
-        #expect(entries.count == 1)
-        #expect(entries[0].query == "to keep")
-    }
-
-    @Test("Removing a non-existent query is a no-op")
-    func removeNonExistentIsNoOp() async {
-        let store = makeStore()
-        await store.add("present")
-        await store.remove("absent")
-        #expect(await store.all.count == 1)
-    }
-
     // MARK: - Clear
 
     @Test("Clear removes all entries")

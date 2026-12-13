@@ -94,17 +94,6 @@ extension PlaybackViewModel {
         showControls()
     }
 
-    /// Seek to the start of the current chapter (if >3 s in) or to the previous chapter.
-    public func skipToPreviousChapter() {
-        guard let current = currentChapter else { return }
-        if currentTime - current.startTime > 3 {
-            seek(to: current.startTime)
-        } else if let prev = chapters.last(where: { $0.startTime < current.startTime }) {
-            seek(to: prev.startTime)
-        }
-        showControls()
-    }
-
     public func handlePlaybackEnd() {
         if settings.loopEnabled {
             player.seek(to: .zero)

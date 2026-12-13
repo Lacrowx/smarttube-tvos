@@ -73,10 +73,4 @@ public final class RSSFeedsViewModel {
             .filter { seen.insert($0.id).inserted }
     }
 
-    public func removeFeed(id: UUID) {
-        Task {
-            await feedStore.removeFeed(id: id)
-            await fetchAll()
-        }
-    }
 }

@@ -2,8 +2,6 @@ import OSLog
 import SmartTubeCore
 import SwiftUI
 
-private let rootLog = Logger(subsystem: "com.void.smarttube.app", category: "RootView")
-
 // MARK: - RootView
 //
 // Entry point that decides whether to show the main tab UI or the
@@ -14,9 +12,6 @@ public struct RootView: View {
     @Environment(SettingsStore.self) private var store
     @Environment(BrowseViewModel.self) private var browseVM
     @Environment(\.innerTubeAPI) private var api
-    /// Shared download service — observed here so the completion alert is shown
-    /// at a stable level unaffected by context menu dismiss animations on cards.
-    @State private var cardDownloadAlertItem: DownloadAlertItem?
     @State private var isLandscapeLayout = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var cardPresenter = TVCardPresenter()
@@ -106,7 +101,6 @@ struct MainTabView: View {
     @State private var selectedTab: AppSection = .home
     @State private var tabBarBottomInset: CGFloat = 0
     @Environment(\.innerTubeAPI) private var api
-    @Environment(SettingsStore.self) private var store
 
     var body: some View {
         TabView(selection: $selectedTab) {

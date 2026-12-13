@@ -299,9 +299,6 @@ public struct AppSettings: Codable {
         0.25, 0.5, 0.75, 1.0, 1.25, 1.35, 1.45, 1.5, 1.6, 1.75, 1.8, 2.0,
     ]
 
-    /// Canonical ordered list of selectable seek-interval values (seconds) — used by Stepper on iOS and Picker on tvOS.
-    public static let availableSeekOptions: [Int] = [5, 10, 15, 20, 30, 45, 60]
-
     public static let availableGridColumnCounts: ClosedRange<Int> = 1...3
 
     /// `.system` keeps the `AccentColor` asset from the app bundle.

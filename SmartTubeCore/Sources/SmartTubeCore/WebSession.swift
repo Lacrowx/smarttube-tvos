@@ -9,10 +9,6 @@ import Foundation
 /// gets). Cookies from signing in on the website itself do pass it.
 public enum WebSession {
 
-    /// Google's sign-in page for YouTube; returns to the mobile site when done.
-    public static let signInURL = URL(
-        string: "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2F")!
-
     /// Mobile Safari user agent for the sign-in web view. A web view's default user agent
     /// lacks the `Version/… Safari/…` tokens, which Google treats as an embedded browser.
     public static let userAgent =
@@ -20,12 +16,6 @@ public enum WebSession {
         + "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 
     private static let sessionDomains = ["youtube.com", "google.com"]
-
-    /// True once the sign-in has landed back on YouTube with a SAPISID cookie for youtube.com.
-    public static func isComplete(url: URL?, cookies: [HTTPCookie]) -> Bool {
-        guard let host = url?.host?.lowercased(), matches(host, "youtube.com") else { return false }
-        return sapisid(in: cookies) != nil
-    }
 
     /// The SAPISID value for youtube.com among `cookies`, if any.
     public static func sapisid(in cookies: [HTTPCookie]) -> String? {

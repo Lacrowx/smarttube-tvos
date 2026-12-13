@@ -2,14 +2,6 @@ import SwiftUI
 
 // MARK: - ScrollOffsetPreferenceKey
 
-/// Reports the current vertical scroll offset from inside a `ScrollView`.
-/// Use by placing a zero-height `GeometryReader` inside the ScrollView's content and
-/// reading changes via `.onPreferenceChange(ScrollOffsetPreferenceKey.self)`.
-struct ScrollOffsetPreferenceKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
 // MARK: - ScrollOffsetRestorer
 
 /// A zero-size `UIViewRepresentable` that restores the scrollable offset of the nearest

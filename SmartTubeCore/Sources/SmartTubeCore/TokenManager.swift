@@ -104,11 +104,6 @@ public actor TokenManager {
 
     // MARK: - Reads
 
-    public func currentAccessToken() -> String? { accessToken }
-    public func currentRefreshToken() -> String? { refreshToken }
-    public func currentTokenExpiry() -> Date? { tokenExpiry }
-    public func currentAccountName() -> String? { accountName }
-    public func currentAvatarURL() -> URL? { accountAvatarURL }
     public func currentPageId() -> String? { pageId }
     public func isSignedIn() -> Bool { accessToken != nil }
 

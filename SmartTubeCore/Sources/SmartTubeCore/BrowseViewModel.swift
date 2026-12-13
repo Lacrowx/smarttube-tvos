@@ -200,14 +200,6 @@ public final class BrowseViewModel {
         loadContent(for: section, refresh: true, source: "select")
     }
 
-    /// Reloads the given section unconditionally, bypassing the same-section guard in `select`.
-    /// Use this to retry a failed/empty fetch or to recover from an observation gap.
-    public func reload(section: BrowseSection) {
-        browseLog.notice("reload: forcing refresh of \(section.title)")
-        currentSection = section
-        loadContent(for: section, refresh: true, source: "reload")
-    }
-
     /// Rebuilds the visible sections list from settings.
     /// Call this when AppSettings.enabledSections changes.
     public func configureSections(_ enabledTypes: [BrowseSection.SectionType]) {
@@ -298,18 +290,6 @@ public final class BrowseViewModel {
             "loadMore triggered: section=\(currentSection.title) currentCount=\(videoGroups.first?.videos.count ?? 0)")
         isLoadingMore = true  // synchronous guard — prevents duplicate pagination tasks before the Task body runs
         fetchTask = Task { await fetchNextPage(for: currentSection) }
-    }
-
-    /// Refreshes the current section's feed if the last successful fetch was more than
-    /// `threshold` seconds ago (default 15 min). No-op while a fetch is already in flight.
-    public func refreshIfStale(threshold: TimeInterval = 15 * 60) {
-        guard !isLoading else { return }
-        let age = loadedAt.map { Date().timeIntervalSince($0) } ?? .infinity
-        guard age > threshold else { return }
-        let ageDesc = age.isFinite ? "\(Int(age))s" : "never loaded"
-        browseLog.notice(
-            "refreshIfStale: age=\(ageDesc) > threshold=\(Int(threshold))s — refreshing \(currentSection.title)")
-        loadContent(refresh: true, source: "refreshIfStale")
     }
 
     /// Update whether history is enabled. If currently on the history section, reloads it.

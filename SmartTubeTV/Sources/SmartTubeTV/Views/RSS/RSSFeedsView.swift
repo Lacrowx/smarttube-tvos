@@ -10,7 +10,6 @@ struct RSSFeedsView: View {
     @Environment(SettingsStore.self) private var store
     @State private var vm = RSSFeedsViewModel()
     @State private var showAddFeed = false
-    @State private var showManageFeeds = false
 
     @State private var selectedVideo: Video?
     @Environment(\.innerTubeAPI) private var api
@@ -31,9 +30,6 @@ struct RSSFeedsView: View {
         }
         .sheet(isPresented: $showAddFeed, onDismiss: { vm.load() }) {
             AddRSSFeedView()
-        }
-        .sheet(isPresented: $showManageFeeds, onDismiss: { vm.load() }) {
-            ManageRSSFeedsView()
         }
         .tvPlayerCover(item: $selectedVideo, api: api)
         .task {

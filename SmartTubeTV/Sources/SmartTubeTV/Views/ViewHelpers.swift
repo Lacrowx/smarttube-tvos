@@ -24,13 +24,6 @@ struct ChannelDestination: Identifiable, Hashable {
 
 // MARK: - Shared layout constants
 
-/// tvOS: fixed 4 columns (flexible) — predictable across all TV sizes.
-let videoGridColumns = [
-    GridItem(.flexible(), spacing: 40),
-    GridItem(.flexible(), spacing: 40),
-    GridItem(.flexible(), spacing: 40),
-    GridItem(.flexible(), spacing: 40),
-]
 let videoGridRowSpacing: CGFloat = 40
 
 // MARK: - Focused list rows
@@ -132,13 +125,10 @@ enum AppSymbol {
     // MARK: - Navigation / chevrons
     static let chevronLeft = "chevron.left"
     static let chevronRight = "chevron.right"
-    static let chevronUp = "chevron.up"
-    static let chevronDown = "chevron.down"
 
     // MARK: - Playback controls
     static let previousTrack = "backward.end.fill"
     static let nextTrack = "forward.end.fill"
-    static let previousChapter = "backward.end.alt.fill"
     static let nextChapter = "forward.end.alt.fill"
     static let thumbsUp = "hand.thumbsup"
     static let thumbsDown = "hand.thumbsdown"
@@ -158,9 +148,6 @@ enum AppSymbol {
     static let xmark = "xmark"
     static let xmarkCircle = "xmark.circle.fill"
     static let refresh = "arrow.clockwise"
-    static let share = "square.and.arrow.up"
-    static let copyDoc = "doc.on.doc"
-    static let download = "arrow.down.to.line"
     static let update = "arrow.down.circle"
     static let watchLater = "clock.badge"
     static let addToPlaylist = "rectangle.stack.badge.plus"
@@ -174,7 +161,6 @@ enum AppSymbol {
     static let clock = "clock"
     static let questionCircle = "questionmark.circle"
     static let qrcode = "qrcode"
-    static let colorSwatch = "circle.fill"
 
     // MARK: - People / account
     static let personCircle = "person.crop.circle"
@@ -190,7 +176,6 @@ enum AppSymbol {
 
     // MARK: - tvOS Home
     static let play = "play.fill"
-    static let ellipsis = "ellipsis"
     static let seeAll = "square.grid.2x2"
     static let filter = "line.3.horizontal.decrease"
 

@@ -213,23 +213,6 @@ extension PlaybackViewModel {
         }
     }
 
-    /// User-initiated retry after all automatic fallbacks have been exhausted.
-    /// Resets the retry guard and reloads the current video from scratch.
-    public func retryLoad() {
-        guard let video = currentVideo else { return }
-        error = nil
-        retryAttempts = 0
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = nil
-        loadTask?.cancel()
-        isLoading = true
-        loadTask = Task { [weak self] in
-            guard let self else { return }
-            await VideoPreloadCache.shared.invalidatePlayerInfo(for: video.id)
-            await self.loadAsync(video: video)
-        }
-    }
-
     /// Call when the app returns to the foreground and this PlayerView is the visible one.
     /// Reactivates the AVAudioSession and resumes the player if it was playing
     /// before the interruption/background transition.

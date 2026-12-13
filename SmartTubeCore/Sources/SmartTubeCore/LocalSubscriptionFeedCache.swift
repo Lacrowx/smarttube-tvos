@@ -36,13 +36,4 @@ public actor LocalSubscriptionFeedCache {
         cache.set(videos, for: channelId)
     }
 
-    /// Removes the cached entry for `channelId` (e.g. after unfollow).
-    public func invalidate(channelId: String) {
-        cache.invalidate(channelId)
-    }
-
-    /// Clears all cached entries. Call on manual pull-to-refresh.
-    public func invalidateAll() {
-        cache.invalidateAll()
-    }
 }

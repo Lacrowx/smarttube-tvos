@@ -51,75 +51,6 @@ extension InnerTubeAPI {
         }
     }
 
-    /// Fetches player info using the Web client, which returns muxed (video+audio)
-    /// MP4 streams suitable for direct file download and saving to Photos.
-    /// The iOS client only returns adaptive-only streams; the Web client includes
-    /// itag 18 (360p muxed) and itag 22 (720p muxed) in the `formats` array.
-    public func fetchPlayerInfoForDownload(videoId: String) async throws -> PlayerInfo {
-        var body = makeBody(client: webClientContext)
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        let data = try await post(endpoint: "player", body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
-    }
-
-    /// Fetches player info using the WebSafari client with `serviceIntegrityDimensions.poToken`
-    /// and the WKWebView's WEB session `visitorData` in the client context.
-    ///
-    /// Uses `postWebSafari` (not the generic `post()`) because the WebSafari POST method
-    /// sends a proper Safari browser User-Agent and `X-Goog-Visitor-Id` header — without
-    /// these, YouTube returns `playabilityStatus: "ERROR"` ("Video unavailable") with no
-    /// `streamingData` for all videos, regardless of content type.
-    ///
-    /// This mirrors yt-dlp's `web_safari` client approach for BotGuard token delivery:
-    /// pot= token in `serviceIntegrityDimensions`, visitorData in `context.client`,
-    /// html5Preference + signatureTimestamp in `playbackContext`.
-    ///
-    /// Returns a `PlayerInfo` with `&pot=<token>` appended to all format URLs.
-    public func fetchPlayerInfoWebWithPoToken(videoId: String, visitorData webVD: String?) async throws -> PlayerInfo {
-        let hasPot = poToken != nil && poTokenVideoId == videoId
-
-        // Inject the WKWebView's WEB session visitorData into context.client so
-        // YouTube can validate the minted pot= token against the correct session.
-        // Fall back to the API's own visitorData when webVD is not available.
-        var clientFields = (webSafariClientContext["client"] as? [String: Any]) ?? [:]
-        let apiVD = visitorData ?? ""
-        tubeLog.notice(
-            "[InnerTube] fetchPlayerInfoWebWithPoToken: apiVD.len=\(apiVD.count) webVD.len=\(webVD?.count ?? 0) match=\(apiVD == (webVD ?? ""))"
-        )
-        if let vd = webVD, !vd.isEmpty {
-            clientFields["visitorData"] = vd
-        } else if let vd = visitorData {
-            clientFields["visitorData"] = vd
-        }
-
-        let sts = await fetchSignatureTimestampIfNeeded()
-        var cpbc: [String: Any] = ["html5Preference": "HTML5_PREF_WANTS"]
-        if let sts { cpbc["signatureTimestamp"] = sts }
-
-        var body = makeBody(client: ["client": clientFields], includePoToken: hasPot)
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        body["playbackContext"] = ["contentPlaybackContext": cpbc]
-
-        // Pass webVD as X-Goog-Visitor-Id override: ensures the visitor ID in the header
-        // matches context.client.visitorData in the body and the minted pot= token identifier.
-        // Without this, postWebSafari sends api.visitorData (iOS session) in the header
-        // while the body has webVD (WEB session) — YouTube would tie CDN URLs to the iOS
-        // session but our token is minted for the WEB session → CDN validation fails (403).
-        let data = try await postWebSafari(body: body, visitorIdOverride: webVD)
-        var info = try parsePlayerInfo(from: data, videoId: videoId)
-        if hasPot, let pot = poToken {
-            tubeLog.notice(
-                "[InnerTube] ✅ poToken applied to \(videoId, privacy: .public) via WebSafari+pot client (len=\(pot.count))"
-            )
-            info = info.applyingPoToken(pot)
-        }
-        return info
-    }
-
     /// Fetches player info using the Android client.
     /// Used as the primary download fallback: Android CDN URLs are signed with
     /// `c=ANDROID` and are reliably downloadable with a standard Android UA.
@@ -404,29 +335,6 @@ extension InnerTubeAPI {
         return info
     }
 
-    /// Resolves watch-history tracking data through the authenticated player clients.
-    /// Device-code accounts reject the authenticated iOS client with HTTP 400, while
-    /// the TV or WEB client may still return playbackTracking for the same account.
-    public func fetchHistoryTrackingURLs(videoId: String) async -> PlaybackTrackingURLs? {
-        let clients: [(String, () async throws -> PlayerInfo)] = [
-            ("tv-auth", { try await self.fetchPlayerInfoAuthenticated(videoId: videoId) }),
-            ("web-auth", { try await self.fetchPlayerInfoWebAuthenticated(videoId: videoId) }),
-            ("ios-auth", { try await self.fetchPlayerInfoiOSAuthenticated(videoId: videoId) }),
-        ]
-        for (client, fetch) in clients {
-            do {
-                let info = try await fetch()
-                if let urls = info.trackingURLs,
-                    Self.trackingSession(from: urls) != nil
-                {
-                    return urls
-                }
-            } catch {
-            }
-        }
-        return nil
-    }
-
     public func fetchPlayerInfoAuthenticated(videoId: String) async throws -> PlayerInfo {
         // Build a TV client context that includes visitorData when available.
         // YouTube's TV auth endpoint needs visitorData inside context.client to correctly
@@ -642,44 +550,6 @@ extension InnerTubeAPI {
             // The caller cancels this when the player request finds the network blocked;
             // don't send the /player request after that.
             try Task.checkCancellation()
-            let data = try await postWebSafari(body: body, allowBearerFallback: true)
-            guard
-                let tracking = data["playbackTracking"] as? [String: Any],
-                let pbStr = (tracking["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String,
-                let wtStr = (tracking["videostatsWatchtimeUrl"] as? [String: Any])?["baseUrl"] as? String,
-                let pbURL = URL(string: pbStr),
-                let wtURL = URL(string: wtStr)
-            else {
-                tubeLog.notice(
-                    "fetchAuthenticatedTrackingURLs: no tracking data in WEB player response for \(videoId, privacy: .public)"
-                )
-                return nil
-            }
-            tubeLog.notice(
-                "fetchAuthenticatedTrackingURLs: account-bound URLs obtained for \(videoId, privacy: .public)")
-            return PlaybackTrackingURLs(playbackURL: pbURL, watchtimeURL: wtURL)
-        } catch {
-            tubeLog.error(
-                "fetchAuthenticatedTrackingURLs failed for \(videoId, privacy: .public): \(error, privacy: .public)")
-            return nil
-        }
-    }
-
-    /// Same as `fetchAuthenticatedTrackingURLs(videoId:)` but uses the supplied token directly
-    /// instead of reading `self.authToken`. Use this when the caller holds the token but cannot
-    /// guarantee that `setAuthToken` has already propagated to the actor (e.g. prefetch tasks
-    /// that start before `PlaybackViewModel.updateAuthToken` has had a chance to run).
-    public func fetchAuthenticatedTrackingURLs(videoId: String, usingToken token: String) async -> PlaybackTrackingURLs?
-    {
-        do {
-            let body = await buildTrackingURLsBody(videoId: videoId)
-            // Mirror the with-token path: postWebSafari reads authToken / sapisid from the
-            // actor for its auth-scheme dispatch. The actor's authToken should already be set
-            // by the time prefetch runs (PlaybackViewModel's updateAuthToken is called before
-            // prefetch in the standard path). If the caller has a token but the actor doesn't
-            // yet, seed it here so postWebSafari can use Bearer+AuthUser as a fallback when
-            // SAPISIDHASH is unavailable.
-            if authToken == nil { authToken = token }
             let data = try await postWebSafari(body: body, allowBearerFallback: true)
             guard
                 let tracking = data["playbackTracking"] as? [String: Any],

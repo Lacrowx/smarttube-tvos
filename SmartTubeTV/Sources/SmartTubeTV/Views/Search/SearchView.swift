@@ -255,20 +255,6 @@ public struct SearchView: View {
         .onTapGesture { isSearchFocused = false }
     }
 
-    private var placeholderView: some View {
-        VStack(spacing: 16) {
-            Image(systemName: AppSymbol.search)
-                .font(.system(size: 60))
-                .foregroundStyle(.secondary)
-            Text("Search for videos, channels & playlists")
-                .font(.headline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding()
-    }
-
     private var noResultsView: some View {
         VStack(spacing: 16) {
             Image(systemName: AppSymbol.questionCircle)

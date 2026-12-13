@@ -82,35 +82,7 @@ struct CurrentQueueStoreTests {
 
     // MARK: - remove
 
-    @Test("remove(at:) shrinks the queue")
-    func removeShrinksQueue() async {
-        let store = makeStore()
-        await store.append(makeVideo(id: "aaa11111111"))
-        await store.append(makeVideo(id: "bbb22222222"))
-        await store.remove(at: 0)
-        let count = await store.videos.count
-        #expect(count == 1)
-        #expect(await store.videos[0].id == "bbb22222222")
-    }
-
-    @Test("remove(at:) with out-of-range index does not crash")
-    func removeOutOfRangeNoCrash() async {
-        let store = makeStore()
-        await store.remove(at: 99)  // passes if no crash
-    }
-
     // MARK: - move
-
-    @Test("move(from:to:) reorders videos")
-    func moveReorders() async {
-        let store = makeStore()
-        await store.append(makeVideo(id: "aaa11111111"))
-        await store.append(makeVideo(id: "bbb22222222"))
-        await store.append(makeVideo(id: "ccc33333333"))
-        await store.move(from: IndexSet(integer: 0), to: 3)  // move first to last
-        #expect(await store.videos[0].id == "bbb22222222")
-        #expect(await store.videos[2].id == "aaa11111111")
-    }
 
     // MARK: - clear
 
@@ -146,31 +118,6 @@ struct CurrentQueueStoreTests {
     }
 
     // MARK: - asPlaylistInfo
-
-    @Test("asPlaylistInfo uses the reserved playlistID")
-    func asPlaylistInfoId() async {
-        let store = makeStore()
-        let info = await store.asPlaylistInfo
-        #expect(info.id == CurrentQueueStore.playlistID)
-    }
-
-    @Test("asPlaylistInfo reflects current video count")
-    func asPlaylistInfoVideoCount() async {
-        let store = makeStore()
-        await store.append(makeVideo(id: "aaa11111111"))
-        await store.append(makeVideo(id: "bbb22222222"))
-        let info = await store.asPlaylistInfo
-        #expect(info.videoCount == 2)
-    }
-
-    @Test("asPlaylistInfo thumbnailURL matches first video's thumbnailURL")
-    func asPlaylistInfoThumbnail() async {
-        let store = makeStore()
-        let v = makeVideo(id: "aaa11111111")
-        await store.append(v)
-        let info = await store.asPlaylistInfo
-        #expect(info.thumbnailURL == v.thumbnailURL)
-    }
 
     // MARK: - Persistence
 

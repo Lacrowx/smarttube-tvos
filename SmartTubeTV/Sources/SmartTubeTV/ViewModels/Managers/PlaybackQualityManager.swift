@@ -25,7 +25,6 @@ protocol QualityContext: AnyObject {
     var settings: AppSettings { get }
     /// The speed to restore after a quality switch (`PlaybackViewModel.effectivePlaybackSpeed`).
     var effectivePlaybackSpeed: Double { get }
-    var currentVideo: Video? { get }
     var currentTime: TimeInterval { get }
     var toastMessage: String? { get set }
 }

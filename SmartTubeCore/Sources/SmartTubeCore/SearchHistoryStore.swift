@@ -55,12 +55,6 @@ public actor SearchHistoryStore: UserDefaultsBackedStore {
         persist()
     }
 
-    /// Removes the entry matching `query` (case-insensitive). No-op if not found.
-    public func remove(_ query: String) {
-        entries.removeAll { $0.query.lowercased() == query.lowercased() }
-        persist()
-    }
-
     /// Deletes all history entries.
     public func clear() {
         entries = []
@@ -70,5 +64,4 @@ public actor SearchHistoryStore: UserDefaultsBackedStore {
     // MARK: - UserDefaultsBackedStore
 
     func encodedValue() -> [SearchHistoryEntry] { entries }
-    func decodeValue(_ decoded: [SearchHistoryEntry]) { entries = decoded }
 }

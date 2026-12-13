@@ -79,10 +79,6 @@ public struct VideoCardView: View {
     // Split so the tvOS body can wrap the layout in a Button (which handles the
     // Select button press natively) while iOS continues using the bare view.
 
-    private var cardContent: some View {
-        cardBehaviour(layout)
-    }
-
     @ViewBuilder private var layout: some View {
         if compact {
             compactLayout

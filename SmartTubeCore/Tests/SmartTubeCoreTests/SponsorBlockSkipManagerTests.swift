@@ -137,14 +137,4 @@ struct SponsorBlockSkipManagerTests {
 
     // MARK: - 5. reset() clears all state
 
-    @Test("reset() clears segments, toast, and isSkippingSegment")
-    @MainActor func resetClearsState() async {
-        let manager = SponsorBlockSkipManager()
-        manager.sponsorSegments = [SponsorSegment(id: UUID(), start: 0, end: 10, category: .sponsor)]
-        manager.currentToastSegment = SponsorSegment(id: UUID(), start: 5, end: 8, category: .selfPromo)
-        manager.reset()
-        #expect(manager.sponsorSegments.isEmpty)
-        #expect(manager.currentToastSegment == nil)
-        #expect(manager.isSkippingSegment == false)
-    }
 }

@@ -81,7 +81,6 @@ public actor VideoStateStore: UserDefaultsBackedStore {
     // MARK: - UserDefaultsBackedStore
 
     func encodedValue() -> [String: State] { states }
-    func decodeValue(_ decoded: [String: State]) { states = decoded }
 
     func afterPersist() {
         let value = states

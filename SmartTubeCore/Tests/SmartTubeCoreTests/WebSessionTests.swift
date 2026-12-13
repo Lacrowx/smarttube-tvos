@@ -11,26 +11,6 @@ struct WebSessionTests {
         HTTPCookie(properties: [.name: name, .value: value, .domain: domain, .path: "/"]) ?? HTTPCookie()
     }
 
-    @Test func completeOnYouTubeWithSAPISID() {
-        let cookies = [cookie("SAPISID", domain: ".youtube.com", value: "abc")]
-        #expect(WebSession.isComplete(url: URL(string: "https://m.youtube.com/"), cookies: cookies))
-    }
-
-    @Test func notCompleteWhileStillOnGoogleSignIn() {
-        let cookies = [cookie("SAPISID", domain: ".youtube.com")]
-        #expect(!WebSession.isComplete(url: URL(string: "https://accounts.google.com/signin"), cookies: cookies))
-    }
-
-    @Test func notCompleteWithOnlyGoogleSAPISID() {
-        let cookies = [cookie("SAPISID", domain: ".google.com")]
-        #expect(!WebSession.isComplete(url: URL(string: "https://m.youtube.com/"), cookies: cookies))
-    }
-
-    @Test func lookalikeHostIsNotYouTube() {
-        let cookies = [cookie("SAPISID", domain: ".youtube.com")]
-        #expect(!WebSession.isComplete(url: URL(string: "https://notyoutube.com/"), cookies: cookies))
-    }
-
     @Test func sessionCookiesKeepOnlyYouTubeAndGoogle() {
         let cookies = [
             cookie("SID", domain: ".google.com"),

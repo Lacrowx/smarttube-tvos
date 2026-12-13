@@ -52,28 +52,6 @@ public struct AudioTrack: Identifiable, Hashable, Sendable {
 
 // MARK: - YouTube audio content IDs
 
-/// What the numeric suffix of a YouTube audio content ID (`"de-DE.4"`) says about the track.
-public enum YouTubeAudioContentKind: Equatable, Sendable {
-    /// Suffix `.4`: the creator's original audio.
-    case original
-    /// Suffix `.2`: audio description.
-    case audioDescription
-    /// Any other suffix, or none: a dub (human or AI).
-    case other
-
-    public init(contentID: String) {
-        guard let dot = contentID.lastIndex(of: ".") else {
-            self = .other
-            return
-        }
-        switch contentID[contentID.index(after: dot)...] {
-        case "4": self = .original
-        case "2": self = .audioDescription
-        default: self = .other
-        }
-    }
-}
-
 // MARK: - Picker order
 
 public extension Array where Element == AudioTrack {

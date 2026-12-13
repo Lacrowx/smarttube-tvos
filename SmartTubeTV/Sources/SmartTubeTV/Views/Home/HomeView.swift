@@ -16,14 +16,12 @@ public struct HomeView: View {
     @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
 
     // "Home" is always first; its type is .home.
     @State private var selectedSection: BrowseSection = BrowseSection.allSections[0]
     @State private var selectedVideo: Video?
     @State private var selectedPlaylist: Video?
-    @State private var shortsPresentation: ShortsPresentation?
     @State private var channelDestination: ChannelDestination?
     /// #62: nil = show every subscribed channel's videos. Session-only (not persisted
     /// to AppSettings) — reset when the Subscriptions videoGroups reload from scratch,

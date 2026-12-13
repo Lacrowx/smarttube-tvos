@@ -18,19 +18,4 @@ public enum StreamMethodProbeSupport {
     // before any concurrent code runs; after that it is read-only.
     nonisolated(unsafe) public static var forcedStreamMethod: String? = nil
 
-    /// Valid method identifiers accepted by `probeStreamMethod(_:video:)`.
-    public static let knownMethods: [String] = [
-        "ios",
-        "ios-auth",
-        "tvembedded",
-        "tvauth",
-        "websafari",
-        "mweb",
-        "android",
-        "android-vr",
-        "visionos",
-        "web-creator",
-        "web-auth",
-        "wkwebview-hls",
-    ]
 }

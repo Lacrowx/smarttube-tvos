@@ -48,7 +48,4 @@ extension PlaybackViewModel {
         qualityManager.peakBitRate(for: height)
     }
 
-    func reloadHLSItemH264Capped(seekTo time: TimeInterval) async {
-        await qualityManager.reloadHLSItemH264Capped(seekTo: time)
-    }
 }

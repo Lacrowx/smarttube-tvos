@@ -30,9 +30,6 @@ protocol UserDefaultsBackedStore: Actor {
     /// Returns the current in-memory value to encode and persist.
     func encodedValue() -> Value
 
-    /// Assigns a decoded value loaded from UserDefaults to internal storage.
-    func decodeValue(_ decoded: Value)
-
     /// Called immediately after a successful persist to UserDefaults.
     /// Conformers may override this to push the new value to iCloud sync.
     /// Default implementation is a no-op.

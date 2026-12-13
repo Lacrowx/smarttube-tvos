@@ -10,11 +10,9 @@ public struct PlaylistView: View {
     public let playlistId: String
     public let playlistTitle: String
 
-    @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.isLandscapeLayout) private var isLandscapeLayout
     @State private var vm: PlaylistViewModel
     @State private var selectedVideo: Video?
     @State private var channelDestination: ChannelDestination?
@@ -65,14 +63,6 @@ public struct PlaylistView: View {
         Task {
             await CurrentQueueStore.shared.clear()
             dismiss()
-        }
-    }
-
-    private var clearQueueButton: some View {
-        Button(role: .destructive) {
-            clearQueue()
-        } label: {
-            Label("Clear Queue", systemImage: AppSymbol.trash)
         }
     }
 

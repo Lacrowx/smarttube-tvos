@@ -19,17 +19,6 @@ public struct PlayerView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(SettingsStore.self) var store
     @Environment(AuthService.self) var authService
-    @State var showSpeedPicker = false
-    @State var showQualityPicker = false
-    @State var showCaptionPicker = false
-    @State var showAudioTrackPicker = false
-    @State var showSleepTimerPicker = false
-    @State var showMoreMenu = false
-    @State var moreMenuContentHeight: CGFloat = 0
-    @State var showDescriptionSheet = false
-    @State var showCommentsSheet = false
-    @State var slideOffset: CGFloat = 0
-    @State var isTransitioning = false
     @State var channelDestination: ChannelDestination?
     /// True while the app is backgrounded. Prevents `onDisappear` from calling
     /// `suspend()` when iOS fires it as a side-effect of backgrounding rather
@@ -39,13 +28,6 @@ public struct PlayerView: View {
     /// Guards scenePhase handlers so only the visible instance calls handleForeground/handleBackground,
     /// preventing ghost VMs from resuming audio when a new PlayerView is pushed on top.
     @State var isVisible = false
-    /// Drives the quality-change toast shown after the user picks a resolution.
-    @State var qualityToastMessage: String?
-
-    /// Scales player control icon sizes up on iPad so they're easier to tap.
-    var controlScale: CGFloat {
-        1.0
-    }
 
     public init(video: Video, api: InnerTubeAPI) {
         self.video = video

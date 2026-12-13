@@ -178,11 +178,6 @@ public actor VideoPreloadCache {
         await api.setAuthToken(token)
     }
 
-    /// Forward the SAPISID cookie so prefetch WEB_CREATOR requests use SAPISIDHASH auth.
-    public func setSAPISID(_ value: String?) async {
-        await api.setSAPISID(value)
-    }
-
     // MARK: - Public: prefetch
 
     /// Enqueues a background prefetch for all data types for `videoId`.
@@ -243,13 +238,6 @@ public actor VideoPreloadCache {
             "[prefetch] ENQUEUE \(videoId, privacy: .public) priority=\(priority.rawValue, privacy: .public) queueDepth=\(qDepth, privacy: .public) workers=\(wCount, privacy: .public)"
         )
         drainQueue()
-    }
-
-    /// Cancels any in-flight prefetch for `videoId` and removes it from the queue.
-    public func cancelPrefetch(for videoId: String) {
-        prefetchQueue.removeAll { $0.videoId == videoId }
-        prefetchTasks[videoId]?.cancel()
-        prefetchTasks.removeValue(forKey: videoId)
     }
 
     /// `true` while prefetching is paused because YouTube blocked this network.
@@ -461,26 +449,6 @@ public actor VideoPreloadCache {
         touch(videoId)
     }
 
-    /// Stores the WKWebView-extracted HLS master manifest URL for a video.
-    /// TTL matches the `expire=` lifetime of signed manifest URLs (~6h) with a 2h safety margin.
-    /// NOT subject to consume() eviction — survives across multiple load() calls.
-    /// - Parameter isPreWarm: Pass `true` when called from background `preWarm()` extraction,
-    ///   `false` when called from a live race playback path (tryWebViewHLS / Path B win).
-    ///   Phase -1a consults this flag to skip the HEAD probe for preWarm + pot=nil entries.
-    public func store(wkHLSManifestURL url: URL, for videoId: String, isPreWarm: Bool = false) {
-        cacheLog.notice(
-            "[store] wkHLS \(videoId) origin=\(isPreWarm ? "preWarm" : "liveRace") url=\(url.absoluteString.prefix(80))"
-        )
-        wkHLSCache[videoId] = CacheEntry(value: url, storedAt: .init(), ttl: 4 * 3_600)
-        wkHLSIsPreWarmCache[videoId] = isPreWarm
-    }
-
-    /// Returns `true` when the cached wkHLS URL was stored by a background preWarm extraction.
-    /// Returns `false` for live-race extracted URLs or when no URL is cached.
-    public func cachedWKHLSIsPreWarm(for videoId: String) -> Bool {
-        wkHLSIsPreWarmCache[videoId] ?? false
-    }
-
     /// Returns the cached WKWebView HLS master manifest URL if still within TTL, else nil.
     public func cachedWKHLSURL(for videoId: String) -> URL? {
         if DebugFlags.cachingDisabled { return nil }
@@ -490,30 +458,6 @@ public actor VideoPreloadCache {
             return nil
         }
         return entry.value
-    }
-
-    /// Returns true if the cached WKWebView HLS URL was stored within the last `seconds` seconds.
-    /// Phase -1a uses this to skip the HEAD probe for recently-extracted URLs — the URL is
-    /// guaranteed fresh (CDN session active) and the probe round-trip (~0.22s) is wasted work.
-    /// Default threshold: 10s (covers the double-preWarm window before the heartbeat fires).
-    public func isWKHLSURLFresh(for videoId: String, within seconds: TimeInterval = 10) -> Bool {
-        guard let entry = wkHLSCache[videoId] else { return false }
-        return Date().timeIntervalSince(entry.storedAt) < seconds
-    }
-
-    /// Stores the BotGuard pot= token that accompanied the WKWebView HLS URL extraction.
-    /// The token is NOT subject to TTL — it's evicted together with the HLS URL in
-    /// `invalidateWKHLSURL(for:)`. This is the stable storage point for Phase -1a:
-    /// unlike `YouTubeWebViewHLSExtractor.extractedPoToken`, this entry survives the
-    /// nil-reset that happens at the start of every new `extractHLSURL` call.
-    public func store(wkHLSPoToken token: String, for videoId: String) {
-        wkHLSPoTokenCache[videoId] = token
-    }
-
-    /// Returns the cached pot= token for a video, or nil if none was stored.
-    public func cachedPoToken(for videoId: String) -> String? {
-        if DebugFlags.cachingDisabled { return nil }
-        return wkHLSPoTokenCache[videoId]
     }
 
     // MARK: - Public: auth invalidation

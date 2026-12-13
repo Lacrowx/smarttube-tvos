@@ -44,12 +44,6 @@ public final class SponsorBlockSkipManager {
 
     // MARK: - Interface
 
-    public func reset() {
-        sponsorSegments = []
-        currentToastSegment = nil
-        isSkippingSegment = false
-    }
-
     /// Called from the time observer. Handles per-category actions:
     ///   `.skip`      → seeks past the segment automatically.
     ///   `.showToast` → surfaces `currentToastSegment` for the skip button.

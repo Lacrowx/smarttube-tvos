@@ -97,16 +97,6 @@ struct TTLCacheTests {
         #expect(cache.get("b") == 2)
     }
 
-    @Test("invalidateAll clears every entry")
-    func invalidateAllClearsEverything() {
-        var cache = TTLCache<String, Int>(ttl: 60)
-        cache.set(1, for: "a")
-        cache.set(2, for: "b")
-        cache.invalidateAll()
-        #expect(cache.get("a") == nil)
-        #expect(cache.get("b") == nil)
-    }
-
     @Test("cache without maxEntries grows unbounded")
     func noMaxEntriesGrowsUnbounded() {
         var cache = TTLCache<Int, Int>(ttl: 3600)

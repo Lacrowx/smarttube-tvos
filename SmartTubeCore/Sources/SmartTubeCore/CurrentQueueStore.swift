@@ -63,19 +63,6 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
         persist()
     }
 
-    /// Removes the video at `index`. Safe to call with an out-of-range index.
-    public func remove(at index: Int) {
-        guard videos.indices.contains(index) else { return }
-        videos.remove(at: index)
-        persist()
-    }
-
-    /// Moves a video — same semantics as `Array.move(fromOffsets:toOffset:)` used by SwiftUI List.
-    public func move(from source: IndexSet, to destination: Int) {
-        videos.move(fromOffsets: source, toOffset: destination)
-        persist()
-    }
-
     /// Empties the queue and removes the UserDefaults entry.
     public func clear() {
         videos = []
@@ -115,20 +102,9 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
         }
     }
 
-    /// A `PlaylistInfo` stub for rendering the queue row in LibraryView.
-    public var asPlaylistInfo: PlaylistInfo {
-        PlaylistInfo(
-            id: Self.playlistID,
-            title: "Current Queue",
-            videoCount: videos.count,
-            thumbnailURL: videos.first?.thumbnailURL
-        )
-    }
-
     // MARK: - UserDefaultsBackedStore
 
     func encodedValue() -> [Video] { videos }
-    func decodeValue(_ decoded: [Video]) { videos = decoded }
 
     func afterPersist() {
         let value = videos

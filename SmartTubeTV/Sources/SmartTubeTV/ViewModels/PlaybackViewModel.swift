@@ -93,11 +93,6 @@ public final class PlaybackViewModel {
         set { qualityManager.selectedFormat = newValue }
     }
 
-    /// The quality label last chosen by the user — persists even after CDN failure
-    /// clears `selectedFormat`. Use this for UI labels that should show user intent.
-    public var pendingQualityLabel: String {
-        qualityManager.pendingQualityLabel
-    }
     public internal(set) var sponsorSegments: [SponsorSegment] {
         get { sponsorBlockManager.sponsorSegments }
         set { sponsorBlockManager.sponsorSegments = newValue }
@@ -220,31 +215,9 @@ public final class PlaybackViewModel {
     /// Position tracked during a scrub drag; committed to AVPlayer on release.
     public internal(set) var scrubTime: TimeInterval = 0
 
-    /// The chapter whose start time is closest-but-not-greater-than `currentTime`.
-    /// Nil when no chapters are available or the video hasn't started.
-    public var currentChapter: Chapter? {
-        guard !chapters.isEmpty else { return nil }
-        return chapters.last(where: { $0.startTime <= currentTime })
-    }
-
     /// True when there is a chapter ahead of the current playhead position.
     public var hasNextChapter: Bool {
         chapters.contains { $0.startTime > currentTime }
-    }
-
-    /// True when the playhead can be moved backward to a chapter boundary —
-    /// either to the start of the current chapter (if >3 s in) or to the previous one.
-    public var hasPreviousChapter: Bool {
-        guard let current = currentChapter else { return false }
-        if currentTime - current.startTime > 3 { return true }
-        return chapters.contains { $0.startTime < current.startTime }
-    }
-
-    /// True when at least one VIDEO end card is within its display window at the current playhead.
-    /// Used by `PlayerView` to suppress swipe-overlay tap-to-toggle-controls so taps land on cards.
-    public var hasVisibleEndCards: Bool {
-        let ms = Int(currentTime * 1000)
-        return endCards.contains { $0.style == .video && $0.videoId != nil && ms >= $0.startMs && ms <= $0.endMs }
     }
 
     // MARK: - History
@@ -317,13 +290,6 @@ public final class PlaybackViewModel {
     var cacheStatusSummary: String = ""
     /// Task running the exhaustive retry loop; cancelled on new load or retryLoad.
     var exhaustiveRetryTask: Task<Void, Never>?
-    /// Set after a Cannot-Decode failure on the Auto HLS master — forwarded to qualityManager.
-    var hasAppliedH264Cap: Bool {
-        get { qualityManager.hasAppliedH264Cap }
-        set { qualityManager.hasAppliedH264Cap = newValue }
-    }
-    /// True while a SponsorBlock auto-skip seek is in-flight — forwarded to sponsorBlockManager.
-    var isSkippingSegment: Bool { sponsorBlockManager.isSkippingSegment }
     var itemObserverTask: Task<Void, Never>?
     var endObserverTask: Task<Void, Never>?
     var stallObserverTask: Task<Void, Never>?
@@ -336,10 +302,6 @@ public final class PlaybackViewModel {
     /// detect a rapid-repeat stall loop (≥3 stalls in <30s) where seeks re-stall immediately
     /// because the CDN URL is expired/rate-limited. Reset to nil alongside stallCount in load().
     var firstRapidStallTime: Date? = nil
-    var qualityTask: Task<Void, Never>? {
-        get { qualityManager.qualityTask }
-        set { qualityManager.qualityTask = newValue }
-    }
     /// True while `replaceCurrentItem` is executing; guards the rate observer from
     /// treating the transient rate-drop as an unexpected external pause.
     var isSwappingItem: Bool = false
@@ -389,24 +351,8 @@ public final class PlaybackViewModel {
     var tracker: WatchtimeTracker
 
     // AVMediaSelectionGroup (forwarded to AudioTrackManager)
-    @ObservationIgnored nonisolated var audioSelectionGroup: AVMediaSelectionGroup? {
-        get { audioManager.audioSelectionGroup }
-        set { audioManager.audioSelectionGroup = newValue }
-    }
-    @ObservationIgnored var audioOptionsByID: [String: AVMediaSelectionOption] {
-        get { audioManager.audioOptionsByID }
-        set { audioManager.audioOptionsByID = newValue }
-    }
 
     // Caption cues (forwarded to CaptionsManager)
-    var captionCues: [CaptionCue] {
-        get { captionsManager.captionCues }
-        set { captionsManager.captionCues = newValue }
-    }
-    @ObservationIgnored var captionFetchTask: Task<Void, Never>? {
-        get { captionsManager.captionFetchTask }
-        set { captionsManager.captionFetchTask = newValue }
-    }
     /// Timestamp of the last commitScrub(). Used to ignore the spurious
     /// beginScrubbing() that SwiftUI's Slider fires immediately after commitScrub
     /// causes a binding re-evaluation and the slider thumb re-positions itself.
