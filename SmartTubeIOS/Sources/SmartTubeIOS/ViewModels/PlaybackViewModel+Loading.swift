@@ -1476,6 +1476,10 @@ extension PlaybackViewModel {
                 hasNext = await CurrentQueueStore.shared.videoAt(index: idx + 1) != nil
             }
             if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
+            reportedSubscription = nextInfo?.isSubscribed.map { (video.id, $0) }
+            if hasAuthToken {
+                Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
+            }
             if let ch = nextInfo?.chapters, !ch.isEmpty {
                 chapters = ch
                 playerLog.notice("[chapters] applied \(ch.count) chapters for \(video.id)")

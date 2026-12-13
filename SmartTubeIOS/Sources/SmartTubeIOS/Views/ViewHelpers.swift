@@ -184,6 +184,9 @@ enum AppSymbol {
     static let download = "arrow.down.to.line"
     static let update = "arrow.down.circle"
     static let watchLater = "clock.badge"
+    static let subscribe = "person.crop.circle.badge.plus"
+    static let unsubscribe = "person.crop.circle.badge.minus"
+    static let subscribed = "person.crop.circle.badge.checkmark"
     static let audioOnly = "waveform.circle"
 
     // MARK: - Status / info
@@ -230,6 +233,7 @@ enum AccessibilityID {
     static let settingsPageHeader = "settings.pageHeader"
     static let channelFilterPicker = "channel.filterPicker"
     static let channelSponsorBlockButton = "channel.sponsorBlockButton"
+    static let channelSubscribeButton = "channel.subscribeButton"
     static func homeRowSeeAll(_ rowId: String) -> String { "home.row.\(rowId).seeAll" }
     static let homeSignInBanner = "home.signInBanner"
     static let homeRecommendedAge = "home.recommendedAge"

@@ -215,10 +215,14 @@ extension InnerTubeAPI {
             let videos = parseRelatedVideos(from: webData)  // WEB client has compactVideoRenderer; TV client does not
             let status = parseLikeStatus(from: tvData)
             let chapters = parseChapters(from: webData)
+            // Only the signed-in TV response knows; the WEB one is anonymous.
+            let subscribed = Self.parseSubscribed(from: tvData)
             tubeLog.notice(
                 "fetchNextInfo (auth) → related=\(videos.count, privacy: .public) chapters=\(chapters.count, privacy: .public)"
             )
-            return NextInfo(relatedVideos: videos, likeStatus: status, chapters: chapters)
+            let subscribedText = subscribed.map { $0 ? "yes" : "no" } ?? "unknown"
+            tubeLog.notice("fetchNextInfo (auth) → subscribed=\(subscribedText, privacy: .public)")
+            return NextInfo(relatedVideos: videos, likeStatus: status, chapters: chapters, isSubscribed: subscribed)
         } else {
             let data = try await post(endpoint: "next", body: tvBody)
             let videos = parseRelatedVideos(from: data)

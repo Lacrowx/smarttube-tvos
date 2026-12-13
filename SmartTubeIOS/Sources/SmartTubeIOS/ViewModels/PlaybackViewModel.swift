@@ -191,6 +191,8 @@ public final class PlaybackViewModel {
     public var likeStatus: LikeStatus { likeDislike.likeStatus }
     public func like() { likeDislike.like(videoId: currentVideo?.id) }
     public func dislike() { likeDislike.dislike(videoId: currentVideo?.id) }
+    /// What the signed-in `/next` response said about subscribing to this video's channel.
+    var reportedSubscription: (videoId: String, subscribed: Bool)?
     public internal(set) var statsForNerdsVisible: Bool = false
     public internal(set) var statsSnapshot: StatsForNerdsSnapshot = .empty
     /// End-screen cards to overlay during the final seconds of the video.

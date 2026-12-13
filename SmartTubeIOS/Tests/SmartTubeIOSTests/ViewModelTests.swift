@@ -50,6 +50,11 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     var suggestionsResult: [String] = []
     var playlistVideosResult: VideoGroup = VideoGroup(title: "Playlist", videos: [])
     var errorToThrow: Error? = nil
+    /// Thrown only by `subscribe` / `unsubscribe`.
+    var subscriptionError: Error?
+    /// Awaited by `subscribe` / `unsubscribe` before they answer, so a test can look at the
+    /// state while the request is in flight.
+    var subscriptionGate: (@MainActor () async -> Void)?
 
     // MARK: - Protocol conformance
 
@@ -138,6 +143,18 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         calls.append(Call(method: "fetchSubscribedChannels", args: []))
         if let e = errorToThrow { throw e }
         return channelsResult
+    }
+
+    func subscribe(channelId: String) async throws {
+        calls.append(Call(method: "subscribe", args: [channelId]))
+        await subscriptionGate?()
+        if let e = subscriptionError ?? errorToThrow { throw e }
+    }
+
+    func unsubscribe(channelId: String) async throws {
+        calls.append(Call(method: "unsubscribe", args: [channelId]))
+        await subscriptionGate?()
+        if let e = subscriptionError ?? errorToThrow { throw e }
     }
 
     /// Related videos per video ID for `fetchNextInfo`.

@@ -58,6 +58,7 @@ public final class BrowseViewModel {
     private let api: any InnerTubeAPIProtocol
     private let localHistory: LocalWatchHistoryStore
     private let watchLaterMembership: WatchLaterMembershipStore
+    private let subscriptionState: SubscriptionStateStore
     private var fetchTask: Task<Void, Never>?
     private var enrichTask: Task<Void, Never>?
     /// When `false`, the History section returns empty content rather than fetching from YouTube.
@@ -78,10 +79,12 @@ public final class BrowseViewModel {
     public init(
         api: any InnerTubeAPIProtocol = InnerTubeAPI(), initialSection: BrowseSection? = nil,
         localHistory: LocalWatchHistoryStore = .shared,
-        watchLaterMembership: WatchLaterMembershipStore = .shared
+        watchLaterMembership: WatchLaterMembershipStore = .shared,
+        subscriptionState: SubscriptionStateStore = .shared
     ) {
         self.localHistory = localHistory
         self.watchLaterMembership = watchLaterMembership
+        self.subscriptionState = subscriptionState
         self.api = api
         if let initial = initialSection {
             // Ensure the initial section appears in the picker list.
@@ -121,7 +124,17 @@ public final class BrowseViewModel {
             Task { [weak self] in
                 for await _ in NotificationCenter.default.notifications(named: .activeChannelDidChange) {
                     guard let self, self.hasAuthToken else { continue }
+                    self.subscriptionState.reset()
                     self.loadContent(refresh: true, source: "channelSwitch")
+                }
+            })
+        hideObserverTasks.append(
+            Task { [weak self] in
+                for await note in NotificationCenter.default.notifications(named: .subscriptionsDidChange) {
+                    guard let self, let channelId = note.userInfo?["channelId"] as? String else { continue }
+                    self.applySubscriptionChange(
+                        channelId: channelId, subscribed: note.userInfo?["subscribed"] as? Bool ?? false,
+                        channel: note.userInfo?["channel"] as? Channel)
                 }
             })
     }
@@ -147,6 +160,24 @@ public final class BrowseViewModel {
             videoGroups = [VideoGroup(title: BrowseSection.SectionType.watchLater.defaultTitle, videos: [video])]
         } else {
             videoGroups[0].videos.insert(video, at: 0)
+        }
+    }
+
+    /// Keeps an open Channels or Subscriptions section in step with a subscribe/unsubscribe made
+    /// in this app. Other sections pick it up on their next load (they aren't cached).
+    func applySubscriptionChange(channelId: String, subscribed: Bool, channel: Channel?) {
+        switch currentSection.type {
+        case .channels where hasAuthToken:
+            if !subscribed {
+                subscribedChannels.removeAll { $0.id == channelId }
+            } else if var channel, !subscribedChannels.contains(where: { $0.id == channelId }) {
+                channel.isSubscribed = true
+                subscribedChannels.insert(channel, at: 0)
+            }
+        case .subscriptions where hasAuthToken && !subscribed:
+            removeChannel(id: channelId)
+        default:
+            break
         }
     }
 
@@ -297,6 +328,8 @@ public final class BrowseViewModel {
     public func updateAuthToken(_ token: String?) async {
         let wasAuthenticated = hasAuthToken
         hasAuthToken = token != nil
+        // Another account (or none): what it subscribes to is unknown again.
+        if wasAuthenticated != hasAuthToken { subscriptionState.reset() }
         await api.setAuthToken(token)
         if token != nil {
             // Signed in — reload everything
@@ -497,6 +530,7 @@ public final class BrowseViewModel {
                 if !Task.isCancelled {
                     isAuthRequired = channels.isEmpty
                     subscribedChannels = channels
+                    subscriptionState.updateList(channelIds: channels.map(\.id))
                     videoGroups = []
                     let chCount = subscribedChannels.count
                     let authReq = isAuthRequired

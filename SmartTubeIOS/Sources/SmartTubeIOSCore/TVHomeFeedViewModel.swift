@@ -360,6 +360,31 @@ public final class TVHomeFeedViewModel {
                     self.remove { $0.channelId == id }
                 }
             })
+        observerTasks.append(
+            Task { [weak self] in
+                for await note in NotificationCenter.default.notifications(named: .subscriptionsDidChange) {
+                    guard let self, let id = note.userInfo?["channelId"] as? String else { continue }
+                    let subscribed = note.userInfo?["subscribed"] as? Bool ?? false
+                    self.applySubscriptionChange(channelId: id, subscribed: subscribed)
+                }
+            })
+    }
+
+    /// A subscribe/unsubscribe made in this app: an unsubscribed channel's videos leave the
+    /// Subscriptions row at once; after a subscribe the row is fetched again.
+    func applySubscriptionChange(channelId: String, subscribed: Bool) {
+        guard hasAuthToken, loadedAt != nil else { return }
+        guard subscribed else {
+            sources.subscriptions.removeAll { $0.channelId == channelId }
+            recompose()
+            return
+        }
+        let api = self.api
+        Task {
+            guard let subscriptions = await Self.subscriptions(api), !Task.isCancelled else { return }
+            sources.subscriptions = subscriptions
+            recompose()
+        }
     }
 
     private func remove(where shouldRemove: (Video) -> Bool) {

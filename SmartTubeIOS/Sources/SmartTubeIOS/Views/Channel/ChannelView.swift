@@ -50,6 +50,10 @@ public struct ChannelView: View {
         .task(id: vm.channel?.id) {
             guard let id = vm.channel?.id else { return }
             isFollowedLocally = await LocalSubscriptionStore.shared.isFollowing(id)
+            #if os(tvOS)
+            // The channel's own response is anonymous: the account's list says whether it subscribes.
+            if auth.isSignedIn { await subscriptions.loadListIfNeeded(api: api) }
+            #endif
         }
         #if os(tvOS)
         .tvPlayerCover(item: $selectedVideo, api: api)
@@ -339,6 +343,9 @@ public struct ChannelView: View {
                 isExcluded ? "Skips sponsors on this channel again" : "Stops skipping sponsors on this channel"
             )
             .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
+            if auth.isSignedIn {
+                subscribeButton(channel)
+            }
             #endif
             if !auth.isSignedIn {
                 Button {
@@ -361,6 +368,27 @@ public struct ChannelView: View {
     }
 
     #if os(tvOS)
+    private var subscriptions: SubscriptionStateStore { .shared }
+
+    /// Subscribe / Subscribed for the signed-in account; hidden until the subscriptions list
+    /// says which. Selecting it changes at once and changes back if YouTube refuses.
+    @ViewBuilder private func subscribeButton(_ channel: Channel) -> some View {
+        if let subscribed = subscriptions.isSubscribed(to: channel.id) {
+            Button {
+                Task { await subscriptions.toggle(channelId: channel.id, channel: channel, api: api) }
+            } label: {
+                Label(
+                    subscribed ? "Subscribed" : "Subscribe",
+                    systemImage: subscribed ? AppSymbol.subscribed : AppSymbol.subscribe)
+            }
+            // Not disabled while the request runs (focus would leave it); the store ignores
+            // a second press until the first is answered.
+            .secondaryActionButtonStyle()
+            .accessibilityHint(subscribed ? "Unsubscribes from this channel" : "Subscribes to this channel")
+            .accessibilityIdentifier(AccessibilityID.channelSubscribeButton)
+        }
+    }
+
     /// The channel art, full width; the background extension carries it to the screen edges.
     private func channelBanner(_ url: URL) -> some View {
         AsyncImage(url: url) { image in

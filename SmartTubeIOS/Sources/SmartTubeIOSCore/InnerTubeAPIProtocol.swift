@@ -32,6 +32,10 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     // MARK: Library
     func fetchUserPlaylists() async throws -> [PlaylistInfo]
     func fetchSubscribedChannels() async throws -> [Channel]
+    /// Subscribes the signed-in account to a channel (`UC…` ID).
+    func subscribe(channelId: String) async throws
+    /// Unsubscribes the signed-in account from a channel (`UC…` ID).
+    func unsubscribe(channelId: String) async throws
 
     // MARK: Watch next
     func fetchNextInfo(videoId: String) async throws -> NextInfo

@@ -32,6 +32,9 @@ struct TVNativePlayerState: Equatable {
     /// `nil` when the video isn't played from the queue (no shuffle to toggle).
     var queueShuffle: Bool?
     var hasChannel: Bool
+    /// Signed in with a known channel: whether the account subscribes to it (`nil` hides
+    /// Subscribe / Unsubscribe).
+    var subscribed: Bool?
     /// Settings: Up on the remote jumps to the next chapter while the controls are hidden.
     var upSkipsToNextChapter: Bool
 
@@ -56,6 +59,7 @@ struct TVNativePlayerState: Equatable {
         audioOnly = vm.isAudioOnlyMode
         queueShuffle = current.playlistId == CurrentQueueStore.playlistID ? settings.queueShuffleEnabled : nil
         hasChannel = (current.channelId ?? video.channelId)?.isEmpty == false
+        subscribed = vm.subscribedToCurrentChannel
         upSkipsToNextChapter = settings.upSkipsToNextChapter
     }
 }
@@ -332,6 +336,13 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                     UIAction(title: "Go to Channel", image: UIImage(systemName: AppSymbol.personCircle)) { _ in
                         actions.openChannel()
                     })
+            }
+            if let subscribed = state.subscribed {
+                children.append(
+                    UIAction(
+                        title: subscribed ? "Unsubscribe" : "Subscribe",
+                        image: UIImage(systemName: subscribed ? AppSymbol.unsubscribe : AppSymbol.subscribe)
+                    ) { _ in vm.toggleSubscription() })
             }
             let sleepOff = UIAction(title: "Off", state: state.sleepTimerMinutes == nil ? .on : .off) { _ in
                 vm.setSleepTimer(minutes: nil)

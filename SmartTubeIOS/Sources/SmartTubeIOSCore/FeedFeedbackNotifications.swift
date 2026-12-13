@@ -21,4 +21,8 @@ public extension Notification.Name {
     /// Posted by AuthService when the user switches to another channel (Brand Account),
     /// so signed-in feeds reload under the new identity.
     static let activeChannelDidChange = Notification.Name("com.smarttube.activeChannelDidChange")
+    /// Posted by SubscriptionStateStore after this app subscribed to or unsubscribed from a
+    /// channel, so feeds and channel lists drop or pick up that channel without waiting.
+    /// userInfo keys: "channelId" (String), "subscribed" (Bool), "channel" (Channel, optional)
+    static let subscriptionsDidChange = Notification.Name("com.smarttube.subscriptionsDidChange")
 }
