@@ -42,7 +42,7 @@ public struct Comment: Sendable, Identifiable {
     public var replyCount: String = ""
     /// Loads the first page of replies (`InnerTubeAPI.fetchMoreComments(continuation:)`);
     /// nil for a reply, or a comment without replies.
-    public var repliesContinuation: String? = nil
+    public var repliesContinuation: String?
 }
 
 /// One page of top-level comments; `continuation` fetches the next.
