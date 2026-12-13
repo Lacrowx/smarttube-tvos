@@ -40,10 +40,6 @@ extension PlaybackViewModel {
         await qualityManager.fetchHLSVariantURLs(url: url)
     }
 
-    static func deduplicatedVideoFormats(_ formats: [VideoFormat]) -> [VideoFormat] {
-        PlaybackQualityManager.deduplicatedVideoFormats(formats)
-    }
-
     func peakBitRate(for height: Int) -> Double {
         qualityManager.peakBitRate(for: height)
     }

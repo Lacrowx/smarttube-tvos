@@ -448,7 +448,7 @@ extension PlaybackViewModel {
                 return
             }
             playerInfo = info
-            availableFormats = Self.deduplicatedVideoFormats(info.formats)
+            availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
             playerLog.notice(
                 "[loadAsync] availableFormats after initial dedup: raw=\(info.formats.count) deduped=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
             )

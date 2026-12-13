@@ -1006,45 +1006,7 @@ extension InnerTubeAPI {
                 (($0["metadataBadgeRenderer"] as? [String: Any])?["style"] as? String) == "BADGE_STYLE_TYPE_LIVE_NOW"
             } ?? false
 
-        let isShort: Bool = {
-            // Primary signal: reelWatchEndpoint in navigationEndpoint (home, search, most feeds)
-            // Guard with duration ≤ 180 s: YouTube occasionally attaches reelWatchEndpoint to
-            // regular videos (e.g. because they were also published as a Short). The duration
-            // guard prevents those from being misclassified as Shorts. When duration is unknown
-            // (nil) we trust the endpoint signal alone — Shorts with no parsed duration are
-            // still Shorts.
-            if let nav = r["navigationEndpoint"] as? [String: Any], nav["reelWatchEndpoint"] != nil {
-                if duration.map({ $0 <= 180 }) ?? true { return true }
-            }
-            // Secondary signal: thumbnailOverlayTimeStatusRenderer.style == "SHORTS"
-            // (subscriptions feed often omits reelWatchEndpoint and uses this style instead).
-            // Guard with duration ≤ 180 s: regular videos can appear in Shorts-adjacent shelves
-            // with this overlay style, causing false positives. Duration validation prevents
-            // misclassification of videos like vkUokV3Xwp8. Mirrors the guard in parseTileRenderer.
-            let hasShortOverlay =
-                (r["thumbnailOverlays"] as? [[String: Any]])?.contains {
-                    ($0["thumbnailOverlayTimeStatusRenderer"] as? [String: Any])?["style"] as? String == "SHORTS"
-                } ?? false
-            if hasShortOverlay && (duration.map { $0 <= 180 } ?? true) { return true }
-            // Tertiary signal: ustreamerConfig == "GgIIBQ==" — mirrors parseTileRenderer.
-            // Catches compactVideoRenderer Short tiles in TV subs/history feeds that omit both
-            // reelWatchEndpoint and the overlay style.
-            let watchEndpoint = (r["navigationEndpoint"] as? [String: Any])?["watchEndpoint"] as? [String: Any]
-            let ustreamerConfig = watchEndpoint?["ustreamerConfig"] as? String
-            if ustreamerConfig == "GgIIBQ==" && (duration.map { $0 <= 180 } ?? true) { return true }
-            // Quaternary signal: vertical thumbnail (height > width) — another parseTileRenderer mirror.
-            // Guard with duration ≤ 180 s: long-form landscape videos sometimes have portrait
-            // thumbnails (movie trailers, talk show clips). Without the guard any such video
-            // is misclassified as a Short (task #201).
-            let thumbnails = (r["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
-            let isVerticalThumbnail =
-                thumbnails?.contains {
-                    let w = ($0["width"] as? Int) ?? 0
-                    let h = ($0["height"] as? Int) ?? 0
-                    return h > w && w > 0
-                } ?? false
-            return isVerticalThumbnail && (duration.map { $0 <= 180 } ?? true)
-        }()
+        let isShort = isShortVideoRenderer(r, duration: duration)
         if isShort {
             let signal: String
             if let nav = r["navigationEndpoint"] as? [String: Any], nav["reelWatchEndpoint"] != nil {
@@ -1177,33 +1139,7 @@ extension InnerTubeAPI {
         // isShort: apply same 4 signals as parseVideoRenderer (BUG-019 fix).
         // playlistVideoRenderer items appear in Home, Subscriptions, and History feeds
         // and previously had isShort hard-coded to false, bypassing all hideShorts filtering.
-        let isShort: Bool = {
-            // Primary: reelWatchEndpoint in navigationEndpoint
-            if let nav = r["navigationEndpoint"] as? [String: Any], nav["reelWatchEndpoint"] != nil {
-                if duration.map({ $0 <= 180 }) ?? true { return true }
-            }
-            // Secondary: thumbnailOverlayTimeStatusRenderer.style == "SHORTS"
-            let hasShortOverlay =
-                (r["thumbnailOverlays"] as? [[String: Any]])?.contains {
-                    ($0["thumbnailOverlayTimeStatusRenderer"] as? [String: Any])?["style"] as? String == "SHORTS"
-                } ?? false
-            if hasShortOverlay && (duration.map { $0 <= 180 } ?? true) { return true }
-            // Tertiary: ustreamerConfig == "GgIIBQ=="
-            let watchEndpoint = (r["navigationEndpoint"] as? [String: Any])?["watchEndpoint"] as? [String: Any]
-            if watchEndpoint?["ustreamerConfig"] as? String == "GgIIBQ=="
-                && (duration.map { $0 <= 180 } ?? true)
-            {
-                return true
-            }
-            // Quaternary: vertical thumbnail (height > width), guarded by duration
-            let isVerticalThumbnail =
-                thumbnails?.contains {
-                    let w = ($0["width"] as? Int) ?? 0
-                    let h = ($0["height"] as? Int) ?? 0
-                    return h > w && w > 0
-                } ?? false
-            return isVerticalThumbnail && (duration.map { $0 <= 180 } ?? true)
-        }()
+        let isShort = isShortVideoRenderer(r, duration: duration)
         if isShort {
             tubeLog.debug(
                 "playlistVideoRenderer isShort=true id=\(videoId, privacy: .public) duration=\(Int(duration ?? -1))")
@@ -1231,6 +1167,33 @@ extension InnerTubeAPI {
             setVideoId: setVideoId,
             badges: []
         )
+    }
+
+    /// Whether a `videoRenderer` or `playlistVideoRenderer` is a Short. Only videos of at most
+    /// 180 s (or of unknown length) can be: YouTube sometimes attaches Shorts signals to
+    /// regular videos (also published as a Short, shown in Shorts-adjacent shelves, or with a
+    /// portrait thumbnail such as a trailer). Any one signal is enough:
+    /// - `reelWatchEndpoint` in `navigationEndpoint` (home, search, most feeds);
+    /// - the `SHORTS` time-status overlay (the subscriptions feed often has only this);
+    /// - `ustreamerConfig == "GgIIBQ=="` (TV subs/history tiles), as in `parseTileRenderer`;
+    /// - a portrait thumbnail (height > width), as in `parseTileRenderer`.
+    private func isShortVideoRenderer(_ renderer: [String: Any], duration: TimeInterval?) -> Bool {
+        guard duration.map({ $0 <= 180 }) ?? true else { return false }
+        let navigationEndpoint = renderer["navigationEndpoint"] as? [String: Any]
+        if navigationEndpoint?["reelWatchEndpoint"] != nil { return true }
+        let hasShortOverlay =
+            (renderer["thumbnailOverlays"] as? [[String: Any]])?.contains {
+                ($0["thumbnailOverlayTimeStatusRenderer"] as? [String: Any])?["style"] as? String == "SHORTS"
+            } ?? false
+        if hasShortOverlay { return true }
+        let watchEndpoint = navigationEndpoint?["watchEndpoint"] as? [String: Any]
+        if watchEndpoint?["ustreamerConfig"] as? String == "GgIIBQ==" { return true }
+        let thumbnails = (renderer["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
+        return thumbnails?.contains {
+            let w = ($0["width"] as? Int) ?? 0
+            let h = ($0["height"] as? Int) ?? 0
+            return h > w && w > 0
+        } ?? false
     }
 
     // MARK: - WEB shortsLockupViewModel parser

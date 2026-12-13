@@ -618,7 +618,7 @@ extension PlaybackViewModel {
         playerLog.notice("[\(label)/adaptive] videoItag=\(videoItag) client=\(clientParam) audioItag=\(audioItag)")
 
         playerInfo = info
-        let newFormats = Self.deduplicatedVideoFormats(info.formats)
+        let newFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
         // Never reduce quality options — same policy as attemptURL.
         let maxCurrentHeight = availableFormats.map(\.height).max() ?? 0
         let maxNewHeight = newFormats.map(\.height).max() ?? 0
@@ -700,30 +700,7 @@ extension PlaybackViewModel {
             let vTracks: [AVAssetTrack]
             let aTracks: [AVAssetTrack]
             do {
-                // AVAssetTrack is not Sendable in Swift 6 strict mode.
-                // Wrap the pair so AsyncStream<TrackBox?> satisfies Sendable.
-                // Ownership is transferred atomically through the stream; no concurrent
-                // access occurs after the box is read on the main actor.
-                struct TrackBox: @unchecked Sendable {
-                    let video: [AVAssetTrack]
-                    let audio: [AVAssetTrack]
-                }
-                let (raceStream, raceCont) = AsyncStream<TrackBox?>.makeStream()
-
-                // loadTracks on thread pool — yields result or nil on error
-                Task.detached {
-                    let box: TrackBox? = try? await { () async throws -> TrackBox in
-                        async let v = videoAsset.loadTracks(withMediaType: .video)
-                        async let a = audioAsset.loadTracks(withMediaType: .audio)
-                        let (vv, aa) = try await (v, a)
-                        return TrackBox(video: vv, audio: aa)
-                    }()
-                    raceCont.yield(box)
-                    raceCont.finish()
-                }
-
-                // Timeout task — prevents indefinite CDN hang for rqh=1 Bearer experiments.
-                // After finish() is called by either task, subsequent yield/finish are no-ops.
+                // Timeout — prevents indefinite CDN hang for rqh=1 Bearer experiments.
                 // On tvOS/iOS: AndroidVR gets 2s — the firstByte probe (Range: bytes=0-0) is a
                 // false positive for rqh=1 CDN enforcement: the CDN serves the first byte (206)
                 // but stalls actual AVURLAsset segment requests. fast non-rqh videos complete
@@ -731,16 +708,8 @@ extension PlaybackViewModel {
                 // fix1/tvOS: 2s validated correct. fix_task240: apply same 2s cap to iOS — log
                 // shows 8s × 2 (race + serial) = 16s wasted on `cnsKl2JouOc` class of video.
                 let isVRAttempt = clientParam == "ANDROID_VR"
-                let timeoutNs: UInt64 = isVRAttempt ? 2_000_000_000 : 3_000_000_000
-                Task.detached {
-                    try? await Task.sleep(nanoseconds: timeoutNs)
-                    raceCont.yield(nil)
-                    raceCont.finish()
-                }
-
-                if let firstOrNil = await raceStream.first(where: { @Sendable _ in true }),
-                    let box = firstOrNil
-                {
+                let timeout: Duration = isVRAttempt ? .seconds(2) : .seconds(3)
+                if let box = await LoadedTracks.load(video: videoAsset, audio: audioAsset, timeout: timeout) {
                     vTracks = box.video
                     aTracks = box.audio
                 } else {
@@ -908,7 +877,7 @@ extension PlaybackViewModel {
                 return
             }
             playerInfo = vrInfo
-            let vrFormats = Self.deduplicatedVideoFormats(vrInfo.formats)
+            let vrFormats = PlaybackQualityManager.deduplicatedVideoFormats(vrInfo.formats)
             let maxCurrentH = availableFormats.map(\.height).max() ?? 0
             let maxVRH = vrFormats.map(\.height).max() ?? 0
             // Only update availableFormats (quality-picker options) when at least one format
@@ -952,28 +921,8 @@ extension PlaybackViewModel {
         let videoAsset = AVURLAsset(url: videoURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
         let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
         playerLog.notice("[prefetch] pre-warming tracks for preferredQuality=\(maxH)p (itag=\(itag))")
-        struct PrefetchTrackBox: @unchecked Sendable {
-            let video: [AVAssetTrack]
-            let audio: [AVAssetTrack]
-        }
-        let (stream, cont) = AsyncStream<PrefetchTrackBox?>.makeStream()
-        Task.detached {
-            let box: PrefetchTrackBox? = try? await { () async throws -> PrefetchTrackBox in
-                async let v = videoAsset.loadTracks(withMediaType: .video)
-                async let a = audioAsset.loadTracks(withMediaType: .audio)
-                let (vv, aa) = try await (v, a)
-                return PrefetchTrackBox(video: vv, audio: aa)
-            }()
-            cont.yield(box)
-            cont.finish()
-        }
-        Task.detached {
-            try? await Task.sleep(for: .seconds(60))
-            cont.yield(nil)
-            cont.finish()
-        }
-        if let result = await stream.first(where: { @Sendable _ in true }),
-            let box = result, !box.video.isEmpty, !box.audio.isEmpty
+        if let box = await LoadedTracks.load(video: videoAsset, audio: audioAsset, timeout: .seconds(60)),
+            !box.video.isEmpty, !box.audio.isEmpty
         {
             AVAssetTrackCache.shared.store(
                 videoTracks: box.video, audioTracks: box.audio,
@@ -1020,29 +969,7 @@ extension PlaybackViewModel {
                 playerLog.notice("⚡ [quality/DASH] loadTracks cache hit (itag=\(videoItag)) — skipping CDN round-trip")
             } else {
                 do {
-                    struct TrackBox: @unchecked Sendable {
-                        let video: [AVAssetTrack]
-                        let audio: [AVAssetTrack]
-                    }
-                    let (raceStream, raceCont) = AsyncStream<TrackBox?>.makeStream()
-                    Task.detached {
-                        let box: TrackBox? = try? await { () async throws -> TrackBox in
-                            async let v = videoAsset.loadTracks(withMediaType: .video)
-                            async let a = audioAsset.loadTracks(withMediaType: .audio)
-                            let (vv, aa) = try await (v, a)
-                            return TrackBox(video: vv, audio: aa)
-                        }()
-                        raceCont.yield(box)
-                        raceCont.finish()
-                    }
-                    Task.detached {
-                        try? await Task.sleep(for: .seconds(10))
-                        raceCont.yield(nil)
-                        raceCont.finish()
-                    }
-                    if let firstOrNil = await raceStream.first(where: { @Sendable _ in true }),
-                        let box = firstOrNil
-                    {
+                    if let box = await LoadedTracks.load(video: videoAsset, audio: audioAsset, timeout: .seconds(10)) {
                         vTracks = box.video
                         aTracks = box.audio
                         AVAssetTrackCache.shared.store(
