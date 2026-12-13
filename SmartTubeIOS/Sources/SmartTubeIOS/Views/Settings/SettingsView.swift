@@ -170,16 +170,16 @@ public struct SettingsView: View {
         return Section("Player") {
             SettingsPicker(
                 "Playback Speed", selection: $store.settings.playbackSpeed, options: AppSettings.availableSpeeds
-            ) { s in
-                Text(s == 1.0 ? "Normal" : "\(s, specifier: "%.2g")×")
+            ) { speed in
+                Text(speed == 1.0 ? "Normal" : "\(speed, specifier: "%.2g")×")
             }
 
             #if !os(iOS)
             SettingsPicker(
                 "Default Quality", selection: $store.settings.preferredQuality,
                 options: AppSettings.VideoQuality.allCases
-            ) { q in
-                Text(q.rawValue.capitalized)
+            ) { quality in
+                Text(quality.rawValue.capitalized)
             }
             .accessibilityIdentifier("settings.preferredQualityPicker")
 
@@ -274,7 +274,7 @@ public struct SettingsView: View {
         case "pt-BR"?: return Text("Portuguese (Brazil)")
         case "zh-Hans"?: return Text("Chinese (Simplified)")
         case "original"?: return Text("Original Track Only")
-        case let other?: return Text(verbatim: other)
+        case let other?: return Text(verbatim: other)  // verbatim: a language code we have no name for
         }
     }
 
@@ -361,8 +361,10 @@ public struct SettingsView: View {
     /// Theme, accent colour, thumbnails (and grid columns on iOS).
     @ViewBuilder var appearanceRows: some View {
         @Bindable var store = store
-        SettingsPicker("Theme", selection: $store.settings.themeName, options: AppSettings.ThemeName.allCases) { t in
-            Text(t.rawValue)
+        SettingsPicker(
+            "Theme", selection: $store.settings.themeName, options: AppSettings.ThemeName.allCases
+        ) { theme in
+            Text(theme.rawValue)
         }
         .accessibilityIdentifier("settings.themeRow")
         SettingsPicker(
