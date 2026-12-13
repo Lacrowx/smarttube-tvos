@@ -167,10 +167,10 @@ final class AppUpdateModel {
     private func waitForInstall(of app: ATVLoadlyClient.App, by server: any UpdateServer) async {
         for poll in 1...720 {
             await sleep(.seconds(5))
-            // An unanswered question is no answer: keep waiting, but close only on a yes.
-            let installing = try? await server.isInstalling(app)
-            guard installing == false else {
-                if poll >= 6, installing == true, presented != nil { return quit() }
+            // An unanswered question is no answer: keep waiting. atvloadly can stop answering
+            // while it installs, so the app closes then too.
+            guard let installing = try? await server.isInstalling(app), !installing else {
+                if poll >= 6, presented != nil { return quit() }
                 continue
             }
             await sleep(.seconds(15))

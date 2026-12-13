@@ -221,14 +221,14 @@ struct AppUpdateModelTests {
         #expect(world.searches.map(\.count) == [254])
     }
 
-    @Test("Without an answer from atvloadly the app stays open")
-    func noAnswerKeepsAppOpen() async throws {
+    @Test("Without an answer from atvloadly the app still closes for the install")
+    func noAnswerStillClosesApp() async throws {
         let world = try World()
         try world.startServer()
         world.server?.unanswered = true
         await world.checkAndShow()
         await world.model.install()
-        #expect(world.quits == 0)
+        #expect(world.quits == 1)
     }
 
     @Test("Keep Watching leaves the app open")
