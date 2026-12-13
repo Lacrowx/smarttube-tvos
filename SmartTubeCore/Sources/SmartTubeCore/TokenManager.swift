@@ -44,7 +44,6 @@ public actor TokenManager {
     private var tokenExpiry: Date?
     private var accountName: String?
     private var accountAvatarURL: URL?
-    private var pageId: String?
 
     private let service: String
     /// Where the items are kept (`KeychainAccessGroup`); nil leaves it to the keychain.
@@ -103,12 +102,10 @@ public actor TokenManager {
         tokenExpiry = snap.tokenExpiry
         accountName = snap.accountName
         accountAvatarURL = snap.accountAvatarURL
-        pageId = snap.pageId
     }
 
     // MARK: - Reads
 
-    public func currentPageId() -> String? { pageId }
     public func isSignedIn() -> Bool { accessToken != nil }
 
     // MARK: - Mutations
@@ -130,7 +127,6 @@ public actor TokenManager {
     }
 
     public func setPageId(_ value: String?) {
-        pageId = value
         Self.kcSet(service: service, group: accessGroup, key: "st_page_id", value: value)
     }
 
@@ -152,7 +148,6 @@ public actor TokenManager {
         tokenExpiry = nil
         accountName = nil
         accountAvatarURL = nil
-        pageId = nil
         deleteFromKeychain()
         continuation?.yield(.signedOut)
     }

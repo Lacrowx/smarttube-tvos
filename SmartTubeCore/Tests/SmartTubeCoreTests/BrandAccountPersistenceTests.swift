@@ -28,7 +28,6 @@ struct BrandAccountPersistenceTests {
 
         await tm.clearToken()
 
-        #expect(await tm.currentPageId() == nil)
         #expect(TokenManager(keychainService: service).initialSnapshot.pageId == nil)
     }
 

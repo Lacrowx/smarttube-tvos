@@ -1192,17 +1192,4 @@ extension PlaybackViewModel {
         let bounds = UIScreen.main.nativeBounds
         return Int(min(bounds.width, bounds.height))
     }
-
-    // MARK: - HLS n-descrambling (simulator only)
-
-    #if targetEnvironment(simulator)
-    #endif
-
-    // MARK: - yt-dlp HLS simulator fast-path
-
-    #if targetEnvironment(simulator)
-    #endif
 }
-
-#if targetEnvironment(simulator)
-#endif

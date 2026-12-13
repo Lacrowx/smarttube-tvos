@@ -179,9 +179,6 @@ public actor VideoPreloadCache {
         deArrowEnabled: Bool,
         priority: PrefetchPriority
     ) {
-        // Global kill-switch: DebugFlags.cachingDisabled covers both the hardcoded flag
-        // and the --uitesting-disable-prefetch launch argument.
-        if DebugFlags.cachingDisabled { return }
         // Playlist IDs are not video IDs — skip them to avoid wasted /player calls.
         let isPlaylistId = videoId == "WL" || videoId == "LL" || videoId.hasPrefix("PL")
         if isPlaylistId { return }
@@ -347,13 +344,6 @@ public actor VideoPreloadCache {
     /// returned even when stale, with the type added to `staleFields` — so callers can
     /// use the value immediately and revalidate in the background.
     public func consume(videoId: String) -> CachedVideoData {
-        if DebugFlags.cachingDisabled {
-            cacheLog.notice("[consume] caching disabled — returning empty for \(videoId, privacy: .public)")
-            return CachedVideoData(
-                playerInfo: nil, trackingURLs: nil, nextInfo: nil,
-                endCards: nil, sponsorSegments: nil, deArrowBranding: nil,
-                staleFields: [])
-        }
         touch(videoId)
         // Disk warm-up (Phase J): populate in-memory cache from disk on cold path.
         // Disk-loaded entries use storedAt: .distantPast so SWR treats them as stale

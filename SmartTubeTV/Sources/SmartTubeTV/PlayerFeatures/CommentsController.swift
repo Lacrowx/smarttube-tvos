@@ -25,8 +25,6 @@ final class CommentsController {
     /// a view is built.
     @ObservationIgnored private var repliesByComment: [Comment.ID: CommentRepliesController] = [:]
 
-    var hasMore: Bool { continuation != nil }
-
     private let api: InnerTubeAPI
     private let logError: (String) -> Void
 
@@ -108,8 +106,6 @@ final class CommentRepliesController {
     private(set) var failed = false
     /// The next page; first the comment's `repliesContinuation`.
     private var continuation: String?
-
-    var hasMore: Bool { continuation != nil }
 
     private let api: InnerTubeAPI
     private let logError: (String) -> Void
