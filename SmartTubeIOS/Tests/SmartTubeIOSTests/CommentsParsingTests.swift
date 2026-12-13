@@ -42,14 +42,14 @@ struct CommentsParsingTests {
             "frameworkUpdates": ["entityBatchUpdate": ["mutations": [entity("c1", likes: blank, replies: blank)]]]
         ]
         let comment = InnerTubeAPI.parseCommentEntities(from: json).first
-        #expect(comment?.likeCount == "")
-        #expect(comment?.replyCount == "")
+        #expect(comment?.likeCount.isEmpty == true)
+        #expect(comment?.replyCount.isEmpty == true)
     }
 
     @Test("Counts lose surrounding spaces")
     func trimmedCounts() {
         #expect(InnerTubeAPI.commentCount(" 12 ") == "12")
-        #expect(InnerTubeAPI.commentCount(nil) == "")
+        #expect(InnerTubeAPI.commentCount(nil).isEmpty)
     }
 
     @Test("The next page token is the list's last continuation item, not the sort menu's")
