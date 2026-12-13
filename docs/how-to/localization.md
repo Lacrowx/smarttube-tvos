@@ -7,25 +7,24 @@
 ### Languages
 | Code | Language | Coverage |
 |------|----------|----------|
-| `ar` | Arabic | 91% |
-| `de` | German | 91% |
+| `ar` | Arabic | 100% |
+| `de` | German | 100% |
 | `en` | English (source) | — |
-| `es` | Spanish | 91% |
-| `fr` | French | 91% |
-| `hi` | Hindi | 91% |
-| `id` | Indonesian | 91% |
-| `it` | Italian | 91% |
-| `ja` | Japanese | 91% |
-| `ko` | Korean | 91% |
-| `pt-BR` | Portuguese (Brazil) | 91% |
-| `ru` | Russian | 91% |
-| `sr` | Serbian | 91% |
-| `hr` | Croatian | 91% |
-| `tr` | Turkish | 91% |
-| `zh-Hans` | Chinese (Simplified) | 91% |
+| `es` | Spanish | 100% |
+| `fr` | French | 100% |
+| `hi` | Hindi | 100% |
+| `id` | Indonesian | 100% |
+| `it` | Italian | 100% |
+| `ja` | Japanese | 100% |
+| `ko` | Korean | 100% |
+| `pt-BR` | Portuguese (Brazil) | 100% |
+| `ru` | Russian | 100% |
+| `sr` | Serbian | 100% |
+| `hr` | Croatian | 100% |
+| `tr` | Turkish | 100% |
+| `zh-Hans` | Chinese (Simplified) | 100% |
 
-**Total keys: 206** (plus the empty key). 18 keys added after the last translation pass have no translations yet
-(Parental Controls, the playlist actions, Hide Watched Videos and a few others); run the script below to fill them in.
+**Total keys: 206** (plus the empty key). Every key is translated in all 15 languages.
 
 The strings file lives at:
 ```
