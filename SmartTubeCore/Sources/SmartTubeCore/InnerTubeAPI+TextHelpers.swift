@@ -173,7 +173,29 @@ extension InnerTubeAPI {
         return result
     }
 
+    /// A view count from a metadata line that may also be the age or something else:
+    /// "1.2K views" and "829 watching" count, "3 days ago" does not. A compact count
+    /// ("1.2K") counts on its own; a plain number only next to "view" or "watching".
+    func extractViewCount(_ text: String) -> Int? {
+        let lower = text.lowercased()
+        if lower.contains("view") || lower.contains("watching") { return extractNumber(text) }
+        return extractCompactNumber(text)
+    }
+
+    /// Whether `lowerText` names bots as a word ("bot", "bots"), not inside "both" or "robot".
+    static func mentionsBot(_ lowerText: String) -> Bool {
+        lowerText.range(of: #"\bbots?\b"#, options: .regularExpression) != nil
+    }
+
     func extractNumber(_ text: String) -> Int? {
+        if let compact = extractCompactNumber(text) { return compact }
+        // Plain path: strip non-digits (handles commas in "1,234 views")
+        let digits = text.replacingOccurrences(of: ",", with: "")
+            .components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
+        return digits.isEmpty ? nil : Int(digits)
+    }
+
+    private func extractCompactNumber(_ text: String) -> Int? {
         // Suffix path: extract leading decimal + K/M/B multiplier (e.g. "1.5K" → 1500)
         let pattern = #"([\d,]+(?:\.\d+)?)\s*([KkMmBb])\b"#
         if let regex = try? NSRegularExpression(pattern: pattern),
@@ -194,9 +216,6 @@ extension InnerTubeAPI {
                 return Int(value * multiplier)
             }
         }
-        // Plain path: strip non-digits (handles commas in "1,234 views")
-        let digits = text.replacingOccurrences(of: ",", with: "")
-            .components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
-        return digits.isEmpty ? nil : Int(digits)
+        return nil
     }
 }

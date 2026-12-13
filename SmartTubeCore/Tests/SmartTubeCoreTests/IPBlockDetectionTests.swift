@@ -48,6 +48,12 @@ struct IPBlockDetectionTests {
         #expect(isIPBlockReason("This content is not available to bots."))
     }
 
+    @Test("'bot' inside another word is not a network block")
+    func botInsideWordDoesNotTrigger() {
+        #expect(!isIPBlockReason("This video is not available in both regions."))
+        #expect(!isIPBlockReason("The robot uprising: this video is private."))
+    }
+
     @Test("'sign in to confirm' triggers IP-block classification")
     func signInToConfirmKeyword() {
         #expect(isIPBlockReason("Sign in to confirm you're not a bot."))

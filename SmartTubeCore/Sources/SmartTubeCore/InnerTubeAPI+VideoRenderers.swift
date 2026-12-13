@@ -166,7 +166,8 @@ extension InnerTubeAPI {
 
     func parseVideoGroup(from json: [String: Any], title: String?) throws -> VideoGroup {
         var videos: [Video] = []
-        var nextPageToken: String? = nil
+        // A shelf's own token only pages that shelf sideways; the feed's token wins.
+        var (nextPageToken, shelfPageToken): (String?, String?) = (nil, nil)
         // Tracks the approximate watched/published date from section group headers.
         // History (and similar sections) use itemSectionRenderer with a header title
         // like "Today", "Yesterday", "This week" that is the closest available date
@@ -243,23 +244,24 @@ extension InnerTubeAPI {
                     return
                 }
                 if let r = dict["shelfRenderer"] as? [String: Any] {
-                    // Extract shelf-level continuation if present.
+                    // Extract shelf-level continuation if present (used only without a feed token).
                     if let contToken = (r["continuations"] as? [[String: Any]])?.first
                         .flatMap({ $0["nextContinuationData"] as? [String: Any] })
                         .flatMap({ $0["continuation"] as? String })
                     {
-                        nextPageToken = contToken
+                        shelfPageToken = contToken
                     }
                     walk(r["content"] as Any, depth: depth + 1)
                     return
                 }
                 if let r = dict["horizontalListRenderer"] as? [String: Any] {
-                    // Extract continuation from horizontalListRenderer.continuations if present.
+                    // Extract continuation from horizontalListRenderer.continuations if present
+                    // (a shelf's, so used only without a feed token).
                     if let contToken = (r["continuations"] as? [[String: Any]])?.first
                         .flatMap({ $0["nextContinuationData"] as? [String: Any] })
                         .flatMap({ $0["continuation"] as? String })
                     {
-                        nextPageToken = contToken
+                        shelfPageToken = contToken
                     }
                     walk(r["items"] as Any, depth: depth + 1)
                     return
@@ -407,9 +409,9 @@ extension InnerTubeAPI {
         let missDesc = rendererMisses.sorted(by: { $0.key < $1.key }).map { "\($0.key)=\($0.value)" }.joined(
             separator: " ")
         tubeLog.notice(
-            "parseVideoGroup '\(title ?? "nil", privacy: .public)' → \(videos.count, privacy: .public) videos (\(videos.count - shortsCount, privacy: .public) regular, \(shortsCount, privacy: .public) shorts), nextPage=\(nextPageToken != nil ? "yes" : "no", privacy: .public) | hits: \(hitsDesc.isEmpty ? "none" : hitsDesc, privacy: .public) | misses: \(missDesc.isEmpty ? "none" : missDesc, privacy: .public)"
+            "parseVideoGroup '\(title ?? "nil", privacy: .public)' → \(videos.count, privacy: .public) videos (\(videos.count - shortsCount, privacy: .public) regular, \(shortsCount, privacy: .public) shorts), nextPage=\((nextPageToken ?? shelfPageToken) != nil ? "yes" : "no", privacy: .public) | hits: \(hitsDesc.isEmpty ? "none" : hitsDesc, privacy: .public) | misses: \(missDesc.isEmpty ? "none" : missDesc, privacy: .public)"
         )
-        return VideoGroup(title: title, videos: videos, nextPageToken: nextPageToken)
+        return VideoGroup(title: title, videos: videos, nextPageToken: nextPageToken ?? shelfPageToken)
     }
 
     // MARK: - Shared members-only detection (#63, originally #227 for parseTileRenderer only)
@@ -724,7 +726,7 @@ extension InnerTubeAPI {
                         guard let text = (item["lineItemRenderer"] as? [String: Any])?["text"] as? [String: Any],
                             let str = extractText(text)
                         else { continue }
-                        if let count = extractNumber(str) { return count }
+                        if let count = extractViewCount(str) { return count }
                     }
                 }
                 return nil
@@ -894,7 +896,7 @@ extension InnerTubeAPI {
                         guard let text = part["text"] as? [String: Any],
                             let str = text["content"] as? String ?? extractText(text)
                         else { continue }
-                        if let count = extractNumber(str) { return count }
+                        if let count = extractViewCount(str) { return count }
                     }
                 }
                 return nil

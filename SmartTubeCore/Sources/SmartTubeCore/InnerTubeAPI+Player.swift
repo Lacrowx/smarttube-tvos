@@ -548,8 +548,8 @@ extension InnerTubeAPI {
         if signInKeywords.contains(where: { lower.contains($0) }) {
             return .signInRequired
         }
-        let ipBlockKeywords = ["your ip", "ip address", "vpn", "proxy", "bot", "sign in to confirm"]
-        if ipBlockKeywords.contains(where: { lower.contains($0) }) {
+        let ipBlockKeywords = ["your ip", "ip address", "vpn", "proxy", "sign in to confirm"]
+        if ipBlockKeywords.contains(where: { lower.contains($0) }) || mentionsBot(lower) {
             return .ipBlocked(reason)
         }
         return .unavailable(reason)
