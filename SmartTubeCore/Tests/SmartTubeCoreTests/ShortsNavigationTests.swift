@@ -6,7 +6,7 @@ import Testing
 // MARK: - ShortsNavigationTests
 //
 // Unit tests for ShortsNavigation.targetIndex — the pure function that drives
-// swipe-up / swipe-down navigation in ShortsPlayerView.
+// Up / Down navigation in ShortsPlayerView. The test names still speak of swipes.
 //
 // Each test fixes one observed failure scenario so regressions are caught
 // before the gesture hits the SwiftUI layer.

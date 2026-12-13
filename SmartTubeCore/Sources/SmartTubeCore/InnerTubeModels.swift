@@ -120,7 +120,7 @@ public struct PlayerInfo: Sendable {
     public let endCards: [EndCard]
 
     /// The best stream URL to hand to AVPlayer.
-    /// Prefers HLS (works natively in AVPlayer on iOS, handles adaptive quality).
+    /// Prefers HLS (native in AVPlayer, handles adaptive quality).
     /// Falls back to combined muxed mp4 for non-HLS responses.
     public var preferredStreamURL: URL? {
         // HLS manifest — native AVPlayer ABR, alternate audio renditions, no rqh=1 issues.
@@ -135,7 +135,7 @@ public struct PlayerInfo: Sendable {
         return muxed.sorted { ($0.bitrate ?? 0) > ($1.bitrate ?? 0) }.first?.url
     }
 
-    /// A direct MP4 URL suitable for file download (muxed video+audio).
+    /// The best direct MP4 URL with video and audio in one file (muxed), for the progressive route.
     /// Muxed formats list two codecs separated by ", " (e.g. "avc1.xxx, mp4a.xxx"),
     /// unlike adaptive streams which have a single codec.
     /// Returns nil if no muxed MP4 with a plain URL is available.
@@ -197,8 +197,8 @@ public struct PlayerInfo: Sendable {
     /// Returns `true` when all adaptive video-only MP4 formats are SABR streams
     /// (signed by TVHTML5, identified by `c=TVHTML5` in the URL).
     /// SABR URLs serve binary UMP protocol data — `AVURLAsset.loadTracks` stalls 60 s
-    /// then returns `-11828 ("Cannot Open")`. When `true`, skip adaptive composition
-    /// and route directly to the WKWebView HLS path.
+    /// then returns `-11828 ("Cannot Open")`. When `true`, adaptive composition is skipped
+    /// and the next fallback client is tried.
     public var containsSabrFormats: Bool {
         let adaptiveVideos = formats.filter {
             $0.mimeType.hasPrefix("video/mp4") && !$0.mimeType.contains(", ") && $0.url != nil
@@ -212,8 +212,8 @@ public struct PlayerInfo: Sendable {
     /// Returns `true` when all adaptive video-only MP4 formats have `rqh=1` CDN enforcement
     /// in their URL. These streams trigger an 8-second `AVURLAsset.loadTracks` timeout on
     /// the CDN's byte-range probe because rqh=1 requires auth that URLSession cannot provide.
-    /// Same class of stall as SABR but shorter timeout. When `true`, skip adaptive
-    /// composition and route to the WKWebView HLS path (which uses spc= auth instead).
+    /// Same class of stall as SABR but shorter timeout. When `true`, adaptive composition
+    /// is skipped (except for AndroidVR, which is exempt) and the next fallback client is tried.
     public var containsRqhAdaptiveFormats: Bool {
         let adaptiveVideos = formats.filter {
             $0.mimeType.hasPrefix("video/mp4") && !$0.mimeType.contains(", ") && $0.url != nil

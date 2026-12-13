@@ -2,8 +2,7 @@ import SwiftUI
 
 // MARK: - EmptyStateView
 //
-// An empty or error state with one action. tvOS uses the system ContentUnavailableView; iOS and
-// macOS keep the stacked symbol, headline and button.
+// An empty or error state with one action, shown with the system ContentUnavailableView.
 
 struct EmptyStateView<Action: View>: View {
     let symbol: String

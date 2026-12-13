@@ -8,17 +8,15 @@ import os
 
 private let displayLog = Logger(subsystem: appSubsystem, category: "Player")
 
-// MARK: - Platform-specific AVKit / UIKit views
+// MARK: - AVKit / UIKit views
 //
-// Extracted from PlayerView.swift to keep that file under 1 000 lines.
+// The bare AVPlayerLayer view (Shorts) and the display-mode matching.
 
 // MARK: - AVPlayerLayerView
 
 /// Lightweight UIViewRepresentable wrapping an `AVPlayerLayer` directly.
 /// Unlike `VideoPlayer` / `AVPlayerViewController`, it does not interfere
 /// with the UIKit accessibility tree so SwiftUI overlays remain reachable.
-/// On tvOS, `AVPlayerViewController` would provide system transport controls
-/// but `AVPlayerLayer` is used here for layout consistency with iOS.
 /// Named `PlayerAVLayerView` to avoid a module-level name clash with
 /// `ShortsPlayerView`, which uses this type via `videoGravity: .resizeAspectFill`.
 struct PlayerAVLayerView: UIViewRepresentable {

@@ -4,7 +4,7 @@ import SwiftUI
 //
 // One definition for the buttons of empty states, sign-in and headers. On tvOS they are
 // Liquid Glass, which brings the system focus treatment (focused glass lights up and
-// lifts). iOS and macOS keep the bordered styles; their minimums predate glass.
+// lifts).
 
 extension View {
     /// The main action of a screen or empty state (Sign In, Retry, Refresh, Search).

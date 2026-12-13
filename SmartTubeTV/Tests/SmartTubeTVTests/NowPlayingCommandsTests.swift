@@ -9,7 +9,7 @@ import Testing
 /// that updateNowPlayingInfo correctly reflects hasNext/hasPrevious in the enabled
 /// state of those commands.
 ///
-/// Regression test for Task #233: lock screen Now Playing widget was missing
+/// Regression test for Task #233: the Now Playing controls were missing
 /// next/previous buttons because nextTrackCommand / previousTrackCommand were never
 /// registered in setupRemoteCommandCenter().
 @Suite(.serialized)  // MPRemoteCommandCenter.shared() is process-wide

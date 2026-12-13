@@ -451,7 +451,7 @@ extension InnerTubeAPI {
             authStatus = "unauthenticated"
         }
         if authStatus != "unauthenticated" { activeChannel.apply(to: &request) }
-        // Use the override visitor ID (from WKWebView guide call) when provided, so the
+        // Use the override visitor ID when a caller provides one, so the
         // X-Goog-Visitor-Id header matches the context.client.visitorData in the body.
         let effectiveVD = visitorIdOverride ?? visitorData
         if let vd = effectiveVD {

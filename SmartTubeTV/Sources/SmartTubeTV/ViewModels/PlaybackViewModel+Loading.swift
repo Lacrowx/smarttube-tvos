@@ -599,9 +599,9 @@ extension PlaybackViewModel {
             }
             playerLog.notice("Starting AVPlayer with: \(initialStreamURL.absoluteString.prefix(120))")
             lastAttemptedStreamURL = initialStreamURL
-            // HLS manifests are signed by WEB_EMBEDDED_PLAYER (web client) — use browser UA
-            // plus Origin + Referer matching the embed context to unlock higher-quality variants.
-            // Muxed/adaptive direct URLs are signed by the iOS client — use iOS UA.
+            // HLS manifests get the browser UA plus Origin + Referer, which unlocks the
+            // higher-quality variants. Muxed/adaptive direct URLs are signed for the iOS
+            // client — use the iOS UA.
             let isHLS = (info.hlsURL != nil && initialStreamURL == info.hlsURL)
             let initialUA = isHLS ? InnerTubeClients.Web.userAgent : InnerTubeClients.iOS.userAgent
             var initialHeaders: [String: String] = ["User-Agent": initialUA]
@@ -661,7 +661,7 @@ extension PlaybackViewModel {
                             "[benchmark] readyToPlay in \(elapsedMs) ms since load() — videoId=\(self.currentVideo?.id ?? "nil") title=\(self.currentVideo?.title ?? "nil")"
                         )
                         // Only set the stream type here if a fallback path hasn't already set it
-                        // (fallback paths set it in attemptURL/tryWebViewHLS readyToPlay handlers).
+                        // (fallback paths set it in their readyToPlay handlers).
                         if self.lastSuccessfulStreamType == "unknown" {
                             self.lastSuccessfulStreamType = isHLS ? "primaryHLS" : "primaryDirect"
                         }
@@ -1075,10 +1075,6 @@ extension PlaybackViewModel {
         updateNowPlayingInfo()
 
         guard !Task.isCancelled else { return }
-
-        // Launch WKWebView pre-extraction as soon as relatedVideos is populated.
-        // Starting here (before endCards/trackingURLs) gives ~0.6–3 s more lead
-        // time for the warm extraction to complete before the user swipes.
 
         // --- End cards ---
         if let cachedCards = cached.endCards, !cached.staleFields.contains(.endCards) {

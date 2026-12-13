@@ -32,7 +32,7 @@ extension PlayerView {
                 .opacity(0)  // visually invisible (including emoji), accessible
                 .accessibilityIdentifier("player.titleLabel")
                 .accessibilityLabel(vm.playerInfo?.video.title ?? video.title)
-                // macOS AX prunes opacity-0 elements by default — force the element
+                // Accessibility can prune opacity-0 elements — force the element
                 // into the accessibility tree so XCUITest can always read it.
                 .accessibilityHidden(false)
                 .allowsHitTesting(false)
@@ -45,9 +45,6 @@ extension PlayerView {
     // All lifecycle wiring (onAppear, onChange, navigation, alerts) lives here
     // as its own compiled function, keeping the type tree out of PlayerView.body.
     var bodyWithLifecycleModifiers: some View {
-        // Group branches by platform so each branch has its own type-inference scope.
-        // Platform-specific toolbar and nav-bar modifiers live inside each branch to
-        // avoid conditional-compilation mid-chain (not allowed outside @ViewBuilder).
         Group {
             nativePlayer
                 .ignoresSafeArea()

@@ -1,19 +1,18 @@
 import Foundation
 
-/// Pure swipe-navigation logic for the Shorts vertical-swipe player.
+/// Pure navigation logic for the Shorts player: which short Up or Down on the remote opens.
 ///
 /// Separating this from the SwiftUI layer makes it fully unit-testable without
 /// a running simulator or real Shorts content.
 public enum ShortsNavigation {
 
-    /// Returns the target index after a swipe gesture, or `nil` when the gesture
-    /// should be ignored (too horizontal, below the distance threshold, or already
-    /// at a boundary).
+    /// Returns the target index for a vertical move, or `nil` when it should be ignored
+    /// (too horizontal, below the distance threshold, or already at a boundary).
+    /// `ShortsPlayerView` passes ±100 for Up and Down on the remote.
     ///
     /// - Parameters:
-    ///   - vertical:   `value.translation.height` from a `DragGesture.Value`
-    ///                 (negative = swipe up, positive = swipe down).
-    ///   - horizontal: `abs(value.translation.width)` from a `DragGesture.Value`.
+    ///   - vertical:   The vertical distance (negative = up, positive = down).
+    ///   - horizontal: The absolute horizontal distance.
     ///   - current:    The currently displayed short index (0-based).
     ///   - count:      Total number of shorts in the list.
     public static func targetIndex(
@@ -26,11 +25,11 @@ public enum ShortsNavigation {
         guard abs(vertical) > horizontal else { return nil }
 
         if vertical < -40 {
-            // Swipe up → advance to next short.
+            // Up → advance to next short.
             let next = current + 1
             return next < count ? next : nil
         } else if vertical > 40 {
-            // Swipe down → go back to previous short.
+            // Down → go back to previous short.
             let prev = current - 1
             return prev >= 0 ? prev : nil
         }

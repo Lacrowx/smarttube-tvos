@@ -240,7 +240,7 @@ public struct SettingsView: View {
         )
     }
 
-    /// Theme, accent colour, thumbnails (and grid columns on iOS).
+    /// Theme, accent colour, thumbnails.
     @ViewBuilder var appearanceRows: some View {
         @Bindable var store = store
         SettingsPicker(

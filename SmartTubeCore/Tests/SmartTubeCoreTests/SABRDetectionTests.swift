@@ -7,7 +7,7 @@ import Testing
 //
 // Regression tests for #204: PlayerInfo.containsSabrFormats detects SABR-only
 // adaptive streams (c=TVHTML5 URLs) so PlaybackViewModel can skip the 60-second
-// AVURLAsset.loadTracks stall and route directly to WKWebView HLS.
+// AVURLAsset.loadTracks stall and move on to the next fallback client.
 
 @Suite("SABR Detection")
 struct SABRDetectionTests {

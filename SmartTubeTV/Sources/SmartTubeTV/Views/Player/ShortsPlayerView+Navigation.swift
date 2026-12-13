@@ -63,13 +63,6 @@ extension ShortsPlayerView {
                 }
             }
         }
-        // prewarmStandby(for:) is no longer called — see the long comment above in
-        // the #if os(iOS) block of this function. Pre-warming a standby WKWebView
-        // that's never actually promoted (the promotion path is disabled) would
-        // just burn CPU/battery/memory decoding video nobody sees. The function and
-        // its supporting VM infrastructure (isStandby/activate/loadShortAsStandby)
-        // are left in place, unused, in case the underlying WKWebView-reparenting
-        // bug is ever fixed and this is revisited. See #279.
     }
 
     /// Fetches an additional batch of Shorts and appends them, deduplicating by id.

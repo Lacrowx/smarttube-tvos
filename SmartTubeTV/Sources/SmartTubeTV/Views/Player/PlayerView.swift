@@ -7,9 +7,8 @@ import os
 
 // MARK: - PlayerView
 //
-// Full-screen video player.  Wraps AVKit's `VideoPlayer` and overlays
-// custom controls, chapter markers, and SponsorBlock skip toasts.
-// On tvOS it shows Apple's player instead (`nativePlayer`, TVNativePlayerView.swift).
+// Full-screen video player: Apple's tvOS player (`nativePlayer`, TVNativePlayerView.swift)
+// with the title overlay and the blocked-network toast on top.
 // Mirrors the Android `PlaybackFragment`.
 
 public struct PlayerView: View {
@@ -23,7 +22,7 @@ public struct PlayerView: View {
     @Environment(AuthService.self) var authService
     @State var channelDestination: ChannelDestination?
     /// True while the app is backgrounded. Prevents `onDisappear` from calling
-    /// `suspend()` when iOS fires it as a side-effect of backgrounding rather
+    /// `suspend()` when the system fires it as a side-effect of backgrounding rather
     /// than actual navigation away from the player.
     @State var isInBackground = false
     /// True while this PlayerView instance is the top-most visible view.
@@ -42,15 +41,6 @@ public struct PlayerView: View {
     }
 
     // MARK: - Lifecycle + full player body
-    // bodyWithLifecycleModifiers, makeControlsOverlay
-    // → PlayerView+Lifecycle.swift
-
-    // MARK: - Control elements
-    // PlayerControlsOverlay (playPauseButton, seekButton, progressBar, etc.)
-    // → PlayerView+ControlElements.swift
-
-    // MARK: - Picker overlays + share sheet
-    // qualityPickerOverlay / speedPickerOverlay / sleepTimerPickerOverlay
-    // captionPickerOverlay / audioTrackPickerOverlay / presentShareSheet(url:)
-    // → PlayerView+PickerOverlays.swift
+    // bodyWithLifecycleModifiers → PlayerView+Lifecycle.swift
+    // Apple's player, its menus and tabs → TVNativePlayerView.swift
 }

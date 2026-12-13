@@ -22,7 +22,7 @@ extension PlaybackViewModel {
         updateNowPlayingPlayback()
     }
 
-    // MARK: - Scrubbing (slider drag)
+    // MARK: - Seeking
 
     /// Issues a seek to the given time. Does NOT show controls — callers that
     /// want the overlay to appear (user-initiated gestures) must call

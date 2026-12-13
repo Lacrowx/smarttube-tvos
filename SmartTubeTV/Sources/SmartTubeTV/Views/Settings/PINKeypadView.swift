@@ -5,9 +5,8 @@ import SwiftUI
 // Reusable 4-digit PIN entry: dot progress indicator + on-screen numeric keypad.
 // Used both by SettingsPINLockView (verifying an existing PIN to unlock Settings) and
 // ParentalControlsSheet (setting/changing/removing the PIN) — built as on-screen buttons
-// rather than a TextField/keyboard so behavior is identical on iOS, macOS and tvOS
-// (a tvOS on-screen keyboard for a numeric PIN is a poor, slow experience with the
-// focus engine; this reads exactly like every other tvOS/iOS PIN pad).
+// rather than a TextField/keyboard (a tvOS on-screen keyboard for a numeric PIN is a
+// poor, slow experience with the focus engine; this reads like every other tvOS PIN pad).
 
 struct PINKeypadView: View {
     let title: String

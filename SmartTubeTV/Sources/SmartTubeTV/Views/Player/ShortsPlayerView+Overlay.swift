@@ -25,8 +25,8 @@ extension ShortsPlayerView {
 
     @ViewBuilder
     var shortsOverlay: some View {
-        // tvOS: no playerState on PlaybackViewModel, no DragGesture; contentShape for
-        // D-pad focus but no swipe gesture (navigation via .onMoveCommand instead).
+        // contentShape for D-pad focus; Up and Down are handled by .onMoveCommand in
+        // ShortsPlayerView.
         overlayStack
             .contentShape(Rectangle())
     }
@@ -53,7 +53,4 @@ extension ShortsPlayerView {
             Spacer()
         }
     }
-
-    // Swipe navigation gesture applied to the overlay when playing (contentShape active).
-    // tvOS has no DragGesture — handled via .onMoveCommand in ShortsPlayerView.
 }

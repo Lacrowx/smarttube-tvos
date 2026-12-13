@@ -294,7 +294,7 @@ extension PlaybackViewModel {
         {
             // Guard: if every adaptive video URL is SABR (c=TVHTML5), AVURLAsset.loadTracks
             // will stall for 60 s then return -11828 "Cannot Open". Skip composition entirely
-            // and let exhaustiveRetry's WKWebView path handle the video instead.
+            // and let exhaustiveRetry try the next fallback client instead.
             if info.containsSabrFormats {
                 playerLog.notice(
                     "[\(label)] All adaptive video URLs are SABR (c=TVHTML5) — skipping loadTracks stall, falling through"
@@ -468,10 +468,9 @@ extension PlaybackViewModel {
         }
 
         lastAttemptedStreamURL = effectiveURL
-        // WebSafari HLS variant playlists are served from manifest.googlevideo.com and
-        // signed for a browser WEB client. The CDN checks that the requesting UA matches
-        // a web browser; sending the iOS YouTube UA returns 403. Use the Safari macOS UA
-        // for WebSafari HLS, and Origin + Referer for all HLS (browser-style headers).
+        // HLS playlists come from manifest.googlevideo.com; the user agent comes from the
+        // client's HLS policy (`hlsPolicy.userAgent`), and every HLS request gets Origin +
+        // Referer (browser-style headers).
         let hlsUA = hlsPolicy.userAgent
         var hlsHeaders: [String: String] = ["User-Agent": hlsUA]
         if isHLSManifest {
@@ -699,10 +698,10 @@ extension PlaybackViewModel {
             let aTracks: [AVAssetTrack]
             do {
                 // Timeout — prevents indefinite CDN hang for rqh=1 Bearer experiments.
-                // On tvOS/iOS: AndroidVR gets 2s — the firstByte probe (Range: bytes=0-0) is a
+                // AndroidVR gets 2s — the firstByte probe (Range: bytes=0-0) is a
                 // false positive for rqh=1 CDN enforcement: the CDN serves the first byte (206)
                 // but stalls actual AVURLAsset segment requests. fast non-rqh videos complete
-                // loadTracks in ~0.4s, so 2s is a safe margin on both platforms.
+                // loadTracks in ~0.4s, so 2s is a safe margin.
                 // fix1/tvOS: 2s validated correct. fix_task240: apply same 2s cap to iOS — log
                 // shows 8s × 2 (race + serial) = 16s wasted on `cnsKl2JouOc` class of video.
                 let isVRAttempt = clientParam == "ANDROID_VR"

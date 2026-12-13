@@ -174,7 +174,7 @@ public struct StatsForNerdsSnapshot: Sendable {
     public var cacheStatus: String
     /// Host + path of the stream URL handed to AVPlayer (no query string). Empty when not yet loaded.
     public var streamURL: String
-    /// Which loading path produced the current stream (e.g. "primaryHLS", "webView/HLS").
+    /// Which loading path produced the current stream (e.g. "primaryHLS", "primaryDirect").
     public var streamType: String
     /// The route after a bot check (`BlockedNetworkRoute.label`); empty otherwise.
     public var blockedNetworkRoute: String

@@ -5,14 +5,9 @@ import UIKit
 
 // MARK: - ShortsPlayerView
 //
-// Full-screen vertical-swipe player for YouTube Shorts.
-// Swipe up advances to the next short; swipe down goes to the previous one.
-//
-// AVPlayerViewController intercepts all UIKit touches before SwiftUI sees them,
-// so a plain SwiftUI DragGesture layered above VideoPlayer is never delivered.
-// Instead, a UIViewRepresentable installs a UIPanGestureRecognizer directly
-// into the window that is set to cancel the AVPlayer's own recognizers, giving
-// SwiftUI-side navigation full priority.
+// Full-screen vertical player for YouTube Shorts.
+// Up on the remote advances to the next short; Down goes to the previous one
+// (`.onMoveCommand`, `ShortsNavigation`).
 
 public struct ShortsPlayerView: View {
     @State var videos: [Video]
@@ -65,10 +60,6 @@ public struct ShortsPlayerView: View {
                         .ignoresSafeArea()
                         .accessibilityHidden(true)
                 }
-
-                // Gesture capture layer — a UIViewRepresentable that installs a
-                // UIPanGestureRecognizer at the UIKit level so it fires even when
-                // AVPlayerViewController is absorbing touches below.
 
                 if vm.isLoading {
                     VStack(spacing: 12) {

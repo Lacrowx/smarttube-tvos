@@ -319,7 +319,7 @@ struct PlaybackQualityTests {
     }
 
     /// VP9/WebM formats must be excluded from the quality picker.
-    /// AVFoundation cannot decode VP9/WebM on iOS; YouTube VP9 DASH URLs
+    /// AVFoundation cannot play VP9/WebM DASH files; YouTube VP9 DASH URLs
     /// return HTTP 403, causing quality switches to hang in .unknown status forever.
     @Test func deduplicatedVideoFormats_excludesVP9WebM() {
         let mp4URL = URL(string: "https://r1.example.com/144p.mp4")!

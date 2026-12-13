@@ -428,11 +428,9 @@ final class PlaybackQualityManager {
         // (360p / 720p / 1080p) for browser UAs, but may return a mobile-optimised 360p-only
         // manifest when it detects an iOS YouTube app UA (com.google.ios.youtube/…).
         // This matches the UA that AVPlayer uses in loadAsync for HLS initial load
-        // (InnerTubeClients.Web.userAgent) and avoids the iOS 26+ simulator dynamic-version
-        // issue (Web.userAgent is a static Chrome string, never "iOS 26_5").
+        // (InnerTubeClients.Web.userAgent), a static Chrome string.
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        // Embed browser context headers so the manifest CDN treats this as a legitimate
-        // WEB_EMBEDDED_PLAYER / WebSafari / MWEB HLS manifest fetch.
+        // Browser context headers (youtube.com origin), as the HLS proxy sends them.
         request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
         request.setValue("https://www.youtube.com/", forHTTPHeaderField: "Referer")
         request.timeoutInterval = 8
@@ -450,8 +448,8 @@ final class PlaybackQualityManager {
     /// Returns all playable video-only formats for the quality picker, sorted for display.
     ///
     /// Only `video/mp4` formats are included. WebM/VP9 is excluded because:
-    /// - AVFoundation does not decode VP9/WebM on iOS.
-    /// - YouTube's VP9 DASH streams (itag 278/598) return HTTP 403 from iOS, causing
+    /// - AVFoundation does not play VP9/WebM DASH files (VP9 plays through HLS or the WebM remux).
+    /// - YouTube's VP9 DASH streams (itag 278/598) return HTTP 403 to these clients, causing
     ///   quality switches to silently hang in `.unknown` status forever.
     ///
     /// Multiple formats at the same height (e.g. H.264 and AV1 at 1080p) are each shown
