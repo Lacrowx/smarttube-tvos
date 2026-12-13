@@ -23,8 +23,9 @@ format-check:
 lint:
     cd {{root}} && swiftlint lint --strict --baseline .swiftlint.baseline --config .swiftlint.yml
 
+# rewrite .swiftlint.baseline (one entry per line); refuses to grow it unless ALLOW_BASELINE_GROWTH=1
 lint-baseline:
-    cd {{root}} && swiftlint lint --write-baseline .swiftlint.baseline --config .swiftlint.yml || true
+    cd {{root}} && scripts/write-lint-baseline.sh
 
 secrets-check:
     cd {{root}} && scripts/check-no-secrets.sh
