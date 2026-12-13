@@ -45,6 +45,17 @@ public struct Comment: Sendable, Identifiable {
     public var repliesContinuation: String?
 }
 
+extension Comment {
+    /// "927 likes · 9 replies", singular for one; nil when it has neither. The parser leaves a
+    /// count empty when there are none.
+    public var countsLine: String? {
+        var parts: [String] = []
+        if !likeCount.isEmpty { parts.append(likeCount == "1" ? "1 like" : "\(likeCount) likes") }
+        if !replyCount.isEmpty { parts.append(replyCount == "1" ? "1 reply" : "\(replyCount) replies") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
 /// One page of top-level comments; `continuation` fetches the next.
 public struct CommentsPage: Sendable {
     public let comments: [Comment]

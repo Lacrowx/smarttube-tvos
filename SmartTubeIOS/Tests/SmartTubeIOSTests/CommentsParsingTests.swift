@@ -168,4 +168,18 @@ struct CommentsParsingTests {
         ]
         #expect(InnerTubeAPI.parseCommentsNextPageToken(from: json) == nil)
     }
+
+    @Test("A comment's counts line names likes and replies, singular for one")
+    func countsLine() {
+        func comment(likes: String, replies: String) -> SmartTubeIOSCore.Comment {
+            SmartTubeIOSCore.Comment(
+                id: "c", author: "a", authorAvatarURL: nil, text: "t", likeCount: likes,
+                publishedTime: "", isLiked: false, replyCount: replies)
+        }
+        #expect(comment(likes: "927", replies: "9").countsLine == "927 likes · 9 replies")
+        #expect(comment(likes: "1", replies: "1").countsLine == "1 like · 1 reply")
+        #expect(comment(likes: "2.1K", replies: "").countsLine == "2.1K likes")
+        #expect(comment(likes: "", replies: "3").countsLine == "3 replies")
+        #expect(comment(likes: "", replies: "").countsLine == nil)
+    }
 }
