@@ -318,6 +318,8 @@ public final class PlaybackViewModel {
     }
     var controlsTimer: Task<Void, Never>?
     let sleepTimer = SleepTimerController()
+    /// The remote command targets this view model added (`addRemoteCommandTarget`).
+    @ObservationIgnored var remoteCommandTargets: [(command: MPRemoteCommand, target: Any)] = []
     /// Pauses the next video when the sleep timer fired between two videos.
     @ObservationIgnored var sleepTimerPauseObserver: NSKeyValueObservation?
     /// Remaining minutes on the sleep timer (nil = off). Observable so PlayerView can show it.
@@ -457,15 +459,8 @@ public final class PlaybackViewModel {
         for task in [durationObserverTask, phase2Task, prefetchTask] { task?.cancel() }
         webMRemuxServer?.stop()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
-        let center = MPRemoteCommandCenter.shared()
-        center.playCommand.removeTarget(nil)
-        center.pauseCommand.removeTarget(nil)
-        center.togglePlayPauseCommand.removeTarget(nil)
-        center.skipForwardCommand.removeTarget(nil)
-        center.skipBackwardCommand.removeTarget(nil)
-        center.changePlaybackPositionCommand.removeTarget(nil)
-        center.nextTrackCommand.removeTarget(nil)
-        center.previousTrackCommand.removeTarget(nil)
+        // Only its own: another player may be the active one by now.
+        removeOwnRemoteCommandTargets()
     }
 
     // MARK: - Load video

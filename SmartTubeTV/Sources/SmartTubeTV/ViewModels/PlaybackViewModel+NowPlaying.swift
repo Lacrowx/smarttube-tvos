@@ -80,8 +80,9 @@ extension PlaybackViewModel {
         center.changePlaybackPositionCommand.removeTarget(nil)
         center.nextTrackCommand.removeTarget(nil)
         center.previousTrackCommand.removeTarget(nil)
+        remoteCommandTargets = []
 
-        center.playCommand.addTarget { [weak self] _ in
+        addRemoteCommandTarget(center.playCommand) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 player.rate = Float(effectivePlaybackSpeed)
@@ -90,7 +91,7 @@ extension PlaybackViewModel {
             }
             return .success
         }
-        center.pauseCommand.addTarget { [weak self] _ in
+        addRemoteCommandTarget(center.pauseCommand) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.player.pause()
                 self?.isPlaying = false
@@ -98,32 +99,32 @@ extension PlaybackViewModel {
             }
             return .success
         }
-        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+        addRemoteCommandTarget(center.togglePlayPauseCommand) { [weak self] _ in
             Task { @MainActor [weak self] in self?.togglePlayPause() }
             return .success
         }
         center.skipForwardCommand.preferredIntervals = [10]
-        center.skipForwardCommand.addTarget { [weak self] event in
+        addRemoteCommandTarget(center.skipForwardCommand) { [weak self] event in
             let interval = (event as? MPSkipIntervalCommandEvent)?.interval ?? 10
             Task { @MainActor [weak self] in self?.seekRelative(seconds: interval) }
             return .success
         }
         center.skipBackwardCommand.preferredIntervals = [10]
-        center.skipBackwardCommand.addTarget { [weak self] event in
+        addRemoteCommandTarget(center.skipBackwardCommand) { [weak self] event in
             let interval = (event as? MPSkipIntervalCommandEvent)?.interval ?? 10
             Task { @MainActor [weak self] in self?.seekRelative(seconds: -interval) }
             return .success
         }
-        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+        addRemoteCommandTarget(center.changePlaybackPositionCommand) { [weak self] event in
             let position = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime ?? 0
             Task { @MainActor [weak self] in self?.seek(to: position) }
             return .success
         }
-        center.nextTrackCommand.addTarget { [weak self] _ in
+        addRemoteCommandTarget(center.nextTrackCommand) { [weak self] _ in
             Task { @MainActor [weak self] in self?.playNext() }
             return .success
         }
-        center.previousTrackCommand.addTarget { [weak self] _ in
+        addRemoteCommandTarget(center.previousTrackCommand) { [weak self] _ in
             Task { @MainActor [weak self] in self?.playPrevious() }
             return .success
         }

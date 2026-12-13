@@ -16,7 +16,8 @@ import UIKit
 
 public struct ShortsPlayerView: View {
     @State var videos: [Video]
-    @State var vm: PlaybackViewModel
+    @State private var vmHolder = PlaybackViewModelHolder()
+    var vm: PlaybackViewModel { vmHolder.viewModel(api: api) }
     @State var currentIndex: Int
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) var scenePhase
@@ -34,7 +35,6 @@ public struct ShortsPlayerView: View {
         self.api = api
         self._videos = State(initialValue: videos)
         self._currentIndex = State(initialValue: startIndex)
-        self._vm = State(initialValue: PlaybackViewModel(api: api))
     }
 
     public var body: some View {

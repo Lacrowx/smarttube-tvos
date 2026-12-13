@@ -14,7 +14,9 @@ import os
 
 public struct PlayerView: View {
     public let video: Video
-    @State var vm: PlaybackViewModel
+    let api: InnerTubeAPI
+    @State private var vmHolder = PlaybackViewModelHolder()
+    var vm: PlaybackViewModel { vmHolder.viewModel(api: api) }
     @Environment(\.scenePhase) var scenePhase
     @Environment(\.dismiss) var dismiss
     @Environment(SettingsStore.self) var store
@@ -31,7 +33,7 @@ public struct PlayerView: View {
 
     public init(video: Video, api: InnerTubeAPI) {
         self.video = video
-        _vm = State(initialValue: PlaybackViewModel(api: api))
+        self.api = api
     }
 
     public var body: some View {
