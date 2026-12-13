@@ -35,6 +35,9 @@ public final class PlaybackViewModel {
         // A video opened from the Top Shelf was recorded in the device history by ID alone.
         didSet { if let video = playerInfo?.video { LocalWatchHistoryStore.shared.fillIn(video) } }
     }
+    /// When the playing video was published, from its `/next` response. The `Video` the player
+    /// was opened with may not know (opened from the Top Shelf, or a history entry).
+    public internal(set) var publishedAt: Date?
     public internal(set) var isLoading: Bool = false {
         didSet { if !isLoading { retryStatusMessage = nil } }
     }

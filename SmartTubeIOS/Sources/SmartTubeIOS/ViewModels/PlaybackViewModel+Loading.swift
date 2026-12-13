@@ -150,6 +150,7 @@ extension PlaybackViewModel {
         duration = 0
         error = nil
         playerInfo = nil
+        publishedAt = nil
         controlsVisible = false
         controlsTimer?.cancel()
         seekDebounceTask?.cancel()
@@ -1478,6 +1479,7 @@ extension PlaybackViewModel {
             }
             if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
             likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
+            publishedAt = nextInfo?.publishedAt
             reportedSubscription = nextInfo?.isSubscribed.map { (video.id, $0) }
             if hasAuthToken {
                 Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }

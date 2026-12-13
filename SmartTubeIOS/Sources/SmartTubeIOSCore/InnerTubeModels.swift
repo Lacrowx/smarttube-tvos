@@ -30,6 +30,8 @@ public struct NextInfo: Sendable, Codable {
     public var isSubscribed: Bool? = nil
     /// The video's like count, when the response carries one (`InnerTubeAPI.parseLikeCount`).
     public var likeCount: Int? = nil
+    /// When the video was published, when the response says (`InnerTubeAPI.parsePublishedDate`).
+    public var publishedAt: Date? = nil
 }
 
 // MARK: - Comment

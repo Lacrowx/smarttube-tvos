@@ -663,8 +663,58 @@ private struct TVNativeContentOverlay: View {
             if vm.statsForNerdsVisible {
                 StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
             }
+            titleBlock
+                .opacity(showsTitle ? 1 : 0)
+                .animation(.easeInOut(duration: 0.35), value: showsTitle)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: Title, channel and age
+
+    /// With Apple's controls (the transport bar and its tabs): they fade out as the video plays
+    /// on, and this goes with them.
+    private var showsTitle: Bool { model.transportBarVisible && model.hadItem && vm.error == nil }
+
+    private var title: String {
+        vm.playerInfo?.video.title ?? OriginalTitles.shared.cached(video.id) ?? video.title
+    }
+
+    /// "Channel · 3 days ago"; a live stream has no age.
+    private var channelAndAge: String {
+        let channel = vm.playerInfo?.video.channelTitle ?? video.channelTitle
+        let isLive = vm.playerInfo?.video.isLive ?? video.isLive
+        let published = isLive ? nil : (video.publishedAt ?? vm.publishedAt)
+        return [channel, published.map { VideoAge.label(publishedAt: $0) }]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Top left, over a shade that keeps white text readable on a bright video.
+    private var titleBlock: some View {
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: [.black.opacity(0.65), .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: 320)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(.title2.weight(.bold))
+                    .lineLimit(2)
+                if !channelAndAge.isEmpty {
+                    Text(channelAndAge)
+                        .font(.callout.weight(.medium))
+                        .opacity(0.85)
+                        .lineLimit(1)
+                }
+            }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.6), radius: 6, y: 2)
+            // The left half: a long title wraps instead of running across the picture.
+            .frame(maxWidth: 960, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(!showsTitle)
     }
 
     /// A network block says what to do next (sign in, or send a website sign-in).

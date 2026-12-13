@@ -225,7 +225,7 @@ extension InnerTubeAPI {
             let likeCount = Self.parseLikeCount(from: webData) ?? Self.parseLikeCount(from: tvData)
             return NextInfo(
                 relatedVideos: videos, likeStatus: status, chapters: chapters, isSubscribed: subscribed,
-                likeCount: likeCount)
+                likeCount: likeCount, publishedAt: parsePublishedDate(from: webData))
         } else {
             let data = try await post(endpoint: "next", body: tvBody)
             let videos = parseRelatedVideos(from: data)
@@ -235,7 +235,7 @@ extension InnerTubeAPI {
             )
             return NextInfo(
                 relatedVideos: videos, likeStatus: .none, chapters: chapters,
-                likeCount: Self.parseLikeCount(from: data))
+                likeCount: Self.parseLikeCount(from: data), publishedAt: parsePublishedDate(from: data))
         }
     }
 
