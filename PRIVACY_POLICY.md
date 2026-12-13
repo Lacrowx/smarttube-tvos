@@ -24,8 +24,9 @@ privacy policies apply to those connections:
   accounts/OAuth endpoints): to load feeds, search, thumbnails and video streams, and, if you sign
   in, to sync your history, likes and subscriptions with your YouTube account. See
   [Google's Privacy Policy](https://policies.google.com/privacy).
-- **SponsorBlock** (sponsor.ajay.app): for the video you play, and the one set to play next, the
-  app sends the first characters of a hash of the video ID to fetch skip segments.
+- **SponsorBlock** (sponsor.ajay.app): while SponsorBlock is turned on in Settings, for the video
+  you play and the one set to play next, the app sends the first characters of a hash of the
+  video ID to fetch skip segments.
 - **DeArrow** (sponsor.ajay.app, dearrow-thumb.ajay.app): only when DeArrow is turned on in
   Settings (it is off by default), the app sends the video ID to fetch community titles and
   thumbnails. SponsorBlock and DeArrow share the

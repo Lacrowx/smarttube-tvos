@@ -84,10 +84,12 @@ public struct AppSettings: Codable, Equatable {
     /// Persists across sessions.
     public var blockedChannels: [String: String]
 
-    /// Convenience: the set of categories whose action is not `.nothing`.
-    /// Passed to `SponsorBlockService.fetchSegments` so we only fetch relevant segments.
+    /// The categories whose action is not `.nothing`; none while SponsorBlock is off.
+    /// Passed to `SponsorBlockService.fetchSegments`, which asks nothing for an empty set, so
+    /// neither a video nor a prefetch contacts SponsorBlock when it is off.
     public var activeSponsorCategories: Set<SponsorSegment.Category> {
-        Set(sponsorBlockActions.compactMap { $0.value != .nothing ? $0.key : nil })
+        guard sponsorBlockEnabled else { return [] }
+        return Set(sponsorBlockActions.compactMap { $0.value != .nothing ? $0.key : nil })
     }
 
     /// Returns the action for a given category (`.nothing` if not configured).
