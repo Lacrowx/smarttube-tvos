@@ -73,9 +73,14 @@ private struct TVCommentsList: View {
     let noteActivity: @MainActor () -> Void
     let openReplies: @MainActor (Comment) -> Void
     @FocusState private var focusedID: Comment.ID?
+    /// Focus has been put on the comment the panel opened at.
+    @State private var focusedStart = false
 
     var body: some View {
-        TVCommentsPageLayout(title: "Comments") {
+        // The list is lazy: a comment far down has no card until the list is scrolled to it, so
+        // the list starts there (`startID`) and focus follows once its card exists. Scrolling
+        // only when the list appeared left focus, and so the list, on the first comment.
+        TVCommentsPageLayout(title: "Comments", startID: startID) {
             ForEach(comments.comments) { comment in
                 TVCommentCard(
                     comment: comment, lineLimit: 4, showsRepliesChevron: true,
@@ -86,13 +91,15 @@ private struct TVCommentsList: View {
                 .id(comment.id)
                 .onAppear {
                     if isNearEnd(comment, of: comments.comments) { comments.loadMore() }
+                    if comment.id == startID, !focusedStart {
+                        focusedStart = true
+                        focusedID = startID
+                    }
                 }
             }
             TVCommentsStatus(
                 isLoading: comments.isLoading, failed: comments.failed, isEmpty: comments.comments.isEmpty,
                 emptyText: "No comments", retry: { comments.retry() })
-        } onAppear: { proxy in
-            proxy.scrollTo(startID, anchor: .center)
         }
         .defaultFocus($focusedID, startID)
         .onChange(of: focusedID) { noteActivity() }
@@ -147,8 +154,17 @@ private struct TVCommentsPageLayout<Content: View>: View {
     static var inset: CGFloat { 40 }
 
     let title: LocalizedStringKey
+    /// The card the list is scrolled to when it first shows; nil starts at the top.
+    let startID: Comment.ID?
     @ViewBuilder let content: () -> Content
-    var onAppear: @MainActor (ScrollViewProxy) -> Void = { _ in }
+    @State private var position: Comment.ID?
+
+    init(title: LocalizedStringKey, startID: Comment.ID? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.startID = startID
+        self.content = content
+        _position = State(initialValue: startID)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -161,11 +177,15 @@ private struct TVCommentsPageLayout<Content: View>: View {
                     LazyVStack(alignment: .leading, spacing: 16) {
                         content()
                     }
+                    .scrollTargetLayout()
                     // Room for a focused card to grow without being cut off.
                     .padding(.horizontal, Self.inset)
                     .padding(.vertical, 30)
                 }
-                .onAppear { onAppear(proxy) }
+                .scrollPosition(id: $position, anchor: .center)
+                .onAppear {
+                    if let startID { proxy.scrollTo(startID, anchor: .center) }
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
