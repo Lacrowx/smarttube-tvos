@@ -328,12 +328,9 @@ extension PlaybackViewModel {
         isLoading = true
         stallCount = 0
         firstRapidStallTime = nil
-        webSessionNChallenge = nil
-        webSessionHLSLoader = nil
-        webSessionTallestFormat = nil
-        webSessionAdaptive = nil
+        tvSignInAdaptive = nil
         blockedWithoutHLS = false
-        webSessionRoute = nil
+        blockedNetworkRoute = nil
         // Note: isLoading = false is set in the AVPlayerItem .readyToPlay observer so the
         // spinner stays visible until the first frame is actually ready. It was previously
         // cleared after player.rate was set, which dismissed the spinner before buffering
@@ -455,20 +452,12 @@ extension PlaybackViewModel {
                         authTrackingTask?.cancel()
                         await VideoPreloadCache.shared.pauseForNetworkBlock()
                         // The TV sign-in still gets adaptive formats (see fetchPlayerInfoTVSamsungSignedIn);
-                        // without a website sign-in that is the only way to play.
-                        if WebSession.storedSAPISID() == nil, hasAuthToken,
-                            let signedInInfo = await adaptivePlayerInfoThroughWebSession(videoId: video.id)
-                        {
-                            blockedWithoutHLS = true
-                            info = signedInInfo
-                        } else {
-                            // Else one request through the web session (website sign-in),
-                            // or report the block.
-                            guard let webInfo = await playerInfoThroughWebSession(videoId: video.id) else {
-                                throw error
-                            }
-                            info = webInfo
+                        // that is the only way to play. Else report the block.
+                        guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id) else {
+                            throw error
                         }
+                        blockedWithoutHLS = true
+                        info = signedInInfo
                     } else if case APIError.unavailable = error, hasAuthToken {
                         playerLog.notice("⚠️ iOS client returned unavailable — retrying with authenticated TV client")
                         do {
@@ -502,9 +491,9 @@ extension PlaybackViewModel {
                         throw error
                     }
                 }
-                // A web-session stream needs this load's solved n; don't cache it for prefetch.
-                // Nor a VisionOS one: a cached answer is played as an iOS one.
-                if webSessionNChallenge == nil, !blockedWithoutHLS, !isVisionOSInfo {
+                // A TV sign-in stream after a block needs this load's solved n; don't cache it for
+                // prefetch. Nor a VisionOS one: a cached answer is played as an iOS one.
+                if !blockedWithoutHLS, !isVisionOSInfo {
                     await VideoPreloadCache.shared.store(playerInfo: info, for: video.id)
                 }
             }
@@ -675,12 +664,10 @@ extension PlaybackViewModel {
                 initialHeaders["Origin"] = "https://www.youtube.com"
                 initialHeaders["Referer"] = "https://www.youtube.com/"
             }
-            let playerAsset =
-                (isHLS ? webSessionAsset(for: initialStreamURL) : nil)
-                ?? AVURLAsset(
-                    url: initialStreamURL,
-                    options: ["AVURLAssetHTTPHeaderFieldsKey": initialHeaders]
-                )
+            let playerAsset = AVURLAsset(
+                url: initialStreamURL,
+                options: ["AVURLAssetHTTPHeaderFieldsKey": initialHeaders]
+            )
             let item = AVPlayerItem(asset: playerAsset)
             // .spectral gives the highest-quality pitch-preserving time-stretch at
             // non-1× speeds, reducing the tinny/phase artefacts audible on AirPods
@@ -733,7 +720,6 @@ extension PlaybackViewModel {
                         if self.lastSuccessfulStreamType == "unknown" {
                             self.lastSuccessfulStreamType = isHLS ? "primaryHLS" : "primaryDirect"
                         }
-                        if isHLS, self.webSessionNChallenge != nil { self.webSessionRoute = .webHLS }
                         if elapsedMs > 4_000 {
                             CrashlyticsLogger.recordSlowVideoLoad(
                                 videoId: self.currentVideo?.id ?? "unknown",

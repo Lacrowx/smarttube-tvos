@@ -28,8 +28,6 @@ public actor TokenManager {
         public let tokenExpiry: Date?
         public let accountName: String?
         public let accountAvatarURL: URL?
-        /// YouTube.com SAPISID cookie for WEB_CREATOR SAPISIDHASH auth.
-        public let sapisid: String?
         /// Selected Brand Account (nil = primary account).
         public let pageId: String?
     }
@@ -41,7 +39,6 @@ public actor TokenManager {
     private var tokenExpiry: Date?
     private var accountName: String?
     private var accountAvatarURL: URL?
-    private var sapisid: String?
     private var pageId: String?
 
     private let service: String
@@ -89,7 +86,6 @@ public actor TokenManager {
             accountName: read("st_account_name"),
             accountAvatarURL: read("st_avatar_url")
                 .flatMap(URL.init(string:)),
-            sapisid: read("st_sapisid"),
             pageId: read("st_page_id")
         )
         initialSnapshot = snap
@@ -98,7 +94,6 @@ public actor TokenManager {
         tokenExpiry = snap.tokenExpiry
         accountName = snap.accountName
         accountAvatarURL = snap.accountAvatarURL
-        sapisid = snap.sapisid
         pageId = snap.pageId
     }
 
@@ -125,13 +120,6 @@ public actor TokenManager {
         continuation?.yield(.refreshed(token: access, expiresAt: expiry))
     }
 
-    /// Persists the SAPISID cookie to Keychain so it survives app restarts and
-    /// is available on the next launch without requiring a fresh cookie exchange.
-    public func setSAPISID(_ value: String?) {
-        sapisid = value
-        Self.kcSet(service: service, group: accessGroup, key: "st_sapisid", value: value)
-    }
-
     public func setPageId(_ value: String?) {
         pageId = value
         Self.kcSet(service: service, group: accessGroup, key: "st_page_id", value: value)
@@ -143,7 +131,6 @@ public actor TokenManager {
         tokenExpiry = nil
         accountName = nil
         accountAvatarURL = nil
-        sapisid = nil
         pageId = nil
         deleteFromKeychain()
         continuation?.yield(.signedOut)
@@ -165,7 +152,7 @@ public actor TokenManager {
     private func deleteFromKeychain() {
         for key in [
             "st_access_token", "st_refresh_token", "st_token_expiry",
-            "st_account_name", "st_avatar_url", "st_sapisid", "st_page_id",
+            "st_account_name", "st_avatar_url", "st_page_id",
         ] {
             Self.kcDelete(service: service, key: key)
         }

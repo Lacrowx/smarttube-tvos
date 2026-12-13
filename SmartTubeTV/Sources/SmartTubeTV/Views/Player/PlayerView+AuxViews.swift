@@ -36,8 +36,8 @@ struct StatsForNerdsOverlay: View {
             row("TTP (low-q)", snapshot.timeToPlayMs > 0 ? "\(snapshot.timeToPlayMs) ms" : "—")
             row("TTP (hi-q)", snapshot.timeToHighQualityMs > 0 ? "\(snapshot.timeToHighQualityMs) ms" : "—")
             row("Stream Type", snapshot.streamType.isEmpty ? "—" : snapshot.streamType)
-            if !snapshot.webSessionRoute.isEmpty {
-                row("Web Session", snapshot.webSessionRoute)
+            if !snapshot.blockedNetworkRoute.isEmpty {
+                row("Blocked Network", snapshot.blockedNetworkRoute)
             }
             row("Cache", snapshot.cacheStatus.isEmpty ? "—" : snapshot.cacheStatus)
             smallRow("Stream URL", snapshot.streamURL.isEmpty ? "—" : snapshot.streamURL)

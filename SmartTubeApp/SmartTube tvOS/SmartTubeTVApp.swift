@@ -26,10 +26,6 @@ struct SmartTubeTVApp: App {
         _authService = State(initialValue: AuthService())
         _browseViewModel = State(initialValue: BrowseViewModel(api: api))
         _settingsStore = State(initialValue: settingsStore)
-        #if DEBUG
-        // `--debug-probe-web-session[=<videoId>]`: which web-session request returns direct 4K URLs.
-        Task { await WebSessionFormatProbe.runIfRequested() }
-        #endif
     }
 
     var body: some Scene {
@@ -45,9 +41,6 @@ struct SmartTubeTVApp: App {
                         await browseViewModel.updateAuthToken(newToken)
                     }
                     warmUpSolverIfSignedIn()
-                }
-                .onChange(of: authService.sapisid, initial: true) { _, newSapisid in
-                    Task { await api.setSAPISID(newSapisid) }
                 }
                 .onChange(of: settingsStore.settings.enabledSections) { _, newSections in
                     browseViewModel.configureSections(newSections)
@@ -72,7 +65,7 @@ struct SmartTubeTVApp: App {
     /// The signed-in stream routes solve YouTube's `n` challenge; preparing the solver ahead
     /// makes the first video start sooner. Re-run on wake picks up a newer player script.
     private func warmUpSolverIfSignedIn() {
-        guard authService.accessToken != nil || authService.sapisid != nil else { return }
+        guard authService.accessToken != nil else { return }
         NChallengeSolverWarmUp.start()
     }
 }

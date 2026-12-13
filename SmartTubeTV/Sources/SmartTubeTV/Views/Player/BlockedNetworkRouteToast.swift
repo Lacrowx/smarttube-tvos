@@ -1,13 +1,13 @@
 import SmartTubeCore
 import SwiftUI
 
-// MARK: - WebSessionRouteToast
+// MARK: - BlockedNetworkRouteToast
 //
-// Says, when playback starts, that YouTube blocked the network and which web-session route
-// plays the video (`WebSessionRoute`). The same route is listed in Stats for Nerds.
+// Says, when playback starts, that YouTube blocked the network and which route plays the
+// video (`BlockedNetworkRoute`). The same route is listed in Stats for Nerds.
 
-private struct WebSessionRouteToast: ViewModifier {
-    let route: WebSessionRoute?
+private struct BlockedNetworkRouteToast: ViewModifier {
+    let route: BlockedNetworkRoute?
     @State private var message: String?
 
     func body(content: Content) -> some View {
@@ -22,7 +22,7 @@ private struct WebSessionRouteToast: ViewModifier {
 
 extension View {
     /// Shows `route`'s notice as a toast each time it changes to a route.
-    func webSessionRouteToast(_ route: WebSessionRoute?) -> some View {
-        modifier(WebSessionRouteToast(route: route))
+    func blockedNetworkRouteToast(_ route: BlockedNetworkRoute?) -> some View {
+        modifier(BlockedNetworkRouteToast(route: route))
     }
 }

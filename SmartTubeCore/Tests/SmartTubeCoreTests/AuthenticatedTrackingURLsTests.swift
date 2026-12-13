@@ -33,11 +33,7 @@ import Testing
 //    X-Goog-Visitor-Id, so the rebuild is what makes a ping attributable at all.
 //    Pings without `ei`/`vm`/`of` are now skipped instead of fired blindly.
 //
-// The auth context is already in place: AuthService.fetchYouTubeWebCookies()
-// (called from AuthService+DeviceFlow.swift:71 after every sign-in) obtains
-// the YouTube.com SAPISID cookie and stores it on the InnerTubeAPI actor
-// via setSAPISID(). postWebSafari uses SAPISIDHASH auth when SAPISID is
-// present, Bearer+AuthUser otherwise.
+// The auth is the TV sign-in: postWebSafari sends Bearer+AuthUser for this request.
 
 private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responses: [String: (statusCode: Int, body: Data)] = [:]
@@ -166,7 +162,7 @@ struct AuthenticatedTrackingURLsTests {
         #expect(result?.watchtimeURL.absoluteString.contains("api/stats/watchtime") == true)
     }
 
-    @Test("fetchAuthenticatedTrackingURLs returns nil without an auth token or SAPISID")
+    @Test("fetchAuthenticatedTrackingURLs returns nil without an auth token")
     func returnsNilWithoutAuth() async {
         let api = makeAPI(authToken: nil)
         let result = await api.fetchAuthenticatedTrackingURLs(videoId: "testvid123")
@@ -198,42 +194,8 @@ struct AuthenticatedTrackingURLsTests {
         )
     }
 
-    @Test("fetchAuthenticatedTrackingURLs uses SAPISIDHASH auth when SAPISID is present")
-    func usesSAPISIDHASHWhenSAPISIDPresent() async {
-        // Red test for #291: the current implementation posts to googleapis.com with
-        // Bearer auth; www.youtube.com rejects Bearer on the web client and requires
-        // either SAPISIDHASH (when the YouTube web session cookie is available — which
-        // fetchYouTubeWebCookies obtains after every sign-in) or Bearer+AuthUser as a
-        // fallback. The web endpoint reliably returns playbackTracking in both auth
-        // modes; SAPISIDHASH is the canonical "legitimate web session" mode.
-        StubURLProtocol.responses = [
-            "youtube.com/": (200, Data("\"STS\":12345".utf8)),
-            "youtubei/v1/player": (200, Data("{}".utf8)),
-        ]
-        StubURLProtocol.capturedHeaders = [:]
-        let api = makeAPI()
-        await api.setSAPISID("test-sapisid-cookie-value")
-        _ = await api.fetchAuthenticatedTrackingURLs(videoId: "testvid123")
-
-        guard let playerHeaders = StubURLProtocol.capturedHeaders["youtubei/v1/player"] else {
-            Issue.record("No request headers captured for /player")
-            return
-        }
-        let auth = playerHeaders["Authorization"] ?? playerHeaders["authorization"]
-        #expect(
-            auth?.hasPrefix("SAPISIDHASH ") == true,
-            "With SAPISID set, request must use SAPISIDHASH Authorization (the only auth scheme www.youtube.com accepts for web-client nameIDs). Captured Authorization: \(auth ?? "<none>")"
-        )
-        // YouTube's web player sends X-Origin (the origin) and X-Goog-AuthUser with a web session.
-        #expect(
-            playerHeaders["X-Origin"] == "https://www.youtube.com",
-            "SAPISIDHASH auth sends X-Origin: https://www.youtube.com. Captured headers: \(playerHeaders.keys.sorted())"
-        )
-        #expect(playerHeaders["X-Goog-AuthUser"] == "0")
-    }
-
-    @Test("fetchAuthenticatedTrackingURLs falls back to Bearer when SAPISID is absent")
-    func trackingFetchUsesBearerWithoutSAPISID() async {
+    @Test("fetchAuthenticatedTrackingURLs uses Bearer auth")
+    func trackingFetchUsesBearer() async {
         StubURLProtocol.responses = [
             "youtube.com/": (200, Data("\"STS\":12345".utf8)),
             "youtubei/v1/player": (200, Data("{}".utf8)),
@@ -247,7 +209,7 @@ struct AuthenticatedTrackingURLsTests {
     }
 
     @Test("WebSafari playback fetch never sends Bearer (www.youtube.com rejects it; PR #129)")
-    func playbackFetchOmitsBearerWithoutSAPISID() async {
+    func playbackFetchOmitsBearer() async {
         StubURLProtocol.responses = [
             "youtube.com/": (200, Data("\"STS\":12345".utf8)),
             "youtubei/v1/player": (200, Data("{}".utf8)),

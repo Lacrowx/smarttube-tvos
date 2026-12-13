@@ -38,10 +38,6 @@ extension URL {
 /// Holds a strong reference to itself via the asset to keep it alive.
 final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     let ua: String
-    /// When non-nil, the proxy rewrites all `/n/{unsolved}/` occurrences to `/n/{solved}/`
-    /// in HLS playlist text before serving it to AVPlayer. This makes segment URLs carry
-    /// the solved n-challenge so the video CDN accepts them (HTTP 200 instead of 403).
-    let nSolver: (unsolved: String, solved: String)?
     /// All cookies extracted from WKWebView's httpCookieStore at proxy creation time.
     /// Includes both youtube.com and googlevideo.com cookies. For rqh=1-enforced content,
     /// googlevideo.com cookies are required to authenticate CDN segment requests.
@@ -71,13 +67,12 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     private var activeTasks: [ObjectIdentifier: URLSessionDataTask] = [:]
 
     init(
-        ua: String, nSolver: (unsolved: String, solved: String)? = nil,
+        ua: String,
         webViewCookies: [HTTPCookie] = [], selectedLanguageContentID: String? = nil,
         poToken: String? = nil, maximumVideoHeight: Int? = nil,
         allowedVideoCodecs: [String]? = nil
     ) {
         self.ua = ua
-        self.nSolver = nSolver
         self.webViewCookies = webViewCookies
         self.selectedLanguageContentID = selectedLanguageContentID
         self.poToken = poToken
@@ -232,23 +227,8 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
 
     /// Rewrites all URI lines in an HLS M3U8 to use our proxy scheme so that
     /// AVPlayer routes segment/sub-playlist requests through this delegate.
-    /// Also rewrites the n-challenge in all segment/playlist URLs if `nSolver` is set.
     private func rewritePlaylist(_ m3u8: String, baseURL: URL) -> String {
-        // Step 1: Replace unsolved n-challenge across the entire playlist text.
-        // The n-value is identical in all URLs for a given session, so a global
-        // string replacement is safe and avoids per-URL regex overhead.
         var text = m3u8
-        if let (unsolved, solved) = nSolver, !unsolved.isEmpty, unsolved != solved {
-            let oldN = "/n/\(unsolved)/"
-            let newN = "/n/\(solved)/"
-            let before = text
-            text = text.replacingOccurrences(of: oldN, with: newN)
-            if text != before {
-                proxyLog.notice("[HLSProxy] n-challenge rewritten: \(unsolved as NSString) -> \(solved as NSString)")
-            } else {
-                proxyLog.notice("[HLSProxy] n-challenge NOT found in playlist (unsolved=\(unsolved as NSString))")
-            }
-        }
 
         // Step 1.5: Synthesize missing #EXTINF tags for YouTube's non-standard per-quality
         // playlists. YouTube sometimes returns a playlist that starts with #EXTM3U followed

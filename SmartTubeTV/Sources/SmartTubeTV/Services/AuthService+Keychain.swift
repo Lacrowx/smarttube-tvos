@@ -29,9 +29,6 @@ extension AuthService {
         tokenExpiry = snap.tokenExpiry
         accountName = snap.accountName
         accountAvatarURL = snap.accountAvatarURL
-        // A web session from the website sign-in lives in the persisted cookie jar, so it
-        // survives even when the Keychain copy of SAPISID is missing.
-        sapisid = WebSession.storedSAPISID() ?? snap.sapisid
         activePageId = snap.pageId
         ActiveChannel.shared.set(pageId: snap.pageId)
         // If the stored access token has already expired, clear it so that
@@ -43,13 +40,6 @@ extension AuthService {
         }
         isSignedIn = accessToken != nil || refreshToken != nil
         if isSignedIn { scheduleProactiveRefresh() }
-        // If signed in but no SAPISID, attempt to obtain it in the background.
-        // Trigger even when accessToken is nil (expired) — fetchYouTubeWebCookies
-        // calls validAccessToken() which refreshes the token if needed before
-        // making any API requests (OAuthLogin → Multilogin).
-        if isSignedIn && sapisid == nil {
-            Task { await self.fetchYouTubeWebCookies() }
-        }
     }
 
     func clearKeychain() {

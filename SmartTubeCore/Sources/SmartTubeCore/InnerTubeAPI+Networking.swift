@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import os
 
@@ -487,11 +486,8 @@ extension InnerTubeAPI {
     /// Uses nameID=62 so YouTube identifies the request as the Studio creator client.
     ///
     /// Endpoint: www.youtube.com (same as MWEB/WebSafari — WEB_CREATOR is a web client).
-    /// Auth: SAPISIDHASH when available (computed from the SAPISID cookie obtained via
-    ///   the OAuthLogin/MergeSession flow after TV device sign-in).
+    /// Auth: Bearer + X-Goog-AuthUser when signed in, else none.
     ///   • googleapis.com + Bearer → HTTP 400 INVALID_ARGUMENT (WEB_CREATOR not supported there)
-    ///   • www.youtube.com + Bearer → HTTP 400 (expects SAPISID, not OAuth2 Bearer)
-    ///   • www.youtube.com + SAPISIDHASH → 200 with rqh=0 adaptive streams ✓
     ///   • www.youtube.com + no auth → 200 + LOGIN_REQUIRED (no streamingData)
     func postWebCreator(body: [String: Any]) async throws -> [String: Any] {
         guard
@@ -513,27 +509,14 @@ extension InnerTubeAPI {
             forHTTPHeaderField: "User-Agent")
         request.setValue(InnerTubeClients.WebCreator.nameID, forHTTPHeaderField: "X-YouTube-Client-Name")
         request.setValue(InnerTubeClients.WebCreator.version, forHTTPHeaderField: "X-YouTube-Client-Version")
-        // SAPISIDHASH auth: `Authorization: SAPISIDHASH {timestamp}_{sha1("{ts} {SAPISID} {origin}")}`
-        // This is the yt-dlp web-client auth scheme — the only scheme www.youtube.com accepts
-        // for web client nameIDs. Falls through to unauthenticated (LOGIN_REQUIRED) when absent.
-        if let sid = sapisid {
-            applyWebSessionAuth(sapisid: sid, to: &request)
-        } else if let token = authToken {
-            // Fallback: Bearer token + X-Goog-AuthUser header — the auth scheme yt-dlp uses
-            // when it has an OAuth token but no browser-cookie SAPISID.
-            // www.youtube.com accepts Bearer on web clients when X-Goog-AuthUser is present.
+        // Bearer token + X-Goog-AuthUser header — the auth scheme yt-dlp uses when it has an
+        // OAuth token but no browser cookies. Unauthenticated (LOGIN_REQUIRED) when signed out.
+        if let token = authToken {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             request.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
+            activeChannel.apply(to: &request)
         }
-        if sapisid != nil || authToken != nil { activeChannel.apply(to: &request) }
-        let authStatus: String
-        if sapisid != nil {
-            authStatus = "SAPISIDHASH"
-        } else if authToken != nil {
-            authStatus = "Bearer+AuthUser"
-        } else {
-            authStatus = "unauthenticated"
-        }
+        let authStatus = authToken != nil ? "Bearer+AuthUser" : "unauthenticated"
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let videoId = body["videoId"] as? String ?? ""
         tubeLog.notice(
@@ -627,7 +610,7 @@ extension InnerTubeAPI {
     /// Uses the mobile web client which per yt-dlp does not require a PO Token for HLS
     /// (`required=False`) and has no embed restriction — returns `hlsManifestUrl` for a
     /// wider set of videos than WEB_EMBEDDED_PLAYER.
-    func postMWEB(body: [String: Any], withWebSession: Bool = false) async throws -> [String: Any] {
+    func postMWEB(body: [String: Any]) async throws -> [String: Any] {
         guard
             var comps = URLComponents(
                 url: baseURL.appendingPathComponent("player"),
@@ -645,12 +628,10 @@ extension InnerTubeAPI {
         request.setValue(InnerTubeClients.MWEB.nameID, forHTTPHeaderField: "X-YouTube-Client-Name")
         request.setValue(InnerTubeClients.MWEB.version, forHTTPHeaderField: "X-YouTube-Client-Version")
         // Note: www.youtube.com uses cookie-based auth, not Bearer tokens.
-        // Sending Authorization: Bearer causes HTTP 400. Auth is omitted here unless the
-        // caller asks for the web session (cookies + SAPISIDHASH, see WebSession).
-        if withWebSession, let sid = sapisid { applyWebSessionAuth(sapisid: sid, to: &request) }
+        // Sending Authorization: Bearer causes HTTP 400, so auth is omitted here.
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let videoId = body["videoId"] as? String ?? ""
-        tubeLog.notice("POST /player [MWEB] videoId=\(videoId, privacy: .public) webSession=\(withWebSession)")
+        tubeLog.notice("POST /player [MWEB] videoId=\(videoId, privacy: .public)")
         let (data, response) = try await session.data(for: request)
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
@@ -671,35 +652,20 @@ extension InnerTubeAPI {
         return json
     }
 
-    /// Samsung TV client (`InnerTubeClients.TVSamsung`) player request. With `bearerToken` (the
-    /// TV sign-in) it goes to youtubei.googleapis.com with Bearer auth and no API key, like the
-    /// other signed-in TV requests; otherwise to www.youtube.com, signed with the web session
-    /// (cookies + SAPISIDHASH, see WebSession).
-    func postTVSamsung(body: [String: Any], bearerToken: String? = nil) async throws -> [String: Any] {
-        let base = bearerToken == nil ? baseURL : playerBaseURL
-        guard
-            var comps = URLComponents(
-                url: base.appendingPathComponent("player"),
-                resolvingAgainstBaseURL: false)
-        else {
-            throw APIError.invalidURL("player")
-        }
-        if bearerToken == nil { comps.queryItems = [URLQueryItem(name: "key", value: apiKey)] }
-        guard let url = comps.url else { throw APIError.invalidURL("player") }
+    /// Samsung TV client (`InnerTubeClients.TVSamsung`) player request with the TV sign-in
+    /// (`bearerToken`): youtubei.googleapis.com with Bearer auth and no API key, like the other
+    /// signed-in TV requests.
+    func postTVSamsung(body: [String: Any], bearerToken: String) async throws -> [String: Any] {
+        let url = playerBaseURL.appendingPathComponent("player")
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(InnerTubeClients.TVSamsung.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(InnerTubeClients.TVSamsung.nameID, forHTTPHeaderField: "X-YouTube-Client-Name")
         request.setValue(InnerTubeClients.TVSamsung.version, forHTTPHeaderField: "X-YouTube-Client-Version")
-        if let bearerToken {
-            // googleapis.com answers HTTP 400 to a Bearer request that carries an Origin header.
-            request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
-            activeChannel.apply(to: &request)
-        } else {
-            request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
-            if let sid = sapisid { applyWebSessionAuth(sapisid: sid, to: &request) }
-        }
+        // googleapis.com answers HTTP 400 to a Bearer request that carries an Origin header.
+        request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+        activeChannel.apply(to: &request)
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let videoId = body["videoId"] as? String ?? ""
         tubeLog.notice("POST /player [TVSamsung] videoId=\(videoId, privacy: .public)")
@@ -739,21 +705,12 @@ extension InnerTubeAPI {
         request.setValue(InnerTubeClients.WebSafari.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(InnerTubeClients.WebSafari.nameID, forHTTPHeaderField: "X-YouTube-Client-Name")
         request.setValue(InnerTubeClients.WebSafari.version, forHTTPHeaderField: "X-YouTube-Client-Version")
-        // fix9: SAPISID auth for postWebSafari.
-        // When SAPISID is available (recovered from WKWebView propagated cookies), use
-        // SAPISIDHASH auth so YouTube treats the request as authenticated — returning rqh=0
-        // adaptive stream URLs that the CDN serves without pot= enforcement.
-        // Without auth, YouTube returns rqh=1 URLs that require pot= and still 403 on the
-        // CDN probe when match=false (webVD ≠ apiVD). With SAPISID, Path A wins reliably.
         // Bearer is opt-in: for playback, www.youtube.com is documented throughout this file as
         // rejecting the TV device-code Bearer token with HTTP 400, and PR #129 removed an
         // unconditional Bearer fallback here while fixing playback. Only the tracking-URL fetch
         // opts in, where a 400 just means no account-bound URLs rather than broken playback.
         let authStatus: String
-        if let sid = sapisid {
-            applyWebSessionAuth(sapisid: sid, to: &request)
-            authStatus = "SAPISIDHASH"
-        } else if allowBearerFallback, let token = authToken {
+        if allowBearerFallback, let token = authToken {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             request.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
             authStatus = "Bearer"
@@ -764,8 +721,7 @@ extension InnerTubeAPI {
         // Use the override visitor ID (from WKWebView guide call) when provided, so the
         // X-Goog-Visitor-Id header matches the context.client.visitorData in the body and
         // the minted BotGuard pot= token identifier — required for CDN URL validation.
-        // A web session's cookies carry its own visitor; an unrelated visitorData would not match.
-        let effectiveVD = visitorIdOverride ?? (sapisid == nil ? visitorData : nil)
+        let effectiveVD = visitorIdOverride ?? visitorData
         if let vd = effectiveVD {
             request.setValue(vd, forHTTPHeaderField: "X-Goog-Visitor-Id")
         }
@@ -968,37 +924,4 @@ extension InnerTubeAPI {
         return json
     }
 
-}
-
-// MARK: - SAPISIDHASH helper
-
-extension InnerTubeAPI {
-
-    /// Signs `request` with the web session: the full `WebSession.authorization` built from the
-    /// youtube.com cookies (sent by this session's cookie storage), falling back to SAPISIDHASH
-    /// alone, plus `X-Origin` and `X-Goog-AuthUser`.
-    func applyWebSessionAuth(sapisid: String, to request: inout URLRequest) {
-        let cookies = request.url.flatMap { HTTPCookieStorage.shared.cookies(for: $0) } ?? []
-        let authorization = WebSession.authorization(cookies: cookies) ?? InnerTubeAPI.sapisidhash(sapisid: sapisid)
-        request.setValue(authorization, forHTTPHeaderField: "Authorization")
-        request.setValue("https://www.youtube.com", forHTTPHeaderField: "X-Origin")
-        request.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
-    }
-
-    /// Computes the SAPISIDHASH Authorization header value for www.youtube.com web-client requests.
-    ///
-    /// Format: `SAPISIDHASH {timestamp}_{sha1("{timestamp} {SAPISID} {origin}")}`
-    ///
-    /// This is the auth scheme used by YouTube's web frontend and mirrored by yt-dlp.
-    /// Pass the result directly as the `Authorization` header value.
-    static func sapisidhash(
-        sapisid: String,
-        origin: String = "https://www.youtube.com"
-    ) -> String {
-        let ts = Int(Date().timeIntervalSince1970)
-        let payload = "\(ts) \(sapisid) \(origin)"
-        let digest = Insecure.SHA1.hash(data: Data(payload.utf8))
-        let hex = digest.map { String(format: "%02x", $0) }.joined()
-        return "SAPISIDHASH \(ts)_\(hex)"
-    }
 }

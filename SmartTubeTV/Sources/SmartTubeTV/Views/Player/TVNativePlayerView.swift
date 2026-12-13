@@ -724,11 +724,10 @@ private struct TVNativeContentOverlay: View {
         .accessibilityHidden(!showsTitle)
     }
 
-    /// A network block says what to do next (sign in, or send a website sign-in).
+    /// A network block says what to do next (sign in, or sign in again).
     private func message(for error: any Error) -> String {
         if let apiError = error as? APIError, case .ipBlocked = apiError {
-            return PlaybackBlockGuidance.message(
-                signedIn: vm.hasAuthToken, hasWebSession: WebSession.storedSAPISID() != nil)
+            return PlaybackBlockGuidance.message(signedIn: vm.hasAuthToken)
         }
         return error.localizedDescription
     }

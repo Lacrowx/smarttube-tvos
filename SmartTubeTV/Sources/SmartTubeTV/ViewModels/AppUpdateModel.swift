@@ -54,7 +54,7 @@ final class AppUpdateModel {
         installedVersion: String,
         defaults: UserDefaults = .standard,
         now: @escaping @MainActor () -> Date = { Date() },
-        tvAddress: @escaping @MainActor () -> String? = { WebSessionPairingReceiver.localIPv4Address() },
+        tvAddress: @escaping @MainActor () -> String? = { LocalNetworkAddress.current() },
         fetch: @escaping @MainActor (String) async throws -> AppUpdate? = {
             try await AppUpdate.fetch(installedVersion: $0)
         },

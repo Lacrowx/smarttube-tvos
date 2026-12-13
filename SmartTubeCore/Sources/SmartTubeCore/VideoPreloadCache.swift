@@ -502,8 +502,7 @@ public actor VideoPreloadCache {
         // (replaced by a nil from the failing dedicated call), forcing the pings onto the
         // constructed fallback URLs which return 200 but are not credited. The dedicated
         // `fetchAuthenticatedTrackingURLs` call is no longer used here; it remains in the API
-        // for callers that have a working web-session auth context (SAPISID or web OAuth
-        // Bearer) where it can return real account-bound URLs.
+        // for callers with the account's Bearer auth, where it can return real account-bound URLs.
 
         let (next, sponsor, dearrow) = await (nextResult, sponsorResult, deArrowResult)
         let player = await playerFetchTask.value

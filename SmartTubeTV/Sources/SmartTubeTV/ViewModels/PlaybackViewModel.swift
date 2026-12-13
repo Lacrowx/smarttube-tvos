@@ -241,28 +241,19 @@ public final class PlaybackViewModel {
     /// The VisionOS player request for the tvOS VP9/AV1 path, started at the top of
     /// `loadAsync` so it runs alongside the regular request. Shared by the AV1 and VP9 attempts.
     @ObservationIgnored var tvCodecInfoFetch: (videoId: String, task: Task<Result<PlayerInfo, any Error>, Never>)?
-    /// The solved `n` pair when the current video's stream came through the web session
-    /// (`PlaybackViewModel+WebSession.swift`); nil otherwise. Reset on every load.
-    @ObservationIgnored var webSessionNChallenge: (unsolved: String, solved: String)?
-    /// Retains the proxy loader of a web-session HLS stream (AVAssetResourceLoader holds its
-    /// delegate weakly).
-    @ObservationIgnored var webSessionHLSLoader: YTHLSProxyLoader?
-    /// Highest quality tier of the current video (YouTube's label, so portrait and wide videos
-    /// count right), known when its stream came through the web session; reset on every load.
-    @ObservationIgnored var webSessionTallestFormat: Int?
-    /// The web session's MWEB formats for one video (nil inside: the request failed), so the
-    /// AV1 and VP9 paths share one request; reset on every load.
-    @ObservationIgnored var webSessionAdaptive: (videoId: String, info: PlayerInfo?)?
+    /// The TV sign-in's Samsung TV formats for one video after a network block (nil inside: the
+    /// request failed), so the AV1 and VP9 paths share one request; reset on every load.
+    @ObservationIgnored var tvSignInAdaptive: (videoId: String, info: PlayerInfo?)?
     /// After a network block the current video came through the TV sign-in's Samsung TV request,
     /// which has no HLS stream: only the AV1 byte-range and VP9 WebM paths can play it, at any
     /// height. Reset on every load.
     @ObservationIgnored var blockedWithoutHLS = false
-    /// Serves the current video's VP9 WebM files as HLS when they came through the web session
-    /// (`PlaybackViewModel+WebSession.swift`); stopped on every load.
+    /// Serves the current video's VP9 WebM files as HLS when they came through the TV sign-in
+    /// after a network block (`PlaybackViewModel+BlockedNetwork.swift`); stopped on every load.
     @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
-    /// The web-session route playing the current video after a bot check; nil when the stream
-    /// came the normal way. Set once the route is ready to play; reset on every load.
-    var webSessionRoute: WebSessionRoute?
+    /// The route playing the current video after a bot check; nil when the stream came the
+    /// normal way. Set once the route is ready to play; reset on every load.
+    var blockedNetworkRoute: BlockedNetworkRoute?
     /// Counts exhaustive retry cycles (0 = no retry yet). Set by exhaustiveRetry(video:originalError:).
     var retryAttempts: Int = 0
     /// The stream type that produced the current AVPlayerItem, set by each successful load path.

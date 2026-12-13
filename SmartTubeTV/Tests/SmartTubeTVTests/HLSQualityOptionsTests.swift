@@ -26,8 +26,7 @@ struct HLSQualityOptionsTests {
         #expect(options.map(\.height) == [1080, 720])
     }
 
-    /// Through the web session the adaptive formats are SABR-only; only the 360p muxed
-    /// format has a URL. The menu must offer the stream's own qualities, not just 360p.
+    /// When the adaptive formats are SABR-only, only the 360p muxed format has a URL. The menu must offer the stream's own qualities, not just 360p.
     @Test func sabrOnlyResponseUsesTheManifestsHeights() {
         let muxed = format(360, url: true)
         let response = [format(1080, url: false), format(720, url: false), muxed]

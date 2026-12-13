@@ -36,7 +36,7 @@ public struct PlayerView: View {
 
     public var body: some View {
         bodyWithLifecycleModifiers
-            .webSessionRouteToast(vm.webSessionRoute)
+            .blockedNetworkRouteToast(vm.blockedNetworkRoute)
     }
 
     // MARK: - Lifecycle + full player body

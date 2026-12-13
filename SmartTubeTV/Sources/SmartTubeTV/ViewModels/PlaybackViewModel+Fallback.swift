@@ -744,7 +744,7 @@ extension PlaybackViewModel {
                     }
                     // DIAGNOSTIC D-14: probe variant playlist + first segment before handing to AVPlayer.
                     // Ephemeral session → no cookies, no shared state.
-                    // 200 → URL is publicly accessible; 403 → YouTube session (SAPISID) required.
+                    // 200 → URL is publicly accessible; 403 → a signed-in session required.
                     // Also logs first segment URL to determine if rqh=1 is enforced at segment level.
                     let variantURL = chosen.value
                     let capturedLabel = label

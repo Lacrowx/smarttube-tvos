@@ -17,11 +17,16 @@ struct YouTubePlayerScript: Sendable {
     let signatureTimestamp: Int
     let source: String
 
+    /// Mobile Safari, so youtube.com serves its regular page with the player script's path.
+    private static let userAgent =
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 "
+        + "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
+
     /// Fetches the player version currently served on youtube.com and its script.
     static func fetchCurrent(session: URLSession = .shared) async throws -> YouTubePlayerScript {
         guard let home = URL(string: "https://www.youtube.com/") else { throw URLError(.badURL) }
         var request = URLRequest(url: home)
-        request.setValue(WebSession.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         let (homeData, _) = try await session.data(for: request)
         let html = String(bytes: homeData, encoding: .utf8) ?? ""
         guard let version = firstMatch(#"/s/player/([a-f0-9]{8})/"#, in: html),
@@ -48,8 +53,8 @@ struct YouTubePlayerScript: Sendable {
 
 // MARK: - NChallengeSolverWarmUp
 
-/// Starts the solver's warm-up from the app. Only the TV sign-in and web-session stream routes
-/// solve `n`, so it only runs when there is a sign-in.
+/// Starts the solver's warm-up from the app. Only the TV sign-in stream routes solve `n`, so it
+/// only runs when there is a sign-in.
 public enum NChallengeSolverWarmUp {
     public static func start() {
         Task(priority: .utility) { await NChallengeSolver.shared.warmUp() }

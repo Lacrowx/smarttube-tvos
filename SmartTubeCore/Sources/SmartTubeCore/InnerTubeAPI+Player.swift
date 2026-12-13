@@ -198,34 +198,10 @@ extension InnerTubeAPI {
         return try parsePlayerInfo(from: data, videoId: videoId)
     }
 
-    /// MWEB through the web session (see `WebSession`). On a network YouTube bot-checks, this
-    /// still returns adaptive formats with direct URLs up to 2160p (AV1 and VP9); their `n`
-    /// must be solved for the player script whose `signatureTimestamp` is sent here.
-    public func fetchPlayerInfoMWEBWebSession(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
-        let clientFields = (mwebClientContext["client"] as? [String: Any]) ?? [:]
-        var body = makeBody(client: ["client": clientFields])
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        body["playbackContext"] = [
-            "contentPlaybackContext": ["html5Preference": "HTML5_PREF_WANTS", "signatureTimestamp": signatureTimestamp]
-        ]
-        let data = try await postMWEB(body: body, withWebSession: true)
-        return try parsePlayerInfo(from: data, videoId: videoId)
-    }
-
-    /// The Samsung TV client through the web session (see `InnerTubeClients.TVSamsung`). On a
-    /// network YouTube bot-checks, this returns adaptive formats with direct URLs up to 2160p
-    /// (AV1 and VP9); their `n` must be solved for the player script whose `signatureTimestamp`
-    /// is sent here.
-    public func fetchPlayerInfoTVSamsungWebSession(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo
-    {
-        try await fetchPlayerInfoTVSamsung(videoId: videoId, signatureTimestamp: signatureTimestamp, bearerToken: nil)
-    }
-
-    /// The Samsung TV client with the TV sign-in (device-code OAuth token): the same adaptive
-    /// formats as the web-session request, without a website sign-in. Throws
-    /// `notAuthenticated` without a TV sign-in.
+    /// The Samsung TV client with the TV sign-in (device-code OAuth token). On a network YouTube
+    /// bot-checks, this still returns adaptive formats with direct URLs up to 2160p (AV1 and
+    /// VP9); their `n` must be solved for the player script whose `signatureTimestamp` is sent
+    /// here. Throws `notAuthenticated` without a TV sign-in.
     public func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
         guard let authToken else { throw APIError.notAuthenticated }
         return try await fetchPlayerInfoTVSamsung(
@@ -233,7 +209,7 @@ extension InnerTubeAPI {
     }
 
     private func fetchPlayerInfoTVSamsung(
-        videoId: String, signatureTimestamp: Int, bearerToken: String?
+        videoId: String, signatureTimestamp: Int, bearerToken: String
     ) async throws -> PlayerInfo {
         typealias Client = InnerTubeClients.TVSamsung
         var body = makeBody(client: [
@@ -253,19 +229,6 @@ extension InnerTubeAPI {
         // Some videos come back with scrambled URLs; the caller solves them with the player
         // script whose signatureTimestamp is sent here.
         return try parsePlayerInfo(from: data, videoId: videoId, acceptsSignatureCipher: true)
-    }
-
-    /// Adaptive formats through the web session for the 4K routes after a bot check: the
-    /// Samsung TV client, then MWEB (SABR-only in most sessions since 2026-11) if that fails.
-    public func fetchAdaptivePlayerInfoWebSession(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
-        do {
-            return try await fetchPlayerInfoTVSamsungWebSession(
-                videoId: videoId, signatureTimestamp: signatureTimestamp)
-        } catch {
-            tubeLog.notice(
-                "[TVSamsung] web session failed (\(String(describing: error), privacy: .public)) — trying MWEB")
-            return try await fetchPlayerInfoMWEBWebSession(videoId: videoId, signatureTimestamp: signatureTimestamp)
-        }
     }
 
     /// Fetches player info using the WEB_CREATOR (YouTube Studio) client.
@@ -525,12 +488,8 @@ extension InnerTubeAPI {
     /// returns URLs that YouTube has pre-bound to the signed-in account server-side — pinging
     /// those URLs records the view in watch history.
     ///
-    /// Endpoint: `https://www.youtube.com/youtubei/v1/player` via `postWebSafari`. The web
-    /// client uses **SAPISIDHASH** auth when `self.sapisid` is set (obtained from
-    /// `AuthService.fetchYouTubeWebCookies()` after every device-code sign-in — see
-    /// `AuthService+DeviceFlow.swift:71`), or falls back to Bearer+X-Goog-AuthUser when no
-    /// SAPISID is available. Both are legitimate web-session auth schemes from YouTube's
-    /// perspective.
+    /// Endpoint: `https://www.youtube.com/youtubei/v1/player` via `postWebSafari`, with
+    /// Bearer + X-Goog-AuthUser auth.
     ///
     /// Why not the TV client on googleapis.com (the previous implementation): the
     /// googleapis.com InnerTube surface is a restricted API that exposes
@@ -541,7 +500,7 @@ extension InnerTubeAPI {
     ///
     /// Called in parallel with the primary iOS player fetch; only the tracking URLs are kept.
     public func fetchAuthenticatedTrackingURLs(videoId: String) async -> PlaybackTrackingURLs? {
-        guard authToken != nil || sapisid != nil else {
+        guard authToken != nil else {
             return nil
         }
         do {
@@ -958,16 +917,11 @@ extension InnerTubeAPI {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue(iosUserAgent, forHTTPHeaderField: "User-Agent")
-        // Use the same web-session authentication as the tracking-URL request.
-        // SAPISIDHASH is required for youtube.com stats endpoints to associate the
-        // ping with the signed-in account; Bearer is only the fallback when no web
-        // cookie is available.
-        if let sid = sapisid {
-            request.setValue(Self.sapisidhash(sapisid: sid), forHTTPHeaderField: "Authorization")
-        } else if let token = authToken {
+        // The same auth as the tracking-URL request.
+        if let token = authToken {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            activeChannel.apply(to: &request)
         }
-        if sapisid != nil || authToken != nil { activeChannel.apply(to: &request) }
         if let vd = visitorData {
             request.setValue(vd, forHTTPHeaderField: "X-Goog-Visitor-Id")
         }

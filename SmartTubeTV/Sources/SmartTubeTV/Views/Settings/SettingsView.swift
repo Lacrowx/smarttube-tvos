@@ -12,7 +12,6 @@ public struct SettingsView: View {
     @Environment(SettingsStore.self) private var store
     @State private var showSignIn = false
     @State private var confirmSignOut = false
-    @State private var showWebSignIn = false
     @State var showGithubQR = false
     @FocusState var focusedCategory: TVCategory?
     /// #126: whether the current visit to this screen has already passed the PIN
@@ -100,16 +99,6 @@ public struct SettingsView: View {
                 Button("Sign in with Google") { showSignIn = true }
                     .accessibilityIdentifier("settings.signInButton")
                     .sheet(isPresented: $showSignIn) { SignInView() }
-            }
-            if auth.sapisid != nil {
-                destructiveRow("Sign Out of YouTube Website") {
-                    Task { await auth.clearWebSession() }
-                }
-                .accessibilityIdentifier("settings.webSignOutButton")
-            } else {
-                Button("Use YouTube Website Sign-In from iPhone") { showWebSignIn = true }
-                    .accessibilityIdentifier("settings.webSignInButton")
-                    .sheet(isPresented: $showWebSignIn) { WebSessionPairingView() }
             }
         }
     }

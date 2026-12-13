@@ -37,7 +37,7 @@ extension PlaybackViewModel {
     }
 
     /// The VisionOS player request, keeping its error: a bot check sends the UHD paths through
-    /// the web session.
+    /// the TV sign-in.
     private static func visionOSInfo(api: InnerTubeAPI, videoId: String) async -> Result<PlayerInfo, any Error> {
         do {
             return .success(try await api.fetchPlayerInfoVisionOS(videoId: videoId))
@@ -50,12 +50,6 @@ extension PlaybackViewModel {
     /// path, which tops out at 1080p H.264 on Apple TV. Returns `false` to fall through.
     /// Codecs the device can't decode are skipped: AV1 falls back to VP9, VP9 to the regular path.
     func tryTVPreferredCodecPlayback(video: Video) async -> Bool {
-        // Blocked network and the video tops out at 1080p: the UHD paths could only add
-        // requests (bot-checked VisionOS, MWEB) before falling back to the same stream.
-        if let tallest = webSessionTallestFormat, tallest <= 1080 {
-            playerLog.notice("[VisionOS] web session: \(video.id) has nothing above \(tallest)p — skipping UHD paths")
-            return false
-        }
         let choice = settings.tvVideoCodec
         // Through the TV sign-in there is no H.264 HLS stream to fall back to, so AV1 / VP9 are
         // used even when the Video Codec setting is H.264.
@@ -71,7 +65,7 @@ extension PlaybackViewModel {
         }
         guard !order.isEmpty else { return false }
         // The regular request was already refused; don't send the VisionOS one too.
-        if blockedWithoutHLS { return await tryUHDThroughWebSession(video: video, order: order) }
+        if blockedWithoutHLS { return await tryUHDWithTVSignIn(video: video, order: order) }
         // One VisionOS request serves both AV1 and VP9; reuse the one loadAsync started.
         let result: Result<PlayerInfo, any Error>
         if Self.forcesBotCheck {
@@ -84,7 +78,7 @@ extension PlaybackViewModel {
         case .success(let visionOSInfo):
             info = visionOSInfo
         case .failure(APIError.ipBlocked):
-            return await tryUHDThroughWebSession(video: video, order: order)
+            return await tryUHDWithTVSignIn(video: video, order: order)
         case .failure:
             playerLog.notice("[VisionOS] player request failed — falling back")
             return false
@@ -102,21 +96,21 @@ extension PlaybackViewModel {
         return false
     }
 
-    /// Bot check: the VisionOS request is refused, so there is no VP9 HLS stream. The web
-    /// session's adaptive formats have AV1 (played from MP4 byte ranges), used for the VP9 setting
+    /// Bot check: the VisionOS request is refused, so there is no VP9 HLS stream. The TV
+    /// sign-in's adaptive formats have AV1 (played from MP4 byte ranges), used for the VP9 setting
     /// too when the device decodes AV1, and VP9 as WebM, which `WebMRemuxServer` rewraps.
-    private func tryUHDThroughWebSession(video: Video, order: [AppSettings.TVVideoCodec]) async -> Bool {
+    private func tryUHDWithTVSignIn(video: Video, order: [AppSettings.TVVideoCodec]) async -> Bool {
         guard !order.isEmpty else { return false }
-        guard let webInfo = await adaptivePlayerInfoThroughWebSession(videoId: video.id) else {
-            playerLog.notice("[VisionOS] blocked and no web-session formats — falling back")
+        guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id) else {
+            playerLog.notice("[VisionOS] blocked and no TV sign-in formats — falling back")
             return false
         }
         if HLSPlaybackPolicy.av1DecoderAvailable, !Self.forcesWebMRemux,
-            await tryAV1UHDPlayback(video: video, info: webInfo, throughWebSession: true)
+            await tryAV1UHDPlayback(video: video, info: signedInInfo, whileBlocked: true)
         {
             return true
         }
-        if order.contains(.vp9), await tryWebMRemuxPlayback(video: video, info: webInfo) { return true }
+        if order.contains(.vp9), await tryWebMRemuxPlayback(video: video, info: signedInInfo) { return true }
         playerLog.notice("[VisionOS] blocked — falling back")
         return false
     }
@@ -136,7 +130,7 @@ extension PlaybackViewModel {
     /// turned into an HLS playlist of byte ranges (`DASHToHLS`) that AVPlayer plays natively,
     /// with every AV1 height as a variant for ABR. Returns `false` to fall back to VP9 or the
     /// regular path.
-    private func tryAV1UHDPlayback(video: Video, info: PlayerInfo, throughWebSession: Bool = false) async -> Bool {
+    private func tryAV1UHDPlayback(video: Video, info: PlayerInfo, whileBlocked: Bool = false) async -> Bool {
         let cap = effectiveQuality.maxHeight
         // HDR videos only have 10-bit PQ AV1; keep those only when the display can show HDR.
         let hdrOK = AVPlayer.eligibleForHDRPlayback
@@ -207,7 +201,7 @@ extension PlaybackViewModel {
             // Quality menu = the AV1 variants in the playlist; picking one caps this item's
             // ABR in place (`PlaybackQualityManager.selectFormat(_:inPlace:)`).
             availableFormats = ladder.filter { format in variants.contains { $0.height == format.height } }
-            if throughWebSession { webSessionRoute = .av1 }
+            if whileBlocked { blockedNetworkRoute = .av1 }
             return true
         }
         av1PlaylistLoader = nil

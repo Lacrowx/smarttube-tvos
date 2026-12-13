@@ -22,7 +22,7 @@ public final class ActiveChannel: Sendable {
     }
 
     /// Adds `X-Goog-Pageid` when a Brand Account is active. Call only on requests that carry
-    /// the account's auth (Bearer or SAPISIDHASH) to www.youtube.com / youtubei.googleapis.com.
+    /// the account's Bearer auth to www.youtube.com / youtubei.googleapis.com.
     public func apply(to request: inout URLRequest) {
         guard let pageId else { return }
         request.setValue(pageId, forHTTPHeaderField: "X-Goog-Pageid")
