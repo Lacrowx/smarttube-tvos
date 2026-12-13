@@ -66,8 +66,8 @@ def restore_format_specs(text: str, placeholders: list[str]) -> str:
     return text
 
 
-def translate(text: str, target_lang: str, translator_cls) -> str:
-    """Translate text to target_lang, preserving format specifiers."""
+def translate(text: str, target_lang: str, translator_cls) -> str | None:
+    """Translate text to target_lang, preserving format specifiers. Returns None if the request fails."""
     if not text.strip():
         return text
 
@@ -83,8 +83,8 @@ def translate(text: str, target_lang: str, translator_cls) -> str:
         result = t.translate(protected)
         return restore_format_specs(result, placeholders)
     except Exception as exc:
-        print(f"    WARNING: translation failed ({exc}), keeping original", file=sys.stderr)
-        return text
+        print(f"    WARNING: translation failed ({exc}), skipping", file=sys.stderr)
+        return None
 
 
 def main():
@@ -110,6 +110,7 @@ def main():
 
     total_translated = 0
     total_skipped = 0
+    total_failed = 0
 
     for key, entry in strings.items():
         if key in SKIP_KEYS:
@@ -123,8 +124,9 @@ def main():
             if xcstrings_lang in locs and not force:
                 continue  # already translated
 
-            # Determine source text: the key itself is the English string
-            source_text = key
+            # Source text: the key is the English string, unless an `en` entry overrides it
+            # (e.g. with positional %1$@/%2$@ specifiers that other languages can reorder)
+            source_text = locs.get("en", {}).get("stringUnit", {}).get("value", key)
 
             print(f"  [{xcstrings_lang}] {repr(source_text)[:60]} …")
 
@@ -133,6 +135,9 @@ def main():
             else:
                 translated_value = translate(source_text, google_lang, GoogleTranslator)
                 time.sleep(0.15)  # gentle rate limiting
+                if translated_value is None:
+                    total_failed += 1
+                    continue  # leave it untranslated rather than store the English text
 
             locs[xcstrings_lang] = {
                 "stringUnit": {
@@ -142,19 +147,29 @@ def main():
             }
             total_translated += 1
 
-    print(f"\nDone: {total_translated} translations added, {total_skipped} keys skipped.")
+        if locs:
+            entry["localizations"] = dict(sorted(locs.items()))
+        else:
+            del entry["localizations"]
+
+    print(f"\nDone: {total_translated} translations added, {total_skipped} keys skipped, {total_failed} failed.")
 
     if dry_run:
         print("(dry-run — file not written)")
         return
 
     # Write back with the same formatting as Xcode produces
-    output = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=False)
+    # ("key" : value, empty objects split over two lines, no trailing newline)
+    output = json.dumps(data, ensure_ascii=False, indent=2, separators=(",", " : "))
+    output = re.sub(r"^( *)(.*) : \{\}(,?)$", r"\1\2 : {\n\n\1}\3", output, flags=re.MULTILINE)
     with open(XCSTRINGS_PATH, "w", encoding="utf-8") as f:
         f.write(output)
-        f.write("\n")
 
     print(f"Written: {XCSTRINGS_PATH}")
+
+    if total_failed:
+        print(f"ERROR: {total_failed} translations failed and were left out; run the script again.", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
