@@ -1,4 +1,3 @@
-#if os(tvOS)
 import XCTest
 
 // MARK: - TVHomeFeedUITests
@@ -121,4 +120,3 @@ final class TVHomeFeedUITests: XCTestCase {
             "After re-selecting the Home tab, focus must be able to land on the featured card")
     }
 }
-#endif

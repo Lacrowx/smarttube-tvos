@@ -33,7 +33,8 @@ it without more RAM.
 
 ## Commands
 
-- `just test-unit` — Swift Testing package tests, no simulator.
+- `just test-unit` — Swift Testing unit tests: `just test-core` (SmartTubeCore on the Mac, no simulator),
+  then `just test-tv` (SmartTubeTV on the tvOS Simulator).
 - `just test-ui` — tvOS UI tests (`SmartTubeTVUITests`), 3 parallel workers.
 - `just test-ui-one <SmartTubeTVUITests/Suite/testMethod>` — a single UI test.
 - Device/app log capture during a test run: `docs/how-to/device-logs.md`.

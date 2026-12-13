@@ -1,0 +1,142 @@
+import SmartTubeCore
+import SwiftUI
+
+// MARK: - ShortsCardView
+//
+// Portrait (9:16) card for a single YouTube Short.
+// Shows the thumbnail cropped to portrait with a dark gradient overlay
+// and the title text at the bottom.  Used in the Home rows.
+
+struct ShortsCardView: View {
+    let video: Video
+    let onTap: () -> Void
+
+    @Environment(AuthService.self) private var authService
+    @Environment(\.innerTubeAPI) private var api
+    @Environment(\.openChannel) private var openChannel
+    @State private var watchLaterAlert: DownloadAlertItem?
+
+    /// Primary thumbnail URL: portrait oardefault.jpg when the API provided one
+    /// (reelItemRenderer), landscape thumbnailURL otherwise.
+    /// YouTube returns HTTP 200 with a blank black image for oardefault.jpg when
+    /// no portrait thumbnail exists, so we skip it for non-reelItemRenderer Shorts.
+    private var primaryURL: URL? {
+        video.hasPortraitThumbnail ? video.portraitThumbnailURL : video.thumbnailURL
+    }
+
+    var body: some View {
+        // The card is the button, so a long press reaches its context menu (inside a
+        // button's label it never would) and Select plays.
+        Button(action: onTap) {
+            card.hoverEffect(.highlight)
+        }
+        .buttonStyle(.borderless)
+        .contextMenu { menuItems }
+        .alert(item: $watchLaterAlert) { item in
+            Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
+        }
+    }
+
+    private var card: some View {
+        ZStack(alignment: .bottom) {
+            ThumbnailFillView(primaryURL: primaryURL, fallbackURLs: video.thumbnailFallbackURLs)
+
+            // Dark gradient + title overlay at the bottom.
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.75)],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+            .overlay(alignment: .bottomLeading) {
+                VideoTitle(video: video)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .padding(8)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(alignment: .bottomTrailing) {
+            let dur = video.formattedDuration
+            if !dur.isEmpty {
+                Text(dur)
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+                    .background(.black.opacity(0.75))
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .padding(6)
+            }
+        }
+    }
+
+    @ViewBuilder private var menuItems: some View {
+        if let channelId = video.channelId, !channelId.isEmpty, let openChannel {
+            Button {
+                openChannel(channelId)
+            } label: {
+                Label("Open Channel", systemImage: AppSymbol.personRectangle)
+            }
+        }
+        if authService.isSignedIn {
+            Button {
+                Task {
+                    do {
+                        try await api.addToWatchLater(videoId: video.id)
+                        watchLaterAlert = DownloadAlertItem(
+                            title: String(localized: "Saved to Watch Later", bundle: .module),
+                            message: String(
+                                localized: "\"\(video.title)\" was added to your Watch Later playlist.",
+                                bundle: .module)
+                        )
+                    } catch {
+                        watchLaterAlert = DownloadAlertItem(
+                            title: String(localized: "Could Not Save", bundle: .module),
+                            message: error.localizedDescription
+                        )
+                    }
+                }
+            } label: {
+                Label("Save to Watch Later", systemImage: AppSymbol.watchLater)
+            }
+        }
+        Button {
+            Task { await CurrentQueueStore.shared.append(video) }
+        } label: {
+            Label("Add to Queue", systemImage: "text.badge.plus")
+        }
+        Button {
+            Task { await CurrentQueueStore.shared.insertAfterPlaying(video) }
+        } label: {
+            Label("Play Next", systemImage: "text.insert")
+        }
+        if authService.isSignedIn {
+            Button(role: .destructive) {
+                Task {
+                    try? await api.sendFeedback(for: video, iconType: "NOT_INTERESTED")
+                    NotificationCenter.default.post(
+                        name: .hideVideoFromFeed,
+                        object: nil,
+                        userInfo: ["videoId": video.id]
+                    )
+                }
+            } label: {
+                Label("Not Interested", systemImage: "hand.raised")
+            }
+            Button(role: .destructive) {
+                Task {
+                    try? await api.sendFeedback(for: video, iconType: "DISLIKE")
+                    NotificationCenter.default.post(
+                        name: .hideVideoFromFeed,
+                        object: nil,
+                        userInfo: ["videoId": video.id]
+                    )
+                }
+            } label: {
+                Label("Don't Like This Video", systemImage: "hand.thumbsdown")
+            }
+        }
+        DontRecommendChannelButton(video: video)
+    }
+}

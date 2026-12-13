@@ -1,4 +1,3 @@
-#if os(tvOS)
 import XCTest
 
 // MARK: - TVNativePlayerUITests
@@ -153,4 +152,3 @@ final class TVNativePlayerUITests: XCTestCase {
         XCTAssertTrue(channel.waitForExistence(timeout: 15), "The channel page did not open")
     }
 }
-#endif

@@ -1,0 +1,13 @@
+import SmartTubeCore
+import SwiftUI
+
+extension AppSettings.ThemeName {
+    /// The color scheme to force, or nil to follow the system.
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .dark: return .dark
+        case .light: return .light
+        }
+    }
+}

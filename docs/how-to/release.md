@@ -1,15 +1,14 @@
-> status: current (2026-09-11), partial — see "Not yet documented" below
+> status: current (2026-12-13)
 
 # How to cut a release
 
-**When to use:** bumping the version and preparing a changelog entry before shipping a build.
+**When to use:** bumping the version, preparing a changelog entry and publishing a release.
 
-## What's actually automated today
+## Steps
 
-1. Bump the version in `SmartTubeApp/Config/Base.xcconfig` — `MARKETING_VERSION` (user-facing,
-   e.g. `5.1`) and `CURRENT_PROJECT_VERSION` (build number, monotonic integer). These are single
-   source of truth once WS1-T1.4's pbxproj wiring lands (see ADR 0001, kept locally
-   for status); until then also check `project.pbxproj` doesn't have a stale hardcoded value.
+1. Bump the version of the **SmartTube tvOS** target in Xcode (General → Identity): Version
+   (`MARKETING_VERSION`, user-facing, e.g. `5.9`) and Build (`CURRENT_PROJECT_VERSION`, a
+   monotonic integer).
 2. `just changelog` regenerates the `Unreleased` section of `CHANGELOG.md` from Conventional
    Commits since the last tag (`cliff.toml`, WS1-T1.7). Review and edit before committing — it's a
    draft, not a final copy-paste.
@@ -18,10 +17,8 @@
    `SmartTube-<version>.ipa` and attaches it to the release. The tag must be `v` + the app's
    version (e.g. `v5.7`). To add the IPA to an older release, run the workflow by hand with that tag.
 
-## Not yet documented
+## How the app ships
 
-Signing, archiving (`xcodebuild archive`), and TestFlight/App Store Connect upload steps are
-currently done by hand and have no written runbook anywhere in either repo (checked: no
-`archive`/`TestFlight`/`App Store Connect` process doc exists). Whoever runs a release should
-write down the actual steps here the next time they do one, rather than this doc guessing at a
-generic Apple process that might not match how this project actually ships.
+There is no TestFlight or App Store upload. A release is a GitHub release: the workflow archives the
+app without signing and attaches the IPA, and users sideload it with a tool that signs it for their
+own Apple ID (for example atvloadly). Nothing in the repository needs a signing identity.

@@ -45,7 +45,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 | 🧭 **Related tab** | Related videos, the description and comments, one swipe down from the video |
 | ⬆️ **Up for the next chapter** | Optionally, press Up on the remote to jump to the next chapter |
 | ⚡ **Fast start** | The player gets ready at launch, so the first video starts sooner |
-| 🚫 **No ads, no tracking** | No analytics and no crash reporting. Nothing leaves your Apple TV except requests to YouTube, SponsorBlock, DeArrow and, for updates, GitHub ([privacy policy](PRIVACY_POLICY.md)) |
+| 🚫 **No ads, no tracking** | No analytics and no crash reporting. Nothing leaves your Apple TV except requests to YouTube, SponsorBlock, DeArrow (when turned on) and, for updates, GitHub ([privacy policy](PRIVACY_POLICY.md)) |
 
 <details>
 <summary><b>Full feature list</b></summary>
@@ -53,7 +53,8 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 ### Playback
 - Apple's native tvOS player (AVPlayerViewController) with the Liquid Glass transport bar
 - Up to 4K, including VP9 4K; manual quality picker and a default quality setting
-- Playback speed, loop, shuffle, autoplay of the next video, sleep timer, audio-only mode
+- Playback speed, remembered per channel when you change it in the player (Settings → Player); loop, shuffle,
+  autoplay of the next video, sleep timer, audio-only mode
 - Multi-track audio with a preferred-language setting
 - Caption track selection, remembered across videos
 - Up on the remote skips to the next chapter (Settings → Player)
@@ -119,17 +120,16 @@ simulator. From the command line, `just build-tvos` builds it for the simulator 
 and `just ci` runs the checks and unit tests. Run `just` to list all commands.
 
 ```
-SmartTubeIOS/          Swift package: models, InnerTube API, SponsorBlock, DeArrow, views
+SmartTubeCore/         Swift package: models, InnerTube API, SponsorBlock, DeArrow, stores
+SmartTubeTV/           Swift package: views, view models and playback, on top of SmartTubeCore
 SmartTubeApp/          Xcode project: the tvOS app ("SmartTube tvOS") and its UI tests
-SmartTube.xcworkspace/ Xcode workspace that references both
+SmartTube.xcworkspace/ Xcode workspace that references all three
 ```
 
 Don't commit the team or bundle ID change Xcode makes in `project.pbxproj`.
 
-The upstream project also shipped an iPhone, iPad and Mac app. Its app target, the Share/Safari
-extensions and the download widget have been removed; the last commit that has them is tagged
-`ios-app-final`. The Swift package still contains iOS and macOS code paths, which are **not
-supported**. New work targets tvOS only.
+The upstream project also shipped an iPhone, iPad and Mac app. It and its code paths have been
+removed; the last commit that has the app is tagged `ios-app-final`. New work targets tvOS only.
 
 </details>
 
@@ -154,7 +154,7 @@ That's all: SmartTube finds atvloadly by itself. You can also check for updates 
 
 | | Minimum |
 |---|---|
-| tvOS | 26.0 |
+| tvOS | 26.6 |
 | Xcode | 26 |
 | Swift | 6.0 |
 

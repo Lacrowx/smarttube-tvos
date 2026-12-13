@@ -23,22 +23,15 @@ DerivedData/
 
 # Swift Package Manager
 .build/
-.swiftpm/xcode/
+.swiftpm/
 
-# CocoaPods
-Pods/
+# Workspace
 *.xcworkspace/*
 !*.xcworkspace/contents.xcworkspacedata
 !*.xcworkspace/xcshareddata
 !*.xcworkspace/xcshareddata/*
 !*.xcworkspace/xcshareddata/swiftpm
 !*.xcworkspace/xcshareddata/swiftpm/Package.resolved
-
-# Fastlane
-fastlane/report.xml
-fastlane/Preview.html
-fastlane/screenshots/**/*.png
-fastlane/test_output
 
 # Environment / secrets
 *.env
@@ -47,10 +40,7 @@ fastlane/test_output
 *.mobileprovision
 AuthKey_*.p8
 
-# Private signing config (copy from SmartTubeIOSPrivate via setup.sh)
-**/Secrets.xcconfig
-!**/Secrets.xcconfig.example
-# Firebase config (copy from SmartTubeIOSPrivate via setup.sh)
+# Never commit Google service config files
 **/GoogleService-Info.plist
 !**/GoogleService-Info.plist.example
 
@@ -64,7 +54,6 @@ notes.txt
 out.txt
 out1.txt
 deps.txt
-logcat.txt
 /releases
 /files
 .screenshot-review/
@@ -79,10 +68,6 @@ tmp/
 *.7z
 .DS_Store
 /captures
-.externalNativeBuild
-fabric.properties
-*BAK.java
-hs_err_pid*.log
 
 # Design docs, plans, specs and research stay local and are never committed.
 docs/research/

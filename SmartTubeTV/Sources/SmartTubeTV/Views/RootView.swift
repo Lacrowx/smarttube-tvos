@@ -1,0 +1,131 @@
+import OSLog
+import SmartTubeCore
+import SwiftUI
+
+// MARK: - RootView
+//
+// Entry point: the main tab UI. Signing in is optional and offered where it is needed.
+
+public struct RootView: View {
+    @Environment(SettingsStore.self) private var store
+    @Environment(\.innerTubeAPI) private var api
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var cardPresenter = TVCardPresenter()
+
+    public init() {}
+
+    public var body: some View {
+        Group {
+            MainTVTabView()
+                .tvCardPresenter(cardPresenter, api: api)
+                .tvAppUpdates()
+        }
+        .tint(store.settings.accentColor.color)
+        .preferredColorScheme(store.settings.themeName.colorScheme)
+        // Settings → Display Mode: the TV mode the app asks for, in menus and while playing.
+        .onChange(of: store.settings.tvDisplayMode, initial: true) { _, mode in
+            PlayerDisplayMatcher.shared.setMode(mode)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { PlayerDisplayMatcher.shared.sceneBecameActive() }
+        }
+    }
+}
+
+// MARK: - AppSection
+
+enum AppSection: String, CaseIterable, Identifiable {
+    case home = "Home"
+    case search = "Search"
+    case library = "Library"
+    case settings = "Settings"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .home: return AppSymbol.home
+        case .search: return AppSymbol.search
+        case .library: return AppSymbol.library
+        case .settings: return AppSymbol.settings
+        }
+    }
+}
+
+// MARK: - MainTVTabView  (tvOS)
+// Top-bar TabView is the Apple-recommended navigation pattern for Apple TV.
+// Each tab contains a NavigationStack so drill-down is available within each section.
+
+struct MainTVTabView: View {
+    @State private var searchVM = SearchViewModel()
+    @State private var selectedTab: AppSection = .home
+    /// Set by Home's See All to open a Library chip.
+    @State private var requestedLibrarySection: LibraryView.LibrarySection?
+    /// Changes when the Settings tab is left, so coming back starts at its top level instead
+    /// of inside the category page that was open.
+    @State private var settingsStackID = UUID()
+    @Environment(\.innerTubeAPI) private var api
+
+    var body: some View {
+        TabView(selection: $selectedTab) {
+            ForEach(AppSection.allCases) { section in
+                Tab(value: section, role: section == .search ? .search : nil) {
+                    NavigationStack { destination(for: section) }
+                        .id(section == .settings ? settingsStackID.uuidString : section.rawValue)
+                } label: {
+                    Label(section.rawValue, systemImage: section.icon)
+                }
+            }
+        }
+        .environment(searchVM)
+        .onChange(of: selectedTab) { old, _ in
+            if old == .settings { settingsStackID = UUID() }
+        }
+        // Clicking the selected Home tab again scrolls Home to the top, then reloads it.
+        .background(
+            TVTabReselectDetector {
+                guard selectedTab == .home else { return }
+                NotificationCenter.default.post(name: .tvHomeTabReselected, object: nil)
+            }
+        )
+        .onReceive(NotificationCenter.default.publisher(for: .tvShowLibrarySection)) { note in
+            guard let raw = note.userInfo?["section"] as? String,
+                let section = LibraryView.LibrarySection(rawValue: raw)
+            else { return }
+            requestedLibrarySection = section
+            selectedTab = .library
+        }
+        // The empty states' "Search" buttons.
+        .onReceive(NotificationCenter.default.publisher(for: .navigateToSearch)) { _ in
+            selectedTab = .search
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .activeChannelDidChange)) { _ in
+            selectedTab = .home
+        }
+        #if DEBUG
+        // Testing only (no remote in automated runs): `--uitesting-deeplink-video=<id>` opens the player.
+        .onAppear {
+            let args = ProcessInfo.processInfo.arguments
+            if let arg = args.first(where: { $0.hasPrefix("--uitesting-deeplink-video=") }) {
+                videoForTesting = Video(
+                    id: String(arg.dropFirst("--uitesting-deeplink-video=".count)), title: "", channelTitle: "")
+            }
+        }
+        // Presented the way the feed presents it, so UI tests see the same player.
+        .tvPlayerCover(item: $videoForTesting, api: api)
+        #endif
+    }
+
+    @ViewBuilder private func destination(for section: AppSection) -> some View {
+        switch section {
+        case .home: TVHomeView(api: api)
+        case .search: TVSearchView()
+        case .library: LibraryView(requestedSection: $requestedLibrarySection)
+        case .settings: SettingsView()
+        }
+    }
+
+    #if DEBUG
+    @State private var videoForTesting: Video?
+    #endif
+}

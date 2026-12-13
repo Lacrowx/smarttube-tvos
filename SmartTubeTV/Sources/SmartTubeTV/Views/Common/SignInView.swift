@@ -1,0 +1,238 @@
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import SwiftUI
+
+// MARK: - SignInView
+//
+// Google Device Authorization Grant sign-in UI (mirrors Android's equivalent).
+// No browser redirect — the user enters a short code at youtube.com/activate.
+
+public struct SignInView: View {
+    @Environment(AuthService.self) private var auth
+    @Environment(\.dismiss) private var dismiss
+    @State private var showError = false
+    /// The activation code takes focus once it's shown, so a stray click doesn't hit Cancel
+    /// (the only button on the screen).
+    @FocusState private var codeFocused: Bool
+
+    public init() {}
+
+    public var body: some View {
+        tvBody
+    }
+
+    /// Full-screen tvOS sign-in layout — two-column, 10-foot-UI friendly.
+    private var tvBody: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.opacity(0.85).ignoresSafeArea()
+
+            if let info = auth.pendingActivation {
+                tvActivationView(info: info)
+            } else {
+                tvLoadingView
+            }
+
+            Button {
+                auth.cancelSignIn()
+                dismiss()
+            } label: {
+                Label("Cancel", systemImage: "xmark")
+                    .font(.headline)
+            }
+            .secondaryActionButtonStyle()
+            .padding(40)
+        }
+        .alert("Sign-In Failed", isPresented: $showError, presenting: auth.error) { _ in
+            Button("Try Again") { Task { await auth.beginSignIn() } }
+            Button("Cancel", role: .cancel) { auth.error = nil }
+        } message: { err in
+            Text(err.localizedDescription)
+        }
+        .onChange(of: auth.error == nil ? 0 : 1) { _, hasError in
+            if hasError == 1 { showError = true }
+        }
+        .task { await auth.beginSignIn() }
+        .onChange(of: auth.isSignedIn) { _, signedIn in
+            if signedIn { dismiss() }
+        }
+        .onChange(of: auth.pendingActivation?.userCode) { _, code in
+            if code != nil { codeFocused = true }
+        }
+    }
+
+    private var tvLoadingView: some View {
+        VStack(spacing: 24) {
+            ProgressView().controlSize(.large)
+            Text("Connecting to Google…")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func tvActivationView(info: AuthService.ActivationInfo) -> some View {
+        HStack(alignment: .center, spacing: 80) {
+            // Left column: instructions + code + countdown
+            VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Image(systemName: AppSymbol.tvMediabox)
+                        .font(.system(size: 56))
+                        .foregroundStyle(.red)
+
+                    Text("Sign in to SmartTube")
+                        .font(.largeTitle).fontWeight(.bold)
+
+                    Text("On any device, open the link below and enter the code.")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Go to:")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Text(info.verificationURL.absoluteString)
+                        .font(.title3).fontWeight(.semibold)
+                        .foregroundStyle(.blue)
+                }
+
+                Text(info.userCode)
+                    .font(.system(size: 56, weight: .bold, design: .monospaced))
+                    .tracking(10)
+                    .padding(.vertical, 20)
+                    .padding(.horizontal, 32)
+                    .background(Color.secondary.opacity(0.15))
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .focusable()
+                    .focused($codeFocused)
+                    .accessibilityIdentifier("signIn.userCode")
+
+                CountdownView(expiresAt: info.expiresAt) {
+                    Task { await auth.beginSignIn() }
+                }
+
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text("Waiting for authorisation…")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            // Right column: QR code
+            VStack(spacing: 16) {
+                QRCodeView(content: activationQRURL(info: info))
+                    .frame(width: 280, height: 280)
+                    .padding(16)
+                    .background(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+
+                Text("Scan to open activation page")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(60)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - Activation code screen
+
+    /// Builds the URL that Google accepts to auto-fill the user code:
+    /// https://www.google.com/device?user_code=XXXX-XXXX
+    private func activationQRURL(info: AuthService.ActivationInfo) -> String {
+        guard var components = URLComponents(url: info.verificationURL, resolvingAgainstBaseURL: false) else {
+            return info.verificationURL.absoluteString
+        }
+        let existing = components.queryItems ?? []
+        components.queryItems = existing + [URLQueryItem(name: "user_code", value: info.userCode)]
+        return components.url?.absoluteString ?? info.verificationURL.absoluteString
+    }
+
+}
+
+// MARK: - QRCodeView
+
+struct QRCodeView: View {
+    let content: String
+
+    var body: some View {
+        if let img = makeQRImage() {
+            GeometryReader { geo in
+                img
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: geo.size.width, height: geo.size.height)
+            }
+        } else {
+            Image(systemName: AppSymbol.qrcode)
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func makeQRImage() -> Image? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.correctionLevel = "M"
+        guard let data = content.data(using: .utf8) else { return nil }
+        filter.message = data
+
+        guard let ciImage = filter.outputImage else { return nil }
+
+        // Scale up so the QR is crisp at any display size
+        let scale = CGAffineTransform(scaleX: 10, y: 10)
+        let scaled = ciImage.transformed(by: scale)
+
+        let context = CIContext()
+        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+
+        let uiImage = UIImage(cgImage: cgImage)
+        return Image(uiImage: uiImage)
+    }
+}
+
+// MARK: - CountdownView
+
+private struct CountdownView: View {
+    let expiresAt: Date
+    let onExpired: () -> Void
+
+    @State private var remaining: TimeInterval = 0
+
+    var body: some View {
+        Group {
+            if remaining > 0 {
+                Label(timeString, systemImage: AppSymbol.clock)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Code expired")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+        }
+        .task {
+            remaining = max(0, expiresAt.timeIntervalSinceNow)
+            while remaining > 0 {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                remaining = max(0, expiresAt.timeIntervalSinceNow)
+            }
+            // Give an in-flight poll (e.g. fired by handleForeground on app return)
+            // a few seconds to complete before creating a new device code.
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            onExpired()
+        }
+    }
+
+    private var timeString: String {
+        let mins = Int(remaining) / 60
+        let secs = Int(remaining) % 60
+        let fmt = String(localized: "Code expires in %d:%02d", bundle: .module)
+        return String(format: fmt, mins, secs)
+    }
+}

@@ -1,0 +1,187 @@
+import AVFoundation
+import Foundation
+import SmartTubeCore
+import os
+
+private let blockedLog = Logger(subsystem: appSubsystem, category: "BlockedNetworkPlayback")
+
+// MARK: - Playback on a blocked network
+//
+// When YouTube answers "Sign in to confirm you're not a bot", the Samsung TV client with the
+// TV sign-in still gets adaptive formats with direct URLs (`fetchPlayerInfoTVSamsungSignedIn`).
+// Their `n`, and the scrambled signature some videos carry, are solved with `NChallengeSolver`.
+
+extension PlaybackViewModel {
+
+    /// After a network block: the Samsung TV client with the TV sign-in, with every format's `n`
+    /// solved, for the tvOS UHD paths. Nil when signed out, when no request gets formats or when
+    /// the files can't be prepared.
+    func adaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
+        if let cached = tvSignInAdaptive, cached.videoId == videoId { return cached.info }
+        let info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: videoId)
+        tvSignInAdaptive = (videoId, info)
+        return info
+    }
+
+    private func fetchAdaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
+        guard hasAuthToken else { return nil }
+        let api = self.api
+        // A second request: some videos' files are all refused for a while, and fresh URLs
+        // are sometimes served where the first ones weren't.
+        for attempt in 1...Self.tvSignInAttempts {
+            if let info = await solvedAdaptivePlayerInfo(
+                videoId: videoId, route: "TV sign-in (attempt \(attempt))",
+                fetch: { sts in
+                    try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: videoId, signatureTimestamp: sts)
+                })
+            {
+                return info
+            }
+            guard !Task.isCancelled else { return nil }
+        }
+        return nil
+    }
+
+    /// Runs `fetch` with the current player script's signatureTimestamp, solves the scrambled
+    /// URLs some videos come with and every format's `n`, and waits until the CDN serves the top
+    /// AV1 file. Some videos' top file stays refused (403) while the lower ones are served: those
+    /// refused files are dropped, so the video plays from the best one that is served.
+    private func solvedAdaptivePlayerInfo(
+        videoId: String, route: String, fetch: (Int) async throws -> PlayerInfo
+    ) async -> PlayerInfo? {
+        do {
+            let player = try await NChallengeSolver.shared.currentPlayer()
+            var info = try await fetch(player.signatureTimestamp)
+            if !info.signatureChallenges.isEmpty {
+                let signatures = try await NChallengeSolver.shared.solve(
+                    info.signatureChallenges, kind: "sig", player: player)
+                info = info.solvingSignatures(signatures)
+                blockedLog.notice(
+                    "\(route, privacy: .public): solved \(signatures.count) scrambled URLs for \(videoId, privacy: .public)"
+                )
+            }
+            let solutions = try await NChallengeSolver.shared.solve(info.nChallenges, player: player)
+            var solved = info.solvingNChallenges(solutions)
+            // The CDN refuses fresh URLs for a moment; wait until the top file is served.
+            let ladder = solved.av1VideoLadder(maximumHeight: nil).compactMap(\.url)
+            if !ladder.isEmpty {
+                let refused = await Self.refusedTop(of: ladder)
+                guard refused.count < ladder.count else {
+                    blockedLog.error(
+                        "\(route, privacy: .public): every AV1 file refused for \(videoId, privacy: .public)")
+                    return nil
+                }
+                if !refused.isEmpty {
+                    solved = solved.droppingFormats(at: Set(refused))
+                    blockedLog.notice(
+                        "\(route, privacy: .public): dropped \(refused.count) refused top file(s) for \(videoId, privacy: .public)"
+                    )
+                }
+            }
+            blockedLog.notice(
+                "\(route, privacy: .public): adaptive formats ready for \(videoId, privacy: .public)")
+            return solved
+        } catch {
+            blockedLog.error(
+                "\(route, privacy: .public) adaptive failed: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
+    /// How many times the TV sign-in route asks for fresh URLs when the CDN refuses them all.
+    static let tvSignInAttempts = 2
+
+    /// The URLs at the top of `ladder` (best first) the CDN refuses, up to the first one it
+    /// serves: the top gets the usual wait for fresh URLs, the rest one check each.
+    private static func refusedTop(of ladder: [URL]) async -> [URL] {
+        var refused: [URL] = []
+        for (index, url) in ladder.enumerated() {
+            let served =
+                index == 0
+                ? (200..<300).contains(await CDNReadiness.waitUntilServed(url)) : await CDNReadiness.isServed(url)
+            if served { break }
+            blockedLog.notice("refused: \(url.host() ?? "?", privacy: .public) rung \(index + 1)/\(ladder.count)")
+            refused.append(url)
+        }
+        return refused
+    }
+
+    /// Testing only: `--uitesting-force-vp9-remux` treats the player request and the VP9
+    /// path's VisionOS request as bot-checked and skips AV1, so the blocked-network flow and
+    /// the WebM path run on any network.
+    static var forcesWebMRemux: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--uitesting-force-vp9-remux")
+        #else
+        false
+        #endif
+    }
+
+    /// Testing only: `--uitesting-force-bot-check` treats the same requests as bot-checked
+    /// but keeps AV1, so the TV sign-in's AV1 path runs on any network. Also true with
+    /// `--uitesting-force-vp9-remux`.
+    static var forcesBotCheck: Bool {
+        #if DEBUG
+        forcesWebMRemux || ProcessInfo.processInfo.arguments.contains("--uitesting-force-bot-check")
+        #else
+        false
+        #endif
+    }
+
+    /// After a bot check: plays the TV sign-in's VP9 WebM files above 1080p through
+    /// `WebMRemuxServer`, HDR (`vp9.2`) when the display can show it. Returns false to fall back.
+    func tryWebMRemuxPlayback(video: Video, info: PlayerInfo) async -> Bool {
+        let cap = effectiveQuality.maxHeight
+        let hdrLadder = info.vp9VideoLadder(hdr: true, maximumHeight: cap)
+        let wantsHDR =
+            AVPlayer.eligibleForHDRPlayback && hdrLadder.contains { blockedWithoutHLS || $0.nominalHeight > 1080 }
+        if wantsHDR, await playWebM(video: video, info: info, ladder: hdrLadder, hdr: true) { return true }
+        return await playWebM(
+            video: video, info: info, ladder: info.vp9VideoLadder(hdr: false, maximumHeight: cap), hdr: false)
+    }
+
+    private func playWebM(video: Video, info: PlayerInfo, ladder: [VideoFormat], hdr: Bool) async -> Bool {
+        let label = hdr ? "TVSignIn/VP9 HDR" : "TVSignIn/VP9"
+        // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only),
+        // the original-language track first, as on the other routes.
+        let audio = info.bestAdaptiveAudioFormat
+        guard blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty, let audio
+        else {
+            blockedLog.notice("[\(label, privacy: .public)] no VP9 above 1080p or no MP4 audio")
+            return false
+        }
+        guard
+            let server = await WebMRemuxServer.prepare(
+                ladder: ladder, hdr: hdr, audio: audio, userAgent: InnerTubeClients.MWEB.userAgent),
+            let playlistURL = await server.start(atSeconds: savedPositionToRestore)
+        else {
+            blockedLog.error("[\(label, privacy: .public)] server could not start")
+            return false
+        }
+        playerInfo = info
+        availableCaptions = info.captionTracks
+        autoApplyCaptionPreference(tracks: info.captionTracks)
+        lastAttemptedStreamURL = ladder.first?.url
+        // The playlist already starts at the resume position (EXT-X-START); no seek afterwards.
+        let resumePosition = savedPositionToRestore
+        savedPositionToRestore = nil
+        let item = AVPlayerItem(url: playlistURL)
+        // The server is kept only once its item is the player's: a swap that aborts must leave
+        // the current item with its own server.
+        if await playPreparedItem(item, for: video, info: info, label: label) {
+            webMRemuxServer = server
+            availableFormats = ladder.filter { format in server.variants.contains { $0.format.height == format.height }
+            }
+            blockedNetworkRoute = .vp9(hdr: hdr)
+            return true
+        }
+        server.stop()
+        if player.currentItem === item {
+            webMRemuxServer?.stop()
+            webMRemuxServer = nil
+        }
+        savedPositionToRestore = resumePosition
+        blockedLog.notice("[\(label, privacy: .public)] failed")
+        return false
+    }
+}

@@ -11,7 +11,7 @@ if [[ -z "$path" ]]; then
 fi
 
 if [[ "$path" == *.xcodeproj/* || "$path" == *.pbxproj ]]; then
-    echo "Blocked: agents must not hand-edit the Xcode project ($path). Use Xcode, or ask the maintainer. See docs/RULES.md." >&2
+    echo "Blocked: agents must not hand-edit the Xcode project ($path). Use Xcode, or ask the maintainer. See AGENTS.md." >&2
     exit 2
 fi
 

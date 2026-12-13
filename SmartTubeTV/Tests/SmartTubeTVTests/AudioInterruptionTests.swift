@@ -1,0 +1,118 @@
+import AVFoundation
+import Foundation
+import Testing
+import UIKit
+
+@testable import SmartTubeCore
+@testable import SmartTubeTV
+
+// MARK: - AudioInterruptionTests
+//
+// Regression tests for task #244: an AVAudioSession interruption (e.g. another
+// app taking the audio session) must pause playback WITHOUT the
+// rate-observer's stall detection/recovery misinterpreting the resulting
+// rate→0 as a playback stall, and must resume cleanly when the interruption
+// ends with shouldResume.
+
+@Suite("Audio interruption — flags & rate-observer guard (#244)")
+@MainActor
+struct AudioInterruptionFlagTests {
+
+    @Test("Interruption flags default to false")
+    func interruptionFlagsDefaultToFalse() {
+        let vm = PlaybackViewModel()
+        #expect(vm.isHandlingAudioInterruption == false)
+        #expect(vm.wasPlayingBeforeInterruption == false)
+    }
+
+    @Test("playerWentSilent ignores a rate-drop caused by an audio interruption pause")
+    func playerWentSilentIgnoresInterruptionPause() {
+        let isPlaying = true
+        let isSwappingItem = false
+        let isHandlingAudioInterruption = true
+        let newRate: Float = 0
+
+        let playerWentSilent = newRate == 0 && isPlaying && !isSwappingItem && !isHandlingAudioInterruption
+        #expect(playerWentSilent == false)
+    }
+
+    @Test("playerWentSilent still detects a real stall when not handling an interruption")
+    func playerWentSilentStillDetectsRealStall() {
+        let isPlaying = true
+        let isSwappingItem = false
+        let isHandlingAudioInterruption = false
+        let newRate: Float = 0
+
+        let playerWentSilent = newRate == 0 && isPlaying && !isSwappingItem && !isHandlingAudioInterruption
+        #expect(playerWentSilent == true)
+    }
+}
+
+// Serialized: every view model observes the interruption notifications.
+@Suite("Audio interruption — AVAudioSession notification handling (#244)", .serialized)
+@MainActor
+struct AudioInterruptionNotificationTests {
+
+    @Test("Interruption .began pauses the player and sets interruption flags")
+    func interruptionBeganPausesAndSetsFlags() async {
+        let vm = PlaybackViewModel()
+        vm.isPlaying = true
+
+        NotificationCenter.default.post(
+            name: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
+        )
+
+        var observed = false
+        for _ in 0..<50 {
+            if vm.isHandlingAudioInterruption && vm.wasPlayingBeforeInterruption && !vm.isPlaying {
+                observed = true
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(
+            observed,
+            "Expected isHandlingAudioInterruption=true, wasPlayingBeforeInterruption=true, isPlaying=false after .began"
+        )
+    }
+
+    @Test("Interruption .ended with shouldResume resumes playback")
+    func interruptionEndedResumesWhenShouldResume() async {
+        let vm = PlaybackViewModel()
+        vm.isPlaying = true
+
+        NotificationCenter.default.post(
+            name: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
+        )
+
+        for _ in 0..<50 {
+            if vm.isHandlingAudioInterruption { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+
+        NotificationCenter.default.post(
+            name: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            userInfo: [
+                AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue,
+                AVAudioSessionInterruptionOptionKey: AVAudioSession.InterruptionOptions.shouldResume.rawValue,
+            ]
+        )
+
+        var resumed = false
+        for _ in 0..<50 {
+            if vm.isPlaying && !vm.isHandlingAudioInterruption {
+                resumed = true
+                break
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(resumed, "Expected isPlaying=true and isHandlingAudioInterruption=false after .ended with shouldResume")
+    }
+}

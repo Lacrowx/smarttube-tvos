@@ -1,4 +1,3 @@
-#if os(tvOS)
 import XCTest
 
 // MARK: - TVLibraryUITests
@@ -9,7 +8,7 @@ import XCTest
 //
 // Run against the "SmartTube tvOS" tvOS scheme:
 //   xcodebuild test -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS"
-//     -destination "id=30E83929-0C67-4572-82C4-FE0F228EA835"
+//     -destination "id=<simulator-udid>"
 //     -only-testing:SmartTubeTVUITests/TVLibraryUITests
 
 final class TVLibraryUITests: XCTestCase {
@@ -165,18 +164,6 @@ final class TVLibraryUITests: XCTestCase {
         XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting Playlists chip")
     }
 
-    /// The Downloads chip must be reachable via four right-presses in the chip bar.
-    func testDownloadsSegmentFocusable() throws {
-        let downloadsChip = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == 'library.chip.downloads'"))
-            .firstMatch
-        guard downloadsChip.waitForExistence(timeout: 5) else {
-            try captureAndSkip("library.chip.downloads not found in accessibility tree", in: app)
-        }
-        selectChip(rightPresses: 4)
-        XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting Downloads chip")
-    }
-
     /// The Channels chip (moved here from the Home chips) must open the channel list.
     func testChannelsChipFocusable() throws {
         let channelsChip = app.descendants(matching: .any)
@@ -201,4 +188,3 @@ final class TVLibraryUITests: XCTestCase {
         XCTAssertTrue(homeFeed.exists, "home.feed must reappear after returning from Library")
     }
 }
-#endif

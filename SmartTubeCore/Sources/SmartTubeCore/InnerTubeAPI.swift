@@ -1,0 +1,229 @@
+import Foundation
+import Network
+import os
+
+private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
+
+// MARK: - InnerTubeAPI
+//
+// Implements a subset of the unofficial YouTube InnerTube API used by
+// the Android SmartTube client (MediaServiceCore). This layer replaces
+// the Java-based youtubeapi module.
+//
+// References:
+//   https://github.com/LuanRT/YouTube.js/blob/main/src/core/clients/Web.ts
+//   https://github.com/TeamNewPipe/NewPipeExtractor
+
+public actor InnerTubeAPI {
+
+    // MARK: - Configuration
+
+    let session: URLSession
+    var visitorData: String?
+    /// The `visitorData` the last VisionOS watch-page seed produced. While it still equals
+    /// `visitorData`, VisionOS requests reuse that session instead of loading the page again.
+    var visionOSSeededVisitorData: String?
+    var authToken: String?
+    /// Asked for a new token when a signed-in TV request comes back 401 (`setTokenRefresher`).
+    var tokenRefresher: (@Sendable () async -> String?)?
+    /// Selected Brand Account, sent as `X-Goog-Pageid` on authenticated requests.
+    let activeChannel: ActiveChannel
+
+    // MARK: - signatureTimestamp (STS) cache
+    //
+    // Player requests send `signatureTimestamp` inside
+    // `playbackContext.contentPlaybackContext` to validate the current player JS
+    // version. Without it, YouTube returns "The page needs to be reloaded" for
+    // sign-in-required or age-restricted content even with a valid Bearer token.
+    // The value is fetched lazily from YouTube's homepage and cached for 1 hour.
+    var signatureTimestamp: Int?
+    var signatureTimestampFetchedAt: Date?
+    /// When the last homepage download for the STS failed; it is not retried for a while.
+    var signatureTimestampFailedAt: Date?
+
+    /// The current visitor data identifier (from the most recent InnerTube response). Tests read it.
+    func currentVisitorData() -> String? { visitorData }
+
+    // MARK: - Network path monitoring
+    //
+    // Resets `visitorData` when the network path changes (VPN connect/disconnect,
+    // WiFi switch, cellular handover). A fresh visitorData is issued on the next
+    // browse request and is tied to the new IP context, avoiding UNPLAYABLE responses
+    // caused by session/IP mismatch after a network transition.
+    nonisolated private let pathMonitor = NWPathMonitor()
+    private var lastPathStatus: NWPath.Status? = nil
+
+    /// The web client context used to fetch home/search/channel feeds.
+    let webClientContext: [String: Any] = [
+        "client": [
+            "hl": "en",
+            "gl": "US",
+            "clientName": InnerTubeClients.Web.name,
+            "clientVersion": InnerTubeClients.Web.version,
+        ]
+    ]
+
+    /// The iOS client context used for stream URL retrieval.
+    /// Returns c=iOS URLs and an HLS manifest, both playable natively by AVPlayer.
+    /// `osVersion` is derived at runtime from ProcessInfo so requests reflect the
+    /// actual device OS and are not rejected by YouTube's version validation.
+    var iosClientContext: [String: Any] {
+        let osVer = InnerTubeClients.iOS.currentOSVersionString.replacingOccurrences(of: "_", with: ".")
+        return [
+            "client": [
+                "hl": "en",
+                "gl": "US",
+                "clientName": InnerTubeClients.iOS.name,
+                "clientVersion": InnerTubeClients.iOS.version,
+                "deviceMake": "Apple",
+                "deviceModel": "iPhone16,2",
+                "osName": "iPhone",
+                "osVersion": osVer,
+                "clientScreen": "WATCH",
+            ]
+        ]
+    }
+    let iosUserAgent = InnerTubeClients.iOS.userAgent
+
+    /// The Android client context for the playback fallback.
+    /// Exact params match yt-dlp's android client to avoid HTTP 400.
+    let androidClientContext: [String: Any] = [
+        "client": [
+            "hl": "en",
+            "gl": "US",
+            "clientName": InnerTubeClients.Android.name,
+            "clientVersion": InnerTubeClients.Android.version,
+            "androidSdkVersion": InnerTubeClients.Android.androidSdkVersion,
+            "osName": "Android",
+            "osVersion": "11",
+        ]
+    ]
+
+    /// The TVHTML5 client context required for all authenticated InnerTube requests
+    /// (subscriptions, history, playlists, personalised home).
+    /// The OAuth token issued by the TV device-code flow is bound to this client.
+    /// The WEB client on www.youtube.com rejects Bearer tokens and returns 400.
+    let tvClientContext: [String: Any] = [
+        "client": [
+            "hl": "en",
+            "gl": "US",
+            "clientName": InnerTubeClients.TV.name,
+            "clientVersion": InnerTubeClients.TV.version,
+        ]
+    ]
+
+    /// The Android VR (Oculus Quest) client context used for audio-only fallback.
+    /// Per yt-dlp research (May 2026), this client does not require a PO token for
+    /// adaptive audio streams. Used exclusively by `fetchPlayerInfoAndroidVR`.
+    ///
+    /// IMPORTANT: must match yt-dlp's `android_vr` INNERTUBE_CONTEXT exactly:
+    ///  - `userAgent` belongs INSIDE the client body (not just as a request header)
+    ///  - NO hl, gl, utcOffsetMinutes, userInterfaceTheme — yt-dlp omits all of these
+    ///  - Using clientVersion > 1.65 returns SABR-only streams (yt-dlp comment)
+    let androidVRClientContext: [String: Any] = [
+        "client": [
+            "clientName": InnerTubeClients.AndroidVR.name,
+            "clientVersion": InnerTubeClients.AndroidVR.version,
+            "deviceMake": "Oculus",
+            "deviceModel": "Quest 3",
+            "androidSdkVersion": 32,
+            "userAgent": InnerTubeClients.AndroidVR.userAgent,
+            "osName": "Android",
+            "osVersion": "12L",
+        ]
+    ]
+
+    /// visionOS context mirrored from current yt-dlp. Kept separate from the
+    /// running platform intentionally: this is an InnerTube client identity.
+    let visionOSClientContext: [String: Any] = [
+        "client": [
+            "clientName": InnerTubeClients.VisionOS.name,
+            "clientVersion": InnerTubeClients.VisionOS.version,
+            "deviceMake": "Apple",
+            "deviceModel": "RealityDevice17,1",
+            "userAgent": InnerTubeClients.VisionOS.userAgent,
+            "osName": "visionOS",
+            "osVersion": "26.5.23O471",
+        ]
+    ]
+
+    /// WEB client with macOS Safari UA — mirrors yt-dlp's `web_safari` client (nameID=1).
+    /// Unlike the Chrome-UA WEB client, this configuration returns `hlsManifestUrl` for
+    /// non-embeddable videos (per yt-dlp empirical testing, May 2026). Includes
+    /// `timeZone` and `utcOffsetMinutes` to match yt-dlp's _extract_context output exactly.
+    let webSafariClientContext: [String: Any] = [
+        "client": [
+            "hl": "en",
+            "timeZone": "UTC",
+            "utcOffsetMinutes": 0,
+            "clientName": InnerTubeClients.WebSafari.name,
+            "clientVersion": InnerTubeClients.WebSafari.version,
+            "userAgent": InnerTubeClients.WebSafari.userAgent,
+        ]
+    ]
+
+    let baseURL = URL(string: "https://www.youtube.com/youtubei/v1")!
+    let playerBaseURL = URL(string: "https://youtubei.googleapis.com/youtubei/v1")!
+    // Public InnerTube API key embedded in YouTube's own web client JS — not a developer secret.
+    // nosec: false positive — this key is published by Google in youtube.com/s/player JS.
+    // Used only for unauthenticated requests (aligned to Android RetrofitOkHttpHelper pattern).
+    let apiKey = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"  // gitleaks:allow
+    // Note: TV key (AIzaSyDCU8...) is defined in Android as API_KEY_OLD and never used.
+
+    /// Request timeout for all InnerTube API calls (NW-4-FIX).
+    /// Set to 30 s to fail fast on slow/throttled youtubei.googleapis.com requests.
+    /// A request once hung for 2m48s when this was left at the OS default.
+    static let requestTimeoutInterval: TimeInterval = 30
+
+    public init(
+        authToken: String? = nil,
+        activeChannel: ActiveChannel = .shared
+    ) {
+        let config = URLSessionConfiguration.default
+        // NW-4-FIX: 30 s request timeout. Slow/throttled youtubei.googleapis.com requests
+        // previously hung for over 2 minutes because the OS default
+        // (60 s) was too permissive. 30 s is a good balance between fast failure on truly
+        // stuck requests and tolerance for temporarily slow cellular connections.
+        config.timeoutIntervalForRequest = Self.requestTimeoutInterval
+        config.timeoutIntervalForResource = 60
+        // Offline: fail at once with an error instead of waiting out the resource timeout.
+        config.waitsForConnectivity = false
+        self.session = URLSession(configuration: config)
+        self.authToken = authToken
+        self.activeChannel = activeChannel
+        // Start observing network path changes so visitorData is cleared on network transitions.
+        // Callbacks arrive on pathMonitor's private queue; actor re-entry via Task is safe.
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            Task { await self?.handlePathUpdate(path) }
+        }
+        pathMonitor.start(queue: .global(qos: .background))
+    }
+
+    /// Package-internal initializer for testing only.
+    /// Accepts a custom `URLSession` so tests can inject a mock via `URLProtocol`.
+    init(authToken: String?, session: URLSession, activeChannel: ActiveChannel = ActiveChannel()) {
+        self.session = session
+        self.authToken = authToken
+        self.activeChannel = activeChannel
+    }
+
+    // MARK: - Private: Network path handler
+
+    private func handlePathUpdate(_ path: NWPath) {
+        // Only reset visitorData when transitioning between satisfied states
+        // (e.g. VPN connect, WiFi switch). Ignore transient unsatisfied -> satisfied
+        // on first start by comparing to the previously recorded status.
+        let prev = lastPathStatus
+        lastPathStatus = path.status
+        guard path.status == .satisfied, prev == .satisfied else { return }
+        visitorData = nil
+        tubeLog.notice("visitorData cleared — network path changed (VPN/WiFi transition)")
+    }
+
+    // MARK: - Auth
+
+    public func setAuthToken(_ token: String?) {
+        tubeLog.notice("setAuthToken: \(token != nil ? "token present" : "nil", privacy: .public)")
+        self.authToken = token
+    }
+}
