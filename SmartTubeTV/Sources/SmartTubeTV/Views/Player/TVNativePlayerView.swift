@@ -3,7 +3,7 @@ import SmartTubeCore
 import SwiftUI
 import os
 
-private let nativeLog = CrashlyticsLogger(category: "NativePlayer")
+private let nativeLog = AppLogger(category: "NativePlayer")
 
 // MARK: - TVNativePlayerState
 

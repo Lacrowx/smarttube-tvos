@@ -1,7 +1,7 @@
 import Foundation
 import SmartTubeCore
 
-private let playerLog = CrashlyticsLogger(category: "Player")
+private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackViewModel {
     /// The variant playlists of `hlsURL` for a playback attempt, fetched fresh. When the fetch

@@ -4,7 +4,7 @@ import SmartTubeCore
 import UIKit
 import os
 
-private let playerLog = CrashlyticsLogger(category: "Player")
+private let playerLog = AppLogger(category: "Player")
 
 // File-scope factory — deliberately nonisolated so MPMediaItemArtwork can invoke the
 // returned closure from MediaPlayer's internal serial queue without triggering the

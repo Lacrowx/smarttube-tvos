@@ -1,7 +1,7 @@
 import AVFoundation
 import SmartTubeCore
 
-private let playerLog = CrashlyticsLogger(category: "Player")
+private let playerLog = AppLogger(category: "Player")
 
 // MARK: - Shared bookkeeping for a new player item
 

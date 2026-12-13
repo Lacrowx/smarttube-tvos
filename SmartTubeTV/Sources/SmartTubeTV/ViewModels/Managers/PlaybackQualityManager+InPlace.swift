@@ -1,7 +1,7 @@
 import AVFoundation
 import SmartTubeCore
 
-private let playerLog = CrashlyticsLogger(category: "Player")
+private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackQualityManager {
     /// Caps an item whose own playlist holds every quality (the AV1 playlist, the WebM remux

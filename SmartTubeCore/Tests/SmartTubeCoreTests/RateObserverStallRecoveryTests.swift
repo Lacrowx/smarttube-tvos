@@ -95,7 +95,7 @@ struct RateObserverStallRecoveryTests {
 
     // MARK: - End-of-video false-stall guard (App Store review 2026-06-25)
     //
-    // Crashlytics confirmed a video with duration=15.3s generating stall #1-4 at
+    // Logs showed a video with duration=15.3s generating stall #1-4 at
     // t=15s: the video ended naturally, rate→0, but the rateObserver misidentified
     // it as a network stall and sought back to 15.246s, fighting the natural ending
     // and blocking didPlayToEndTimeNotification / handlePlaybackEnd(). Fix: add a

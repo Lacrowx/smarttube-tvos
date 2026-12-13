@@ -2,7 +2,7 @@ import AVFoundation
 import SmartTubeCore
 import os
 
-private let playerLog = CrashlyticsLogger(category: "Player")
+private let playerLog = AppLogger(category: "Player")
 
 // MARK: - Recovering from a stream that fails mid-play
 //

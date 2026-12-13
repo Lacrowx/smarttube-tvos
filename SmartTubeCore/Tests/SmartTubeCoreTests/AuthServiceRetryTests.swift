@@ -9,8 +9,8 @@ import Testing
 struct AuthServiceRetryTests {
 
     /// Verifies that InnerTubeAPI is initialised with a URLSession configured for
-    /// transient-network resilience: 30 s per-request timeout (NW-4-FIX — Firebase 709b3e91
-    /// showed a 2m48s hang at the OS default) and a 60 s resource timeout.
+    /// transient-network resilience: 30 s per-request timeout (NW-4-FIX — a request once
+    /// hung for 2m48s at the OS default) and a 60 s resource timeout.
     @Test func innerTubeAPIURLSessionConfiguredForTransientNetworkResilience() async {
         let api = InnerTubeAPI()
         let config = await api.session.configuration

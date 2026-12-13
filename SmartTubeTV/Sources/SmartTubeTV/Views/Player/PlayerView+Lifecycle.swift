@@ -5,7 +5,7 @@ import SwiftUI
 import UIKit
 import os
 
-private let swipeLog = CrashlyticsLogger(category: "Player")
+private let swipeLog = AppLogger(category: "Player")
 
 // MARK: - PlayerView Lifecycle
 extension PlayerView {

@@ -6,7 +6,7 @@ import os
 
 private typealias VideoFormat = SmartTubeCore.VideoFormat
 
-private let playerLog = CrashlyticsLogger(category: "Player")
+private let playerLog = AppLogger(category: "Player")
 
 /// Client-specific HLS settings used for both initial playback and quality changes.
 struct HLSPlaybackPolicy: Equatable, Sendable {
@@ -538,7 +538,7 @@ extension PlaybackViewModel {
                 timeToPlayMs = Int(Date().timeIntervalSince(videoLoadStartedAt) * 1000)
                 lastSuccessfulStreamType = label
                 if timeToPlayMs > 4_000 {
-                    CrashlyticsLogger.recordSlowVideoLoad(
+                    AppLogger.logSlowVideoLoad(
                         videoId: video.id,
                         elapsedMs: timeToPlayMs,
                         streamType: label,
@@ -794,7 +794,7 @@ extension PlaybackViewModel {
                 itemBecameReady(compositeItem)
                 timeToPlayMs = Int(Date().timeIntervalSince(videoLoadStartedAt) * 1000)
                 if timeToPlayMs > 4_000 {
-                    CrashlyticsLogger.recordSlowVideoLoad(
+                    AppLogger.logSlowVideoLoad(
                         videoId: video.id,
                         elapsedMs: timeToPlayMs,
                         streamType: "\(label)/adaptive",

@@ -2,7 +2,7 @@
 import SmartTubeCore
 import os
 
-private let playerLog = CrashlyticsLogger(category: "Player")
+private let playerLog = AppLogger(category: "Player")
 
 // tvOS-only playback of VP9/AV1 up to 4K, chosen in Settings › Playback › Video Codec.
 // Runs before the regular fallback cascade in `PlaybackViewModel+Fallback.swift`.

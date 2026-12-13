@@ -1,7 +1,7 @@
 import SmartTubeCore
 import SwiftUI
 
-private let relatedLog = CrashlyticsLogger(category: "NativePlayer")
+private let relatedLog = AppLogger(category: "NativePlayer")
 
 /// Related videos for the playing video, as one horizontal row of cards. Selecting a card
 /// plays it in the same player, like Next Video does with the first one.
@@ -23,7 +23,7 @@ struct TVNativeRelatedView: View {
                     LazyHStack(alignment: .top, spacing: 40) {
                         ForEach(vm.relatedVideos) { video in
                             TVRelatedCard(video: video, width: Self.cardWidth) {
-                                CrashlyticsLogger.setIntendedVideo(id: video.id, title: video.title)
+                                AppLogger.logIntendedVideo(id: video.id, title: video.title)
                                 vm.load(video: video)
                             }
                         }

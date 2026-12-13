@@ -47,7 +47,7 @@ fastlane/test_output
 *.mobileprovision
 AuthKey_*.p8
 
-# Never commit signing config or Firebase files
+# Never commit signing config or Google service config files
 **/Secrets.xcconfig
 !**/Secrets.xcconfig.example
 **/GoogleService-Info.plist

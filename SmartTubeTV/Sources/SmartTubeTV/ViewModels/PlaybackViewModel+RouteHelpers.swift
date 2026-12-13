@@ -1,7 +1,7 @@
 import AVFoundation
 import SmartTubeCore
 
-private let playerLog = CrashlyticsLogger(category: "Player")
+private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackViewModel {
     /// Drops the WebM remux server and the AV1 playlist loader when `item`, which just became

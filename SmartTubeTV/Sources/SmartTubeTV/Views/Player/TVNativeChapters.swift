@@ -3,7 +3,7 @@ import SmartTubeCore
 import UIKit
 import os
 
-private let chapterLog = CrashlyticsLogger(category: "NativePlayer")
+private let chapterLog = AppLogger(category: "NativePlayer")
 
 // MARK: - Chapter markers
 

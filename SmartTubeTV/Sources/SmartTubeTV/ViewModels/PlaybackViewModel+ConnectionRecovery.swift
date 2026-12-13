@@ -2,7 +2,7 @@ import AVFoundation
 import SmartTubeCore
 import os
 
-private let recoveryLog = CrashlyticsLogger(category: "ConnectionRecovery")
+private let recoveryLog = AppLogger(category: "ConnectionRecovery")
 
 // MARK: - Recovering from a connection stuck slow
 //

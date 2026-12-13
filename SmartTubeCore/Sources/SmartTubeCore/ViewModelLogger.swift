@@ -4,9 +4,8 @@ import os
 // MARK: - ViewModelLogger
 //
 // Foundation-only logger for ViewModels that live in SmartTubeCore.
-// Matches the CrashlyticsLogger interface so moved ViewModels need only
-// a type-name substitution.  In production the SmartTubeTV layer wires
-// up Crashlytics separately via its own CrashlyticsLogger.
+// Matches the notice/error/debug interface of SmartTubeTV's AppLogger, so a
+// view model moved between the packages needs only a type-name substitution.
 
 struct ViewModelLogger: Sendable {
     private let logger: Logger

@@ -89,7 +89,7 @@ extension ShortsPlayerView {
 
     func loadVideo(at index: Int) {
         let video = videos[index]
-        CrashlyticsLogger.setIntendedVideo(id: video.id, title: video.title)
+        AppLogger.logIntendedVideo(id: video.id, title: video.title)
         var settings = store.settings
         settings.autoplayEnabled = false  // `advanceAfterEnd` plays the next short instead
         settings.shuffleEnabled = false

@@ -3,7 +3,7 @@ import MediaPlayer
 import SmartTubeCore
 import os
 
-private let playerLog = CrashlyticsLogger(category: "Player")
+private let playerLog = AppLogger(category: "Player")
 
 // MARK: - AVPlayer Observers
 
@@ -107,8 +107,8 @@ extension PlaybackViewModel {
                 // immediately after, which calls handlePlaybackEnd() correctly.
                 // Without this guard the recovery logic seeks back by ~1 s and fights
                 // the natural ending, causing repeated spurious stall reports and
-                // blocking the end-of-video / autoplay-next flow (crash log confirmed
-                // via Crashlytics: stall #1–4 at t=15s for a 15.3 s video).
+                // blocking the end-of-video / autoplay-next flow (seen in the logs:
+                // stall #1–4 at t=15s for a 15.3 s video).
                 let nearEnd = self.duration > 0 && self.currentTime >= self.duration - 1.0
                 // A stream that failed mid-play drops the rate to 0 too: that is no pause or stall.
                 if newRate == 0, let item = self.player.currentItem, item.status == .failed {
@@ -135,9 +135,9 @@ extension PlaybackViewModel {
                                 "player.rate→0 while isPlaying=true at t=\(t)s (stall #\(self.stallCount))"
                         ]
                     )
-                    playerLog.recordNonFatal(
+                    playerLog.logError(
                         stallError,
-                        userInfo: [
+                        context: [
                             "video_id": self.currentVideo?.id ?? "unknown",
                             "stall_at_time": String(t),
                             "stall_count": String(self.stallCount),
