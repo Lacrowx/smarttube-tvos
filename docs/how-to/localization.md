@@ -28,7 +28,7 @@
 
 The strings file lives at:
 ```
-SmartTube/SmartTubeIOS/Sources/SmartTubeIOS/Localizable.xcstrings
+SmartTubeTV/Sources/SmartTubeTV/Localizable.xcstrings
 ```
 
 ---
@@ -37,7 +37,7 @@ SmartTube/SmartTubeIOS/Sources/SmartTubeIOS/Localizable.xcstrings
 
 The automation script lives alongside the strings file:
 ```
-SmartTube/SmartTubeIOS/Sources/SmartTubeIOS/translate_strings.py
+SmartTubeTV/Sources/SmartTubeTV/translate_strings.py
 ```
 
 It uses Google Translate (via `deep-translator`, no API key required) and correctly protects `%@`, `%lld`, `%d`, `%.2g` format specifiers from being translated or transliterated.
@@ -56,7 +56,7 @@ The venv lives in `/tmp/` so it is wiped on reboot. Re-run the two commands abov
 ### Dry run — preview what would be translated without writing anything
 
 ```bash
-cd SmartTube/SmartTubeIOS/Sources/SmartTubeIOS
+cd SmartTubeTV/Sources/SmartTubeTV
 /tmp/loctranslate_venv/bin/python3 translate_strings.py --dry-run
 ```
 
@@ -67,7 +67,7 @@ cd SmartTube/SmartTubeIOS/Sources/SmartTubeIOS
 Run with no flags. The script is **additive only** — it skips any key/language pair that already has a translation.
 
 ```bash
-cd SmartTube/SmartTubeIOS/Sources/SmartTubeIOS
+cd SmartTubeTV/Sources/SmartTubeTV
 /tmp/loctranslate_venv/bin/python3 translate_strings.py
 ```
 
@@ -112,7 +112,7 @@ Overwrites every entry for that language, even ones that already exist.
 
 3. Run the script:
    ```bash
-   cd SmartTube/SmartTubeIOS/Sources/SmartTubeIOS
+   cd SmartTubeTV/Sources/SmartTubeTV
    /tmp/loctranslate_venv/bin/python3 translate_strings.py
    ```
 
@@ -139,7 +139,7 @@ Xcode will extract it into `Localizable.xcstrings` with an empty `localizations`
 ## Checking coverage
 
 ```bash
-cd SmartTube/SmartTubeIOS/Sources/SmartTubeIOS
+cd SmartTubeTV/Sources/SmartTubeTV
 python3 - <<'EOF'
 import json
 with open('Localizable.xcstrings') as f:

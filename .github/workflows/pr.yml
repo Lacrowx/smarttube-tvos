@@ -20,6 +20,12 @@ jobs:
         run: |
           test $(wc -l < AGENTS.md) -le 200
           head -1 CLAUDE.md | grep -q '^@AGENTS.md$'
+      - name: tvOS Simulator for the SmartTubeTV tests
+        run: |
+          xcrun simctl list runtimes | grep -q '^tvOS' || xcodebuild -downloadPlatform tvOS
+          RUNTIME=$(xcrun simctl list runtimes | awk '/^tvOS/ {id=$NF} END {print id}')
+          xcrun simctl create "SmartTube CI" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$RUNTIME"
+          echo "SMARTTUBE_SIM=SmartTube CI" >> "$GITHUB_ENV"
       - name: Gate (secrets, doc links, format, lint, unit tests)
         run: just ci
       - name: Build tvOS app

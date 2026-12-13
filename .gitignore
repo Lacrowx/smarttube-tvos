@@ -47,10 +47,9 @@ fastlane/test_output
 *.mobileprovision
 AuthKey_*.p8
 
-# Private signing config (copy from SmartTubeIOSPrivate via setup.sh)
+# Never commit signing config or Firebase files
 **/Secrets.xcconfig
 !**/Secrets.xcconfig.example
-# Firebase config (copy from SmartTubeIOSPrivate via setup.sh)
 **/GoogleService-Info.plist
 !**/GoogleService-Info.plist.example
 

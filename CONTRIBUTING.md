@@ -9,8 +9,6 @@ repository.
 - For anything bigger than a small fix, open an issue first so we can agree on the approach.
 - Bugs: use the bug report template and include a Stats for Nerds screenshot for playback issues
   (press and hold Select in the player).
-- The iOS, iPadOS and macOS code inherited from upstream is unsupported. Please don't send
-  features for it. Fixes that keep it compiling are fine.
 
 ## Setup
 

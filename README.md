@@ -120,17 +120,16 @@ simulator. From the command line, `just build-tvos` builds it for the simulator 
 and `just ci` runs the checks and unit tests. Run `just` to list all commands.
 
 ```
-SmartTubeIOS/          Swift package: models, InnerTube API, SponsorBlock, DeArrow, views
+SmartTubeCore/         Swift package: models, InnerTube API, SponsorBlock, DeArrow, stores
+SmartTubeTV/           Swift package: views, view models and playback, on top of SmartTubeCore
 SmartTubeApp/          Xcode project: the tvOS app ("SmartTube tvOS") and its UI tests
-SmartTube.xcworkspace/ Xcode workspace that references both
+SmartTube.xcworkspace/ Xcode workspace that references all three
 ```
 
 Don't commit the team or bundle ID change Xcode makes in `project.pbxproj`.
 
-The upstream project also shipped an iPhone, iPad and Mac app. Its app target, the Share/Safari
-extensions and the download widget have been removed; the last commit that has them is tagged
-`ios-app-final`. The Swift package still contains iOS and macOS code paths, which are **not
-supported**. New work targets tvOS only.
+The upstream project also shipped an iPhone, iPad and Mac app. It and its code paths have been
+removed; the last commit that has the app is tagged `ios-app-final`. New work targets tvOS only.
 
 </details>
 
