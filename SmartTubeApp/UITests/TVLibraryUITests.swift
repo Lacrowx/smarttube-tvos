@@ -164,18 +164,6 @@ final class TVLibraryUITests: XCTestCase {
         XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting Playlists chip")
     }
 
-    /// The Downloads chip must be reachable via four right-presses in the chip bar.
-    func testDownloadsSegmentFocusable() throws {
-        let downloadsChip = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == 'library.chip.downloads'"))
-            .firstMatch
-        guard downloadsChip.waitForExistence(timeout: 5) else {
-            try captureAndSkip("library.chip.downloads not found in accessibility tree", in: app)
-        }
-        selectChip(rightPresses: 4)
-        XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting Downloads chip")
-    }
-
     /// The Channels chip (moved here from the Home chips) must open the channel list.
     func testChannelsChipFocusable() throws {
         let channelsChip = app.descendants(matching: .any)

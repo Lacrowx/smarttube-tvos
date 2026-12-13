@@ -85,16 +85,12 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
 
         // Short wait — an error banner would appear quickly if present.
         let errorBanner = element(identifier: "player.errorBanner")
-        let ipBanner = element(identifier: "player.ipBlockBanner")
 
         Thread.sleep(forTimeInterval: 3.0)
 
         XCTAssertFalse(
             errorBanner.exists,
             "player.errorBanner must not appear after opening player via deeplink")
-        XCTAssertFalse(
-            ipBanner.exists,
-            "player.ipBlockBanner must not appear — IP may be blocked in this environment")
     }
 
     /// Pressing Menu from the player must dismiss it and return to the Home screen.

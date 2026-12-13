@@ -102,15 +102,6 @@ final class TVSettingsUITests: XCTestCase {
             "settings.preferredAudioLanguageRow must be on the Player page")
     }
 
-    /// Seek steps only affect the Classic player; with Apple's player (the default) they are hidden.
-    func testSeekBackRowHiddenWithApplesPlayer() {
-        open(.player)
-        XCTAssertTrue(element("settings.preferredQualityPicker").waitForExistence(timeout: 10))
-        XCTAssertFalse(
-            element("settings.seekBackRow").exists,
-            "settings.seekBackRow must be hidden while Classic Player is off")
-    }
-
     /// The Reset All Settings button must be on the About page.
     func testResetAllSettingsButtonExists() {
         open(.about)

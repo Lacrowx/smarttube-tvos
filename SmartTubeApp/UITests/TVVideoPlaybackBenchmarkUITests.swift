@@ -124,13 +124,6 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
                 remote.press(.menu)
                 Thread.sleep(forTimeInterval: 1.0)
 
-                // Close mini-player if it appeared.
-                let miniPlayer = app.otherElements["miniPlayer.bar"].firstMatch
-                if miniPlayer.exists {
-                    remote.press(.menu)
-                    Thread.sleep(forTimeInterval: 0.5)
-                }
-
                 // Navigate down to video card list (same as cold start: tab → chip → cards).
                 remote.press(.down)
                 Thread.sleep(forTimeInterval: 0.5)
