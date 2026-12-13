@@ -6,7 +6,7 @@ import Testing
 // MARK: - HideShortsFilterTests
 //
 // Unit-tests the `hideShorts` filter predicate used in SearchView,
-// LibraryView, ChannelView, and RSSFeedsView:
+// LibraryView and ChannelView:
 //
 //   videos.filter { !settings.hideShorts || !$0.isShort }
 //

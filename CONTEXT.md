@@ -34,7 +34,6 @@ Naming a new module after a concept not listed here requires adding the term in 
 - **DeArrow branding** — community-submitted alternative titles/thumbnails from the DeArrow API.
 - **Local subscription** — a followed channel that doesn't require Google sign-in (as opposed to
   a YouTube-account subscription).
-- **RSS feed** — a channel feed added by RSS URL rather than by subscribing via YouTube.
 - **Quality (ABR hint, cap, override)** — *ABR hint* nudges adaptive bitrate selection; a *cap*
   is a hard ceiling (e.g. "never above 1080p"); an *override* is a per-video manual quality pin.
 - **Audio track / Caption track** — a selectable dubbed-audio or subtitle track on a video.

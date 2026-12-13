@@ -27,7 +27,6 @@ public struct LibraryView: View {
         case history = "History"
         case playlists = "Playlists"
         case channels = "Channels"
-        case rss = "RSS Feeds"
 
         var id: String { rawValue }
         /// The chip's label; `rawValue` stays the identifier.
@@ -38,7 +37,6 @@ public struct LibraryView: View {
             case .history: return .history
             case .playlists: return .playlists
             case .channels: return .channels
-            case .rss: return .history  // not used — RSS renders its own view
             }
         }
     }
@@ -108,9 +106,7 @@ public struct LibraryView: View {
             .accessibilityIdentifier("library.chipBar")
 
             Group {
-                if selectedSection == .rss {
-                    RSSFeedsView()
-                } else if selectedSection == .channels {
+                if selectedSection == .channels {
                     if browseVM.subscribedChannels.isEmpty && browseVM.isLoading {
                         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if browseVM.subscribedChannels.isEmpty {
@@ -174,7 +170,6 @@ public struct LibraryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onChange(of: selectedSection) { _, section in
-            guard section != .rss else { return }
             browseVM.select(
                 section: BrowseSection(
                     id: section.id,
@@ -201,7 +196,6 @@ public struct LibraryView: View {
             }
         }
         .onAppear {
-            guard selectedSection != .rss else { return }
             browseVM.select(
                 section: BrowseSection(
                     id: selectedSection.id,

@@ -24,7 +24,7 @@
 | `tr` | Turkish | 100% |
 | `zh-Hans` | Chinese (Simplified) | 100% |
 
-**Total keys: 206** (plus the empty key). Every key is translated in all 15 languages.
+**Total keys: 196** (plus the empty key). Every key is translated in all 15 languages.
 
 The strings file lives at:
 ```
