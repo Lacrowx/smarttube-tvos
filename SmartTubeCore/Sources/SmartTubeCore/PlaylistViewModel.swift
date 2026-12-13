@@ -161,28 +161,22 @@ public final class PlaylistViewModel {
 
     private func observeFeedHideNotifications() {
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .hideVideoFromFeed) {
-                    guard let self, let videoId = note.userInfo?["videoId"] as? String else { continue }
-                    self.videos.removeAll { $0.id == videoId }
-                }
+            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
+                guard let videoId = note.userInfo?["videoId"] as? String else { return }
+                owner.videos.removeAll { $0.id == videoId }
             })
         hideObserverTasks.append(
-            Task { [weak self] in
-                // #157: a video removed from Watch Later leaves the open Watch Later playlist.
-                for await note in NotificationCenter.default.notifications(named: .watchLaterDidChange) {
-                    guard let self, self.playlistId == "WL", note.userInfo?["added"] as? Bool == false,
-                        let videoId = note.userInfo?["videoId"] as? String
-                    else { continue }
-                    self.videos.removeAll { $0.id == videoId }
-                }
+            // #157: a video removed from Watch Later leaves the open Watch Later playlist.
+            observeNotifications(named: .watchLaterDidChange, for: self) { owner, note in
+                guard owner.playlistId == "WL", note.userInfo?["added"] as? Bool == false,
+                    let videoId = note.userInfo?["videoId"] as? String
+                else { return }
+                owner.videos.removeAll { $0.id == videoId }
             })
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .hideChannelFromFeed) {
-                    guard let self, let channelId = note.userInfo?["channelId"] as? String else { continue }
-                    self.videos.removeAll { $0.channelId == channelId }
-                }
+            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
+                guard let channelId = note.userInfo?["channelId"] as? String else { return }
+                owner.videos.removeAll { $0.channelId == channelId }
             })
     }
 }

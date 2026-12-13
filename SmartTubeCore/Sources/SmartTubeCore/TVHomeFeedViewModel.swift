@@ -347,33 +347,24 @@ public final class TVHomeFeedViewModel {
 
     private func observeFeedHideNotifications() {
         observerTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .hideVideoFromFeed) {
-                    guard let self, let id = note.userInfo?["videoId"] as? String else { continue }
-                    self.remove { $0.id == id }
-                }
+            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
+                guard let id = note.userInfo?["videoId"] as? String else { return }
+                owner.remove { $0.id == id }
             })
         observerTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .hideChannelFromFeed) {
-                    guard let self, let id = note.userInfo?["channelId"] as? String else { continue }
-                    self.remove { $0.channelId == id }
-                }
+            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
+                guard let id = note.userInfo?["channelId"] as? String else { return }
+                owner.remove { $0.channelId == id }
             })
         observerTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .subscriptionsDidChange) {
-                    guard let self, let id = note.userInfo?["channelId"] as? String else { continue }
-                    let subscribed = note.userInfo?["subscribed"] as? Bool ?? false
-                    self.applySubscriptionChange(channelId: id, subscribed: subscribed)
-                }
+            observeNotifications(named: .subscriptionsDidChange, for: self) { owner, note in
+                guard let id = note.userInfo?["channelId"] as? String else { return }
+                let subscribed = note.userInfo?["subscribed"] as? Bool ?? false
+                owner.applySubscriptionChange(channelId: id, subscribed: subscribed)
             })
         observerTasks.append(
-            Task { [weak self] in
-                for await _ in NotificationCenter.default.notifications(named: .activeChannelDidChange) {
-                    guard let self else { return }
-                    self.reloadForChannelChange()
-                }
+            observeNotifications(named: .activeChannelDidChange, for: self) { owner, _ in
+                owner.reloadForChannelChange()
             })
     }
 

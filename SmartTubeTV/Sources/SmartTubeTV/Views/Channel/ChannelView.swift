@@ -15,7 +15,7 @@ private enum ChannelFilter: String, CaseIterable {
 
 public struct ChannelView: View {
     public let channelId: String
-    @State private var vm = ChannelViewModel()
+    @State private var vm: ChannelViewModel
     @State private var selectedVideo: Video?
     @State private var shortsPresentation: ShortsPresentation?
     @State private var channelDestination: ChannelDestination?
@@ -25,8 +25,11 @@ public struct ChannelView: View {
     @Environment(AuthService.self) private var auth
     @Environment(\.innerTubeAPI) private var api
 
-    public init(channelId: String) {
+    /// `api` is the app's shared client: a client of its own per page would open a new
+    /// session for every channel shown.
+    public init(channelId: String, api: InnerTubeAPI) {
         self.channelId = channelId
+        _vm = State(initialValue: ChannelViewModel(api: api))
     }
 
     public var body: some View {
@@ -51,7 +54,7 @@ public struct ChannelView: View {
         }
         .tvPlayerCover(item: $selectedVideo, api: api)
         .navigationDestination(item: $channelDestination) { dest in
-            ChannelView(channelId: dest.channelId)
+            ChannelView(channelId: dest.channelId, api: api)
         }
         .onReceive(NotificationCenter.default.publisher(for: .openChannel)) { note in
             guard let channelId = note.userInfo?["channelId"] as? String, !channelId.isEmpty else { return }

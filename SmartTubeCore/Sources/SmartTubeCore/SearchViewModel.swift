@@ -1,5 +1,8 @@
 import Foundation
 import Observation
+import os
+
+private let searchLog = Logger(subsystem: appSubsystem, category: "Search")
 
 // MARK: - SearchViewModel
 //
@@ -44,15 +47,15 @@ public final class SearchViewModel {
     /// Call from `.task(id: query)` in the view to debounce live suggestions.
     /// When `q` is empty, restores the recommended terms immediately.
     public func updateSuggestions(for q: String) async {
-        print("[Suggestions] updateSuggestions called, q='\(q)'")
+        searchLog.debug("[Suggestions] updateSuggestions q='\(q, privacy: .private)'")
         if q.isEmpty {
-            print("[Suggestions] Empty query — restoring recommendedTerms")
+            searchLog.debug("[Suggestions] empty query — restoring recommendedTerms")
             suggestions = Self.recommendedTerms
             return
         }
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else {
-            print("[Suggestions] Task cancelled before fetch")
+            searchLog.debug("[Suggestions] cancelled before fetch")
             return
         }
         fetchSuggestions(for: q)
@@ -124,20 +127,20 @@ public final class SearchViewModel {
     }
 
     private func fetchSuggestions(for query: String) {
-        print("[Suggestions] fetchSuggestions spawning task for q='\(query)'")
+        searchLog.debug("[Suggestions] fetching for q='\(query, privacy: .private)'")
         suggestTask?.cancel()
         suggestTask = Task {
             do {
                 let s = try await api.fetchSearchSuggestions(query: query)
                 guard !Task.isCancelled else {
-                    print("[Suggestions] Task cancelled after fetch")
+                    searchLog.debug("[Suggestions] cancelled after fetch")
                     return
                 }
                 let result = s.isEmpty ? Self.recommendedTerms : s
-                print("[Suggestions] Setting \(result.count) suggestions")
+                searchLog.debug("[Suggestions] showing \(result.count, privacy: .public) suggestions")
                 suggestions = result
             } catch {
-                print("[Suggestions] fetchSearchSuggestions threw: \(error)")
+                searchLog.error("[Suggestions] fetch failed: \(error.localizedDescription, privacy: .public)")
                 if !Task.isCancelled { suggestions = Self.recommendedTerms }
             }
         }
@@ -147,18 +150,14 @@ public final class SearchViewModel {
 
     private func observeFeedHideNotifications() {
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .hideVideoFromFeed) {
-                    guard let self, let videoId = note.userInfo?["videoId"] as? String else { continue }
-                    self.results.removeAll { $0.id == videoId }
-                }
+            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
+                guard let videoId = note.userInfo?["videoId"] as? String else { return }
+                owner.results.removeAll { $0.id == videoId }
             })
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .hideChannelFromFeed) {
-                    guard let self, let channelId = note.userInfo?["channelId"] as? String else { continue }
-                    self.results.removeAll { $0.channelId == channelId }
-                }
+            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
+                guard let channelId = note.userInfo?["channelId"] as? String else { return }
+                owner.results.removeAll { $0.channelId == channelId }
             })
     }
 }
@@ -241,20 +240,16 @@ public final class ChannelViewModel {
 
     private func observeFeedHideNotifications() {
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .hideVideoFromFeed) {
-                    guard let self, let videoId = note.userInfo?["videoId"] as? String else { continue }
-                    self.videos.removeAll { $0.id == videoId }
-                    self.shorts.removeAll { $0.id == videoId }
-                }
+            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
+                guard let videoId = note.userInfo?["videoId"] as? String else { return }
+                owner.videos.removeAll { $0.id == videoId }
+                owner.shorts.removeAll { $0.id == videoId }
             })
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .hideChannelFromFeed) {
-                    guard let self, let channelId = note.userInfo?["channelId"] as? String else { continue }
-                    self.videos.removeAll { $0.channelId == channelId }
-                    self.shorts.removeAll { $0.channelId == channelId }
-                }
+            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
+                guard let channelId = note.userInfo?["channelId"] as? String else { return }
+                owner.videos.removeAll { $0.channelId == channelId }
+                owner.shorts.removeAll { $0.channelId == channelId }
             })
     }
 }

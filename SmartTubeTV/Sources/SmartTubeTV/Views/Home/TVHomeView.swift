@@ -109,7 +109,7 @@ struct TVHomeView: View {
             PlaylistView(playlistId: playlist.id, playlistTitle: playlist.title, api: api)
         }
         .navigationDestination(item: $channelDestination) { destination in
-            ChannelView(channelId: destination.channelId)
+            ChannelView(channelId: destination.channelId, api: api)
         }
         .navigationDestination(item: $seeAll) { rowID in
             TVHomeSeeAllView(vm: vm, rowID: rowID) { video, list in play(video, from: list) }

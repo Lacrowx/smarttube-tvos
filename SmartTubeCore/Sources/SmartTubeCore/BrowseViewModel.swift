@@ -100,42 +100,32 @@ public final class BrowseViewModel {
 
     private func observeFeedHideNotifications() {
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .hideVideoFromFeed) {
-                    guard let self, let videoId = note.userInfo?["videoId"] as? String else { continue }
-                    self.removeVideo(id: videoId)
-                }
+            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
+                guard let videoId = note.userInfo?["videoId"] as? String else { return }
+                owner.removeVideo(id: videoId)
             })
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .watchLaterDidChange) {
-                    guard let self, let videoId = note.userInfo?["videoId"] as? String else { continue }
-                    self.applyWatchLaterChange(videoId: videoId, added: note.userInfo?["added"] as? Bool ?? false)
-                }
+            observeNotifications(named: .watchLaterDidChange, for: self) { owner, note in
+                guard let videoId = note.userInfo?["videoId"] as? String else { return }
+                owner.applyWatchLaterChange(videoId: videoId, added: note.userInfo?["added"] as? Bool ?? false)
             })
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .hideChannelFromFeed) {
-                    guard let self, let channelId = note.userInfo?["channelId"] as? String else { continue }
-                    self.removeChannel(id: channelId)
-                }
+            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
+                guard let channelId = note.userInfo?["channelId"] as? String else { return }
+                owner.removeChannel(id: channelId)
             })
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await _ in NotificationCenter.default.notifications(named: .activeChannelDidChange) {
-                    guard let self, self.hasAuthToken else { continue }
-                    self.subscriptionState.reset()
-                    self.loadContent(refresh: true, source: "channelSwitch")
-                }
+            observeNotifications(named: .activeChannelDidChange, for: self) { owner, _ in
+                guard owner.hasAuthToken else { return }
+                owner.subscriptionState.reset()
+                owner.loadContent(refresh: true, source: "channelSwitch")
             })
         hideObserverTasks.append(
-            Task { [weak self] in
-                for await note in NotificationCenter.default.notifications(named: .subscriptionsDidChange) {
-                    guard let self, let channelId = note.userInfo?["channelId"] as? String else { continue }
-                    self.applySubscriptionChange(
-                        channelId: channelId, subscribed: note.userInfo?["subscribed"] as? Bool ?? false,
-                        channel: note.userInfo?["channel"] as? Channel)
-                }
+            observeNotifications(named: .subscriptionsDidChange, for: self) { owner, note in
+                guard let channelId = note.userInfo?["channelId"] as? String else { return }
+                owner.applySubscriptionChange(
+                    channelId: channelId, subscribed: note.userInfo?["subscribed"] as? Bool ?? false,
+                    channel: note.userInfo?["channel"] as? Channel)
             })
     }
 
