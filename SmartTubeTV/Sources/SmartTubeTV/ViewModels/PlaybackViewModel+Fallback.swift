@@ -53,14 +53,16 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
         )
     }
 
-    /// Opts in to Apple's supplemental VP9 decoder (tvOS 26.2+, so always there on the app's
-    /// 26.6 minimum) on first access and reports whether VP9 hardware decode is then
-    /// available. Without the opt-in VideoToolbox
+    /// Opts in to Apple's supplemental VP9 decoder (tvOS 26.2+) on first access and reports
+    /// whether VP9 hardware decode is then available. Without the opt-in VideoToolbox
     /// reports no VP9 decoder; with it, Apple TV 4K plays YouTube's VP9 HLS variants at 2160p
     /// (measured: 3840×2160, 0 dropped frames). `AVURLAsset.isPlayableExtendedMIMEType` still
-    /// says `false` for `vp09` afterwards, so it is not used as a gate.
+    /// says `false` for `vp09` afterwards, so it is not used as a gate. The availability check
+    /// always passes in the app (tvOS 26.6); it is there for the package's lower minimum.
     @MainActor static let vp9DecoderAvailable: Bool = {
-        VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
+        if #available(tvOS 26.2, *) {
+            VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
+        }
         return VTIsHardwareDecodeSupported(kCMVideoCodecType_VP9)
     }()
 
