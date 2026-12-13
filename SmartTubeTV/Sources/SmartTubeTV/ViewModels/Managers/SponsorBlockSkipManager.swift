@@ -1,4 +1,5 @@
 import AVFoundation
+import SmartTubeCore
 
 // MARK: - SponsorBlockDelegate
 

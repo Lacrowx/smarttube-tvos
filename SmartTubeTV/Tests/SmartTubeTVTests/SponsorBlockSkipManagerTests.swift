@@ -1,7 +1,7 @@
 import AVFoundation
 import Testing
 
-@testable import SmartTubeCore
+@testable import SmartTubeTV
 
 // MARK: - SponsorBlockSkipManager unit tests
 //
