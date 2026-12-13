@@ -685,21 +685,21 @@ extension PlaybackViewModel {
                         // a hint update only — no item replacement, no stutter.
                         if info.hlsURL != nil {
                             let targetMaxH = self.settings.preferredQuality.maxHeight
-                            Task { [weak self, weak item] in
+                            Task { [weak self, weak readyItem = item] in
                                 try? await Task.sleep(for: .milliseconds(800))
                                 guard let self, !Task.isCancelled else { return }
                                 self.timeToHighQualityMs = Int(Date().timeIntervalSince(self.videoLoadStartedAt) * 1000)
                                 // Reset to system default so scrubbing has a comfortable
                                 // forward buffer after the first frame is on screen.
-                                item?.preferredForwardBufferDuration = 0
+                                readyItem?.preferredForwardBufferDuration = 0
                                 if let h = targetMaxH {
                                     let hf = CGFloat(h)
-                                    item?.preferredMaximumResolution = CGSize(width: hf * 4, height: hf)
-                                    item?.preferredPeakBitRate = self.peakBitRate(for: h)
+                                    readyItem?.preferredMaximumResolution = CGSize(width: hf * 4, height: hf)
+                                    readyItem?.preferredPeakBitRate = self.peakBitRate(for: h)
                                     playerLog.notice("[fast-start] ABR ramp → \(h)p + buffer unconstrained")
                                 } else {
-                                    item?.preferredMaximumResolution = .zero
-                                    item?.preferredPeakBitRate = 0
+                                    readyItem?.preferredMaximumResolution = .zero
+                                    readyItem?.preferredPeakBitRate = 0
                                     playerLog.notice(
                                         "[fast-start] ABR ramp → Auto (unconstrained) + buffer unconstrained")
                                 }

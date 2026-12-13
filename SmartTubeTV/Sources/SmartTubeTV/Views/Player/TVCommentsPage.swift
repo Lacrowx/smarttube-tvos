@@ -89,7 +89,7 @@ private struct TVCommentsList: View {
             ForEach(comments.comments) { comment in
                 TVCommentRow(
                     comment: comment, lineLimit: 4,
-                    open: comment.repliesContinuation == nil ? nil : { openReplies(comment) },
+                    open: comment.repliesContinuation == nil ? nil : { @MainActor in openReplies(comment) },
                     onSelect: noteActivity
                 )
                 .focused($focusedID, equals: comment.id)

@@ -38,7 +38,7 @@ enum TVNativeChapterMarkers {
 /// only takes presses that start while the bar is hidden, so the button keeps working in AVKit's
 /// own controls and panels.
 @MainActor
-final class TVNativePressShortcut: NSObject, @preconcurrency UIGestureRecognizerDelegate {
+final class TVNativePressShortcut: NSObject, UIGestureRecognizerDelegate {
     var isEnabled: Bool {
         get { recognizer.isEnabled }
         set { recognizer.isEnabled = newValue }

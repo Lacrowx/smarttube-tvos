@@ -45,9 +45,10 @@ struct PlayerItemDetailsTests {
         #expect(!vm.isPlaying)
     }
 
-    @Test("The display cap for Auto is the screen's shorter side")
+    @Test("The display cap for Auto is the window scene screen's shorter side, else 2160")
     func displayCapIsShorterSide() {
-        let bounds = UIScreen.main.nativeBounds
-        #expect(PlaybackViewModel.displayMaxVideoHeight() == Int(min(bounds.width, bounds.height)))
+        let screen = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen }.first
+        let expected = screen.map { Int(min($0.nativeBounds.width, $0.nativeBounds.height)) } ?? 2160
+        #expect(PlaybackViewModel.displayMaxVideoHeight() == expected)
     }
 }

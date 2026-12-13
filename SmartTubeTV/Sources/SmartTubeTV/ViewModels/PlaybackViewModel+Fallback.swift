@@ -552,9 +552,7 @@ extension PlaybackViewModel {
             case .failed:
                 let err = item.error.map { "\($0)" } ?? "nil"
                 let nsErr = item.error as? NSError
-                let failURL =
-                    nsErr?.userInfo[NSURLErrorFailingURLStringErrorKey] as? String
-                    ?? nsErr?.userInfo["NSErrorFailingURLKey"] as? String
+                let failURL = (nsErr?.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString
                 playerLog.error("❌ [\(label)] AVPlayerItem failed: \(err)")
                 let failedSource = HLSManifestCache.source(forAttemptLabel: label)
                 HLSManifestCache.shared.invalidate(for: video.id, source: failedSource)
@@ -1115,8 +1113,10 @@ extension PlaybackViewModel {
     ///
     /// The shorter native-pixel dimension equals the landscape height — the maximum
     /// video height the screen can actually show for standard 16:9 YouTube content.
+    /// The screen is the app's window scene's (tvOS has one); with no scene, 2160.
     static func displayMaxVideoHeight() -> Int {
-        let bounds = UIScreen.main.nativeBounds
+        let screen = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen }.first
+        guard let bounds = screen?.nativeBounds else { return 2160 }
         return Int(min(bounds.width, bounds.height))
     }
 }
