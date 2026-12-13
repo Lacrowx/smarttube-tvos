@@ -11,6 +11,10 @@ private let playerLog = CrashlyticsLogger(category: "Player")
 // AVFoundation then stops playback with the item still "ready to play", and Apple's player
 // shows the stop as a pause, so the video froze with no error and nothing retried. This reloads
 // the video where it stopped, with fresh stream URLs.
+//
+// A paused video's stream fails too when the app comes back after a long time in the
+// background: its stream URLs have expired (HTTP 403). The screen then stayed black with no
+// sign of the player.
 
 extension PlaybackViewModel {
     /// Starts watching for mid-play failures and logging the player's stream errors. Set up and
@@ -38,6 +42,13 @@ extension PlaybackViewModel {
                 playerLog.notice("[stream error] \(Self.summary(of: event))")
             }
         }
+        // A paused item that fails changes no rate and posts no failedToPlayToEndTime.
+        itemStatusObserver = player.observe(\.currentItem?.status, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor [weak self] in
+                guard let self, let item = self.player.currentItem, item.status == .failed else { return }
+                self.recoverFromPlaybackFailure(of: item, error: item.error, trigger: "item failed")
+            }
+        }
     }
 
     func stopPlaybackFailureObservers() {
@@ -45,6 +56,8 @@ extension PlaybackViewModel {
         playbackFailureObserverTask = nil
         errorLogObserverTask?.cancel()
         errorLogObserverTask = nil
+        itemStatusObserver?.invalidate()
+        itemStatusObserver = nil
     }
 
     /// Reloads the current video where it stopped after `item`'s stream failed while playing,

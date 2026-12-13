@@ -275,6 +275,8 @@ public final class PlaybackViewModel {
     /// Watch `AVPlayerItem.failedToPlayToEndTime` and the error log (`+FailureRecovery`).
     @ObservationIgnored nonisolated(unsafe) var playbackFailureObserverTask: Task<Void, Never>?
     @ObservationIgnored nonisolated(unsafe) var errorLogObserverTask: Task<Void, Never>?
+    /// The current item's status, for a stream that fails while paused (`+FailureRecovery`).
+    @ObservationIgnored nonisolated(unsafe) var itemStatusObserver: NSKeyValueObservation?
     /// Reloads spent on the current video after mid-play stream failures.
     @ObservationIgnored var failureRecovery = PlaybackFailureRecovery()
     /// The last item seen playing, so a mid-play failure is told apart from a stream that
@@ -564,6 +566,7 @@ public final class PlaybackViewModel {
         rateObserver?.invalidate()
         playbackFailureObserverTask?.cancel()
         errorLogObserverTask?.cancel()
+        itemStatusObserver?.invalidate()
         airPlayObserver?.invalidate()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
         #if canImport(UIKit)
