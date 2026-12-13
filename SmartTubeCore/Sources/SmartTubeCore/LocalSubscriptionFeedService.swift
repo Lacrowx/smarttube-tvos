@@ -16,6 +16,9 @@ public struct LocalSubscriptionFeedService: Sendable {
 
     public static let shared = LocalSubscriptionFeedService()
 
+    /// Channels fetched at the same time.
+    static let maxConcurrentFetches = 6
+
     // MARK: - Dependencies
 
     let session: URLSession
@@ -51,31 +54,21 @@ public struct LocalSubscriptionFeedService: Sendable {
         var allVideos: [Video] = []
         var metadataUpdates: [(channelId: String, name: String?, thumb: URL?)] = []
 
-        await withTaskGroup(of: (channelId: String, videos: [Video], name: String?, thumb: URL?).self) { group in
-            for channel in channels {
-                let channelCopy = channel
-                let sessionCopy = session
-                group.addTask {
-                    // Cache hit — skip network
-                    if let cached = await cache.videos(for: channelCopy.id) {
-                        return (channelCopy.id, cached, nil, nil)
-                    }
-                    // Fetch from network
-                    let (videos, updatedName, updatedThumb) = await Self.fetchChannelVideos(
-                        channel: channelCopy,
-                        forceRSS: forceRSS,
-                        api: api,
-                        session: sessionCopy
-                    )
-                    await cache.store(videos: videos, for: channelCopy.id)
-                    return (channelCopy.id, videos, updatedName, updatedThumb)
-                }
+        await withTaskGroup(of: ChannelResult.self) { group in
+            // At most `maxConcurrentFetches` channels at once; the next starts as one finishes.
+            var remaining = channels[...]
+            for channel in remaining.prefix(Self.maxConcurrentFetches) {
+                remaining.removeFirst()
+                group.addTask { await loadChannel(channel, cache: cache, forceRSS: forceRSS, api: api) }
             }
 
             for await result in group {
                 allVideos.append(contentsOf: result.videos)
                 if result.name != nil || result.thumb != nil {
                     metadataUpdates.append((result.channelId, result.name, result.thumb))
+                }
+                if let channel = remaining.popFirst() {
+                    group.addTask { await loadChannel(channel, cache: cache, forceRSS: forceRSS, api: api) }
                 }
             }
         }
@@ -99,6 +92,31 @@ public struct LocalSubscriptionFeedService: Sendable {
     }
 
     // MARK: - Per-channel fetch (nonisolated — no actor state accessed)
+
+    struct ChannelResult: Sendable {
+        let channelId: String
+        let videos: [Video]
+        var name: String?
+        var thumb: URL?
+    }
+
+    /// One channel's videos: the cache, else RSS with the InnerTube fallback.
+    private func loadChannel(
+        _ channel: LocalChannel,
+        cache: LocalSubscriptionFeedCache,
+        forceRSS: Bool,
+        api: any InnerTubeAPIProtocol
+    ) async -> ChannelResult {
+        if let cached = await cache.videos(for: channel.id) {
+            return ChannelResult(channelId: channel.id, videos: cached)
+        }
+        let (videos, updatedName, updatedThumb) = await Self.fetchChannelVideos(
+            channel: channel, forceRSS: forceRSS, api: api, session: session)
+        // Empty means every source failed: caching it would hide the channel until the
+        // cache expires.
+        if !videos.isEmpty { await cache.store(videos: videos, for: channel.id) }
+        return ChannelResult(channelId: channel.id, videos: videos, name: updatedName, thumb: updatedThumb)
+    }
 
     /// RSS primary → InnerTube fallback.
     /// Returns (videos, updatedChannelName?, updatedThumbnailURL?).

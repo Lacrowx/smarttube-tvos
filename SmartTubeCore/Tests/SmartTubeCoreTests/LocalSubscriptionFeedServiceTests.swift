@@ -102,6 +102,53 @@ struct LocalSubscriptionFeedServiceTests {
         #expect(videos.map(\.id).contains("vid-innertube"))
     }
 
+    private func failingRSSService() -> LocalSubscriptionFeedService {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [AlwaysFailURLProtocol.self]
+        return LocalSubscriptionFeedService(session: URLSession(configuration: config))
+    }
+
+    @Test("a failed channel fetch is not cached, so the next load tries again")
+    func failedFetchIsNotCached() async {
+        let store = makeStore()
+        let cache = makeCache()
+        let api = MockInnerTubeAPI()
+        api.channelVideosError = URLError(.notConnectedToInternet)
+        await store.follow(makeChannel(id: "UCfailing"))
+
+        let videos = await failingRSSService().fetchFeed(store: store, cache: cache, api: api)
+
+        #expect(videos.isEmpty)
+        #expect(await cache.videos(for: "UCfailing") == nil)
+    }
+
+    @Test("at most six channels are fetched at once")
+    func channelFetchesAreCapped() async {
+        let store = makeStore()
+        let cache = makeCache()
+        let api = MockInnerTubeAPI()
+        for index in 0..<10 { await store.follow(makeChannel(id: "UCcap\(index)")) }
+        var waiting: [CheckedContinuation<Void, Never>] = []
+        var mostAtOnce = 0
+        api.channelVideosGate = {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+
+        let feed = Task { await failingRSSService().fetchFeed(store: store, cache: cache, api: api) }
+        var released = 0
+        while released < 10 {
+            await waitForTasks(until: { waiting.count >= min(6, 10 - released) })
+            await waitForTasks()
+            mostAtOnce = max(mostAtOnce, waiting.count)
+            released += waiting.count
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+        _ = await feed.value
+
+        #expect(mostAtOnce == 6)
+    }
+
     // MARK: - Deduplication
 
     @Test("fetchFeed deduplicates videos that appear in multiple channels")

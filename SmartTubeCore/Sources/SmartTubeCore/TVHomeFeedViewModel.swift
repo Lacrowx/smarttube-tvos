@@ -368,6 +368,19 @@ public final class TVHomeFeedViewModel {
                     self.applySubscriptionChange(channelId: id, subscribed: subscribed)
                 }
             })
+        observerTasks.append(
+            Task { [weak self] in
+                for await _ in NotificationCenter.default.notifications(named: .activeChannelDidChange) {
+                    guard let self else { return }
+                    self.reloadForChannelChange()
+                }
+            })
+    }
+
+    /// A Brand Account switch keeps the token but changes whose feed it is: reload.
+    func reloadForChannelChange() {
+        guard hasAuthToken else { return }
+        load()
     }
 
     /// A subscribe/unsubscribe made in this app: an unsubscribed channel's videos leave the

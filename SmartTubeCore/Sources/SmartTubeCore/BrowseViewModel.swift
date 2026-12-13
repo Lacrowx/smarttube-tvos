@@ -311,10 +311,10 @@ public final class BrowseViewModel {
         // Another account (or none): what it subscribes to is unknown again.
         if wasAuthenticated != hasAuthToken { subscriptionState.reset() }
         await api.setAuthToken(token)
-        if token != nil {
-            // Signed in — reload everything
+        if token != nil, !wasAuthenticated {
+            // Signed in (a refreshed token is the same sign-in) — reload everything
             loadContent(refresh: true, source: "updateAuthToken")
-        } else if wasAuthenticated {
+        } else if wasAuthenticated, token == nil {
             // Signed out — reload auth-gated sections to show local content instead
             let authSections: Set<BrowseSection.SectionType> = [.subscriptions, .channels]
             if authSections.contains(currentSection.type) {
@@ -611,13 +611,13 @@ public final class BrowseViewModel {
     }
 
     private func fetchNextPage(for section: BrowseSection, autoChainDepth: Int = 0) async {
+        isLoadingMore = true
+        defer { isLoadingMore = false }
         guard let token = videoGroups.last?.nextPageToken else {
             browseLog.notice("fetchNextPage: no token for section=\(section.title) — skipping")
             return
         }
         browseLog.notice("fetchNextPage start: section=\(section.title) token=\(token.prefix(20))…")
-        isLoadingMore = true
-        defer { isLoadingMore = false }
         do {
             switch section.type {
             case .home:

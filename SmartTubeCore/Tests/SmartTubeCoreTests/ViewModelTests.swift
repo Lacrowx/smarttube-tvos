@@ -57,6 +57,10 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     /// Awaited by `subscribe` / `unsubscribe` before they answer, so a test can look at the
     /// state while the request is in flight.
     var subscriptionGate: (@MainActor () async -> Void)?
+    /// Awaited by `fetchChannelVideos` before it answers (a test can hold the requests).
+    var channelVideosGate: (@MainActor () async -> Void)?
+    /// When set, answers `search` instead of `searchResult` (a test can hold a query's answer).
+    var searchHandler: (@MainActor (String) async -> VideoGroup)?
     /// Thrown only by `addToWatchLater` / `removeFromWatchLater`.
     var watchLaterError: Error?
     /// What `addToWatchLater` returns (the new entry's setVideoId).
@@ -181,6 +185,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     func fetchChannelVideos(channelId: String, continuationToken: String?) async throws -> VideoGroup {
         calls.append(Call(method: "fetchChannelVideos", args: [channelId, continuationToken ?? "nil"]))
+        await channelVideosGate?()
         if let e = channelVideosError ?? errorToThrow { throw e }
         return channelVideosResult
     }
@@ -188,6 +193,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     func search(query: String, continuationToken: String?, filter: SearchFilter) async throws -> VideoGroup {
         calls.append(Call(method: "search", args: [query, continuationToken ?? "nil"]))
         if let e = errorToThrow { throw e }
+        if let searchHandler { return await searchHandler(query) }
         return searchResult
     }
 
