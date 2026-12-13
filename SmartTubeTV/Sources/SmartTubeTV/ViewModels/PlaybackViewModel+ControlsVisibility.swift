@@ -34,10 +34,6 @@ extension PlaybackViewModel {
     }
 
     func scheduleControlsHide() {
-        // UI-testing: when --uitesting-show-controls is active, controls must never
-        // auto-hide so XCUITest can always click player.nextBtn. Any call that restarts
-        // the timer (e.g. from readyToPlay → showControls()) is suppressed here.
-        if ProcessInfo.processInfo.arguments.contains("--uitesting-show-controls") { return }
         let timeout = Double(settings.controlsHideTimeout)
         playerLog.debug("[controls] scheduleControlsHide — resetting \(timeout)s timer")
         controlsTimer?.cancel()

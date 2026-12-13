@@ -19,13 +19,13 @@ import XCTest
 ///
 /// Opens videos with tvOS remote navigation:
 ///   - Remote D-pad (↓↓ select) to open first video from Home
-///   - `player.nextBtn` tapped via XCTest accessibility for subsequent videos
+///   - Menu back to the feed and the next card for subsequent videos
 ///   - Darwin notification `com.void.smarttube.player.ready` for sub-100ms timing
 ///
 /// Run via:
 ///   xcodebuild test \
 ///     -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS" \
-///     -destination 'id=E16182A3-794A-43DD-B349-A1FFBE744AF8' \
+///     -destination 'id=<simulator-udid>' \
 ///     -only-testing:SmartTubeTVUITests/TVVideoPlaybackBenchmarkUITests \
 ///     -parallel-testing-enabled NO \
 ///     -resultBundlePath /tmp/tv-benchmark.xcresult
@@ -49,7 +49,6 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = [
             "--uitesting",
-            "--uitesting-inject-queue-video-ids=\(orderedVideoIDs.joined(separator: ","))",
             "--uitesting-disable-sponsorblock",
         ]
         app.launch()
@@ -109,9 +108,7 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
         print("[benchmark-tv] \(videoIDs[0])  cold  \(String(format: "%.2f", coldElapsed))s")
 
         // ── Videos 1…N: feed-based hot navigation ────────────────────────────
-        // On tvOS, nextBtn focus navigation is unreliable via XCTest (the focusable
-        // container is a parent wrapper, not the button element itself). Instead:
-        // wait 3s in the player → Menu back to feed → right to next pre-warmed card
+        // Wait 3s in the player → Menu back to feed → right to next pre-warmed card
         // → select. This matches real tvOS user flow and tests the pre-warm hot path.
         for index in 1..<videoIDs.count {
             let videoID = videoIDs[index]

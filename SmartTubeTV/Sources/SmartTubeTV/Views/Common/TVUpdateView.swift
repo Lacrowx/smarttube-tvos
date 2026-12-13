@@ -243,7 +243,11 @@ private struct TVAppUpdates: ViewModifier {
     }
 
     private var isUITest: Bool {
+        #if DEBUG
         ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("--uitesting") }
+        #else
+        false
+        #endif
     }
 
     private var nothingIsPresented: Bool {

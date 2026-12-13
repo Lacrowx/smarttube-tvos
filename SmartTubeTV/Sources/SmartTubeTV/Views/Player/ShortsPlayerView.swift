@@ -39,12 +39,21 @@ public struct ShortsPlayerView: View {
         self._currentIndex = State(initialValue: startIndex)
     }
 
+    /// UI tests (Debug builds, `--uitesting`) run without video and without paging.
+    var isUITestRun: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--uitesting")
+        #else
+        false
+        #endif
+    }
+
     public var body: some View {
         NavigationStack {
             ZStack {
                 Color.black.ignoresSafeArea()
 
-                if ProcessInfo.processInfo.arguments.contains("--uitesting") {
+                if isUITestRun {
                     Color.black.ignoresSafeArea()
                 } else {
                     // PlayerAVLayerView instead of VideoPlayer/AVPlayerViewController.
@@ -155,10 +164,6 @@ public struct ShortsPlayerView: View {
                     if vm.wasPlayingBeforeSuspend { vm.resume() }
                 } else {
                     loadVideo(at: currentIndex)
-                }
-                if ProcessInfo.processInfo.arguments.contains("--uitesting-show-controls") {
-                    vm.showControls()
-                    vm.cancelControlsHide()
                 }
             }
             .onDisappear {

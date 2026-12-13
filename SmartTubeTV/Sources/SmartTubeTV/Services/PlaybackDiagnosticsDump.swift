@@ -9,7 +9,13 @@ import Foundation
 // formats to Library/Caches/playback-dump.txt, `delay` after the player screen opens.
 @MainActor
 enum PlaybackDiagnosticsDump {
-    static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("--debug-dump-playback") }
+    static var isRequested: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--debug-dump-playback")
+        #else
+        false
+        #endif
+    }
 
     static func schedule(vm: PlaybackViewModel, delay: Duration = .seconds(25)) {
         guard isRequested else { return }

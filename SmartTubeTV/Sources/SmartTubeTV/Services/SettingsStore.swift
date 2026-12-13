@@ -35,20 +35,12 @@ public final class SettingsStore {
         } else {
             self.settings = AppSettings()
         }
-        // Reset settings to defaults when launched for UI testing so each test
-        // suite starts from a clean, known state and prior runs cannot bleed in.
-        if ProcessInfo.processInfo.arguments.contains("--uitesting-reset-settings") {
-            self.settings = AppSettings()
-        }
+        #if DEBUG
+        // UI tests (Debug builds) turn SponsorBlock off so skips don't move the playhead.
         if ProcessInfo.processInfo.arguments.contains("--uitesting-disable-sponsorblock") {
             self.settings.sponsorBlockEnabled = false
         }
-        if ProcessInfo.processInfo.arguments.contains("--uitesting-audio-only-mode") {
-            self.settings.audioOnlyMode = true
-        }
-        if ProcessInfo.processInfo.arguments.contains("--uitesting-hide-shorts") {
-            self.settings.hideShorts = true
-        }
+        #endif
     }
 
     private func save() {

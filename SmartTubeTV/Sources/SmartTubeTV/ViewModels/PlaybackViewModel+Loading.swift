@@ -155,35 +155,11 @@ extension PlaybackViewModel {
         prefetchTask = nil
         AVAssetTrackCache.shared.clear()
 
-        // UI-testing synchronous inject for related videos.
-        // Checked here (before the Task is created) so that hasNext = true is set
-        // before the first XCTest accessibility-tree snapshot.  The async path in
-        // loadAsync contains the same check and is kept as a belt-and-suspenders
-        // guard in case load() is ever called without going through this entry point.
-        if let relArg = ProcessInfo.processInfo.arguments.first(where: {
-            $0.hasPrefix("--uitesting-inject-related-video-ids=")
-        }) {
-            let raw = String(relArg.dropFirst("--uitesting-inject-related-video-ids=".count))
-            let ids = raw.split(separator: ",").map(String.init).filter { !$0.isEmpty }
-            if !ids.isEmpty {
-                relatedVideos = ids.map { Video(id: $0, title: $0, channelTitle: "Test Channel") }
-                hasNext = true
-                playerLog.notice("UI-testing sync inject: set \(ids.count) related videos before Task")
-            }
-        }
-
         // Show the loading spinner synchronously — set before the Task starts so the
         // first frame of PlayerView already has isLoading=true. Without this, there is a
         // one-frame gap (one run-loop cycle) where the PlayerView renders with isLoading=false,
         // making the spinner invisible until the Task runs and sets it inside loadAsync().
         isLoading = true
-        // UI-testing: re-show controls after load() resets controlsVisible=false.
-        // Mirrors the onAppear --uitesting-show-controls handling so controls remain
-        // visible across queue advances without relying on a second onAppear trigger.
-        if ProcessInfo.processInfo.arguments.contains("--uitesting-show-controls") {
-            showControls()
-            cancelControlsHide()
-        }
         loadTask = Task { await loadAsync(video: video) }
 
         // Kick off a background prefetch for the next video in the queue
@@ -1030,93 +1006,75 @@ extension PlaybackViewModel {
         guard !Task.isCancelled else { return }
 
         // --- Related videos + like status ---
-        // UI testing inject: bypass all network fetches for related videos.
-        // Used by testPlayerSwipeRightWorksWhenControlsAreVisible which runs on
-        // clone simulators that may lack network access for playerInfo.
-        if let relArg = ProcessInfo.processInfo.arguments.first(where: {
-            $0.hasPrefix("--uitesting-inject-related-video-ids=")
-        }) {
-            let raw = String(relArg.dropFirst("--uitesting-inject-related-video-ids=".count))
-            let ids = raw.split(separator: ",").map(String.init).filter { !$0.isEmpty }
-            if !ids.isEmpty {
-                relatedVideos = ids.map { Video(id: $0, title: $0, channelTitle: "Test Channel") }
-                hasNext = true
-                playerLog.notice("UI-testing inject: set \(ids.count) related videos synchronously")
-                // fall through to remainder of loading (chapters, endCards, etc.)
+        // Fresh cache hit: use immediately (no network).
+        // Stale cache hit: stale data was already returned by consume() — revalidate silently in background.
+        // Full miss: live blocking fetch so relatedVideos is populated before the panel opens.
+        let nextInfo: NextInfo?
+        if let cachedNext = cached.nextInfo, !cached.staleFields.contains(.nextInfo) {
+            playerLog.notice("cache HIT: nextInfo chapters=\(cachedNext.chapters.count) (skipping network)")
+            nextInfo = cachedNext
+        } else if let staleNext = cached.nextInfo, cached.staleFields.contains(.nextInfo) {
+            playerLog.notice(
+                "SWR: nextInfo stale chapters=\(staleNext.chapters.count) — using cached, revalidating in background"
+            )
+            nextInfo = staleNext
+            let videoId = video.id
+            Task(priority: .background) { [api = self.api] in
+                if let fresh = try? await api.fetchNextInfo(videoId: videoId) {
+                    await VideoPreloadCache.shared.store(nextInfo: fresh, for: videoId)
+                }
             }
         } else {
+            nextInfo = try? await api.fetchNextInfo(videoId: video.id)
+            if let nextInfo { await VideoPreloadCache.shared.store(nextInfo: nextInfo, for: video.id) }
+        }
 
-            // Fresh cache hit: use immediately (no network).
-            // Stale cache hit: stale data was already returned by consume() — revalidate silently in background.
-            // Full miss: live blocking fetch so relatedVideos is populated before the panel opens.
-            let nextInfo: NextInfo?
-            if let cachedNext = cached.nextInfo, !cached.staleFields.contains(.nextInfo) {
-                playerLog.notice("cache HIT: nextInfo chapters=\(cachedNext.chapters.count) (skipping network)")
-                nextInfo = cachedNext
-            } else if let staleNext = cached.nextInfo, cached.staleFields.contains(.nextInfo) {
-                playerLog.notice(
-                    "SWR: nextInfo stale chapters=\(staleNext.chapters.count) — using cached, revalidating in background"
-                )
-                nextInfo = staleNext
-                let videoId = video.id
-                Task(priority: .background) { [api = self.api] in
-                    if let fresh = try? await api.fetchNextInfo(videoId: videoId) {
-                        await VideoPreloadCache.shared.store(nextInfo: fresh, for: videoId)
-                    }
-                }
-            } else {
-                nextInfo = try? await api.fetchNextInfo(videoId: video.id)
-                if let nextInfo { await VideoPreloadCache.shared.store(nextInfo: nextInfo, for: video.id) }
-            }
+        guard !Task.isCancelled else { return }
 
-            guard !Task.isCancelled else { return }
-
-            if let nextInfo, !nextInfo.relatedVideos.isEmpty {
-                relatedVideos = nextInfo.relatedVideos.filter { $0.id != video.id }
+        if let nextInfo, !nextInfo.relatedVideos.isEmpty {
+            relatedVideos = nextInfo.relatedVideos.filter { $0.id != video.id }
+            hasNext = !relatedVideos.isEmpty
+        } else {
+            let fallbackQuery = video.title.isEmpty ? nil : video.title
+            if let query = fallbackQuery {
+                let searched = try? await api.search(query: query)
+                relatedVideos =
+                    searched?.videos.filter { $0.id != video.id }.prefix(InnerTubeClients.maxVideoResults).map {
+                        $0
+                    } ?? []
                 hasNext = !relatedVideos.isEmpty
-            } else {
-                let fallbackQuery = video.title.isEmpty ? nil : video.title
-                if let query = fallbackQuery {
-                    let searched = try? await api.search(query: query)
-                    relatedVideos =
-                        searched?.videos.filter { $0.id != video.id }.prefix(InnerTubeClients.maxVideoResults).map {
-                            $0
-                        } ?? []
-                    hasNext = !relatedVideos.isEmpty
-                }
             }
-            // If the related-videos fetch resolved hasNext=false but this is a queue
-            // video that still has a subsequent item, restore hasNext=true so the
-            // next button stays enabled for queue playback.
-            if !hasNext,
-                video.playlistId == CurrentQueueStore.playlistID,
-                let idx = video.playlistIndex
-            {
-                hasNext = await CurrentQueueStore.shared.videoAt(index: idx + 1) != nil
-            }
-            if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
-            likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
-            publishedAt = nextInfo?.publishedAt
-            reportedSubscription = nextInfo?.isSubscribed.map { (video.id, $0) }
-            if hasAuthToken {
-                Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
-            }
-            if let ch = nextInfo?.chapters, !ch.isEmpty {
-                chapters = ch
-                playerLog.notice("[chapters] applied \(ch.count) chapters for \(video.id)")
-            } else {
-                playerLog.notice(
-                    "[chapters] none for \(video.id) (nextInfo chapters=\(nextInfo?.chapters.count ?? -1))")
-            }
+        }
+        // If the related-videos fetch resolved hasNext=false but this is a queue
+        // video that still has a subsequent item, restore hasNext=true so the
+        // next button stays enabled for queue playback.
+        if !hasNext,
+            video.playlistId == CurrentQueueStore.playlistID,
+            let idx = video.playlistIndex
+        {
+            hasNext = await CurrentQueueStore.shared.videoAt(index: idx + 1) != nil
+        }
+        if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
+        likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
+        publishedAt = nextInfo?.publishedAt
+        reportedSubscription = nextInfo?.isSubscribed.map { (video.id, $0) }
+        if hasAuthToken {
+            Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
+        }
+        if let ch = nextInfo?.chapters, !ch.isEmpty {
+            chapters = ch
+            playerLog.notice("[chapters] applied \(ch.count) chapters for \(video.id)")
+        } else {
+            playerLog.notice(
+                "[chapters] none for \(video.id) (nextInfo chapters=\(nextInfo?.chapters.count ?? -1))")
+        }
 
-            // hasNext is now fully resolved (related videos + queue fallback). Update the
-            // Now Playing info so nextTrackCommand.isEnabled reflects the real
-            // state. Without this call the next/prev buttons only appear if hasNext was
-            // already true during phase-1 (playlist videos); for home-feed autoplay the
-            // buttons are permanently missing.
-            updateNowPlayingInfo()
-
-        }  // end of non-inject related-videos branch
+        // hasNext is now fully resolved (related videos + queue fallback). Update the
+        // Now Playing info so nextTrackCommand.isEnabled reflects the real
+        // state. Without this call the next/prev buttons only appear if hasNext was
+        // already true during phase-1 (playlist videos); for home-feed autoplay the
+        // buttons are permanently missing.
+        updateNowPlayingInfo()
 
         guard !Task.isCancelled else { return }
 

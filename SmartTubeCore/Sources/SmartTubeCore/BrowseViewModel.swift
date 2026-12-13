@@ -203,40 +203,6 @@ public final class BrowseViewModel {
             enrichTask?.cancel()
             enrichTask = nil
         }
-        // UI-testing synchronous inject: when `--uitesting-inject-recommended-ids=<ids>`
-        // is present and the target section is `.recommended`, populate videoGroups
-        // immediately on the main actor without an async fetch. This avoids race
-        // conditions between the Task scheduling / cancellation and the view update.
-        if target.type == .recommended,
-            let arg = ProcessInfo.processInfo.arguments.first(where: {
-                $0.hasPrefix("--uitesting-inject-recommended-ids=")
-            })
-        {
-            let raw = String(arg.dropFirst("--uitesting-inject-recommended-ids=".count))
-            let ids = raw.split(separator: ",").map(String.init).filter { !$0.isEmpty }
-            if !ids.isEmpty {
-                isAuthRequired = false
-                recommendedUsesSearchFallback = false
-                isLoading = false
-                // Use .row layout (eager HStack inside ScrollView(.horizontal)) so all cards
-                // are always rendered in the accessibility tree on iOS 26. LazyVGrid (.grid)
-                // uses lazy rendering and its items do not appear in the XCTest accessibility tree.
-                // Create 5 rows so the vertical scroll view has enough content for scroll-position
-                // tests to swipe and move rows off-screen.
-                videoGroups = (0..<5).map { rowIdx in
-                    let rowVideos = ids.enumerated().map { i, id in
-                        Video(
-                            id: rowIdx == 0 ? id : "\(id)-\(rowIdx)",
-                            title: id, channelTitle: "Test Channel")
-                    }
-                    return VideoGroup(
-                        title: rowIdx == 0 ? "Recommended" : nil,
-                        videos: rowVideos, layout: .row)
-                }
-                browseLog.notice("UI-testing inject: populated \(ids.count) recommended videos synchronously")
-                return
-            }
-        }
         fetchTask?.cancel()
         fetchTask = Task { await fetchSection(target) }
     }
@@ -297,9 +263,7 @@ public final class BrowseViewModel {
 
     // MARK: - Private fetching
 
-    private static var fetchTimeoutSeconds: TimeInterval {
-        ProcessInfo.processInfo.arguments.contains("--uitesting-extended-fetch-timeout") ? 60 : 20
-    }
+    private static let fetchTimeoutSeconds: TimeInterval = 20
 
     private func fetchSection(_ section: BrowseSection) async {
         isLoading = true
@@ -365,22 +329,6 @@ public final class BrowseViewModel {
             }
 
         case .recommended:
-            // UI-testing injection: bypass the network fetch when
-            // `--uitesting-inject-recommended-ids=<id1,id2,...>` is present.
-            // Allows Recommended chip tests to run on unauthenticated parallel
-            // simulator clones without auth or visitor-session dependency.
-            if let arg = ProcessInfo.processInfo.arguments.first(where: {
-                $0.hasPrefix("--uitesting-inject-recommended-ids=")
-            }) {
-                let raw = String(arg.dropFirst("--uitesting-inject-recommended-ids=".count))
-                let ids = raw.split(separator: ",").map(String.init).filter { !$0.isEmpty }
-                guard !ids.isEmpty, !Task.isCancelled else { break }
-                let videos = ids.map { Video(id: $0, title: $0, channelTitle: "Test Channel") }
-                isAuthRequired = false
-                recommendedUsesSearchFallback = false
-                videoGroups = [VideoGroup(title: "Recommended", videos: videos)]
-                break
-            }
             let group = try await api.fetchHome()
             // Fetch Shorts in parallel: dedicated search + subs feed.
             // FEshorts browseId is deprecated (HTTP 400). The subs TV-browse

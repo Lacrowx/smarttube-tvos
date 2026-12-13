@@ -79,18 +79,15 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// The player opens via deeplink without showing an error banner.
+    /// The player opens from Home and stays open (a load failure would close it).
     func testPlayerOpensWithoutErrorBanner() throws {
         try waitForPlayer()
 
-        // Short wait — an error banner would appear quickly if present.
-        let errorBanner = element(identifier: "player.errorBanner")
-
         Thread.sleep(forTimeInterval: 3.0)
 
-        XCTAssertFalse(
-            errorBanner.exists,
-            "player.errorBanner must not appear after opening player via deeplink")
+        XCTAssertTrue(
+            titleLabel.exists,
+            "player.titleLabel must still be present 3 s after the player opened")
     }
 
     /// Pressing Menu from the player must dismiss it and return to the Home screen.

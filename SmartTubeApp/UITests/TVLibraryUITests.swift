@@ -8,7 +8,7 @@ import XCTest
 //
 // Run against the "SmartTube tvOS" tvOS scheme:
 //   xcodebuild test -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS"
-//     -destination "id=30E83929-0C67-4572-82C4-FE0F228EA835"
+//     -destination "id=<simulator-udid>"
 //     -only-testing:SmartTubeTVUITests/TVLibraryUITests
 
 final class TVLibraryUITests: XCTestCase {

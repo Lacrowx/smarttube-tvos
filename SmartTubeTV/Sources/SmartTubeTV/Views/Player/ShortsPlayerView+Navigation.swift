@@ -74,7 +74,7 @@ extension ShortsPlayerView {
 
     /// Fetches an additional batch of Shorts and appends them, deduplicating by id.
     func loadMoreIfNeeded() {
-        guard !ProcessInfo.processInfo.arguments.contains("--uitesting") else { return }
+        guard !isUITestRun else { return }
         guard !isFetchingMore else { return }
         isFetchingMore = true
         let existingIDs = Set(videos.map(\.id))
