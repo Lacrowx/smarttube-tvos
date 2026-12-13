@@ -35,7 +35,7 @@ extension AuthService {
         activePageId = snap.pageId
         ActiveChannel.shared.set(pageId: snap.pageId)
         // If the stored access token has already expired, clear it so that
-        // view observers (e.g. HomeView.task(id: auth.accessToken)) don't fire
+        // view observers (e.g. TVHomeView.task(id: auth.accessToken)) don't fire
         // API requests with a stale token. scheduleProactiveRefresh() will
         // obtain a fresh token and set accessToken once it succeeds.
         if let expiry = tokenExpiry, expiry <= Date() {

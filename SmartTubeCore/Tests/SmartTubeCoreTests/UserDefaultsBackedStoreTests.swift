@@ -105,16 +105,6 @@ struct SearchHistoryStoreConformanceTests {
         #expect(loaded?.first?.query == "swift concurrency")
     }
 
-    @Test("Clear: persists empty array to UserDefaults")
-    func clearPersistsEmpty() async throws {
-        let suite = "test-shs-clear-\(UUID().uuidString)"
-        let store = SearchHistoryStore(suiteName: suite)
-        await store.add("query")
-        await store.clear()
-        let loaded = SearchHistoryStore.loadFrom(UserDefaults(suiteName: suite) ?? .standard)
-        #expect(loaded?.isEmpty == true)
-    }
-
     @Test("Isolation: two stores with different suiteNames never share data")
     func isolation() async throws {
         let suiteA = "test-shs-a-\(UUID().uuidString)"

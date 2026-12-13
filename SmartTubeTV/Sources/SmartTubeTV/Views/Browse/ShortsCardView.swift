@@ -5,7 +5,7 @@ import SwiftUI
 //
 // Portrait (9:16) card for a single YouTube Short.
 // Shows the thumbnail cropped to portrait with a dark gradient overlay
-// and the title text at the bottom.  Used inside ShortsRowSection.
+// and the title text at the bottom.  Used in the Home rows.
 
 struct ShortsCardView: View {
     let video: Video

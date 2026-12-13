@@ -12,7 +12,7 @@ extension Notification.Name {
 //
 // tvOS Home: featured videos on top, then rows (Continue Watching, New from Subscriptions,
 // Shorts, Playlists) and, last, the endless Recommended for You grid. One vertical scroll view, so
-// the system tab bar hides as soon as focus moves into the rows. iOS keeps `HomeView`.
+// the system tab bar hides as soon as focus moves into the rows.
 
 struct TVHomeView: View {
     let api: InnerTubeAPI

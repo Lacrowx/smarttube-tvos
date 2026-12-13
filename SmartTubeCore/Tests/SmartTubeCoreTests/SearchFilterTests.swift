@@ -6,61 +6,11 @@ import Testing
 // MARK: - SearchFilterTests
 //
 // Tests the SearchFilter model that directly drives the search filter sheet UI:
-//   • The filter badge (active indicator) shows when !filter.isDefault
 //   • Each option cell shows its .label string
-//   • Resetting restores the default state (badge disappears)
 //   • Active filters produce a non-nil encodedParams() sent with the request
 
 @Suite("Search Filter UI")
 struct SearchFilterTests {
-
-    // MARK: Badge visibility
-
-    @Test("Default filter shows no badge")
-    func defaultFilterIsDefault() {
-        #expect(SearchFilter.default.isDefault)
-    }
-
-    @Test("Changing sort order activates the filter badge")
-    func sortOrderActivatesBadge() {
-        var filter = SearchFilter()
-        filter.sortOrder = .viewCount
-        #expect(!filter.isDefault)
-    }
-
-    @Test("Changing upload date activates the filter badge")
-    func uploadDateActivatesBadge() {
-        var filter = SearchFilter()
-        filter.uploadDate = .thisWeek
-        #expect(!filter.isDefault)
-    }
-
-    @Test("Changing video type activates the filter badge")
-    func videoTypeActivatesBadge() {
-        var filter = SearchFilter()
-        filter.type = .playlist
-        #expect(!filter.isDefault)
-    }
-
-    @Test("Changing duration activates the filter badge")
-    func durationActivatesBadge() {
-        var filter = SearchFilter()
-        filter.duration = .long
-        #expect(!filter.isDefault)
-    }
-
-    @Test("Resetting all fields hides the badge")
-    func resetHidesBadge() {
-        var filter = SearchFilter()
-        filter.sortOrder = .uploadDate
-        filter.uploadDate = .today
-        filter.type = .video
-        filter.duration = .short
-        #expect(!filter.isDefault)
-
-        filter = .default
-        #expect(filter.isDefault)
-    }
 
     // MARK: Params encoding (sent with search request)
 

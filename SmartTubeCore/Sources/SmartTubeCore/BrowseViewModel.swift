@@ -416,7 +416,7 @@ public final class BrowseViewModel {
             // Fetch Shorts in parallel: dedicated search + subs feed.
             // FEshorts browseId is deprecated (HTTP 400). The subs TV-browse
             // (tileRenderer, ustreamerConfig "GgIIBQ==") is the most reliable
-            // source of many Shorts — mirrors HomeViewModel.homeShortsVideos.
+            // source of many Shorts.
             async let shortsFetch: VideoGroup? = try? api.fetchShorts()
             async let subsFetch: VideoGroup? = try? api.fetchSubscriptions()
             let (shortsGroup, subsGroup) = await (shortsFetch, subsFetch)
@@ -563,8 +563,8 @@ public final class BrowseViewModel {
             // Watch Later. Stamps playlistId = "WL" on each video (parsePlaylistVideoRenderer
             // doesn't set it) so VideoCardView's Remove/Move-to-Playlist actions work here too
             // (VideoCardView falls back to video.playlistId when its explicit currentPlaylistId
-            // parameter isn't passed — this section renders through the generic BrowseView
-            // grid, which doesn't thread section context per-card).
+            // parameter isn't passed — this section's grid doesn't thread section context
+            // per-card).
             if !hasAuthToken {
                 if !Task.isCancelled {
                     isAuthRequired = true

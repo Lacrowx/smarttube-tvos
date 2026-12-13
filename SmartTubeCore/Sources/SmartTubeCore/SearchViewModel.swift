@@ -30,13 +30,6 @@ public final class SearchViewModel {
         "documentary", "gaming highlights",
     ]
 
-    /// History entries that match the current query (case-insensitive). Returns
-    /// the full history when the query is empty.
-    public var filteredHistory: [SearchHistoryEntry] {
-        guard !query.isEmpty else { return history }
-        return history.filter { $0.query.localizedCaseInsensitiveContains(query) }
-    }
-
     public init(api: any InnerTubeAPIProtocol = InnerTubeAPI(), historyStore: SearchHistoryStore = .shared) {
         self.api = api
         self.historyStore = historyStore
@@ -87,14 +80,6 @@ public final class SearchViewModel {
     private func recordSearch(_ query: String) async {
         await historyStore.add(query)
         history = await historyStore.all
-    }
-
-    /// Clears all history entries.
-    public func clearHistory() {
-        Task {
-            await historyStore.clear()
-            history = await historyStore.all
-        }
     }
 
     /// Apply a new filter and re-run the current search immediately.

@@ -81,17 +81,6 @@ struct SearchHistoryStoreTests {
         #expect(entries.isEmpty)
     }
 
-    // MARK: - Clear
-
-    @Test("Clear removes all entries")
-    func clearRemovesAll() async {
-        let store = makeStore()
-        await store.add("a")
-        await store.add("b")
-        await store.clear()
-        #expect(await store.all.isEmpty)
-    }
-
     // MARK: - Persistence
 
     @Test("Entries persist across store re-initialization with the same suite name")

@@ -5,7 +5,7 @@ import SwiftUI
 // MARK: - RootView
 //
 // Entry point that decides whether to show the main tab UI or the
-// sign-in screen.  On macOS it uses a sidebar-based navigation.
+// sign-in screen.
 
 public struct RootView: View {
     @Environment(AuthService.self) private var auth
@@ -70,42 +70,6 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .search: return AppSymbol.search
         case .library: return AppSymbol.library
         case .settings: return AppSymbol.settings
-        }
-    }
-
-    @MainActor @ViewBuilder
-    func destination(api: InnerTubeAPI) -> some View {
-        switch self {
-        case .home: HomeView(api: api)
-        case .search: SearchView()
-        case .library: LibraryView()
-        case .settings: SettingsView()
-        }
-    }
-}
-
-// MARK: - MainTabView  (iOS / iPadOS)
-
-struct MainTabView: View {
-    @State private var searchVM = SearchViewModel()
-    @State private var selectedTab: AppSection = .home
-    @Environment(\.innerTubeAPI) private var api
-
-    var body: some View {
-        TabView(selection: $selectedTab) {
-            ForEach(AppSection.allCases) { section in
-                NavigationStack { section.destination(api: api) }
-                    .tabItem { Label(section.rawValue, systemImage: section.icon) }
-                    .tag(section)
-                    .accessibilityIdentifier("tab.\(section.rawValue.lowercased())")
-            }
-        }
-        .environment(searchVM)
-        .onReceive(NotificationCenter.default.publisher(for: .navigateToSearch)) { _ in
-            selectedTab = .search
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .activeChannelDidChange)) { _ in
-            selectedTab = .home
         }
     }
 }
@@ -182,7 +146,7 @@ struct MainTVTabView: View {
         case .home: TVHomeView(api: api)
         case .search: TVSearchView()
         case .library: LibraryView(requestedSection: $requestedLibrarySection)
-        default: section.destination(api: api)
+        case .settings: SettingsView()
         }
     }
 
@@ -190,72 +154,4 @@ struct MainTVTabView: View {
     @State private var showPairingForTesting = false
     @State private var videoForTesting: Video?
     #endif
-}
-
-// MARK: - MainSidebarView  (macOS)
-
-struct MainSidebarView: View {
-    @Environment(AuthService.self) private var auth
-    @Environment(BrowseViewModel.self) private var browseVM
-    @Environment(SettingsStore.self) private var store
-    @Environment(\.innerTubeAPI) private var api
-    @State private var searchVM = SearchViewModel()
-
-    @State private var selectedSection: AppSection? = .home
-    /// Set when the IFrame player hits a fatal embed error on the current video so we
-    /// drop through to the standard PlayerView for that video only. Cleared when the
-    /// video changes.
-    @State private var tosPlayerFallbackVideoId: String? = nil
-
-    var body: some View {
-        @Bindable var browseVM = browseVM
-        ZStack {
-            NavigationSplitView {
-                List(AppSection.allCases, selection: $selectedSection) { section in
-                    Label(section.rawValue, systemImage: section.icon)
-                        .tag(section)
-                }
-                .navigationTitle("SmartTube")
-                if auth.isSignedIn {
-                    Divider()
-                    HStack {
-                        AsyncImage(url: auth.accountAvatarURL) { img in
-                            img.resizable()
-                        } placeholder: {
-                            Color.gray
-                        }
-                        .frame(width: 28, height: 28)
-                        .clipShape(Circle())
-                        Text(auth.accountName ?? "Account")
-                            .font(.subheadline)
-                    }
-                    .padding(.horizontal)
-                    .padding(.bottom, 8)
-                }
-            } detail: {
-                NavigationStack { (selectedSection ?? .home).destination(api: api) }
-            }
-            .environment(searchVM)
-            .onReceive(NotificationCenter.default.publisher(for: .activeChannelDidChange)) { _ in
-                selectedSection = .home
-            }
-
-            // Full-window player overlay — avoids macOS sheet coordinate issues that
-            // prevent XCUITest click events from reaching controls inside a popover window.
-            if let video = browseVM.deepLinkedVideo {
-                PlayerView(video: video, api: api)
-                    .environment(store)
-                    .environment(auth)
-                    .environment(browseVM)
-                    .ignoresSafeArea()
-            }
-        }
-        // When a different video is opened, clear the per-video fallback guard so
-        // the next video gets a fresh attempt through the TOS player.
-        .onChange(of: browseVM.deepLinkedVideo?.id) { _, newId in
-            if newId != tosPlayerFallbackVideoId {
-                tosPlayerFallbackVideoId = nil
-            }
-        }
-    }
 }

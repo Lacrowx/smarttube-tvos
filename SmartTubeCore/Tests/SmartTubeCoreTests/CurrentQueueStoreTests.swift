@@ -227,7 +227,7 @@ struct CurrentQueueStoreTests {
             makeVideo(id: "bbb22222222"),
             makeVideo(id: "ccc33333333"),
         ]
-        // Simulate SearchView.resultsView onSelect: replaceAll with visible results, play index 1
+        // Simulate picking a search result: replaceAll with visible results, play index 1
         await store.replaceAll(with: videos)
         let startIdx = videos.firstIndex(where: { $0.id == "bbb22222222" }) ?? 0
         let toPlay = await store.videoAt(index: startIdx)

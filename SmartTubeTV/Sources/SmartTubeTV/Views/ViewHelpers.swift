@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - ShortsPresentation
 //
-// Shared Identifiable wrapper used by BrowseView and ChannelView to present
+// Identifiable wrapper ChannelView uses to present
 // ShortsPlayerView via .fullScreenCover(item:).
 
 struct ShortsPresentation: Identifiable {
@@ -146,8 +146,6 @@ enum AppSymbol {
     // MARK: - Actions
     static let checkmark = "checkmark"
     static let xmark = "xmark"
-    static let xmarkCircle = "xmark.circle.fill"
-    static let refresh = "arrow.clockwise"
     static let update = "arrow.down.circle"
     static let watchLater = "clock.badge"
     static let addToPlaylist = "rectangle.stack.badge.plus"
@@ -161,14 +159,12 @@ enum AppSymbol {
     static let clock = "clock"
     static let views = "eye"
     static let published = "calendar"
-    static let questionCircle = "questionmark.circle"
     static let qrcode = "qrcode"
 
     // MARK: - People / account
     static let personCircle = "person.crop.circle"
     static let personRectangle = "person.crop.rectangle"
     static let personCircleQuestion = "person.crop.circle.badge.questionmark"
-    static let personCircleWarning = "person.crop.circle.badge.exclamationmark"
 
     // MARK: - Content
     static let stackLayers = "square.stack"

@@ -55,12 +55,6 @@ public actor SearchHistoryStore: UserDefaultsBackedStore {
         persist()
     }
 
-    /// Deletes all history entries.
-    public func clear() {
-        entries = []
-        persist()
-    }
-
     // MARK: - UserDefaultsBackedStore
 
     func encodedValue() -> [SearchHistoryEntry] { entries }

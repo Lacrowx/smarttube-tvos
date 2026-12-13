@@ -5,8 +5,8 @@ import Testing
 
 // MARK: - HideShortsFilterTests
 //
-// Unit-tests the `hideShorts` filter predicate used in SearchView,
-// LibraryView and ChannelView:
+// Unit-tests the `hideShorts` filter predicate used in TVSearchView,
+// LibraryView, ChannelView and PlaylistView:
 //
 //   videos.filter { !settings.hideShorts || !$0.isShort }
 //
@@ -214,7 +214,7 @@ struct HideShortsFilterTests {
 extension HideShortsFilterTests {
 
     /// Mirrors the `applyHideShorts = hideShorts && selectedSection != .history` guard
-    /// added to LibraryView and HomeView.feedContent.
+    /// added to LibraryView.
     private func applyWithHistoryGuard(hideShorts: Bool, isHistory: Bool, to videos: [Video]) -> [Video] {
         let applyHideShorts = hideShorts && !isHistory
         return videos.filter { !applyHideShorts || !$0.isShort }

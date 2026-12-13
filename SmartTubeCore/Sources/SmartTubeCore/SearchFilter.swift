@@ -100,10 +100,6 @@ public struct SearchFilter: Sendable, Equatable {
 
     public static let `default` = SearchFilter()
 
-    public var isDefault: Bool {
-        self == .default
-    }
-
     // MARK: - Init
 
     public init(

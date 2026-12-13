@@ -5,7 +5,7 @@ import SwiftUI
 //
 // tvOS search on the system `.searchable` screen: the keyboard sits at the top and the results
 // update below while typing; history and YouTube's suggestions appear as search suggestions.
-// Only a submitted search is saved to the history. iOS and macOS keep `SearchView`.
+// Only a submitted search is saved to the history.
 
 struct TVSearchView: View {
     @Environment(SearchViewModel.self) private var vm
