@@ -4,6 +4,75 @@ All notable changes to SmartTube for Apple TV are documented here.
 
 ---
 
+## [6.0] – 2026-12-13
+
+### Added
+- Comments open from a Comments button in the player and show in a glass panel beside the video,
+  with their replies. Contributed by [dmarjoram](https://github.com/dmarjoram)
+- Subscribe and unsubscribe from a channel page and from the player's More menu (signed in).
+  Contributed by [dmarjoram](https://github.com/dmarjoram)
+- Save the playing video to Watch Later or a playlist from the player's More menu (signed in).
+  Contributed by [dmarjoram](https://github.com/dmarjoram)
+- The playback speed is remembered per channel.
+  Contributed by [dmarjoram](https://github.com/dmarjoram)
+- The player shows the like count, and the video's title, channel and age with its controls.
+  Contributed by [dmarjoram](https://github.com/dmarjoram)
+- Settings › Home & Feeds › Blocked Channels lists the channels you chose not to see and can
+  unblock them
+
+### Changed
+- Settings choices open as a full-screen list, and their rows look like the toggles around them.
+  Contributed by [dmarjoram](https://github.com/dmarjoram)
+- Watch Later shows the videos added last first.
+  Contributed by [dmarjoram](https://github.com/dmarjoram)
+- The Description tab is readable and scrollable, and starts with the title, channel, views, age,
+  length and likes
+- Videos you have finished are left out of Recommended and the featured strip
+- Reset All Settings asks first
+- Fewer requests while scrolling: cards are no longer loaded ahead, DeArrow and SponsorBlock are
+  contacted only while they are turned on, and YouTube's homepage is no longer downloaded again
+  and again
+- Searches and account details are kept out of the device log
+- Without a connection, screens show an error within seconds instead of minutes
+
+### Removed
+- RSS Feeds in the Library: a channel's Follow button covers it
+- The website sign-in sent from the iPhone app
+- The Hide Watched Videos, Background Playback and Sync to iCloud settings, which did nothing
+
+### Fixed
+- A video whose stream fails during playback, or while paused in the background, reloads and
+  continues instead of freezing
+- The end of a video is detected on every playback route, so autoplay and the queue continue
+- Play Next puts the video right after the current one instead of at the end of the queue
+- Channels chosen with Don't Recommend Channel stay hidden on Home, in Subscriptions and in Search
+- Home keeps loading more videos past the first pages, and reloads when you switch accounts
+- The sign-in survives a failed token refresh and installing the app another way
+- Watch history keeps saving the position after seeking backwards, and Continue Watching shows a
+  part-watched video first
+- Coming back from a channel page keeps the video that was playing
+- Opening a channel no longer shows it in another tab later; the tab behind no longer shows
+  through the channel page
+- The original audio track is chosen on multi-language videos
+- Focused rows in lists are no longer cut off, and the Accent Color picker shows its colours.
+  Contributed by [dmarjoram](https://github.com/dmarjoram)
+- Members-only videos are recognised in more places.
+  Contributed by [lupomancer](https://github.com/lupomancer)
+- Playlist Retry, Shorts paging, the featured carousel, and smaller playback slips around quality,
+  audio and timers
+
+### Under the hood
+- The code is tvOS only now: what was left of the iPhone, iPad and Mac app, its screens, the
+  iPhone pairing and iCloud sync is gone. With the clean-ups below, the project is about 35,000
+  lines smaller than 5.9
+- The code is split into two packages: SmartTubeCore (models, YouTube API, stores; Foundation
+  only, tested on the Mac) and SmartTubeTV (screens, view models, services)
+- Playback tries fewer fallback clients, only those that still return playable streams
+- Settings, player state, tests and translations nothing used anymore are removed, and the
+  build has no warnings
+
+---
+
 ## [5.9] – 2026-12-11
 
 ### Added
