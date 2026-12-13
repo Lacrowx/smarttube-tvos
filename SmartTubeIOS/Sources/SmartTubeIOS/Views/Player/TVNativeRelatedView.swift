@@ -4,18 +4,12 @@ import SwiftUI
 
 private let relatedLog = CrashlyticsLogger(category: "NativePlayer")
 
-/// Related videos for the playing video, as two rows of cards scrolling sideways (the info
-/// panel is tall enough for two). Selecting a card plays it in the same player, like Next Video
-/// does with the first one.
+/// Related videos for the playing video, as one horizontal row of cards. Selecting a card
+/// plays it in the same player, like Next Video does with the first one.
 struct TVNativeRelatedView: View {
     let vm: PlaybackViewModel
 
-    /// Two cards (thumbnail and up to four lines of text) fit the panel's height at this width.
-    private static let cardWidth: CGFloat = 320
-    private static let rows = [
-        GridItem(.flexible(), spacing: 24, alignment: .top),
-        GridItem(.flexible(), alignment: .top),
-    ]
+    private static let cardWidth: CGFloat = 360
 
     var body: some View {
         Group {
@@ -27,7 +21,7 @@ struct TVNativeRelatedView: View {
                     .focusable()
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHGrid(rows: Self.rows, alignment: .top, spacing: 40) {
+                    LazyHStack(alignment: .top, spacing: 40) {
                         ForEach(vm.relatedVideos) { video in
                             TVRelatedCard(video: video, width: Self.cardWidth) {
                                 CrashlyticsLogger.setIntendedVideo(id: video.id, title: video.title)
@@ -36,7 +30,7 @@ struct TVNativeRelatedView: View {
                         }
                     }
                     .padding(.horizontal, 40)
-                    .padding(.vertical, 20)
+                    .padding(.vertical, 24)
                 }
                 .focusSection()
             }

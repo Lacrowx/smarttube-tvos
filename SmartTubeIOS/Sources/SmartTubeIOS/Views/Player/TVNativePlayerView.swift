@@ -257,6 +257,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                         vm.skipToNextChapter()
                     })
             }
+            items.append(
+                UIAction(title: "Comments", image: UIImage(systemName: AppSymbol.comments)) { [weak self] _ in
+                    self?.presentComments(startingAt: nil)
+                })
             if let captions = captionsMenu(for: state, vm: vm) { items.append(captions) }
             if let audio = audioLanguageMenu(for: state, vm: vm) { items.append(audio) }
             if let quality = qualityMenu(for: state, vm: vm) { items.append(quality) }
@@ -380,9 +384,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             return controllers
         }
 
-        /// A comment selected in the Comments tab: the comments in a full-height panel docked on
-        /// the right, beside the playing video. AVKit closes its info panel after a few seconds
-        /// without input; this one stays until Back or `TVCommentsPage.idleTimeout`.
+        /// Comments from the transport bar's Comments button: a floating glass panel on the right,
+        /// beside the playing video. Stays until Back or `TVCommentsPage.idleTimeout`.
         private func presentComments(startingAt comment: Comment?) {
             guard let controller, let vm, let videoId = vm.currentVideo?.id else { return }
             // Never a second comments page.
@@ -404,9 +407,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             page.modalPresentationStyle = .overFullScreen
             page.modalTransitionStyle = .crossDissolve
             page.view.backgroundColor = .clear
-            // AVKit's controls stay hidden while the panel is open. Its info panel, with the
-            // Comments tab, is presented over the player and doesn't hide with them: it's closed
-            // first, so there is one list of comments, not two.
+            // AVKit's controls stay hidden while the panel is open. Anything AVKit presents over
+            // the player (its info panel) doesn't hide with them: it's closed first.
             controller.showsPlaybackControls = false
             if let infoPanel = controller.presentedViewController {
                 nativeLog.notice("[native] comments panel closes \(String(describing: type(of: infoPanel)))")
@@ -437,10 +439,9 @@ final class TVNativeOverlayModel {
     var transportBarVisible = false
 }
 
-/// The custom info panel tabs' height (Related, Description, Comments). AVKit sizes its panel to
-/// the tallest tab, so they all share it: most of the screen, for reading.
+/// The custom info panel tabs' height (Related, Description).
 enum TVNativeInfoPanel {
-    static let height: CGFloat = 720
+    static let height: CGFloat = 400
 }
 
 /// Drawn in AVPlayerViewController's contentOverlayView: under the transport bar, over the video.
