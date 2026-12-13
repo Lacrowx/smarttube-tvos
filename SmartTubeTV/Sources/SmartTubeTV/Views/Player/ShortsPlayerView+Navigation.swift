@@ -11,7 +11,6 @@ extension ShortsPlayerView {
     /// runs `action` to switch to the new video, then slides the new content in
     /// from the opposite side.
     func performVerticalTransition(direction: CGFloat, action: @escaping () -> Void) {
-        let screenHeight: CGFloat = 800
         isTransitioning = true
         withAnimation(.easeIn(duration: 0.2)) {
             slideOffset = direction * screenHeight
@@ -26,6 +25,14 @@ extension ShortsPlayerView {
             try? await Task.sleep(for: .milliseconds(270))
             isTransitioning = false
         }
+    }
+
+    /// At the end of a short the next one plays (with Autoplay on), not a related video inside
+    /// the Shorts player: the player itself doesn't autoplay here (`loadVideo`).
+    func advanceAfterEnd() {
+        let next = currentIndex + 1
+        guard store.settings.autoplayEnabled, !isTransitioning, next < videos.count else { return }
+        performVerticalTransition(direction: -1) { goTo(next) }
     }
 
     func goTo(_ index: Int) {
@@ -83,7 +90,10 @@ extension ShortsPlayerView {
     func loadVideo(at index: Int) {
         let video = videos[index]
         CrashlyticsLogger.setIntendedVideo(id: video.id, title: video.title)
-        vm.updateSettings(store.settings)
+        var settings = store.settings
+        settings.autoplayEnabled = false  // `advanceAfterEnd` plays the next short instead
+        settings.shuffleEnabled = false
+        vm.updateSettings(settings)
         vm.updateAuthToken(authService.accessToken)
         vm.load(video: video)
         vm.setPlaybackSpeed(store.settings.playbackSpeed)

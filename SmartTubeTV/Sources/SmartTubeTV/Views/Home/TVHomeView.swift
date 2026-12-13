@@ -56,7 +56,8 @@ struct TVHomeView: View {
                         TVFeaturedView(
                             items: vm.feed.featured,
                             onPlay: { play($0, from: vm.feed.featured.map(\.video)) },
-                            onFocusEnter: { withAnimation { proxy.scrollTo(Self.topID, anchor: .top) } })
+                            onFocusEnter: { withAnimation { proxy.scrollTo(Self.topID, anchor: .top) } },
+                            isPaused: selectedVideo != nil)
                     }
                     ForEach(vm.feed.rows) { row in
                         if row.kind == .recommended {

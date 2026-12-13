@@ -12311,6 +12311,9 @@
         }
       }
     },
+    "Reset all settings?" : {
+
+    },
     "Retry" : {
       "comment" : "Alert button to retry a failed network request",
       "extractionState" : "manual",
@@ -16430,6 +16433,9 @@
           }
         }
       }
+    },
+    "This also removes the Settings PIN and your lists of excluded and blocked channels." : {
+
     },
     "This month" : {
       "comment" : "Upload date search filter option",

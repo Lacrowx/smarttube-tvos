@@ -48,12 +48,17 @@ public struct PlaylistView: View {
             ChannelView(channelId: dest.channelId, api: api)
         }
         .opensChannels($channelDestination)
-        .alert("Error", isPresented: .constant(vm.error != nil), presenting: vm.error) { _ in
-            Button("Retry") { vm.load(playlistId: playlistId) }
+        .alert("Error", isPresented: hasError, presenting: vm.error) { _ in
+            Button("Retry") { vm.retry(playlistId: playlistId) }
             Button("Dismiss", role: .cancel) { vm.error = nil }
         } message: { err in
             Text(err.localizedDescription)
         }
+    }
+
+    /// Closing the alert in any way clears the error, so it doesn't come back.
+    private var hasError: Binding<Bool> {
+        Binding(get: { vm.error != nil }, set: { if !$0 { vm.error = nil } })
     }
 
     private func clearQueue() {

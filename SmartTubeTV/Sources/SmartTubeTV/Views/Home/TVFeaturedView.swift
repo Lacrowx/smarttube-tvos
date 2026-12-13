@@ -14,6 +14,8 @@ struct TVFeaturedView: View {
     let onPlay: (Video) -> Void
     /// Focus moved into the featured area (the Home screen scrolls back to the top).
     var onFocusEnter: () -> Void = {}
+    /// A player is open over Home: the videos don't advance behind it.
+    var isPaused = false
 
     /// Runs under the tab bar, so it is taller than the visible artwork below the bar.
     static let height: CGFloat = 760
@@ -90,9 +92,9 @@ struct TVFeaturedView: View {
         .onChange(of: isFocused) { _, focused in
             if focused { onFocusEnter() }
         }
-        .task(id: isFocused) {
-            // Auto-advance only while focus is elsewhere.
-            guard !isFocused, items.count > 1 else { return }
+        .task(id: isFocused || isPaused) {
+            // Auto-advance only while focus is elsewhere and no player is open.
+            guard !isFocused, !isPaused, items.count > 1 else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.autoAdvanceInterval)
                 guard !Task.isCancelled else { return }

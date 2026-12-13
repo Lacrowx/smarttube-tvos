@@ -12,6 +12,7 @@ public struct SettingsView: View {
     @Environment(SettingsStore.self) private var store
     @State private var showSignIn = false
     @State private var confirmSignOut = false
+    @State private var confirmReset = false
     @State var showGithubQR = false
     @FocusState var focusedCategory: TVCategory?
     /// #126: whether the current visit to this screen has already passed the PIN
@@ -368,8 +369,17 @@ public struct SettingsView: View {
             } label: {
                 Label("View on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
             }
-            destructiveRow("Reset All Settings") { store.reset() }
+            // It also removes the PIN, the excluded and blocked channels and the speeds per channel.
+            destructiveRow("Reset All Settings") { confirmReset = true }
                 .accessibilityIdentifier("settings.resetAllButton")
+                .confirmationDialog(
+                    "Reset all settings?", isPresented: $confirmReset, titleVisibility: .visible
+                ) {
+                    Button("Reset All Settings", role: .destructive) { store.reset() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This also removes the Settings PIN and your lists of excluded and blocked channels.")
+                }
         } header: {
             Text("About")
         }

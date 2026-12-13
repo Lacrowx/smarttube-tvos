@@ -24,6 +24,8 @@ public struct ShortsPlayerView: View {
     @Environment(SettingsStore.self) var store
     @Environment(AuthService.self) var authService
     @State var slideOffset: CGFloat = 0
+    /// How far a short slides when switching: the screen's height.
+    @State var screenHeight: CGFloat = 1080
     @State var isTransitioning = false
     @State var isFetchingMore = false
     /// True while the app is backgrounded — guards onDisappear from calling stop()
@@ -83,6 +85,11 @@ public struct ShortsPlayerView: View {
                         .transition(.opacity)
                         .animation(.easeInOut(duration: 0.2), value: vm.statsForNerdsVisible)
                 }
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                screenHeight = $0
             }
             .offset(y: slideOffset)
             .background(Color.black.ignoresSafeArea())
@@ -157,6 +164,9 @@ public struct ShortsPlayerView: View {
             .onDisappear {
                 guard !isInBackground else { return }
                 vm.stop()
+            }
+            .onChange(of: vm.videoEnded) { _, ended in
+                if ended { advanceAfterEnd() }
             }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {

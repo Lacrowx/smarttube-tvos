@@ -83,6 +83,17 @@ public final class PlaylistViewModel {
         }
     }
 
+    /// The error alert's Retry: clears the error and fetches again. When videos already show,
+    /// the page that failed was a later one, so that page is fetched.
+    public func retry(playlistId: String) {
+        error = nil
+        guard playlistId == self.playlistId, !videos.isEmpty, nextPageToken != nil else {
+            load(playlistId: playlistId, refresh: true)
+            return
+        }
+        fetchTask = Task { await fetch() }
+    }
+
     public func loadMoreIfNeeded(lastVideo: Video) {
         guard let last = videos.last, last.id == lastVideo.id,
             nextPageToken != nil, !isLoading
