@@ -186,12 +186,18 @@ public final class WatchtimeTracker {
         if segmentStart == nil {
             segmentStart = Self.initialSegmentStart(for: position)
         }
+        // Nothing reports seeks: a position before the segment start means the user went
+        // back, so the next segment starts here and the rewatched part is reported later.
+        if let start = segmentStart, position < start {
+            segmentStart = position
+        }
         let segStart = segmentStart ?? 0
 
         // A zero-length segment (st == et) is discarded by YouTube, which would leave
-        // cmt unrecorded and the watch-progress bar stale.
+        // cmt unrecorded and the watch-progress bar stale. The position is still saved.
         guard isFinal || segStart < position else {
             trackerLog.notice("checkpoint skipped: videoId=\(vid, privacy: .public) empty segment at \(Int(position))s")
+            await VideoStateStore.shared.save(videoId: vid, position: position, duration: duration)
             return
         }
 

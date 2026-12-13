@@ -37,13 +37,12 @@ private final class StatsCountingURLProtocol: URLProtocol, @unchecked Sendable {
 @Suite("WatchtimeTracker overlapping checkpoints", .serialized)
 struct WatchtimeTrackerOverlapTests {
 
-    private func makeTracker() -> WatchtimeTracker {
+    private func makeTracker(videoId: String = "overlapvid-\(UUID().uuidString)") -> WatchtimeTracker {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StatsCountingURLProtocol.self]
         let api = InnerTubeAPI(authToken: "fake-token", session: URLSession(configuration: config))
         let tracker = WatchtimeTracker(api: api)
-        _ = tracker.transition(
-            to: "overlapvid-\(UUID().uuidString)", cpn: "cpn", flushPosition: 0, flushDuration: 0)
+        _ = tracker.transition(to: videoId, cpn: "cpn", flushPosition: 0, flushDuration: 0)
         let bound = URL(string: "https://s.youtube.com/api/stats/watchtime?ei=E&vm=V&of=O")!
         tracker.setTrackingURLs(PlaybackTrackingURLs(playbackURL: bound, watchtimeURL: bound))
         return tracker
@@ -91,5 +90,34 @@ struct WatchtimeTrackerOverlapTests {
         await tracker.checkpoint(position: 40, duration: 1000)
         await tracker.checkpoint(position: 70, duration: 1000)
         #expect(StatsCountingURLProtocol.watchtimePings().count == 3)
+    }
+
+    private func intervals(_ urls: [URL]) -> [String] {
+        urls.map { url in
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let st = items.first { $0.name == "st" }?.value ?? "?"
+            let et = items.first { $0.name == "et" }?.value ?? "?"
+            return "\(st)-\(et)"
+        }
+    }
+
+    @Test("a backwards seek saves the new position")
+    func backwardsSeekSavesPosition() async {
+        StatsCountingURLProtocol.reset()
+        let id = "seekback-\(UUID().uuidString)"
+        let tracker = makeTracker(videoId: id)
+        await tracker.checkpoint(position: 2400, duration: 4000)
+        await tracker.checkpoint(position: 600, duration: 4000)
+        #expect(await VideoStateStore.shared.state(for: id)?.position == 600)
+    }
+
+    @Test("after a backwards seek the rewatched interval is reported")
+    func backwardsSeekReportsRewatchedInterval() async {
+        StatsCountingURLProtocol.reset()
+        let tracker = makeTracker()
+        await tracker.checkpoint(position: 2400, duration: 4000)
+        await tracker.checkpoint(position: 600, duration: 4000)
+        await tracker.checkpoint(position: 900, duration: 4000)
+        #expect(intervals(StatsCountingURLProtocol.watchtimePings()).last == "600.000-900.000")
     }
 }
