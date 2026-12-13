@@ -74,8 +74,8 @@ public enum FragmentedMP4 {
         tkhd.zeros(4 + 4 + 8)
         tkhd.zeros(8)  // layer, alternate group, volume, reserved
         tkhd.matrix()
-        tkhd.u32(UInt32(width) << 16)
-        tkhd.u32(UInt32(height) << 16)
+        tkhd.u32(UInt32(clamping: width) << 16)
+        tkhd.u32(UInt32(clamping: height) << 16)
 
         var mdhd = Writer()
         mdhd.zeros(8)
@@ -140,8 +140,8 @@ public enum FragmentedMP4 {
         vp09.zeros(6)
         vp09.u16(1)  // data reference index
         vp09.zeros(16)
-        vp09.u16(UInt16(width))
-        vp09.u16(UInt16(height))
+        vp09.u16(UInt16(clamping: width))
+        vp09.u16(UInt16(clamping: height))
         vp09.u32(0x0048_0000)
         vp09.u32(0x0048_0000)
         vp09.u32(0)
@@ -170,7 +170,7 @@ public enum FragmentedMP4 {
             for (position, frame) in frames.enumerated() {
                 let next = position + 1 < frames.count ? frames[position + 1].timeMs : endMs
                 trun.u32(UInt32(clamping: max(1, next - frame.timeMs)))
-                trun.u32(UInt32(frame.data.count))
+                trun.u32(UInt32(clamping: frame.data.count))
                 trun.u32(frame.isKey ? 0x0200_0000 : 0x0101_0000)
             }
             // tfhd: default-base-is-moof; trun: data offset + per-sample duration, size, flags.
@@ -181,10 +181,16 @@ public enum FragmentedMP4 {
             return box("moof", fullBox("mfhd", mfhd.bytes) + traf)
         }
         let moofSize = moof(dataOffset: 0).count
-        var mdat: [UInt8] = []
-        mdat.reserveCapacity(frames.reduce(0) { $0 + $1.data.count })
-        for frame in frames { mdat += frame.data }
-        return moof(dataOffset: Int32(moofSize + 8)) + box("mdat", mdat)
+        // One buffer: moof, the mdat header, then the frame data, with no intermediate copies.
+        let payload = frames.reduce(0) { $0 + $1.data.count }
+        var segment = moof(dataOffset: Int32(moofSize + 8))
+        segment.reserveCapacity(segment.count + 8 + payload)
+        var mdatHeader = Writer()
+        mdatHeader.u32(UInt32(clamping: 8 + payload))
+        mdatHeader.fourcc("mdat")
+        segment += mdatHeader.bytes
+        for frame in frames { segment += frame.data }
+        return segment
     }
 
     static let timescale: UInt32 = 1000
@@ -192,7 +198,7 @@ public enum FragmentedMP4 {
 
     static func box(_ type: String, _ content: [UInt8]) -> [UInt8] {
         var writer = Writer()
-        writer.u32(UInt32(8 + content.count))
+        writer.u32(UInt32(clamping: 8 + content.count))
         writer.fourcc(type)
         return writer.bytes + content
     }
