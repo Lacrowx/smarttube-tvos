@@ -110,6 +110,7 @@ struct TVSearchView: View {
             .filter { !settings.hideShorts || !$0.isShort }
             .filter { !settings.hideLiveShorts || !($0.isLive && $0.isShort) }
             .filter { !settings.hideVideoPremieres || !$0.isUpcoming }
+            .excludingChannels(Set(settings.blockedChannels.keys))
     }
 
     private func play(_ video: Video, from results: [Video]) {

@@ -267,6 +267,15 @@ public struct SettingsView: View {
             .accessibilityIdentifier("settings.hideLiveShortsToggle")
         Toggle("Hide Video Premieres", isOn: $store.settings.hideVideoPremieres)
             .accessibilityIdentifier("settings.hideVideoPremieresToggle")
+        NavigationLink("Blocked Channels (\(store.settings.blockedChannels.count))") {
+            ChannelListSettingsView(
+                title: "Blocked Channels", emptyTitle: "No Blocked Channels",
+                emptyDescription:
+                    "Choose \u{201C}Don't Recommend Channel\u{201D} on a video to hide its channel from Home, Subscriptions and Search.",
+                emptySymbol: AppSymbol.blockChannel, footer: "Select a channel to show its videos again.",
+                channels: $store.settings.blockedChannels)
+        }
+        .accessibilityIdentifier(AccessibilityID.settingsBlockedChannels)
     }
 
     // MARK: - SponsorBlock
@@ -313,7 +322,11 @@ public struct SettingsView: View {
 
                 // Excluded channels
                 NavigationLink("Excluded Channels (\(store.settings.sponsorBlockExcludedChannels.count))") {
-                    SponsorBlockExcludedChannelsView()
+                    ChannelListSettingsView(
+                        title: "Excluded Channels", emptyTitle: "No Excluded Channels",
+                        emptyDescription: "Open a channel and select \u{201C}Skip Sponsors: On\u{201D} to add it here.",
+                        emptySymbol: AppSymbol.unsubscribe, footer: "Select a channel to skip sponsors on it again.",
+                        channels: $store.settings.sponsorBlockExcludedChannels)
                 }
                 .accessibilityIdentifier("settings.sponsorBlockExcludedChannels")
             }
@@ -369,39 +382,5 @@ public struct SettingsView: View {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
         return "\(v) (\(b))"
-    }
-}
-
-// MARK: - SponsorBlockExcludedChannelsView
-
-/// Lists channels excluded from SponsorBlock processing.
-/// Channels can be added from ChannelView and removed here via swipe-to-delete.
-struct SponsorBlockExcludedChannelsView: View {
-    @Environment(SettingsStore.self) private var store
-
-    var body: some View {
-        @Bindable var store = store
-        let sortedChannels = store.settings.sponsorBlockExcludedChannels
-            .sorted { $0.value.localizedCompare($1.value) == .orderedAscending }
-        return List {
-            if sortedChannels.isEmpty {
-                ContentUnavailableView(
-                    "No Excluded Channels",
-                    systemImage: "person.crop.circle.badge.minus",
-                    description: Text(
-                        "Open a channel and tap \u{201C}Exclude from SponsorBlock\u{201D} to add it here.")
-                )
-            } else {
-                ForEach(sortedChannels, id: \.key) { channelId, title in
-                    Text(title)
-                }
-                .onDelete { indices in
-                    let ids = indices.map { sortedChannels[$0].key }
-                    ids.forEach { store.settings.sponsorBlockExcludedChannels.removeValue(forKey: $0) }
-                }
-            }
-        }
-        .unclippedFocusedRows()
-        .navigationTitle("Excluded Channels")
     }
 }

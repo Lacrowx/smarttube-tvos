@@ -214,22 +214,8 @@ public struct VideoCardView: View {
                 } label: {
                     Label("Not Interested", systemImage: "hand.raised")
                 }
-                if let channelId = video.channelId, !channelId.isEmpty {
-                    Button(role: .destructive) {
-                        Task {
-                            try? await api.sendFeedback(for: video, iconType: "BLOCK_CHANNEL")
-                            store.settings.blockedChannels[channelId] = video.channelTitle
-                            NotificationCenter.default.post(
-                                name: .hideChannelFromFeed,
-                                object: nil,
-                                userInfo: ["channelId": channelId]
-                            )
-                        }
-                    } label: {
-                        Label("Don't Recommend Channel", systemImage: "person.slash")
-                    }
-                }
             }
+            DontRecommendChannelButton(video: video)
         } preview: {
             Group {
                 if compact {

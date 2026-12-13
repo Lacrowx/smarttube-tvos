@@ -2018,6 +2018,12 @@
         }
       }
     },
+    "Blocked Channels" : {
+
+    },
+    "Blocked Channels (%lld)" : {
+
+    },
     "Cancel" : {
       "comment" : "Generic cancel button used throughout the app",
       "extractionState" : "manual",
@@ -2493,6 +2499,9 @@
           }
         }
       }
+    },
+    "Choose “Don't Recommend Channel” on a video to hide its channel from Home, Subscriptions and Search." : {
+
     },
     "Clear History" : {
       "localizations" : {
@@ -8767,6 +8776,9 @@
         }
       }
     },
+    "No Blocked Channels" : {
+
+    },
     "No Excluded Channels" : {
       "comment" : "SponsorBlock excluded-channels list empty state title",
       "extractionState" : "manual",
@@ -9819,99 +9831,8 @@
         }
       }
     },
-    "Open a channel and tap “Exclude from SponsorBlock” to add it here." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "افتح قناة واضغط على “استثناء من SponsorBlock” لإضافتها هنا."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffne einen Kanal und tippe auf „Von SponsorBlock ausschließen“, um ihn hier hinzuzufügen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre un canal y pulsa “Excluir de SponsorBlock” para añadirlo aquí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez une chaîne et appuyez sur “Exclure de SponsorBlock” pour l'ajouter ici."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कोई चैनल खोलें और यहाँ जोड़ने के लिए “SponsorBlock से बाहर करें” टैप करें।"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otvorite kanal i dodirnite \"Isključi iz SponsorBlocka\" da biste ga dodali ovdje."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buka saluran dan ketuk “Kecualikan dari SponsorBlock” untuk menambahkannya di sini."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apri un canale e tocca “Escludi da SponsorBlock” per aggiungerlo qui."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "チャンネルを開いて「SponsorBlockから除外」をタップしてここに追加してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "채널을 열고 “SponsorBlock에서 제외”를 탭하여 여기에 추가하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra um canal e toque em “Excluir do SponsorBlock” para adicioná-lo aqui."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Откройте канал и нажмите «Исключить из SponsorBlock», чтобы добавить его сюда."
-          }
-        },
-        "sr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отворите канал и додирните „Искључи из СпонсорБлоцк-а“ да бисте га додали овде."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir kanal açın ve buraya eklemek için “SponsorBlock'tan Hariç Tut” seçeneğine dokunun."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开频道并点按\"从 SponsorBlock 中排除\"以添加到此处。"
-          }
-        }
-      }
+    "Open a channel and select “Skip Sponsors: On” to add it here." : {
+
     },
     "Open Channel" : {
       "localizations" : {
@@ -13442,6 +13363,12 @@
           }
         }
       }
+    },
+    "Select a channel to show its videos again." : {
+
+    },
+    "Select a channel to skip sponsors on it again." : {
+
     },
     "Self-Promotion" : {
       "comment" : "SponsorBlock category display name",

@@ -12,7 +12,6 @@ struct ShortsCardView: View {
     let onTap: () -> Void
 
     @Environment(AuthService.self) private var authService
-    @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
     @State private var watchLaterAlert: DownloadAlertItem?
 
@@ -143,21 +142,7 @@ struct ShortsCardView: View {
             } label: {
                 Label("Don't Like This Video", systemImage: "hand.thumbsdown")
             }
-            if let channelId = video.channelId, !channelId.isEmpty {
-                Button(role: .destructive) {
-                    Task {
-                        try? await api.sendFeedback(for: video, iconType: "BLOCK_CHANNEL")
-                        store.settings.blockedChannels[channelId] = video.channelTitle
-                        NotificationCenter.default.post(
-                            name: .hideChannelFromFeed,
-                            object: nil,
-                            userInfo: ["channelId": channelId]
-                        )
-                    }
-                } label: {
-                    Label("Don't Recommend Channel", systemImage: "person.slash")
-                }
-            }
         }
+        DontRecommendChannelButton(video: video)
     }
 }

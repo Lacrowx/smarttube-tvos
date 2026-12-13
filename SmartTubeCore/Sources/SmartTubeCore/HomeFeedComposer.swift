@@ -92,6 +92,8 @@ public struct HomeFeedInput: Sendable {
     /// Filters Recommended for You. Not the featured videos, which shouldn't change as more
     /// recommendations load.
     public var recommendedAge: RecommendedAge
+    /// Channels whose videos Home leaves out everywhere (`AppSettings.blockedChannels`).
+    public var blockedChannelIDs: Set<String>
 
     public init(
         subscriptions: [Video] = [],
@@ -102,7 +104,8 @@ public struct HomeFeedInput: Sendable {
         playlists: [PlaylistInfo] = [],
         isSignedIn: Bool,
         enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
-        recommendedAge: RecommendedAge = .anyTime
+        recommendedAge: RecommendedAge = .anyTime,
+        blockedChannelIDs: Set<String> = []
     ) {
         self.subscriptions = subscriptions
         self.recommendations = recommendations
@@ -113,6 +116,7 @@ public struct HomeFeedInput: Sendable {
         self.isSignedIn = isSignedIn
         self.enabledRows = enabledRows
         self.recommendedAge = recommendedAge
+        self.blockedChannelIDs = blockedChannelIDs
     }
 }
 
@@ -138,6 +142,12 @@ public enum HomeFeedComposer {
     static let watchLaterPlaylistID = "WL"
 
     public static func compose(_ input: HomeFeedInput) -> HomeFeed {
+        var input = input
+        let blocked = input.blockedChannelIDs
+        input.subscriptions = input.subscriptions.excludingChannels(blocked)
+        input.recommendations = input.recommendations.excludingChannels(blocked)
+        input.history = input.history.excludingChannels(blocked)
+        input.shorts = input.shorts.excludingChannels(blocked)
         var seen = Set<String>()
         /// The videos not shown yet.
         func take(_ videos: [Video]) -> [Video] { videos.filter { seen.insert($0.id).inserted } }

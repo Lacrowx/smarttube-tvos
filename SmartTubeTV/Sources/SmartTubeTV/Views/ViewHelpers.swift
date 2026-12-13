@@ -153,6 +153,7 @@ enum AppSymbol {
     static let unsubscribe = "person.crop.circle.badge.minus"
     static let subscribed = "person.crop.circle.badge.checkmark"
     static let audioOnly = "waveform.circle"
+    static let blockChannel = "person.slash"
 
     // MARK: - Status / info
     static let warning = "exclamationmark.triangle.fill"
@@ -213,6 +214,8 @@ enum AccessibilityID {
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
     static let settingsCheckForUpdates = "settings.checkForUpdates"
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
+    static let settingsBlockedChannels = "settings.blockedChannels"
+    static func settingsChannelRow(_ channelId: String) -> String { "settings.channelRow.\(channelId)" }
 
     // MARK: tvOS updates
     static let updateTitle = "update.title"

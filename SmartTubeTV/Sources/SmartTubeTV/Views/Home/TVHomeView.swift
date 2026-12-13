@@ -122,6 +122,7 @@ struct TVHomeView: View {
         .task(id: auth.accessToken) {
             vm.enabledRows = store.settings.tvHomeRows
             vm.hideShorts = store.settings.hideShorts
+            vm.blockedChannelIDs = Set(store.settings.blockedChannels.keys)
             vm.recommendedAge = store.settings.tvRecommendedAge
             await vm.updateAuthToken(auth.accessToken)
         }
@@ -133,6 +134,7 @@ struct TVHomeView: View {
         }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
         .onChange(of: store.settings.hideShorts) { _, hide in vm.hideShorts = hide }
+        .onChange(of: store.settings.blockedChannels) { _, blocked in vm.blockedChannelIDs = Set(blocked.keys) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { vm.refreshIfStale() }

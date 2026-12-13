@@ -21,6 +21,10 @@ public final class TVHomeFeedViewModel {
     public private(set) var loadedAt: Date?
     public var enabledRows: Set<HomeRowKind> { didSet { recompose() } }
     public var hideShorts: Bool { didSet { recompose() } }
+    /// Channels left out of Home (`AppSettings.blockedChannels`).
+    public var blockedChannelIDs: Set<String> = [] {
+        didSet { if blockedChannelIDs != oldValue { recompose() } }
+    }
     /// How old the videos in Recommended for You may be.
     public var recommendedAge = RecommendedAge.anyTime {
         didSet {
@@ -256,7 +260,8 @@ public final class TVHomeFeedViewModel {
                 playlists: sources.playlists,
                 isSignedIn: hasAuthToken,
                 enabledRows: rows,
-                recommendedAge: recommendedAge))
+                recommendedAge: recommendedAge,
+                blockedChannelIDs: blockedChannelIDs))
     }
 
     /// Adds new videos (no Shorts, nothing already watched or there) to Recommended, a watch
