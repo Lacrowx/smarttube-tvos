@@ -1,5 +1,4 @@
-import SmartTubeIOS
-import SmartTubeIOSCore
+import SmartTubeTV
 import SwiftUI
 
 /// tvOS entry point for SmartTube.

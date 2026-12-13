@@ -8,7 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1A2B3C4D5E6F1A2B3C4D5E63 /* TVFocusChainUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F1A2B3C4D5E62 /* TVFocusChainUITests.swift */; };
-		67E6B6872F9535CD00CD372F /* SmartTubeIOS in Frameworks */ = {isa = PBXBuildFile; productRef = 67E6B6862F9535CD00CD372F /* SmartTubeIOS */; };
+		67E6B6872F9535CD00CD372F /* SmartTubeTV in Frameworks */ = {isa = PBXBuildFile; productRef = 67E6B6862F9535CD00CD372F /* SmartTubeTV */; };
 		AA1100000000000000000DA2 /* TVPlayerSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100000000000000000DA1 /* TVPlayerSettingsUITests.swift */; };
 		AA1100000000000000001202 /* TVSettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100000000000000001201 /* TVSettingsUITests.swift */; };
 		AA1100000000000000001301 /* UITestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11000000000000000001A1 /* UITestHelpers.swift */; };
@@ -50,7 +50,7 @@
 		AA1100000000000000001601 /* TVPlayerControlsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVPlayerControlsUITests.swift; sourceTree = "<group>"; };
 		AA1100000000000000001701 /* TVVideoPlaybackRegressionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVVideoPlaybackRegressionUITests.swift; sourceTree = "<group>"; };
 		AA1100000000000000001801 /* TVAudioAndCaptionPickerUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVAudioAndCaptionPickerUITests.swift; sourceTree = "<group>"; };
-		B7482B081D440A26079AA9BC /* SmartTubeIOS */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SmartTubeIOS; path = ../SmartTubeIOS; sourceTree = SOURCE_ROOT; };
+		B7482B081D440A26079AA9BC /* SmartTubeTV */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SmartTubeTV; path = ../SmartTubeTV; sourceTree = SOURCE_ROOT; };
 		TV00000000000000000000B01 /* TVVideoPlaybackBenchmarkUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVVideoPlaybackBenchmarkUITests.swift; sourceTree = "<group>"; };
 		TV00000000000000000000R01 /* TVWKHLSReplayRegressionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVWKHLSReplayRegressionUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -71,7 +71,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				67E6B6872F9535CD00CD372F /* SmartTubeIOS in Frameworks */,
+				67E6B6872F9535CD00CD372F /* SmartTubeTV in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -120,7 +120,7 @@
 		D1E07E1C2FBB3A95D6BDC0EF /* Packages */ = {
 			isa = PBXGroup;
 			children = (
-				B7482B081D440A26079AA9BC /* SmartTubeIOS */,
+				B7482B081D440A26079AA9BC /* SmartTubeTV */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -161,7 +161,7 @@
 			);
 			name = "SmartTube tvOS";
 			packageProductDependencies = (
-				67E6B6862F9535CD00CD372F /* SmartTubeIOS */,
+				67E6B6862F9535CD00CD372F /* SmartTubeTV */,
 			);
 			productName = "SmartTube tvOS";
 			productReference = 67E6B67B2F9535CD00CD372F /* SmartTube tvOS.app */;
@@ -210,7 +210,7 @@
 			mainGroup = 10B1F40F599FC1A0781AF6D9;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				644EA6428F48EF6B886E4B58 /* XCLocalSwiftPackageReference "../SmartTubeIOS" */,
+				644EA6428F48EF6B886E4B58 /* XCLocalSwiftPackageReference "../SmartTubeTV" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5EF0B6AF2643BF476B25C7C0 /* Products */;
@@ -557,17 +557,17 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		644EA6428F48EF6B886E4B58 /* XCLocalSwiftPackageReference "../SmartTubeIOS" */ = {
+		644EA6428F48EF6B886E4B58 /* XCLocalSwiftPackageReference "../SmartTubeTV" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ../SmartTubeIOS;
+			relativePath = ../SmartTubeTV;
 		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		67E6B6862F9535CD00CD372F /* SmartTubeIOS */ = {
+		67E6B6862F9535CD00CD372F /* SmartTubeTV */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 644EA6428F48EF6B886E4B58 /* XCLocalSwiftPackageReference "../SmartTubeIOS" */;
-			productName = SmartTubeIOS;
+			package = 644EA6428F48EF6B886E4B58 /* XCLocalSwiftPackageReference "../SmartTubeTV" */;
+			productName = SmartTubeTV;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -3,7 +3,8 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 root      := justfile_directory()
 workspace := root + "/SmartTube.xcworkspace"
-package   := root + "/SmartTubeIOS"
+core      := root + "/SmartTubeCore"
+tv        := root + "/SmartTubeTV"
 derived   := env_var_or_default("SMARTTUBE_DERIVED_DATA", env_var("HOME") + "/DevTemp/smarttube/derived-data/xcode")
 # Single source of truth for the target simulator. Override: `just sim="Apple TV 4K (3rd generation)" test-ui`.
 sim       := env_var_or_default("SMARTTUBE_SIM", "Apple TV 4K (4th generation)")
@@ -14,10 +15,10 @@ default:
 
 # --- quality gates ---------------------------------------------------------
 format:
-    xcrun swift-format format --in-place --recursive --configuration {{root}}/.swift-format {{package}}/Sources {{package}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
+    xcrun swift-format format --in-place --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{tv}}/Sources {{tv}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
 
 format-check:
-    xcrun swift-format lint --strict --recursive --configuration {{root}}/.swift-format {{package}}/Sources {{package}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
+    xcrun swift-format lint --strict --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{tv}}/Sources {{tv}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
 
 lint:
     cd {{root}} && swiftlint lint --strict --baseline .swiftlint.baseline --config .swiftlint.yml
@@ -35,13 +36,24 @@ doc-links:
 build-tvos:
     xcodebuild build -workspace {{workspace}} -scheme "SmartTube tvOS" -destination "generic/platform=tvOS Simulator" -derivedDataPath {{derived}} CODE_SIGNING_ALLOWED=NO -quiet
 
-# prints the last 30 lines, plus every failure when a test fails
-test-unit:
-    log=$(mktemp); cd {{package}} && if swift test --parallel > "$log" 2>&1; then tail -30 "$log"; else grep -E "✘|recorded an issue|error:" "$log" | head -100; tail -5 "$log"; exit 1; fi
+# all unit tests: SmartTubeCore on the Mac, then SmartTubeTV on the tvOS Simulator
+test-unit: test-core test-tv
 
-# filter: `just test-unit-filter HLSManifestParserTests`
+# SmartTubeCore unit tests (`swift test` on the Mac); prints the last 30 lines, plus every failure when a test fails
+test-core:
+    log=$(mktemp); cd {{core}} && if swift test --parallel > "$log" 2>&1; then tail -30 "$log"; else grep -E "✘|recorded an issue|error:" "$log" | head -100; tail -5 "$log"; exit 1; fi
+
+# SmartTubeTV unit tests on the tvOS Simulator; prints the summary, plus every failure when a test fails
+test-tv:
+    log=$(mktemp); cd {{tv}} && if xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}}-tv > "$log" 2>&1; then grep -E "Test run with|Executed [0-9]+ tests|TEST SUCCEEDED" "$log" | tail -5; else grep -E "✘|recorded an issue|error:|TEST FAILED" "$log" | head -100; tail -5 "$log"; exit 1; fi
+
+# filter: `just test-unit-filter HLSManifestParserTests` (SmartTubeCore)
 test-unit-filter name:
-    cd {{package}} && swift test --filter {{name}} 2>&1 | tail -40
+    cd {{core}} && swift test --filter {{name}} 2>&1 | tail -40
+
+# filter: `just test-tv-filter PlaybackEndAutoplayTests` (SmartTubeTV)
+test-tv-filter name:
+    cd {{tv}} && xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}}-tv -only-testing:SmartTubeTVTests/{{name}} 2>&1 | grep -E "✔|✘|recorded an issue|error:|TEST SUCCEEDED|TEST FAILED" | tail -40
 
 # tvOS UI tests (SmartTubeTVUITests); live tests need a signed-in simulator
 test-ui:
@@ -61,10 +73,10 @@ changelog:
 
 # --- metrics (ratchet, see docs/adr/0001) -------------------------------------
 metrics:
-    @echo "largest files:"; find {{package}}/Sources -name '*.swift' -exec wc -l {} + | sort -rn | head -11
+    @echo "largest files:"; find {{core}}/Sources {{tv}}/Sources -name '*.swift' -exec wc -l {} + | sort -rn | head -11
     @echo "AGENTS.md bytes/lines:"; wc -c -l {{root}}/AGENTS.md
-    @echo "a11y literals:"; grep -rho 'accessibilityIdentifier("' --include='*.swift' {{package}}/Sources | wc -l
+    @echo "a11y literals:"; grep -rho 'accessibilityIdentifier("' --include='*.swift' {{core}}/Sources {{tv}}/Sources | wc -l
     @echo "sleep( in UITests:"; grep -rhoE '\bsleep\(' {{root}}/SmartTubeApp/UITests | wc -l
     @echo "XCTSkip:"; grep -rho 'XCTSkip' {{root}}/SmartTubeApp/UITests | wc -l
-    @echo ".shared reads in Views:"; grep -rho '\.shared\b' --include='*.swift' {{package}}/Sources/SmartTubeIOS/Views | wc -l
-    @echo "mirror tests:"; grep -rli 'mirror' {{package}}/Tests | wc -l
+    @echo ".shared reads in Views:"; grep -rho '\.shared\b' --include='*.swift' {{tv}}/Sources/SmartTubeTV/Views | wc -l
+    @echo "mirror tests:"; grep -rli 'mirror' {{core}}/Tests {{tv}}/Tests | wc -l

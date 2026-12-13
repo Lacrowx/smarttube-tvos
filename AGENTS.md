@@ -3,22 +3,23 @@
 Native Swift/SwiftUI YouTube client for tvOS (26+). The only supported app is the tvOS one
 (scheme `SmartTube tvOS`). The iPhone/iPad/Mac app and its extensions were removed (last at tag
 `ios-app-final`); the package still has iOS/macOS branches: keep them compiling, add no features to them.
-Package `SmartTubeIOS/` (targets `SmartTubeIOSCore` = Foundation-only models/API/stores,
-`SmartTubeIOS` = SwiftUI views, view models, services) + Xcode project `SmartTubeApp/`
-(tvOS app and its UI-test target `SmartTubeTVUITests`).
+Two local packages: `SmartTubeCore/` (Foundation-only models/API/stores; builds for tvOS and, as the
+unit-test host, macOS) and `SmartTubeTV/` (SwiftUI views, view models, services; re-exports SmartTubeCore),
+plus the Xcode project `SmartTubeApp/` (tvOS app and its UI-test target `SmartTubeTVUITests`).
 Glossary: CONTEXT.md · Docs index: docs/README.md. Design docs, plans, specs and research are local only
 (gitignored): never commit them or link to them from tracked files.
 
 ## Commands (always via `just`; run `just` to list)
 - `just ci` — secrets check + format check + lint + unit tests. Run before every commit.
 - `just build-tvos` — simulator build, no signing needed.
-- `just test-unit` / `just test-unit-filter <Name>` — Swift Testing package tests (no simulator).
+- `just test-unit` — all unit tests (Swift Testing): `just test-core` (SmartTubeCore, `swift test` on the Mac)
+  then `just test-tv` (SmartTubeTV, tvOS Simulator). Filters: `just test-unit-filter <Name>` (Core), `just test-tv-filter <Name>` (TV).
 - `just test-ui` / `just test-ui-one <id>` — tvOS UI tests (live ones need a signed-in simulator; 3 workers max, see docs/how-to/run-tests.md).
 - `just format` — swift-format in place. `just lint` — SwiftLint against the committed baseline.
 
 ## Rules that differ from defaults
 - Swift 6 strict concurrency everywhere. View models are `@MainActor @Observable`. No `ObservableObject`, `@Published`, Combine, `DispatchQueue`, completion handlers in new code.
-- `SmartTubeIOSCore` must stay Foundation-only (no SwiftUI/UIKit/AVFoundation/WebKit). Put platform code in `SmartTubeIOS`.
+- `SmartTubeCore` must stay Foundation-only (no SwiftUI/UIKit/AVFoundation/WebKit). Put platform code in `SmartTubeTV`.
 - One definition per constant/identifier/threshold. Accessibility identifiers come from `AccessibilityID`; SF Symbols from `AppSymbol`; playback timeouts from `PlaybackTuning`.
 - Wrap UIKit-only API in `#if os(iOS)`; provide AppKit/tvOS branches. Never nest `NavigationStack`s.
 - Never hand-edit `project.pbxproj` (a hook blocks it). New Swift files under synchronized folders are picked up automatically; UI-test files must be added in Xcode.

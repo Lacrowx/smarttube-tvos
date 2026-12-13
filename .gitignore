@@ -23,7 +23,7 @@ DerivedData/
 
 # Swift Package Manager
 .build/
-.swiftpm/xcode/
+.swiftpm/
 
 # CocoaPods
 Pods/
