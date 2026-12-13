@@ -24,6 +24,8 @@ public actor InnerTubeAPI {
     /// `visitorData`, VisionOS requests reuse that session instead of loading the page again.
     var visionOSSeededVisitorData: String?
     var authToken: String?
+    /// Asked for a new token when a signed-in TV request comes back 401 (`setTokenRefresher`).
+    var tokenRefresher: (@Sendable () async -> String?)?
     /// Selected Brand Account, sent as `X-Goog-Pageid` on authenticated requests.
     let activeChannel: ActiveChannel
 

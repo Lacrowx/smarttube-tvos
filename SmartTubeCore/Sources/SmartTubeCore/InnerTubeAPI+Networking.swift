@@ -868,7 +868,7 @@ extension InnerTubeAPI {
     /// Android alignment: when Bearer token is present, no ?key= param is sent
     /// (mirrors RetrofitOkHttpHelper — authHeaders non-empty → skip key, apply Bearer headers).
     /// When unauthenticated, the WEB key is used as on all other clients.
-    func postTV(
+    func sendTV(
         endpoint: String,
         body: [String: Any],
         useAuth: Bool = true,

@@ -23,7 +23,10 @@ struct SmartTubeTVApp: App {
         }()
         let api = InnerTubeAPI(authToken: nil, poTokenProvider: poTokenProvider)
         _api = State(initialValue: api)
-        _authService = State(initialValue: AuthService())
+        let authService = AuthService()
+        // A signed-in request that comes back 401 gets one refresh and one retry.
+        Task { await api.setTokenRefresher { await authService.refreshAfterUnauthorized() } }
+        _authService = State(initialValue: authService)
         _browseViewModel = State(initialValue: BrowseViewModel(api: api))
         _settingsStore = State(initialValue: settingsStore)
     }

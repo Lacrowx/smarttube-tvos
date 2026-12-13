@@ -42,9 +42,12 @@ extension AuthService {
     // MARK: - Helpers
 
     func formEncode(_ params: [String: String]) -> Data? {
-        params.map { k, v in
-            let ek = k.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? k
-            let ev = v.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? v
+        // `+`, `&` and `=` are legal in a query but mean space and separators in a form body.
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "+&=")
+        return params.map { key, value in
+            let ek = key.addingPercentEncoding(withAllowedCharacters: allowed) ?? key
+            let ev = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
             return "\(ek)=\(ev)"
         }
         .joined(separator: "&")

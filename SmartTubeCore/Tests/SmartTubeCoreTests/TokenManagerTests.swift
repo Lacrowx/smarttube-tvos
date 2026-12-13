@@ -108,4 +108,29 @@ struct TokenManagerTests {
             Issue.record("Expected .signedOut, got \(String(describing: update))")
         }
     }
+
+    // MARK: - 5. OAuth client that issued the token
+
+    @Test("the OAuth client that issued the token survives a fresh instance and clearToken removes it")
+    func clientCredentialsPersistAndClear() async {
+        let service = "test-tm-client-\(UUID().uuidString)"
+        let tm = TokenManager(keychainService: service)
+        await tm.setClientCredentials(YouTubeClientCredentials(clientId: "id-1", clientSecret: "secret-1"))
+
+        let stored = TokenManager(keychainService: service).initialSnapshot.clientCredentials
+        #expect(stored?.clientId == "id-1")
+        #expect(stored?.clientSecret == "secret-1")
+
+        await tm.clearToken()
+        #expect(TokenManager(keychainService: service).initialSnapshot.clientCredentials == nil)
+    }
+
+    @Test("a sign-in stored before the client was kept has no client credentials")
+    func olderSignInHasNoClientCredentials() async {
+        let service = "test-tm-noclient-\(UUID().uuidString)"
+        let tm = TokenManager(keychainService: service)
+        await tm.setToken(access: "tok", refresh: "ref", expiry: nil, accountName: nil, avatarURL: nil)
+        #expect(TokenManager(keychainService: service).initialSnapshot.clientCredentials == nil)
+        await tm.clearToken()
+    }
 }

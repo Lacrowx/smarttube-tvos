@@ -30,6 +30,7 @@ extension AuthService {
         accountName = snap.accountName
         accountAvatarURL = snap.accountAvatarURL
         activePageId = snap.pageId
+        tokenCredentials = snap.clientCredentials
         ActiveChannel.shared.set(pageId: snap.pageId)
         // If the stored access token has already expired, clear it so that
         // view observers (e.g. TVHomeView.task(id: auth.accessToken)) don't fire

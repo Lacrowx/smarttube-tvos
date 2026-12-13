@@ -1,4 +1,7 @@
 import Foundation
+import os
+
+private let keychainLog = Logger(subsystem: appSubsystem, category: "Keychain")
 
 // MARK: - TokenManager
 //
@@ -30,6 +33,8 @@ public actor TokenManager {
         public let accountAvatarURL: URL?
         /// Selected Brand Account (nil = primary account).
         public let pageId: String?
+        /// The OAuth client that issued the refresh token; nil for sign-ins stored before it was kept.
+        public let clientCredentials: YouTubeClientCredentials?
     }
 
     // MARK: - State
@@ -86,7 +91,11 @@ public actor TokenManager {
             accountName: read("st_account_name"),
             accountAvatarURL: read("st_avatar_url")
                 .flatMap(URL.init(string:)),
-            pageId: read("st_page_id")
+            pageId: read("st_page_id"),
+            clientCredentials: {
+                guard let id = read("st_client_id"), let secret = read("st_client_secret") else { return nil }
+                return YouTubeClientCredentials(clientId: id, clientSecret: secret)
+            }()
         )
         initialSnapshot = snap
         accessToken = snap.accessToken
@@ -125,6 +134,12 @@ public actor TokenManager {
         Self.kcSet(service: service, group: accessGroup, key: "st_page_id", value: value)
     }
 
+    /// Keeps the OAuth client that issued the token, so refreshes use the same one.
+    public func setClientCredentials(_ creds: YouTubeClientCredentials) {
+        Self.kcSet(service: service, group: accessGroup, key: "st_client_id", value: creds.clientId)
+        Self.kcSet(service: service, group: accessGroup, key: "st_client_secret", value: creds.clientSecret)
+    }
+
     public func clearToken() {
         accessToken = nil
         refreshToken = nil
@@ -152,7 +167,7 @@ public actor TokenManager {
     private func deleteFromKeychain() {
         for key in [
             "st_access_token", "st_refresh_token", "st_token_expiry",
-            "st_account_name", "st_avatar_url", "st_page_id",
+            "st_account_name", "st_avatar_url", "st_page_id", "st_client_id", "st_client_secret",
         ] {
             Self.kcDelete(service: service, key: key)
         }
@@ -205,9 +220,13 @@ public actor TokenManager {
         ]
         if let group { addQuery[kSecAttrAccessGroup] = group }
         // A signature that doesn't allow `group` keeps the item where the keychain puts it.
-        if SecItemAdd(addQuery as CFDictionary, nil) != errSecSuccess, group != nil {
+        var status = SecItemAdd(addQuery as CFDictionary, nil)
+        if status != errSecSuccess, group != nil {
             addQuery[kSecAttrAccessGroup] = nil
-            SecItemAdd(addQuery as CFDictionary, nil)
+            status = SecItemAdd(addQuery as CFDictionary, nil)
+        }
+        if status != errSecSuccess {
+            keychainLog.error("keychain write of \(key, privacy: .public) failed: OSStatus \(status, privacy: .public)")
         }
     }
 

@@ -129,6 +129,7 @@ extension AuthService {
         }
         isSignedIn = accessToken != nil
         saveToKeychain()
+        keepClientCredentials(creds)
         scheduleProactiveRefresh()
     }
 }
