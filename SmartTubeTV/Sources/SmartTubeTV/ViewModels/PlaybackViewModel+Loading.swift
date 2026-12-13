@@ -345,19 +345,7 @@ extension PlaybackViewModel {
             // kept none (it never keeps signed-out ones while signed in); treat that as a miss
             // so we still get live URLs.
             let cachedTrackingURLs: PlaybackTrackingURLs? = cached.trackingURLs.flatMap { $0 }
-            let authTrackingTask: Task<PlaybackTrackingURLs?, Never>?
-            if cachedTrackingURLs != nil {
-                // Tracking URLs came from the cache; no need for a parallel TV-client call.
-                authTrackingTask = nil
-            } else if await VideoPreloadCache.shared.isPausedForNetworkBlock {
-                // YouTube is blocking this network: the player request will fail too, and
-                // every extra request from the blocked IP can extend the block.
-                authTrackingTask = nil
-            } else {
-                authTrackingTask = Task<PlaybackTrackingURLs?, Never> { [api = self.api] in
-                    await api.fetchAuthenticatedTrackingURLs(videoId: video.id)
-                }
-            }
+            let authTrackingTask = await startTrackingURLs(videoId: video.id, cached: cachedTrackingURLs)
 
             // Fetch player info using the iOS client (unauthenticated).
             let info: PlayerInfo

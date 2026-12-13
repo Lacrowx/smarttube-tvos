@@ -253,6 +253,9 @@ public final class PlaybackViewModel {
     var exhaustiveRetryTask: Task<Void, Never>?
     var itemObserverTask: Task<Void, Never>?
     var endObserverTask: Task<Void, Never>?
+    /// The tracking URLs of the video loading now (cached, or the account-bound request), kept
+    /// for the stream routes that start the second loading phase themselves.
+    var trackingInputs: TrackingInputs?
     /// Picks and loads what plays after the current video ended (see `handlePlaybackEnd()`).
     var playbackEndTask: Task<Void, Never>?
     var stallObserverTask: Task<Void, Never>?

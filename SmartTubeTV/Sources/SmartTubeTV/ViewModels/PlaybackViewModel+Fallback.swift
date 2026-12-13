@@ -814,9 +814,13 @@ extension PlaybackViewModel {
                     endCards: nil, sponsorSegments: nil, deArrowBranding: nil,
                     staleFields: []
                 )
+            // The tracking URLs the load started for this video: without them Phase 2 would
+            // settle for the signed-out response's, which YouTube does not credit.
+            let tracking = await self?.trackingInputs(for: video.id)
             await self?.loadAsyncPhase2(
                 video: video, cached: p2Cached, info: info,
-                cachedTrackingURLs: cached?.trackingURLs ?? nil, authTrackingTask: nil,
+                cachedTrackingURLs: tracking?.cached ?? cached?.trackingURLs ?? nil,
+                authTrackingTask: tracking?.accountBound,
                 sponsorCached: cached?.sponsorSegments != nil
             )
         }

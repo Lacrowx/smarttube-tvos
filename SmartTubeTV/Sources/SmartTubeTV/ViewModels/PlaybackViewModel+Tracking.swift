@@ -4,7 +4,32 @@ private let playerLog = AppLogger(category: "Player")
 
 // MARK: - Watch-history tracking URLs
 
+/// One video's tracking-URL sources: cached URLs, or the account-bound request in flight.
+struct TrackingInputs {
+    let videoId: String
+    let cached: PlaybackTrackingURLs?
+    let accountBound: Task<PlaybackTrackingURLs?, Never>?
+}
+
 extension PlaybackViewModel {
+    /// Starts the account-bound tracking-URL request for `videoId` unless `cached` URLs are
+    /// there or YouTube is blocking this network (every extra request from a blocked IP can
+    /// extend the block), and keeps both in `trackingInputs`. Returns the request.
+    func startTrackingURLs(videoId: String, cached: PlaybackTrackingURLs?) async -> Task<PlaybackTrackingURLs?, Never>?
+    {
+        var task: Task<PlaybackTrackingURLs?, Never>?
+        if cached == nil, await !VideoPreloadCache.shared.isPausedForNetworkBlock {
+            task = Task { [api] in await api.fetchAuthenticatedTrackingURLs(videoId: videoId) }
+        }
+        trackingInputs = TrackingInputs(videoId: videoId, cached: cached, accountBound: task)
+        return task
+    }
+
+    /// The tracking-URL sources the load kept for `videoId`; none for another video.
+    func trackingInputs(for videoId: String) -> TrackingInputs? {
+        trackingInputs?.videoId == videoId ? trackingInputs : nil
+    }
+
     /// The tracking URLs for this video's watch-history pings: the cached ones, else the
     /// account-bound ones from the signed-in request, else the signed-out player response's.
     /// YouTube drops pings with signed-out values for a signed-in account, so those are not

@@ -201,6 +201,16 @@ public final class WatchtimeTracker {
             return
         }
 
+        // No tracking params yet (the account-bound URLs arrive with the second loading
+        // phase): opening the record now would skip its playback-start ping, and YouTube
+        // ignores the watchtime pings of a record that never started. Keep the segment open
+        // for the next checkpoint.
+        guard InnerTubeAPI.trackingSession(from: localURLs) != nil else {
+            trackerLog.notice("checkpoint waiting for tracking URLs: videoId=\(vid, privacy: .public)")
+            await VideoStateStore.shared.save(videoId: vid, position: position, duration: duration)
+            return
+        }
+
         // Claim this segment before any await. Checkpoints can overlap (player ticks, pause()
         // followed by saveProgress() on close); updating state only after the network calls
         // let a second call read the same segmentStart and re-send the same interval, or send
