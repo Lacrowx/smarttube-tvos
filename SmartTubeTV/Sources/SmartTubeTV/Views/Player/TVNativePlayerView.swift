@@ -553,12 +553,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             let related = UIHostingController(rootView: TVNativeRelatedView(vm: vm))
             related.title = "Related"
             controllers.append(related)
-            if !state.description.isEmpty || state.voteCounts != nil {
-                let description = UIHostingController(
-                    rootView: TVNativeDescriptionView(text: state.description, vm: vm))
-                description.title = "Description"
-                controllers.append(description)
-            }
+            let description = UIHostingController(
+                rootView: TVNativeDescriptionView(text: state.description, vm: vm))
+            description.title = "Description"
+            controllers.append(description)
             for controller in controllers {
                 controller.view.backgroundColor = .clear
                 controller.preferredContentSize = CGSize(width: 1920, height: TVNativeInfoPanel.height)
@@ -783,45 +781,6 @@ struct TVHighResThumbnail: View {
                 }
             }
         }
-    }
-}
-
-// MARK: - Info panel tabs
-
-private struct TVNativeDescriptionView: View {
-    let text: String
-    let vm: PlaybackViewModel
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                // Read from the view model so a vote updates the tab in place.
-                if let likes = vm.voteCounts?.likes {
-                    TVNativeVoteCountsRow(likes: likes)
-                }
-                if !text.isEmpty {
-                    Text(text)
-                        .font(.callout)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(40)
-        }
-        .frame(height: TVNativeInfoPanel.height)
-        .clipped()
-        .focusable()
-    }
-}
-
-/// The like count (thumbs up 12K) above the description.
-private struct TVNativeVoteCountsRow: View {
-    let likes: Int
-
-    var body: some View {
-        Label(CompactCount.format(likes), systemImage: AppSymbol.thumbsUp)
-            .accessibilityLabel(Text("\(likes) likes"))
-            .font(.callout.weight(.semibold))
-            .foregroundStyle(.secondary)
     }
 }
 

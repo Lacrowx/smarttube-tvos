@@ -159,6 +159,8 @@ enum AppSymbol {
     // MARK: - Status / info
     static let warning = "exclamationmark.triangle.fill"
     static let clock = "clock"
+    static let views = "eye"
+    static let published = "calendar"
     static let questionCircle = "questionmark.circle"
     static let qrcode = "qrcode"
 
