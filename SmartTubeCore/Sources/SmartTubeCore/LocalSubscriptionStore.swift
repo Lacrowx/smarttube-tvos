@@ -88,9 +88,4 @@ public actor LocalSubscriptionStore: UserDefaultsBackedStore {
     // MARK: - UserDefaultsBackedStore
 
     func encodedValue() -> [String: LocalChannel] { channels }
-
-    func afterPersist() {
-        let value = channels
-        Task { await iCloudSyncManager.shared.push(.subscriptions, value) }
-    }
 }

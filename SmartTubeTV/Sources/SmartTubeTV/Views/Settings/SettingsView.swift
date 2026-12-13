@@ -208,8 +208,6 @@ public struct SettingsView: View {
                 }
                 .accessibilityIdentifier("settings.clearLocalHistoryButton")
             }
-            Toggle("Sync to iCloud", isOn: $store.settings.iCloudSyncEnabled)
-                .accessibilityIdentifier("settings.iCloudSyncToggle")
         } header: {
             Text("General")
         } footer: {

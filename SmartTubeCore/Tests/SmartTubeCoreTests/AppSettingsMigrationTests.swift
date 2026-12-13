@@ -82,7 +82,6 @@ struct AppSettingsMigrationTests {
         #expect(settings.deArrowEnabled == true)
         #expect(settings.audioOnlyMode == true)
         #expect(settings.preferH264 == true)
-        #expect(settings.iCloudSyncEnabled == true)
 
         // Missing field must decode to 0 (the pre-migration sentinel)
         #expect(
@@ -166,7 +165,6 @@ struct AppSettingsMigrationTests {
         original.historyState = .disabled
         original.sponsorBlockEnabled = false
         original.deArrowEnabled = true
-        original.iCloudSyncEnabled = true
         original.settingsVersion = 1
 
         let encoded = try JSONEncoder().encode(original)
@@ -186,7 +184,6 @@ struct AppSettingsMigrationTests {
         #expect(decoded.historyState == original.historyState)
         #expect(decoded.sponsorBlockEnabled == original.sponsorBlockEnabled)
         #expect(decoded.deArrowEnabled == original.deArrowEnabled)
-        #expect(decoded.iCloudSyncEnabled == original.iCloudSyncEnabled)
         #expect(decoded.settingsVersion == original.settingsVersion)
     }
 

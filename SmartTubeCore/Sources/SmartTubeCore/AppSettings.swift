@@ -128,7 +128,7 @@ public struct AppSettings: Codable {
     /// Mirrors Android's `SponsorBlockData.excludedChannels`.
     public var sponsorBlockExcludedChannels: [String: String]
     /// Channels hidden from the feed via "Don't Recommend Channel". Key = channelId, value = channel title.
-    /// Persists across sessions and syncs via iCloud when `iCloudSyncEnabled` is true.
+    /// Persists across sessions.
     public var blockedChannels: [String: String]
 
     /// Convenience: the set of categories whose action is not `.nothing`.
@@ -265,11 +265,6 @@ public struct AppSettings: Codable {
     public var prefersH264Formats: Bool {
         tvVideoCodec == .h264
     }
-
-    // MARK: iCloud sync
-    /// When `true`, local user data (subscriptions, RSS feeds, video state, queue) is
-    /// synced to iCloud via `NSUbiquitousKeyValueStore`. Defaults to `false` (opt-in).
-    public var iCloudSyncEnabled: Bool
 
     // MARK: Experimental (macOS / iOS)
     /// When `true` on macOS, the YouTube IFrame-based TOS-compliant player is used
@@ -420,7 +415,6 @@ public struct AppSettings: Codable {
         tvDisplayMode = .matchVideo
         tvHomeRows = Set(HomeRowKind.allCases)
         tvRecommendedAge = .anyTime
-        iCloudSyncEnabled = false
         useTOSPlayerOnMac = false
         settingsVersion = 1
     }
@@ -500,7 +494,6 @@ extension AppSettings {
         case tvDisplayMode
         case tvHomeRows
         case tvRecommendedAge
-        case iCloudSyncEnabled
         case useTOSPlayerOnMac
     }
 
@@ -587,7 +580,6 @@ extension AppSettings {
                 .compactMap(HomeRowKind.init))
         tvRecommendedAge = c.safeDecode(
             RecommendedAge.self, forKey: .tvRecommendedAge, default: d.tvRecommendedAge)
-        iCloudSyncEnabled = c.safeDecode(Bool.self, forKey: .iCloudSyncEnabled, default: d.iCloudSyncEnabled)
         useTOSPlayerOnMac = c.safeDecode(Bool.self, forKey: .useTOSPlayerOnMac, default: d.useTOSPlayerOnMac)
     }
 }

@@ -105,9 +105,4 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
     // MARK: - UserDefaultsBackedStore
 
     func encodedValue() -> [Video] { videos }
-
-    func afterPersist() {
-        let value = videos
-        Task { await iCloudSyncManager.shared.push(.currentQueue, value) }
-    }
 }

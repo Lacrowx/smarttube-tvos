@@ -29,16 +29,9 @@ protocol UserDefaultsBackedStore: Actor {
 
     /// Returns the current in-memory value to encode and persist.
     func encodedValue() -> Value
-
-    /// Called immediately after a successful persist to UserDefaults.
-    /// Conformers may override this to push the new value to iCloud sync.
-    /// Default implementation is a no-op.
-    func afterPersist()
 }
 
 extension UserDefaultsBackedStore {
-    func afterPersist() {}
-
     /// Decodes the stored value from `defaults`. Nonisolated — safe to call
     /// from actor `init` before isolation is established.
     static func loadFrom(_ defaults: UserDefaults) -> Value? {
@@ -48,14 +41,12 @@ extension UserDefaultsBackedStore {
         return decoded
     }
 
-    /// Encodes the current in-memory value as JSON, writes it to UserDefaults,
-    /// then calls `afterPersist()` for optional side effects (e.g. iCloud push).
+    /// Encodes the current in-memory value as JSON and writes it to UserDefaults.
     /// Call after any mutation that should be durable.
     func persist() {
         do {
             let data = try JSONEncoder().encode(encodedValue())
             defaults.set(data, forKey: Self.defaultsKey)
-            afterPersist()
         } catch {
             storeLog.error(
                 "[\(Self.defaultsKey, privacy: .public)] persist failed: \(error.localizedDescription, privacy: .public)"
