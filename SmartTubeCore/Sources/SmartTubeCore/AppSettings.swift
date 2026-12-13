@@ -14,7 +14,6 @@ public struct AppSettings: Codable, Equatable {
     /// `playbackSpeed` are kept (see `ChannelPlaybackSpeed`).
     public var channelPlaybackSpeeds: [String: Double]
     public var autoplayEnabled: Bool
-    public var backgroundPlaybackEnabled: Bool
     /// Seconds before the player controls auto-hide after the last interaction.
     /// Mirrors Android's `PlayerData.controlsHideTimeoutMs`. Default: 4.
     public var controlsHideTimeout: Int
@@ -37,13 +36,6 @@ public struct AppSettings: Codable, Equatable {
     public var compactThumbnails: Bool
     /// Loads 1280×720 CDN thumbnails instead of the smaller API-provided ones.
     public var highResThumbnails: Bool
-    /// #121: hides videos from Home/Subscriptions once their watched fraction
-    /// (`Video.watchProgress`, YouTube's own resume-progress signal) reaches
-    /// `hideWatchedThreshold`. History is deliberately never filtered by this —
-    /// watched videos are the entire point of that section.
-    public var hideWatchedVideos: Bool
-    /// 0.0...1.0 — how far into a video counts as "watched" for `hideWatchedVideos`.
-    public var hideWatchedThreshold: Double
     /// #126: SHA256 hex digest of the Settings-screen parental-control PIN (see
     /// `SettingsPINHasher`). `nil` means no PIN is configured and Settings behaves as
     /// today with no lock. Never stores the raw PIN.
@@ -296,7 +288,6 @@ public struct AppSettings: Codable, Equatable {
         rememberSpeedPerChannel = true
         channelPlaybackSpeeds = [:]
         autoplayEnabled = true
-        backgroundPlaybackEnabled = false
         controlsHideTimeout = 4
         loopEnabled = false
         keepUpWithLive = false
@@ -305,8 +296,6 @@ public struct AppSettings: Codable, Equatable {
         queueShuffleEnabled = false
         compactThumbnails = false
         highResThumbnails = false
-        hideWatchedVideos = false
-        hideWatchedThreshold = 0.9
         settingsPINHash = nil
         hideShorts = false
         hideLiveShorts = false
@@ -375,7 +364,6 @@ extension AppSettings {
         case rememberSpeedPerChannel
         case channelPlaybackSpeeds
         case autoplayEnabled
-        case backgroundPlaybackEnabled
         case controlsHideTimeout
         case loopEnabled
         case keepUpWithLive
@@ -384,8 +372,6 @@ extension AppSettings {
         case queueShuffleEnabled
         case compactThumbnails
         case highResThumbnails
-        case hideWatchedVideos
-        case hideWatchedThreshold
         case settingsPINHash
         case hideShorts
         case hideLiveShorts
@@ -422,8 +408,6 @@ extension AppSettings {
         channelPlaybackSpeeds = c.safeDecode(
             [String: Double].self, forKey: .channelPlaybackSpeeds, default: d.channelPlaybackSpeeds)
         autoplayEnabled = c.safeDecode(Bool.self, forKey: .autoplayEnabled, default: d.autoplayEnabled)
-        backgroundPlaybackEnabled = c.safeDecode(
-            Bool.self, forKey: .backgroundPlaybackEnabled, default: d.backgroundPlaybackEnabled)
         controlsHideTimeout = c.safeDecode(Int.self, forKey: .controlsHideTimeout, default: d.controlsHideTimeout)
         loopEnabled = c.safeDecode(Bool.self, forKey: .loopEnabled, default: d.loopEnabled)
         keepUpWithLive = c.safeDecode(Bool.self, forKey: .keepUpWithLive, default: d.keepUpWithLive)
@@ -433,9 +417,6 @@ extension AppSettings {
         queueShuffleEnabled = c.safeDecode(Bool.self, forKey: .queueShuffleEnabled, default: d.queueShuffleEnabled)
         compactThumbnails = c.safeDecode(Bool.self, forKey: .compactThumbnails, default: d.compactThumbnails)
         highResThumbnails = c.safeDecode(Bool.self, forKey: .highResThumbnails, default: d.highResThumbnails)
-        hideWatchedVideos = c.safeDecode(Bool.self, forKey: .hideWatchedVideos, default: d.hideWatchedVideos)
-        hideWatchedThreshold = c.safeDecode(
-            Double.self, forKey: .hideWatchedThreshold, default: d.hideWatchedThreshold)
         settingsPINHash = c.safeDecode(String?.self, forKey: .settingsPINHash, default: d.settingsPINHash)
         hideShorts = c.safeDecode(Bool.self, forKey: .hideShorts, default: d.hideShorts)
         hideLiveShorts = c.safeDecode(Bool.self, forKey: .hideLiveShorts, default: d.hideLiveShorts)

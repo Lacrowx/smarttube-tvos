@@ -139,7 +139,6 @@ public struct SettingsView: View {
             Toggle("Shuffle", isOn: $store.settings.shuffleEnabled)
 
             Toggle("Autoplay next video", isOn: $store.settings.autoplayEnabled)
-            Toggle("Background Playback", isOn: $store.settings.backgroundPlaybackEnabled)
             SettingsPicker(
                 "Video Codec", selection: $store.settings.tvVideoCodec, options: AppSettings.TVVideoCodec.allCases
             ) { codec in
@@ -268,18 +267,6 @@ public struct SettingsView: View {
             .accessibilityIdentifier("settings.hideLiveShortsToggle")
         Toggle("Hide Video Premieres", isOn: $store.settings.hideVideoPremieres)
             .accessibilityIdentifier("settings.hideVideoPremieresToggle")
-        Toggle("Hide Watched Videos", isOn: $store.settings.hideWatchedVideos)
-            .accessibilityIdentifier("settings.hideWatchedVideosToggle")
-        if store.settings.hideWatchedVideos {
-            // tvOS has no Stepper.
-            SettingsPicker(
-                "Watched threshold", selection: $store.settings.hideWatchedThreshold,
-                options: stride(from: 50, through: 100, by: 5).map { Double($0) / 100 }
-            ) { threshold in
-                Text("\(Int((threshold * 100).rounded()))%")
-            }
-            .accessibilityIdentifier("settings.hideWatchedThresholdStepper")
-        }
     }
 
     // MARK: - SponsorBlock

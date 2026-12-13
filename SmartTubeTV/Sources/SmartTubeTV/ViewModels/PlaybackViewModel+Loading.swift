@@ -223,14 +223,13 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Call when the app enters the background.
-    /// Pauses playback when the user has disabled background audio.
+    /// Call when the app enters the background. Pauses playback: the app has no background
+    /// audio mode.
     public func handleBackground() {
-        guard !settings.backgroundPlaybackEnabled else { return }
         guard isPlaying else { return }
         player.pause()
         // isPlaying is synced to false by the rate KVO observer.
-        playerLog.notice("[handleBackground] background playback disabled — paused")
+        playerLog.notice("[handleBackground] paused")
     }
 
     /// Pauses playback and saves the watch position without tearing down the AVPlayerItem.

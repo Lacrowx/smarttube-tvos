@@ -171,14 +171,6 @@ public extension Video {
         return local ?? watchProgress
     }
 
-    /// #121: true when `watchProgress` (YouTube's own resume-progress signal, not a
-    /// local-only tracker) is at or past `threshold`. `nil` watchProgress (never
-    /// started, or the API didn't report one) is never considered watched.
-    func isWatched(threshold: Double) -> Bool {
-        guard let watchProgress else { return false }
-        return watchProgress >= threshold
-    }
-
     /// Standard-definition thumbnail (640×480). Available for most videos.
     var sdThumbnailURL: URL? {
         URL(string: "https://i.ytimg.com/vi/\(id)/sddefault.jpg")
