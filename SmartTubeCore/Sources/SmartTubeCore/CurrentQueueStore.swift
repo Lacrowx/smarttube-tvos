@@ -29,6 +29,9 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
     /// The queue position the player is on; `nil` when it isn't playing from the queue. Not
     /// saved: after a restart nothing is playing.
     private var playingIndex: Int?
+    /// Videos picked with "Play Next" while nothing from the queue was playing, newest first.
+    /// The player plays them before its related videos. Not saved, like `playingIndex`.
+    private var upNext: [Video] = []
     let defaults: UserDefaults
 
     // MARK: - Init
@@ -67,21 +70,41 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
     }
 
     /// "Play Next": inserts `video` right after the queue video that is playing, or first when
-    /// nothing from the queue is playing. No-op if already in the queue.
+    /// nothing from the queue is playing. The insert is a no-op if the video is already in the
+    /// queue. When nothing from the queue is playing, the video also becomes the next one the
+    /// player plays (see `takeUpNext(excluding:)`).
     public func insertAfterPlaying(_ video: Video) {
         insertNext(video, afterIndex: playingIndex ?? -1)
+        if playingIndex == nil {
+            upNext.removeAll { $0.id == video.id }
+            upNext.insert(video, at: 0)
+        }
+    }
+
+    /// Removes and returns the newest "Play Next" pick, skipping `currentID` (the video already
+    /// playing). `nil` when there is none.
+    public func takeUpNext(excluding currentID: String?) -> Video? {
+        upNext.removeAll { $0.id == currentID }
+        return upNext.isEmpty ? nil : upNext.removeFirst()
     }
 
     /// Called by the player for each video it loads: its queue position, or `nil` for a video
-    /// that isn't from the queue.
-    public func setPlayingIndex(_ index: Int?) {
+    /// that isn't from the queue, and its ID so a "Play Next" pick that is now playing is
+    /// forgotten. Playing from the queue hands the order back to the queue.
+    public func setPlayingIndex(_ index: Int?, videoId: String? = nil) {
         playingIndex = index
+        if index != nil {
+            upNext = []
+        } else if let videoId {
+            upNext.removeAll { $0.id == videoId }
+        }
     }
 
     /// Empties the queue and removes the UserDefaults entry.
     public func clear() {
         videos = []
         playingIndex = nil
+        upNext = []
         defaults.removeObject(forKey: Self.defaultsKey)
     }
 
@@ -91,6 +114,7 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
     public func replaceAll(with newVideos: [Video]) {
         videos = Array(newVideos.prefix(Self.maxCount))
         playingIndex = nil
+        upNext = []
         persist()
     }
 

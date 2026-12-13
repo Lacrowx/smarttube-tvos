@@ -33,27 +33,43 @@ extension PlaybackViewModel {
 
     // MARK: - Navigation
 
-    /// Play the next related video. Advances through the Current Queue if one is
-    /// active; otherwise falls back to the first related (suggestion) video.
+    /// Play the next video. Advances through the Current Queue if one is active; otherwise
+    /// plays the newest "Play Next" pick, then falls back to the first related (suggestion) video.
     public func playNext() {
+        Task { await advanceToNext() }
+    }
+
+    /// The work of `playNext()`, awaitable for tests.
+    func advanceToNext() async {
         if let idx = currentVideo?.playlistIndex,
             currentVideo?.playlistId == CurrentQueueStore.playlistID
         {
-            Task {
-                if let next = await CurrentQueueStore.shared.videoAt(index: idx + 1) {
-                    playerLog.notice("playNext (queue): index=\(idx + 1) id=\(next.id)")
-                    prefetchQueueVideo(at: idx + 2)
-                    AppLogger.logIntendedVideo(id: next.id, title: next.title)
-                    load(video: next)
-                } else {
-                    playerLog.notice("playNext (queue): exhausted at index=\(idx), clearing")
-                    await CurrentQueueStore.shared.clear()
-                    playNextFromSuggestions()
-                }
+            if let next = await CurrentQueueStore.shared.videoAt(index: idx + 1) {
+                playerLog.notice("playNext (queue): index=\(idx + 1) id=\(next.id)")
+                prefetchQueueVideo(at: idx + 2)
+                AppLogger.logIntendedVideo(id: next.id, title: next.title)
+                load(video: next)
+            } else {
+                playerLog.notice("playNext (queue): exhausted at index=\(idx), clearing")
+                await CurrentQueueStore.shared.clear()
+                playNextFromSuggestions()
             }
             return
         }
+        if await playUpNextPick() { return }
         playNextFromSuggestions()
+    }
+
+    /// Plays the newest video picked with "Play Next" while nothing from the queue was playing.
+    /// Returns `false` when there is none.
+    private func playUpNextPick() async -> Bool {
+        guard let next = await CurrentQueueStore.shared.takeUpNext(excluding: currentVideo?.id) else {
+            return false
+        }
+        playerLog.notice("Play Next pick: id=\(next.id)")
+        AppLogger.logIntendedVideo(id: next.id, title: next.title)
+        load(video: next)
+        return true
     }
 
     private func playNextFromSuggestions() {
@@ -88,36 +104,41 @@ extension PlaybackViewModel {
             player.rate = Float(effectivePlaybackSpeed)
             return
         }
+        playbackEndTask = Task { await advanceAfterPlaybackEnd() }
+    }
+
+    /// What plays when the current video ends (not looping): the next queue video, else the
+    /// newest "Play Next" pick, else a recommendation. Awaitable for tests.
+    func advanceAfterPlaybackEnd() async {
         if let idx = currentVideo?.playlistIndex,
             currentVideo?.playlistId == CurrentQueueStore.playlistID
         {
-            Task {
-                if settings.queueShuffleEnabled {
-                    let remaining = await CurrentQueueStore.shared.remainingVideos(after: idx)
-                    if let pick = remaining.randomElement() {
-                        playerLog.notice("Autoplay (queue, shuffle): random id=\(pick.id)")
-                        AppLogger.logIntendedVideo(id: pick.id, title: pick.title)
-                        load(video: pick)
-                    } else {
-                        playerLog.notice("Autoplay (queue, shuffle): exhausted, falling back to recommendations")
-                        await CurrentQueueStore.shared.clear()
-                        autoplayFromRecommendations()
-                    }
+            if settings.queueShuffleEnabled {
+                let remaining = await CurrentQueueStore.shared.remainingVideos(after: idx)
+                if let pick = remaining.randomElement() {
+                    playerLog.notice("Autoplay (queue, shuffle): random id=\(pick.id)")
+                    AppLogger.logIntendedVideo(id: pick.id, title: pick.title)
+                    load(video: pick)
                 } else {
-                    if let next = await CurrentQueueStore.shared.videoAt(index: idx + 1) {
-                        playerLog.notice("Autoplay (queue): index=\(idx + 1) id=\(next.id)")
-                        prefetchQueueVideo(at: idx + 2)
-                        AppLogger.logIntendedVideo(id: next.id, title: next.title)
-                        load(video: next)
-                    } else {
-                        playerLog.notice("Autoplay (queue): exhausted, falling back to recommendations")
-                        await CurrentQueueStore.shared.clear()
-                        autoplayFromRecommendations()
-                    }
+                    playerLog.notice("Autoplay (queue, shuffle): exhausted, falling back to recommendations")
+                    await CurrentQueueStore.shared.clear()
+                    autoplayFromRecommendations()
+                }
+            } else {
+                if let next = await CurrentQueueStore.shared.videoAt(index: idx + 1) {
+                    playerLog.notice("Autoplay (queue): index=\(idx + 1) id=\(next.id)")
+                    prefetchQueueVideo(at: idx + 2)
+                    AppLogger.logIntendedVideo(id: next.id, title: next.title)
+                    load(video: next)
+                } else {
+                    playerLog.notice("Autoplay (queue): exhausted, falling back to recommendations")
+                    await CurrentQueueStore.shared.clear()
+                    autoplayFromRecommendations()
                 }
             }
             return
         }
+        if await playUpNextPick() { return }
         autoplayFromRecommendations()
     }
 

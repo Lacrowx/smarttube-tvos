@@ -253,6 +253,8 @@ public final class PlaybackViewModel {
     var exhaustiveRetryTask: Task<Void, Never>?
     var itemObserverTask: Task<Void, Never>?
     var endObserverTask: Task<Void, Never>?
+    /// Picks and loads what plays after the current video ended (see `handlePlaybackEnd()`).
+    var playbackEndTask: Task<Void, Never>?
     var stallObserverTask: Task<Void, Never>?
     /// Observes `AVPlayerItem.duration` via KVO after `.readyToPlay` for HLS streams
     /// where the duration is `.invalid` at ready-time and arrives later. Cancelled in `stop()`.

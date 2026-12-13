@@ -120,6 +120,60 @@ struct CurrentQueueStoreTests {
         #expect(await store.videos.map(\.id) == ["new11111111", "aaa11111111", "bbb22222222"])
     }
 
+    @Test("Play Next outside the queue makes the video the next one, once")
+    func playNextOutsideQueueIsUpNext() async {
+        let store = makeStore()
+        await store.append(makeVideo(id: "aaa11111111"))
+        await store.insertAfterPlaying(makeVideo(id: "new11111111"))
+        #expect(await store.takeUpNext(excluding: "home1111111")?.id == "new11111111")
+        #expect(await store.takeUpNext(excluding: "home1111111") == nil)
+    }
+
+    @Test("Several Play Next picks outside the queue play newest first")
+    func playNextPicksNewestFirst() async {
+        let store = makeStore()
+        await store.insertAfterPlaying(makeVideo(id: "new11111111"))
+        await store.insertAfterPlaying(makeVideo(id: "new22222222"))
+        #expect(await store.takeUpNext(excluding: nil)?.id == "new22222222")
+        #expect(await store.takeUpNext(excluding: nil)?.id == "new11111111")
+    }
+
+    @Test("Play Next on a video already in the queue still makes it the next one")
+    func playNextOnQueuedVideoIsUpNext() async {
+        let store = makeStore()
+        for id in ["aaa11111111", "bbb22222222"] { await store.append(makeVideo(id: id)) }
+        await store.insertAfterPlaying(makeVideo(id: "bbb22222222"))
+        #expect(await store.takeUpNext(excluding: nil)?.id == "bbb22222222")
+    }
+
+    @Test("Play Next while the queue is playing leaves the queue order in charge")
+    func playNextInsideQueueHasNoUpNext() async {
+        let store = makeStore()
+        for id in ["aaa11111111", "bbb22222222"] { await store.append(makeVideo(id: id)) }
+        await store.setPlayingIndex(0)
+        await store.insertAfterPlaying(makeVideo(id: "new11111111"))
+        #expect(await store.takeUpNext(excluding: nil) == nil)
+    }
+
+    @Test("A pick is forgotten once it plays, and when the queue is replaced or cleared")
+    func upNextForgotten() async {
+        let store = makeStore()
+        await store.insertAfterPlaying(makeVideo(id: "new11111111"))
+        await store.setPlayingIndex(nil, videoId: "new11111111")
+        #expect(await store.takeUpNext(excluding: nil) == nil)
+
+        await store.insertAfterPlaying(makeVideo(id: "new22222222"))
+        #expect(await store.takeUpNext(excluding: "new22222222") == nil)
+
+        await store.insertAfterPlaying(makeVideo(id: "new33333333"))
+        await store.replaceAll(with: [makeVideo(id: "ccc33333333")])
+        #expect(await store.takeUpNext(excluding: nil) == nil)
+
+        await store.insertAfterPlaying(makeVideo(id: "new44444444"))
+        await store.clear()
+        #expect(await store.takeUpNext(excluding: nil) == nil)
+    }
+
     @Test("Replacing or clearing the queue forgets the playing position")
     func replaceForgetsPlaying() async {
         let store = makeStore()

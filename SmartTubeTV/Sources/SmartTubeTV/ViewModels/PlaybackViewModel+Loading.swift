@@ -167,7 +167,7 @@ extension PlaybackViewModel {
         // This fires immediately on load() so the full video duration is
         // available as warm-up time, rather than waiting until playback ends.
         let queueIndex = video.playlistId == CurrentQueueStore.playlistID ? video.playlistIndex : nil
-        Task { await CurrentQueueStore.shared.setPlayingIndex(queueIndex) }
+        Task { await CurrentQueueStore.shared.setPlayingIndex(queueIndex, videoId: video.id) }
         if let nextIndex = queueIndex.map({ $0 + 1 }) {
             prefetchQueueVideo(at: nextIndex)
             // The queue has a next item — enable the next button immediately so
