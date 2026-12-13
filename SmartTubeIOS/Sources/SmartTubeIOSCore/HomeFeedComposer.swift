@@ -123,6 +123,18 @@ public enum HomeFeedComposer {
     ]
     /// Continue Watching: started but not finished.
     static let continueWatchingRange: ClosedRange<Double> = 0.05...0.95
+    /// This much of a long video counts as started even under 5 % (5 % of a 3-hour video is
+    /// 9 minutes).
+    static let continueWatchingMinimumTime: TimeInterval = 60
+
+    /// Started and not finished: 5–95 % watched, or at least `continueWatchingMinimumTime` of
+    /// a long video.
+    static func isInProgress(_ video: Video) -> Bool {
+        guard let progress = video.watchProgress, progress <= continueWatchingRange.upperBound else { return false }
+        if progress >= continueWatchingRange.lowerBound { return true }
+        guard let duration = video.duration, duration > 0 else { return false }
+        return progress * duration >= continueWatchingMinimumTime
+    }
     static let watchLaterPlaylistID = "WL"
 
     public static func compose(_ input: HomeFeedInput) -> HomeFeed {
@@ -148,7 +160,9 @@ public enum HomeFeedComposer {
 
         // Featured: new (unstarted) uploads and recommendations, interleaved; one source fills
         // the other's slots when it runs short.
-        var newUploads = subscriptionVideos.filter { ($0.watchProgress ?? 0) < continueWatchingRange.lowerBound }[...]
+        var newUploads = subscriptionVideos.filter {
+            ($0.watchProgress ?? 0) < continueWatchingRange.lowerBound && !isInProgress($0)
+        }[...]
         var picks = recommendedVideos.filter { !input.historyPickIDs.contains($0.id) }[...]
         var featured: [FeaturedVideo] = []
         for wanted in featuredPattern {
@@ -177,7 +191,7 @@ public enum HomeFeedComposer {
         add(
             .continueWatching, title: HomeRowKind.continueWatching.settingsTitle,
             videos: input.history.filter {
-                !$0.isShort && continueWatchingRange.contains($0.watchProgress ?? 0)
+                !$0.isShort && isInProgress($0)
             })
         add(.subscriptions, title: HomeRowKind.subscriptions.settingsTitle, videos: subscriptionVideos)
         add(

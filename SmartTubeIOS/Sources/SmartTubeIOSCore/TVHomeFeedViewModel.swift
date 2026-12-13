@@ -178,8 +178,10 @@ public final class TVHomeFeedViewModel {
             sources.history = Self.merging(local: local, account: sources.history)
             recompose()
             let account = await Self.history(api)
-            guard !account.isEmpty else { return }
-            sources.history = Self.merging(local: local, account: account)
+            // Read again: the player saves the final position as it closes, which can land
+            // after the first read.
+            let latest = await localHistory()
+            sources.history = Self.merging(local: latest, account: account.isEmpty ? sources.history : account)
             recompose()
         }
     }

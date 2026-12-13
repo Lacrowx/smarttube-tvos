@@ -31,7 +31,10 @@ public final class PlaybackViewModel {
 
     // MARK: - State
 
-    public internal(set) var playerInfo: PlayerInfo?
+    public internal(set) var playerInfo: PlayerInfo? {
+        // A video opened from the Top Shelf was recorded in the device history by ID alone.
+        didSet { if let video = playerInfo?.video { LocalWatchHistoryStore.shared.fillIn(video) } }
+    }
     public internal(set) var isLoading: Bool = false {
         didSet { if !isLoading { retryStatusMessage = nil } }
     }

@@ -280,6 +280,29 @@ struct TVHomeFeedViewModelTests {
         #expect(continueWatching().first { $0.id == "both" }?.watchProgress == 0.6)
     }
 
+    @Test("Back from the player, Continue Watching picks up the position saved as it closed")
+    func refreshReadsProgressAgain() async {
+        let mock = signedInMock()
+        mock.historyResult = VideoGroup(title: "History", videos: [video("acc1", progress: 0.4)])
+        let reads = ReadCounter()
+        // The first read after closing still has the old position; the player's save lands after.
+        let vm = TVHomeFeedViewModel(
+            api: mock,
+            localHistory: {
+                reads.count += 1
+                return [video("just", progress: reads.count >= 3 ? 0.5 : 0.01)]
+            })
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        let continueWatching = { vm.feed.rows.first { $0.kind == .continueWatching }?.videos ?? [] }
+        await settle { vm.loadedAt != nil }
+        #expect(continueWatching().map(\.id) == ["acc1"])
+
+        vm.refreshContinueWatching()
+        await settle { continueWatching().first?.id == "just" }
+        #expect(continueWatching().map(\.id) == ["just", "acc1"])
+    }
+
     @Test("Merging keeps the account's progress when this device has none")
     func mergingFallsBackToAccountProgress() {
         let merged = TVHomeFeedViewModel.merging(
@@ -287,4 +310,9 @@ struct TVHomeFeedViewModelTests {
         #expect(merged.map(\.id) == ["a", "b"])
         #expect(merged.first?.watchProgress == 0.3)
     }
+}
+
+@MainActor
+private final class ReadCounter {
+    var count = 0
 }

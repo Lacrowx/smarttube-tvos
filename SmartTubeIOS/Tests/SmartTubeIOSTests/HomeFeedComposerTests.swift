@@ -119,6 +119,31 @@ struct HomeFeedComposerTests {
         #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["half"])
     }
 
+    @Test("A minute or more of a long video counts as started even under 5 %")
+    func continueWatchingLongVideo() {
+        func long(_ id: String, minutesWatched: Double, duration: TimeInterval?) -> Video {
+            var video = video(id, progress: minutesWatched * 60 / 11_158)
+            video.duration = duration
+            return video
+        }
+        let feed = HomeFeedComposer.compose(
+            input(history: [
+                long("five", minutesWatched: 5, duration: 11_158),
+                long("seconds", minutesWatched: 0.5, duration: 11_158),
+                long("unknownLength", minutesWatched: 5, duration: nil),
+            ]))
+        #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["five"])
+    }
+
+    @Test("A long video started for a few minutes is no longer a new upload")
+    func startedLongVideoNotFeatured() {
+        var started = video("started", channel: "sub", progress: 0.02)
+        started.duration = 3_600
+        let feed = HomeFeedComposer.compose(input(subscriptions: [started], history: [started]))
+        #expect(!feed.featured.map(\.video.id).contains("started"))
+        #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["started"])
+    }
+
     private func recommended(_ id: String, daysOld: Double?) -> Video {
         var video = video(id)
         video.publishedAt = daysOld.map { Date(timeIntervalSinceNow: -$0 * 86_400) }

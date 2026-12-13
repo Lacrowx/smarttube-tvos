@@ -47,14 +47,29 @@ public final class LocalWatchHistoryStore {
     /// kept — per-fetch state like tracking tokens is dropped so stale tokens are never
     /// replayed from disk.
     public func record(_ video: Video, at date: Date = Date()) {
-        let slim = Video(
+        entries.removeAll { $0.video.id == video.id }
+        entries.insert(LocalWatchHistoryEntry(video: Self.slim(video), watchedAt: date), at: 0)
+        if entries.count > Self.maxEntries { entries.removeLast(entries.count - Self.maxEntries) }
+        persist()
+    }
+
+    /// Completes an entry recorded with only the video's ID (a video opened from the Top Shelf
+    /// before Home had loaded) once the player has its title, channel, thumbnail and length.
+    /// The entry keeps its place and time.
+    public func fillIn(_ video: Video) {
+        guard !video.title.isEmpty,
+            let index = entries.firstIndex(where: { $0.video.id == video.id }),
+            entries[index].video.title.isEmpty
+        else { return }
+        entries[index] = LocalWatchHistoryEntry(video: Self.slim(video), watchedAt: entries[index].watchedAt)
+        persist()
+    }
+
+    private static func slim(_ video: Video) -> Video {
+        Video(
             id: video.id, title: video.title, channelTitle: video.channelTitle,
             channelId: video.channelId, thumbnailURL: video.thumbnailURL,
             duration: video.duration, isLive: video.isLive, isShort: video.isShort)
-        entries.removeAll { $0.video.id == video.id }
-        entries.insert(LocalWatchHistoryEntry(video: slim, watchedAt: date), at: 0)
-        if entries.count > Self.maxEntries { entries.removeLast(entries.count - Self.maxEntries) }
-        persist()
     }
 
     public func clear() {

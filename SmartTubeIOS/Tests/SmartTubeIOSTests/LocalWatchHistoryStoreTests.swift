@@ -77,4 +77,32 @@ struct LocalWatchHistoryStoreTests {
         #expect(store.videos.first?.title == "Title a")
         #expect(store.videos.first?.notInterestedToken == nil)
     }
+
+    @Test("an entry recorded by ID alone gets the video's details, keeping its place and time")
+    func fillInBareEntry() {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let openedAt = Date(timeIntervalSince1970: 5)
+        store.record(Video(id: "a", title: "", channelTitle: ""), at: openedAt)
+        store.record(video("b"), at: Date(timeIntervalSince1970: 6))
+        var details = video("a")
+        details.duration = 600
+        store.fillIn(details)
+        #expect(store.videos.map(\.id) == ["b", "a"])
+        #expect(store.videos.last?.title == "Title a")
+        #expect(store.videos.last?.duration == 600)
+        #expect(store.entries.last?.watchedAt == openedAt)
+        #expect(LocalWatchHistoryStore(defaults: defaults).videos.last?.title == "Title a")
+    }
+
+    @Test("an entry that already has details, or none at all, is left alone")
+    func fillInLeavesOthers() {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        store.record(video("a"))
+        store.fillIn(Video(id: "a", title: "Renamed", channelTitle: "Other"))
+        store.fillIn(video("unknown"))
+        #expect(store.videos.map(\.id) == ["a"])
+        #expect(store.videos.first?.title == "Title a")
+    }
 }
