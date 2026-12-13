@@ -194,9 +194,9 @@ extension PlaybackViewModel {
         // so its PlayerInfo is warm in VideoPreloadCache before it is needed.
         // This fires immediately on load() so the full video duration is
         // available as warm-up time, rather than waiting until playback ends.
-        if video.playlistId == CurrentQueueStore.playlistID,
-            let nextIndex = video.playlistIndex.map({ $0 + 1 })
-        {
+        let queueIndex = video.playlistId == CurrentQueueStore.playlistID ? video.playlistIndex : nil
+        Task { await CurrentQueueStore.shared.setPlayingIndex(queueIndex) }
+        if let nextIndex = queueIndex.map({ $0 + 1 }) {
             prefetchQueueVideo(at: nextIndex)
             // The queue has a next item — enable the next button immediately so
             // the user can advance before related videos finish loading.

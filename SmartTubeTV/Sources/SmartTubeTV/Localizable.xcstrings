@@ -6489,6 +6489,9 @@
         }
       }
     },
+    "Hide with More › Stats for Nerds  ·  Quote Report ID when sending diagnostics" : {
+
+    },
     "Highlight" : {
       "comment" : "SponsorBlock category display name",
       "extractionState" : "manual",
@@ -16904,100 +16907,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重试"
-          }
-        }
-      }
-    },
-    "Two-finger tap to dismiss  ·  Quote Report ID when sending diagnostics" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "انقر بإصبعين للرفض · اقتباس معرف التقرير عند إرسال التشخيص"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tippen Sie zum Schließen mit zwei Fingern darauf. Geben Sie beim Senden von Diagnosen die Berichts-ID an"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toque con dos dedos para descartar · ID de informe de cotización al enviar diagnósticos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appuyez avec deux doigts pour ignorer · Citer l'ID du rapport lors de l'envoi de diagnostics"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ख़ारिज करने के लिए दो उंगलियों से टैप करें · डायग्नोस्टिक्स भेजते समय रिपोर्ट आईडी उद्धृत करें"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dodirnite s dva prsta za odbacivanje · Citat ID izvješća prilikom slanja dijagnostike"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ketuk dua jari untuk menutup · Kutip ID Laporan saat mengirim diagnostik"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tocca con due dita per ignorare · ID rapporto preventivo durante l'invio della diagnostica"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2 本の指でタップして閉じる · 診断を送信するときにレポート ID を引用する"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "닫으려면 두 손가락으로 탭하세요. 진단을 보낼 때 보고서 ID를 인용하세요."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toque com dois dedos para dispensar · Cite o ID do relatório ao enviar diagnósticos"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Коснитесь двумя пальцами, чтобы закрыть · Цитировать идентификатор отчета при отправке диагностики"
-          }
-        },
-        "sr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Додирните два прста да бисте одбацили · Наведите ИД извештаја приликом слања дијагностике"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kapatmak için iki parmakla dokunun · Teşhis gönderirken Rapor Kimliğini Alıntılayın"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "两指点击即可关闭 · 发送诊断时引用报告 ID"
           }
         }
       }

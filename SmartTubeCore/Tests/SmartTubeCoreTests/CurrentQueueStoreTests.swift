@@ -99,6 +99,37 @@ struct CurrentQueueStoreTests {
         #expect(await store.videos[0].id == "aaa11111111")
     }
 
+    // MARK: - Play Next
+
+    @Test("Play Next puts the video right after the one playing from the queue")
+    func playNextAfterPlaying() async {
+        let store = makeStore()
+        for id in ["aaa11111111", "bbb22222222", "ccc33333333"] { await store.append(makeVideo(id: id)) }
+        await store.setPlayingIndex(1)
+        await store.insertAfterPlaying(makeVideo(id: "new11111111"))
+        #expect(await store.videos.map(\.id) == ["aaa11111111", "bbb22222222", "new11111111", "ccc33333333"])
+    }
+
+    @Test("Play Next puts the video first when nothing from the queue is playing")
+    func playNextWithoutPlaying() async {
+        let store = makeStore()
+        for id in ["aaa11111111", "bbb22222222"] { await store.append(makeVideo(id: id)) }
+        await store.setPlayingIndex(1)
+        await store.setPlayingIndex(nil)
+        await store.insertAfterPlaying(makeVideo(id: "new11111111"))
+        #expect(await store.videos.map(\.id) == ["new11111111", "aaa11111111", "bbb22222222"])
+    }
+
+    @Test("Replacing or clearing the queue forgets the playing position")
+    func replaceForgetsPlaying() async {
+        let store = makeStore()
+        for id in ["aaa11111111", "bbb22222222"] { await store.append(makeVideo(id: id)) }
+        await store.setPlayingIndex(1)
+        await store.replaceAll(with: [makeVideo(id: "ccc33333333"), makeVideo(id: "ddd44444444")])
+        await store.insertAfterPlaying(makeVideo(id: "new11111111"))
+        #expect(await store.videos.first?.id == "new11111111")
+    }
+
     // MARK: - clear
 
     @Test("clear() empties the queue")

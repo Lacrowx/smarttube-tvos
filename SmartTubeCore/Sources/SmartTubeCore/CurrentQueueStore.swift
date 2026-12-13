@@ -26,6 +26,9 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
     // MARK: - State
 
     public private(set) var videos: [Video] = []
+    /// The queue position the player is on; `nil` when it isn't playing from the queue. Not
+    /// saved: after a restart nothing is playing.
+    private var playingIndex: Int?
     let defaults: UserDefaults
 
     // MARK: - Init
@@ -63,9 +66,22 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
         persist()
     }
 
+    /// "Play Next": inserts `video` right after the queue video that is playing, or first when
+    /// nothing from the queue is playing. No-op if already in the queue.
+    public func insertAfterPlaying(_ video: Video) {
+        insertNext(video, afterIndex: playingIndex ?? -1)
+    }
+
+    /// Called by the player for each video it loads: its queue position, or `nil` for a video
+    /// that isn't from the queue.
+    public func setPlayingIndex(_ index: Int?) {
+        playingIndex = index
+    }
+
     /// Empties the queue and removes the UserDefaults entry.
     public func clear() {
         videos = []
+        playingIndex = nil
         defaults.removeObject(forKey: Self.defaultsKey)
     }
 
@@ -74,6 +90,7 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
     /// at two different positions). Caps at `maxCount`. Persists immediately.
     public func replaceAll(with newVideos: [Video]) {
         videos = Array(newVideos.prefix(Self.maxCount))
+        playingIndex = nil
         persist()
     }
 

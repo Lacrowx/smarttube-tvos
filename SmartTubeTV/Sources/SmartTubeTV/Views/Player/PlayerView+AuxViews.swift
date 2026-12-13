@@ -43,7 +43,7 @@ struct StatsForNerdsOverlay: View {
             smallRow("Stream URL", snapshot.streamURL.isEmpty ? "—" : snapshot.streamURL)
             Divider().background(.white.opacity(0.2)).padding(.vertical, 2)
             row("Report ID", snapshot.reportID)
-            Text("Two-finger tap to dismiss  ·  Quote Report ID when sending diagnostics")
+            Text("Hide with More › Stats for Nerds  ·  Quote Report ID when sending diagnostics")
                 .foregroundStyle(.white.opacity(0.4))
                 .font(.system(.caption2, design: .monospaced))
                 .padding(.top, 4)

@@ -110,10 +110,7 @@ struct ShortsCardView: View {
             Label("Add to Queue", systemImage: "text.badge.plus")
         }
         Button {
-            Task {
-                let count = await CurrentQueueStore.shared.videos.count
-                await CurrentQueueStore.shared.insertNext(video, afterIndex: count - 1)
-            }
+            Task { await CurrentQueueStore.shared.insertAfterPlaying(video) }
         } label: {
             Label("Play Next", systemImage: "text.insert")
         }

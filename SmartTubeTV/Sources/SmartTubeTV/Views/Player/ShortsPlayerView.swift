@@ -77,7 +77,7 @@ public struct ShortsPlayerView: View {
                     .animation(.easeInOut(duration: 0.2), value: vm.isLoading)
                 }
 
-                // Stats for Nerds overlay (toggled by two-finger tap)
+                // Stats for Nerds overlay (toggled in the player's More menu)
                 if vm.statsForNerdsVisible {
                     StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
                         .transition(.opacity)
