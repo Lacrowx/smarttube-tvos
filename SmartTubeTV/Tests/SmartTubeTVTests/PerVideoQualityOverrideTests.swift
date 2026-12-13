@@ -16,7 +16,6 @@ import Testing
 // MARK: - Mocks
 
 private final class MockPlayer: PlayerItemSwappable {
-    var rate: Float = 0
     func replaceCurrentItem(with item: AVPlayerItem?) {}
 }
 
@@ -24,7 +23,6 @@ private final class MockPlayer: PlayerItemSwappable {
 private final class MockQualityDelegate: QualityContext, QualityEventHandler {
     var playerInfo: PlayerInfo? = nil
     var settings = AppSettings()
-    var effectivePlaybackSpeed: Double { settings.playbackSpeed }
     var currentVideo: Video? = nil
     var currentTime: TimeInterval = 0
     var isSwappingItem = false

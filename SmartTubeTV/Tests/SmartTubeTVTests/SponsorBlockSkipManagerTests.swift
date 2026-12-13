@@ -1,4 +1,5 @@
 import AVFoundation
+import Foundation
 import Testing
 
 @testable import SmartTubeTV
@@ -19,6 +20,7 @@ private final class SpyDelegate: SponsorBlockDelegate {
     var duration: Double = 100.0
     var seekCalled: Double? = nil
     var playbackEndCalled = false
+    var playbackEndCount = 0
     var showControlsCalled = false
     var snapCalled: Double? = nil
 
@@ -29,7 +31,10 @@ private final class SpyDelegate: SponsorBlockDelegate {
     }
 
     func seek(to seconds: Double) { seekCalled = seconds }
-    func handlePlaybackEnd() { playbackEndCalled = true }
+    func handlePlaybackEnd() {
+        playbackEndCalled = true
+        playbackEndCount += 1
+    }
     func showControls() { showControlsCalled = true }
     func snapCurrentTime(to seconds: Double) { snapCalled = seconds }
 }
@@ -132,6 +137,52 @@ struct SponsorBlockSkipManagerTests {
         let result = manager.checkSponsorSkip(at: 26.0)
         #expect(result == true)
         #expect(delegate.playbackEndCalled == true)
+        #expect(delegate.seekCalled == nil)
+    }
+}
+
+// MARK: - End-of-video segment acts once
+
+@Suite("SponsorBlockSkipManager end-of-video segment")
+struct SponsorBlockEndSegmentTests {
+    @MainActor private func manager(delegate: SpyDelegate, player: AVPlayer?) -> SponsorBlockSkipManager {
+        let manager = SponsorBlockSkipManager()
+        delegate.duration = 30.0
+        var settings = AppSettings()
+        settings.sponsorBlockEnabled = true
+        settings.sponsorBlockActions[.sponsor] = .skip
+        delegate.settings = settings
+        manager.delegate = delegate
+        manager.player = player
+        manager.sponsorSegments = [SponsorSegment(id: UUID(), start: 25.0, end: 29.5, category: .sponsor)]
+        return manager
+    }
+
+    @Test("Ticks inside the end segment end playback once, and again after leaving it")
+    @MainActor func endsPlaybackOnce() {
+        let delegate = SpyDelegate()
+        let manager = manager(delegate: delegate, player: nil)
+
+        manager.checkSponsorSkip(at: 26.0)
+        #expect(delegate.playbackEndCount == 1)
+        manager.checkSponsorSkip(at: 26.5)
+        manager.checkSponsorSkip(at: 27.0)
+        #expect(delegate.playbackEndCount == 1)
+
+        manager.checkSponsorSkip(at: 1.0)
+        manager.checkSponsorSkip(at: 26.0)
+        #expect(delegate.playbackEndCount == 2)
+    }
+
+    @Test("An item without a duration yet falls back to the video's duration")
+    @MainActor func indefiniteDurationFallsBack() {
+        let delegate = SpyDelegate()
+        let player = AVPlayer(playerItem: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
+        let manager = manager(delegate: delegate, player: player)
+
+        manager.checkSponsorSkip(at: 26.0)
+
+        #expect(delegate.playbackEndCount == 1)
         #expect(delegate.seekCalled == nil)
     }
 }

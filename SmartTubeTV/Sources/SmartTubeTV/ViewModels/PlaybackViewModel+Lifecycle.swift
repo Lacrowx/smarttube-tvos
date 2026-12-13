@@ -16,6 +16,7 @@ extension PlaybackViewModel {
     public func close() {
         stop()
         setSleepTimer(minutes: nil)
+        sleepTimerPauseObserver = nil
         webMRemuxServer?.stop()
         webMRemuxServer = nil
         parkedVideoId = nil

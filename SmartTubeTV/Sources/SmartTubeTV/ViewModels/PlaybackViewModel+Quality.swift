@@ -48,3 +48,13 @@ extension PlaybackViewModel {
     }
 
 }
+
+extension PlaybackViewModel {
+    /// Restarts playback once a quality change's item is ready, only if the video was playing
+    /// when the change began.
+    func resumeAfterQualityChange() {
+        guard playsAfterQualityChange else { return }
+        player.rate = Float(effectivePlaybackSpeed)
+        isPlaying = true
+    }
+}

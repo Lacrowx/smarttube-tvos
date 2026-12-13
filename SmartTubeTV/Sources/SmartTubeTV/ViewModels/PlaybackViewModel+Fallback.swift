@@ -1414,8 +1414,7 @@ extension PlaybackViewModel {
                     )
                     if seekTarget > 0 { seek(to: seekTarget) }
                     loadAudioTracks(from: compositeItem)
-                    player.rate = Float(effectivePlaybackSpeed)
-                    isPlaying = true
+                    resumeAfterQualityChange()
                     return
                 case .failed:
                     let itemError = compositeItem.error
@@ -1479,7 +1478,7 @@ extension PlaybackViewModel {
     /// video height the screen can actually show for standard 16:9 YouTube content.
     static func displayMaxVideoHeight() -> Int {
         let bounds = UIScreen.main.nativeBounds
-        return Int(max(bounds.width, bounds.height))
+        return Int(min(bounds.width, bounds.height))
     }
 
     // MARK: - HLS n-descrambling (simulator only)

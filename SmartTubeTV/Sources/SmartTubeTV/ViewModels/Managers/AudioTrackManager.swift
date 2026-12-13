@@ -88,7 +88,7 @@ final class AudioTrackManager {
             let group = try? await asset.loadMediaSelectionGroup(for: .audible)
             let groupDesc = group.map { "\($0.options.count) option(s)" } ?? "nil"
             playerLog.notice("AudioTrackManager: loadMediaSelectionGroup=\(groupDesc)")
-            guard let group, !group.options.isEmpty else { return }
+            guard let group, !group.options.isEmpty, item === self.player.currentItem else { return }
             var tracks: [AudioTrack] = []
             var optionMap: [String: AVMediaSelectionOption] = [:]
 
@@ -231,7 +231,10 @@ final class AudioTrackManager {
         }
     }
 
+    /// The track picked earlier for this video when the new item has it too (a quality switch or
+    /// a reload), else the automatic pick.
     private func autoSelect(from tracks: [AudioTrack]) -> AudioTrack? {
-        AudioTrack.autoSelect(from: tracks, preferredLanguage: delegate?.settings.preferredAudioLanguage)
+        if let picked = selectedAudioTrack, let match = tracks.first(where: { $0.id == picked.id }) { return match }
+        return AudioTrack.autoSelect(from: tracks, preferredLanguage: delegate?.settings.preferredAudioLanguage)
     }
 }

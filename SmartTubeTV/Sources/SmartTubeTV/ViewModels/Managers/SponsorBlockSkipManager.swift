@@ -33,6 +33,9 @@ public final class SponsorBlockSkipManager {
     /// True while a SponsorBlock auto-skip seek is in-flight. Guards against the
     /// periodic time observer re-triggering before the seek completes.
     public private(set) var isSkippingSegment: Bool = false
+    /// True once an end-of-video segment has ended playback, so the next ticks inside the
+    /// same segment do not end it again. Cleared when playback is outside it.
+    @ObservationIgnored private var hasEndedPlayback = false
 
     // MARK: - Dependencies
 
@@ -56,14 +59,14 @@ public final class SponsorBlockSkipManager {
             currentToastSegment = nil
             return false
         }
-        let effectiveDuration = player?.currentItem?.duration.seconds ?? delegate.duration
         let decision = SponsorBlockDecisionEngine.decide(
             at: time,
             segments: sponsorSegments,
             settings: delegate.settings,
             isSkipInProgress: isSkippingSegment,
-            duration: effectiveDuration
+            duration: effectiveDuration(fallback: delegate.duration)
         )
+        if case .skipToPlaybackEnd = decision {} else { hasEndedPlayback = false }
         switch decision {
         case .clearToast:
             currentToastSegment = nil
@@ -73,6 +76,8 @@ public final class SponsorBlockSkipManager {
             return false
         case .skipToPlaybackEnd:
             currentToastSegment = nil
+            guard !hasEndedPlayback else { return true }
+            hasEndedPlayback = true
             delegate.handlePlaybackEnd()
             return true
         case .skip(let target, _):
@@ -101,12 +106,19 @@ public final class SponsorBlockSkipManager {
     public func skipToastSegment() {
         guard let seg = currentToastSegment else { return }
         currentToastSegment = nil
-        let effectiveDuration = player?.currentItem?.duration.seconds ?? delegate?.duration ?? 0
-        if effectiveDuration > 0 && seg.end >= effectiveDuration - 2.0 {
+        let duration = effectiveDuration(fallback: delegate?.duration ?? 0)
+        if duration > 0 && seg.end >= duration - 2.0 {
             delegate?.handlePlaybackEnd()
             return
         }
         delegate?.seek(to: seg.end)
         delegate?.showControls()
+    }
+
+    /// The item's duration, or `fallback` while the item has none: an item that is still
+    /// loading or a live stream reports NaN, not nil.
+    private func effectiveDuration(fallback: Double) -> Double {
+        guard let seconds = player?.currentItem?.duration.seconds, seconds.isFinite else { return fallback }
+        return seconds
     }
 }

@@ -118,7 +118,9 @@ extension PlaybackViewModel {
                     if !liveToggle {
                         self.isAudioOnlyMode = false
                     }
-                    self.error = item.error
+                    // The audio item replaced the video's: reload that where audio stopped, as
+                    // turning audio-only off does.
+                    await self.reloadHLSItem(seekTo: self.currentTime, quality: self.settings.preferredQuality)
                 case .unknown:
                     audioOnlyLog.notice("Audio-only: AVPlayerItem status unknown (loading)")
                 @unknown default:

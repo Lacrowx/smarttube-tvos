@@ -304,19 +304,27 @@ public final class PlaybackViewModel {
     /// True from when a quality-change replaceCurrentItem fires until readyToPlay is
     /// handled. The time observer skips currentTime updates during this window so the
     /// UI position is preserved and any user seek during transition is not lost.
-    var isQualityChangePending: Bool = false
+    var isQualityChangePending: Bool = false {
+        didSet {
+            if isQualityChangePending, !oldValue { playsAfterQualityChange = player.rate != 0 }
+        }
+    }
+    /// Whether the video was playing when the current quality change began: a paused video
+    /// stays paused when the new item is ready.
+    @ObservationIgnored var playsAfterQualityChange = true
     var hlsVariantURLs: [Int: URL] {
         get { qualityManager.hlsVariantURLs }
         set { qualityManager.hlsVariantURLs = newValue }
     }
     var controlsTimer: Task<Void, Never>?
     let sleepTimer = SleepTimerController()
+    /// Pauses the next video when the sleep timer fired between two videos.
+    @ObservationIgnored var sleepTimerPauseObserver: NSKeyValueObservation?
     /// Remaining minutes on the sleep timer (nil = off). Observable so PlayerView can show it.
     public var sleepTimerMinutes: Int? { sleepTimer.sleepTimerMinutes }
     public func setSleepTimer(minutes: Int?) {
         sleepTimer.setSleepTimer(minutes: minutes) { [weak self] in
-            self?.player.pause()
-            self?.isPlaying = false
+            self?.sleepTimerFired()
         }
     }
     /// Available sleep timer durations in minutes.
@@ -499,7 +507,7 @@ extension PlaybackViewModel: QualityEventHandler {
         playerLog.notice(
             "[quality] readyToPlay — seekTarget=\(seekTarget)s (currentTime=\(currentTime)s savedTime=\(time)s)")
         if seekTarget > 0 { seek(to: seekTarget) }
-        isPlaying = true
+        resumeAfterQualityChange()
         loadAudioTracks(from: item)
     }
 

@@ -1,7 +1,6 @@
 import AVFoundation
 import MediaPlayer
 import SmartTubeCore
-import UIKit
 import os
 
 private let playerLog = CrashlyticsLogger(category: "Player")
@@ -76,7 +75,6 @@ extension PlaybackViewModel {
                 playerLog.error("[fix12] AVAudioSession setActive failed: \(error.localizedDescription)")
             }
             setupRemoteCommandCenter()
-            UIApplication.shared.isIdleTimerDisabled = true
             player.rate = Float(effectivePlaybackSpeed)
             isPlaying = true
             return
@@ -274,7 +272,6 @@ extension PlaybackViewModel {
         // The failure observer can start a retry too.
         stopPlaybackFailureObservers()
         isLoading = false
-        UIApplication.shared.isIdleTimerDisabled = false
         updateNowPlayingPlayback()
         // Deregister from the global command center so a suspended VM never
         // handles lock screen Play while another VM is the active player.
@@ -307,7 +304,6 @@ extension PlaybackViewModel {
         player.rate = Float(effectivePlaybackSpeed)
         isPlaying = true
         showControls()
-        UIApplication.shared.isIdleTimerDisabled = true
         updateNowPlayingPlayback()
     }
 
@@ -578,7 +574,9 @@ extension PlaybackViewModel {
             if let hlsURL = info.hlsURL, !isVisionOSInfo {
                 Task { [weak self] in
                     let variantURLs = await self?.fetchHLSVariantURLs(url: hlsURL) ?? [:]
-                    guard let self, !Task.isCancelled, !variantURLs.isEmpty else { return }
+                    // A later load may have moved on: these variants are not its quality menu.
+                    guard let self, !Task.isCancelled, !variantURLs.isEmpty, self.currentVideo?.id == video.id
+                    else { return }
                     self.hlsVariantURLs = variantURLs
                     let beforeCount = self.availableFormats.count
                     self.availableFormats = PlaybackQualityManager.hlsQualityOptions(
@@ -858,7 +856,6 @@ extension PlaybackViewModel {
             playerLog.notice(
                 "[loadAsync] rate set — player.rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue)"
             )
-            UIApplication.shared.isIdleTimerDisabled = true
             updateNowPlayingInfo()
             // Only reschedule the auto-hide timer when controls are already visible.
             // Calling scheduleControlsHide() unconditionally cancels any timer that
@@ -990,7 +987,6 @@ extension PlaybackViewModel {
         rateObserver?.invalidate()
         rateObserver = nil
         stopPlaybackFailureObservers()
-        UIApplication.shared.isIdleTimerDisabled = false
         clearNowPlayingInfo()
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.removeTarget(nil)
