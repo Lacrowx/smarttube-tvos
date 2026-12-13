@@ -1,8 +1,10 @@
 /// YTHLSProxyLoader.swift
-/// Proxies HLS playlist and segment requests through URLSession so the correct
-/// User-Agent (desktop Safari) is sent to manifest.googlevideo.com.
-/// AVURLAssetHTTPHeaderFieldsKey does not reliably propagate User-Agent through
-/// CoreMedia's internal HLS stack — this resource loader fills that gap.
+/// Serves the HLS playlists of the native HLS path through URLSession so they are fetched
+/// with the playback User-Agent and the youtube.com origin, which
+/// AVURLAssetHTTPHeaderFieldsKey does not reliably pass through CoreMedia's HLS stack.
+/// On the way it filters the multivariant playlist to the allowed codecs and height, keeps
+/// the original-audio variants, adds the scrub-preview track and fills in missing segment
+/// durations. Media segments are not proxied: AVPlayer fetches them itself.
 
 import AVFoundation
 import Foundation
@@ -10,7 +12,7 @@ import SmartTubeCore
 import os.log
 
 private let proxyScheme = "ytwebhls"
-private let proxyLog = Logger(subsystem: "com.void.smarttube.app", category: "HLSProxy")
+private let proxyLog = Logger(subsystem: appSubsystem, category: "HLSProxy")
 
 // MARK: - URL scheme helpers
 
@@ -33,19 +35,11 @@ extension URL {
 
 // MARK: - YTHLSProxyLoader
 
-/// `AVAssetResourceLoaderDelegate` that forwards every HLS request through
-/// `URLSession.shared` with a desktop-Safari User-Agent header.
+/// `AVAssetResourceLoaderDelegate` that forwards every proxied HLS request through
+/// `URLSession.shared` with the playback User-Agent header.
 /// Holds a strong reference to itself via the asset to keep it alive.
 final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     let ua: String
-    /// All cookies extracted from WKWebView's httpCookieStore at proxy creation time.
-    /// Includes both youtube.com and googlevideo.com cookies. For rqh=1-enforced content,
-    /// googlevideo.com cookies are required to authenticate CDN segment requests.
-    let webViewCookies: [HTTPCookie]
-    /// When non-nil, the proxy filters the master manifest to only serve #EXT-X-STREAM-INF
-    /// variants whose YT-EXT-AUDIO-CONTENT-ID matches this value (dubbed language selection).
-    /// When nil, only variants WITHOUT YT-EXT-AUDIO-CONTENT-ID are served (original audio).
-    let selectedLanguageContentID: String?
     /// Optional compatibility filter applied to master manifests before URI rewriting.
     /// The filter runs only when `allowedVideoCodecs` is set; `maximumVideoHeight` is optional.
     let maximumVideoHeight: Int?
@@ -59,13 +53,10 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
 
     init(
         ua: String,
-        webViewCookies: [HTTPCookie] = [], selectedLanguageContentID: String? = nil,
         maximumVideoHeight: Int? = nil,
         allowedVideoCodecs: [String]? = nil
     ) {
         self.ua = ua
-        self.webViewCookies = webViewCookies
-        self.selectedLanguageContentID = selectedLanguageContentID
         self.maximumVideoHeight = maximumVideoHeight
         self.allowedVideoCodecs = allowedVideoCodecs
     }
@@ -91,15 +82,9 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
             request.setValue("https://www.youtube.com/", forHTTPHeaderField: "Referer")
         }
-        // For googlevideo.com segment CDN requests, attach all cookies extracted from the
-        // WKWebView at proxy creation time (webViewCookies). This includes both youtube.com
-        // and googlevideo.com cookies needed for rqh=1-enforced content.
-        // Falls back to HTTPCookieStorage.shared when webViewCookies was not provided.
+        // googlevideo.com requests also carry the shared youtube.com cookies, if any.
         if let host = realURL.host, host.contains("googlevideo.com") {
-            let cookies: [HTTPCookie] =
-                webViewCookies.isEmpty
-                ? (HTTPCookieStorage.shared.cookies(for: URL(string: "https://www.youtube.com")!) ?? [])
-                : webViewCookies
+            let cookies = HTTPCookieStorage.shared.cookies(for: URL(string: "https://www.youtube.com")!) ?? []
             if !cookies.isEmpty {
                 let cookieHeader = cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
                 request.setValue(cookieHeader, forHTTPHeaderField: "Cookie")
@@ -351,7 +336,8 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                 )
             }
 
-            // Step 3: Filter #EXT-X-STREAM-INF variants by selected dubbed-audio language.
+            // Step 3: Keep only the original-audio #EXT-X-STREAM-INF variants (those without
+            // YT-EXT-AUDIO-CONTENT-ID); dubbed variants are dropped.
             // IMPORTANT: use the CURRENT `text` (after Step 2 URL rewrites), not the original
             // `lines` variable. If we iterated `lines` here, Step 2's ytwebhls:// rewrites would
             // be overwritten with the original https:// URLs — AVFoundation would bypass the proxy.
@@ -360,7 +346,6 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                 $0.trimmingCharacters(in: .whitespaces).hasPrefix("#EXT-X-STREAM-INF:")
             }
             if hasVariants {
-                let selectedLang = selectedLanguageContentID
                 var filteredLines: [String] = []
                 var pendingKeep: Bool? = nil
                 var keptVariantCount = 0
@@ -368,16 +353,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                 for line in currentLines {
                     let trimmed = line.trimmingCharacters(in: .whitespaces)
                     if trimmed.hasPrefix("#EXT-X-STREAM-INF:") {
-                        let hasContentID = trimmed.contains("YT-EXT-AUDIO-CONTENT-ID=")
-                        if let lang = selectedLang {
-                            // Keep only the variant matching the selected language
-                            pendingKeep =
-                                trimmed.contains("YT-EXT-AUDIO-CONTENT-ID=\"\(lang)\"")
-                                || trimmed.contains("YT-EXT-AUDIO-CONTENT-ID=\(lang)")
-                        } else {
-                            // No language selected → original (no content ID)
-                            pendingKeep = !hasContentID
-                        }
+                        pendingKeep = !trimmed.contains("YT-EXT-AUDIO-CONTENT-ID=")
                         if pendingKeep == true { filteredLines.append(line) }
                     } else if let keep = pendingKeep, !trimmed.isEmpty, !trimmed.hasPrefix("#") {
                         // URL line immediately following a #EXT-X-STREAM-INF
@@ -391,15 +367,14 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                     }
                 }
 
-                let langDisplay = selectedLang ?? "original"
                 if keptVariantCount > 0 {
                     proxyLog.notice(
-                        "[HLSProxy] language filter: lang=\(langDisplay) kept \(keptVariantCount) variant(s)")
+                        "[HLSProxy] language filter: lang=original kept \(keptVariantCount) variant(s)")
                     text = filteredLines.joined(separator: "\n")
                 } else {
                     // No variants matched — serve unfiltered manifest so AVPlayer can always load.
                     proxyLog.notice(
-                        "[HLSProxy] language filter: lang=\(langDisplay) matched 0 variants — serving unfiltered manifest"
+                        "[HLSProxy] language filter: lang=original matched 0 variants — serving unfiltered manifest"
                     )
                 }
             }

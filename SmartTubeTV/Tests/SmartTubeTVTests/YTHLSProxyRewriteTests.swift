@@ -7,8 +7,8 @@ import Testing
 // MARK: - YTHLSProxyRewriteTests
 //
 // The HLS proxy rewrites YouTube's playlists before AVPlayer sees them: variant and audio
-// playlist URIs go through the proxy scheme, dubbed variants are filtered, playlists without
-// `#EXTINF` get durations from their `/len/` path, and a proof-of-origin token reaches segments.
+// playlist URIs go through the proxy scheme, dubbed variants are dropped, and playlists without
+// `#EXTINF` get durations from their `/len/` path.
 
 @Suite("HLS proxy playlist rewriting")
 struct YTHLSProxyRewriteTests {
@@ -29,13 +29,6 @@ struct YTHLSProxyRewriteTests {
         #expect(text.contains("URI=\"ytwebhls://example.invalid/audio.m3u8\""))
         #expect(text.contains("\nytwebhls://example.invalid/1080.m3u8"))
         #expect(!text.contains("1080-de.m3u8"))
-    }
-
-    @Test func aSelectedDubKeepsOnlyItsVariant() {
-        let text = YTHLSProxyLoader(ua: "ua", selectedLanguageContentID: "de.3").rewritePlaylist(
-            multivariant, baseURL: base)
-        #expect(text.contains("ytwebhls://example.invalid/1080-de.m3u8"))
-        #expect(!text.contains("ytwebhls://example.invalid/1080.m3u8\n"))
     }
 
     @Test func missingDurationsComeFromTheLenPath() {

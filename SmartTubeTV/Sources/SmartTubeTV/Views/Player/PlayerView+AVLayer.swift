@@ -6,7 +6,7 @@ import SwiftUI
 import UIKit
 import os
 
-private let displayLog = Logger(subsystem: "com.void.smarttube.app", category: "Player")
+private let displayLog = Logger(subsystem: appSubsystem, category: "Player")
 
 // MARK: - Platform-specific AVKit / UIKit views
 //
