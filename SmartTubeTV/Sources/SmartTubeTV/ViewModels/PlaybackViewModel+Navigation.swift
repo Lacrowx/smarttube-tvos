@@ -12,13 +12,13 @@ extension PlaybackViewModel {
 
     /// Prefetches the queue video at `index` in the background so its PlayerInfo
     /// is warm in `VideoPreloadCache` before `load(video:)` is called for it.
-    /// Uses `.immediate` priority so it jumps ahead of speculative card prefetches.
+    /// Uses `.immediate` priority so it jumps ahead of speculative prefetches.
     /// Safe to call multiple times for the same video — the cache deduplicates.
     func prefetchQueueVideo(at index: Int) {
         let sponsorCats = settings.activeSponsorCategories
         let token = currentAuthToken
         let deArrowEnabled = settings.deArrowEnabled
-        Task(priority: .userInitiated) { [weak self] in
+        Task(priority: .userInitiated) {
             guard let next = await CurrentQueueStore.shared.videoAt(index: index) else { return }
             playerLog.notice("[prefetch] next-queue video index=\(index) id=\(next.id)")
             await VideoPreloadCache.shared.prefetch(
@@ -28,20 +28,6 @@ extension PlaybackViewModel {
                 deArrowEnabled: deArrowEnabled,
                 priority: .immediate
             )
-            // Also prefetch the one after — avoids a cold start if the user
-            // taps "next" quickly before the first prefetch completes.
-            guard let _ = self else { return }
-            let afterNext = await CurrentQueueStore.shared.videoAt(index: index + 1)
-            if let afterNext {
-                playerLog.notice("[prefetch] next+1 queue video index=\(index + 1) id=\(afterNext.id)")
-                await VideoPreloadCache.shared.prefetch(
-                    videoId: afterNext.id,
-                    sponsorCategories: sponsorCats,
-                    authToken: token,
-                    deArrowEnabled: deArrowEnabled,
-                    priority: .visible  // beats home-feed card prefetches so it finishes before the user taps twice
-                )
-            }
         }
     }
 

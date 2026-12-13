@@ -1006,7 +1006,8 @@ extension PlaybackViewModel {
 
     /// Runs concurrently with playback after Phase 1 completes.
     /// Fetches data that is not needed to start AVPlayer: related videos, end cards,
-    /// SponsorBlock segments (cache miss only), tracking URLs, and neighbour prefetch.
+    /// SponsorBlock segments (cache miss only), tracking URLs, and the prefetch of the video
+    /// autoplay will play next.
     /// All property assignments happen on @MainActor because PlaybackViewModel is @MainActor.
     func loadAsyncPhase2(
         video: Video,
@@ -1189,21 +1190,19 @@ extension PlaybackViewModel {
         tracker.setTrackingURLs(resolvedTrackingURLs)
         playerLog.notice("activeTrackingURLs resolved: \(resolvedTrackingURLs != nil ? "account-bound" : "none")")
 
-        // BUG-015 fix: read currentAuthToken per-prefetch-call so a token refresh mid-loop
-        // uses the fresh token rather than a stale snapshot captured before the loop starts.
-        let neighbourIds = Array(relatedVideos.prefix(3).map(\.id))
-        let (sponsorCats, deArrowEnabled) = (settings.activeSponsorCategories, settings.deArrowEnabled)
-        playerLog.notice("[prefetch] scheduling \(neighbourIds.count) neighbours")
-        Task(priority: .background) { [weak self] in
-            for videoId in neighbourIds {
-                let token = await MainActor.run { self?.currentAuthToken }
-                await VideoPreloadCache.shared.prefetch(
-                    videoId: videoId,
-                    sponsorCategories: sponsorCats,
-                    authToken: token, deArrowEnabled: deArrowEnabled,
-                    priority: .speculative
-                )
-            }
+        // Only the video autoplay will play next: none with shuffle or loop, or from a queue.
+        let autoplaysFirstRelated = settings.autoplayEnabled && !settings.shuffleEnabled && !settings.loopEnabled
+        guard autoplaysFirstRelated, video.playlistId != CurrentQueueStore.playlistID,
+            let nextId = relatedVideos.first?.id
+        else { return }
+        let (sponsorCats, deArrowEnabled, token) = (
+            settings.activeSponsorCategories, settings.deArrowEnabled, currentAuthToken
+        )
+        playerLog.notice("[prefetch] scheduling autoplay's next video")
+        Task(priority: .background) {
+            await VideoPreloadCache.shared.prefetch(
+                videoId: nextId, sponsorCategories: sponsorCats, authToken: token,
+                deArrowEnabled: deArrowEnabled, priority: .speculative)
         }
 
     }

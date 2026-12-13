@@ -85,21 +85,13 @@ public struct VideoCardView: View {
         }
     }
 
-    /// Prefetch tasks and the context menu, shared by the iOS card and the tvOS card button.
+    /// The saved progress and the context menu, shared by the iOS card and the tvOS card button.
     private func cardBehaviour(_ content: some View) -> some View {
         Group {
             content
         }
         .task {
             localProgress = await VideoStateStore.shared.state(for: video.id)?.watchedFraction
-        }
-        .task(id: video.id) {
-            await VideoPreloadCache.shared.prefetch(
-                videoId: video.id,
-                sponsorCategories: store.settings.activeSponsorCategories,
-                authToken: authService.accessToken, deArrowEnabled: store.settings.deArrowEnabled,
-                priority: .visible
-            )
         }
         .contextMenu {
             if let channelId = video.channelId, !channelId.isEmpty, let openChannel {

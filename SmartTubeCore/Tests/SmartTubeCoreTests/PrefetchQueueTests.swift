@@ -15,23 +15,21 @@ struct PrefetchQueueTests {
 
     // MARK: - Priority ordering
 
-    @Test("speculative < visible < immediate < userFocused")
+    @Test("speculative < immediate < userFocused")
     func priorityOrdering() {
-        #expect(PrefetchPriority.speculative < .visible)
-        #expect(PrefetchPriority.visible < .immediate)
+        #expect(PrefetchPriority.speculative < .immediate)
         #expect(PrefetchPriority.immediate < .userFocused)
     }
 
-    @Test("PrefetchPriority has exactly 4 tiers")
+    @Test("PrefetchPriority has exactly 3 tiers (cards are not prefetched)")
     func priorityTierCount() {
-        #expect(PrefetchPriority.allCases.count == 4)
+        #expect(PrefetchPriority.allCases.count == 3)
     }
 
     @Test("All priority tiers are present")
     func allPriorityTiersPresent() {
         let tiers = PrefetchPriority.allCases
         #expect(tiers.contains(.speculative))
-        #expect(tiers.contains(.visible))
         #expect(tiers.contains(.immediate))
         #expect(tiers.contains(.userFocused))
     }

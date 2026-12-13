@@ -17,8 +17,8 @@ private let cacheLog = Logger(subsystem: appSubsystem, category: "PreloadCache")
 //    tasks can be cancelled when the user navigates away
 //
 // Usage:
-//  1. Call `prefetch(videoId:...)` from a VideoCardView `.task` modifier
-//     as cards become visible.
+//  1. Call `prefetch(videoId:...)` for the video that will likely play next (the next
+//     queue video, autoplay's next video, the next Shorts). Cards are not prefetched.
 //  2. In PlaybackViewModel.loadAsync(), call `consume(videoId:)` first —
 //     if the cache holds fresh data you avoid all network calls.
 //  3. After a live fetch, store results with `store(...)`.
@@ -28,10 +28,9 @@ private let cacheLog = Logger(subsystem: appSubsystem, category: "PreloadCache")
 /// Priority tiers for the prefetch queue.
 /// Higher raw values are dispatched first.
 public enum PrefetchPriority: Int, Comparable, CaseIterable, Sendable {
-    case speculative = 0  // neighbour prefetch — likely next video
-    case visible = 1  // VideoCardView onAppear
-    case immediate = 2  // reserved for near-play scenarios
-    case userFocused = 3  // reserved for user-initiated loads
+    case speculative = 0  // likely next video: autoplay's next, upcoming Shorts
+    case immediate = 1  // the next queue video
+    case userFocused = 2  // reserved for user-initiated loads
 
     public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 }
@@ -178,7 +177,7 @@ public actor VideoPreloadCache {
         sponsorCategories: Set<SponsorSegment.Category>,
         authToken: String?,
         deArrowEnabled: Bool,
-        priority: PrefetchPriority = .visible
+        priority: PrefetchPriority
     ) {
         // Global kill-switch: DebugFlags.cachingDisabled covers both the hardcoded flag
         // and the --uitesting-disable-prefetch launch argument.

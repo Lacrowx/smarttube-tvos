@@ -24,11 +24,6 @@ extension CurrentQueueStoreSharedSuites {
             #expect(PrefetchPriority.immediate > PrefetchPriority.speculative)
         }
 
-        @Test("immediate priority is higher than visible")
-        func immediatePriorityHigherThanVisible() {
-            #expect(PrefetchPriority.immediate > PrefetchPriority.visible)
-        }
-
         @Test("speculative is the lowest priority tier")
         func speculativeIsLowest() {
             for tier in PrefetchPriority.allCases where tier != .speculative {
