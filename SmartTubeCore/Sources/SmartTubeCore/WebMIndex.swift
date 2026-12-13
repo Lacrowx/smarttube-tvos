@@ -92,6 +92,8 @@ public struct WebMIndex: Equatable, Sendable {
     public var height = 0
     public var colour: Colour?
     public var cues: [Cue] = []
+    /// Cluster offsets beyond this (1 PB) are corrupt; it keeps `segments` free of overflow.
+    static let maximumPosition: UInt64 = 1 << 50
 
     /// One HLS segment per cue point: absolute byte range (the last one is open-ended) and time.
     public struct Segment: Equatable, Sendable {
@@ -146,7 +148,9 @@ public struct WebMIndex: Equatable, Sendable {
             if child.id == 0x2A_D7B1 { timecodeScale = child.unsigned(bytes) }
             if child.id == 0x4489 { duration = child.float(bytes) }
         }
-        durationMs = Int64(duration * Double(timecodeScale) / 1_000_000)
+        let milliseconds = duration * Double(timecodeScale) / 1_000_000
+        // Corrupt values give 0 or a clamped number, never a trap.
+        durationMs = milliseconds.isFinite ? Int64(max(0, min(milliseconds, Double(Int64.max / 2)))) : 0
     }
 
     private mutating func readTracks(_ bytes: [UInt8], _ tracks: EBMLElement) {
@@ -154,8 +158,8 @@ public struct WebMIndex: Equatable, Sendable {
             for video in entry.children(bytes) where video.id == 0xE0 {
                 for field in video.children(bytes) {
                     switch field.id {
-                    case 0xB0: width = Int(field.unsigned(bytes))
-                    case 0xBA: height = Int(field.unsigned(bytes))
+                    case 0xB0: width = Int(clamping: field.unsigned(bytes))
+                    case 0xBA: height = Int(clamping: field.unsigned(bytes))
                     case 0x55B0: colour = Self.colour(bytes, field)
                     default: break
                     }
@@ -167,7 +171,7 @@ public struct WebMIndex: Equatable, Sendable {
     private static func colour(_ bytes: [UInt8], _ element: EBMLElement) -> Colour {
         var colour = Colour()
         for field in element.children(bytes) {
-            let value = Int(field.unsigned(bytes))
+            let value = Int(clamping: field.unsigned(bytes))
             switch field.id {
             case 0x55B1: colour.matrixCoefficients = value
             case 0x55B2: colour.bitsPerChannel = value
@@ -190,8 +194,12 @@ public struct WebMIndex: Equatable, Sendable {
                     for track in field.children(bytes) where track.id == 0xF1 { position = track.unsigned(bytes) }
                 }
             }
-            if let position {
-                cues.append(Cue(timeMs: Int64(time * timecodeScale / 1_000_000), position: Int64(position)))
+            // Skips cue points whose numbers don't fit (corrupt data) instead of trapping.
+            let (scaled, overflow) = time.multipliedReportingOverflow(by: timecodeScale)
+            if let position, position < Self.maximumPosition, !overflow,
+                let timeMs = Int64(exactly: scaled / 1_000_000)
+            {
+                cues.append(Cue(timeMs: timeMs, position: Int64(position)))
             }
         }
     }
@@ -218,7 +226,7 @@ extension WebMIndex {
             for child in cluster.children(bytes) {
                 switch child.id {
                 case 0xE7:
-                    clusterTime = Int64(child.unsigned(bytes))
+                    clusterTime = Int64(clamping: child.unsigned(bytes))
                 case 0xA3:
                     if let frame = block(bytes, child, clusterTime: clusterTime, isKey: nil) { frames.append(frame) }
                 case 0xA0:  // BlockGroup: a key frame unless it references another block
@@ -245,9 +253,11 @@ extension WebMIndex {
         let relative = Int16(bitPattern: UInt16(bytes[header]) << 8 | UInt16(bytes[header + 1]))
         let flags = bytes[header + 2]
         guard flags & 0x06 == 0 else { return nil }  // laced blocks don't occur in YouTube video
-        let ticks = clusterTime + Int64(relative)
+        let (ticks, addOverflow) = clusterTime.addingReportingOverflow(Int64(relative))
+        let (scaled, multiplyOverflow) = ticks.multipliedReportingOverflow(by: Int64(clamping: timecodeScale))
+        guard !addOverflow, !multiplyOverflow else { return nil }
         return WebMFrame(
-            timeMs: ticks * Int64(timecodeScale) / 1_000_000,
+            timeMs: scaled / 1_000_000,
             isKey: isKey ?? (flags & 0x80 != 0),
             data: bytes[(header + 3)..<end])
     }

@@ -134,9 +134,7 @@ extension PlaybackViewModel {
         let cap = effectiveQuality.maxHeight
         // HDR videos only have 10-bit PQ AV1; keep those only when the display can show HDR.
         let hdrOK = AVPlayer.eligibleForHDRPlayback
-        let ladder = info.av1VideoLadder(maximumHeight: cap).filter { format in
-            hdrOK || DASHToHLS.codecs(fromMimeType: format.mimeType).map(DASHToHLS.videoRange(fromCodecs:)) == "SDR"
-        }
+        let ladder = info.av1VideoLadder(maximumHeight: cap, allowsHDR: hdrOK)
         guard blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
             let audioURL = info.bestAdaptiveAudioURL,
             let audio = info.formats.first(where: { $0.url == audioURL }),

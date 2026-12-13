@@ -42,4 +42,17 @@ struct AV1UHDSelectionTests {
         #expect(ladder.map(\.height) == [1440, 1080, 720, 480])
         #expect(playerInfo.av1VideoLadder(maximumHeight: nil).first?.fps == 60)
     }
+
+    @Test("on an SDR display the SDR format of each height is kept, even when HDR has more bitrate")
+    func av1LadderWithoutHDR() {
+        let hdr = #"video/mp4; codecs="av01.0.13M.10.0.110.09.16.09.0""#
+        let playerInfo = info([
+            format(2160, hdr, fps: 60, bitrate: 30_000_000), format(2160, av1, fps: 60, bitrate: 20_000_000),
+            format(1440, hdr, fps: 60),
+        ])
+        let ladder = playerInfo.av1VideoLadder(maximumHeight: nil, allowsHDR: false)
+        #expect(ladder.map(\.height) == [2160])
+        #expect(ladder.first?.mimeType == av1)
+        #expect(playerInfo.av1VideoLadder(maximumHeight: nil).first?.mimeType == hdr)
+    }
 }

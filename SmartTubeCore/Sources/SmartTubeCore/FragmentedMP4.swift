@@ -21,9 +21,9 @@ public struct VP9Configuration: Equatable, Sendable {
         bitDepth = tenBit ? 10 : 8
         level = Self.level(width: index.width, height: index.height)
         fullRange = colour?.range == 2
-        primaries = UInt8(colour?.primaries ?? (hdr ? 9 : 1))
-        transfer = UInt8(colour?.transferCharacteristics ?? (hdr ? 16 : 1))
-        matrix = UInt8(colour?.matrixCoefficients ?? (hdr ? 9 : 1))
+        primaries = UInt8(clamping: colour?.primaries ?? (hdr ? 9 : 1))
+        transfer = UInt8(clamping: colour?.transferCharacteristics ?? (hdr ? 16 : 1))
+        matrix = UInt8(clamping: colour?.matrixCoefficients ?? (hdr ? 9 : 1))
     }
 
     /// VP9 level (×10) for a frame size at up to 60 fps.

@@ -46,30 +46,37 @@ public struct DASHSegmentIndex: Equatable, Sendable {
             let type = String(bytes: bytes[offset + 4..<offset + 8], encoding: .ascii) ?? ""
             var headerLength = 8
             if size == 1 {
-                guard offset + 16 <= bytes.count else { return nil }
-                size = Int(bytes.u64(at: offset + 8))
+                guard offset + 16 <= bytes.count, let largeSize = Int(exactly: bytes.u64(at: offset + 8)) else {
+                    return nil
+                }
+                size = largeSize
                 headerLength = 16
             }
-            guard size >= headerLength else { return nil }
+            let (boxEnd, overflow) = offset.addingReportingOverflow(size)
+            guard size >= headerLength, !overflow else { return nil }
             switch type {
             case "moov":
-                initLength = Int64(offset + size)
+                initLength = Int64(boxEnd)
             case "sidx":
-                guard let initLength, offset + size <= bytes.count else { return nil }
-                return parseSidx(
-                    bytes, body: offset + headerLength, boxEnd: Int64(offset + size), initLength: initLength)
+                guard let initLength, boxEnd <= bytes.count else { return nil }
+                return parseSidx(bytes, body: offset + headerLength, boxEnd: boxEnd, initLength: initLength)
             case "moof", "mdat":
                 return nil
             default:
                 break
             }
-            offset += size
+            offset = boxEnd
         }
         return nil
     }
 
-    private static func parseSidx(_ bytes: [UInt8], body: Int, boxEnd: Int64, initLength: Int64) -> DASHSegmentIndex? {
+    /// Reads a `sidx` box whose body starts at `body` and which ends at `boxEnd` (within `bytes`).
+    /// Returns nil for a box too small for its fields or entries, or offsets past `Int64`.
+    private static func parseSidx(_ bytes: [UInt8], body: Int, boxEnd: Int, initLength: Int64) -> DASHSegmentIndex? {
+        // version/flags, reference ID, timescale, then 32- or 64-bit times, reserved, count.
+        guard body < boxEnd else { return nil }
         let version = bytes[body]
+        guard body + (version == 0 ? 24 : 32) <= boxEnd else { return nil }
         let timescale = Double(bytes.u32(at: body + 8))
         guard timescale > 0 else { return nil }
         var cursor = body + 12
@@ -78,23 +85,24 @@ public struct DASHSegmentIndex: Equatable, Sendable {
             firstOffset = Int64(bytes.u32(at: cursor + 4))
             cursor += 8
         } else {
-            firstOffset = Int64(bytes.u64(at: cursor + 8))
+            guard let offset = Int64(exactly: bytes.u64(at: cursor + 8)) else { return nil }
+            firstOffset = offset
             cursor += 16
         }
         let count = Int(UInt16(bytes[cursor + 2]) << 8 | UInt16(bytes[cursor + 3]))
         cursor += 4
-        guard cursor + count * 12 <= bytes.count else { return nil }
+        guard cursor + count * 12 <= boxEnd else { return nil }
         var segments: [Segment] = []
         segments.reserveCapacity(count)
-        var position = boxEnd + firstOffset
-        for _ in 0..<count {
+        var (position, overflow) = Int64(boxEnd).addingReportingOverflow(firstOffset)
+        for _ in 0..<count where !overflow {
             let length = Int64(bytes.u32(at: cursor) & 0x7FFF_FFFF)
             let duration = Double(bytes.u32(at: cursor + 4)) / timescale
             segments.append(Segment(offset: position, length: length, duration: duration))
-            position += length
+            (position, overflow) = position.addingReportingOverflow(length)
             cursor += 12
         }
-        return segments.isEmpty ? nil : DASHSegmentIndex(initLength: initLength, segments: segments)
+        return segments.isEmpty || overflow ? nil : DASHSegmentIndex(initLength: initLength, segments: segments)
     }
 }
 

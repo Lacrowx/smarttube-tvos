@@ -78,7 +78,9 @@ public func parseHLSMasterManifest(_ manifestText: String, baseURL: URL) -> [Int
 /// VP9 entry even when resolution hints are set. Filtering the master (rather than loading
 /// a video-only variant) keeps `EXT-X-MEDIA` audio groups and removes incompatible video.
 /// A variant is kept when its line contains any of `allowedVideoCodecs` (case-insensitive,
-/// e.g. `"avc1"`, `"vp09.00"`) and, when `maximumHeight` is set, it is no taller.
+/// e.g. `"avc1"`, `"vp09.00"`) and, when `maximumHeight` is set, it is no taller. When no
+/// variant is kept the input is returned unchanged. In an audio group with an original-language
+/// rendition, that one becomes the only `DEFAULT=YES`.
 public func filterHLSMasterManifest(
     _ manifest: String,
     maximumHeight: Int?,
@@ -87,6 +89,8 @@ public func filterHLSMasterManifest(
     let lines = manifest.components(separatedBy: .newlines)
     var output: [String] = []
     var shouldDropNextURI = false
+    var keptVariants = 0
+    let groupsWithOriginal = audioGroupsWithOriginal(lines)
 
     for line in lines {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -116,6 +120,7 @@ public func filterHLSMasterManifest(
                 shouldDropNextURI = true
                 continue
             }
+            keptVariants += 1
             output.append(line)
             continue
         }
@@ -134,10 +139,30 @@ public func filterHLSMasterManifest(
             continue
         }
 
+        if trimmed.hasPrefix("#EXT-X-MEDIA:"), trimmed.localizedCaseInsensitiveContains("TYPE=AUDIO"),
+            trimmed.contains("DEFAULT=YES"), let group = extractQuotedHLSAttribute("GROUP-ID", from: trimmed),
+            groupsWithOriginal.contains(group)
+        {
+            output.append(line.replacingOccurrences(of: "DEFAULT=YES", with: "DEFAULT=NO"))
+            continue
+        }
+
         output.append(line)
     }
 
-    return output.joined(separator: "\n")
+    return keptVariants > 0 ? output.joined(separator: "\n") : manifest
+}
+
+/// The `GROUP-ID`s of the audio groups that have an original-language rendition.
+private func audioGroupsWithOriginal(_ lines: [String]) -> Set<String> {
+    Set(
+        lines.compactMap { line in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix("#EXT-X-MEDIA:"), trimmed.localizedCaseInsensitiveContains("TYPE=AUDIO"),
+                hlsMediaLineIsOriginalAudio(trimmed)
+            else { return nil }
+            return extractQuotedHLSAttribute("GROUP-ID", from: trimmed)
+        })
 }
 
 private func hlsMediaLineIsOriginalAudio(_ line: String) -> Bool {
