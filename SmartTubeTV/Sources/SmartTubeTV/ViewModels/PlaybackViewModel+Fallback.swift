@@ -644,7 +644,7 @@ extension PlaybackViewModel {
     // MARK: - Attempt Helpers
 
     /// Tries a single URL in AVPlayer. Returns true if `.readyToPlay` is received.
-    /// `statusStream` finishes after `.readyToPlay` or `.failed`, making it safe to await inline.
+    /// `statusStream` finishes after `.readyToPlay`, `.failed` or `PlaybackTuning.itemStatusTimeout`.
     private func attemptURL(_ url: URL, for video: Video, info: PlayerInfo, label: String) async -> Bool {
         playerLog.notice("[\(label)]: \(url.absoluteString.prefix(120))")
 
@@ -795,7 +795,7 @@ extension PlaybackViewModel {
         player.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
 
-        for await status in item.statusStream {
+        for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
             switch status {
             case .readyToPlay:
                 playerLog.notice("[benchmark] readyToPlay — \(label) — videoId=\(video.id) title=\(video.title)")
@@ -1084,7 +1084,7 @@ extension PlaybackViewModel {
         player.replaceCurrentItem(with: compositeItem)
         itemObserverTask?.cancel()
 
-        for await status in compositeItem.statusStream {
+        for await status in compositeItem.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
             switch status {
             case .readyToPlay:
                 playerLog.notice(

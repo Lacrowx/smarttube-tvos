@@ -37,8 +37,6 @@ final class WebMRemuxServer: @unchecked Sendable {
     private var startSeconds: Double?
     private static let cacheLimit = 4
     private static let headerBytes = 64 * 1024
-    private static let fetchAttempts = 8
-    private static let retryInterval: Duration = .milliseconds(750)
     private static let partSize: Int64 = 4 * 1024 * 1024
     private static let parallelParts = 6
 
@@ -106,22 +104,24 @@ final class WebMRemuxServer: @unchecked Sendable {
         return DASHSegmentIndex.parse(data)
     }
 
-    /// GET with a Range; retries while the CDN still refuses fresh URLs (403 for ~1.5 s).
+    /// GET with a Range; retries while the CDN still refuses fresh URLs (403 for ~1.5 s) or the
+    /// network hiccups, within `PlaybackTuning.remuxFetchDeadline`.
     private static func fetch(_ url: URL, range: String, userAgent: String) async -> Data? {
-        var request = URLRequest(url: url, timeoutInterval: 30)
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue(range, forHTTPHeaderField: "Range")
-        for attempt in 1...fetchAttempts {
-            if let (data, response) = try? await URLSession.shared.data(for: request),
-                let status = (response as? HTTPURLResponse)?.statusCode
-            {
-                if (200..<300).contains(status) { return data }
-                if status != 403 { return nil }
+        func tryOnce(_ remaining: Duration) async -> (value: Data?, retry: Bool) {
+            var request = URLRequest(
+                url: url, timeoutInterval: FreshURLRetry.requestTimeout(remaining: remaining, cap: 30))
+            request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+            request.setValue(range, forHTTPHeaderField: "Range")
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if (200..<300).contains(status) { return (data, false) }
+                return (nil, FreshURLRetry.isRetryable(status: status, error: nil))
+            } catch {
+                return (nil, FreshURLRetry.isRetryable(status: nil, error: error))
             }
-            guard attempt < fetchAttempts, !Task.isCancelled else { break }
-            try? await Task.sleep(for: retryInterval)
         }
-        return nil
+        return await FreshURLRetry.run(deadline: PlaybackTuning.remuxFetchDeadline, attempt: tryOnce)
     }
 
     /// Fetches `start...end` as up to `parallelParts` concurrent ranges of about `partSize`: the

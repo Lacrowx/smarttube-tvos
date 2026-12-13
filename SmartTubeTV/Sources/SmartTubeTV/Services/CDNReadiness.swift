@@ -12,35 +12,44 @@ enum CDNReadiness {
     private static let userAgent = InnerTubeClients.WebSafari.userAgent
 
     private static let session = URLSession(configuration: .ephemeral)
-    private static let readinessAttempts = 8
-    private static let readinessInterval: Duration = .milliseconds(750)
+    private static let requestTimeout: TimeInterval = 15
 
-    /// Requests the first bytes of `url` until the CDN serves them (2xx) or the attempts run
-    /// out; returns the last HTTP status.
+    /// Requests the first bytes of `url` until the CDN serves them (2xx), refuses them for
+    /// another reason than a 403 or a passing network error, or the deadline is near;
+    /// returns the last HTTP status (0 for none).
     static func waitUntilServed(_ url: URL) async -> Int {
-        var status = 0
-        for attempt in 1...readinessAttempts {
-            status = await statusCode(of: url)
-            if (200..<300).contains(status) {
-                readinessLog.notice("served after \(attempt) attempt(s)")
-                return status
-            }
-            try? await Task.sleep(for: readinessInterval)
+        var attempts = 0
+        let status = await FreshURLRetry.run(deadline: PlaybackTuning.cdnReadinessDeadline) { remaining in
+            attempts += 1
+            let answer = await check(
+                url, timeout: FreshURLRetry.requestTimeout(remaining: remaining, cap: requestTimeout))
+            let served = (200..<300).contains(answer.status ?? 0)
+            return (
+                answer.status ?? 0, !served && FreshURLRetry.isRetryable(status: answer.status, error: answer.error)
+            )
         }
-        readinessLog.error("still refused: HTTP \(status)")
+        if (200..<300).contains(status) {
+            readinessLog.notice("served after \(attempts) attempt(s)")
+        } else {
+            readinessLog.error("still refused after \(attempts) attempt(s): HTTP \(status)")
+        }
         return status
     }
 
     /// One check (no waiting) whether the CDN serves `url`.
     static func isServed(_ url: URL) async -> Bool {
-        (200..<300).contains(await statusCode(of: url))
+        (200..<300).contains(await check(url, timeout: requestTimeout).status ?? 0)
     }
 
-    private static func statusCode(of url: URL) async -> Int {
-        var request = URLRequest(url: url, timeoutInterval: 15)
+    private static func check(_ url: URL, timeout: TimeInterval) async -> (status: Int?, error: (any Error)?) {
+        var request = URLRequest(url: url, timeoutInterval: timeout)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
-        guard let (_, response) = try? await session.data(for: request) else { return 0 }
-        return (response as? HTTPURLResponse)?.statusCode ?? 0
+        do {
+            let (_, response) = try await session.data(for: request)
+            return ((response as? HTTPURLResponse)?.statusCode, nil)
+        } catch {
+            return (nil, error)
+        }
     }
 }
