@@ -28,16 +28,9 @@ public struct LibraryView: View {
         case playlists = "Playlists"
         case channels = "Channels"
         case rss = "RSS Feeds"
-        case downloads = "Downloads"
-
-        // Downloads saves to Photos library — not supported on tvOS. Channels moved here
-        // from the Home chips when tvOS Home became rows.
-        static var allCases: [LibrarySection] {
-            [.subscriptions, .history, .playlists, .channels, .rss]
-        }
 
         var id: String { rawValue }
-        /// The chip's label; `rawValue` stays the identifier ("Subs" fits the iPhone picker).
+        /// The chip's label; `rawValue` stays the identifier.
         var title: String { self == .subscriptions ? "Subscriptions" : rawValue }
         var browseSectionType: BrowseSection.SectionType {
             switch self {
@@ -46,7 +39,6 @@ public struct LibraryView: View {
             case .playlists: return .playlists
             case .channels: return .channels
             case .rss: return .history  // not used — RSS renders its own view
-            case .downloads: return .history  // not used — DownloadsView renders its own content
             }
         }
     }
@@ -128,8 +120,6 @@ public struct LibraryView: View {
                             channelDestination = ChannelDestination(channelId: channel.id)
                         }
                     }
-                } else if selectedSection == .downloads {
-                    downloadsContent
                 } else if !auth.isSignedIn && selectedSection != .subscriptions {
                     segmentSignInPrompt
                 } else if browseVM.isLoading && browseVM.videoGroups.flatMap({ $0.videos }).isEmpty {
@@ -184,7 +174,7 @@ public struct LibraryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onChange(of: selectedSection) { _, section in
-            guard section != .rss && section != .downloads else { return }
+            guard section != .rss else { return }
             browseVM.select(
                 section: BrowseSection(
                     id: section.id,
@@ -211,7 +201,7 @@ public struct LibraryView: View {
             }
         }
         .onAppear {
-            guard selectedSection != .rss && selectedSection != .downloads else { return }
+            guard selectedSection != .rss else { return }
             browseVM.select(
                 section: BrowseSection(
                     id: selectedSection.id,
@@ -307,10 +297,5 @@ public struct LibraryView: View {
             }
             .primaryActionButtonStyle()
         }
-    }
-}
-
-extension LibraryView {
-    @ViewBuilder fileprivate var downloadsContent: some View {
     }
 }

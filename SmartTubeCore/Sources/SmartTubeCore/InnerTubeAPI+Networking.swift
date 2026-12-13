@@ -392,7 +392,7 @@ extension InnerTubeAPI {
         return json
     }
 
-    /// Android client player request — used for download URL resolution.
+    /// Android client player request (a playback fallback).
     /// Android client headers use googleapis.com like iOS, but with Android UA/client IDs.
     func postAndroid(endpoint: String, body: [String: Any]) async throws -> [String: Any] {
         guard

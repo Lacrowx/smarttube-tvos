@@ -47,7 +47,6 @@ extension InnerTubeAPI {
     }
 
     /// Extracts the display title from an itemSectionRenderer header dict.
-
     func extractSectionTitle(from header: [String: Any]) -> String? {
         let rendererKeys = [
             "tileGroupHeaderRenderer",

@@ -5,7 +5,6 @@ import SmartTubeCore
 
 /// Fetches and merges videos from all active RSS feed subscriptions.
 /// Deduplicates by video ID and sorts newest-first.
-
 @MainActor
 @Observable
 public final class RSSFeedsViewModel {

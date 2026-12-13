@@ -26,7 +26,6 @@ protocol QualityContext: AnyObject {
     /// The speed to restore after a quality switch (`PlaybackViewModel.effectivePlaybackSpeed`).
     var effectivePlaybackSpeed: Double { get }
     var currentTime: TimeInterval { get }
-    var toastMessage: String? { get set }
 }
 
 // MARK: - QualityEventHandler
@@ -93,10 +92,6 @@ final class PlaybackQualityManager {
     private var hlsPlaybackMaximumHeight: Int? = nil
     private var hlsAllowedVideoCodecs: [String]?
     @ObservationIgnored private var nativeHLSProxyLoader: YTHLSProxyLoader? = nil
-    /// `true` when the current stream is a muxed (360p) fallback.
-    /// Quality-switch attempts while muxed trigger fresh WKWebView extraction
-    /// rather than reusing potentially-expired wkHLSMasterURL variant URLs.
-    var isMuxedFallback: Bool = false
     var hasAppliedH264Cap: Bool = false
     @ObservationIgnored var qualityTask: Task<Void, Never>? = nil
     @ObservationIgnored private var itemObserverTask: Task<Void, Never>? = nil
@@ -139,7 +134,6 @@ final class PlaybackQualityManager {
         hlsPlaybackMaximumHeight = nil
         hlsAllowedVideoCodecs = nil
         nativeHLSProxyLoader = nil
-        isMuxedFallback = false
         hasAppliedH264Cap = false
         qualityTask?.cancel()
         qualityTask = nil
@@ -182,7 +176,6 @@ final class PlaybackQualityManager {
         }
         // Per-video intent: overrides the persisted default for this video only.
         perVideoQuality = quality
-        delegate?.toastMessage = format.map { "\($0.height)p" } ?? "Auto"
         qualityTask?.cancel()
         qualityTask = nil
         if let inPlaceItem {
@@ -401,7 +394,6 @@ final class PlaybackQualityManager {
             playerLog.notice("[quality] rqh=1 detected in DASH URL — skipping doomed rebuild, reverting to Auto")
             selectedFormat = nil
             pendingQualityLabel = ""
-            delegate?.toastMessage = "Quality unavailable (CDN restriction)"
             return
         }
 

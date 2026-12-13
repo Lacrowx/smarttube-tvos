@@ -40,11 +40,10 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Drops every cached stream URL for `videoId` (player response, HLS variants, WebView HLS
-    /// URL) so the next attempt fetches fresh ones.
+    /// Drops every cached stream URL for `videoId` (player response, HLS variants) so the next
+    /// attempt fetches fresh ones.
     func invalidateStreamCaches(for videoId: String) async {
         await VideoPreloadCache.shared.invalidatePlayerInfo(for: videoId)
-        await VideoPreloadCache.shared.invalidateWKHLSURL(for: videoId)
         HLSManifestCache.shared.invalidate(for: videoId)
         playerLog.notice("[recovery] invalidated cached stream URLs for \(videoId)")
     }
@@ -204,15 +203,6 @@ extension PlaybackViewModel {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    func setupAirPlayObserver() {
-        airPlayObserver = player.observe(\.isExternalPlaybackActive, options: [.new]) { [weak self] _, change in
-            guard let self, let active = change.newValue else { return }
-            Task { @MainActor [weak self] in
-                self?.isAirPlaying = active
             }
         }
     }

@@ -116,7 +116,7 @@ public actor InnerTubeAPI {
     }
     let iosUserAgent = InnerTubeClients.iOS.userAgent
 
-    /// The Android client context used for download URL retrieval.
+    /// The Android client context for the playback fallback.
     /// Exact params match yt-dlp's android client to avoid HTTP 400.
     let androidClientContext: [String: Any] = [
         "client": [

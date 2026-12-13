@@ -99,20 +99,6 @@ public actor VideoPreloadCache {
     private var endCardsCache: [String: CacheEntry<[EndCard]>] = [:]
     private var sponsorCache: [String: CacheEntry<[SponsorSegment]>] = [:]
     private var deArrowCache: [String: CacheEntry<DeArrowService.BrandingInfo>] = [:]
-    /// WKWebView-extracted HLS master manifest URLs keyed by videoId.
-    /// NOT cleared by consume() — persists so that re-plays and neighbour navigation
-    /// skip the 5–9 s WKWebView extraction step when the URL is still fresh.
-    private var wkHLSCache: [String: CacheEntry<URL>] = [:]
-    /// BotGuard proof-of-origin tokens keyed by videoId, stored alongside the HLS URL.
-    /// These survive the YouTubeWebViewHLSExtractor.extractedPoToken reset that happens
-    /// at the start of each new extractHLSURL call, so Phase -1a can always retrieve
-    /// the preWarm-extracted token regardless of when wkHLSEarlyTask resets the field.
-    private var wkHLSPoTokenCache: [String: String] = [:]
-    /// Tracks whether the wkHLS URL was stored by a background preWarm extraction (true)
-    /// or by a live race playback path (false). Phase -1a skips the probe for preWarm + pot=nil
-    /// entries because preWarm URLs contain `pfa/1` in variant playlist paths, which causes
-    /// segment-level 403s when no pot= is available. Live-race URLs do not have this restriction.
-    private var wkHLSIsPreWarmCache: [String: Bool] = [:]
 
     // MARK: - Access order (LRU)
 
@@ -449,17 +435,6 @@ public actor VideoPreloadCache {
         touch(videoId)
     }
 
-    /// Returns the cached WKWebView HLS master manifest URL if still within TTL, else nil.
-    public func cachedWKHLSURL(for videoId: String) -> URL? {
-        if DebugFlags.cachingDisabled { return nil }
-        guard let entry = wkHLSCache[videoId] else { return nil }
-        if entry.isExpired {
-            wkHLSCache.removeValue(forKey: videoId)
-            return nil
-        }
-        return entry.value
-    }
-
     // MARK: - Public: auth invalidation
 
     /// Call on sign-out: tracking URLs and like-status in nextInfo are account-bound.
@@ -486,17 +461,6 @@ public actor VideoPreloadCache {
         guard playerInfoCache[videoId] != nil else { return }
         cacheLog.notice("[evict] 403 — invalidating playerInfoCache for \(videoId, privacy: .public)")
         playerInfoCache.removeValue(forKey: videoId)
-    }
-
-    /// Call when the cached WKWebView HLS URL returns 403 (expired signed URL).
-    /// Evicting forces a fresh WKWebView extraction on the next load of this video.
-    /// Also clears the associated pot= token so Phase -1a won't use an orphaned token.
-    public func invalidateWKHLSURL(for videoId: String) {
-        guard wkHLSCache[videoId] != nil else { return }
-        cacheLog.notice("[evict] 403 — invalidating wkHLSCache for \(videoId, privacy: .public)")
-        wkHLSCache.removeValue(forKey: videoId)
-        wkHLSPoTokenCache.removeValue(forKey: videoId)
-        wkHLSIsPreWarmCache.removeValue(forKey: videoId)
     }
 
     // MARK: - Private: prefetch implementation

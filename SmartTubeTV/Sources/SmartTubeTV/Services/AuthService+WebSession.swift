@@ -3,10 +3,10 @@ import SmartTubeCore
 
 // MARK: - YouTube web session
 //
-// Cookies from signing in on YouTube's website (`WebSignInView`, or sent from a phone to the
-// TV with `WebSessionPairing`). They pass YouTube's "Sign in to confirm you're not a bot"
-// check where the TV OAuth token does not. They live in `HTTPCookieStorage.shared`, which
-// InnerTube's URLSession sends, and on iOS/macOS also in WebKit's store (the embed player).
+// Cookies from signing in on YouTube's website, sent from a phone to the TV with
+// `WebSessionPairing`. They pass YouTube's "Sign in to confirm you're not a bot" check where
+// the TV OAuth token does not. They live in `HTTPCookieStorage.shared`, which InnerTube's
+// URLSession sends.
 
 extension AuthService {
 

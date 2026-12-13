@@ -86,45 +86,20 @@ enum AppSection: String, CaseIterable, Identifiable {
 
 // MARK: - MainTabView  (iOS / iPadOS)
 
-// Propagates the bottom safe-area inset (tab bar + home indicator) from inside a
-// NavigationStack tab to the enclosing MainTabView so the mini player overlay can
-// be positioned exactly at the top of the tab bar without hard-coding its height.
-private struct TabBarBottomInsetKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
 struct MainTabView: View {
     @State private var searchVM = SearchViewModel()
     @State private var selectedTab: AppSection = .home
-    @State private var tabBarBottomInset: CGFloat = 0
     @Environment(\.innerTubeAPI) private var api
 
     var body: some View {
         TabView(selection: $selectedTab) {
             ForEach(AppSection.allCases) { section in
                 NavigationStack { section.destination(api: api) }
-                    // Capture the bottom safe-area inset as seen from inside the tab
-                    // (UITabBarController sets this to tab-bar height + home-indicator).
-                    // The value is propagated up to tabBarBottomInset via PreferenceKey
-                    // so the mini-player overlay can be positioned above the tab bar.
-                    .background {
-                        GeometryReader { geo in
-                            Color.clear
-                                .preference(
-                                    key: TabBarBottomInsetKey.self,
-                                    value: geo.safeAreaInsets.bottom
-                                )
-                        }
-                    }
                     .tabItem { Label(section.rawValue, systemImage: section.icon) }
                     .tag(section)
                     .accessibilityIdentifier("tab.\(section.rawValue.lowercased())")
             }
         }
-        .onPreferenceChange(TabBarBottomInsetKey.self) { tabBarBottomInset = $0 }
         .environment(searchVM)
         .onReceive(NotificationCenter.default.publisher(for: .navigateToSearch)) { _ in
             selectedTab = .search

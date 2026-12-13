@@ -102,7 +102,7 @@ extension AppSettings.AccentColorChoice {
 
 // MARK: - DownloadAlertItem
 
-/// Shared alert payload used by views that trigger video downloads.
+/// Alert payload for the result of a card's context-menu action (e.g. Watch Later).
 struct DownloadAlertItem: Identifiable {
     let id = UUID()
     let title: String

@@ -395,14 +395,6 @@ extension PlaybackViewModel {
 
     // MARK: - Race helpers (called from withTaskGroup in exhaustiveRetry)
 
-    /// Path A of the exhaustiveRetry race: BotGuardWV adaptive / proxy HLS path.
-    /// Waits up to 6 s for BotGuard to mint a token, then tries WEB/iOS/Android adaptive.
-    /// Returns `true` if a stream reached `readyToPlay`.
-
-    /// Path B of the exhaustiveRetry race: early WKWebView HLS path.
-    /// Awaits the `wkHLSEarlyTask` started in `loadAsync` (already in-flight).
-    /// Returns `true` if a stream reached `readyToPlay`.
-
     /// Background quality upgrade after AndroidVR wins the race at low quality (maxH < 480).
     ///
     /// Called from the `raceWon / case 2` block when AndroidVR composes at e.g. 240p for
@@ -471,10 +463,7 @@ extension PlaybackViewModel {
         // Position is saved so the upgraded stream resumes from current playback point.
         //
         // On failure: keep availableFormats = AndroidVR's format list (so the quality picker
-        // shows e.g. 1080p/720p options). Also restore isMuxedFallback = true because
-        // tryAllStreams() unconditionally sets it to false via the label check. Without this
-        // restoration, tapping a quality routes through reloadDASHItem (silent rqh=1 failure)
-        // instead of triggering retryWith403Recovery → exhaustiveRetry.
+        // shows e.g. 1080p/720p options).
         guard !Task.isCancelled, currentVideo?.id == video.id else { return }
         do {
             let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
@@ -491,10 +480,8 @@ extension PlaybackViewModel {
             savedPositionToRestore = nil
             // Upgrade failed: availableFormats now has AndroidVR's list (set by attemptComposition)
             // which is correct — user can see quality options and tap to trigger a retry.
-            // Restore isMuxedFallback so quality taps route to retryWith403Recovery.
-            qualityManager.isMuxedFallback = true
             playerLog.notice(
-                "[upgrade] AndroidVR adaptive failed — isMuxedFallback restored, \(availableFormats.count) formats visible in picker"
+                "[upgrade] AndroidVR adaptive failed — \(availableFormats.count) formats visible in picker"
             )
         } catch {
             playerLog.notice("[upgrade] AndroidVR fetch failed: \(error)")
@@ -950,7 +937,6 @@ extension PlaybackViewModel {
                     seek(to: pos)
                 }
                 loadAudioTracks(from: item)
-                needsQuickStartup = false
                 isLoading = false
                 timeToPlayMs = Int(Date().timeIntervalSince(videoLoadStartedAt) * 1000)
                 lastSuccessfulStreamType = label
@@ -965,9 +951,6 @@ extension PlaybackViewModel {
                 player.rate = Float(effectivePlaybackSpeed)
                 isPlaying = true
                 launchPhase2(video: video, info: info)
-                // Track whether the succeeded stream is muxed so quality-switch attempts
-                // can detect the state and trigger fresh WKWebView extraction (#210).
-                qualityManager.isMuxedFallback = isMuxedFallback
                 return true
             case .failed:
                 let err = item.error.map { "\($0)" } ?? "nil"
@@ -1013,23 +996,13 @@ extension PlaybackViewModel {
         // app plays TVHTML5 rqh=1 adaptive streams without BotGuard — Bearer token may
         // satisfy CDN auth for authenticated TV sessions. An 8-second timeout (added to
         // the raceStream below) prevents indefinite hangs if the CDN holds the connection.
-        // NOTE: BotGuard websafe fallback token (json[3] from GenerateIT) is NOT accepted
-        // by the CDN for rqh=1 segments — only the full minting path (getMinter) produces
-        // a CDN-accepted token, which requires a real browser JS context (WKWebView).
-        // hasMintedPoToken is set in exhaustiveRetry when BotGuardWebViewRunner succeeds
-        // with a full getMinter-minted token — those ARE accepted by the CDN.
         let isTVAuthBearer = label.contains("TVAuth") && hasAuthToken && currentAuthToken != nil
         let isAndroidVR = clientParam == "ANDROID_VR"
-        let isBotGuardMinted = false
-        if videoRqh && !isTVAuthBearer && !isAndroidVR && !isBotGuardMinted {
+        if videoRqh && !isTVAuthBearer && !isAndroidVR {
             playerLog.notice("[\(label)/adaptive] skipping rqh=1 (client=\(clientParam)) — not exempt")
             return false
         }
-        if videoRqh && isBotGuardMinted {
-            playerLog.notice(
-                "[\(label)/adaptive] attempting rqh=1 with WKWebView-minted BotGuard token (client=\(clientParam)) — CDN should accept"
-            )
-        } else if videoRqh {
+        if videoRqh {
             playerLog.notice("[\(label)/adaptive] attempting rqh=1 TVAuth with Bearer — CDN auth experiment")
         }
         let ua: String
@@ -1066,19 +1039,6 @@ extension PlaybackViewModel {
         if videoRqh && isTVAuthBearer, let token = currentAuthToken {
             assetHeaders["Authorization"] = "Bearer \(token)"
             playerLog.notice("[\(label)/adaptive] injecting Bearer auth into CDN headers for TVAuth rqh=1")
-        }
-        if videoRqh && isBotGuardMinted {
-            // Inject youtube.com cookies (VISITOR_INFO1_LIVE) cross-domain to googlevideo.com.
-            // The CDN validates bui= against VISITOR_INFO1_LIVE — without it, the CDN holds
-            // the connection (no immediate 403, but our 3s loadTracks timeout fires).
-            // BotGuardWebViewRunner.propagateWebViewCookies() copies WKWebView session cookies
-            // into HTTPCookieStorage.shared, making VISITOR_INFO1_LIVE available here.
-            let ytCookies = HTTPCookieStorage.shared.cookies(for: URL(string: "https://www.youtube.com")!) ?? []
-            if !ytCookies.isEmpty {
-                assetHeaders["Cookie"] = ytCookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
-                playerLog.notice(
-                    "[\(label)/adaptive] injecting \(ytCookies.count) youtube.com cookies for BotGuard rqh=1 CDN auth")
-            }
         }
 
         // CDN probe for Android VR rqh=1 — avoids loadTracks timeout when CDN enforces
@@ -1292,7 +1252,6 @@ extension PlaybackViewModel {
                     seek(to: pos)
                 }
                 loadAudioTracks(from: compositeItem)
-                needsQuickStartup = false
                 isLoading = false
                 timeToPlayMs = Int(Date().timeIntervalSince(videoLoadStartedAt) * 1000)
                 if timeToPlayMs > 4_000 {

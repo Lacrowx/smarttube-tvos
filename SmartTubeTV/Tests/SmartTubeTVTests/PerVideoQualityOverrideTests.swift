@@ -27,7 +27,6 @@ private final class MockQualityDelegate: QualityContext, QualityEventHandler {
     var effectivePlaybackSpeed: Double { settings.playbackSpeed }
     var currentVideo: Video? = nil
     var currentTime: TimeInterval = 0
-    var toastMessage: String? = nil
     var isSwappingItem = false
     var isQualityChangePending = false
     func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo: TimeInterval) {}

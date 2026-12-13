@@ -84,10 +84,6 @@ public struct ShortsPlayerView: View {
                         .animation(.easeInOut(duration: 0.2), value: vm.statsForNerdsVisible)
                 }
             }
-            // Single-tap always toggles play/pause via the UIKit window-level tap
-            // recognizer inside SwipeGestureOverlay (onTap above). WKWebView absorbs
-            // UIKit touches before this SwiftUI view sees them, so .onTapGesture here
-            // would never fire — the window-level path is the only reliable one.
             .offset(y: slideOffset)
             .background(Color.black.ignoresSafeArea())
             // Siri Remote D-pad: up/down navigate prev/next short.
@@ -110,9 +106,6 @@ public struct ShortsPlayerView: View {
                     vm.toggleControls()
                 }
             }
-            // indexBadge, controls overlay, and error banner are placed OUTSIDE the
-            // ZStack as overlays so UIViewRepresentable elements (SwipeGestureOverlay)
-            // inside the ZStack cannot absorb them from the accessibility tree.
             .overlay(alignment: .topTrailing) {
                 indexBadge
             }

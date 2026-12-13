@@ -35,9 +35,8 @@ public enum InnerTubeClients {
         }
     }
 
-    /// Android client — used exclusively for downloads.
-    /// CDN URLs signed by the Android client are reliably downloadable using just
-    /// the Android UA; no session cookies or PO tokens required.
+    /// Android client — a playback fallback. CDN URLs signed by the Android client
+    /// load with just the Android UA; no session cookies or PO tokens required.
     /// Exact params from yt-dlp to avoid YouTube bot detection / HTTP 400.
     public enum Android {
         public static let name = "ANDROID"

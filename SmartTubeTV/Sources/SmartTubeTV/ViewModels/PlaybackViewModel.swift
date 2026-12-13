@@ -46,12 +46,6 @@ public final class PlaybackViewModel {
     /// Format: `"HLS 1080p"`, `"1080p"`, `"1080p rqh=1"`, `"muxed 720p"`, `"WKWebView-HLS"`, etc.
     /// `nil` in normal (non-probe) playback. Read by `player.probeStreamResult` accessibility element.
     var probeStreamResult: String? = nil
-    /// True only during the initial load sequence (before first readyToPlay).
-    /// The 8s loadTracks timeout in attemptComposition is applied only while this
-    /// flag is set, giving fast startup (≤20 s) for the initial stream.
-    /// After first playback begins the flag is cleared, so quality-switch
-    /// reloads can wait the full CDN time without being cut short.
-    var needsQuickStartup: Bool = false
     /// Timestamp set at the start of `load(video:)` — used to log total video-start latency.
     var videoLoadStartedAt: Date = .distantPast
     /// Video ID (and title) that `load(video:)` was last called with. Compared against
@@ -121,8 +115,6 @@ public final class PlaybackViewModel {
         get { audioManager.selectedAudioTrack }
         set { audioManager.selectedAudioTrack = newValue }
     }
-    /// Short message displayed by `ToastModifier` in the player; cleared automatically after 2 s.
-    public var toastMessage: String? = nil
     public internal(set) var relatedVideos: [Video] = []
     public internal(set) var chapters: [Chapter] = []
     public internal(set) var hasPrevious: Bool = false
@@ -211,8 +203,6 @@ public final class PlaybackViewModel {
     /// Used by `PlayerView.onAppear` to decide whether to resume after a
     /// sheet dismissal — prevents overriding an intentional user pause.
     public internal(set) var wasPlayingBeforeSuspend: Bool = false
-    /// Position tracked during a scrub drag; committed to AVPlayer on release.
-    public internal(set) var scrubTime: TimeInterval = 0
 
     /// True when there is a chapter ahead of the current playhead position.
     public var hasNextChapter: Bool {
@@ -234,9 +224,6 @@ public final class PlaybackViewModel {
     @ObservationIgnored nonisolated(unsafe) var timeObserver: Any?
     @ObservationIgnored nonisolated(unsafe) var audioSessionObserver: Any?
     @ObservationIgnored nonisolated(unsafe) var rateObserver: NSKeyValueObservation?
-    /// True while the video is being routed to an external display via AirPlay.
-    public internal(set) var isAirPlaying: Bool = false
-    @ObservationIgnored nonisolated(unsafe) var airPlayObserver: NSKeyValueObservation?
     /// Retains the playlist loader behind the tvOS "4K via AV1" item (AVAssetResourceLoader
     /// holds its delegate weakly). Replaced on each AV1 attempt.
     @ObservationIgnored var av1PlaylistLoader: InMemoryPlaylistLoader?
@@ -285,7 +272,7 @@ public final class PlaybackViewModel {
     var timeToPlayMs: Int = 0
     /// Elapsed ms from `load()` to the quality-ramp task firing (~readyToPlay + 800 ms). 0 = not yet measured.
     var timeToHighQualityMs: Int = 0
-    /// Cache hit/miss summary set at load time (e.g. "pi:HIT wkHLS:MISS").
+    /// Cache hit/miss summary set at load time (e.g. "pi:HIT").
     var cacheStatusSummary: String = ""
     /// Task running the exhaustive retry loop; cancelled on new load or retryLoad.
     var exhaustiveRetryTask: Task<Void, Never>?
@@ -352,10 +339,6 @@ public final class PlaybackViewModel {
     // AVMediaSelectionGroup (forwarded to AudioTrackManager)
 
     // Caption cues (forwarded to CaptionsManager)
-    /// Timestamp of the last commitScrub(). Used to ignore the spurious
-    /// beginScrubbing() that SwiftUI's Slider fires immediately after commitScrub
-    /// causes a binding re-evaluation and the slider thumb re-positions itself.
-    var lastCommitScrubTime: Date = .distantPast
     /// Debounce task for preview seeks while dragging the slider.
     /// Fires a seek after the thumb has been held still for 300 ms.
     var seekDebounceTask: Task<Void, Never>?
@@ -378,12 +361,6 @@ public final class PlaybackViewModel {
     /// By the time exhaustiveRetry reaches Phase 1, the result is typically ready —
     /// eliminating the sequential ~0.5 s Phase 1 network fetch.
     var tvEmbeddedEarlyTask: Task<PlayerInfo?, Never>?
-
-    /// Set to `true` when WKWebView HLS fails with a CDN permission error (HTTP 403 /
-    /// "You do not have permission"). Cleared by load(). When set, serial WKWebView
-    /// extraction is skipped in exhaustiveRetry — a fresh extraction yields the same
-    /// URL signed by the same CDN session, so the same 403 is guaranteed.
-    var wkHLSPermissionDenied: Bool = false
 
     // fix12: videoId of the item stop() left alive in player.currentItem (parked).
     // When load() is called for the same id and the item is still .readyToPlay, the
@@ -452,7 +429,6 @@ public final class PlaybackViewModel {
         setupPlaybackFailureObservers()
         setupRemoteCommandCenter()
         setupAudioSessionObserver()
-        setupAirPlayObserver()
 
         // Wire delegates (self is now fully initialised).
         sbm.delegate = self
@@ -473,7 +449,6 @@ public final class PlaybackViewModel {
         playbackFailureObserverTask?.cancel()
         errorLogObserverTask?.cancel()
         itemStatusObserver?.invalidate()
-        airPlayObserver?.invalidate()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.removeTarget(nil)
@@ -548,12 +523,10 @@ extension PlaybackViewModel: QualityEventHandler {
         case .revertToAuto:
             playerLog.notice("Quality-switch failed — reverting selectedFormat to Auto")
             qualityManager.selectedFormat = nil
-            toastMessage = "Quality unavailable — reverting to Auto"
             await qualityManager.reloadHLSItem(seekTo: currentTime, quality: .auto)
         case .retryWithH264Cap:
             playerLog.notice("Auto HLS Cannot Decode — retrying with H.264 bitrate cap")
             qualityManager.hasAppliedH264Cap = true
-            toastMessage = "Adjusting quality for this device…"
             await qualityManager.reloadHLSItemH264Capped(seekTo: currentTime)
         case .fail(let e):
             self.error = e
@@ -584,7 +557,6 @@ extension PlaybackViewModel: QualityEventHandler {
             activeId: active.id,
             activeTitle: active.title
         )
-        toastMessage = "⚠️ Wrong video loaded — report sent"
     }
 }
 

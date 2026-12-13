@@ -12,10 +12,6 @@ struct SmartTubeTVApp: App {
     @State private var browseViewModel: BrowseViewModel
     @State private var settingsStore: SettingsStore
     @Environment(\.scenePhase) private var scenePhase
-    /// Shared download service — required by RootView and VideoCardView even on
-    /// tvOS (where downloads are disabled in UI). Must be present in the environment
-    /// or SwiftUI throws a fatal "No Observable object of type VideoDownloadService"
-    /// error at launch.
 
     init() {
         let settingsStore = SettingsStore()

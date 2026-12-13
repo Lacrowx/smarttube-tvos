@@ -4,7 +4,6 @@ import SwiftUI
 // MARK: - AddRSSFeedView
 
 /// Sheet that lets the user add a new RSS feed URL.
-
 struct AddRSSFeedView: View {
     @State private var feedURL: String = ""
     @State private var feedTitle: String = ""

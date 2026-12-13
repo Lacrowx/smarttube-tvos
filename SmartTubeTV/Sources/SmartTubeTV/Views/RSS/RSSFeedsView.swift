@@ -5,7 +5,6 @@ import SwiftUI
 
 /// Shows videos from all active user-added RSS feed subscriptions.
 /// Mimics the queue/playlist layout (compact card list, newest-first).
-
 struct RSSFeedsView: View {
     @Environment(SettingsStore.self) private var store
     @State private var vm = RSSFeedsViewModel()

@@ -83,7 +83,7 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
         }
 
         // ── Pre-warm pause ────────────────────────────────────────────────────
-        // Allow BotGuardWebViewRunner 4 s to begin pre-warming before cold timer starts.
+        // Give the app 4 s to settle before the cold timer starts.
         Thread.sleep(forTimeInterval: 4.0)
 
         // ── Video 0: cold start ───────────────────────────────────────────────

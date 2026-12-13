@@ -1,19 +1,5 @@
 import SwiftUI
 
-// MARK: - ScrollOffsetRestorer
-
-/// A zero-size `UIViewRepresentable` that restores the scrollable offset of the nearest
-/// ancestor `UIScrollView` once, then calls `onComplete`.
-///
-/// Always keep this view in the content (don't add/remove conditionally — that would
-/// trigger a layout recalculation that resets `contentOffset`). Pass `nil` when no
-/// restore is needed; the view becomes a no-op.
-///
-/// ```swift
-/// // In the ScrollView content (unconditionally):
-/// ScrollOffsetRestorer(targetOffset: restoreOffset) { restoreOffset = nil }
-///     .frame(width: 0, height: 0)
-/// ```
 // MARK: - ScrollOffsetStore
 
 /// Reference-type container that captures a weak reference to the nearest
@@ -71,6 +57,18 @@ struct ScrollOffsetReader: UIViewRepresentable {
 
 // MARK: - ScrollOffsetRestorer
 
+/// A zero-size `UIViewRepresentable` that restores the scrollable offset of the nearest
+/// ancestor `UIScrollView` once, then calls `onComplete`.
+///
+/// Always keep this view in the content (don't add/remove conditionally — that would
+/// trigger a layout recalculation that resets `contentOffset`). Pass `nil` when no
+/// restore is needed; the view becomes a no-op.
+///
+/// ```swift
+/// // In the ScrollView content (unconditionally):
+/// ScrollOffsetRestorer(targetOffset: restoreOffset) { restoreOffset = nil }
+///     .frame(width: 0, height: 0)
+/// ```
 struct ScrollOffsetRestorer: UIViewRepresentable {
     /// Desired `contentOffset.y`. Pass `nil` to do nothing.
     let targetOffset: CGFloat?

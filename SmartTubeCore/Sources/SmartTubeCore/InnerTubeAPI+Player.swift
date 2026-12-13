@@ -51,10 +51,9 @@ extension InnerTubeAPI {
         }
     }
 
-    /// Fetches player info using the Android client.
-    /// Used as the primary download fallback: Android CDN URLs are signed with
-    /// `c=ANDROID` and are reliably downloadable with a standard Android UA.
-    /// Unlike TVHTML5-signed URLs, these do not require session cookies.
+    /// Fetches player info using the Android client (a playback fallback). Its CDN URLs
+    /// are signed with `c=ANDROID` and load with a standard Android UA; unlike
+    /// TVHTML5-signed URLs, they do not require session cookies.
     public func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo {
         var body = makeBody(client: androidClientContext)
         body["videoId"] = videoId
