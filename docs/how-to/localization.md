@@ -7,24 +7,26 @@
 ### Languages
 | Code | Language | Coverage |
 |------|----------|----------|
-| `ar` | Arabic | 100% |
-| `de` | German | 100% |
+| `ar` | Arabic | 95% |
+| `de` | German | 95% |
 | `en` | English (source) | — |
-| `es` | Spanish | 100% |
-| `fr` | French | 100% |
-| `hi` | Hindi | 100% |
-| `id` | Indonesian | 100% |
-| `it` | Italian | 100% |
-| `ja` | Japanese | 100% |
-| `ko` | Korean | 100% |
-| `pt-BR` | Portuguese (Brazil) | 100% |
-| `ru` | Russian | 100% |
-| `sr` | Serbian | 100% |
-| `hr` | Croatian | 100% |
-| `tr` | Turkish | 100% |
-| `zh-Hans` | Chinese (Simplified) | 100% |
+| `es` | Spanish | 95% |
+| `fr` | French | 95% |
+| `hi` | Hindi | 95% |
+| `id` | Indonesian | 95% |
+| `it` | Italian | 95% |
+| `ja` | Japanese | 95% |
+| `ko` | Korean | 95% |
+| `pt-BR` | Portuguese (Brazil) | 95% |
+| `ru` | Russian | 95% |
+| `sr` | Serbian | 95% |
+| `hr` | Croatian | 95% |
+| `tr` | Turkish | 95% |
+| `zh-Hans` | Chinese (Simplified) | 95% |
 
-**Total keys: 196** (plus the empty key). Every key is translated in all 15 languages.
+**Total keys: 186** (plus the empty key). 176 are translated in all 15 languages; the 10 keys
+added in December 2026 (blocked channels, the settings reset and the Stats for Nerds hint) are
+English-only until the script below is run. Check with the coverage snippet at the end.
 
 The strings file lives at:
 ```
@@ -35,9 +37,9 @@ SmartTubeTV/Sources/SmartTubeTV/Localizable.xcstrings
 
 ## Adding or Fixing Translations
 
-The automation script lives alongside the strings file:
+The automation script lives in `scripts/` and finds the strings file relative to the repository root:
 ```
-SmartTubeTV/Sources/SmartTubeTV/translate_strings.py
+scripts/translate_strings.py
 ```
 
 It uses Google Translate (via `deep-translator`, no API key required) and correctly protects `%@`, `%lld`, `%d`, `%.2g` format specifiers from being translated or transliterated.
@@ -56,8 +58,7 @@ The venv lives in `/tmp/` so it is wiped on reboot. Re-run the two commands abov
 ### Dry run — preview what would be translated without writing anything
 
 ```bash
-cd SmartTubeTV/Sources/SmartTubeTV
-/tmp/loctranslate_venv/bin/python3 translate_strings.py --dry-run
+/tmp/loctranslate_venv/bin/python3 scripts/translate_strings.py --dry-run
 ```
 
 ---
@@ -67,8 +68,7 @@ cd SmartTubeTV/Sources/SmartTubeTV
 Run with no flags. The script is **additive only** — it skips any key/language pair that already has a translation.
 
 ```bash
-cd SmartTubeTV/Sources/SmartTubeTV
-/tmp/loctranslate_venv/bin/python3 translate_strings.py
+/tmp/loctranslate_venv/bin/python3 scripts/translate_strings.py
 ```
 
 ---
@@ -78,15 +78,15 @@ cd SmartTubeTV/Sources/SmartTubeTV
 Overwrites every entry for that language, even ones that already exist.
 
 ```bash
-/tmp/loctranslate_venv/bin/python3 translate_strings.py --fix-lang sr
-/tmp/loctranslate_venv/bin/python3 translate_strings.py --fix-lang hr
+/tmp/loctranslate_venv/bin/python3 scripts/translate_strings.py --fix-lang sr
+/tmp/loctranslate_venv/bin/python3 scripts/translate_strings.py --fix-lang hr
 ```
 
 ---
 
 ### Adding a new language
 
-1. Open `translate_strings.py` and add an entry to the `LANG_MAP` dict:
+1. Open `scripts/translate_strings.py` and add an entry to the `LANG_MAP` dict:
    ```python
    LANG_MAP = {
        ...
@@ -95,25 +95,12 @@ Overwrites every entry for that language, even ones that already exist.
    ```
    Use the [xcstrings language code](https://developer.apple.com/documentation/xcode/choosing-localization-regions-and-scripts) as the key and the [Google Translate language code](https://py-googletrans.readthedocs.io/en/latest/#googletrans-languages) as the value. Usually they match; notable exceptions are `pt-BR → pt` and `zh-Hans → zh-CN`.
 
-2. Add the language to `knownRegions` in the Xcode project file:
-   ```
-   SmartTube/SmartTubeApp/SmartTubeApp.xcodeproj/project.pbxproj
-   ```
-   Find the `knownRegions` block and add the new code:
-   ```
-   knownRegions = (
-       Base,
-       en,
-       sr,
-       hr,
-       nl,   ← add here
-   );
-   ```
+2. Add the language in Xcode: open `SmartTubeApp/SmartTubeApp.xcodeproj`, select the project,
+   then Info › Localizations › +. Do not edit `project.pbxproj` by hand (a hook blocks it).
 
 3. Run the script:
    ```bash
-   cd SmartTubeTV/Sources/SmartTubeTV
-   /tmp/loctranslate_venv/bin/python3 translate_strings.py
+   /tmp/loctranslate_venv/bin/python3 scripts/translate_strings.py
    ```
 
 4. Commit both `Localizable.xcstrings` and `project.pbxproj`.
@@ -122,16 +109,15 @@ Overwrites every entry for that language, even ones that already exist.
 
 ### Adding new localised strings (developer workflow)
 
-When a developer adds a new string in Swift, they use `String(localized:)` with a key that is the English text itself:
+New strings use the English text itself as the key: a literal in `Text("My New Feature")` or
+`String(localized: "My New Feature", bundle: .module)`.
 
-```swift
-Text(String(localized: "My New Feature"))
-```
-
-Xcode will extract it into `Localizable.xcstrings` with an empty `localizations` dict. After merging, run the script once to fill all languages automatically:
+Xcode extracts it into `Localizable.xcstrings` with an empty `localizations` dict when it builds the
+package. New keys stay English-only until the script is run, so run it once after adding strings
+(it fills only the missing key/language pairs), review the result and commit the strings file:
 
 ```bash
-/tmp/loctranslate_venv/bin/python3 translate_strings.py
+/tmp/loctranslate_venv/bin/python3 scripts/translate_strings.py
 ```
 
 ---
@@ -139,10 +125,9 @@ Xcode will extract it into `Localizable.xcstrings` with an empty `localizations`
 ## Checking coverage
 
 ```bash
-cd SmartTubeTV/Sources/SmartTubeTV
 python3 - <<'EOF'
 import json
-with open('Localizable.xcstrings') as f:
+with open('SmartTubeTV/Sources/SmartTubeTV/Localizable.xcstrings') as f:
     data = json.load(f)
 strings = data['strings']
 total = len(strings)

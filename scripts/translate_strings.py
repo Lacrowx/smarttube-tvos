@@ -2,12 +2,11 @@
 """
 Automate localization for Localizable.xcstrings.
 
-- Adds Serbian (sr) and Croatian (hr) translations for all keys.
-- Fills the 19 untranslated keys in every other language.
+- Fills every missing key/language pair (additive; --fix-lang <code> redoes one language).
 - Protects format specifiers (%@, %lld, %.2g, etc.) during translation.
 
-Usage:
-    /tmp/loctranslate_venv/bin/python3 translate_strings.py [--dry-run]
+Usage (from the repository root):
+    /tmp/loctranslate_venv/bin/python3 scripts/translate_strings.py [--dry-run]
 """
 
 import json
@@ -16,7 +15,9 @@ import sys
 import time
 from pathlib import Path
 
-XCSTRINGS_PATH = Path(__file__).parent / "Localizable.xcstrings"
+XCSTRINGS_PATH = (
+    Path(__file__).resolve().parent.parent / "SmartTubeTV" / "Sources" / "SmartTubeTV" / "Localizable.xcstrings"
+)
 
 # xcstrings lang code → GoogleTranslator lang code
 LANG_MAP = {
