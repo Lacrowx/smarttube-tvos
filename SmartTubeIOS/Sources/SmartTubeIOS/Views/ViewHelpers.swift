@@ -205,6 +205,7 @@ enum AppSymbol {
 
     // MARK: - Content
     static let stackLayers = "square.stack"
+    static let trash = "trash"
     static let tvMediabox = "tv.and.mediabox"
     static let tvPlay = "play.tv"
 

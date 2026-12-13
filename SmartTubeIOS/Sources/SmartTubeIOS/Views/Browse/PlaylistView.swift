@@ -40,33 +40,21 @@ public struct PlaylistView: View {
             }
         }
         .navigationTitle(playlistTitle)
+        #if os(tvOS)
+        // tvOS pins a navigation title and toolbar buttons over the scrolling cards, so the list
+        // has its own header (`header`). The bar stays for the loading and empty states.
+        .toolbar(vm.videos.isEmpty ? .visible : .hidden, for: .navigationBar)
+        #else
         .toolbar {
             if playlistId == CurrentQueueStore.playlistID {
-                #if os(iOS) || os(tvOS)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .destructive) {
-                        Task {
-                            await CurrentQueueStore.shared.clear()
-                            dismiss()
-                        }
-                    } label: {
-                        Label("Clear Queue", systemImage: "trash")
-                    }
-                }
+                #if os(iOS)
+                ToolbarItem(placement: .topBarTrailing) { clearQueueButton }
                 #else
-                ToolbarItem {
-                    Button(role: .destructive) {
-                        Task {
-                            await CurrentQueueStore.shared.clear()
-                            dismiss()
-                        }
-                    } label: {
-                        Label("Clear Queue", systemImage: "trash")
-                    }
-                }
+                ToolbarItem { clearQueueButton }
                 #endif
             }
         }
+        #endif
         .onAppear {
             vm.load(playlistId: playlistId)
         }
@@ -88,8 +76,43 @@ public struct PlaylistView: View {
         }
     }
 
+    private var clearQueueButton: some View {
+        Button(role: .destructive) {
+            Task {
+                await CurrentQueueStore.shared.clear()
+                dismiss()
+            }
+        } label: {
+            Label("Clear Queue", systemImage: AppSymbol.trash)
+        }
+    }
+
+    #if os(tvOS)
+    /// The playlist's title, and the queue's Clear button, scrolling with the videos.
+    private var header: some View {
+        HStack(spacing: 40) {
+            Text(playlistTitle)
+                .font(.title2.weight(.bold))
+                .lineLimit(2)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if playlistId == CurrentQueueStore.playlistID {
+                // Its natural width: squeezed, the label was cut to "Clea…ueue".
+                clearQueueButton.fixedSize()
+            }
+        }
+        .padding(.horizontal)
+        .padding(.top, 8)
+        // Up from any card reaches the button, not only from the card below it.
+        .focusSection()
+    }
+    #endif
+
     private var content: some View {
         ScrollView {
+            #if os(tvOS)
+            header
+            #endif
             if store.settings.compactThumbnails {
 
                 LazyVStack(spacing: 0) {
