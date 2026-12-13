@@ -10,6 +10,7 @@ extension PlaybackViewModel {
         // Persist the user's choice so it can be re-applied to the next video.
         // nil means "captions off" and clears the preference.
         settings.preferredCaptionLanguage = track?.languageCode
+        persistCaptionLanguage?(track?.languageCode)
     }
 
     func updateCaptionCue(for time: TimeInterval) {

@@ -3,7 +3,7 @@ import Foundation
 // MARK: - AppSettings
 
 /// Persisted app-wide preferences (mirrors Android `PlayerData`, `MainUIData`, `GeneralData`, etc.).
-public struct AppSettings: Codable {
+public struct AppSettings: Codable, Equatable {
     // MARK: Player
     public var preferredQuality: VideoQuality
     public var playbackSpeed: Double

@@ -74,6 +74,10 @@ extension PlayerView {
         .onAppear {
             swipeLog.notice("[PlayerView] onAppear id=\(video.id)")
             isVisible = true
+            // Before loading: the first video's history, SponsorBlock and requests need them.
+            vm.updateSettings(store.settings)
+            vm.updateAuthToken(authService.accessToken)
+            vm.persistCaptionLanguage = { store.settings.preferredCaptionLanguage = $0 }
             if vm.currentVideoId == video.id {
                 // Spurious appear (e.g. a sheet temporarily covered us) — only resume
                 // if playback was active before the view disappeared, so an intentional
@@ -84,11 +88,10 @@ extension PlayerView {
             } else {
                 vm.load(video: video)
             }
-            vm.updateSettings(store.settings)
             // After the settings: the channel's remembered speed needs them.
             vm.setPlaybackSpeed(vm.effectivePlaybackSpeed)
-            vm.updateAuthToken(authService.accessToken)
         }
+        .onChange(of: store.settings) { _, settings in vm.updateSettings(settings) }
         .onDisappear {
             swipeLog.notice("[PlayerView] onDisappear id=\(video.id) isInBackground=\(isInBackground)")
             isVisible = false

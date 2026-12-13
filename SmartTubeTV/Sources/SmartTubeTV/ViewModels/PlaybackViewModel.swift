@@ -376,6 +376,9 @@ public final class PlaybackViewModel {
     let api: InnerTubeAPI
     let sponsorBlock: SponsorBlockService
     public var settings: AppSettings
+    /// Saves a caption language pick to the app's settings (the view wires it to the store);
+    /// `settings` is only this player's copy.
+    @ObservationIgnored public var persistCaptionLanguage: (@MainActor (String?) -> Void)?
     var hasAuthToken: Bool = false
     var currentAuthToken: String? = nil
 
