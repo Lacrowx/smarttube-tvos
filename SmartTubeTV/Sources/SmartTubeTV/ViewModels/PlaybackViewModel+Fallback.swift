@@ -550,24 +550,17 @@ extension PlaybackViewModel {
                 // Guard: if every adaptive video URL has rqh=1, AVURLAsset.loadTracks stalls
                 // for ~8 s on the CDN's byte-range probe because rqh=1 requires CDN auth that
                 // URLSession cannot provide (same class of stall as SABR but shorter timeout).
-                // Skip composition and route to WKWebView HLS (spc=-authenticated).
-                // Exception: if a WKWebView-extracted pot= token is available (Option B), the
-                // adaptive URLs have already had &pot=<token> appended via applyingPoToken(),
-                // so CDN auth may succeed — attempt composition before falling through.
+                // Skip composition and fall through.
             } else if info.containsRqhAdaptiveFormats {
-                let hasPot = await api.hasPoToken(for: video.id)
                 // ANDROID_VR is exempt from CDN rqh=1 enforcement (no GVS_PO_TOKEN_POLICY
                 // defined for android_vr per yt-dlp source). attemptComposition also has
                 // this exemption via isAndroidVR, but it was unreachable from here because
                 // this guard returned early before calling it. Allow VR through directly.
                 let isAndroidVRLabel = label.contains("AndroidVR") || label.contains("ANDROID_VR")
-                if hasPot || isAndroidVRLabel {
+                if isAndroidVRLabel {
                     // fix2: Pre-fetch TVEmbedded concurrently while AndroidVR rqh=1 composition
                     // times out (2s on tvOS). By the time the timeout fires and exhaustiveRetry
                     // reaches Phase 1, the result is ready — eliminating the sequential ~0.5s fetch.
-                    // Fire for all AndroidVR attempts regardless of hasPot: the pot= token doesn't
-                    // prevent the CDN from enforcing rqh=1 at the segment level (only firstByte
-                    // probe returns 206; actual segments still reject with rqh=1).
                     if isAndroidVRLabel, tvEmbeddedEarlyTask == nil {
                         let prefetchVideoId = video.id
                         tvEmbeddedEarlyTask = Task { [weak self] in
@@ -577,7 +570,7 @@ extension PlaybackViewModel {
                         playerLog.notice("[\(label)] fix2: started TVEmbedded early pre-fetch alongside rqh=1 timeout")
                     }
                     playerLog.notice(
-                        "[\(label)] rqh=1 but \(hasPot ? "pot= token available" : "ANDROID_VR exempt") — attempting adaptive composition"
+                        "[\(label)] rqh=1 but ANDROID_VR exempt — attempting adaptive composition"
                     )
                     if await attemptComposition(
                         videoURL: videoURL, audioURL: audioURL,
@@ -585,7 +578,7 @@ extension PlaybackViewModel {
                     {
                         return true
                     }
-                    playerLog.notice("[\(label)] adaptive composition with pot= failed — falling through")
+                    playerLog.notice("[\(label)] rqh=1 adaptive composition failed — falling through")
                 } else {
                     playerLog.notice(
                         "[\(label)] All adaptive video URLs are rqh=1 — skipping 8 s loadTracks stall, falling through")
@@ -856,9 +849,9 @@ extension PlaybackViewModel {
             URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "c" })?.value?.uppercased() ?? ""
 
-        // Skip every rqh=1 stream by default — no client works without a pot= token.
+        // Skip every rqh=1 stream by default.
         // Exception: TVAuth (TVHTML5) with a valid Bearer token. The official YouTube TV
-        // app plays TVHTML5 rqh=1 adaptive streams without BotGuard — Bearer token may
+        // app plays TVHTML5 rqh=1 adaptive streams — the Bearer token may
         // satisfy CDN auth for authenticated TV sessions. An 8-second timeout (added to
         // the raceStream below) prevents indefinite hangs if the CDN holds the connection.
         let isTVAuthBearer = label.contains("TVAuth") && hasAuthToken && currentAuthToken != nil

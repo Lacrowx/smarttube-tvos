@@ -112,13 +112,6 @@ public struct AppSettings: Codable, Equatable {
     // MARK: DeArrow
     public var deArrowEnabled: Bool
 
-    // MARK: Network
-    /// Optional URL of a self-hosted poToken microservice (e.g. youtube-trusted-session-generator).
-    /// When set, `ServerPoTokenProvider` is wired up to `InnerTubeAPI` so poToken is injected
-    /// into every `/player` request. Nil by default — no token is sent until the user configures
-    /// a server URL (see docs/potoken.md §Step 5).
-    public var poTokenServiceURL: URL?
-
     // MARK: Audio-only mode
     /// When `true`, videos load only the audio stream and display the thumbnail.
     /// ~90% data reduction vs 1080p. Live streams are excluded automatically.
@@ -325,7 +318,6 @@ public struct AppSettings: Codable, Equatable {
         preferredAudioLanguage = nil
         preferredCaptionLanguage = nil
         deArrowEnabled = false
-        poTokenServiceURL = nil
         audioOnlyMode = false
         preferH264 = false
         tvVideoCodec = .vp9
@@ -388,7 +380,6 @@ extension AppSettings {
         case preferredAudioLanguage
         case preferredCaptionLanguage
         case deArrowEnabled
-        case poTokenServiceURL
         case audioOnlyMode
         case preferH264
         case tvVideoCodec
@@ -440,7 +431,6 @@ extension AppSettings {
         preferredCaptionLanguage = c.safeDecode(
             String?.self, forKey: .preferredCaptionLanguage, default: d.preferredCaptionLanguage)
         deArrowEnabled = c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: d.deArrowEnabled)
-        poTokenServiceURL = c.safeDecode(URL?.self, forKey: .poTokenServiceURL, default: d.poTokenServiceURL)
         audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: d.audioOnlyMode)
         preferH264 = c.safeDecode(Bool.self, forKey: .preferH264, default: d.preferH264)
         // Settings saved before the Video Codec picker existed: "Prefer H.264 Codec" on means H.264.

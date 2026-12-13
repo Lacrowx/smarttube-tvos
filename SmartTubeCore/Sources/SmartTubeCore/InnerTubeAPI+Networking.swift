@@ -80,8 +80,7 @@ extension InnerTubeAPI {
     // MARK: - Body builders
 
     func makeBody(
-        client: [String: Any], continuationToken: String? = nil, includeVisitorData: Bool = false,
-        includePoToken: Bool = false
+        client: [String: Any], continuationToken: String? = nil, includeVisitorData: Bool = false
     ) -> [String: Any] {
         var body: [String: Any] = ["context": client]
         if let token = continuationToken {
@@ -89,9 +88,6 @@ extension InnerTubeAPI {
         }
         if includeVisitorData, let visitor = visitorData {
             body["visitorData"] = visitor
-        }
-        if includePoToken, let pot = poToken {
-            body["serviceIntegrityDimensions"] = ["poToken": pot]
         }
         return body
     }
@@ -680,8 +676,7 @@ extension InnerTubeAPI {
         }
         if authStatus != "unauthenticated" { activeChannel.apply(to: &request) }
         // Use the override visitor ID (from WKWebView guide call) when provided, so the
-        // X-Goog-Visitor-Id header matches the context.client.visitorData in the body and
-        // the minted BotGuard pot= token identifier — required for CDN URL validation.
+        // X-Goog-Visitor-Id header matches the context.client.visitorData in the body.
         let effectiveVD = visitorIdOverride ?? visitorData
         if let vd = effectiveVD {
             request.setValue(vd, forHTTPHeaderField: "X-Goog-Visitor-Id")

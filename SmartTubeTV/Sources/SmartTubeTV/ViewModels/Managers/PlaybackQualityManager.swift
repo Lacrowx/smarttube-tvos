@@ -533,9 +533,6 @@ final class PlaybackQualityManager {
     /// Returns `true` when `url` contains `rqh=1`, indicating YouTube CDN Proof-of-Origin
     /// enforcement. Without a PO token, the CDN holds the TCP connection open indefinitely
     /// instead of rejecting the request — `AVURLAsset.loadTracks` hangs forever on these.
-    ///
-    /// Returns `false` when `pot=` is already present — a valid PO token satisfies the
-    /// rqh=1 enforcement, so the DASH rebuild is safe to proceed.
     static func urlHasRqhEnforcement(_ url: URL) -> Bool {
         guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else {
             return false

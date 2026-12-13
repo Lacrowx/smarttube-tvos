@@ -46,15 +46,6 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     /// variants whose YT-EXT-AUDIO-CONTENT-ID matches this value (dubbed language selection).
     /// When nil, only variants WITHOUT YT-EXT-AUDIO-CONTENT-ID are served (original audio).
     let selectedLanguageContentID: String?
-    /// When non-nil, the proxy:
-    ///  - Rewrites #EXT-X-STREAM-INF variant URIs in the master manifest to the proxy scheme
-    ///    so that variant quality playlists are intercepted and their segment URLs patched.
-    ///  - Appends `?pot=<token>` to every segment URL in variant playlists so that
-    ///    AVFoundation's native CDN fetch includes the BotGuard proof-of-origin token.
-    ///    Segments remain https:// (not proxied); only the URL query params are enriched.
-    /// This unlocks rqh=1-enforced HLS segments served via the WEB client (web_safari)
-    /// when a valid minted BotGuard token is available but spc= is not.
-    let poToken: String?
     /// Optional compatibility filter applied to master manifests before URI rewriting.
     /// The filter runs only when `allowedVideoCodecs` is set; `maximumVideoHeight` is optional.
     let maximumVideoHeight: Int?
@@ -69,13 +60,12 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     init(
         ua: String,
         webViewCookies: [HTTPCookie] = [], selectedLanguageContentID: String? = nil,
-        poToken: String? = nil, maximumVideoHeight: Int? = nil,
+        maximumVideoHeight: Int? = nil,
         allowedVideoCodecs: [String]? = nil
     ) {
         self.ua = ua
         self.webViewCookies = webViewCookies
         self.selectedLanguageContentID = selectedLanguageContentID
-        self.poToken = poToken
         self.maximumVideoHeight = maximumVideoHeight
         self.allowedVideoCodecs = allowedVideoCodecs
     }
@@ -312,20 +302,11 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         // manifest.googlevideo.com rejects → loadMediaSelectionGroup returns nil/empty →
         // availableAudioTracks stays empty → audio language selector never appears.
         //
-        // When poToken is set (BotGuard WEB client HLS path), also rewrite #EXT-X-STREAM-INF
-        // variant URIs to the proxy scheme. This lets the proxy intercept the per-quality variant
-        // playlists and append ?pot=<token> to every segment URL within them (Step 4). Segment
-        // binary data remains https:// (never proxied) to avoid CoreMediaErrorDomain -12881.
-        // Without this, AVPlayer fetches variant playlists natively and then fetches segments
-        // without pot=, which YouTube CDN rejects with 403 (rqh=1 enforcement).
-        //
         // Only #EXT-X-MEDIA playlist URIs are rewritten normally. Segment URLs inside rendition
         // playlists remain https:// and are served natively by AVPlayer (binary media data
         // cannot be routed through AVAssetResourceLoaderDelegate without -12881).
         // fix22: #EXT-X-STREAM-INF variant URIs are now ALWAYS rewritten to the proxy scheme
-        // so that AVFoundation fetches variant playlists via the proxy with desktop-Safari UA
-        // regardless of whether a poToken is available. When poToken is also set, Step 4
-        // additionally injects pot= into every segment URL within those variant playlists.
+        // so that AVFoundation fetches variant playlists via the proxy with desktop-Safari UA.
         if isMasterManifest {
             let lines = text.components(separatedBy: "\n")
             // Diagnostic: log first #EXT-X-MEDIA:TYPE=AUDIO line to verify URI quote format.
@@ -350,8 +331,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                 // fix22: Always rewrite #EXT-X-STREAM-INF variant URLs to proxy scheme so that
                 // AVFoundation fetches variant playlists via the proxy with desktop-Safari UA.
                 // Without this, AVFoundation uses iOS UA and manifest.googlevideo.com rejects
-                // the request with 403 when no poToken is available. When poToken is set,
-                // Step 4 additionally injects pot= into segment URLs within the variant playlist.
+                // the request with 403.
                 let trimmed = line.trimmingCharacters(in: .whitespaces)
                 if !trimmed.isEmpty && trimmed.hasPrefix("https://") {
                     variantCount += 1
@@ -422,36 +402,6 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                         "[HLSProxy] language filter: lang=\(langDisplay) matched 0 variants — serving unfiltered manifest"
                     )
                 }
-            }
-        }
-
-        // Step 4: For variant quality playlists (non-master), inject pot= into segment URLs.
-        // When poToken is set, AVFoundation routes variant playlist requests through this proxy
-        // (because the master manifest rewriting in Step 2 converted variant URLs to proxy scheme).
-        // Here, we append ?pot=<token> to every segment URL in the variant playlist.
-        // NOTE: segments must remain https:// — AVAssetResourceLoaderDelegate cannot serve binary
-        // segment data (causes -12881 / -12753 / -12860 errors). AVPlayer fetches https:// segments
-        // natively; the pot= token in the URL query string authenticates the CDN request directly.
-        // When pot=nil, segments remain https:// unchanged — the CDN either accepts them with a warm
-        // session or falls back to another path. fix22a already proxies variant playlists regardless
-        // of pot=, so the UA-rejection issue is limited to individual segment fetches.
-        if !isMasterManifest, let pot = poToken {
-            let lines = text.components(separatedBy: "\n")
-            var injectedCount = 0
-            let patchedLines: [String] = lines.map { line in
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                guard !trimmed.isEmpty, !trimmed.hasPrefix("#") else { return line }
-                // Segment URL: append pot= and keep as https:// for native AVPlayer fetch.
-                // CDN validates rqh=1 segment auth via pot= query param (no proxy needed).
-                let sep = trimmed.contains("?") ? "&" : "?"
-                injectedCount += 1
-                return trimmed + "\(sep)pot=\(pot)"
-            }
-            if injectedCount > 0 {
-                proxyLog.notice(
-                    "[HLSProxy] pot= injected into \(injectedCount) segment URL(s) in variant playlist (https:// native)"
-                )
-                text = patchedLines.joined(separator: "\n")
             }
         }
 

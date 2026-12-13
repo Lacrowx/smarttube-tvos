@@ -10,25 +10,12 @@ extension InnerTubeAPI {
     // MARK: - Player stream URLs
 
     public func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo {
-        // Include serviceIntegrityDimensions.poToken in the request body when a token
-        // is stored — this tells YouTube's backend the request is pot-authenticated so
-        // the returned stream URLs can be accessed by the CDN with &pot= validation.
-        let hasPot = poToken != nil && poTokenVideoId == videoId
-        var body = makeBody(client: iosClientContext, includePoToken: hasPot)
+        var body = makeBody(client: iosClientContext)
         body["videoId"] = videoId
         body["racyCheckOk"] = true
         body["contentCheckOk"] = true
         let data = try await postPlayer(body: body)
-        var info = try parsePlayerInfo(from: data, videoId: videoId)
-        // Apply a WKWebView-extracted pot= token (Option B) when available.
-        // The token is stored by storeExternalPoToken() after the hidden WKWebView
-        // extracts it from the YouTube player's /player API request body.
-        if hasPot, let pot = poToken {
-            tubeLog.notice(
-                "[InnerTube] ✅ poToken applied to \(videoId, privacy: .public) via iOS client (len=\(pot.count))")
-            info = info.applyingPoToken(pot)
-        }
-        return info
+        return try parsePlayerInfo(from: data, videoId: videoId)
     }
 
     /// The iOS client's answer, or VisionOS's when YouTube gives the iOS client formats without
@@ -283,18 +270,12 @@ extension InnerTubeAPI {
     /// may cause YouTube to return an HLS manifest and adaptive streams without `rqh=1`.
     /// Falls back to `fetchPlayerInfo` (unauthenticated) when no auth token is stored.
     public func fetchPlayerInfoiOSAuthenticated(videoId: String) async throws -> PlayerInfo {
-        var body = makeBody(client: iosClientContext, includePoToken: true)
+        var body = makeBody(client: iosClientContext)
         body["videoId"] = videoId
         body["racyCheckOk"] = true
         body["contentCheckOk"] = true
         let data = try await postPlayerAuthenticated(body: body)
-        var info = try parsePlayerInfo(from: data, videoId: videoId)
-        if let pot = poToken, poTokenVideoId == videoId {
-            tubeLog.notice(
-                "[InnerTube] ✅ poToken applied to \(videoId, privacy: .public) via iOS-auth client (len=\(pot.count))")
-            info = info.applyingPoToken(pot)
-        }
-        return info
+        return try parsePlayerInfo(from: data, videoId: videoId)
     }
 
     public func fetchPlayerInfoAuthenticated(videoId: String) async throws -> PlayerInfo {

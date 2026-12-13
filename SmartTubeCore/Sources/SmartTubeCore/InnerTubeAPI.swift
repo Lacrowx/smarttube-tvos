@@ -41,40 +41,8 @@ public actor InnerTubeAPI {
     /// When the last homepage download for the STS failed; it is not retried for a while.
     var signatureTimestampFailedAt: Date?
 
-    // MARK: - poToken storage (Step 1)
-    //
-    // Populated by a PoTokenProvider (BotGuardClient).
-    // All injection points are gated on `poToken != nil` (zero behaviour change when nil).
-    var poToken: String?
-    var poTokenVideoId: String?
-
     /// The current visitor data identifier (from the most recent InnerTube response). Tests read it.
     func currentVisitorData() -> String? { visitorData }
-
-    // MARK: - PoToken API
-
-    /// Returns true when a PO token is cached for the given video ID.
-    /// Used by `tryAllStreams` to decide whether to attempt rqh=1 adaptive composition.
-    public func hasPoToken(for videoId: String) -> Bool {
-        return poToken != nil && poTokenVideoId == videoId
-    }
-
-    /// Fetches a PO token from the configured provider in the background and caches it
-    /// in `poToken`/`poTokenVideoId`. Call this fire-and-forget when starting a video load
-    /// so the token is available for subsequent retry attempts without blocking the
-    /// primary fetch path. BotGuardClient caches within its TTL (~1h), so this is fast
-    /// after the first successful pipeline run.
-    public func prefetchPoToken(for videoId: String) async {
-        guard let provider = poTokenProvider, poToken == nil || poTokenVideoId != videoId else { return }
-        if let pot = try? await provider.token(for: videoId) {
-            poToken = pot
-            poTokenVideoId = videoId
-            tubeLog.notice("[InnerTube] prefetchPoToken ✅ (len=\(pot.count)) for \(videoId, privacy: .public)")
-        }
-    }
-
-    // MARK: - PoTokenProvider
-    let poTokenProvider: (any PoTokenProvider)?
 
     // MARK: - Network path monitoring
     //
@@ -249,7 +217,7 @@ public actor InnerTubeAPI {
     static let requestTimeoutInterval: TimeInterval = 30
 
     public init(
-        authToken: String? = nil, poTokenProvider: (any PoTokenProvider)? = nil,
+        authToken: String? = nil,
         activeChannel: ActiveChannel = .shared
     ) {
         let config = URLSessionConfiguration.default
@@ -263,7 +231,6 @@ public actor InnerTubeAPI {
         config.waitsForConnectivity = false
         self.session = URLSession(configuration: config)
         self.authToken = authToken
-        self.poTokenProvider = poTokenProvider
         self.activeChannel = activeChannel
         // Start observing network path changes so visitorData is cleared on network transitions.
         // Callbacks arrive on pathMonitor's private queue; actor re-entry via Task is safe.
@@ -278,7 +245,6 @@ public actor InnerTubeAPI {
     init(authToken: String?, session: URLSession, activeChannel: ActiveChannel = ActiveChannel()) {
         self.session = session
         self.authToken = authToken
-        self.poTokenProvider = nil
         self.activeChannel = activeChannel
     }
 

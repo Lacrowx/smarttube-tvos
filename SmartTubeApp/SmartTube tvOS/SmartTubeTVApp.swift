@@ -16,13 +16,7 @@ struct SmartTubeTVApp: App {
     init() {
         UserDefaultsSizeWatch.start()
         let settingsStore = SettingsStore()
-        let poTokenProvider: (any PoTokenProvider)? = {
-            if let url = settingsStore.settings.poTokenServiceURL {
-                return ServerPoTokenProvider(serviceURL: url)
-            }
-            return BotGuardClient()
-        }()
-        let api = InnerTubeAPI(authToken: nil, poTokenProvider: poTokenProvider)
+        let api = InnerTubeAPI(authToken: nil)
         _api = State(initialValue: api)
         let authService = AuthService()
         // A signed-in request that comes back 401 gets one refresh and one retry.

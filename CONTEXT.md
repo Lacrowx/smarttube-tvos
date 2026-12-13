@@ -17,8 +17,6 @@ Naming a new module after a concept not listed here requires adding the term in 
   "fallback path" — both blur the distinction between a method and the cascade that orders them.
 - **Client profile** — an InnerTube client context: WEB, iOS, TVHTML5, MWEB, Android, AndroidVR,
   VisionOS, WebSafari, WebCreator. Each has its own auth rules, API key, and available fields.
-- **PoToken / BotGuard** — the proof-of-origin token YouTube requires for some playback requests,
-  and the JS-challenge-solving pipeline (`BotGuardWebViewRunner`, `BotGuardClient`) that obtains it.
 - **AVPlayer path** — how every video plays: resolve a raw stream URL and hand it to AVPlayer,
   shown in AVKit's native tvOS player.
 - **Queue** — the ordered list of upcoming videos (`CurrentQueueStore`), independent of any one

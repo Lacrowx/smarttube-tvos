@@ -208,6 +208,18 @@ struct AppSettingsMigrationTests {
         #expect(!encoded.contains("backgroundPlayback"))
     }
 
+    @Test("Settings saved with the removed proof-of-origin token server URL still decode")
+    func removedTokenServerURLStillDecodes() throws {
+        let json = Data(
+            """
+            {"poTokenServiceURL": "https://example.com/token", "playbackSpeed": 1.5}
+            """.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(settings.playbackSpeed == 1.5)
+        let encoded = try #require(String(data: JSONEncoder().encode(settings), encoding: .utf8))
+        #expect(!encoded.contains("poToken"))
+    }
+
     // MARK: - Completely empty JSON → all defaults (no crash)
 
     /// Simulates a completely empty JSON object (e.g. corrupted store).

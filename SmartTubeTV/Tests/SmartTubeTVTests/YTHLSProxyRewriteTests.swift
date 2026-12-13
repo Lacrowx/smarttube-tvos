@@ -46,10 +46,4 @@ struct YTHLSProxyRewriteTests {
         #expect(text.contains("#EXTINF:2.500000,\nhttps://example.invalid/seg/len/2500/sq/2"))
         #expect(text.hasSuffix("#EXT-X-ENDLIST"))
     }
-
-    @Test func theTokenIsAppendedToSegmentURLs() {
-        let media = "#EXTM3U\n#EXTINF:5.0,\nhttps://example.invalid/seg?a=1\n#EXT-X-ENDLIST"
-        let text = YTHLSProxyLoader(ua: "ua", poToken: "tok").rewritePlaylist(media, baseURL: base)
-        #expect(text.contains("https://example.invalid/seg?a=1&pot=tok"))
-    }
 }
