@@ -506,10 +506,10 @@ extension PlaybackViewModel: QualityEventHandler {
         case .retry403Recovery:
             if let video = currentVideo {
                 playerLog.notice("Quality-switch 403 — invalidating cache and re-fetching player info")
-                await VideoPreloadCache.shared.invalidatePlayerInfo(for: video.id)
-                HLSManifestCache.shared.invalidate(for: video.id)
                 qualityManager.selectedFormat = nil
-                await retryWith403Recovery(video: video, originalError: error)
+                await recoverFailedQualitySwitch(video: video, error: error)
+            } else {
+                isQualityChangePending = false
             }
         case .revertToAuto:
             playerLog.notice("Quality-switch failed — reverting selectedFormat to Auto")
@@ -520,6 +520,7 @@ extension PlaybackViewModel: QualityEventHandler {
             qualityManager.hasAppliedH264Cap = true
             await qualityManager.reloadHLSItemH264Capped(seekTo: currentTime)
         case .fail(let e):
+            isQualityChangePending = false
             self.error = e
         }
     }

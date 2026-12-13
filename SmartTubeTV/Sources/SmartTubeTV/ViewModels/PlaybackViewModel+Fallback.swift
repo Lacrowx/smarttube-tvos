@@ -910,34 +910,7 @@ extension PlaybackViewModel {
             case .readyToPlay:
                 playerLog.notice("[benchmark] readyToPlay — \(label) — videoId=\(video.id) title=\(video.title)")
                 playerLog.notice("✅ [\(label)] readyToPlay")
-                let itemDur = item.duration.seconds
-                if itemDur.isFinite && itemDur > 0 {
-                    let prevDur = self.duration
-                    self.duration = itemDur
-                    playerLog.notice(
-                        "[duration] updated from AVPlayerItem: \(String(format: "%.1f", itemDur))s (was \(String(format: "%.1f", prevDur))s from metadata)"
-                    )
-                } else if self.duration == 0 {
-                    durationObserverTask?.cancel()
-                    durationObserverTask = Task { [weak self, weak item] in
-                        guard let self, let item else { return }
-                        for await seconds in item.firstValidDurationStream {
-                            guard !Task.isCancelled else { return }
-                            let prev = self.duration
-                            self.duration = seconds
-                            playerLog.notice(
-                                "[duration] deferred KVO update: \(String(format: "%.1f", seconds))s (was \(String(format: "%.1f", prev))s)"
-                            )
-                            break
-                        }
-                    }
-                }
-                if let pos = savedPositionToRestore, pos > 0 {
-                    savedPositionToRestore = nil
-                    seek(to: pos)
-                }
-                loadAudioTracks(from: item)
-                isLoading = false
+                itemBecameReady(item)
                 timeToPlayMs = Int(Date().timeIntervalSince(videoLoadStartedAt) * 1000)
                 lastSuccessfulStreamType = label
                 if timeToPlayMs > 4_000 {
@@ -1225,34 +1198,7 @@ extension PlaybackViewModel {
                 playerLog.notice(
                     "[benchmark] readyToPlay — \(label)/adaptive — videoId=\(video.id) title=\(video.title)")
                 playerLog.notice("✅ [\(label)/adaptive] readyToPlay")
-                let compDur = compositeItem.duration.seconds
-                if compDur.isFinite && compDur > 0 {
-                    let prevDur = self.duration
-                    self.duration = compDur
-                    playerLog.notice(
-                        "[duration] updated from composition AVPlayerItem: \(String(format: "%.1f", compDur))s (was \(String(format: "%.1f", prevDur))s from metadata)"
-                    )
-                } else if self.duration == 0 {
-                    durationObserverTask?.cancel()
-                    durationObserverTask = Task { [weak self, weak compositeItem] in
-                        guard let self, let compositeItem else { return }
-                        for await seconds in compositeItem.firstValidDurationStream {
-                            guard !Task.isCancelled else { return }
-                            let prev = self.duration
-                            self.duration = seconds
-                            playerLog.notice(
-                                "[duration] deferred KVO update: \(String(format: "%.1f", seconds))s (was \(String(format: "%.1f", prev))s)"
-                            )
-                            break
-                        }
-                    }
-                }
-                if let pos = savedPositionToRestore, pos > 0 {
-                    savedPositionToRestore = nil
-                    seek(to: pos)
-                }
-                loadAudioTracks(from: compositeItem)
-                isLoading = false
+                itemBecameReady(compositeItem)
                 timeToPlayMs = Int(Date().timeIntervalSince(videoLoadStartedAt) * 1000)
                 if timeToPlayMs > 4_000 {
                     CrashlyticsLogger.recordSlowVideoLoad(
@@ -1564,9 +1510,7 @@ extension PlaybackViewModel {
                     selectedFormat = nil
                     if statsForNerdsVisible { updateStatsSnapshot() }
                     if let video = currentVideo {
-                        await VideoPreloadCache.shared.invalidatePlayerInfo(for: video.id)
-                        HLSManifestCache.shared.invalidate(for: video.id)
-                        await retryWith403Recovery(video: video, originalError: itemError)
+                        await recoverFailedQualitySwitch(video: video, error: itemError)
                     }
                     return
                 case .unknown:
@@ -1580,9 +1524,7 @@ extension PlaybackViewModel {
             selectedFormat = nil
             if statsForNerdsVisible { updateStatsSnapshot() }
             if let video = currentVideo {
-                await VideoPreloadCache.shared.invalidatePlayerInfo(for: video.id)
-                HLSManifestCache.shared.invalidate(for: video.id)
-                await retryWith403Recovery(video: video, originalError: error)
+                await recoverFailedQualitySwitch(video: video, error: error)
             }
         }
     }

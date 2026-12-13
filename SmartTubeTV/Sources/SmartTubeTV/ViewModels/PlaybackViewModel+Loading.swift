@@ -151,6 +151,7 @@ extension PlaybackViewModel {
         tvCodecInfoFetch?.task.cancel()
         tvCodecInfoFetch = nil
         qualityManager.reset()
+        isQualityChangePending = false
         av1PlaylistLoader = nil
         webMRemuxServer?.stop()
         webMRemuxServer = nil
@@ -722,46 +723,10 @@ extension PlaybackViewModel {
                                 errorDescription: item.error?.localizedDescription
                             )
                         }
-                        // Refresh duration from the AVPlayerItem now that it is
-                        // ready — the API metadata may have been absent (nil) or
-                        // inaccurate, which would leave duration=0 and break scrubbing
-                        // (every seekBar drag computes fraction*0 = 0).
-                        let itemDur = item.duration.seconds
-                        if itemDur.isFinite && itemDur > 0 {
-                            let prevDur = self.duration
-                            self.duration = itemDur
-                            playerLog.notice(
-                                "[duration] updated from AVPlayerItem: \(String(format: "%.1f", itemDur))s (was \(String(format: "%.1f", prevDur))s from metadata)"
-                            )
-                        } else if self.duration == 0 {
-                            // Some HLS streams report .invalid duration at readyToPlay and
-                            // deliver it later via KVO once playlist segments are parsed.
-                            // Watch for the first valid value so the scrubber is not
-                            // permanently greyed out (#183).
-                            self.durationObserverTask?.cancel()
-                            self.durationObserverTask = Task { [weak self, weak item] in
-                                guard let self, let item else { return }
-                                for await seconds in item.firstValidDurationStream {
-                                    guard !Task.isCancelled else { return }
-                                    let prev = self.duration
-                                    self.duration = seconds
-                                    playerLog.notice(
-                                        "[duration] deferred KVO update: \(String(format: "%.1f", seconds))s (was \(String(format: "%.1f", prev))s)"
-                                    )
-                                    break
-                                }
-                            }
-                        }
-                        if let pos = self.savedPositionToRestore, pos > 0 {
-                            self.savedPositionToRestore = nil
-                            self.seek(to: pos)
-                        }
-                        // Load alternate audio renditions (dubbed / translated tracks).
-                        self.loadAudioTracks(from: item)  // Dismiss the spinner: the first frame is ready to display.
-                        // Previously this was done after player.rate was set, which
-                        // dismissed the spinner before buffering completed on slow
-                        // networks (GitHub issue #53).
-                        self.isLoading = false
+                        // Duration, saved position, audio tracks; dismisses the spinner now
+                        // that the first frame is ready, not after player.rate is set, which
+                        // dismissed it before buffering completed on slow networks (#53).
+                        self.itemBecameReady(item)
                         // Fast-start quality ramp: first frame is visible now. Upgrade
                         // ABR hints to the user's preferred quality so AVPlayer switches
                         // to a higher-quality variant during continued playback. This is
