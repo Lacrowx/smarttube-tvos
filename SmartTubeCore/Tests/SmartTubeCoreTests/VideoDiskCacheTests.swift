@@ -146,6 +146,25 @@ struct VideoDiskCacheTests {
         _ = limit  // silence warning
     }
 
+    @Test("a cache left over the limit by earlier launches is trimmed when it opens")
+    func earlierLaunchesCountTowardsTheLimit() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("st-disk-cache-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let chunk = Data(repeating: 0x78, count: 1024 * 1024)
+        for index in 0..<22 {
+            try chunk.write(to: dir.appendingPathComponent("old-\(index)-chunk.json"))
+        }
+
+        let cache = VideoDiskCache(cacheDir: dir)
+
+        #expect(cache.currentEstimate() <= VideoDiskCache.maxBytes)
+        let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])
+        let total = files.compactMap { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize }.reduce(0, +)
+        #expect(total <= VideoDiskCache.maxBytes)
+    }
+
     // MARK: - Miss returns nil
 
     @Test("Missing file returns nil")

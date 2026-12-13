@@ -8,6 +8,8 @@ private struct FakeServer: UpdateServer {
     let baseURL: URL
     var failure: ATVLoadlyClient.Failure?
     var installing = false
+    /// `isInstalling` gets no answer.
+    var unanswered = false
     private static let record = Data(#"{"ID":2,"udid":"tv","bundle_identifier":"app"}"#.utf8)
 
     func installedApp(bundleID: String, tvAddress: String?) throws -> ATVLoadlyClient.App {
@@ -15,7 +17,10 @@ private struct FakeServer: UpdateServer {
         return try JSONDecoder().decode(ATVLoadlyClient.App.self, from: Self.record)
     }
     func startUpdate(of app: ATVLoadlyClient.App) {}
-    func isInstalling(_ app: ATVLoadlyClient.App) -> Bool { installing }
+    func isInstalling(_ app: ATVLoadlyClient.App) throws -> Bool {
+        if unanswered { throw URLError(.timedOut) }
+        return installing
+    }
 }
 
 /// What the model gets from outside, and what it did with it.
@@ -203,6 +208,27 @@ struct AppUpdateModelTests {
         await world.checkAndShow()
         await world.model.install()
         #expect(world.quits == 1)
+    }
+
+    @Test("An atvloadly that didn't install SmartTube is not remembered")
+    func refusingServerIsNotRemembered() async throws {
+        let world = try World()
+        try world.startServer(failure: .notInstalledByIt)
+        await world.model.install()
+        world.restart()
+        world.searches = []
+        await world.model.install()
+        #expect(world.searches.map(\.count) == [254])
+    }
+
+    @Test("Without an answer from atvloadly the app stays open")
+    func noAnswerKeepsAppOpen() async throws {
+        let world = try World()
+        try world.startServer()
+        world.server?.unanswered = true
+        await world.checkAndShow()
+        await world.model.install()
+        #expect(world.quits == 0)
     }
 
     @Test("Keep Watching leaves the app open")

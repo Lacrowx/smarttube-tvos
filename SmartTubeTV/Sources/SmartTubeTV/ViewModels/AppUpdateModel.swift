@@ -132,10 +132,11 @@ final class AppUpdateModel {
             step = .setUp(typedAddress.map { .noAnswer(at: $0) } ?? .notFound)
             return
         }
-        defaults.set(server.baseURL.absoluteString, forKey: Key.serverAddress)
         do {
             let app = try await server.installedApp(
                 bundleID: Bundle.main.bundleIdentifier ?? "", tvAddress: tvAddress())
+            // Remembered only once it knows this app: any host can answer on the port.
+            defaults.set(server.baseURL.absoluteString, forKey: Key.serverAddress)
             try await server.startUpdate(of: app)
             step = .installing
             await waitForInstall(of: app, by: server)
@@ -166,9 +167,10 @@ final class AppUpdateModel {
     private func waitForInstall(of app: ATVLoadlyClient.App, by server: any UpdateServer) async {
         for poll in 1...720 {
             await sleep(.seconds(5))
-            // An unanswered question is no answer: keep waiting.
-            guard let installing = try? await server.isInstalling(app), !installing else {
-                if poll >= 6, presented != nil { return quit() }
+            // An unanswered question is no answer: keep waiting, but close only on a yes.
+            let installing = try? await server.isInstalling(app)
+            guard installing == false else {
+                if poll >= 6, installing == true, presented != nil { return quit() }
                 continue
             }
             await sleep(.seconds(15))

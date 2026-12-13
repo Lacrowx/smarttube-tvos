@@ -21,6 +21,25 @@ struct CurrentQueueStoreTests {
         Video(id: id, title: "Video \(id)", channelTitle: "Channel")
     }
 
+    // MARK: - Storage size
+
+    @Test("the saved queue keeps what the player needs and drops the rest")
+    func savedQueueIsSlim() async {
+        let suite = "test-\(UUID().uuidString)"
+        var video = makeVideo(id: "slim1111111")
+        video.description = String(repeating: "long description ", count: 50)
+        video.viewCount = 12_345
+        video.duration = 300
+        await CurrentQueueStore(suiteName: suite).append(video)
+
+        let reloaded = await CurrentQueueStore(suiteName: suite).videoAt(index: 0)
+        #expect(reloaded?.id == "slim1111111")
+        #expect(reloaded?.title == video.title)
+        #expect(reloaded?.duration == 300)
+        #expect(reloaded?.description == nil)
+        #expect(reloaded?.viewCount == nil)
+    }
+
     // MARK: - Append & tag
 
     @Test("Appended video receives queue playlistId")

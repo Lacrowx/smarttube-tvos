@@ -104,5 +104,6 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
 
     // MARK: - UserDefaultsBackedStore
 
-    func encodedValue() -> [Video] { videos }
+    /// Saved slim; the full values stay in memory for this session.
+    func encodedValue() -> [Video] { videos.map(\.slimmedForStorage) }
 }

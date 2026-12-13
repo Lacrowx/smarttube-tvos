@@ -42,6 +42,23 @@ final class VideoDiskCache: @unchecked Sendable {
             self.cacheDir = base.appendingPathComponent("st-video-cache", isDirectory: true)
         }
         try? FileManager.default.createDirectory(at: self.cacheDir, withIntermediateDirectories: true)
+        // The estimate starts from what earlier launches left, so the cap holds across
+        // launches. One scan, on the queue, before any write.
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.estimatedBytes = self.directorySize()
+            self.evictIfNeeded()
+        }
+    }
+
+    /// The current byte estimate, after every queued write and the launch scan. For tests.
+    func currentEstimate() -> Int { queue.sync { estimatedBytes } }
+
+    private func directorySize() -> Int {
+        let files =
+            (try? FileManager.default.contentsOfDirectory(at: cacheDir, includingPropertiesForKeys: [.fileSizeKey]))
+            ?? []
+        return files.compactMap { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize }.reduce(0, +)
     }
 
     // MARK: - Write (fire-and-forget)
@@ -80,6 +97,7 @@ final class VideoDiskCache: @unchecked Sendable {
             (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
         }.reduce(0, +)
         estimatedBytes = totalSize  // correct the estimate with the real count
+        defer { estimatedBytes = totalSize }  // and with what eviction leaves
         guard totalSize > Self.maxBytes else { return }
         let sorted = files.sorted {
             let d1 =

@@ -14,6 +14,7 @@ struct SmartTubeTVApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        UserDefaultsSizeWatch.start()
         let settingsStore = SettingsStore()
         let poTokenProvider: (any PoTokenProvider)? = {
             if let url = settingsStore.settings.poTokenServiceURL {

@@ -48,7 +48,7 @@ public final class LocalWatchHistoryStore {
     /// replayed from disk.
     public func record(_ video: Video, at date: Date = Date()) {
         entries.removeAll { $0.video.id == video.id }
-        entries.insert(LocalWatchHistoryEntry(video: Self.slim(video), watchedAt: date), at: 0)
+        entries.insert(LocalWatchHistoryEntry(video: video.slimmedForStorage, watchedAt: date), at: 0)
         if entries.count > Self.maxEntries { entries.removeLast(entries.count - Self.maxEntries) }
         persist()
     }
@@ -61,15 +61,8 @@ public final class LocalWatchHistoryStore {
             let index = entries.firstIndex(where: { $0.video.id == video.id }),
             entries[index].video.title.isEmpty
         else { return }
-        entries[index] = LocalWatchHistoryEntry(video: Self.slim(video), watchedAt: entries[index].watchedAt)
+        entries[index] = LocalWatchHistoryEntry(video: video.slimmedForStorage, watchedAt: entries[index].watchedAt)
         persist()
-    }
-
-    private static func slim(_ video: Video) -> Video {
-        Video(
-            id: video.id, title: video.title, channelTitle: video.channelTitle,
-            channelId: video.channelId, thumbnailURL: video.thumbnailURL,
-            duration: video.duration, isLive: video.isLive, isShort: video.isShort)
     }
 
     public func clear() {
@@ -84,5 +77,16 @@ public final class LocalWatchHistoryStore {
         if let data = try? JSONEncoder().encode(entries) {
             defaults.set(data, forKey: Self.defaultsKey)
         }
+    }
+}
+
+extension Video {
+    /// What a stored list (history, the queue) needs to show and play the video. Stores in
+    /// UserDefaults keep this, not the full value: tvOS ends an app whose defaults pass 1 MB.
+    var slimmedForStorage: Video {
+        Video(
+            id: id, title: title, channelTitle: channelTitle,
+            channelId: channelId, thumbnailURL: thumbnailURL,
+            duration: duration, isLive: isLive, isShort: isShort)
     }
 }

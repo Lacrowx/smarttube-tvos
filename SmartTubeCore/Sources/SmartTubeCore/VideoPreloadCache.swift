@@ -447,13 +447,15 @@ public actor VideoPreloadCache {
 
     // MARK: - Public: auth invalidation
 
-    /// Call on sign-out: tracking URLs and like-status in nextInfo are account-bound.
+    /// Call on sign-out and on an account switch: tracking URLs and like-status in nextInfo
+    /// are account-bound, and player info was fetched for the previous identity.
     public func evictAuthSensitiveData() {
         cacheLog.notice(
-            "[evict] auth sign-out — clearing trackingCache (\(self.trackingCache.count, privacy: .public) entries) + nextInfoCache (\(self.nextInfoCache.count, privacy: .public) entries)"
+            "[evict] auth sign-out — clearing trackingCache (\(self.trackingCache.count, privacy: .public) entries) + nextInfoCache (\(self.nextInfoCache.count, privacy: .public) entries) + playerInfoCache"
         )
         trackingCache.removeAll()
         nextInfoCache.removeAll()
+        playerInfoCache.removeAll()
         // BUG-013 fix: also purge disk so nextInfo (likeStatus) cannot be read back after sign-out.
         disk.removeAll()
     }
