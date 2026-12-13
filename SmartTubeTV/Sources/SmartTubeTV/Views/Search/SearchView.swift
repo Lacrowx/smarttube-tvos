@@ -14,9 +14,6 @@ public struct SearchView: View {
     @State private var channelDestination: ChannelDestination?
     @State private var showFilterSheet = false
     @FocusState private var isSearchFocused: Bool
-    #if os(iOS)
-    @Environment(PlayerRouter.self) private var playerRouter
-    #endif
 
     public init() {}
 
@@ -28,7 +25,6 @@ public struct SearchView: View {
                 filterChipsRow
             }
             Group {
-                #if os(tvOS)
                 if vm.isLoading || !vm.results.isEmpty {
                     resultsView
                 } else if vm.query.isEmpty {
@@ -36,27 +32,12 @@ public struct SearchView: View {
                 } else {
                     noResultsView
                 }
-                #else
-                if isSearchFocused {
-                    suggestionsListView
-                } else if vm.isLoading || !vm.results.isEmpty {
-                    resultsView
-                } else if !vm.query.isEmpty {
-                    noResultsView
-                } else {
-                    suggestionsListView
-                }
-                #endif
             }
         }
-        #if os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $selectedVideo) { video in
             PlayerView(video: video, api: api)
         }
-        #elseif os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
-        #endif
         .navigationDestination(item: $channelDestination) { dest in
             ChannelView(channelId: dest.channelId)
         }
@@ -87,9 +68,6 @@ public struct SearchView: View {
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("search.bar")
-                #if os(iOS)
-            .textInputAutocapitalization(.never)
-                #endif
                 .onSubmit {
                     vm.search()
                     isSearchFocused = false
@@ -187,11 +165,7 @@ public struct SearchView: View {
                         await CurrentQueueStore.shared.replaceAll(with: captured)
                         let startIdx = captured.firstIndex(where: { $0.id == video.id }) ?? 0
                         let toPlay = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
-                        #if os(iOS)
-                        playerRouter.open(video: toPlay, api: api)
-                        #else
                         selectedVideo = toPlay
-                        #endif
                     }
                 },
                 loadMore: vm.loadMore
@@ -201,11 +175,6 @@ public struct SearchView: View {
             }
         }
         .accessibilityIdentifier("search.results")
-        #if os(iOS)
-        .scrollDismissesKeyboard(.immediately)
-        .contentShape(Rectangle())
-        .onTapGesture { isSearchFocused = false }
-        #endif
     }
 
     // MARK: - Suggestions list (history + recommended/live)
@@ -229,17 +198,6 @@ public struct SearchView: View {
                                 Text(entry.query)
                                     .foregroundStyle(.primary)
                                 Spacer()
-                                #if os(iOS)
-                                Button {
-                                    vm.removeHistoryEntry(entry.query)
-                                } label: {
-                                    Image(systemName: AppSymbol.xmark)
-                                        .foregroundStyle(.secondary)
-                                        .font(.caption)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Remove \(entry.query) from history")
-                                #endif
                             }
                             .contentShape(Rectangle())
                         }
@@ -326,10 +284,6 @@ public struct SearchView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
-        #if os(iOS)
-        .contentShape(Rectangle())
-        .onTapGesture { isSearchFocused = false }
-        #endif
     }
 }
 
@@ -415,9 +369,6 @@ struct SearchFilterSheet: View {
             }
             .unclippedFocusedRows()
             .navigationTitle("Search filters")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -428,12 +379,6 @@ struct SearchFilterSheet: View {
                         dismiss()
                     }
                 }
-                #if os(iOS)
-                ToolbarItem(placement: .bottomBar) {
-                    Button("Reset") { draft = .default }
-                        .disabled(draft.isDefault)
-                }
-                #endif
             }
         }
         .presentationDetents([.medium, .large])

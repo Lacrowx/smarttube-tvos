@@ -1,11 +1,8 @@
 import AVFoundation
-import SmartTubeCore
-import os
-
-#if canImport(UIKit)
-import UIKit
 import MediaPlayer
-#endif
+import SmartTubeCore
+import UIKit
+import os
 
 private let playerLog = CrashlyticsLogger(category: "Player")
 
@@ -40,18 +37,6 @@ extension PlaybackViewModel {
         // Cancel any previous in-flight load so we never have two concurrent API
         // fetches for the same (or different) video running at the same time.
         loadTask?.cancel()
-        #if canImport(WebKit)
-        // fix10: preserve the pre-warm task when the same video is re-tapped after stop().
-        // racePathB will await earlyTask.value and get the result when extraction completes
-        // (~0.75s after tap if stop() started it 0.5s earlier) instead of ~1.25s from scratch.
-        // For different-video navigation, cancel as before.
-        if wkHLSEarlyTaskVideoId != video.id {
-            wkHLSEarlyTask?.cancel()
-            wkHLSEarlyTask = nil
-            wkHLSEarlyTaskVideoId = nil
-            wkHLSPermissionDenied = false
-        }
-        #endif
 
         // fix12: Same-video re-open fast path — if stop() parked the AVPlayerItem and it is
         // still .readyToPlay, bypass the entire exhaustiveRetry race (~1.27s saved per hot
@@ -65,11 +50,6 @@ extension PlaybackViewModel {
             playerLog.notice("[fix12] same-video re-open — reusing parked AVPlayerItem for \(video.id)")
             parkedVideoId = nil
             // Cancel the now-useless wkHLS serialExtract started by stop().
-            #if canImport(WebKit)
-            wkHLSEarlyTask?.cancel()
-            wkHLSEarlyTask = nil
-            wkHLSEarlyTaskVideoId = nil
-            #endif
             currentVideo = video
             isLoading = false
             isPlaying = false
@@ -98,7 +78,6 @@ extension PlaybackViewModel {
                     playerLog.notice("[fix12/stall] playbackStalled at t=\(Int(self.currentTime))s #\(self.stallCount)")
                 }
             }
-            #if canImport(UIKit)
             do {
                 try AVAudioSession.sharedInstance().setActive(true)
             } catch {
@@ -106,7 +85,6 @@ extension PlaybackViewModel {
             }
             setupRemoteCommandCenter()
             UIApplication.shared.isIdleTimerDisabled = true
-            #endif
             player.rate = Float(effectivePlaybackSpeed)
             isPlaying = true
             return
@@ -176,12 +154,10 @@ extension PlaybackViewModel {
         retryAttempts = 0
         exhaustiveRetryTask?.cancel()
         exhaustiveRetryTask = nil
-        #if os(tvOS)
         tvEmbeddedEarlyTask?.cancel()
         tvEmbeddedEarlyTask = nil
         tvCodecInfoFetch?.task.cancel()
         tvCodecInfoFetch = nil
-        #endif
         qualityManager.reset()
         av1PlaylistLoader = nil
         webMRemuxServer?.stop()
@@ -217,12 +193,10 @@ extension PlaybackViewModel {
         // UI-testing: re-show controls after load() resets controlsVisible=false.
         // Mirrors the onAppear --uitesting-show-controls handling so controls remain
         // visible across queue advances without relying on a second onAppear trigger.
-        #if !os(iOS)
         if ProcessInfo.processInfo.arguments.contains("--uitesting-show-controls") {
             showControls()
             cancelControlsHide()
         }
-        #endif
         loadTask = Task { await loadAsync(video: video) }
 
         // Kick off a background prefetch for the next video in the queue
@@ -261,13 +235,11 @@ extension PlaybackViewModel {
     /// before the interruption/background transition.
     public func handleForeground() {
         guard player.currentItem != nil else { return }
-        #if canImport(UIKit)
         do {
             try AVAudioSession.sharedInstance().setActive(true)
         } catch {
             playerLog.error("AVAudioSession reactivation failed: \(error.localizedDescription)")
         }
-        #endif
         // Resume only if we consider ourselves to be in playing state.
         // isPlaying is kept in sync with player.rate via KVO, so this only fires
         // when the player was paused while still intending to play (e.g. background transition).
@@ -325,13 +297,7 @@ extension PlaybackViewModel {
         rateObserver = nil
         // The failure observer can start a retry too.
         stopPlaybackFailureObservers()
-        #if canImport(WebKit)
-        wkHLSEarlyTask?.cancel()
-        wkHLSEarlyTask = nil
-        wkHLSEarlyTaskVideoId = nil
-        #endif
         isLoading = false
-        #if canImport(UIKit)
         UIApplication.shared.isIdleTimerDisabled = false
         updateNowPlayingPlayback()
         // Deregister from the global command center so a suspended VM never
@@ -345,7 +311,6 @@ extension PlaybackViewModel {
         center.changePlaybackPositionCommand.removeTarget(nil)
         center.nextTrackCommand.removeTarget(nil)
         center.previousTrackCommand.removeTarget(nil)
-        #endif
     }
 
     /// Resumes playback after a `suspend()`. If the player has no current item
@@ -357,10 +322,8 @@ extension PlaybackViewModel {
         }
         playerLog.notice("[resume] resume() called — currentVideo=\(self.currentVideo?.id ?? "nil")")
         wasPlayingBeforeSuspend = false
-        #if canImport(UIKit)
         // Re-register lock screen commands (removed in suspend()).
         setupRemoteCommandCenter()
-        #endif
         // Re-establish the rate KVO observer (invalidated in suspend()) so isPlaying
         // stays in sync with the player again for this resumed session.
         setupRateObserver()
@@ -368,10 +331,8 @@ extension PlaybackViewModel {
         player.rate = Float(effectivePlaybackSpeed)
         isPlaying = true
         showControls()
-        #if canImport(UIKit)
         UIApplication.shared.isIdleTimerDisabled = true
         updateNowPlayingPlayback()
-        #endif
     }
 
     func loadAsync(video: Video) async {
@@ -399,11 +360,8 @@ extension PlaybackViewModel {
         playerLog.notice(
             "[loadAsync] start id=\(video.id) title=\(video.title) player.rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue)"
         )
-        #if os(tvOS)
         startTVCodecInfoFetch(videoId: video.id)
-        #endif
 
-        #if canImport(UIKit)
         // Seed the lock-screen Now Playing widget BEFORE the ~10 s network phase so
         // the user sees the title/channel on the lock screen immediately.
         // stop() calls setActive(false) which tears down the MediaRemote XPC connection;
@@ -417,7 +375,6 @@ extension PlaybackViewModel {
             playerLog.error("[loadAsync] early setActive failed: \(error.localizedDescription)")
         }
         updateNowPlayingInfo()
-        #endif
 
         // Fetch the BotGuard PO token before the primary stream attempt.
         // Awaited (with a 2 s safety timeout) so api.hasPoToken(for:) returns true during
@@ -435,43 +392,6 @@ extension PlaybackViewModel {
                 group.cancelAll()
             }
         }
-        #if canImport(WebKit)
-        // Fire-and-forget: start WKWebView BotGuard pipeline in the background.
-        // Takes 3–8 s; by the time the primary attempt fails and exhaustiveRetry runs,
-        // it may be ready to provide a full getMinter-minted token (CDN-accepted for rqh=1).
-        // Zero impact on primary path timing — runs concurrently.
-        if !BotGuardWebViewRunner.shared.isReady {
-            let capturedVideoIdForWV = video.id
-            Task { @MainActor in
-                await BotGuardWebViewRunner.shared.prepare(for: capturedVideoIdForWV)
-            }
-        }
-        // Fire-and-forget: start WKWebView HLS extraction concurrently with the primary path.
-        // For rqh=1 videos the ~2 s extraction overlaps the primary iOS attempt so the URL
-        // is ready (or nearly ready) by the time exhaustiveRetry reaches Phase -2, saving
-        // the serial 2–4 s wait. For non-rqh=1 videos the task completes silently unused.
-        // Use priorityExtract() (not serialExtract) so earlyTask starts wv.load() IMMEDIATELY
-        // without waiting for any in-flight VideoCardView second-serialExtract. A background
-        // card extraction (e.g. POTUARPb1CU) may have captured pendingSerialTask just before
-        // the tap; chaining onto it (serialExtract's behaviour) delays wv.load() by ~2.3 s,
-        // making CDN trust too stale (~0.5 s) for AndroidVR loadTracks (R12 regression).
-        // priorityExtract registers itself in pendingSerialTask so race-failed handlers still
-        // chain onto it correctly via serialExtract.
-        let capturedVideoIdForHLS = video.id
-        // Reuse an in-flight pre-warm started by stop() for the same video (fix10).
-        // If stop() already started serialExtract for this videoId, wkHLSEarlyTask is
-        // non-nil and for the same video — just let it run; racePathB awaits its value.
-        if wkHLSEarlyTask == nil {
-            wkHLSEarlyTaskVideoId = capturedVideoIdForHLS
-            wkHLSEarlyTask = Task { @MainActor in
-                // priorityExtract bypasses pendingSerialTask chaining → wv.load() starts
-                // immediately at tap time. For pfa/1 rqh=1 videos like _DY9cTWakcM, this
-                // refreshes CDN IP-level trust so it is only ~2.5 s old when AndroidVR
-                // loadTracks runs — within the ~2.5 s trust window.
-                return await YouTubeWebViewHLSExtractor.shared.priorityExtract(videoId: capturedVideoIdForHLS)
-            }
-        }
-        #endif
 
         // Local-file fast path — bypass all network fetches for downloaded videos.
         // The path must be inside Documents/SmartTubeDownloads/ to prevent path-traversal
@@ -576,14 +496,12 @@ extension PlaybackViewModel {
                         }
                     }
                 }
-                #if canImport(UIKit)
                 setupRemoteCommandCenter()
                 do {
                     try AVAudioSession.sharedInstance().setActive(true)
                 } catch {
                     playerLog.error("[loadAsync] local: AVAudioSession setActive failed: \(error.localizedDescription)")
                 }
-                #endif
                 player.rate = Float(effectivePlaybackSpeed)
                 isPlaying = true
                 // Downloaded videos have no related videos — clear any stale state from a
@@ -591,10 +509,8 @@ extension PlaybackViewModel {
                 // the download ends. (Bug #224: wrong video played after local file ends.)
                 relatedVideos = []
                 hasNext = false
-                #if canImport(UIKit)
                 UIApplication.shared.isIdleTimerDisabled = true
                 updateNowPlayingInfo()
-                #endif
                 playerLog.notice("[loadAsync] local-file fast path: playing \(localURL.lastPathComponent)")
                 return
             }
@@ -654,11 +570,7 @@ extension PlaybackViewModel {
             let info: PlayerInfo
             // The iOS answer had no URLs and `info` is VisionOS's; its HLS stream needs the
             // VisionOS handling (codec filter, user agent), not the regular path below.
-            #if os(tvOS)
             var isVisionOSInfo = false
-            #else
-            let isVisionOSInfo = false
-            #endif
             if let cachedInfo = cached.playerInfo {
                 playerLog.notice(
                     "PREFETCH_HIT: playerInfo for \(video.id) — skipping network (hls=\(cachedInfo.hlsURL != nil) dash=\(cachedInfo.dashURL != nil) formats=\(cachedInfo.formats.count))"
@@ -671,13 +583,9 @@ extension PlaybackViewModel {
                 info = coalescedInfo
             } else {
                 do {
-                    #if os(tvOS)
                     if Self.forcesBotCheck { throw APIError.ipBlocked("simulated for testing") }
                     (info, isVisionOSInfo) = try await api.fetchPlayerInfo(
                         videoId: video.id, withoutURLs: { await self.visionOSInfo(videoId: video.id) })
-                    #else
-                    info = try await api.fetchPlayerInfo(videoId: video.id)
-                    #endif
                 } catch {
                     if case APIError.ipBlocked(let reason) = error {
                         // NW-6-FIX: IP-block short-circuit. Every extra /player call from a
@@ -692,7 +600,6 @@ extension PlaybackViewModel {
                         // and the parallel tracking request has not reached /player yet.
                         authTrackingTask?.cancel()
                         await VideoPreloadCache.shared.pauseForNetworkBlock()
-                        #if os(tvOS)
                         // The TV sign-in still gets adaptive formats (see fetchPlayerInfoTVSamsungSignedIn);
                         // without a website sign-in that is the only way to play.
                         if WebSession.storedSAPISID() == nil, hasAuthToken,
@@ -708,12 +615,6 @@ extension PlaybackViewModel {
                             }
                             info = webInfo
                         }
-                        #else
-                        // A web session (website sign-in) passes the bot check: one request
-                        // through it, otherwise report the block.
-                        guard let webInfo = await playerInfoThroughWebSession(videoId: video.id) else { throw error }
-                        info = webInfo
-                        #endif
                     } else if case APIError.unavailable = error, hasAuthToken {
                         playerLog.notice("⚠️ iOS client returned unavailable — retrying with authenticated TV client")
                         do {
@@ -853,7 +754,6 @@ extension PlaybackViewModel {
                     }
                 }
             }
-            #if os(tvOS)
             // Settings → video codec (VP9 / AV1): try before the regular path, which caps at 1080p H.264.
             if await tryTVPreferredCodecPlayback(video: video) { return }
             if isVisionOSInfo {
@@ -861,7 +761,6 @@ extension PlaybackViewModel {
                 await exhaustiveRetry(video: video, originalError: nil, playerInfo: info, cached: cached)
                 return
             }
-            #endif
             // Build player item — preferredStreamURL is guaranteed non-nil here because
             // parsePlayerInfo throws APIError.unavailable when streamingData is absent.
             guard let masterStreamURL = info.preferredStreamURL else {
@@ -1152,7 +1051,6 @@ extension PlaybackViewModel {
             // Falls back to HLS (already in player) on any failure. No-op when disabled.
             await loadAudioOnlyItemIfEnabled()
 
-            #if canImport(UIKit)
             // Re-register lock screen commands before starting playback.
             // Commands are removed in suspend()/stop(); re-registering here
             // ensures they work when load() is called after a stop().
@@ -1166,7 +1064,6 @@ extension PlaybackViewModel {
             } catch {
                 playerLog.error("[loadAsync] AVAudioSession setActive(true) failed: \(error.localizedDescription)")
             }
-            #endif
             syncDefaultRateWithEffectiveSpeed()
             playerLog.notice(
                 "[loadAsync] setting rate=\(self.effectivePlaybackSpeed) — player.timeControlStatus=\(self.player.timeControlStatus.rawValue) isAudioOnlyMode=\(self.isAudioOnlyMode)"
@@ -1176,10 +1073,8 @@ extension PlaybackViewModel {
             playerLog.notice(
                 "[loadAsync] rate set — player.rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue)"
             )
-            #if canImport(UIKit)
             UIApplication.shared.isIdleTimerDisabled = true
             updateNowPlayingInfo()
-            #endif
             // Only reschedule the auto-hide timer when controls are already visible.
             // Calling scheduleControlsHide() unconditionally cancels any timer that
             // was started by a user tap during loading, extending the visible window
@@ -1274,13 +1169,11 @@ extension PlaybackViewModel {
         // load() calls replaceCurrentItem(nil) when a different video is requested.
         parkedVideoId = currentVideo?.id
         isPlaying = false
-        #if canImport(UIKit)
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         } catch {
             playerLog.error("AVAudioSession deactivation failed: \(error.localizedDescription)")
         }
-        #endif
         loadTask?.cancel()
         loadTask = nil
         // fix235: Cancel any in-flight exhaustiveRetry so it cannot call replaceCurrentItem
@@ -1311,26 +1204,6 @@ extension PlaybackViewModel {
         // completes (< 1.25s after stop).
         if let stoppedVideoId = currentVideo?.id {
             Task { await VideoPreloadCache.shared.invalidateWKHLSURL(for: stoppedVideoId) }
-            #if canImport(WebKit)
-            wkHLSEarlyTaskVideoId = stoppedVideoId
-            let capturedId = stoppedVideoId
-            wkHLSEarlyTask = Task { @MainActor in
-                guard let url = await YouTubeWebViewHLSExtractor.shared.serialExtract(videoId: capturedId) else {
-                    return nil
-                }
-                // Defense-in-depth: if load() for a different video cancelled this task
-                // between serialExtract's return and the store, bail rather than write
-                // a potentially stale URL into the cache under the wrong key.
-                guard !Task.isCancelled else {
-                    playerLog.notice("[fix10] pre-warm task was cancelled — not caching URL for \(capturedId)")
-                    return nil
-                }
-                // Store the fresh URL so Phase -1a serves from cache on re-tap.
-                await VideoPreloadCache.shared.store(wkHLSManifestURL: url, for: capturedId)
-                playerLog.notice("[fix10] wkHLS pre-warm complete — cached for \(capturedId)")
-                return url
-            }
-            #endif
         }
         itemObserverTask?.cancel()
         itemObserverTask = nil
@@ -1348,7 +1221,6 @@ extension PlaybackViewModel {
         rateObserver?.invalidate()
         rateObserver = nil
         stopPlaybackFailureObservers()
-        #if canImport(UIKit)
         UIApplication.shared.isIdleTimerDisabled = false
         clearNowPlayingInfo()
         let center = MPRemoteCommandCenter.shared()
@@ -1360,7 +1232,6 @@ extension PlaybackViewModel {
         center.changePlaybackPositionCommand.removeTarget(nil)
         center.nextTrackCommand.removeTarget(nil)
         center.previousTrackCommand.removeTarget(nil)
-        #endif
         if let obs = audioSessionObserver {
             NotificationCenter.default.removeObserver(obs)
             audioSessionObserver = nil
@@ -1499,9 +1370,7 @@ extension PlaybackViewModel {
             // state. Without this call the next/prev buttons only appear if hasNext was
             // already true during phase-1 (playlist videos); for home-feed autoplay the
             // buttons are permanently missing.
-            #if canImport(UIKit)
             updateNowPlayingInfo()
-            #endif
 
         }  // end of non-inject related-videos branch
 
@@ -1510,13 +1379,6 @@ extension PlaybackViewModel {
         // Launch WKWebView pre-extraction as soon as relatedVideos is populated.
         // Starting here (before endCards/trackingURLs) gives ~0.6–3 s more lead
         // time for the warm extraction to complete before the user swipes.
-        #if canImport(WebKit)
-        if let firstNeighbour = relatedVideos.first?.id {
-            Task(priority: .background) { [weak self] in
-                await self?.preExtractWKHLSForVideo(firstNeighbour)
-            }
-        }
-        #endif
 
         // --- End cards ---
         if let cachedCards = cached.endCards, !cached.staleFields.contains(.endCards) {

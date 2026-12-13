@@ -6,9 +6,7 @@ let package = Package(
     name: "SmartTubeTV",
     defaultLocalization: "en",
     platforms: [
-        .iOS(.v17),
-        .macOS(.v14),
-        .tvOS("26.0"),  // .v26 needs swift-tools-version 6.2
+        .tvOS("26.0")  // .v26 needs swift-tools-version 6.2
     ],
     products: [
         .library(name: "SmartTubeTV", targets: ["SmartTubeTV"])
@@ -28,10 +26,10 @@ let package = Package(
             ],
             swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
-                // tvOS uses AVKit only through its UIWindow category (`avDisplayManager`), which
+                // The app uses AVKit only through its UIWindow category (`avDisplayManager`), which
                 // references no AVKit symbol, so auto-linking drops AVKit and the call crashes
                 // with "unrecognized selector". Link it explicitly.
-                .linkedFramework("AVKit", .when(platforms: [.tvOS]))
+                .linkedFramework("AVKit")
             ]
         ),
         .testTarget(

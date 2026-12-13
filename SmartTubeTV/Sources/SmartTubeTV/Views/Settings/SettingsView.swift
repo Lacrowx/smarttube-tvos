@@ -13,10 +13,8 @@ public struct SettingsView: View {
     @State private var showSignIn = false
     @State private var confirmSignOut = false
     @State private var showWebSignIn = false
-    #if os(tvOS)
     @State var showGithubQR = false
     @FocusState var focusedCategory: TVCategory?
-    #endif
     /// #126: whether the current visit to this screen has already passed the PIN
     /// check. Reset to `false` on `.onDisappear` (see body) so leaving and coming back
     /// to Settings (e.g. switching tabs) re-locks it — a parental-control PIN that
@@ -32,11 +30,7 @@ public struct SettingsView: View {
             if let pinHash = store.settings.settingsPINHash, !isUnlocked {
                 SettingsPINLockView(expectedHash: pinHash) { isUnlocked = true }
             } else {
-                #if os(tvOS)
                 tvSettingsRoot
-                #else
-                settingsForm
-                #endif
             }
         }
         .onDisappear {
@@ -53,25 +47,15 @@ public struct SettingsView: View {
             sponsorBlockSection
             deArrowSection
             parentalControlsSection
-            #if os(macOS)
-            experimentalSection
-            #endif
             aboutSection
         }
-        #if os(macOS)
-        .formStyle(.grouped)
-        #endif
         // Hide the blank navigation bar on iOS and tvOS — a visible nav bar on tvOS
         // conflicts with the TabView tab bar scroll-hide animation (issue #102 / gh-34).
         // .navigationBar placement is unavailable on macOS.
-        #if !os(macOS)
         .toolbar(.hidden, for: .navigationBar)
-        #endif
-        #if os(tvOS)
         .sheet(isPresented: $showGithubQR) {
             GitHubQRView()
         }
-        #endif
         .sheet(item: $parentalControlsSheetMode) { mode in
             ParentalControlsSheet(mode: mode)
         }
@@ -103,11 +87,7 @@ public struct SettingsView: View {
         Section("Account") {
             if auth.isSignedIn {
                 HStack {
-                    #if os(tvOS)
                     let avatarSize: CGFloat = 64
-                    #else
-                    let avatarSize: CGFloat = 40
-                    #endif
                     AsyncImage(url: auth.accountAvatarURL) { phase in
                         switch phase {
                         case .success(let image):
@@ -150,15 +130,9 @@ public struct SettingsView: View {
                 }
                 .accessibilityIdentifier("settings.webSignOutButton")
             } else {
-                #if canImport(WebKit)
-                Button("Sign in to YouTube Website") { showWebSignIn = true }
-                    .accessibilityIdentifier("settings.webSignInButton")
-                    .sheet(isPresented: $showWebSignIn) { WebSignInView() }
-                #elseif os(tvOS)
                 Button("Use YouTube Website Sign-In from iPhone") { showWebSignIn = true }
                     .accessibilityIdentifier("settings.webSignInButton")
                     .sheet(isPresented: $showWebSignIn) { WebSessionPairingView() }
-                #endif
             }
         }
     }
@@ -173,13 +147,10 @@ public struct SettingsView: View {
             ) { speed in
                 Text(speed == 1.0 ? "Normal" : "\(speed, specifier: "%.2g")×")
             }
-            #if os(tvOS)
             // A speed picked in the player is kept for the video's channel (tvOS player only).
             Toggle("Remember Speed per Channel", isOn: $store.settings.rememberSpeedPerChannel)
                 .accessibilityIdentifier(AccessibilityID.settingsRememberSpeedPerChannel)
-            #endif
 
-            #if !os(iOS)
             SettingsPicker(
                 "Default Quality", selection: $store.settings.preferredQuality,
                 options: AppSettings.VideoQuality.allCases
@@ -195,55 +166,14 @@ public struct SettingsView: View {
                 Self.audioLanguageName(code)
             }
             .accessibilityIdentifier("settings.preferredAudioLanguageRow")
-            #endif
-
-            #if os(macOS)
-            Stepper(
-                "Seek Back: \(store.settings.seekBackSeconds) s",
-                value: $store.settings.seekBackSeconds,
-                in: 5...60,
-                step: 5
-            )
-            .accessibilityIdentifier("settings.seekBackRow")
-            Stepper(
-                "Seek Forward: \(store.settings.seekForwardSeconds) s",
-                value: $store.settings.seekForwardSeconds,
-                in: 5...60,
-                step: 5
-            )
-            .accessibilityIdentifier("settings.seekForwardRow")
-            #endif
-
-            #if os(macOS)
-            Picker("Hide Controls After", selection: $store.settings.controlsHideTimeout) {
-                Text("2s").tag(2)
-                Text("3s").tag(3)
-                Text("4s").tag(4)
-                Text("5s").tag(5)
-                Text("8s").tag(8)
-                Text("10s").tag(10)
-            }
-
-            Picker("Video Fit", selection: $store.settings.videoGravityMode) {
-                Text("Fit (letterbox)").tag(AppSettings.VideoGravityMode.fit)
-                Text("Fill (crop)").tag(AppSettings.VideoGravityMode.fill)
-            }
-            #endif
 
             Toggle("Loop Video", isOn: $store.settings.loopEnabled)
             Toggle("Keep Up with Live", isOn: $store.settings.keepUpWithLive)
-            #if os(tvOS)
             Toggle("Up Button Skips to Next Chapter", isOn: $store.settings.upSkipsToNextChapter)
-            #endif
             Toggle("Shuffle", isOn: $store.settings.shuffleEnabled)
 
             Toggle("Autoplay next video", isOn: $store.settings.autoplayEnabled)
             Toggle("Background Playback", isOn: $store.settings.backgroundPlaybackEnabled)
-            #if os(macOS)
-            Toggle("Prefer H.264 Codec", isOn: $store.settings.preferH264)
-                .accessibilityIdentifier("settings.preferH264Toggle")
-            #endif
-            #if os(tvOS)
             SettingsPicker(
                 "Video Codec", selection: $store.settings.tvVideoCodec, options: AppSettings.TVVideoCodec.allCases
             ) { codec in
@@ -257,7 +187,6 @@ public struct SettingsView: View {
             ) { mode in
                 Text(mode.pickerLabel)
             }
-            #endif
         }
     }
 
@@ -345,21 +274,7 @@ public struct SettingsView: View {
         Section("Interface") {
             appearanceRows
             feedRows
-            #if os(iOS)
-            if #available(iOS 26.0, *) {
-                Toggle("Disable Liquid Glass", isOn: Bindable(store).settings.disableLiquidGlass)
-                    .accessibilityIdentifier("settings.disableLiquidGlassToggle")
-            }
-            #endif
-            #if os(tvOS)
             homeRowsLink
-            #else
-            NavigationLink("Visible Sections") {
-                SectionsSettingsView()
-                    .environment(store)
-            }
-            .accessibilityIdentifier("settings.visibleSectionsLink")
-            #endif
         }
     }
 
@@ -386,18 +301,6 @@ public struct SettingsView: View {
             Text(style.title)
         }
         .accessibilityIdentifier("settings.thumbnailStylePicker")
-        #if !os(tvOS)
-        Picker("Columns (Portrait)", selection: $store.settings.gridColumnsPortrait) {
-            ForEach(AppSettings.availableGridColumnCounts, id: \.self) { Text("\($0)").tag($0) }
-        }
-        .disabled(store.settings.compactThumbnails)
-        .accessibilityIdentifier("settings.gridColumnsPortraitPicker")
-        Picker("Columns (Landscape)", selection: $store.settings.gridColumnsLandscape) {
-            ForEach(AppSettings.availableGridColumnCounts, id: \.self) { Text("\($0)").tag($0) }
-        }
-        .disabled(store.settings.compactThumbnails)
-        .accessibilityIdentifier("settings.gridColumnsLandscapePicker")
-        #endif
     }
 
     /// What the feeds leave out.
@@ -414,7 +317,6 @@ public struct SettingsView: View {
         Toggle("Hide Watched Videos", isOn: $store.settings.hideWatchedVideos)
             .accessibilityIdentifier("settings.hideWatchedVideosToggle")
         if store.settings.hideWatchedVideos {
-            #if os(tvOS)
             // tvOS has no Stepper.
             SettingsPicker(
                 "Watched threshold", selection: $store.settings.hideWatchedThreshold,
@@ -423,13 +325,6 @@ public struct SettingsView: View {
                 Text("\(Int((threshold * 100).rounded()))%")
             }
             .accessibilityIdentifier("settings.hideWatchedThresholdStepper")
-            #else
-            Stepper(
-                "Watched threshold: \(Int(store.settings.hideWatchedThreshold * 100))%",
-                value: $store.settings.hideWatchedThreshold, in: 0.5...1.0, step: 0.05
-            )
-            .accessibilityIdentifier("settings.hideWatchedThresholdStepper")
-            #endif
         }
     }
 
@@ -503,39 +398,17 @@ public struct SettingsView: View {
 
     // MARK: - Experimental (macOS)
 
-    #if os(macOS)
-    private var experimentalSection: some View {
-        @Bindable var store = store
-        return Section {
-            Toggle("IFrame Player (TOS-compliant, shows ads)", isOn: $store.settings.useTOSPlayerOnMac)
-                .accessibilityIdentifier("settings.useTOSPlayerOnMacToggle")
-        } header: {
-            Text("Experimental")
-        } footer: {
-            Text(
-                "Uses YouTube's official embedded player instead of the direct stream pipeline. Quality selection is unavailable. Ads will play. Useful for videos that refuse to play via the standard path."
-            )
-        }
-    }
-    #endif
-
     // MARK: - About
 
     var aboutSection: some View {
         @Bindable var store = store
         return Section {
             LabeledContent("Version", value: appVersion)
-            #if os(tvOS)
             Button {
                 showGithubQR = true
             } label: {
                 Label("View on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
             }
-            #else
-            Link(destination: URL(string: "https://github.com/Lacrowx/smarttube-tvos")!) {
-                Label("View on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
-            }
-            #endif
             destructiveRow("Reset All Settings") { store.reset() }
                 .accessibilityIdentifier("settings.resetAllButton")
         } header: {
@@ -550,11 +423,7 @@ public struct SettingsView: View {
     @ViewBuilder private func destructiveRow(
         _ title: LocalizedStringKey, action: @escaping () -> Void
     ) -> some View {
-        #if os(tvOS)
         Button(action: action) { TVDestructiveRowLabel(title: title) }
-        #else
-        Button(title, role: .destructive, action: action)
-        #endif
     }
 
     private var appVersion: String {
@@ -631,12 +500,6 @@ struct SectionsSettingsView: View {
             }
         }
         .navigationTitle("Visible Sections")
-        #if os(iOS)
-        .toolbar(.visible, for: .navigationBar)
-        #endif
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 }
 
@@ -671,12 +534,5 @@ struct SponsorBlockExcludedChannelsView: View {
         }
         .unclippedFocusedRows()
         .navigationTitle("Excluded Channels")
-        #if os(iOS)
-        .toolbar(.visible, for: .navigationBar)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            EditButton()
-        }
-        #endif
     }
 }

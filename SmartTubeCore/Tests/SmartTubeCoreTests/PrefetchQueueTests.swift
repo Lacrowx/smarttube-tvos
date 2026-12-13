@@ -43,10 +43,6 @@ struct PrefetchQueueTests {
 
     @Test("maxWorkersWiFi is 5 (2 on tvOS)")
     func maxWorkersWiFiIs5() {
-        #if os(tvOS)
         #expect(VideoPreloadCache.maxWorkersWiFi == 2)
-        #else
-        #expect(VideoPreloadCache.maxWorkersWiFi == 5)
-        #endif
     }
 }

@@ -1,4 +1,3 @@
-#if os(tvOS)
 import XCTest
 
 // MARK: - TVLibraryUITests
@@ -201,4 +200,3 @@ final class TVLibraryUITests: XCTestCase {
         XCTAssertTrue(homeFeed.exists, "home.feed must reappear after returning from Library")
     }
 }
-#endif

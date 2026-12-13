@@ -40,12 +40,7 @@ private struct ToastModifier: ViewModifier {
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                #if os(tvOS)
-            .glassEffect(.regular, in: Capsule())
-                #else
-            .foregroundStyle(.white)
-            .background(.black.opacity(0.72), in: Capsule())
-                #endif
+                .glassEffect(.regular, in: Capsule())
                 .padding(.bottom, 32)
                 .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
                 .accessibilityIdentifier("player.toast")

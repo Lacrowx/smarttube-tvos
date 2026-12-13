@@ -5,8 +5,7 @@ import PackageDescription
 let package = Package(
     name: "SmartTubeCore",
     platforms: [
-        .iOS(.v17),
-        .macOS(.v14),
+        .macOS(.v14),  // only so the unit tests run on the Mac with `swift test`
         .tvOS("26.0"),  // .v26 needs swift-tools-version 6.2
     ],
     products: [

@@ -25,9 +25,6 @@ public struct ChannelView: View {
     @Environment(AuthService.self) private var auth
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.isLandscapeLayout) private var isLandscapeLayout
-    #if os(iOS)
-    @Environment(PlayerRouter.self) private var playerRouter
-    #endif
 
     public init(channelId: String) {
         self.channelId = channelId
@@ -50,19 +47,10 @@ public struct ChannelView: View {
         .task(id: vm.channel?.id) {
             guard let id = vm.channel?.id else { return }
             isFollowedLocally = await LocalSubscriptionStore.shared.isFollowing(id)
-            #if os(tvOS)
             // The channel's own response is anonymous: the account's list says whether it subscribes.
             if auth.isSignedIn { await subscriptions.loadListIfNeeded(api: api) }
-            #endif
         }
-        #if os(tvOS)
         .tvPlayerCover(item: $selectedVideo, api: api)
-        #endif
-        #if os(macOS)
-        .navigationDestination(item: $selectedVideo) { video in
-            PlayerView(video: video, api: api)
-        }
-        #endif
         .navigationDestination(item: $channelDestination) { dest in
             ChannelView(channelId: dest.channelId)
         }
@@ -70,11 +58,9 @@ public struct ChannelView: View {
             guard let channelId = note.userInfo?["channelId"] as? String, !channelId.isEmpty else { return }
             channelDestination = ChannelDestination(channelId: channelId)
         }
-        #if !os(macOS)
         .fullScreenCover(item: $shortsPresentation) { target in
             ShortsPlayerView(videos: target.videos, startIndex: target.startIndex, api: api)
         }
-        #endif
         .alert(
             "Error",
             isPresented: Binding(get: { vm.error != nil }, set: { if !$0 { vm.error = nil } }),
@@ -88,43 +74,8 @@ public struct ChannelView: View {
         } message: { err in
             Text(err.localizedDescription)
         }
-        #if os(tvOS)
         // The header shows the name; a navigation bar would float over the videos.
         .toolbar(.hidden, for: .navigationBar)
-        #else
-        .toolbar {
-            if let channel = vm.channel {
-                #if os(macOS)
-                ToolbarItem(placement: .automatic) {
-                    let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
-                    Button {
-                        toggleSponsorBlockExclusion(for: channel)
-                    } label: {
-                        Label(
-                            isExcluded ? "Remove SponsorBlock Exclusion" : "Exclude from SponsorBlock",
-                            systemImage: isExcluded
-                                ? "person.crop.circle.badge.checkmark" : "person.crop.circle.badge.minus"
-                        )
-                    }
-                }
-                #else
-                ToolbarItem(placement: .topBarTrailing) {
-                    let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
-                    Button {
-                        toggleSponsorBlockExclusion(for: channel)
-                    } label: {
-                        Label(
-                            isExcluded ? "Remove SponsorBlock Exclusion" : "Exclude from SponsorBlock",
-                            systemImage: isExcluded
-                                ? "person.crop.circle.badge.checkmark" : "person.crop.circle.badge.minus"
-                        )
-                    }
-                    .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
-                }
-                #endif
-            }
-        }
-        #endif
     }
 
     private var content: some View {
@@ -132,16 +83,13 @@ public struct ChannelView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 // Channel header
                 if let channel = vm.channel {
-                    #if os(tvOS)
                     if let banner = channel.bannerURL {
                         channelBanner(banner)
                     }
-                    #endif
                     channelHeader(channel)
                 }
 
                 // All / Shorts filter
-                #if os(tvOS)
                 // The same glass chips as Library.
                 GlassEffectContainer(spacing: 8) {
                     HStack(spacing: 8) {
@@ -161,17 +109,6 @@ public struct ChannelView: View {
                 .focusSection()
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(AccessibilityID.channelFilterPicker)
-                #else
-                Picker("Filter", selection: $filter) {
-                    ForEach(ChannelFilter.allCases, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.vertical, 10)
-                .accessibilityIdentifier(AccessibilityID.channelFilterPicker)
-                #endif
 
                 let filtered = filteredVideos
                 if filter == .shorts {
@@ -212,11 +149,7 @@ public struct ChannelView: View {
                             .padding(.vertical, 6)
                             .accessibilityIdentifier("video.card.\(video.id)")
                             .onTapGesture {
-                                #if os(iOS)
-                                playerRouter.open(video: video, api: api)
-                                #else
                                 selectedVideo = video
-                                #endif
                             }
                             .onAppear {
                                 if video.id == vm.videos.last?.id { vm.loadMore() }
@@ -225,7 +158,6 @@ public struct ChannelView: View {
                     }
                 }
             } else {
-                #if os(tvOS)
                 let columnCount = 4
                 LazyVStack(alignment: .leading, spacing: videoGridRowSpacing) {
                     ForEach(Array(stride(from: 0, to: videos.count, by: columnCount)), id: \.self) { startIdx in
@@ -249,29 +181,6 @@ public struct ChannelView: View {
                     }
                 }
                 .padding()
-                #else
-                LazyVGrid(
-                    columns: videoGridColumns(store.settings, landscape: isLandscapeLayout),
-                    spacing: videoGridRowSpacing
-                ) {
-                    ForEach(videos) { video in
-                        VideoCardView(video: video, compact: false)
-                            .accessibilityIdentifier("video.card.\(video.id)")
-                            .onTapGesture {
-                                #if os(iOS)
-                                playerRouter.open(video: video, api: api)
-                                #else
-                                selectedVideo = video
-                                #endif
-                            }
-                            .onAppear {
-                                if video.id == vm.videos.last?.id { vm.loadMore() }
-                            }
-                    }
-                }
-                .id(isLandscapeLayout)  // reset on column-count change — see VideoGridSection (#82)
-                .padding()
-                #endif
             }
         }
     }
@@ -330,7 +239,6 @@ public struct ChannelView: View {
                 }
             }
             Spacer()
-            #if os(tvOS)
             // iOS has this in the navigation bar.
             let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
             Button {
@@ -346,7 +254,6 @@ public struct ChannelView: View {
             if auth.isSignedIn {
                 subscribeButton(channel)
             }
-            #endif
             if !auth.isSignedIn {
                 Button {
                     Task { await toggleFollow(channel) }
@@ -361,13 +268,9 @@ public struct ChannelView: View {
             }
         }
         .padding()
-        #if !os(tvOS)
-        .background(.background)
-        #endif
         .accessibilityIdentifier("channel.header")
     }
 
-    #if os(tvOS)
     private var subscriptions: SubscriptionStateStore { .shared }
 
     /// Subscribe / Subscribed for the signed-in account; hidden until the subscriptions list
@@ -402,7 +305,6 @@ public struct ChannelView: View {
         .backgroundExtensionEffect()
         .accessibilityHidden(true)
     }
-    #endif
 
     private func toggleFollow(_ channel: Channel) async {
         if isFollowedLocally {

@@ -21,14 +21,9 @@ struct ShortsRowSection: View {
 
     // MARK: - Constants
 
-    #if os(tvOS)
     /// 150 × 267 pt: small enough that the row above the feed leaves room for more than one
     /// row of videos on a 1080-pt screen, and all `shortsCardMaxTVCount` cards fit its width.
     private let cardWidth: CGFloat = 150
-    #else
-    /// Card width on iOS/iPadOS: ~120 pt gives roughly 3 cards on an iPhone screen.
-    private let cardWidth: CGFloat = 120
-    #endif
 
     /// Maximum cards shown on tvOS in horizontal mode. A 1920-pt screen holds
     /// 9 cards at 150 pt each; capping prevents overflow and keeps focus manageable.
@@ -47,7 +42,6 @@ struct ShortsRowSection: View {
     // MARK: - Horizontal layout (all chips except Shorts)
 
     @ViewBuilder private var horizontalBody: some View {
-        #if os(tvOS)
         // On tvOS, ScrollView(.horizontal) consumes UP/DOWN directional events
         // from the Siri remote, trapping focus inside the row and preventing
         // navigation to the content below. Use a plain HStack capped at
@@ -63,56 +57,11 @@ struct ShortsRowSection: View {
         .padding(.vertical, 4)
         .accessibilityIdentifier(accessibilityID)
         .focusSection()
-        #else
-        let scrollView = ScrollView(.horizontal, showsIndicators: true) {
-            // Eager HStack (not LazyHStack): the endless-scroll cascade pre-loads
-            // dozens of cards into `videos` in the background (preloadMoreShorts),
-            // and a LazyHStack would only materialize the few cards near the
-            // visible viewport, leaving the rest invisible (and untestable via
-            // accessibility) until the user manually scrolls past them.
-            HStack(alignment: .top, spacing: videoGridRowSpacing) {
-                ForEach(videos) { video in
-                    ShortsCardView(video: video, onTap: { onSelect(video) })
-                        .frame(width: cardWidth, height: cardWidth * 16 / 9)
-                        .accessibilityIdentifier("shorts.card.\(video.id)")
-                }
-            }
-            .padding(.horizontal)
-            .padding(.top, 4)
-            // Bottom padding gives the scroll indicator room to render without
-            // being clipped by fixedSize(vertical: true) below.
-            .padding(.bottom, 12)
-        }
-        // Prevent the horizontal ScrollView from expanding to fill the full
-        // height offered by a VStack parent (e.g. when pinned above a ScrollView).
-        // fixedSize(vertical: true) makes it hug its content height instead.
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityIdentifier(accessibilityID)
-        .accessibilityValue("\(videos.count)")
-
-        // Fire loadMore? based on scroll position (distance from the trailing edge
-        // of content to the trailing edge of the visible viewport) instead of
-        // per-item .onAppear — the eager HStack above materializes every item's
-        // .onAppear at creation/array-growth time regardless of viewport
-        // visibility, so an .onAppear-based trigger only fires once during the
-        // initial preload cascade and never again on user scroll.
-        if #available(iOS 18, macOS 15, tvOS 18, *) {
-            scrollView.onScrollGeometryChange(for: Bool.self) { geometry in
-                let distanceToEnd = geometry.contentSize.width - geometry.visibleRect.maxX
-                return distanceToEnd <= cardWidth * 2
-            } action: { _, isNearEnd in
-                if isNearEnd { loadMore?() }
-            }
-        } else {
-            scrollView
-        }
-        #endif
     }
 
     // MARK: - Vertical layout (Shorts chip)
 
     @ViewBuilder private var verticalBody: some View {
-        #if os(tvOS)
         // tvOS: plain LazyVStack capped at shortsCardMaxTVCount — no ScrollView
         // to avoid trapping Siri remote directional events.
         LazyVStack(alignment: .leading, spacing: videoGridRowSpacing) {
@@ -127,35 +76,5 @@ struct ShortsRowSection: View {
         .padding(.vertical, 4)
         .accessibilityIdentifier(accessibilityID)
         .focusSection()
-        #else
-        let scrollView = ScrollView(.vertical, showsIndicators: true) {
-            LazyVStack(alignment: .leading, spacing: videoGridRowSpacing) {
-                ForEach(videos) { video in
-                    ShortsCardView(video: video, onTap: { onSelect(video) })
-                        .frame(maxWidth: .infinity)
-                        .aspectRatio(9 / 16, contentMode: .fit)
-                        .accessibilityIdentifier("shorts.card.\(video.id)")
-                }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 4)
-        }
-        .accessibilityIdentifier(accessibilityID)
-        .accessibilityValue("\(videos.count)")
-
-        // Fire loadMore? based on scroll position (distance from the bottom edge
-        // of content to the bottom edge of the visible viewport) — see horizontalBody
-        // for why an .onAppear-based trigger doesn't work here.
-        if #available(iOS 18, macOS 15, tvOS 18, *) {
-            scrollView.onScrollGeometryChange(for: Bool.self) { geometry in
-                let distanceToEnd = geometry.contentSize.height - geometry.visibleRect.maxY
-                return distanceToEnd <= cardWidth * 8
-            } action: { _, isNearEnd in
-                if isNearEnd { loadMore?() }
-            }
-        } else {
-            scrollView
-        }
-        #endif
     }
 }

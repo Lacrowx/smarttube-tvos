@@ -1,4 +1,3 @@
-#if os(tvOS)
 import SmartTubeCore
 import SwiftUI
 
@@ -224,4 +223,3 @@ private struct TVPlaylistCard: View {
         }
     }
 }
-#endif

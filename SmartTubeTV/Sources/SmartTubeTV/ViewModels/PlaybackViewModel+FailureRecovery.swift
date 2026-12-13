@@ -94,10 +94,8 @@ extension PlaybackViewModel {
         let isLive = playerInfo?.video.isLive ?? video.isLive
         savedPositionToRestore = ReloadPosition.resume(
             current: currentTime, pending: savedPositionToRestore, isLive: isLive)
-        #if os(tvOS)
         // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality.
         if await tryTVPreferredCodecPlayback(video: video) { return }
-        #endif
         guard !Task.isCancelled else { return }
         await reloadInPlace(video: video, originalError: error)
     }

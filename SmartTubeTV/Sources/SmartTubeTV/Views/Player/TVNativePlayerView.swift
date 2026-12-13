@@ -1,4 +1,3 @@
-#if os(tvOS)
 import AVKit
 import SmartTubeCore
 import SwiftUI
@@ -852,4 +851,3 @@ extension PlayerView {
         )
     }
 }
-#endif

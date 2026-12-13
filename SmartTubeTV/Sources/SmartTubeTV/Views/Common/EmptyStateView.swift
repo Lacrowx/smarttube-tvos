@@ -11,24 +11,10 @@ struct EmptyStateView<Action: View>: View {
     @ViewBuilder let action: Action
 
     var body: some View {
-        #if os(tvOS)
         ContentUnavailableView {
             Label(title, systemImage: symbol)
         } actions: {
             action
         }
-        #else
-        VStack(spacing: 16) {
-            Image(systemName: symbol)
-                .font(.system(size: 60))
-                .foregroundStyle(.secondary)
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            action
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        #endif
     }
 }

@@ -25,7 +25,6 @@ struct ChannelDestination: Identifiable, Hashable {
 // MARK: - Shared layout constants
 
 /// tvOS: fixed 4 columns (flexible) — predictable across all TV sizes.
-#if os(tvOS)
 let videoGridColumns = [
     GridItem(.flexible(), spacing: 40),
     GridItem(.flexible(), spacing: 40),
@@ -33,15 +32,6 @@ let videoGridColumns = [
     GridItem(.flexible(), spacing: 40),
 ]
 let videoGridRowSpacing: CGFloat = 40
-#else
-let videoGridRowSpacing: CGFloat = 12
-
-/// Fixed (not adaptive) columns avoid the rotation hit-test mismatch of issue #82.
-func videoGridColumns(_ settings: AppSettings, landscape: Bool) -> [GridItem] {
-    let count = landscape ? settings.gridColumnsLandscape : settings.gridColumnsPortrait
-    return Array(repeating: GridItem(.flexible(), spacing: videoGridRowSpacing), count: count)
-}
-#endif
 
 // MARK: - Focused list rows
 
@@ -50,11 +40,7 @@ extension View {
     /// content cuts the row's rounded ends off square. Use on every List and Form tvOS shows;
     /// elsewhere it changes nothing.
     func unclippedFocusedRows() -> some View {
-        #if os(tvOS)
         scrollClipDisabled()
-        #else
-        self
-        #endif
     }
 }
 
@@ -112,19 +98,12 @@ extension AppSettings.AccentColorChoice {
     /// dot, not the SF Symbol: tvOS pickers draw a symbol in the label colour (black when
     /// focused) whatever its rendering mode.
     var swatch: Image {
-        #if canImport(UIKit)
         let tint = color.map { UIColor($0) } ?? UIColor(named: "AccentColor") ?? .systemBlue
         let dot = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { _ in
             tint.setFill()
             UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 24, height: 24)).fill()
         }
         return Image(uiImage: dot.withRenderingMode(.alwaysOriginal)).renderingMode(.original)
-        #else
-        let tint = color.map { NSColor($0) } ?? NSColor(named: "AccentColor") ?? .systemBlue
-        let base = NSImage(systemSymbolName: AppSymbol.colorSwatch, accessibilityDescription: nil)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [tint]))
-        return Image(nsImage: base ?? NSImage())
-        #endif
     }
 }
 

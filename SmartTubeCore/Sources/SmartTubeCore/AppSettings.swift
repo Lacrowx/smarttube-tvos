@@ -263,11 +263,7 @@ public struct AppSettings: Codable {
     /// Whether adaptive-format selection prefers H.264. On tvOS the Video Codec picker
     /// replaces the "Prefer H.264 Codec" toggle, so choosing H.264 there is the preference.
     public var prefersH264Formats: Bool {
-        #if os(tvOS)
         tvVideoCodec == .h264
-        #else
-        preferH264
-        #endif
     }
 
     // MARK: iCloud sync
@@ -428,11 +424,7 @@ public struct AppSettings: Codable {
         tvHomeRows = Set(HomeRowKind.allCases)
         tvRecommendedAge = .anyTime
         iCloudSyncEnabled = false
-        #if os(macOS)
-        useTOSPlayerOnMac = true
-        #else
         useTOSPlayerOnMac = false
-        #endif
         settingsVersion = 1
     }
 }

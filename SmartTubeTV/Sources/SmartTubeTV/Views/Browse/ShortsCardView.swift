@@ -15,11 +15,6 @@ struct ShortsCardView: View {
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
     @State private var watchLaterAlert: DownloadAlertItem?
-    #if !os(tvOS)
-    #if ENABLE_DOWNLOADS
-    @Environment(VideoDownloadService.self) private var downloadService
-    #endif
-    #endif
 
     /// Primary thumbnail URL: portrait oardefault.jpg when the API provided one
     /// (reelItemRenderer), landscape thumbnailURL otherwise.
@@ -30,7 +25,6 @@ struct ShortsCardView: View {
     }
 
     var body: some View {
-        #if os(tvOS)
         // The card is the button, so a long press reaches its context menu (inside a
         // button's label it never would) and Select plays.
         Button(action: onTap) {
@@ -41,15 +35,6 @@ struct ShortsCardView: View {
         .alert(item: $watchLaterAlert) { item in
             Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
         }
-        #else
-        card
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onTap)
-            .contextMenu { menuItems }
-            .alert(item: $watchLaterAlert) { item in
-                Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
-            }
-        #endif
     }
 
     private var card: some View {
@@ -87,13 +72,6 @@ struct ShortsCardView: View {
     }
 
     @ViewBuilder private var menuItems: some View {
-        #if !os(tvOS)
-        if let shareURL = video.shareURL {
-            ShareLink(item: shareURL) {
-                Label("Share", systemImage: AppSymbol.share)
-            }
-        }
-        #endif
         if let channelId = video.channelId, !channelId.isEmpty {
             Button {
                 NotificationCenter.default.post(
@@ -181,17 +159,5 @@ struct ShortsCardView: View {
                 }
             }
         }
-        #if !os(tvOS) && ENABLE_DOWNLOADS
-        Button {
-            downloadService.download(video: video)
-        } label: {
-            if downloadService.state.isActive {
-                Label("Downloading…", systemImage: AppSymbol.download)
-            } else {
-                Label("Download to Gallery", systemImage: AppSymbol.download)
-            }
-        }
-        .disabled(downloadService.state.isActive)
-        #endif
     }
 }

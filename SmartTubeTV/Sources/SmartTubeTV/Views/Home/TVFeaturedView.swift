@@ -1,4 +1,3 @@
-#if os(tvOS)
 import SmartTubeCore
 import SwiftUI
 
@@ -285,4 +284,3 @@ private struct TVFeaturedCardStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
-#endif

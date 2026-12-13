@@ -1,4 +1,3 @@
-#if os(tvOS)
 import SmartTubeCore
 import SwiftUI
 import UIKit
@@ -85,4 +84,3 @@ final class TVSegmentMarkerStrip: UIView {
         return nil
     }
 }
-#endif

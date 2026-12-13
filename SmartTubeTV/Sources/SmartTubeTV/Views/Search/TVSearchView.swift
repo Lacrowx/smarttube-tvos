@@ -1,4 +1,3 @@
-#if os(tvOS)
 import SmartTubeCore
 import SwiftUI
 
@@ -175,4 +174,3 @@ struct TVSearchView: View {
         return result
     }
 }
-#endif

@@ -71,17 +71,12 @@ struct PlaylistPickerSheet: View {
                 }
             }
             .navigationTitle(title)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(String(localized: "Cancel", bundle: .module)) { finish() }
                 }
             }
-            #if os(tvOS)
             .onExitCommand(perform: close == nil ? nil : { finish() })
-            #endif
         }
         .task { await load() }
     }

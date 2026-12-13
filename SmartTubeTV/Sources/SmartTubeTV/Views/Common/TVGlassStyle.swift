@@ -9,24 +9,15 @@ import SwiftUI
 extension View {
     /// The main action of a screen or empty state (Sign In, Retry, Refresh, Search).
     @ViewBuilder func primaryActionButtonStyle() -> some View {
-        #if os(tvOS)
         buttonStyle(.glassProminent)
-        #else
-        buttonStyle(.borderedProminent)
-        #endif
     }
 
     /// A secondary action next to content (Follow, Cancel).
     @ViewBuilder func secondaryActionButtonStyle() -> some View {
-        #if os(tvOS)
         buttonStyle(.glass)
-        #else
-        buttonStyle(.bordered)
-        #endif
     }
 }
 
-#if os(tvOS)
 // MARK: - TVChipButtonStyle
 //
 // The one definition of a chip-bar chip on tvOS: glass, with the selected chip in the
@@ -53,4 +44,3 @@ struct TVChipButtonStyle: PrimitiveButtonStyle {
 extension PrimitiveButtonStyle where Self == TVChipButtonStyle {
     static func tvChip(isSelected: Bool) -> TVChipButtonStyle { TVChipButtonStyle(isSelected: isSelected) }
 }
-#endif

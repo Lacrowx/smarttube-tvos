@@ -139,7 +139,6 @@ extension PlaybackViewModel {
         return refused
     }
 
-    #if os(tvOS)
     /// Testing only: `--uitesting-force-vp9-remux` treats the player request and the VP9
     /// path's VisionOS request as bot-checked and skips AV1, so the blocked-network flow and
     /// the WebM path run on any network.
@@ -214,7 +213,6 @@ extension PlaybackViewModel {
         webSessionLog.notice("[\(label, privacy: .public)] failed")
         return false
     }
-    #endif
 
     /// An asset for `manifest` that loads its playlists through `YTHLSProxyLoader` with the
     /// solved `n`, or nil when the current stream didn't come through the web session.

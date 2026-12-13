@@ -86,9 +86,7 @@ extension PlaybackViewModel {
         // Keeps the position while the new item isn't ready.
         isQualityChangePending = true
         defer { isQualityChangePending = false }
-        #if os(tvOS)
         if await tryTVPreferredCodecPlayback(video: video) { return }
-        #endif
         guard !Task.isCancelled else { return }
         await reloadInPlace(video: video, originalError: nil)
     }

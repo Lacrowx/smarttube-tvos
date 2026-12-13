@@ -292,7 +292,7 @@ public enum WebSessionFormatProbe {
 }
 #endif
 
-#if DEBUG && os(tvOS)
+#if DEBUG
 import AVFoundation
 
 // MARK: - PlaybackDiagnosticsDump

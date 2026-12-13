@@ -1,13 +1,10 @@
 import AVFoundation
 import Foundation
 import Testing
+import UIKit
 
 @testable import SmartTubeCore
 @testable import SmartTubeTV
-
-#if canImport(UIKit)
-import UIKit
-#endif
 
 // MARK: - PhoneCallInterruptionTests
 //
@@ -51,7 +48,6 @@ struct PhoneCallInterruptionFlagTests {
     }
 }
 
-#if canImport(UIKit)
 // Serialized: every view model observes the interruption notifications.
 @Suite("Phone call interruption — AVAudioSession notification handling (#244)", .serialized)
 @MainActor
@@ -120,4 +116,3 @@ struct PhoneCallInterruptionNotificationTests {
         #expect(resumed, "Expected isPlaying=true and isHandlingAudioInterruption=false after .ended with shouldResume")
     }
 }
-#endif

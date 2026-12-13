@@ -12,7 +12,6 @@ struct ChannelListView: View {
     let onSelect: (Channel) -> Void
 
     var body: some View {
-        #if os(tvOS)
         // Standard list rows: the system focus platter instead of a hand-made highlight.
         List(channels) { channel in
             Button {
@@ -23,19 +22,6 @@ struct ChannelListView: View {
         }
         .unclippedFocusedRows()
         .focusSection()
-        #else
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(channels) { channel in
-                    ChannelListRow(channel: channel)
-                        .contentShape(Rectangle())
-                        .onTapGesture { onSelect(channel) }
-                    Divider()
-                        .padding(.leading, 72)
-                }
-            }
-        }
-        #endif
     }
 }
 
@@ -62,10 +48,6 @@ private struct ChannelListRow: View {
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
-        #if !os(tvOS)
-        .padding(.horizontal)
-        .padding(.vertical, 12)
-        #endif
     }
 
     @ViewBuilder

@@ -20,12 +20,7 @@ public struct LibraryView: View {
     @State private var savedScrollOffset: CGFloat? = nil
     @State private var restoreOffset: CGFloat? = nil
     @State private var queueVideosCount: Int = 0
-    #if os(iOS)
-    @Environment(PlayerRouter.self) private var playerRouter
-    #endif
-    #if os(tvOS)
     @FocusState private var focusedSection: LibrarySection?
-    #endif
 
     enum LibrarySection: String, CaseIterable, Identifiable {
         case subscriptions = "Subs"
@@ -35,22 +30,11 @@ public struct LibraryView: View {
         case rss = "RSS Feeds"
         case downloads = "Downloads"
 
-        #if os(tvOS)
         // Downloads saves to Photos library — not supported on tvOS. Channels moved here
         // from the Home chips when tvOS Home became rows.
         static var allCases: [LibrarySection] {
             [.subscriptions, .history, .playlists, .channels, .rss]
         }
-        #elseif !ENABLE_DOWNLOADS
-        // Downloads is compiled out of App Store builds (guideline 5.2.3).
-        static var allCases: [LibrarySection] {
-            [.subscriptions, .history, .playlists, .rss]
-        }
-        #else
-        static var allCases: [LibrarySection] {
-            [.subscriptions, .history, .playlists, .rss, .downloads]
-        }
-        #endif
 
         var id: String { rawValue }
         /// The chip's label; `rawValue` stays the identifier ("Subs" fits the iPhone picker).
@@ -80,16 +64,8 @@ public struct LibraryView: View {
         Group {
             libraryContent
         }
-        #if os(iOS) || os(tvOS)
         .toolbar(.hidden, for: .navigationBar)
-        #endif
-        #if os(tvOS)
         .tvPlayerCover(item: $selectedVideo, api: api)
-        #elseif !os(iOS)
-        .navigationDestination(item: $selectedVideo) { video in
-            PlayerView(video: video, api: api)
-        }
-        #endif
         .navigationDestination(item: $selectedPlaylist) { stub in
             PlaylistView(playlistId: stub.id, playlistTitle: stub.title, api: api)
         }
@@ -104,7 +80,6 @@ public struct LibraryView: View {
 
     private var libraryContent: some View {
         VStack(spacing: 0) {
-            #if os(tvOS)
             GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
                     ForEach(LibrarySection.allCases) { sec in
@@ -139,17 +114,6 @@ public struct LibraryView: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("library.chipBar")
-            #else
-            Picker("Library Section", selection: $selectedSection) {
-                ForEach(LibrarySection.allCases) { sec in
-                    Text(sec.rawValue).tag(sec)
-                        .accessibilityIdentifier("library.picker.\(sec.rawValue.lowercased())")
-                }
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("library.sectionPicker")
-            .padding()
-            #endif
 
             Group {
                 if selectedSection == .rss {
@@ -179,10 +143,8 @@ public struct LibraryView: View {
                     ScrollView {
                         // KVO reader — always present; writes to ScrollOffsetStore
                         // without triggering SwiftUI re-renders on every scroll tick.
-                        #if os(iOS) || os(tvOS)
                         ScrollOffsetReader(store: scrollStore)
                             .frame(width: 0, height: 0)
-                        #endif
 
                         if browseVM.isLoading && videos.isEmpty {
                             ProgressView().frame(maxWidth: .infinity).padding()
@@ -196,11 +158,7 @@ public struct LibraryView: View {
                                 if video.playlistId == video.id {
                                     selectedPlaylist = video
                                 } else {
-                                    #if os(iOS)
-                                    playerRouter.open(video: video, api: api)
-                                    #else
                                     selectedVideo = video
-                                    #endif
                                 }
                             },
                             loadMore: {
@@ -210,12 +168,10 @@ public struct LibraryView: View {
                             }
                         )
                         // Offset restorer — always present; no-op when restoreOffset is nil.
-                        #if os(iOS) || os(tvOS)
                         ScrollOffsetRestorer(targetOffset: restoreOffset) {
                             restoreOffset = nil
                         }
                         .frame(width: 0, height: 0)
-                        #endif
 
                         if browseVM.isLoading && !videos.isEmpty {
                             ProgressView().frame(maxWidth: .infinity).padding()
@@ -224,10 +180,8 @@ public struct LibraryView: View {
                     .refreshable { reloadSection() }
                 }
             }
-            #if os(tvOS)
             // Fill the space below the chips, so a short empty state doesn't pull them down.
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            #endif
         }
         .onChange(of: selectedSection) { _, section in
             guard section != .rss && section != .downloads else { return }
@@ -238,7 +192,6 @@ public struct LibraryView: View {
                     type: section.browseSectionType
                 ))
         }
-        #if os(tvOS)
         // tvOS: player is opened via navigationDestination(item: $selectedVideo).
         // Save offset when selectedVideo is set; restore when it clears.
         .onChange(of: selectedVideo) { old, new in
@@ -249,16 +202,13 @@ public struct LibraryView: View {
                 savedScrollOffset = nil
             }
         }
-        #endif
         .onDisappear {
             // Snapshot scroll position whenever the Library view leaves the screen
             // (player opening, tab switch, navigation push). At onDisappear time the
             // UIScrollView is still in memory and contentOffset is accurate.
-            #if os(iOS) || os(tvOS)
             if let offset = scrollStore.scrollView?.contentOffset.y, offset > 0 {
                 savedScrollOffset = offset
             }
-            #endif
         }
         .onAppear {
             guard selectedSection != .rss && selectedSection != .downloads else { return }
@@ -270,12 +220,10 @@ public struct LibraryView: View {
                 ))
             // Restore scroll position when returning from the player, another tab,
             // or any navigation that caused onDisappear to fire.
-            #if os(iOS) || os(tvOS)
             if let saved = savedScrollOffset {
                 restoreOffset = saved
                 savedScrollOffset = nil
             }
-            #endif
         }
         .task(id: selectedSection) {
             guard selectedSection == .playlists else { return }
@@ -315,11 +263,7 @@ public struct LibraryView: View {
             .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
-        #if os(tvOS)
         .buttonStyle(.card)
-        #else
-        .buttonStyle(.plain)
-        #endif
         .accessibilityIdentifier("library.currentQueueRow")
         Divider().padding(.horizontal)
     }
@@ -368,9 +312,5 @@ public struct LibraryView: View {
 
 extension LibraryView {
     @ViewBuilder fileprivate var downloadsContent: some View {
-        #if ENABLE_DOWNLOADS
-        DownloadsView()
-            .environment(DownloadStore.shared)
-        #endif
     }
 }

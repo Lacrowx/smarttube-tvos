@@ -65,7 +65,6 @@ struct TVVideoCodecSettingTests {
         #expect(try JSONDecoder().decode(AppSettings.self, from: chosen).tvVideoCodec == .av1)
     }
 
-    #if os(tvOS)
     @Test("on tvOS the Video Codec choice, not the hidden toggle, sets the H.264 preference")
     func tvPrefersH264FollowsPicker() {
         var settings = AppSettings()
@@ -76,5 +75,4 @@ struct TVVideoCodecSettingTests {
         settings.tvVideoCodec = .h264
         #expect(settings.prefersH264Formats)
     }
-    #endif
 }

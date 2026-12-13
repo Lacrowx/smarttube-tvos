@@ -8,7 +8,6 @@ private let playerLog = CrashlyticsLogger(category: "Player")
 // Runs before the regular fallback cascade in `PlaybackViewModel+Fallback.swift`.
 
 extension PlaybackViewModel {
-    #if os(tvOS)
     /// The codecs to try for `settings.tvVideoCodec`, skipping ones this device can't decode.
     /// Empty when only the regular H.264 path applies.
     private var tvCodecPlaybackOrder: [AppSettings.TVVideoCodec] {
@@ -226,5 +225,4 @@ extension PlaybackViewModel {
         else { return nil }
         return DASHSegmentIndex.parse(data)
     }
-    #endif
 }

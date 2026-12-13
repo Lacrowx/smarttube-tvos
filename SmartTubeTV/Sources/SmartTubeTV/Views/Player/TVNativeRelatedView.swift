@@ -1,4 +1,3 @@
-#if os(tvOS)
 import SmartTubeCore
 import SwiftUI
 
@@ -116,4 +115,3 @@ private struct TVRelatedCard: View {
         .buttonStyle(.borderless)
     }
 }
-#endif

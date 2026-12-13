@@ -1,4 +1,3 @@
-#if os(tvOS)
 import OSLog
 import SmartTubeCore
 import SwiftUI
@@ -70,4 +69,3 @@ struct TVTabReselectDetector: UIViewRepresentable {
         }
     }
 }
-#endif

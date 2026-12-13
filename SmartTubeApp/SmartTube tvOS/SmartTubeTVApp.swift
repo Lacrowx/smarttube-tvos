@@ -16,9 +16,6 @@ struct SmartTubeTVApp: App {
     /// tvOS (where downloads are disabled in UI). Must be present in the environment
     /// or SwiftUI throws a fatal "No Observable object of type VideoDownloadService"
     /// error at launch.
-    #if ENABLE_DOWNLOADS
-    @State private var cardDownloadService: VideoDownloadService
-    #endif
 
     init() {
         let settingsStore = SettingsStore()
@@ -33,9 +30,6 @@ struct SmartTubeTVApp: App {
         _authService = State(initialValue: AuthService())
         _browseViewModel = State(initialValue: BrowseViewModel(api: api))
         _settingsStore = State(initialValue: settingsStore)
-        #if ENABLE_DOWNLOADS
-        _cardDownloadService = State(initialValue: VideoDownloadService(api: api))
-        #endif
         #if DEBUG
         // `--debug-probe-web-session[=<videoId>]`: which web-session request returns direct 4K URLs.
         Task { await WebSessionFormatProbe.runIfRequested() }
@@ -49,9 +43,6 @@ struct SmartTubeTVApp: App {
                 .environment(browseViewModel)
                 .environment(settingsStore)
                 .environment(\.innerTubeAPI, api)
-                #if ENABLE_DOWNLOADS
-            .environment(cardDownloadService)
-                #endif
                 .onChange(of: authService.accessToken, initial: true) { _, newToken in
                     Task {
                         await api.setAuthToken(newToken)

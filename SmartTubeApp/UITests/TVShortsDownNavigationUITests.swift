@@ -1,4 +1,3 @@
-#if os(tvOS)
 import XCTest
 
 // MARK: - TVShortsDownNavigationUITests
@@ -93,4 +92,3 @@ final class TVShortsDownNavigationUITests: XCTestCase {
 private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
 }
-#endif

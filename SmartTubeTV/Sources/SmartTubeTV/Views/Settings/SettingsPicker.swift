@@ -13,9 +13,7 @@ struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>:
     private let options: [SelectionValue]
     private let optionLabel: (SelectionValue) -> OptionLabel
     private let title: Title
-    #if os(tvOS)
     @State private var isChoosing = false
-    #endif
 
     init(
         selection: Binding<SelectionValue>,
@@ -30,7 +28,6 @@ struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>:
     }
 
     var body: some View {
-        #if os(tvOS)
         Button {
             isChoosing = true
         } label: {
@@ -45,15 +42,6 @@ struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>:
         .fullScreenCover(isPresented: $isChoosing) {
             SettingsChoiceList(title: title, selection: $selection, options: options, optionLabel: optionLabel)
         }
-        #else
-        Picker(selection: $selection) {
-            ForEach(options, id: \.self) { option in
-                optionLabel(option).tag(option)
-            }
-        } label: {
-            title
-        }
-        #endif
     }
 }
 
@@ -70,7 +58,6 @@ extension SettingsPicker where Title == Text {
 
 // MARK: - SettingsChoiceList (tvOS)
 
-#if os(tvOS)
 /// A `SettingsPicker`'s options on a page of their own, laid out like the Settings category
 /// pages: the setting's name on the left, its options on the right. The current option is
 /// ticked and focused first. Choosing one (even the current one) closes the page; Back closes
@@ -142,4 +129,3 @@ private struct SettingsRowText: ViewModifier {
         content.foregroundStyle(isFocused ? Color.black : Color.primary)
     }
 }
-#endif

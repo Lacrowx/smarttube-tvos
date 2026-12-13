@@ -1,4 +1,3 @@
-#if os(tvOS)
 import AVKit
 import SmartTubeCore
 import UIKit
@@ -77,4 +76,3 @@ final class TVNativePressShortcut: NSObject, @preconcurrency UIGestureRecognizer
         true
     }
 }
-#endif

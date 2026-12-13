@@ -1,11 +1,9 @@
 import Foundation
+import MediaPlayer
 import Testing
 
 @testable import SmartTubeCore
 @testable import SmartTubeTV
-
-#if canImport(UIKit)
-import MediaPlayer
 
 /// Tests that setupRemoteCommandCenter registers next/previous track commands and
 /// that updateNowPlayingInfo correctly reflects hasNext/hasPrevious in the enabled
@@ -90,4 +88,3 @@ struct NowPlayingCommandsTests {
         #expect(vm.cachedArtworkVideoID == "sameVideo")
     }
 }
-#endif

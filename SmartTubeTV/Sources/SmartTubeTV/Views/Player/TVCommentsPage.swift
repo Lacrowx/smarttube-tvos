@@ -1,4 +1,3 @@
-#if os(tvOS)
 import SmartTubeCore
 import SwiftUI
 
@@ -310,4 +309,3 @@ private struct TVCommentRowPlatter: View {
             .animation(.easeOut(duration: 0.15), value: isFocused)
     }
 }
-#endif

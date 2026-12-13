@@ -1,10 +1,7 @@
 import AVFoundation
+import MediaPlayer
 import SmartTubeCore
 import os
-
-#if canImport(UIKit)
-import MediaPlayer
-#endif
 
 private let playerLog = CrashlyticsLogger(category: "Player")
 
@@ -89,9 +86,7 @@ extension PlaybackViewModel {
         if playing != isPlaying {
             isPlaying = playing
             playerLog.notice("[rateObserver] system player set rate=\(rate) — isPlaying=\(playing)")
-            #if canImport(UIKit)
             updateNowPlayingPlayback()
-            #endif
         }
         return true
     }
@@ -152,9 +147,7 @@ extension PlaybackViewModel {
                             "video_duration": String(Int(self.duration)),
                             "stall_trigger": "rateObserver",
                         ])
-                    #if canImport(UIKit)
                     self.updateNowPlayingPlayback()
-                    #endif
                     // Stall recovery: mirror the AVPlayerItemPlaybackStalled path (#193).
                     // Wait 2 s for the system to self-heal (audio route change, interruption
                     // resume, etc.), then nudge the pipeline if still stalled. Guard on
@@ -215,7 +208,6 @@ extension PlaybackViewModel {
         }
     }
 
-    #if canImport(UIKit)
     func setupAirPlayObserver() {
         airPlayObserver = player.observe(\.isExternalPlaybackActive, options: [.new]) { [weak self] _, change in
             guard let self, let active = change.newValue else { return }
@@ -224,5 +216,4 @@ extension PlaybackViewModel {
             }
         }
     }
-    #endif
 }

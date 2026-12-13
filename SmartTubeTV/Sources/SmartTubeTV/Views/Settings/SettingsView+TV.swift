@@ -5,7 +5,6 @@ import SwiftUI
 
 // MARK: - GitHubQRView (tvOS)
 
-#if os(tvOS)
 struct GitHubQRView: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -53,11 +52,9 @@ struct GitHubQRView: View {
         }
     }
 }
-#endif
 
 // MARK: - tvOS: categories
 
-#if os(tvOS)
 extension SettingsView {
     /// The top level of tvOS Settings; each category opens its own page.
     enum TVCategory: String, CaseIterable, Identifiable {
@@ -203,4 +200,3 @@ struct TVDestructiveRowLabel: View {
         }
     }
 }
-#endif

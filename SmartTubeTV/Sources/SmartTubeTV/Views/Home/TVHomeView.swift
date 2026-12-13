@@ -1,4 +1,3 @@
-#if os(tvOS)
 import SmartTubeCore
 import SwiftUI
 
@@ -265,4 +264,3 @@ private struct TVHomeSeeAllView: View {
 
     private static let shortsColumns = 7
 }
-#endif

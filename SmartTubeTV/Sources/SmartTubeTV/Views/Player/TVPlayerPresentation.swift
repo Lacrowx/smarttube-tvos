@@ -1,4 +1,3 @@
-#if os(tvOS)
 import SmartTubeCore
 import SwiftUI
 
@@ -13,4 +12,3 @@ extension View {
         }
     }
 }
-#endif
