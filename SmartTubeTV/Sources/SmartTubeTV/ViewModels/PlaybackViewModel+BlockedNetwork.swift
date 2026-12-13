@@ -158,8 +158,6 @@ extension PlaybackViewModel {
             blockedLog.error("[\(label, privacy: .public)] server could not start")
             return false
         }
-        webMRemuxServer?.stop()
-        webMRemuxServer = server
         playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)
@@ -168,14 +166,20 @@ extension PlaybackViewModel {
         let resumePosition = savedPositionToRestore
         savedPositionToRestore = nil
         let item = AVPlayerItem(url: playlistURL)
+        // The server is kept only once its item is the player's: a swap that aborts must leave
+        // the current item with its own server.
         if await playPreparedItem(item, for: video, info: info, label: label) {
+            webMRemuxServer = server
             availableFormats = ladder.filter { format in server.variants.contains { $0.format.height == format.height }
             }
             blockedNetworkRoute = .vp9(hdr: hdr)
             return true
         }
         server.stop()
-        webMRemuxServer = nil
+        if player.currentItem === item {
+            webMRemuxServer?.stop()
+            webMRemuxServer = nil
+        }
         savedPositionToRestore = resumePosition
         blockedLog.notice("[\(label, privacy: .public)] failed")
         return false

@@ -8,8 +8,9 @@ private let playerLog = CrashlyticsLogger(category: "Player")
 extension PlaybackViewModel {
     /// Runs when a route's new item reaches `.readyToPlay`: ends a quality change or reload under
     /// way, takes the item's duration, restores the saved position, loads the audio tracks and
-    /// dismisses the spinner.
+    /// dismisses the spinner. Releases another route's remux server or playlist loader.
     func itemBecameReady(_ item: AVPlayerItem) {
+        releaseRouteHelpers(notServing: item)
         isQualityChangePending = false
         adoptDuration(of: item)
         if let pos = savedPositionToRestore, pos > 0 {

@@ -35,12 +35,14 @@ final class WebMRemuxServer: @unchecked Sendable {
     private var inFlight: [String: Task<[UInt8]?, Never>] = [:]
     private var listener: NWListener?
     private var startSeconds: Double?
+    private var playlistURL: URL?
     private static let cacheLimit = 4
     private static let headerBytes = 64 * 1024
     private static let partSize: Int64 = 4 * 1024 * 1024
     private static let parallelParts = 6
 
-    private init(variants: [Variant], audio: Audio, userAgent: String) {
+    /// Internal (not private) for tests; the app builds servers with `prepare`.
+    init(variants: [Variant], audio: Audio, userAgent: String) {
         self.variants = variants
         self.audio = audio
         self.userAgent = userAgent
@@ -167,8 +169,16 @@ final class WebMRemuxServer: @unchecked Sendable {
         for _ in 0..<40 where (listener.port?.rawValue ?? 0) == 0 {
             try? await Task.sleep(for: .milliseconds(25))
         }
-        guard let port = listener.port?.rawValue, port != 0 else { return nil }
-        return URL(string: "http://127.0.0.1:\(port)/multivariant.m3u8")
+        guard let port = listener.port?.rawValue, port != 0,
+            let url = URL(string: "http://127.0.0.1:\(port)/multivariant.m3u8")
+        else { return nil }
+        lock.withLock { playlistURL = url }
+        return url
+    }
+
+    /// Whether `url` (an item's asset URL) is this server's playlist.
+    func serves(_ url: URL) -> Bool {
+        lock.withLock { playlistURL } == url
     }
 
     func stop() {

@@ -192,19 +192,22 @@ extension PlaybackViewModel {
 
         let loader = InMemoryPlaylistLoader(playlists: playlists)
         guard let asset = loader.makeAsset(multivariantName: "master.m3u8") else { return false }
-        av1PlaylistLoader = loader
         playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)
         lastAttemptedStreamURL = ladder.first?.url
-        if await playPreparedItem(AVPlayerItem(asset: asset), for: video, info: info, label: "VisionOS/AV1") {
+        // The loader is kept only once its item is the player's: a swap that aborts must leave
+        // the current item with its own loader.
+        let item = AVPlayerItem(asset: asset)
+        if await playPreparedItem(item, for: video, info: info, label: "VisionOS/AV1") {
+            av1PlaylistLoader = loader
             // Quality menu = the AV1 variants in the playlist; picking one caps this item's
             // ABR in place (`PlaybackQualityManager.selectFormat(_:inPlace:)`).
             availableFormats = ladder.filter { format in variants.contains { $0.height == format.height } }
             if whileBlocked { blockedNetworkRoute = .av1 }
             return true
         }
-        av1PlaylistLoader = nil
+        if player.currentItem === item { av1PlaylistLoader = nil }
         playerLog.notice("[VisionOS/AV1] failed — falling back")
         return false
     }
