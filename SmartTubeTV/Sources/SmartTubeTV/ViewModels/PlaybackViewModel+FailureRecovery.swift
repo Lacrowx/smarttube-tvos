@@ -21,6 +21,7 @@ extension PlaybackViewModel {
     /// torn down alongside the rate observer.
     func setupPlaybackFailureObservers() {
         stopPlaybackFailureObservers()
+        setupPlaybackEndObserver()
         playbackFailureObserverTask = Task { [weak self] in
             let failures = NotificationCenter.default.notifications(
                 named: AVPlayerItem.failedToPlayToEndTimeNotification)
@@ -52,6 +53,7 @@ extension PlaybackViewModel {
     }
 
     func stopPlaybackFailureObservers() {
+        stopPlaybackEndObserver()
         playbackFailureObserverTask?.cancel()
         playbackFailureObserverTask = nil
         errorLogObserverTask?.cancel()

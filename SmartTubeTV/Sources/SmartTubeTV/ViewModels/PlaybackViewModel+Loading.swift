@@ -55,17 +55,10 @@ extension PlaybackViewModel {
             videoEnded = false
             error = nil
             wasPlayingBeforeSuspend = false
-            // Re-wire end-of-playback and stall observers on the still-alive item.
-            endObserverTask?.cancel()
-            endObserverTask = Task { [weak self, parkedItem] in
-                let notifications = NotificationCenter.default.notifications(
-                    named: AVPlayerItem.didPlayToEndTimeNotification, object: parkedItem
-                )
-                for await _ in notifications {
-                    guard let self, !Task.isCancelled else { return }
-                    self.handlePlaybackEnd()
-                }
-            }
+            // Re-wire the observers stop() removed (end of playback among them) and the stall
+            // observer on the still-alive item.
+            setupRateObserver()
+            setupPlaybackFailureObservers()
             stallObserverTask?.cancel()
             stallObserverTask = Task { @MainActor [weak self, parkedItem] in
                 let notifications = NotificationCenter.default.notifications(
@@ -811,19 +804,6 @@ extension PlaybackViewModel {
                     @unknown default:
                         break
                     }
-                }
-            }
-
-            // Observe end-of-item using NotificationCenter async sequence
-            endObserverTask?.cancel()
-            endObserverTask = Task { [weak self] in
-                let notifications = NotificationCenter.default.notifications(
-                    named: AVPlayerItem.didPlayToEndTimeNotification,
-                    object: item
-                )
-                for await _ in notifications {
-                    guard let self, !Task.isCancelled else { return }
-                    self.handlePlaybackEnd()
                 }
             }
 
