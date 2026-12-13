@@ -373,12 +373,6 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 description.title = "Description"
                 controllers.append(description)
             }
-            let comments = UIHostingController(
-                rootView: TVNativeCommentsView(vm: vm) { [weak self] comment in
-                    self?.presentComments(startingAt: comment)
-                })
-            comments.title = "Comments"
-            controllers.append(comments)
             for controller in controllers {
                 controller.view.backgroundColor = .clear
                 controller.preferredContentSize = CGSize(width: 1920, height: TVNativeInfoPanel.height)
@@ -389,14 +383,16 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         /// A comment selected in the Comments tab: the comments in a full-height panel docked on
         /// the right, beside the playing video. AVKit closes its info panel after a few seconds
         /// without input; this one stays until Back or `TVCommentsPage.idleTimeout`.
-        private func presentComments(startingAt comment: Comment) {
-            guard let controller, let vm else { return }
+        private func presentComments(startingAt comment: Comment?) {
+            guard let controller, let vm, let videoId = vm.currentVideo?.id else { return }
             // Never a second comments page.
             var top: UIViewController = controller
             while let next = top.presentedViewController { top = next }
             guard !(top is UIHostingController<TVCommentsPage?>) else { return }
             let page = UIHostingController<TVCommentsPage?>(rootView: nil)
-            page.rootView = TVCommentsPage(comments: vm.comments, startingAt: comment) { [weak page, weak controller] in
+            page.rootView = TVCommentsPage(
+                comments: vm.comments, videoId: videoId, startingAt: comment
+            ) { [weak page, weak controller] in
                 // Only this page: dismiss on a controller that isn't presented would close the player.
                 guard let page, page.presentingViewController != nil else { return }
                 page.dismiss(animated: true)
@@ -568,60 +564,6 @@ private struct TVNativeDescriptionView: View {
         .frame(height: TVNativeInfoPanel.height)
         .clipped()
         .focusable()
-    }
-}
-
-/// Top-level comments of the current video, loaded when the tab is first shown and paged as
-/// focus nears the end. Each comment takes focus, so swiping moves through them; Select opens
-/// the comments full screen at that one (`open`), on its replies when it has some.
-private struct TVNativeCommentsView: View {
-    let vm: PlaybackViewModel
-    let open: @MainActor (Comment) -> Void
-
-    private var comments: CommentsController { vm.comments }
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 12) {
-                ForEach(comments.comments) { comment in
-                    TVCommentCard(comment: comment, open: { open(comment) })
-                        .onAppear {
-                            if comment.id == comments.comments.dropLast(5).last?.id
-                                || comment.id == comments.comments.last?.id
-                            {
-                                comments.loadMore()
-                            }
-                        }
-                }
-                status
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 40)
-            .padding(.vertical, 24)
-        }
-        .frame(height: TVNativeInfoPanel.height)
-        .task(id: vm.currentVideo?.id) {
-            if let id = vm.currentVideo?.id { comments.load(videoId: id) }
-        }
-    }
-
-    /// Loading, empty or failed: below the list, so focus can still reach it.
-    @ViewBuilder private var status: some View {
-        if comments.isLoading {
-            ProgressView()
-                .frame(maxWidth: .infinity)
-        } else if comments.failed {
-            HStack(spacing: 24) {
-                Text("Couldn't load comments.")
-                    .foregroundStyle(.secondary)
-                Button("Try Again") { comments.retry() }
-            }
-        } else if comments.comments.isEmpty {
-            Text("No comments")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .focusable()
-        }
     }
 }
 

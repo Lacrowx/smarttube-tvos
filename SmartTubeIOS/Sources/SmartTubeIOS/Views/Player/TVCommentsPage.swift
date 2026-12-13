@@ -4,31 +4,36 @@ import SwiftUI
 
 // MARK: - TVCommentsPage
 //
-// A video's comments in a panel docked on the right, full height, beside the playing video.
-// Opened from the player's Comments tab, whose panel AVKit closes after a few seconds without
-// input. Selecting a comment with replies opens them; Back returns to the comments, then to
-// the video. So does `idleTimeout` without input.
+// A video's comments in a floating glass panel on the right, beside the playing video. Opened
+// from the transport bar's Comments button. Selecting a comment with replies opens them; Back
+// returns to the comments, then to the video. So does `idleTimeout` without input.
 
 struct TVCommentsPage: View {
     /// Closes the page after this long without a press or a focus move.
     static let idleTimeout: Duration = .seconds(20)
-    /// The panel's content width; its blur reaches on to the screen's right edge.
+    /// The panel's width; the safe area insets it from the screen's edges.
     static let panelWidth: CGFloat = 760
+    static let cornerRadius: CGFloat = 40
 
     let comments: CommentsController
+    let videoId: String
     let close: @MainActor () -> Void
-    private let startID: Comment.ID
+    private let startID: Comment.ID?
     /// The comments whose replies are open (one at most).
     @State private var path: [Comment.ID]
     /// Bumped by every press and focus move; restarts the idle timer.
     @State private var activity = 0
 
-    /// Starts at `comment`, on its replies when it has some.
-    init(comments: CommentsController, startingAt comment: Comment, close: @escaping @MainActor () -> Void) {
+    /// Starts at `comment`, on its replies when it has some; nil starts at the top.
+    init(
+        comments: CommentsController, videoId: String, startingAt comment: Comment?,
+        close: @escaping @MainActor () -> Void
+    ) {
         self.comments = comments
+        self.videoId = videoId
         self.close = close
-        startID = comment.id
-        _path = State(initialValue: comment.repliesContinuation == nil ? [] : [comment.id])
+        startID = comment?.id
+        _path = State(initialValue: comment.flatMap { $0.repliesContinuation == nil ? nil : [$0.id] } ?? [])
     }
 
     var body: some View {
@@ -50,10 +55,11 @@ struct TVCommentsPage: View {
                 }
             }
             .frame(width: Self.panelWidth)
-            // Behind both pages, so it stays put when the replies slide in; out to the screen's
-            // top, bottom and right edges.
-            .background(.thickMaterial, ignoresSafeAreaEdges: [.vertical, .trailing])
+            // Behind both pages, so it stays put when the replies slide in.
+            .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
         }
+        .task { comments.load(videoId: videoId) }
         .onChange(of: path) { noteActivity() }
         .task(id: activity) {
             try? await Task.sleep(for: Self.idleTimeout)
@@ -69,7 +75,7 @@ struct TVCommentsPage: View {
 /// All the video's comments, paged as focus nears the end.
 private struct TVCommentsList: View {
     let comments: CommentsController
-    let startID: Comment.ID
+    let startID: Comment.ID?
     let noteActivity: @MainActor () -> Void
     let openReplies: @MainActor (Comment) -> Void
     @FocusState private var focusedID: Comment.ID?
@@ -82,8 +88,8 @@ private struct TVCommentsList: View {
         // only when the list appeared left focus, and so the list, on the first comment.
         TVCommentsPageLayout(title: "Comments", startID: startID) {
             ForEach(comments.comments) { comment in
-                TVCommentCard(
-                    comment: comment, lineLimit: 4, showsRepliesChevron: true,
+                TVCommentRow(
+                    comment: comment, lineLimit: 4,
                     open: comment.repliesContinuation == nil ? nil : { openReplies(comment) },
                     onSelect: noteActivity
                 )
@@ -119,10 +125,10 @@ private struct TVCommentRepliesList: View {
 
     var body: some View {
         TVCommentsPageLayout(title: "Replies") {
-            TVCommentCard(comment: replies.comment, lineLimit: nil, onSelect: noteActivity)
+            TVCommentRow(comment: replies.comment, lineLimit: nil, onSelect: noteActivity)
                 .focused($focusedID, equals: replies.comment.id)
             ForEach(replies.replies) { reply in
-                TVCommentCard(comment: reply, lineLimit: 4, onSelect: noteActivity)
+                TVCommentRow(comment: reply, lineLimit: 4, onSelect: noteActivity)
                     .padding(.leading, Self.replyIndent)
                     .focused($focusedID, equals: reply.id)
                     .onAppear {
@@ -172,9 +178,10 @@ private struct TVCommentsPageLayout<Content: View>: View {
                 .font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, Self.inset)
+                .padding(.top, Self.inset)
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 16) {
+                    LazyVStack(alignment: .leading, spacing: 4) {
                         content()
                     }
                     .scrollTargetLayout()
@@ -220,16 +227,17 @@ private struct TVCommentsStatus: View {
     }
 }
 
-// MARK: - TVCommentCard
+// MARK: - TVCommentRow
 
-/// A comment as a card: author, age, likes and replies above the text. Select runs `open`, or
-/// without one shows a long comment in full.
-struct TVCommentCard: View {
+/// A comment as a row on the panel's glass: avatar, author and age, the text, then likes and
+/// replies. Select runs `open`, or without one shows a long comment in full.
+private struct TVCommentRow: View {
+    static var avatarSize: CGFloat { 56 }
+
     let comment: Comment
     /// Lines of text until expanded; nil for all of it.
-    var lineLimit: Int? = 3
-    /// A chevron when the comment has replies (and `open` opens them).
-    var showsRepliesChevron = false
+    var lineLimit: Int? = 4
+    /// Opens the comment's replies; nil when it has none.
     var open: (@MainActor () -> Void)?
     /// Every Select, whatever it does.
     var onSelect: @MainActor () -> Void = {}
@@ -240,40 +248,66 @@ struct TVCommentCard: View {
             onSelect()
             if let open { open() } else { isExpanded.toggle() }
         } label: {
-            HStack(spacing: 24) {
+            HStack(alignment: .top, spacing: 20) {
+                AsyncImage(url: comment.authorAvatarURL) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Circle().fill(.quaternary)
+                }
+                .frame(width: Self.avatarSize, height: Self.avatarSize)
+                .clipShape(Circle())
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(meta)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        Text(comment.author).fontWeight(.semibold)
+                        if !comment.publishedTime.isEmpty {
+                            Text(comment.publishedTime).foregroundStyle(.secondary)
+                        }
+                    }
+                    .font(.callout)
+                    .lineLimit(1)
                     Text(comment.text)
                         .font(.callout)
                         .lineLimit(isExpanded ? nil : lineLimit)
                         .multilineTextAlignment(.leading)
+                    if let counts = comment.countsLine {
+                        HStack(spacing: 6) {
+                            Text(counts)
+                            if open != nil { Image(systemName: AppSymbol.chevronRight) }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if showsRepliesChevron, comment.repliesContinuation != nil {
-                    Image(systemName: AppSymbol.chevronRight)
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
         }
-        .buttonStyle(.card)
+        .buttonStyle(TVCommentRowStyle())
     }
+}
 
-    private var meta: String {
-        var parts = [comment.author]
-        if !comment.publishedTime.isEmpty { parts.append(comment.publishedTime) }
-        // The parser leaves a count empty when there are none, so nothing is shown for it.
-        if !comment.likeCount.isEmpty {
-            parts.append(comment.likeCount == "1" ? "1 like" : "\(comment.likeCount) likes")
-        }
-        if !comment.replyCount.isEmpty {
-            parts.append(comment.replyCount == "1" ? "1 reply" : "\(comment.replyCount) replies")
-        }
-        return parts.joined(separator: " · ")
+/// No fill at rest; the focused row sits on a white platter with black text, like Settings rows.
+private struct TVCommentRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        TVCommentRowPlatter(configuration: configuration)
+    }
+}
+
+private struct TVCommentRowPlatter: View {
+    let configuration: ButtonStyle.Configuration
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        configuration.label
+            .foregroundStyle(isFocused ? Color.black : Color.primary)
+            .background(
+                isFocused ? Color.white : Color.clear,
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            )
+            .scaleEffect(configuration.isPressed ? 0.98 : (isFocused ? 1.02 : 1))
+            .shadow(color: .black.opacity(isFocused ? 0.3 : 0), radius: 18, y: 10)
+            .animation(.easeOut(duration: 0.15), value: isFocused)
     }
 }
 #endif
