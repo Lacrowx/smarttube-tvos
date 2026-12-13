@@ -80,10 +80,6 @@ struct CurrentQueueStoreTests {
         #expect(await store.videos[0].id == "aaa11111111")
     }
 
-    // MARK: - remove
-
-    // MARK: - move
-
     // MARK: - clear
 
     @Test("clear() empties the queue")
@@ -116,8 +112,6 @@ struct CurrentQueueStoreTests {
         let v = await store.videoAt(index: 0)
         #expect(v == nil)
     }
-
-    // MARK: - asPlaylistInfo
 
     // MARK: - Persistence
 

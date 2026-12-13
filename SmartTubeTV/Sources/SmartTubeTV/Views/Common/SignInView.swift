@@ -137,8 +137,6 @@ public struct SignInView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    // MARK: - Loading screen
-
     // MARK: - Activation code screen
 
     /// Builds the URL that Google accepts to auto-fill the user code:

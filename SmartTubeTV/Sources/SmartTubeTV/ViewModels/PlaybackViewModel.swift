@@ -201,7 +201,6 @@ public final class PlaybackViewModel {
     /// Used by `toggleAudioOnlyLive` to decide whether to reload HLS on turn-off.
     var audioOnlyItemActive: Bool = false
 
-    // MARK: - Captions (forwarded to CaptionsManager)
     // MARK: - Audio tracks (forwarded to AudioTrackManager)
 
     /// True while the user is dragging the progress slider.

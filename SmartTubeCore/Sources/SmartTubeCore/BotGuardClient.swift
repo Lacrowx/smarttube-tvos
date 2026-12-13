@@ -301,8 +301,6 @@ public final class BotGuardClient: PoTokenProvider, @unchecked Sendable {
         throw BotGuardError.challengeParseError("YouTube homepage: player JS URL not found in HTML")
     }
 
-    // MARK: - Binary Protobuf Helpers
-
     // MARK: - Phase 2–5: synchronous pipeline on jsQueue
 
     /// Runs the entire BotGuard pipeline synchronously:

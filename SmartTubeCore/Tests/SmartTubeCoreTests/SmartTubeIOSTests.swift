@@ -82,7 +82,7 @@ struct AppSettingsTests {
         #expect(settings.sponsorBlockEnabled)
         #expect(!settings.deArrowEnabled)
         #expect(settings.themeName == .system)
-        #expect(settings.perDeviceRecommendationsEnabled == true)
+        #expect(settings.preferredAudioLanguage == nil)
     }
 
     @Test func settingsEncodeDecode() throws {
@@ -685,8 +685,6 @@ struct HomeRowParsingTests {
         #expect(row?.videos.first?.isShort == true)
     }
 }
-
-// MARK: - Helpers
 
 // MARK: - TimeFormattingTests
 

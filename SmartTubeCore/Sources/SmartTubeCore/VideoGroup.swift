@@ -114,8 +114,6 @@ public struct BrowseSection: Identifiable, Hashable, Sendable {
         ]
 }
 
-// MARK: - SearchResult
-
 // MARK: - Channel
 
 public struct Channel: Identifiable, Hashable, Codable, Sendable {

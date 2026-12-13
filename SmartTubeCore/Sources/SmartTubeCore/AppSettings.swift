@@ -15,30 +15,10 @@ public struct AppSettings: Codable {
     /// `playbackSpeed` are kept (see `ChannelPlaybackSpeed`).
     public var channelPlaybackSpeeds: [String: Double]
     public var autoplayEnabled: Bool
-    public var subtitlesLanguage: String?
     public var backgroundPlaybackEnabled: Bool
-    /// When `true`, the player automatically rotates to landscape when a video starts on iPhone.
-    public var landscapeAlwaysPlay: Bool
-    /// When `true`, Picture-in-Picture is available and the PiP button is shown in the player.
-    public var pipEnabled: Bool
-    /// When `true` (default), pressing back or swiping down minimizes the player to the
-    /// in-app mini-player bar instead of stopping playback. When `false`, the player is
-    /// dismissed and playback stops — mirrors the behaviour of a standalone player app.
-    public var miniPlayerEnabled: Bool
-    /// Seconds to seek backward (configurable; default 10 mirrors Android's default).
-    public var seekBackSeconds: Int
-    /// Seconds to seek forward (configurable; default 30 mirrors Android's default).
-    public var seekForwardSeconds: Int
     /// Seconds before the player controls auto-hide after the last interaction.
     /// Mirrors Android's `PlayerData.controlsHideTimeoutMs`. Default: 4.
     public var controlsHideTimeout: Int
-
-    /// Whether the video should fill the screen (cropping sides) or fit within bounds.
-    public enum VideoGravityMode: String, Codable, CaseIterable, Sendable {
-        case fit = "fit"  // resizeAspect — letterbox/pillarbox
-        case fill = "fill"  // resizeAspectFill — crops to fill
-    }
-    public var videoGravityMode: VideoGravityMode
 
     /// When `true`, the current video replays from the start instead of advancing.
     public var loopEnabled: Bool
@@ -55,7 +35,6 @@ public struct AppSettings: Codable {
     public var queueShuffleEnabled: Bool
 
     // MARK: UI
-    public var defaultSection: String
     public var compactThumbnails: Bool
     /// Loads 1280×720 CDN thumbnails instead of the smaller API-provided ones.
     public var highResThumbnails: Bool
@@ -66,12 +45,6 @@ public struct AppSettings: Codable {
     public var hideWatchedVideos: Bool
     /// 0.0...1.0 — how far into a video counts as "watched" for `hideWatchedVideos`.
     public var hideWatchedThreshold: Double
-    /// #107/#143: opts the app out of iOS 26's Liquid Glass tab bar. Apple's documented
-    /// mechanism (`UIDesignRequiresCompatibility` in Info.plist) is build-time only and
-    /// can't back a live, per-user toggle — see `TabBarLiquidGlassConfigurator`, which
-    /// instead restyles the actual on-screen `UITabBar` instance directly. Takes effect
-    /// immediately, no restart needed.
-    public var disableLiquidGlass: Bool
     /// #126: SHA256 hex digest of the Settings-screen parental-control PIN (see
     /// `SettingsPINHasher`). `nil` means no PIN is configured and Settings behaves as
     /// today with no lock. Never stores the raw PIN.
@@ -79,16 +52,8 @@ public struct AppSettings: Codable {
     public var hideShorts: Bool
     public var hideLiveShorts: Bool
     public var hideVideoPremieres: Bool
-    /// When `true` (default), a per-device `visitorData` token is included in home-feed
-    /// requests so YouTube tailors recommendations to this device.
-    /// When `false`, the token is cleared and YouTube returns its default shared feed.
-    public var perDeviceRecommendationsEnabled: Bool
     public var themeName: ThemeName
     public var accentColor: AccentColorChoice
-    /// Video grid column count when the window is taller than wide (ignored on tvOS).
-    public var gridColumnsPortrait: Int
-    /// Video grid column count when the window is wider than tall (ignored on tvOS).
-    public var gridColumnsLandscape: Int
     /// Ordered list of section types visible in the sidebar/tab bar.
     /// When empty, all default sections are shown.
     public var enabledSections: [BrowseSection.SectionType]
@@ -266,20 +231,6 @@ public struct AppSettings: Codable {
         tvVideoCodec == .h264
     }
 
-    // MARK: Experimental (macOS / iOS)
-    /// When `true` on macOS, the YouTube IFrame-based TOS-compliant player is used
-    /// instead of the AVPlayer-based pipeline. Ads will play. Quality control is unavailable.
-    /// Opt-in experiment — has no effect on tvOS.
-    public var useTOSPlayerOnMac: Bool
-
-    // Note: there is no `useTOSPlayerOnIOS` setting. The TOS-compliant player is
-    // always used on iOS (PlayerRouter.open(), gated #if os(iOS)) — see
-    // SettingsStore.useTOSPlayerOnIOS, which is a non-persisted, hardcoded-true
-    // property (overridable only by UI test launch arguments). It has no effect
-    // on macOS or tvOS. Automatically falls back to the AVPlayer pipeline for a
-    // given video if the embed reports a fatal error (TOSPlayerStateStore.markFallback
-    // — see TOSPlayerView.onFallback).
-
     // MARK: Schema version
     /// Persisted schema version. Starts at 1 for newly stored settings.
     /// Old JSON lacking this key decodes as 0, signalling a pre-migration store.
@@ -293,8 +244,6 @@ public struct AppSettings: Codable {
     public static let availableSpeeds: [Double] = [
         0.25, 0.5, 0.75, 1.0, 1.25, 1.35, 1.45, 1.5, 1.6, 1.75, 1.8, 2.0,
     ]
-
-    public static let availableGridColumnCounts: ClosedRange<Int> = 1...3
 
     /// `.system` keeps the `AccentColor` asset from the app bundle.
     public enum AccentColorChoice: String, Codable, CaseIterable, Sendable {
@@ -356,35 +305,23 @@ public struct AppSettings: Codable {
         rememberSpeedPerChannel = true
         channelPlaybackSpeeds = [:]
         autoplayEnabled = true
-        subtitlesLanguage = nil
         backgroundPlaybackEnabled = false
-        landscapeAlwaysPlay = false
-        pipEnabled = true
-        miniPlayerEnabled = true
-        seekBackSeconds = 10
-        seekForwardSeconds = 30
         controlsHideTimeout = 4
-        videoGravityMode = .fit
         loopEnabled = false
         keepUpWithLive = false
         upSkipsToNextChapter = false
         shuffleEnabled = false
         queueShuffleEnabled = false
-        defaultSection = BrowseSection.SectionType.home.rawValue
         compactThumbnails = false
         highResThumbnails = false
         hideWatchedVideos = false
         hideWatchedThreshold = 0.9
-        disableLiquidGlass = false
         settingsPINHash = nil
         hideShorts = false
         hideLiveShorts = false
         hideVideoPremieres = false
-        perDeviceRecommendationsEnabled = true
         themeName = .system
         accentColor = .system
-        gridColumnsPortrait = 2
-        gridColumnsLandscape = 3
         enabledSections = BrowseSection.defaultSections.map(\.type)
         historyState = .enabled
         sponsorBlockEnabled = true
@@ -415,7 +352,6 @@ public struct AppSettings: Codable {
         tvDisplayMode = .matchVideo
         tvHomeRows = Set(HomeRowKind.allCases)
         tvRecommendedAge = .anyTime
-        useTOSPlayerOnMac = false
         settingsVersion = 1
     }
 }
@@ -448,35 +384,23 @@ extension AppSettings {
         case rememberSpeedPerChannel
         case channelPlaybackSpeeds
         case autoplayEnabled
-        case subtitlesLanguage
         case backgroundPlaybackEnabled
-        case landscapeAlwaysPlay
-        case pipEnabled
-        case miniPlayerEnabled
-        case seekBackSeconds
-        case seekForwardSeconds
         case controlsHideTimeout
-        case videoGravityMode
         case loopEnabled
         case keepUpWithLive
         case upSkipsToNextChapter
         case shuffleEnabled
         case queueShuffleEnabled
-        case defaultSection
         case compactThumbnails
         case highResThumbnails
         case hideWatchedVideos
         case hideWatchedThreshold
-        case disableLiquidGlass
         case settingsPINHash
         case hideShorts
         case hideLiveShorts
         case hideVideoPremieres
-        case perDeviceRecommendationsEnabled
         case themeName
         case accentColor
-        case gridColumnsPortrait
-        case gridColumnsLandscape
         case enabledSections
         case historyState
         case sponsorBlockEnabled
@@ -494,7 +418,6 @@ extension AppSettings {
         case tvDisplayMode
         case tvHomeRows
         case tvRecommendedAge
-        case useTOSPlayerOnMac
     }
 
     public init(from decoder: Decoder) throws {
@@ -508,48 +431,26 @@ extension AppSettings {
         channelPlaybackSpeeds = c.safeDecode(
             [String: Double].self, forKey: .channelPlaybackSpeeds, default: d.channelPlaybackSpeeds)
         autoplayEnabled = c.safeDecode(Bool.self, forKey: .autoplayEnabled, default: d.autoplayEnabled)
-        subtitlesLanguage = c.safeDecode(String?.self, forKey: .subtitlesLanguage, default: d.subtitlesLanguage)
         backgroundPlaybackEnabled = c.safeDecode(
             Bool.self, forKey: .backgroundPlaybackEnabled, default: d.backgroundPlaybackEnabled)
-        landscapeAlwaysPlay = c.safeDecode(Bool.self, forKey: .landscapeAlwaysPlay, default: d.landscapeAlwaysPlay)
-        pipEnabled = c.safeDecode(Bool.self, forKey: .pipEnabled, default: d.pipEnabled)
-        miniPlayerEnabled = c.safeDecode(Bool.self, forKey: .miniPlayerEnabled, default: d.miniPlayerEnabled)
-        seekBackSeconds = c.safeDecode(Int.self, forKey: .seekBackSeconds, default: d.seekBackSeconds)
-        seekForwardSeconds = c.safeDecode(Int.self, forKey: .seekForwardSeconds, default: d.seekForwardSeconds)
         controlsHideTimeout = c.safeDecode(Int.self, forKey: .controlsHideTimeout, default: d.controlsHideTimeout)
-        videoGravityMode = c.safeDecode(VideoGravityMode.self, forKey: .videoGravityMode, default: d.videoGravityMode)
         loopEnabled = c.safeDecode(Bool.self, forKey: .loopEnabled, default: d.loopEnabled)
         keepUpWithLive = c.safeDecode(Bool.self, forKey: .keepUpWithLive, default: d.keepUpWithLive)
         upSkipsToNextChapter = c.safeDecode(
             Bool.self, forKey: .upSkipsToNextChapter, default: d.upSkipsToNextChapter)
         shuffleEnabled = c.safeDecode(Bool.self, forKey: .shuffleEnabled, default: d.shuffleEnabled)
         queueShuffleEnabled = c.safeDecode(Bool.self, forKey: .queueShuffleEnabled, default: d.queueShuffleEnabled)
-        defaultSection = c.safeDecode(String.self, forKey: .defaultSection, default: d.defaultSection)
         compactThumbnails = c.safeDecode(Bool.self, forKey: .compactThumbnails, default: d.compactThumbnails)
         highResThumbnails = c.safeDecode(Bool.self, forKey: .highResThumbnails, default: d.highResThumbnails)
         hideWatchedVideos = c.safeDecode(Bool.self, forKey: .hideWatchedVideos, default: d.hideWatchedVideos)
         hideWatchedThreshold = c.safeDecode(
             Double.self, forKey: .hideWatchedThreshold, default: d.hideWatchedThreshold)
-        disableLiquidGlass = c.safeDecode(Bool.self, forKey: .disableLiquidGlass, default: d.disableLiquidGlass)
         settingsPINHash = c.safeDecode(String?.self, forKey: .settingsPINHash, default: d.settingsPINHash)
         hideShorts = c.safeDecode(Bool.self, forKey: .hideShorts, default: d.hideShorts)
         hideLiveShorts = c.safeDecode(Bool.self, forKey: .hideLiveShorts, default: d.hideLiveShorts)
         hideVideoPremieres = c.safeDecode(Bool.self, forKey: .hideVideoPremieres, default: d.hideVideoPremieres)
-        perDeviceRecommendationsEnabled = c.safeDecode(
-            Bool.self, forKey: .perDeviceRecommendationsEnabled, default: d.perDeviceRecommendationsEnabled)
         themeName = c.safeDecode(ThemeName.self, forKey: .themeName, default: d.themeName)
         accentColor = c.safeDecode(AccentColorChoice.self, forKey: .accentColor, default: d.accentColor)
-        let columns = Self.availableGridColumnCounts
-        gridColumnsPortrait = min(
-            max(
-                c.safeDecode(Int.self, forKey: .gridColumnsPortrait, default: d.gridColumnsPortrait), columns.lowerBound
-            ),
-            columns.upperBound)
-        gridColumnsLandscape = min(
-            max(
-                c.safeDecode(Int.self, forKey: .gridColumnsLandscape, default: d.gridColumnsLandscape),
-                columns.lowerBound),
-            columns.upperBound)
         enabledSections = c.safeDecode(
             [BrowseSection.SectionType].self, forKey: .enabledSections, default: d.enabledSections)
         historyState = c.safeDecode(HistoryState.self, forKey: .historyState, default: d.historyState)
@@ -580,6 +481,5 @@ extension AppSettings {
                 .compactMap(HomeRowKind.init))
         tvRecommendedAge = c.safeDecode(
             RecommendedAge.self, forKey: .tvRecommendedAge, default: d.tvRecommendedAge)
-        useTOSPlayerOnMac = c.safeDecode(Bool.self, forKey: .useTOSPlayerOnMac, default: d.useTOSPlayerOnMac)
     }
 }

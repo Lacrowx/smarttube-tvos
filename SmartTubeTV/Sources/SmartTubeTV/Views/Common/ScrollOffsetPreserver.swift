@@ -1,7 +1,5 @@
 import SwiftUI
 
-// MARK: - ScrollOffsetPreferenceKey
-
 // MARK: - ScrollOffsetRestorer
 
 /// A zero-size `UIViewRepresentable` that restores the scrollable offset of the nearest

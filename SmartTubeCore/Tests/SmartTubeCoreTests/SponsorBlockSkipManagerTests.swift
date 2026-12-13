@@ -134,7 +134,4 @@ struct SponsorBlockSkipManagerTests {
         #expect(delegate.playbackEndCalled == true)
         #expect(delegate.seekCalled == nil)
     }
-
-    // MARK: - 5. reset() clears all state
-
 }

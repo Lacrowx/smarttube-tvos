@@ -67,12 +67,7 @@ struct AppSettingsMigrationTests {
         #expect(settings.preferredQuality == .q1080)
         #expect(settings.playbackSpeed == 1.5)
         #expect(settings.autoplayEnabled == false)
-        #expect(settings.landscapeAlwaysPlay == true)
-        #expect(settings.pipEnabled == false)
-        #expect(settings.seekBackSeconds == 15)
-        #expect(settings.seekForwardSeconds == 45)
         #expect(settings.controlsHideTimeout == 6)
-        #expect(settings.videoGravityMode == .fill)
         #expect(settings.loopEnabled == true)
         #expect(settings.hideShorts == true)
         #expect(settings.themeName == .dark)
@@ -154,12 +149,7 @@ struct AppSettingsMigrationTests {
         original.preferredQuality = .q1440
         original.playbackSpeed = 0.75
         original.autoplayEnabled = false
-        original.subtitlesLanguage = "fr"
-        original.landscapeAlwaysPlay = true
-        original.seekBackSeconds = 20
-        original.seekForwardSeconds = 60
         original.controlsHideTimeout = 8
-        original.videoGravityMode = .fill
         original.hideShorts = true
         original.themeName = .dark
         original.historyState = .disabled
@@ -173,12 +163,7 @@ struct AppSettingsMigrationTests {
         #expect(decoded.preferredQuality == original.preferredQuality)
         #expect(decoded.playbackSpeed == original.playbackSpeed)
         #expect(decoded.autoplayEnabled == original.autoplayEnabled)
-        #expect(decoded.subtitlesLanguage == original.subtitlesLanguage)
-        #expect(decoded.landscapeAlwaysPlay == original.landscapeAlwaysPlay)
-        #expect(decoded.seekBackSeconds == original.seekBackSeconds)
-        #expect(decoded.seekForwardSeconds == original.seekForwardSeconds)
         #expect(decoded.controlsHideTimeout == original.controlsHideTimeout)
-        #expect(decoded.videoGravityMode == original.videoGravityMode)
         #expect(decoded.hideShorts == original.hideShorts)
         #expect(decoded.themeName == original.themeName)
         #expect(decoded.historyState == original.historyState)
@@ -219,7 +204,6 @@ struct AppSettingsMigrationTests {
         #expect(settings.preferredQuality == defaults.preferredQuality)
         #expect(settings.playbackSpeed == defaults.playbackSpeed)
         #expect(settings.autoplayEnabled == defaults.autoplayEnabled)
-        #expect(settings.seekBackSeconds == defaults.seekBackSeconds)
         #expect(settings.sponsorBlockEnabled == defaults.sponsorBlockEnabled)
         #expect(settings.settingsVersion == 0, "Empty JSON should yield settingsVersion=0 (migration sentinel)")
     }

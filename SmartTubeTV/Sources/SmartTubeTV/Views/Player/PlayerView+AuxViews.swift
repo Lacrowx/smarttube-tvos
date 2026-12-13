@@ -94,17 +94,3 @@ struct StatsForNerdsOverlay: View {
         .font(.system(.caption, design: .monospaced))
     }
 }
-
-// MARK: - RelatedVideosView
-
-// MARK: - CommentRowView
-
-// MARK: - AppSettings.VideoGravityMode → AVLayerVideoGravity mapping
-
-extension AppSettings.VideoGravityMode {
-    var avGravity: AVLayerVideoGravity {
-        self == .fill ? .resizeAspectFill : .resizeAspect
-    }
-}
-
-// MARK: - AirPlayRoutePickerView

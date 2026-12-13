@@ -308,7 +308,4 @@ public actor InnerTubeAPI {
         tubeLog.notice("setSAPISID: \(msg, privacy: .public)")
         self.sapisid = value
     }
-
-    // MARK: - Visitor data
-
 }

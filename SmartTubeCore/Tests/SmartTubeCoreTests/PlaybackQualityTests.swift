@@ -825,7 +825,4 @@ struct PlaybackQualityTests {
         #expect(maxH == 720, "720p quality preference must cap at 720")
         #expect(br == 8_000_000, "720p ABR peak bit rate must be 8 Mbps")
     }
-
-    // MARK: - WKWebView dubbed audio (Phase -1b, task #212)
-
 }

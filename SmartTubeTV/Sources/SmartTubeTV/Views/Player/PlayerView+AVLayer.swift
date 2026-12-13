@@ -12,8 +12,6 @@ private let displayLog = Logger(subsystem: "com.void.smarttube.app", category: "
 //
 // Extracted from PlayerView.swift to keep that file under 1 000 lines.
 
-// MARK: - FullScreenPlayerLayerView (iOS)
-
 // MARK: - AVPlayerLayerView
 
 /// Lightweight UIViewRepresentable wrapping an `AVPlayerLayer` directly.
@@ -238,9 +236,3 @@ final class PlayerDisplayMatcher {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
     }
 }
-
-// MARK: - HoldSpeedBadge
-
-// MARK: - SwipeGestureOverlay (horizontal)
-
-// MARK: - PlayerNSLayerView (macOS)

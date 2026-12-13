@@ -201,5 +201,3 @@ extension InnerTubeAPI {
         return digits.isEmpty ? nil : Int(digits)
     }
 }
-
-// MARK: - Timestamp detection (public, used by UI layer for linkification)

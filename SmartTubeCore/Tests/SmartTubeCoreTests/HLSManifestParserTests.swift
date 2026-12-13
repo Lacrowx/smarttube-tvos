@@ -140,12 +140,6 @@ struct HLSManifestParserTests {
         #expect(result[1080] == URL(string: "https://cdn.example.com/1080p_h264.m3u8"))
     }
 
-    // MARK: - parseHLSVariantURLsForLanguage
-
-    // MARK: - parseHLSAllVariants
-
-    // MARK: - parseHLSBestVariant
-
     // MARK: - hlsVariant(forBandwidth:inMultivariant:)
 
     private static let statsMultivariant = """

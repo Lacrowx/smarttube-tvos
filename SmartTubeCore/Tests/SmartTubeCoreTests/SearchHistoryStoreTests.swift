@@ -81,8 +81,6 @@ struct SearchHistoryStoreTests {
         #expect(entries.isEmpty)
     }
 
-    // MARK: - Remove
-
     // MARK: - Clear
 
     @Test("Clear removes all entries")

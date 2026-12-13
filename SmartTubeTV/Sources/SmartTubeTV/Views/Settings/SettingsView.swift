@@ -279,8 +279,6 @@ public struct SettingsView: View {
             .accessibilityIdentifier("settings.hideLiveShortsToggle")
         Toggle("Hide Video Premieres", isOn: $store.settings.hideVideoPremieres)
             .accessibilityIdentifier("settings.hideVideoPremieresToggle")
-        Toggle("Per-Device Recommendations", isOn: $store.settings.perDeviceRecommendationsEnabled)
-            .accessibilityIdentifier("settings.perDeviceRecommendationsToggle")
         Toggle("Hide Watched Videos", isOn: $store.settings.hideWatchedVideos)
             .accessibilityIdentifier("settings.hideWatchedVideosToggle")
         if store.settings.hideWatchedVideos {
@@ -363,8 +361,6 @@ public struct SettingsView: View {
         }
     }
 
-    // MARK: - Experimental (macOS)
-
     // MARK: - About
 
     var aboutSection: some View {
@@ -399,8 +395,6 @@ public struct SettingsView: View {
         return "\(v) (\(b))"
     }
 }
-
-// MARK: - SectionsSettingsView
 
 // MARK: - SponsorBlockExcludedChannelsView
 

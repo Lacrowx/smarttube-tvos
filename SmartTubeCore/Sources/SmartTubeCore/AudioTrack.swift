@@ -50,8 +50,6 @@ public struct AudioTrack: Identifiable, Hashable, Sendable {
     }
 }
 
-// MARK: - YouTube audio content IDs
-
 // MARK: - Picker order
 
 public extension Array where Element == AudioTrack {
