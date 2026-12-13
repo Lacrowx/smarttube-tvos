@@ -144,8 +144,6 @@ extension PlaybackViewModel {
         retryAttempts = 0
         exhaustiveRetryTask?.cancel()
         exhaustiveRetryTask = nil
-        tvEmbeddedEarlyTask?.cancel()
-        tvEmbeddedEarlyTask = nil
         tvCodecInfoFetch?.task.cancel()
         tvCodecInfoFetch = nil
         qualityManager.reset()
@@ -873,7 +871,7 @@ extension PlaybackViewModel {
             // signInRequired from the primary iOS client can be a false-positive when
             // the user's auth session is broken (Multilogin INVALID_TOKENS): YouTube
             // returns LOGIN_REQUIRED even for public content. Route to exhaustiveRetry
-            // so fallback clients (WKWebView, TVEmbedded, WebSafari) can try without
+            // so the fallback clients can try without
             // the broken auth token. Only applies when signed-in — unsigned users
             // hitting truly age-restricted content get the error immediately.
             // Firebase: 0edf6a2f (AutoDiagnostic(1)) + db9e0581 (APIError(6)).

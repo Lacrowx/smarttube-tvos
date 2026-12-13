@@ -147,21 +147,6 @@ public actor InnerTubeAPI {
         ]
     ]
 
-    /// The WEB_EMBEDDED_PLAYER client context for embedded iframe player requests.
-    /// Replaces the deprecated TVHTML5_SIMPLY_EMBEDDED_PLAYER (nameID=85). YouTube blocked
-    /// nameID=85 in 2026; yt-dlp removed `tv_embedded` and now uses `web_embedded` (nameID=56).
-    /// IMPORTANT: requests must include `thirdParty.embedUrl` — without it YouTube returns
-    /// "no longer supported in this application or device" (the same error nameID=85 gave).
-    let tvEmbeddedClientContext: [String: Any] = [
-        "client": [
-            "hl": "en",
-            "gl": "US",
-            "clientName": InnerTubeClients.TVEmbedded.name,
-            "clientVersion": InnerTubeClients.TVEmbedded.version,
-            "clientScreen": "EMBED",
-        ]
-    ]
-
     /// The WEB_CREATOR (YouTube Studio) client context used as a fallback player source.
     /// Per yt-dlp documentation, this client is exempt from rqh=1 CDN enforcement on
     /// adaptive streams — URLs returned by WEB_CREATOR do not require a pot= token.
@@ -171,19 +156,6 @@ public actor InnerTubeAPI {
             "gl": "US",
             "clientName": InnerTubeClients.WebCreator.name,
             "clientVersion": InnerTubeClients.WebCreator.version,
-            "clientScreen": "WATCH",
-        ]
-    ]
-
-    /// MWEB (m.youtube.com / iPad Safari) client context.
-    /// Per yt-dlp, MWEB does not require a PO Token for HLS — returns `hlsManifestUrl`
-    /// for a wider range of videos than the embed-restricted WEB_EMBEDDED_PLAYER client.
-    let mwebClientContext: [String: Any] = [
-        "client": [
-            "hl": "en",
-            "gl": "US",
-            "clientName": InnerTubeClients.MWEB.name,
-            "clientVersion": InnerTubeClients.MWEB.version,
             "clientScreen": "WATCH",
         ]
     ]

@@ -113,21 +113,15 @@ extension PlaybackViewModel {
 
     // MARK: - Entry Points
 
-    /// Main retry entry point. Called whenever the primary iOS stream fails.
+    /// Main retry entry point: the fallback after the primary routes, and the target of the
+    /// recovery reloads.
     ///
-    /// Strategy:
-    ///   Phase 0 — Authenticated TV client: when logged in, the TV client with
-    ///             `html5Preference: HTML5_PREF_WANTS` returns `streamingData` including
-    ///             an `hlsManifestUrl`. Authenticated HLS URLs bypass rqh=1 CDN enforcement
-    ///             and enable quality switching via AVPlayer ABR. Skipped if not logged in.
-    ///   Phase 1 — TV embedded (TVHTML5_SIMPLY_EMBEDDED_PLAYER): returns HLS for most
-    ///             embeddable videos without pot/rqh=1 restriction.
-    ///   Phase 2 — try HLS + adaptive from iOS and Android clients in order.
-    ///   Phase 3 — Android VR (Oculus Quest client, nameID=28): per yt-dlp research, this
-    ///             client is exempt from the PO-token / rqh=1 requirement on adaptive streams.
-    ///             Correct VR headers (nameID=28, Oculus UA on googleapis.com) are required.
-    ///   Phase 4 — if all adaptive attempts fail, fall back to the Android muxed 360p stream.
-    ///   The entire cycle repeats up to 3 times to survive transient network errors.
+    /// One pass asks the fallback clients in `FallbackCascade.sources` order: VisionOS,
+    /// AndroidVR, the signed-in TV client (only when signed in), iOS, then the Android
+    /// progressive file as the last resort. The first stream that plays ends the cascade.
+    /// A second pass runs only when the first one saw a network error, never for "no playable
+    /// stream". A blocked-network answer from any client stops the cascade at once and is
+    /// shown to the user.
     func exhaustiveRetry(
         video: Video, originalError: Error?, playerInfo: PlayerInfo? = nil, cached: CachedVideoData? = nil
     ) async {
@@ -137,276 +131,80 @@ extension PlaybackViewModel {
             await probeStreamMethod(method, video: video)
             return
         }
-        // tvOS cannot use the WKWebView/BotGuard recovery available on iOS/macOS.
-        // Current yt-dlp uses VISIONOS as its primary JS-less Apple client. After
-        // seeding a normal YouTube webpage session it returns token-free HLS with
-        // H.264 through 1080p, which AVPlayer handles natively on Apple TV.
-        do {
-            let visionInfo = try await api.fetchPlayerInfoVisionOS(videoId: video.id)
-            if await tryAllStreams(
-                video: video,
-                info: visionInfo,
-                label: "VisionOS",
-                skipMuxed: true
-            ) {
-                playerLog.notice("[VisionOS] ✅ native HLS playback — exhaustiveRetry done")
-                return
-            }
-            playerLog.notice("[VisionOS] HLS/adaptive playback failed — continuing legacy fallbacks")
-        } catch {
-            playerLog.notice("[VisionOS] player request failed: \(error) — continuing legacy fallbacks")
-        }
-        for attempt in 1...3 {
+        var pass = 1
+        while true {
             guard !Task.isCancelled else { return }
-            retryAttempts = attempt
+            retryAttempts = pass
             isLoading = true
-            retryStatusMessage = attempt == 1 ? "Trying alternative sources\u{2026}" : "Retrying (\(attempt)/3)\u{2026}"
-            playerLog.notice("Exhaustive retry \(attempt)/3 for \(video.id)")
+            retryStatusMessage = pass == 1 ? "Trying alternative sources\u{2026}" : "Retrying (\(pass)/3)\u{2026}"
+            playerLog.notice("Fallback pass \(pass)/\(FallbackCascade.maxPasses) for \(video.id)")
 
-            // Evict the stale cache entry so each attempt gets fresh signed URLs.
+            // Evict the stale cache entry so each pass gets fresh signed URLs.
             await VideoPreloadCache.shared.invalidatePlayerInfo(for: video.id)
 
-            // --- Parallel fetch: fire all 7 API calls concurrently ---
-            //
-            // Each fetchPlayerInfo* is an independent network round-trip (~0.5–1 s).
-            // Running them serially added 3.5–7 s of unnecessary latency on every load
-            // for videos where the first few clients fail (rqh=1, embedding-disabled, etc.).
-            // Running them in parallel collapses that to ~1 s (slowest single fetch).
-            //
-            // Play strategy:
-            //  • HLS results are tried immediately as they arrive — first HLS success wins.
-            //  • Non-HLS (adaptive-only) results are queued and tried in priority order
-            //    after all fetches complete, so the fastest HLS client always gets priority
-            //    regardless of which fetch finished first.
-            //
-            // Priority (lower = higher priority, mirrors proven probe data 2026-06-05):
-            //   0 TVAuth  1 MWEB  2 TVEmbedded  3 WebSafari  4 iOS  5 Android  6 AndroidVR
-
-            // Capture @MainActor state before entering the task group.
-            let capturedEarlyTask = tvEmbeddedEarlyTask
-            tvEmbeddedEarlyTask = nil
-            let capturedHasAuth = hasAuthToken
-
-            // Task group result carrier — @unchecked Sendable because PlayerInfo is accessed
-            // only from @MainActor (the `for await` body runs on the calling actor).
-            struct _FR: @unchecked Sendable {
-                let priority: Int
-                let label: String
-                let info: PlayerInfo
-                let skipMuxed: Bool
-            }
-            enum _FO: @unchecked Sendable {
-                case result(_FR)
-                case ipBlocked(Error)
-            }
-
-            var pendingNonHLS: [_FR] = []  // adaptive-only results, tried after all fetches
-            var androidInfoForMuxed: PlayerInfo? = nil
-            var fetchIPBlockError: Error? = nil
-            var parallelPlaySucceeded = false
-
-            await withTaskGroup(of: Optional<_FO>.self) { fetchGroup in
-
-                // 0 — TVAuth (authenticated TV client, HLS)
-                if capturedHasAuth {
-                    fetchGroup.addTask {
-                        guard let info = try? await self.api.fetchPlayerInfoAuthenticated(videoId: video.id) else {
-                            return nil
-                        }
-                        return .result(_FR(priority: 0, label: "TVAuth[\(attempt)]", info: info, skipMuxed: true))
-                    }
-                }
-
-                // 1 — MWEB (no embedding restriction, no pot= required for HLS)
-                fetchGroup.addTask {
-                    guard let info = try? await self.api.fetchPlayerInfoMWEB(videoId: video.id) else { return nil }
-                    return .result(_FR(priority: 1, label: "MWEB[\(attempt)]", info: info, skipMuxed: true))
-                }
-
-                // 2 — TVEmbedded (consume fix2/fix30 pre-fetch if available)
-                let earlyTask2 = capturedEarlyTask
-                fetchGroup.addTask {
-                    if let et = earlyTask2, let info = await et.value {
-                        return .result(_FR(priority: 2, label: "TVEmbedded[\(attempt)]", info: info, skipMuxed: true))
-                    }
-                    guard let info = try? await self.api.fetchPlayerInfoTVEmbedded(videoId: video.id) else {
-                        return nil
-                    }
-                    return .result(_FR(priority: 2, label: "TVEmbedded[\(attempt)]", info: info, skipMuxed: true))
-                }
-
-                // 3 — WebSafari (WEB + macOS Safari UA, HLS for embedding-disabled)
-                fetchGroup.addTask {
-                    guard let info = try? await self.api.fetchPlayerInfoWebSafari(videoId: video.id) else { return nil }
-                    return .result(_FR(priority: 3, label: "WebSafari[\(attempt)]", info: info, skipMuxed: true))
-                }
-
-                // 4 — iOS (authenticated preferred; IP-block detection)
-                let hasAuth4 = capturedHasAuth
-                fetchGroup.addTask {
-                    do {
-                        let info: PlayerInfo
-                        if hasAuth4, let auth = try? await self.api.fetchPlayerInfoiOSAuthenticated(videoId: video.id) {
-                            info = auth
-                        } else {
-                            info = try await self.api.fetchPlayerInfo(videoId: video.id)
-                        }
-                        return .result(_FR(priority: 4, label: "iOS[\(attempt)]", info: info, skipMuxed: true))
-                    } catch {
-                        if case APIError.ipBlocked = error { return .ipBlocked(error) }
-                        return nil
-                    }
-                }
-
-                // 5 — Android (IP-block detection; saved for muxed fallback)
-                fetchGroup.addTask {
-                    do {
-                        let info = try await self.api.fetchPlayerInfoAndroid(videoId: video.id)
-                        return .result(_FR(priority: 5, label: "Android[\(attempt)]", info: info, skipMuxed: true))
-                    } catch {
-                        if case APIError.ipBlocked = error { return .ipBlocked(error) }
-                        return nil
-                    }
-                }
-
-                // 6 — AndroidVR (CDN-exempt rqh=1, 2s composition timeout)
-                fetchGroup.addTask {
-                    guard let info = try? await self.api.fetchPlayerInfoAndroidVR(videoId: video.id) else { return nil }
-                    return .result(_FR(priority: 6, label: "AndroidVR[\(attempt)]", info: info, skipMuxed: true))
-                }
-
-                // Process results as they arrive
-                for await maybeOutcome in fetchGroup {
-                    guard let outcome = maybeOutcome else { continue }
-                    switch outcome {
-                    case .ipBlocked(let err):
-                        fetchIPBlockError = err
-                        fetchGroup.cancelAll()
-                        return
-                    case .result(let r):
-                        // Side-effects that need the concrete label/info
-                        if r.label.hasPrefix("iOS[") {
-                            await VideoPreloadCache.shared.store(playerInfo: r.info, for: video.id)
-                        }
-                        if r.label.hasPrefix("Android[") && !r.label.contains("VR") {
-                            androidInfoForMuxed = r.info
-                        }
-                        // HLS present → try immediately; first success wins and cancels rest
-                        if r.info.hlsURL != nil {
-                            if await tryAllStreams(
-                                video: video, info: r.info,
-                                label: r.label, skipMuxed: r.skipMuxed)
-                            {
-                                parallelPlaySucceeded = true
-                                fetchGroup.cancelAll()
-                                return
-                            }
-                        } else {
-                            // No HLS (adaptive/muxed only) → defer until all fetches done
-                            pendingNonHLS.append(r)
-                        }
-                    }
-                }
-            }  // end withTaskGroup
-
-            if parallelPlaySucceeded { return }
-
-            if let ipErr = fetchIPBlockError {
-                playerLog.error("❌ IP blocked during parallel fetch (attempt \(attempt)) — \(ipErr)")
-                self.error = ipErr
-                return
-            }
-            guard !Task.isCancelled else { return }
-
-            // Try non-HLS results (adaptive-only) in priority order.
-            //
-            // AndroidVR (priority=6) is skipped when a muxed fallback is available:
-            // its 2s loadTracks timeout would delay muxed play with no gain when all
-            // other methods already failed. Instead, muxed plays immediately and
-            // backgroundQualityUpgrade retries AndroidVR (+ TVEmbedded/MWEB) in the
-            // background — upgrading to higher quality while the video is already playing.
-            pendingNonHLS.sort { $0.priority < $1.priority }
-            let hasMuxedFallback = androidInfoForMuxed?.bestMuxedDownloadURL != nil
-            playerLog.notice(
-                "[parallel fetch] attempt \(attempt): \(pendingNonHLS.count) non-HLS candidate(s) — trying in priority order (hasMuxed=\(hasMuxedFallback))"
-            )
-            for candidate in pendingNonHLS {
+            var sawNetworkError = false
+            for source in FallbackCascade.sources(signedIn: hasAuthToken) {
                 guard !Task.isCancelled else { return }
-                // Skip AndroidVR when muxed is available — see comment above.
-                if hasMuxedFallback && candidate.label.hasPrefix("AndroidVR[") {
-                    playerLog.notice(
-                        "[parallel fetch] skipping \(candidate.label) (muxed available — background upgrade will retry)"
-                    )
-                    continue
-                }
-                if await tryAllStreams(
-                    video: video, info: candidate.info,
-                    label: candidate.label, skipMuxed: candidate.skipMuxed)
-                {
-                    return
-                }
-            }
-
-            guard !Task.isCancelled else { return }
-
-            // --- Muxed direct MP4 (360p last resort) ---
-            // Only reached when ALL HLS + adaptive attempts above failed.
-            // On success: schedule backgroundQualityUpgrade to try TVEmbedded/MWEB HLS
-            // and AndroidVR adaptive in the background while the video is already playing.
-            if let androidInfo = androidInfoForMuxed, androidInfo.bestMuxedDownloadURL != nil {
-                isLoading = true
-                retryStatusMessage = "Using fallback stream\u{2026}"
-                playerLog.notice("[Android[\(attempt)]] All adaptive failed — trying muxed fallback")
-                if await tryAllStreams(
-                    video: video, info: androidInfo,
-                    label: "Android[\(attempt)]/muxed")
-                {
-                    // Muxed playing — attempt quality upgrade in background while user watches.
-                    let upgradeVideo = video
-                    Task { [weak self] in await self?.backgroundQualityUpgrade(video: upgradeVideo) }
-                    return
-                }
-                // Android muxed failed (possibly AVF -11828 "Cannot Open" on SABR/long-video URLs,
-                // or URL expiry). Try the Web/iOS client muxed URL as a final rescue path.
-                // fetchPlayerInfo() returns iOS-client playerInfo whose muxed URL is
-                // CDN-signed with standard MP4 headers, avoiding the TVHTML5 SABR issue.
-                playerLog.notice("[Android[\(attempt)]] Muxed failed — trying Web client muxed fallback")
                 do {
-                    let webInfo = try await api.fetchPlayerInfo(videoId: video.id)
-                    if webInfo.bestMuxedDownloadURL != nil {
-                        if await tryAllStreams(
-                            video: video, info: webInfo,
-                            label: "Web[\(attempt)]/muxed")
-                        {
-                            return
-                        }
-                    }
+                    if try await playFallbackSource(source, video: video, pass: pass) { return }
                 } catch {
-                    playerLog.error("Web client muxed fallback fetch failed (attempt \(attempt)): \(error)")
+                    if FallbackCascade.stopsCascade(error) {
+                        playerLog.error("❌ blocked network reported by \(String(describing: source)) — \(error)")
+                        self.error = error
+                        isLoading = false
+                        return
+                    }
+                    if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
+                    playerLog.notice("[\(String(describing: source))] player request failed: \(error)")
                 }
             }
+
+            guard FallbackCascade.runsAnotherPass(after: pass, sawNetworkError: sawNetworkError) else { break }
+            pass += 1
         }
 
         guard !Task.isCancelled else { return }
-        playerLog.error("❌ All 3 retry attempts exhausted for \(video.id)")
+        playerLog.error("❌ All fallback clients failed for \(video.id)")
         error = APIError.unavailable("Unable to play this video")
         isLoading = false
     }
 
-    // MARK: - Race helpers (called from withTaskGroup in exhaustiveRetry)
+    /// Asks one fallback client for the video and tries to play its answer. Returns whether a
+    /// stream started; throws the client's request error.
+    private func playFallbackSource(_ source: FallbackSource, video: Video, pass: Int) async throws -> Bool {
+        switch source {
+        case .visionOS:
+            let info = try await api.fetchPlayerInfoVisionOS(videoId: video.id)
+            return await tryAllStreams(video: video, info: info, label: "VisionOS[\(pass)]", skipMuxed: true)
+        case .androidVR:
+            let info = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
+            return await tryAllStreams(video: video, info: info, label: "AndroidVR[\(pass)]", skipMuxed: true)
+        case .signedInTV:
+            let info = try await api.fetchPlayerInfoAuthenticated(videoId: video.id)
+            return await tryAllStreams(video: video, info: info, label: "TVAuth[\(pass)]", skipMuxed: true)
+        case .iOS:
+            let info = try await api.fetchPlayerInfo(videoId: video.id)
+            await VideoPreloadCache.shared.store(playerInfo: info, for: video.id)
+            return await tryAllStreams(video: video, info: info, label: "iOS[\(pass)]", skipMuxed: true)
+        case .androidProgressive:
+            let info = try await api.fetchPlayerInfoAndroid(videoId: video.id)
+            guard info.bestMuxedDownloadURL != nil else { return false }
+            retryStatusMessage = "Using fallback stream\u{2026}"
+            guard await tryAllStreams(video: video, info: info, label: "Android[\(pass)]/muxed") else { return false }
+            // The progressive file is low quality: try AndroidVR again in the background.
+            Task { [weak self] in await self?.backgroundQualityUpgrade(video: video) }
+            return true
+        }
+    }
 
-    /// Background quality upgrade after AndroidVR wins the race at low quality (maxH < 480).
+    // MARK: - Background upgrade
+
+    /// Background quality upgrade after the Android progressive file (360p) started playing.
     ///
-    /// Called from the `raceWon / case 2` block when AndroidVR composes at e.g. 240p for
-    /// rqh=1 worst-case videos. Fires after a 700 ms stabilisation delay so the initial
-    /// `readyToPlay` playback is already running. Tries:
-    ///   1. TVEmbedded HLS (WEB_EMBEDDED_PLAYER — HLS for most embeddable videos)
-    ///   2. MWEB HLS (m.youtube.com — no pot= for HLS, wider coverage than TVEmbedded)
-    ///
-    /// On success, replaces the current AVPlayerItem at the current playback position so
-    /// the user sees no gap (position is saved to `savedPositionToRestore` just before
-    /// calling `attemptURL`, and consumed by `attemptURL`'s `.readyToPlay` handler).
-    /// On failure, stays on the AndroidVR quality silently — no error shown to the user.
+    /// Fires after a 700 ms stabilisation delay so the initial `readyToPlay` playback is
+    /// already running, then asks AndroidVR again. On success, replaces the current
+    /// AVPlayerItem at the current playback position (saved to `savedPositionToRestore`);
+    /// on failure, stays on the progressive file silently — no error shown to the user.
     func backgroundQualityUpgrade(video: Video) async {
         // Stabilisation delay — let readyToPlay fire and playback begin before replacing the item.
         try? await Task.sleep(nanoseconds: 700_000_000)
@@ -417,47 +215,7 @@ extension PlaybackViewModel {
             return
         }
 
-        // 1. Try TVEmbedded HLS (WEB_EMBEDDED_PLAYER, nameID=56).
-        do {
-            let tvEmbedInfo = try await api.fetchPlayerInfoTVEmbedded(videoId: video.id)
-            guard !Task.isCancelled, currentVideo?.id == video.id else { return }
-            if let hlsURL = tvEmbedInfo.hlsURL {
-                playerLog.notice("[VR→HLS/upgrade] TVEmbedded HLS available — upgrading from AndroidVR quality")
-                // Capture position right before replacement so the stale window is minimal.
-                let pos = currentTime
-                if pos > 0.5 { savedPositionToRestore = pos }
-                if await attemptURL(hlsURL, for: video, info: tvEmbedInfo, label: "VR→HLS/upgrade/TVEmbed") {
-                    playerLog.notice("[VR→HLS/upgrade] ✅ quality upgrade via TVEmbedded HLS complete")
-                    return
-                }
-                // attemptURL returned false — clear the now-stale saved position.
-                savedPositionToRestore = nil
-            }
-        } catch {
-            playerLog.notice("[VR→HLS/upgrade] TVEmbedded fetch failed: \(error)")
-        }
-
-        guard !Task.isCancelled, currentVideo?.id == video.id else { return }
-
-        // 2. Try MWEB HLS (m.youtube.com — no pot= required for HLS, wider coverage).
-        do {
-            let mwebInfo = try await api.fetchPlayerInfoMWEB(videoId: video.id)
-            guard !Task.isCancelled, currentVideo?.id == video.id else { return }
-            if let hlsURL = mwebInfo.hlsURL {
-                playerLog.notice("[VR→HLS/upgrade] MWEB HLS available — upgrading from AndroidVR quality")
-                let pos = currentTime
-                if pos > 0.5 { savedPositionToRestore = pos }
-                if await attemptURL(hlsURL, for: video, info: mwebInfo, label: "VR→HLS/upgrade/MWEB") {
-                    playerLog.notice("[VR→HLS/upgrade] ✅ quality upgrade via MWEB HLS complete")
-                    return
-                }
-                savedPositionToRestore = nil
-            }
-        } catch {
-            playerLog.notice("[VR→HLS/upgrade] MWEB fetch failed: \(error)")
-        }
-
-        // 3. Try AndroidVR adaptive (CDN-exempt rqh=1, no HLS needed).
+        // Try AndroidVR adaptive (CDN-exempt rqh=1, no HLS needed).
         // Useful when muxed (360p) is playing and AndroidVR can deliver 1080p+ via adaptive
         // composition. The 2s loadTracks timeout applies — if CDN stalls we bail quickly.
         // Position is saved so the upgraded stream resumes from current playback point.
@@ -491,7 +249,7 @@ extension PlaybackViewModel {
     }
 
     /// Kept for the `PlaybackQualityManagerDelegate` protocol.
-    /// Quality-switch 403 errors start a fresh 3-attempt exhaustive cycle.
+    /// Quality-switch 403 errors start a fresh fallback cascade.
     func retryWith403Recovery(video: Video, originalError: Error?) async {
         playerLog.notice("403 recovery (quality switch) — exhaustive retry for \(video.id)")
         // Capture the current playback position so the new stream resumes from here.
@@ -558,17 +316,6 @@ extension PlaybackViewModel {
                 // this guard returned early before calling it. Allow VR through directly.
                 let isAndroidVRLabel = label.contains("AndroidVR") || label.contains("ANDROID_VR")
                 if isAndroidVRLabel {
-                    // fix2: Pre-fetch TVEmbedded concurrently while AndroidVR rqh=1 composition
-                    // times out (2s on tvOS). By the time the timeout fires and exhaustiveRetry
-                    // reaches Phase 1, the result is ready — eliminating the sequential ~0.5s fetch.
-                    if isAndroidVRLabel, tvEmbeddedEarlyTask == nil {
-                        let prefetchVideoId = video.id
-                        tvEmbeddedEarlyTask = Task { [weak self] in
-                            guard let self else { return nil }
-                            return try? await self.api.fetchPlayerInfoTVEmbedded(videoId: prefetchVideoId)
-                        }
-                        playerLog.notice("[\(label)] fix2: started TVEmbedded early pre-fetch alongside rqh=1 timeout")
-                    }
                     playerLog.notice(
                         "[\(label)] rqh=1 but ANDROID_VR exempt — attempting adaptive composition"
                     )
@@ -1486,20 +1233,8 @@ extension PlaybackViewModel {
             case "ios":
                 info = try await api.fetchPlayerInfo(videoId: video.id)
 
-            case "ios-auth":
-                info = try await api.fetchPlayerInfoiOSAuthenticated(videoId: video.id)
-
-            case "tvembedded":
-                info = try await api.fetchPlayerInfoTVEmbedded(videoId: video.id)
-
             case "tvauth":
                 info = try await api.fetchPlayerInfoAuthenticated(videoId: video.id)
-
-            case "websafari":
-                info = try await api.fetchPlayerInfoWebSafari(videoId: video.id)
-
-            case "mweb":
-                info = try await api.fetchPlayerInfoMWEB(videoId: video.id)
 
             case "android":
                 info = try await api.fetchPlayerInfoAndroid(videoId: video.id)

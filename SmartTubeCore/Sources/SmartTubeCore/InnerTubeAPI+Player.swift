@@ -110,81 +110,6 @@ extension InnerTubeAPI {
         return try parsePlayerInfo(from: data, videoId: videoId)
     }
 
-    /// Fetches player info using the WEB_EMBEDDED_PLAYER client (nameID=56).
-    /// Replaced the deprecated TVHTML5_SIMPLY_EMBEDDED_PLAYER (nameID=85) which YouTube
-    /// blocked in 2026 with "no longer supported in this application or device".
-    /// Returns an HLS manifest for most embeddable videos without requiring a PO token.
-    /// `thirdParty.embedUrl` is required — without it YouTube returns the same rejection.
-    public func fetchPlayerInfoTVEmbedded(videoId: String) async throws -> PlayerInfo {
-        var body = makeBody(client: tvEmbeddedClientContext)
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        // thirdParty.embedUrl: required by WEB_EMBEDDED_PLAYER to prove legitimate embed.
-        // yt-dlp's _fix_embedded_ytcfg() injects this for any *_embedded client variant.
-        // Without it, YouTube returns "no longer supported in this application or device".
-        // Current yt-dlp intentionally uses a non-YouTube origin here; a youtube.com
-        // URL is not treated as a third-party embed and now returns UNPLAYABLE.
-        body["thirdParty"] = [
-            "embedUrl": "https://www.reddit.com/"
-        ]
-        var comps = URLComponents(string: "https://www.youtube.com/watch")!
-        comps.queryItems = [URLQueryItem(name: "v", value: videoId)]
-        let referer = comps.url?.absoluteString ?? "https://www.youtube.com"
-        body["playbackContext"] = [
-            "contentPlaybackContext": [
-                "referer": referer,
-                "html5Preference": "HTML5_PREF_WANTS",
-            ]
-        ]
-        let data = try await postTVEmbedded(body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
-    }
-
-    /// Fetches player info using the WEB client with macOS Safari UA (yt-dlp `web_safari`).
-    /// Per yt-dlp empirical testing (May 2026), this client returns `hlsManifestUrl` for
-    /// non-embeddable videos where all other clients return only `serverAbrStreamingUrl`.
-    /// The Safari UA is the key differentiator — nameID=1 with Chrome UA does not return
-    /// HLS manifest. HLS segments from manifest.googlevideo.com do not require pot= tokens.
-    /// Pass `signatureTimestamp` to bind the returned stream URLs to a specific player script
-    /// (see `NChallengeSolver`); by default the homepage's current timestamp is used.
-    public func fetchPlayerInfoWebSafari(videoId: String, signatureTimestamp: Int? = nil) async throws -> PlayerInfo {
-        let fetchedSTS = signatureTimestamp == nil ? await fetchSignatureTimestampIfNeeded() : nil
-        let sts = signatureTimestamp ?? fetchedSTS
-        var cpbc: [String: Any] = ["html5Preference": "HTML5_PREF_WANTS"]
-        if let sts { cpbc["signatureTimestamp"] = sts }
-
-        var body = makeBody(client: webSafariClientContext)
-        body["videoId"] = videoId
-        body["playbackContext"] = ["contentPlaybackContext": cpbc]
-        let data = try await postWebSafari(body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
-    }
-
-    /// Fetches player info using the MWEB (m.youtube.com, iPad Safari) client.    /// Per yt-dlp, MWEB does not require a PO Token for HLS (`required=False`) and has
-    /// no embedding restriction — it may return `hlsManifestUrl` for videos that
-    /// WEB_EMBEDDED_PLAYER cannot serve (e.g. embedding-disabled content).
-    /// Mirrors the TVAuth request pattern: injects html5Preference + signatureTimestamp +
-    /// visitorData + Bearer auth so YouTube returns `streamingData` rather than
-    /// "The page needs to be reloaded" (the same fix that unlocked the TV auth client).
-    public func fetchPlayerInfoMWEB(videoId: String) async throws -> PlayerInfo {
-        var clientFields = (mwebClientContext["client"] as? [String: Any]) ?? [:]
-        if let vd = visitorData { clientFields["visitorData"] = vd }
-
-        let sts = await fetchSignatureTimestampIfNeeded()
-        var cpbc: [String: Any] = ["html5Preference": "HTML5_PREF_WANTS"]
-        if let sts { cpbc["signatureTimestamp"] = sts }
-
-        var body = makeBody(client: ["client": clientFields])
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        body["playbackContext"] = ["contentPlaybackContext": cpbc]
-
-        let data = try await postMWEB(body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
-    }
-
     /// The Samsung TV client with the TV sign-in (device-code OAuth token). On a network YouTube
     /// bot-checks, this still returns adaptive formats with direct URLs up to 2160p (AV1 and
     /// VP9); their `n` must be solved for the player script whose `signatureTimestamp` is sent
@@ -261,20 +186,6 @@ extension InnerTubeAPI {
         body["contentCheckOk"] = true
         body["playbackContext"] = ["contentPlaybackContext": cpbc]
         let data = try await postWebAuthenticated(body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
-    }
-
-    /// Fetches player info using the authenticated iOS client.
-    /// The unauthenticated iOS player request omits `streamingData` for some videos
-    /// (e.g. embed-disabled or account-restricted content). Adding a Bearer auth token
-    /// may cause YouTube to return an HLS manifest and adaptive streams without `rqh=1`.
-    /// Falls back to `fetchPlayerInfo` (unauthenticated) when no auth token is stored.
-    public func fetchPlayerInfoiOSAuthenticated(videoId: String) async throws -> PlayerInfo {
-        var body = makeBody(client: iosClientContext)
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        let data = try await postPlayerAuthenticated(body: body)
         return try parsePlayerInfo(from: data, videoId: videoId)
     }
 
@@ -483,8 +394,7 @@ extension InnerTubeAPI {
     }
 
     /// Builds the WEB-client `/player` body for a tracking-URLs-only request on
-    /// www.youtube.com (via postWebSafari). Mirrors `fetchPlayerInfoWebSafari`'s body shape:
-    /// the web client + `playbackContext.contentPlaybackContext` (with optional
+    /// www.youtube.com (via postWebSafari): the web client + `playbackContext.contentPlaybackContext` (with optional
     /// `signatureTimestamp`). The web endpoint does not use the TV `att/get` attestation
     /// (`fetchAttestationToken` would fail on the web transport), so the previous
     /// `serviceIntegrityDimensions.poToken` line is removed.

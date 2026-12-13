@@ -73,27 +73,9 @@ public enum InnerTubeClients {
         public static let maximumHLSHeight = 1080
     }
 
-    /// Web Embedded Player client — the current YouTube iframe embedded player.
-    /// Replaces the deprecated TVHTML5_SIMPLY_EMBEDDED_PLAYER (nameID=85) which was
-    /// removed from yt-dlp in 2026 after YouTube blocked it with "no longer supported".
-    /// Requires `thirdParty.embedUrl` in the request body — yt-dlp's `_fix_embedded_ytcfg`
-    /// injects this automatically; our `fetchPlayerInfoTVEmbedded` sets it explicitly.
-    public enum TVEmbedded {
-        public static let name = "WEB_EMBEDDED_PLAYER"
-        public static let nameID = "56"
-        public static let version = "2.20260708.00.00"
-    }
-
-    /// Mobile web client (YouTube m.youtube.com, iPad Safari).
-    /// Per yt-dlp research, MWEB does NOT require a PO Token for HLS streams
-    /// (`required=False, recommended=True`). Unlike WEB_EMBEDDED_PLAYER it has no
-    /// embedding restriction, so it may return `hlsManifestUrl` for videos that
-    /// TVEmbedded cannot serve (embedding disabled). Also returns "ultralow" HLS
-    /// variants for data-saver contexts alongside standard 360p–1080p tiers.
+    /// Mobile web client (YouTube m.youtube.com, iPad Safari). Only its browser user agent
+    /// is still used.
     public enum MWEB {
-        public static let name = "MWEB"
-        public static let nameID = "2"
-        public static let version = "2.20260708.05.00"
         public static let userAgent =
             "Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)"
     }

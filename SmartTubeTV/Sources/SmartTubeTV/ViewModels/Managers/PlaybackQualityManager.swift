@@ -204,9 +204,7 @@ final class PlaybackQualityManager {
             return
         }
         guard !Task.isCancelled else { return }
-        // WEB_EMBEDDED_PLAYER manifests expect a browser context.
-        // Origin + Referer match the embedUrl used in fetchPlayerInfoTVEmbedded,
-        // which may unlock higher-quality HLS variants from YouTube's CDN.
+        // Web-client manifests expect a browser context (Origin + Referer).
         let uaOpts: [String: Any] = [
             "AVURLAssetHTTPHeaderFieldsKey": [
                 "User-Agent": hlsPlaybackUserAgent,

@@ -43,10 +43,8 @@ struct HLSManifestCacheSourceTests {
     @Test(arguments: [
         ("iOS[1]/HLS", "iOS"),
         ("iOS[2]/HLS-late", "iOS"),
-        ("TVEmbedded[1]/HLS", "TVEmbedded"),
+        ("TVAuth[1]/HLS", "TVAuth"),
         ("VisionOS", "VisionOS"),
-        ("VR→HLS/upgrade/MWEB", "VR→HLS/upgrade/MWEB"),
-        ("VR→HLS/upgrade/TVEmbed", "VR→HLS/upgrade/TVEmbed"),
     ])
     func sourceComesFromTheAttemptLabel(label: String, source: String) {
         #expect(HLSManifestCache.source(forAttemptLabel: label) == source)

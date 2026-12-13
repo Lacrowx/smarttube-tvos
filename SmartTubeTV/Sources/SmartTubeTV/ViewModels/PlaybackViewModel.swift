@@ -352,17 +352,6 @@ public final class PlaybackViewModel {
     /// or pre-warms AVAssetTrack arrays for the user's preferred quality tier.
     /// Cancelled on every new video load.
     var prefetchTask: Task<Void, Never>?
-    /// Early WKWebView HLS extraction task, started concurrently with the primary iOS
-    /// path in loadAsync() so the result is ready (or close to ready) by the time
-    /// exhaustiveRetry reaches Phase -2. Cancelled by load() only when a different
-    /// video is requested; preserved across stop() so same-video replay can reuse it.
-    /// fix2/fix30: TVEmbedded PlayerInfo pre-fetch started concurrently with the race paths.
-    /// On tvOS: started inside tryAllStreams alongside the AndroidVR rqh=1 timeout (fix2).
-    /// On iOS: started at the beginning of exhaustiveRetry alongside the race group (fix30).
-    /// By the time exhaustiveRetry reaches Phase 1, the result is typically ready —
-    /// eliminating the sequential ~0.5 s Phase 1 network fetch.
-    var tvEmbeddedEarlyTask: Task<PlayerInfo?, Never>?
-
     // fix12: videoId of the item stop() left alive in player.currentItem (parked).
     // When load() is called for the same id and the item is still .readyToPlay, the
     // entire exhaustiveRetry race (~1.27s) is skipped — audio session re-activated and
