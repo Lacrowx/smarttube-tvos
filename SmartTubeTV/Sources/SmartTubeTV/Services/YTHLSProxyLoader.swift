@@ -141,11 +141,9 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             }
 
             proxyLog.notice("[HLSProxy] \(realURL.lastPathComponent) HTTP=\(httpResp.statusCode) bytes=\(data.count)")
-            // Log response body for 4xx/5xx to diagnose CDN rejections (n-challenge, auth, etc.)
-            if httpResp.statusCode >= 400 {
-                let errBody = String(data: data.prefix(300), encoding: .utf8) ?? "<binary>"
-                proxyLog.error("[HLSProxy] ERROR body: \(errBody as NSString)")
-            }
+            // A 4xx/5xx goes to AVPlayer as a URL error (a 403 reaches the 403 recovery), never
+            // as a playlist; the body is logged to diagnose CDN rejections (n-challenge, auth, etc.)
+            if Self.finishedWithUpstreamError(loadingRequest, response: httpResp, body: data) { return }
 
             // Determine whether this resource is an HLS playlist.
             // IMPORTANT: YouTube segment URLs embed "/playlist/index.m3u8/" in their path
@@ -458,5 +456,19 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         }
 
         return text
+    }
+}
+
+extension YTHLSProxyLoader {
+    /// Finishes `loadingRequest` with a URL error when `response` is an HTTP error, logging
+    /// the start of its body. Returns `false` (and does nothing) for a response to serve.
+    fileprivate static func finishedWithUpstreamError(
+        _ loadingRequest: AVAssetResourceLoadingRequest, response: HTTPURLResponse, body: Data
+    ) -> Bool {
+        guard let upstreamError = hlsProxyUpstreamError(statusCode: response.statusCode) else { return false }
+        let errBody = String(bytes: body.prefix(300), encoding: .utf8) ?? "<binary>"
+        proxyLog.error("[HLSProxy] ERROR body: \(errBody as NSString)")
+        loadingRequest.finishLoading(with: upstreamError)
+        return true
     }
 }

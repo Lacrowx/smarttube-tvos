@@ -679,32 +679,8 @@ extension PlaybackViewModel {
         var effectiveURL = url
         var applyHLSHints = false
         if let hlsURL = info.hlsURL, url == hlsURL {
-            let videoId = video.id
-            let allVariantURLs: [Int: URL]
-            if hlsPolicy.filtersMasterManifest {
-                let fetched = await qualityManager.fetchHLSVariantURLs(
-                    url: hlsURL, userAgent: hlsPolicy.userAgent
-                )
-                if fetched.isEmpty,
-                    let cached = PlaybackQualityManager.cachedHLSVariants(for: videoId)
-                {
-                    allVariantURLs = cached
-                } else {
-                    allVariantURLs = fetched
-                }
-                if !fetched.isEmpty {
-                    PlaybackQualityManager.cacheHLSVariants(fetched, for: videoId)
-                }
-            } else if let cached = PlaybackQualityManager.cachedHLSVariants(for: videoId) {
-                playerLog.notice("[\(label)] HLS: using cached manifest for \(videoId) variantCount=\(cached.count)")
-                allVariantURLs = cached
-            } else {
-                let fetched = await fetchHLSVariantURLs(url: hlsURL)
-                allVariantURLs = fetched
-                if !fetched.isEmpty {
-                    PlaybackQualityManager.cacheHLSVariants(fetched, for: videoId)
-                }
-            }
+            let (allVariantURLs, variantsFromCache) = await hlsVariantURLs(
+                for: hlsURL, videoId: video.id, label: label, policy: hlsPolicy)
             let variantURLs =
                 hlsPolicy.maximumHeight.map { cap in
                     allVariantURLs.filter { $0.key <= cap }
@@ -733,7 +709,7 @@ extension PlaybackViewModel {
                     .flatMap { h in variantURLs.filter { $0.key <= h }.max(by: { $0.key < $1.key }) }
                     ?? variantURLs.max(by: { $0.key < $1.key })
                 if let chosen {
-                    if hlsPolicy.filtersMasterManifest {
+                    if hlsPolicy.filtersMasterManifest || variantsFromCache {
                         effectiveURL = hlsURL
                         playerLog.notice(
                             "[\(label)] HLS: using master filtered to \(hlsPolicy.allowedVideoCodecs ?? []) with \(chosen.key)p cap and audio renditions"
@@ -846,6 +822,8 @@ extension PlaybackViewModel {
                     nsErr?.userInfo[NSURLErrorFailingURLStringErrorKey] as? String
                     ?? nsErr?.userInfo["NSErrorFailingURLKey"] as? String
                 playerLog.error("❌ [\(label)] AVPlayerItem failed: \(err)")
+                let failedSource = HLSManifestCache.source(forAttemptLabel: label)
+                HLSManifestCache.shared.invalidate(for: video.id, source: failedSource)
                 if let failURL {
                     playerLog.error("❌ [\(label)] failing URL: \(failURL.prefix(200))")
                 }

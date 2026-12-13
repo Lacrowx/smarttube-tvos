@@ -97,14 +97,14 @@ final class PlaybackQualityManager {
     // MARK: - Cross-load HLS manifest cache
     //
     // Delegated to HLSManifestCache.shared (SmartTubeCore). Survives reset() so
-    // revisited videos skip the manifest fetch. See HLSManifestCache for TTL / capacity.
+    // a failed variant fetch still fills the quality menu. See HLSManifestCache.
 
-    static func cachedHLSVariants(for videoId: String) -> [Int: URL]? {
-        HLSManifestCache.shared.variants(for: videoId)
+    static func cachedHLSVariants(for videoId: String, source: String) -> [Int: URL]? {
+        HLSManifestCache.shared.variants(for: videoId, source: source)
     }
 
-    static func cacheHLSVariants(_ variants: [Int: URL], for videoId: String) {
-        HLSManifestCache.shared.store(variants, for: videoId)
+    static func cacheHLSVariants(_ variants: [Int: URL], for videoId: String, source: String) {
+        HLSManifestCache.shared.store(variants, for: videoId, source: source)
     }
 
     // MARK: - Dependencies

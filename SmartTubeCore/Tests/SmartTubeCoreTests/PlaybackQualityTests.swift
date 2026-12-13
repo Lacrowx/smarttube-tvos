@@ -675,8 +675,8 @@ struct PlaybackQualityTests {
             1080: URL(string: "https://example.com/1080.m3u8")!,
             720: URL(string: "https://example.com/720.m3u8")!,
         ]
-        cache.store(variants, for: videoId)
-        let result = cache.variants(for: videoId)
+        cache.store(variants, for: videoId, source: "iOS")
+        let result = cache.variants(for: videoId, source: "iOS")
         #expect(result != nil, "Cache must return variants immediately after storing them")
         #expect(result?[1080] == variants[1080], "1080p URL must be preserved in cache")
         #expect(result?[720] == variants[720], "720p URL must be preserved in cache")
@@ -685,7 +685,7 @@ struct PlaybackQualityTests {
     /// Task #163: a different videoId must not be served from the cache.
     @Test func hlsManifestCache_missForUnknownVideoId() {
         var cache = HLSManifestCache()
-        let result = cache.variants(for: "video-that-was-never-cached-xyz")
+        let result = cache.variants(for: "video-that-was-never-cached-xyz", source: "iOS")
         #expect(result == nil, "Unknown videoId must return nil — no cross-contamination between videos")
     }
 
@@ -693,9 +693,9 @@ struct PlaybackQualityTests {
     @Test func hlsManifestCache_invalidateRemovesEntry() {
         var cache = HLSManifestCache()
         let videoId = "video-to-invalidate"
-        cache.store([1080: URL(string: "https://example.com/1080.m3u8")!], for: videoId)
+        cache.store([1080: URL(string: "https://example.com/1080.m3u8")!], for: videoId, source: "iOS")
         cache.invalidate(for: videoId)
-        #expect(cache.variants(for: videoId) == nil, "Invalidated entry must not be returned")
+        #expect(cache.variants(for: videoId, source: "iOS") == nil, "Invalidated entry must not be returned")
     }
 
     /// Task #164: after a 403 error the cached variant URLs (which may contain expired CDN
@@ -707,11 +707,11 @@ struct PlaybackQualityTests {
         let staleVariants: [Int: URL] = [
             1080: URL(string: "https://r3---sn-ab5l6nld.googlevideo.com/videoplayback?expire=1716235200&id=stale")!
         ]
-        cache.store(staleVariants, for: videoId)
+        cache.store(staleVariants, for: videoId, source: "iOS")
         // 403 recovery: invalidate so retry gets fresh CDN-signed URLs
         cache.invalidate(for: videoId)
         #expect(
-            cache.variants(for: videoId) == nil,
+            cache.variants(for: videoId, source: "iOS") == nil,
             "After 403, stale CDN variant URLs must be evicted so retry fetches fresh ones"
         )
     }

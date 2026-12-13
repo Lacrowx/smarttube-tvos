@@ -58,4 +58,9 @@ public struct TTLCache<Key: Hashable, Value> {
         store.removeValue(forKey: key)
     }
 
+    /// Removes every entry whose key matches `predicate`.
+    public mutating func invalidate(where predicate: (Key) -> Bool) {
+        store = store.filter { !predicate($0.key) }
+    }
+
 }
