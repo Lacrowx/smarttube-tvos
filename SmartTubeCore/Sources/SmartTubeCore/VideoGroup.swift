@@ -8,18 +8,10 @@ public struct VideoGroup: Identifiable, Sendable {
     public var title: String?
     public var videos: [Video]
     public var nextPageToken: String?
-    public var action: Action
     /// How this group should be laid out in the UI.
     /// `.row` renders as a horizontal scrolling shelf (home feed rows);
     /// `.grid` renders as the default adaptive vertical grid.
     public var layout: Layout
-
-    public enum Action: Sendable {
-        case append
-        case replace
-        case remove
-        case prepend
-    }
 
     public enum Layout: Sendable {
         case grid
@@ -31,14 +23,12 @@ public struct VideoGroup: Identifiable, Sendable {
         title: String? = nil,
         videos: [Video] = [],
         nextPageToken: String? = nil,
-        action: Action = .replace,
         layout: Layout = .grid
     ) {
         self.id = id
         self.title = title
         self.videos = videos
         self.nextPageToken = nextPageToken
-        self.action = action
         self.layout = layout
     }
 }

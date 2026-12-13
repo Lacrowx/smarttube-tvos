@@ -1,6 +1,5 @@
 import AVFoundation
 import MediaPlayer
-import SmartTubeCore
 import os
 
 // MARK: - Transport Controls & Scrubbing

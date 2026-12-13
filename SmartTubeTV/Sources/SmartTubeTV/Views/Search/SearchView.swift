@@ -298,14 +298,12 @@ private struct FilterChip: View {
 // MARK: - SearchFilterSheet
 
 struct SearchFilterSheet: View {
-    let current: SearchFilter
     let onApply: (SearchFilter) -> Void
 
     @State private var draft: SearchFilter
     @Environment(\.dismiss) private var dismiss
 
     init(current: SearchFilter, onApply: @escaping (SearchFilter) -> Void) {
-        self.current = current
         self.onApply = onApply
         _draft = State(initialValue: current)
     }

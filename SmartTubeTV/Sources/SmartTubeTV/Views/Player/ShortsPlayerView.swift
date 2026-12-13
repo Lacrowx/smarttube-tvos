@@ -15,7 +15,6 @@ import UIKit
 // SwiftUI-side navigation full priority.
 
 public struct ShortsPlayerView: View {
-    public let startIndex: Int
     @State var videos: [Video]
     @State var vm: PlaybackViewModel
     @State var currentIndex: Int
@@ -32,7 +31,6 @@ public struct ShortsPlayerView: View {
     let api: InnerTubeAPI
 
     public init(videos: [Video], startIndex: Int = 0, api: InnerTubeAPI) {
-        self.startIndex = startIndex
         self.api = api
         self._videos = State(initialValue: videos)
         self._currentIndex = State(initialValue: startIndex)

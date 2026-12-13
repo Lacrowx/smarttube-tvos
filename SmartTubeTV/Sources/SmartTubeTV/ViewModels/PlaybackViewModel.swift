@@ -408,7 +408,6 @@ public final class PlaybackViewModel {
 
     let api: InnerTubeAPI
     let sponsorBlock: SponsorBlockService
-    let deArrow: DeArrowService
     public var settings: AppSettings
     var hasAuthToken: Bool = false
     var currentAuthToken: String? = nil
@@ -416,13 +415,11 @@ public final class PlaybackViewModel {
     public init(
         api: InnerTubeAPI = InnerTubeAPI(),
         sponsorBlock: SponsorBlockService = SponsorBlockService(),
-        deArrow: DeArrowService = DeArrowService(),
         settings: AppSettings = AppSettings()
     ) {
         self.api = api
         self.tracker = WatchtimeTracker(api: api)
         self.sponsorBlock = sponsorBlock
-        self.deArrow = deArrow
         self.settings = settings
 
         // Create managers before any other setup (they hold no back-references yet).

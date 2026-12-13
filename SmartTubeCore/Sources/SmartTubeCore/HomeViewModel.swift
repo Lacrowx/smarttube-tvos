@@ -20,7 +20,6 @@ public final class HomeViewModel {
         public var videos: [Video] = []
         public var isLoading: Bool = true
         public var isLoadingMore: Bool = false
-        public var hasFailed: Bool = false
         public var nextPageToken: String? = nil
         public var id: String { section.id }
     }
@@ -221,7 +220,6 @@ public final class HomeViewModel {
             sections[i].videos = []
             sections[i].isLoading = true
             sections[i].isLoadingMore = false
-            sections[i].hasFailed = false
             sections[i].nextPageToken = nil
         }
 
@@ -246,7 +244,6 @@ public final class HomeViewModel {
                         sections[idx].videos = videos
                         sections[idx].nextPageToken = token
                         sections[idx].isLoading = false
-                        sections[idx].hasFailed = videos.isEmpty
                         // Show the first-arrived section immediately as a flat list so
                         // the user sees content right away.  We do NOT interleave here —
                         // that avoids re-ordering cards when the second section arrives.
