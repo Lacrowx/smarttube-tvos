@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Checks that every relative markdown link target in docs/, AGENTS.md, CLAUDE.md,
-# and README.md points at a file that actually exists. Skips URLs, anchors, and
-# mailto: links. Wired into `just ci` and pr.yml's "Docs sanity" step.
+# Checks that every relative markdown link target in the tracked docs/ files,
+# AGENTS.md, CLAUDE.md, and README.md points at a file that actually exists.
+# Git-ignored local docs are not checked. Skips URLs, anchors, and mailto:
+# links. Wired into `just ci`, which the PR workflow runs.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,7 +11,7 @@ cd "$root"
 files=(AGENTS.md CLAUDE.md README.md)
 while IFS= read -r -d '' f; do
     files+=("$f")
-done < <(find docs -name '*.md' -print0 2>/dev/null)
+done < <(git ls-files -z -- 'docs/*.md')
 
 fail=0
 for f in "${files[@]}"; do
