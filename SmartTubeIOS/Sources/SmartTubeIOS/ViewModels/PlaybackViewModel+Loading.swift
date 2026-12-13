@@ -320,6 +320,8 @@ extension PlaybackViewModel {
         // Firebase: a013be1c, regressed June 8 in 4.4(2) — still happening in 4.6.
         rateObserver?.invalidate()
         rateObserver = nil
+        // The failure observer can start a retry too.
+        stopPlaybackFailureObservers()
         #if canImport(WebKit)
         wkHLSEarlyTask?.cancel()
         wkHLSEarlyTask = nil
@@ -359,6 +361,7 @@ extension PlaybackViewModel {
         // Re-establish the rate KVO observer (invalidated in suspend()) so isPlaying
         // stays in sync with the player again for this resumed session.
         setupRateObserver()
+        setupPlaybackFailureObservers()
         player.rate = Float(settings.playbackSpeed)
         isPlaying = true
         showControls()
@@ -375,6 +378,7 @@ extension PlaybackViewModel {
         // load()/loadAsync() rather than resume(). Idempotent — safe to call even
         // when already set up.
         setupRateObserver()
+        setupPlaybackFailureObservers()
         isLoading = true
         stallCount = 0
         firstRapidStallTime = nil
@@ -1339,6 +1343,7 @@ extension PlaybackViewModel {
         // dependency on that ordering. Re-established defensively in loadAsync().
         rateObserver?.invalidate()
         rateObserver = nil
+        stopPlaybackFailureObservers()
         #if canImport(UIKit)
         UIApplication.shared.isIdleTimerDisabled = false
         clearNowPlayingInfo()

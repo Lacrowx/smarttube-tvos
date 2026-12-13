@@ -19,6 +19,7 @@ extension PlaybackViewModel {
             let seconds = time.seconds
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                if self.player.timeControlStatus == .playing { self.playingItem = self.player.currentItem }
                 // Don't overwrite the slider position or trigger SponsorBlock auto-seeks
                 // while the user is scrubbing. Auto-seeks call seek() → showControls() →
                 // scheduleControlsHide(), which cancels and restarts the 4 s hide-timer
@@ -117,6 +118,10 @@ extension PlaybackViewModel {
                 // blocking the end-of-video / autoplay-next flow (crash log confirmed
                 // via Crashlytics: stall #1–4 at t=15s for a 15.3 s video).
                 let nearEnd = self.duration > 0 && self.currentTime >= self.duration - 1.0
+                // A stream that failed mid-play drops the rate to 0 too: that is no pause or stall.
+                if newRate == 0, let item = self.player.currentItem, item.status == .failed {
+                    self.recoverFromPlaybackFailure(of: item, error: item.error, trigger: "item failed")
+                }
                 if self.followSystemTransport(rate: newRate) { return }
                 let playerWentSilent =
                     newRate == 0 && self.isPlaying && !self.isSwappingItem && !self.isHandlingAudioInterruption

@@ -262,6 +262,14 @@ public final class PlaybackViewModel {
     /// holds its delegate weakly). Replaced on each AV1 attempt.
     @ObservationIgnored var av1PlaylistLoader: InMemoryPlaylistLoader?
     @ObservationIgnored var connectionWatch = ConnectionWatch()
+    /// Watch `AVPlayerItem.failedToPlayToEndTime` and the error log (`+FailureRecovery`).
+    @ObservationIgnored nonisolated(unsafe) var playbackFailureObserverTask: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) var errorLogObserverTask: Task<Void, Never>?
+    /// Reloads spent on the current video after mid-play stream failures.
+    @ObservationIgnored var failureRecovery = PlaybackFailureRecovery()
+    /// The last item seen playing, so a mid-play failure is told apart from a stream that
+    /// never started (whose failure the loading code handles).
+    @ObservationIgnored weak var playingItem: AVPlayerItem?
     #if os(tvOS)
     /// The VisionOS player request for the tvOS VP9/AV1 path, started at the top of
     /// `loadAsync` so it runs alongside the regular request. Shared by the AV1 and VP9 attempts.
@@ -513,6 +521,7 @@ public final class PlaybackViewModel {
         #endif
         setupTimeObserver()
         setupRateObserver()
+        setupPlaybackFailureObservers()
         #if canImport(UIKit)
         setupRemoteCommandCenter()
         setupAudioSessionObserver()
@@ -535,6 +544,8 @@ public final class PlaybackViewModel {
     deinit {
         if let obs = timeObserver { player.removeTimeObserver(obs) }
         rateObserver?.invalidate()
+        playbackFailureObserverTask?.cancel()
+        errorLogObserverTask?.cancel()
         airPlayObserver?.invalidate()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
         #if canImport(UIKit)

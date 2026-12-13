@@ -1,0 +1,101 @@
+import AVFoundation
+import SmartTubeIOSCore
+import os
+
+private let playerLog = CrashlyticsLogger(category: "Player")
+
+// MARK: - Recovering from a stream that fails mid-play
+//
+// Now and then the CDN refuses part of a stream partway through a video (seen as
+// NSURLErrorDomain -1013, "authentication required", 13 minutes into a 3-hour video).
+// AVFoundation then stops playback with the item still "ready to play", and Apple's player
+// shows the stop as a pause, so the video froze with no error and nothing retried. This reloads
+// the video where it stopped, with fresh stream URLs.
+
+extension PlaybackViewModel {
+    /// Starts watching for mid-play failures and logging the player's stream errors. Set up and
+    /// torn down alongside the rate observer.
+    func setupPlaybackFailureObservers() {
+        stopPlaybackFailureObservers()
+        playbackFailureObserverTask = Task { [weak self] in
+            let failures = NotificationCenter.default.notifications(
+                named: AVPlayerItem.failedToPlayToEndTimeNotification)
+            for await note in failures {
+                guard let self, !Task.isCancelled else { return }
+                guard let item = note.object as? AVPlayerItem else { continue }
+                let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+                self.recoverFromPlaybackFailure(of: item, error: error, trigger: "failed to play to end")
+            }
+        }
+        // The error log names the HTTP status and server, which the failure's error does not.
+        errorLogObserverTask = Task { [weak self] in
+            let entries = NotificationCenter.default.notifications(named: AVPlayerItem.newErrorLogEntryNotification)
+            for await note in entries {
+                guard let self, !Task.isCancelled else { return }
+                guard let item = note.object as? AVPlayerItem, item === self.player.currentItem,
+                    let event = item.errorLog()?.events.last
+                else { continue }
+                playerLog.notice("[stream error] \(Self.summary(of: event))")
+            }
+        }
+    }
+
+    func stopPlaybackFailureObservers() {
+        playbackFailureObserverTask?.cancel()
+        playbackFailureObserverTask = nil
+        errorLogObserverTask?.cancel()
+        errorLogObserverTask = nil
+    }
+
+    /// Reloads the current video where it stopped after `item`'s stream failed while playing,
+    /// until `PlaybackFailureRecovery`'s budget for the video is spent.
+    func recoverFromPlaybackFailure(of item: AVPlayerItem, error: Error?, trigger: String) {
+        // Only an item that has played: a stream still loading or a fallback attempt has its own
+        // failure handling, and so have a quality change, an item swap and a reload under way.
+        guard item === player.currentItem, item === playingItem, let video = currentVideo,
+            !isLoading, !isSwappingItem, !isQualityChangePending
+        else { return }
+        let reason = error.map { "\(($0 as NSError).domain) \(($0 as NSError).code)" } ?? "no error"
+        let failure = "[recovery] \(trigger) at \(Int(currentTime))s (\(reason)): \(video.id)"
+        guard failureRecovery.shouldReload(videoId: video.id, now: Date()) else {
+            let reloads = PlaybackFailureRecovery.maximumReloads
+            playerLog.error("\(failure) already reloaded \(reloads) times, leaving it stopped")
+            return
+        }
+        playerLog.notice("\(failure) reloading where it stopped")
+        // Set here, not in the task: it keeps the position while the new item loads, and makes
+        // the second signal of this same failure a no-op.
+        isQualityChangePending = true
+        videoLoadStartedAt = Date()
+        exhaustiveRetryTask?.cancel()
+        exhaustiveRetryTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.isQualityChangePending = false }
+            await self.reloadAfterFailure(video: video, error: error)
+        }
+    }
+
+    private func reloadAfterFailure(video: Video, error: Error?) async {
+        // The failed URLs may stay refused, so every path below must fetch new ones.
+        await invalidateStreamCaches(for: video.id)
+        let isLive = playerInfo?.video.isLive ?? video.isLive
+        savedPositionToRestore = ReloadPosition.resume(
+            current: currentTime, pending: savedPositionToRestore, isLive: isLive)
+        #if os(tvOS)
+        // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality.
+        if await tryTVPreferredCodecPlayback(video: video) { return }
+        #endif
+        guard !Task.isCancelled else { return }
+        await reloadInPlace(video: video, originalError: error)
+    }
+
+    /// One error-log entry for the device log: status, domain, comment, server and itag.
+    private static func summary(of event: AVPlayerItemErrorLogEvent) -> String {
+        let url = event.uri.flatMap { URL(string: $0) }
+        var source = url?.host() ?? "?"
+        if let parts = url?.pathComponents, let index = parts.firstIndex(of: "itag"), index + 1 < parts.count {
+            source += " itag=\(parts[index + 1])"
+        }
+        return "status=\(event.errorStatusCode) \(event.errorDomain) \(event.errorComment ?? "") from \(source)"
+    }
+}
