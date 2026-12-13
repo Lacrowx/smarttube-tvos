@@ -27,6 +27,8 @@ struct TVNativePlayerState: Equatable {
     var statsVisible: Bool
     var description: String
     var likeStatus: LikeStatus
+    /// The like count, when known (`LikeDislikeController.voteCounts`).
+    var voteCounts: VideoVoteCounts?
     var sleepTimerMinutes: Int?
     var audioOnly: Bool
     /// `nil` when the video isn't played from the queue (no shuffle to toggle).
@@ -57,6 +59,7 @@ struct TVNativePlayerState: Equatable {
         let current = vm.playerInfo?.video ?? video
         description = current.description ?? ""
         likeStatus = vm.likeStatus
+        voteCounts = vm.voteCounts
         sleepTimerMinutes = vm.sleepTimerMinutes
         audioOnly = vm.isAudioOnlyMode
         queueShuffle = current.playlistId == CurrentQueueStore.playlistID ? settings.queueShuffleEnabled : nil
@@ -208,7 +211,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             lastState = state
 
             rebuildMenus()
-            if controller.customInfoViewControllers.isEmpty || previous?.description != state.description {
+            let countsAppeared = (previous?.voteCounts == nil) != (state.voteCounts == nil)
+            if controller.customInfoViewControllers.isEmpty || previous?.description != state.description
+                || countsAppeared
+            {
                 controller.customInfoViewControllers = infoControllers(for: state, vm: vm)
             }
             if previous?.chapters != state.chapters {
@@ -349,13 +355,15 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         private func moreMenu(
             for state: TVNativePlayerState, vm: PlaybackViewModel, actions: TVNativePlayerActions
         ) -> UIMenu {
+            let likeTitle = state.likeStatus == .like ? "Liked" : "Like"
+            let dislikeTitle = state.likeStatus == .dislike ? "Disliked" : "Dislike"
             var children: [UIMenuElement] = [
                 UIAction(
-                    title: state.likeStatus == .like ? "Liked" : "Like", image: UIImage(systemName: AppSymbol.thumbsUp),
-                    state: state.likeStatus == .like ? .on : .off
+                    title: Self.title(likeTitle, count: state.voteCounts?.likes),
+                    image: UIImage(systemName: AppSymbol.thumbsUp), state: state.likeStatus == .like ? .on : .off
                 ) { _ in vm.like() },
                 UIAction(
-                    title: state.likeStatus == .dislike ? "Disliked" : "Dislike",
+                    title: dislikeTitle,
                     image: UIImage(systemName: AppSymbol.thumbsDown), state: state.likeStatus == .dislike ? .on : .off
                 ) { _ in vm.dislike() },
             ]
@@ -409,6 +417,12 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                     state: state.statsVisible ? .on : .off
                 ) { _ in vm.toggleStatsForNerds() })
             return UIMenu(title: "More", image: UIImage(systemName: AppSymbol.more), children: children)
+        }
+
+        /// "Like · 12K"; just "Like" when the count isn't known.
+        private static func title(_ action: String, count: Int?) -> String {
+            guard let count else { return action }
+            return "\(action) · \(CompactCount.format(count))"
         }
 
         // MARK: Watch Later and playlists
@@ -534,8 +548,9 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             let related = UIHostingController(rootView: TVNativeRelatedView(vm: vm))
             related.title = "Related"
             controllers.append(related)
-            if !state.description.isEmpty {
-                let description = UIHostingController(rootView: TVNativeDescriptionView(text: state.description))
+            if !state.description.isEmpty || state.voteCounts != nil {
+                let description = UIHostingController(
+                    rootView: TVNativeDescriptionView(text: state.description, vm: vm))
                 description.title = "Description"
                 controllers.append(description)
             }
@@ -716,17 +731,38 @@ struct TVHighResThumbnail: View {
 
 private struct TVNativeDescriptionView: View {
     let text: String
+    let vm: PlaybackViewModel
 
     var body: some View {
         ScrollView {
-            Text(text)
-                .font(.callout)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(40)
+            VStack(alignment: .leading, spacing: 20) {
+                // Read from the view model so a vote updates the tab in place.
+                if let likes = vm.voteCounts?.likes {
+                    TVNativeVoteCountsRow(likes: likes)
+                }
+                if !text.isEmpty {
+                    Text(text)
+                        .font(.callout)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(40)
         }
         .frame(height: TVNativeInfoPanel.height)
         .clipped()
         .focusable()
+    }
+}
+
+/// The like count (thumbs up 12K) above the description.
+private struct TVNativeVoteCountsRow: View {
+    let likes: Int
+
+    var body: some View {
+        Label(CompactCount.format(likes), systemImage: AppSymbol.thumbsUp)
+            .accessibilityLabel(Text("\(likes) likes"))
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(.secondary)
     }
 }
 

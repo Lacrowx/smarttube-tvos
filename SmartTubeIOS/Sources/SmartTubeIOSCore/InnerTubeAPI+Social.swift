@@ -222,7 +222,10 @@ extension InnerTubeAPI {
             )
             let subscribedText = subscribed.map { $0 ? "yes" : "no" } ?? "unknown"
             tubeLog.notice("fetchNextInfo (auth) → subscribed=\(subscribedText, privacy: .public)")
-            return NextInfo(relatedVideos: videos, likeStatus: status, chapters: chapters, isSubscribed: subscribed)
+            let likeCount = Self.parseLikeCount(from: webData) ?? Self.parseLikeCount(from: tvData)
+            return NextInfo(
+                relatedVideos: videos, likeStatus: status, chapters: chapters, isSubscribed: subscribed,
+                likeCount: likeCount)
         } else {
             let data = try await post(endpoint: "next", body: tvBody)
             let videos = parseRelatedVideos(from: data)
@@ -230,7 +233,9 @@ extension InnerTubeAPI {
             tubeLog.notice(
                 "fetchNextInfo (anon) → related=\(videos.count, privacy: .public) chapters=\(chapters.count, privacy: .public)"
             )
-            return NextInfo(relatedVideos: videos, likeStatus: .none, chapters: chapters)
+            return NextInfo(
+                relatedVideos: videos, likeStatus: .none, chapters: chapters,
+                likeCount: Self.parseLikeCount(from: data))
         }
     }
 

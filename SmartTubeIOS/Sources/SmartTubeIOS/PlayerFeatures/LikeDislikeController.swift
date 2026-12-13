@@ -32,6 +32,24 @@ final class LikeDislikeController {
         likeStatus = status
     }
 
+    // MARK: Counts
+
+    /// The counts as fetched, and the user's vote when they were.
+    private var fetchedCounts: VideoVoteCounts?
+    private var countsBaseline: LikeStatus = .none
+
+    /// The like count to show, with the user's own vote since they were fetched
+    /// added or taken away; `nil` when nothing is known.
+    var voteCounts: VideoVoteCounts? {
+        fetchedCounts?.adjusted(from: countsBaseline, to: likeStatus)
+    }
+
+    /// A new video: its YouTube like count (if any), with the vote `likeStatus` holds now.
+    func beginCounts(youTubeLikes: Int?) {
+        countsBaseline = likeStatus
+        fetchedCounts = youTubeLikes.map { VideoVoteCounts(likes: $0) }
+    }
+
     /// Toggles the like state for `videoId` (optimistic update; rolls back on failure).
     /// No-op if `videoId` is nil.
     func like(videoId: String?) {
