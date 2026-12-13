@@ -163,12 +163,6 @@ public final class PlaybackViewModel {
         }
     }
     public var controlsVisible: Bool = false
-    /// True while the user is holding a long-press to temporarily boost speed to 2×.
-    public internal(set) var isHoldingToSpeed: Bool = false
-    /// True when the player is displaying in landscape orientation.
-    /// Updated automatically when the device rotates or when the
-    /// "Landscape Always Play" setting forces landscape mode.
-    public var isLandscape: Bool = false
     let likeDislike: LikeDislikeController
     let comments: CommentsController
     public var likeStatus: LikeStatus { likeDislike.likeStatus }
@@ -191,10 +185,6 @@ public final class PlaybackViewModel {
 
     // MARK: - Audio tracks (forwarded to AudioTrackManager)
 
-    /// True while the user is dragging the progress slider.
-    /// The time observer skips `currentTime` updates while this is set so the
-    /// slider thumb doesn't jump back to the real playhead mid-scrub.
-    public internal(set) var isScrubbing: Bool = false
     /// True if playback was active when `suspend()` was last called.
     /// Used by `PlayerView.onAppear` to decide whether to resume after a
     /// sheet dismissal — prevents overriding an intentional user pause.
@@ -278,7 +268,7 @@ public final class PlaybackViewModel {
     /// True while `replaceCurrentItem` is executing; guards the rate observer from
     /// treating the transient rate-drop as an unexpected external pause.
     var isSwappingItem: Bool = false
-    /// True while an AVAudioSession interruption (e.g. an incoming phone call) is in
+    /// True while an AVAudioSession interruption (e.g. Siri or another app's audio) is in
     /// progress. Suppresses the rate-observer's stall detection/recovery so a
     /// deliberate interruption-pause isn't mistaken for a playback stall (#244).
     var isHandlingAudioInterruption: Bool = false
@@ -336,9 +326,6 @@ public final class PlaybackViewModel {
     // AVMediaSelectionGroup (forwarded to AudioTrackManager)
 
     // Caption cues (forwarded to CaptionsManager)
-    /// Debounce task for preview seeks while dragging the slider.
-    /// Fires a seek after the thumb has been held still for 300 ms.
-    var seekDebounceTask: Task<Void, Never>?
     /// Tracks the in-flight loadAsync so it can be cancelled if load() is called again.
     var loadTask: Task<Void, Never>?
     /// Phase 2 background work: nextInfo, endCards, trackingURLs, neighbour prefetch.

@@ -15,7 +15,7 @@ private func makeNonisolatedArtworkProvider(image: UIImage) -> (CGSize) -> UIIma
     { _ in image }
 }
 
-// MARK: - Now Playing (lock screen + Dynamic Island)
+// MARK: - Now Playing (Control Center and the remote)
 
 extension PlaybackViewModel {
 
@@ -31,7 +31,7 @@ extension PlaybackViewModel {
             else { return }
             switch type {
             case .began:
-                // System (phone call, Siri, etc.) took the audio session — note we
+                // The system (Siri, another app's audio, etc.) took the audio session — note we
                 // were playing so we can resume when it ends.
                 playerLog.notice("[interruption] began — pausing player")
                 Task { @MainActor [weak self] in

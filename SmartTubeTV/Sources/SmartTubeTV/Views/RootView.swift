@@ -12,7 +12,6 @@ public struct RootView: View {
     @Environment(SettingsStore.self) private var store
     @Environment(BrowseViewModel.self) private var browseVM
     @Environment(\.innerTubeAPI) private var api
-    @State private var isLandscapeLayout = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var cardPresenter = TVCardPresenter()
 
@@ -28,12 +27,6 @@ public struct RootView: View {
             MainTVTabView()
                 .tvCardPresenter(cardPresenter, api: api)
                 .tvAppUpdates()
-        }
-        .environment(\.isLandscapeLayout, isLandscapeLayout)
-        .onGeometryChange(for: Bool.self) {
-            $0.size.width > $0.size.height
-        } action: {
-            isLandscapeLayout = $0
         }
         .tint(store.settings.accentColor.color)
         .preferredColorScheme(store.settings.themeName.colorScheme)

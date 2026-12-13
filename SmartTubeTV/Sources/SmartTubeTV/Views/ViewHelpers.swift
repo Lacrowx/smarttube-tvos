@@ -37,20 +37,6 @@ extension View {
     }
 }
 
-// MARK: - Layout orientation
-
-private struct IsLandscapeLayoutKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    /// `true` when the root window is wider than tall; set by `RootView`.
-    var isLandscapeLayout: Bool {
-        get { self[IsLandscapeLayoutKey.self] }
-        set { self[IsLandscapeLayoutKey.self] = newValue }
-    }
-}
-
 // MARK: - Accent color
 
 extension AppSettings.AccentColorChoice {

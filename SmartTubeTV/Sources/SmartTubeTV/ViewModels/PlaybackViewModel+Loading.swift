@@ -123,8 +123,6 @@ extension PlaybackViewModel {
         likeDislike.beginCounts(youTubeLikes: nil)
         controlsVisible = false
         controlsTimer?.cancel()
-        seekDebounceTask?.cancel()
-        isScrubbing = false
         chapters = []
         captionsManager.reset()
         audioManager.reset()
@@ -271,7 +269,7 @@ extension PlaybackViewModel {
         isLoading = false
         updateNowPlayingPlayback()
         // Deregister from the global command center so a suspended VM never
-        // handles lock screen Play while another VM is the active player.
+        // handles the remote's Play while another VM is the active player.
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.removeTarget(nil)
         center.pauseCommand.removeTarget(nil)
@@ -292,7 +290,7 @@ extension PlaybackViewModel {
         }
         playerLog.notice("[resume] resume() called — currentVideo=\(self.currentVideo?.id ?? "nil")")
         wasPlayingBeforeSuspend = false
-        // Re-register lock screen commands (removed in suspend()).
+        // Re-register the remote commands (removed in suspend()).
         setupRemoteCommandCenter()
         // Re-establish the rate KVO observer (invalidated in suspend()) so isPlaying
         // stays in sync with the player again for this resumed session.
@@ -327,15 +325,15 @@ extension PlaybackViewModel {
         )
         startTVCodecInfoFetch(videoId: video.id)
 
-        // Seed the lock-screen Now Playing widget BEFORE the ~10 s network phase so
-        // the user sees the title/channel on the lock screen immediately.
+        // Seed the Now Playing info BEFORE the ~10 s network phase so the title/channel
+        // show in Control Center immediately.
         // stop() calls setActive(false) which tears down the MediaRemote XPC connection;
         // re-activating here (rather than waiting until readyToPlay) closes the gap
         // during which PlayerRemoteXPC reports err=-12860/-12785 and the widget is absent.
         setupRemoteCommandCenter()
         do {
             try AVAudioSession.sharedInstance().setActive(true)
-            playerLog.notice("[loadAsync] AVAudioSession activated early (lock-screen pre-seed)")
+            playerLog.notice("[loadAsync] AVAudioSession activated early (Now Playing pre-seed)")
         } catch {
             playerLog.error("[loadAsync] early setActive failed: \(error.localizedDescription)")
         }
@@ -814,7 +812,7 @@ extension PlaybackViewModel {
             // Falls back to HLS (already in player) on any failure. No-op when disabled.
             await loadAudioOnlyItemIfEnabled()
 
-            // Re-register lock screen commands before starting playback.
+            // Re-register the remote commands before starting playback.
             // Commands are removed in suspend()/stop(); re-registering here
             // ensures they work when load() is called after a stop().
             setupRemoteCommandCenter()
@@ -1112,7 +1110,7 @@ extension PlaybackViewModel {
             }
 
             // hasNext is now fully resolved (related videos + queue fallback). Update the
-            // lock-screen now-playing info so nextTrackCommand.isEnabled reflects the real
+            // Now Playing info so nextTrackCommand.isEnabled reflects the real
             // state. Without this call the next/prev buttons only appear if hasNext was
             // already true during phase-1 (playlist videos); for home-feed autoplay the
             // buttons are permanently missing.
