@@ -17,7 +17,7 @@ import XCTest
 
 /// Sequential per-video playback benchmark for tvOS.
 ///
-/// Mirrors `VideoPlaybackBenchmarkUITests` (iOS) adapted for tvOS navigation:
+/// Opens videos with tvOS remote navigation:
 ///   - Remote D-pad (↓↓ select) to open first video from Home
 ///   - `player.nextBtn` tapped via XCTest accessibility for subsequent videos
 ///   - Darwin notification `com.void.smarttube.player.ready` for sub-100ms timing

@@ -3,9 +3,6 @@ import XCTest
 // MARK: - UITestHelpers
 //
 // Shared utilities reused across all UI test suites.
-// Not a subclass of XCTestCase — import by value from any test file.
-// Note: The enum body uses iOS-only XCUIElement APIs (tap, swipe, coordinate),
-// so the entire declaration is excluded from the tvOS build.
 
 // MARK: - XCTestCase diagnostic helpers
 
