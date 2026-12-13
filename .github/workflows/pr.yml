@@ -22,8 +22,14 @@ jobs:
           head -1 CLAUDE.md | grep -q '^@AGENTS.md$'
       - name: tvOS Simulator for the SmartTubeTV tests
         run: |
-          xcrun simctl list runtimes | grep -q '^tvOS' || xcodebuild -downloadPlatform tvOS
-          RUNTIME=$(xcrun simctl list runtimes | awk '/^tvOS/ {id=$NF} END {print id}')
+          # The packages need a runtime as new as the SDK (tvOS 26.6); the runner may only have older ones.
+          SDK=$(xcrun --sdk appletvsimulator --show-sdk-version)
+          newest() { xcrun simctl list runtimes | awk '/^tvOS/ {print $2}' | sort -V | tail -1; }
+          if [ -z "$(newest)" ] || [ "$(printf '%s\n' "$SDK" "$(newest)" | sort -V | tail -1)" != "$(newest)" ]; then
+            xcodebuild -downloadPlatform tvOS
+          fi
+          RUNTIME=$(xcrun simctl list runtimes | awk '/^tvOS/ {print $2, $NF}' | sort -V | tail -1 | cut -d' ' -f2)
+          echo "tvOS SDK $SDK, simulator runtime $RUNTIME"
           xcrun simctl create "SmartTube CI" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$RUNTIME"
           echo "SMARTTUBE_SIM=SmartTube CI" >> "$GITHUB_ENV"
       - name: Gate (secrets, doc links, format, lint, unit tests)
