@@ -55,6 +55,10 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     /// Awaited by `subscribe` / `unsubscribe` before they answer, so a test can look at the
     /// state while the request is in flight.
     var subscriptionGate: (@MainActor () async -> Void)?
+    /// Thrown only by `addToWatchLater` / `removeFromWatchLater`.
+    var watchLaterError: Error?
+    /// What `addToWatchLater` returns (the new entry's setVideoId).
+    var addToWatchLaterResult: String?
 
     // MARK: - Protocol conformance
 
@@ -203,13 +207,13 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     func addToWatchLater(videoId: String) async throws -> String? {
         calls.append(Call(method: "addToWatchLater", args: [videoId]))
-        if let e = errorToThrow { throw e }
-        return nil
+        if let e = watchLaterError ?? errorToThrow { throw e }
+        return addToWatchLaterResult
     }
 
     func removeFromWatchLater(setVideoId: String) async throws {
         calls.append(Call(method: "removeFromWatchLater", args: [setVideoId]))
-        if let e = errorToThrow { throw e }
+        if let e = watchLaterError ?? errorToThrow { throw e }
     }
 
     func addToPlaylist(playlistId: String, videoId: String) async throws {

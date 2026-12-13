@@ -199,8 +199,7 @@ struct TVFeaturedView: View {
     private func saveToWatchLater(_ video: Video) {
         Task {
             do {
-                let setVideoId = try await api.addToWatchLater(videoId: video.id)
-                WatchLaterMembershipStore.shared.markSaved(video, setVideoId: setVideoId)
+                try await WatchLaterMembershipStore.shared.save(video, api: api)
                 alert = DownloadAlertItem(
                     title: String(localized: "Saved to Watch Later", bundle: .module),
                     message: String(

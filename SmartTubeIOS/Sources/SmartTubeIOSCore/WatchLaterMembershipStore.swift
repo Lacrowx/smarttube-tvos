@@ -32,6 +32,8 @@ public final class WatchLaterMembershipStore {
     /// it, their setVideoId), so the Watch Later list can show them before YouTube's index
     /// does — and remove them again (#157).
     private var savedVideos: [String: Video] = [:]
+    /// Videos removed this session: a Watch Later listing's entry token for them is spent.
+    private var removedVideoIds: Set<String> = []
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -46,6 +48,7 @@ public final class WatchLaterMembershipStore {
 
     public func markSaved(_ videoId: String, at date: Date = Date()) {
         savedAt[videoId] = date
+        removedVideoIds.remove(videoId)
         guard videoIds.insert(videoId).inserted else { return }
         persist()
     }
@@ -54,7 +57,9 @@ public final class WatchLaterMembershipStore {
     public func markSaved(_ video: Video, setVideoId: String?, at date: Date = Date()) {
         var saved = video
         saved.playlistId = "WL"
-        if let setVideoId { saved.setVideoId = setVideoId }
+        // Only Watch Later's own entry token: one the video brought from another playlist
+        // would remove nothing (or the wrong entry).
+        saved.setVideoId = setVideoId
         savedVideos[video.id] = saved
         markSaved(video.id, at: date)
         NotificationCenter.default.post(
@@ -64,6 +69,7 @@ public final class WatchLaterMembershipStore {
     public func markRemoved(_ videoId: String) {
         savedAt[videoId] = nil
         savedVideos[videoId] = nil
+        removedVideoIds.insert(videoId)
         NotificationCenter.default.post(
             name: .watchLaterDidChange, object: nil, userInfo: ["videoId": videoId, "added": false])
         guard videoIds.remove(videoId) != nil else { return }
@@ -94,5 +100,35 @@ public final class WatchLaterMembershipStore {
 
     private func persist() {
         defaults.set(Array(videoIds), forKey: Self.defaultsKey)
+    }
+}
+
+// MARK: - Saving and removing
+//
+// The video card's context menu and the player's More menu both save and remove through these,
+// so the request and the bookkeeping above stay in one place.
+
+extension WatchLaterMembershipStore {
+    /// The playlist-entry token that removes `video` from Watch Later (removal is keyed by it,
+    /// not the video ID — see `InnerTubeAPI.removeFromWatchLater`): the one YouTube returned when
+    /// this app saved it this session, else the video's own when it was listed from Watch Later
+    /// (and not removed since). `nil` when neither is known.
+    public func entryToken(for video: Video, listedInWatchLater: Bool) -> String? {
+        if let token = setVideoId(for: video.id) { return token }
+        guard listedInWatchLater, !removedVideoIds.contains(video.id) else { return nil }
+        return video.setVideoId
+    }
+
+    /// Adds `video` to Watch Later and records it (with its entry token, when YouTube sends one).
+    public func save(_ video: Video, api: any InnerTubeAPIProtocol) async throws {
+        let setVideoId = try await api.addToWatchLater(videoId: video.id)
+        markSaved(video, setVideoId: setVideoId)
+    }
+
+    /// Removes the Watch Later entry `entryToken` (see `entryToken(for:listedInWatchLater:)`)
+    /// and records that `video` is no longer saved.
+    public func remove(_ video: Video, entryToken: String, api: any InnerTubeAPIProtocol) async throws {
+        try await api.removeFromWatchLater(setVideoId: entryToken)
+        markRemoved(video.id)
     }
 }

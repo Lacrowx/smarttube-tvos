@@ -184,6 +184,7 @@ enum AppSymbol {
     static let download = "arrow.down.to.line"
     static let update = "arrow.down.circle"
     static let watchLater = "clock.badge"
+    static let addToPlaylist = "rectangle.stack.badge.plus"
     static let subscribe = "person.crop.circle.badge.plus"
     static let unsubscribe = "person.crop.circle.badge.minus"
     static let subscribed = "person.crop.circle.badge.checkmark"

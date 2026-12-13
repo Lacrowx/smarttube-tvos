@@ -35,6 +35,8 @@ struct TVNativePlayerState: Equatable {
     /// Signed in with a known channel: whether the account subscribes to it (`nil` hides
     /// Subscribe / Unsubscribe).
     var subscribed: Bool?
+    /// Signed in: the playing video in Watch Later (`nil` hides the save actions).
+    var watchLater: TVNativeWatchLaterState?
     /// Settings: Up on the remote jumps to the next chapter while the controls are hidden.
     var upSkipsToNextChapter: Bool
 
@@ -60,7 +62,24 @@ struct TVNativePlayerState: Equatable {
         queueShuffle = current.playlistId == CurrentQueueStore.playlistID ? settings.queueShuffleEnabled : nil
         hasChannel = (current.channelId ?? video.channelId)?.isEmpty == false
         subscribed = vm.subscribedToCurrentChannel
+        watchLater = vm.hasAuthToken ? TVNativeWatchLaterState(of: vm.currentVideo ?? video) : nil
         upSkipsToNextChapter = settings.upSkipsToNextChapter
+    }
+}
+
+/// The More menu's Watch Later item: Save, or Remove when this app knows the entry to remove.
+enum TVNativeWatchLaterState: Equatable {
+    case notSaved
+    case saved(entryToken: String)
+    /// Saved by this app in an earlier session: YouTube's entry token for it isn't known.
+    case savedWithoutEntryToken
+
+    @MainActor init(of video: Video, store: WatchLaterMembershipStore = .shared) {
+        if let token = store.entryToken(for: video, listedInWatchLater: video.playlistId == "WL") {
+            self = .saved(entryToken: token)
+        } else {
+            self = store.contains(video.id) ? .savedWithoutEntryToken : .notSaved
+        }
     }
 }
 
@@ -122,7 +141,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
-        context.coordinator.apply(state, vm: vm, actions: actions)
+        context.coordinator.apply(state, vm: vm, actions: actions, video: vm.currentVideo ?? video)
     }
 
     static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: Coordinator) {
@@ -142,6 +161,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         private var itemObservation: NSKeyValueObservation?
         private var lastState: TVNativePlayerState?
         private var actions: TVNativePlayerActions?
+        /// The playing video, for the Watch Later and playlist actions.
+        private var video: Video?
         private var displayID: ObjectIdentifier?
         private var subtitleCheck: Task<Void, Never>?
         private var chapterShortcut: TVNativePressShortcut?
@@ -171,9 +192,12 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             if let displayID { PlayerDisplayMatcher.shared.release(displayID) }
         }
 
-        func apply(_ state: TVNativePlayerState, vm: PlaybackViewModel, actions: TVNativePlayerActions) {
+        func apply(
+            _ state: TVNativePlayerState, vm: PlaybackViewModel, actions: TVNativePlayerActions, video: Video
+        ) {
             self.vm = vm
             self.actions = actions
+            self.video = video
             reportDisplay()
             guard state != lastState, let controller else { return }
             let previous = lastState
@@ -344,6 +368,13 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                         image: UIImage(systemName: subscribed ? AppSymbol.unsubscribe : AppSymbol.subscribe)
                     ) { _ in vm.toggleSubscription() })
             }
+            if let watchLater = state.watchLater {
+                children.append(watchLaterAction(watchLater))
+                children.append(
+                    UIAction(title: "Save to Playlist…", image: UIImage(systemName: AppSymbol.addToPlaylist)) {
+                        [weak self] _ in self?.presentPlaylistPicker()
+                    })
+            }
             let sleepOff = UIAction(title: "Off", state: state.sleepTimerMinutes == nil ? .on : .off) { _ in
                 vm.setSleepTimer(minutes: nil)
             }
@@ -374,6 +405,122 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                     state: state.statsVisible ? .on : .off
                 ) { _ in vm.toggleStatsForNerds() })
             return UIMenu(title: "More", image: UIImage(systemName: AppSymbol.more), children: children)
+        }
+
+        // MARK: Watch Later and playlists
+
+        private func watchLaterAction(_ watchLater: TVNativeWatchLaterState) -> UIAction {
+            let image = UIImage(systemName: AppSymbol.watchLater)
+            switch watchLater {
+            case .notSaved:
+                return UIAction(title: "Save to Watch Later", image: image) { [weak self] _ in
+                    self?.saveToWatchLater()
+                }
+            case .saved(let entryToken):
+                return UIAction(title: "Remove from Watch Later", image: image) { [weak self] _ in
+                    self?.removeFromWatchLater(entryToken: entryToken)
+                }
+            case .savedWithoutEntryToken:
+                // Removing needs the entry token; the Watch Later list has it.
+                return UIAction(title: "Saved to Watch Later", image: image, attributes: .disabled, state: .on) { _ in }
+            }
+        }
+
+        /// The same request and bookkeeping as the video card's "Save to Watch Later".
+        private func saveToWatchLater() {
+            guard let vm, let video else { return }
+            Task { [weak self] in
+                do {
+                    try await WatchLaterMembershipStore.shared.save(video, api: vm.api)
+                    self?.showNotice(
+                        title: String(localized: "Saved to Watch Later", bundle: .module),
+                        message: String(
+                            localized: "\"\(video.title)\" was added to your Watch Later playlist.", bundle: .module))
+                } catch {
+                    nativeLog.error("[native] save to Watch Later failed: \(error.localizedDescription)")
+                    self?.showNotice(
+                        title: String(localized: "Could Not Save", bundle: .module),
+                        message: error.localizedDescription)
+                }
+            }
+        }
+
+        private func removeFromWatchLater(entryToken: String) {
+            guard let vm, let video else { return }
+            Task { [weak self] in
+                do {
+                    try await WatchLaterMembershipStore.shared.remove(video, entryToken: entryToken, api: vm.api)
+                    self?.showNotice(
+                        title: String(localized: "Removed from Watch Later", bundle: .module),
+                        message: String(
+                            localized: "\"\(video.title)\" was removed from your Watch Later playlist.",
+                            bundle: .module))
+                } catch {
+                    nativeLog.error("[native] remove from Watch Later failed: \(error.localizedDescription)")
+                    self?.showNotice(
+                        title: String(localized: "Could Not Remove", bundle: .module),
+                        message: error.localizedDescription)
+                }
+            }
+        }
+
+        /// The video card's playlist picker, presented over the player (a SwiftUI sheet can't be:
+        /// the player is UIKit's). Its blur keeps the video showing behind the list.
+        private func presentPlaylistPicker() {
+            guard let vm, let video else { return }
+            let page = UIHostingController<PlaylistPickerSheet?>(rootView: nil)
+            page.rootView = PlaylistPickerSheet(
+                mode: .save, video: video, sourcePlaylistId: nil, api: vm.api,
+                onFinished: { [weak self] result in
+                    switch result {
+                    case .success(let playlist):
+                        self?.showNotice(
+                            title: String(localized: "Added to Playlist", bundle: .module),
+                            message: String(
+                                localized: "\"\(video.title)\" was added to \"\(playlist.title)\".",
+                                bundle: .module))
+                    case .failure(let error):
+                        nativeLog.error("[native] save to playlist failed: \(error.localizedDescription)")
+                        self?.showNotice(
+                            title: String(localized: "Could Not Add to Playlist", bundle: .module),
+                            message: error.localizedDescription)
+                    }
+                },
+                close: { [weak page] in
+                    // Only this page: dismiss on a controller that isn't presented would close the player.
+                    guard let page, page.presentingViewController != nil else { return }
+                    page.dismiss(animated: true)
+                })
+            page.modalPresentationStyle = .blurOverFullScreen
+            page.view.backgroundColor = .clear
+            presentOverPlayer(page)
+        }
+
+        /// The result of a Watch Later or playlist action, as the video card shows it.
+        private func showNotice(title: String, message: String) {
+            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: String(localized: "OK", bundle: .module), style: .default))
+            presentOverPlayer(alert)
+        }
+
+        /// Presents `page` from the player once nothing else is: AVKit's info panel (or a closing
+        /// menu) is a presented controller, and a controller presents one at a time.
+        private func presentOverPlayer(_ page: UIViewController) {
+            guard let controller else { return }
+            guard let presented = controller.presentedViewController else {
+                controller.present(page, animated: true)
+                return
+            }
+            nativeLog.notice("[native] closes \(String(describing: type(of: presented))) to present")
+            if presented.isBeingDismissed, let coordinator = presented.transitionCoordinator {
+                coordinator.animate(alongsideTransition: nil) { [weak controller] _ in
+                    controller?.present(page, animated: true)
+                }
+            } else {
+                presented.dismiss(animated: false) { [weak controller] in
+                    controller?.present(page, animated: true)
+                }
+            }
         }
 
         // MARK: Info panel

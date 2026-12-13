@@ -4,13 +4,16 @@ import SwiftUI
 // MARK: - PlaylistPickerSheet (#8 — move/copy videos between playlists)
 //
 // Presented from VideoCardView's "Copy to Playlist" / "Move to Playlist" context menu
-// actions. Lists the user's playlists (fetched live — there's no local cache of them),
-// lets them pick a destination, and performs the add (copy) or add+remove (move).
+// actions, and from the tvOS player's "Save to Playlist…" (`close` set). Lists the user's
+// playlists (fetched live — there's no local cache of them), lets them pick a destination,
+// and performs the add (copy, save) or add+remove (move).
 
 struct PlaylistPickerSheet: View {
     enum Mode: Identifiable {
         case copy
         case move
+        /// The player's "Save to Playlist…": adds, like `copy`.
+        case save
 
         var id: Self { self }
     }
@@ -23,6 +26,9 @@ struct PlaylistPickerSheet: View {
     let sourcePlaylistId: String?
     let api: InnerTubeAPI
     let onFinished: (Result<PlaylistInfo, Error>) -> Void
+    /// Closes the picker when it isn't a SwiftUI sheet (the player presents it from UIKit,
+    /// where `dismiss` can't reach it). Back closes it too.
+    var close: (@MainActor () -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var playlists: [PlaylistInfo] = []
@@ -64,21 +70,36 @@ struct PlaylistPickerSheet: View {
                     .unclippedFocusedRows()
                 }
             }
-            .navigationTitle(
-                mode == .copy
-                    ? String(localized: "Copy to Playlist", bundle: .module)
-                    : String(localized: "Move to Playlist", bundle: .module)
-            )
+            .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel", bundle: .module)) { dismiss() }
+                    Button(String(localized: "Cancel", bundle: .module)) { finish() }
                 }
             }
+            #if os(tvOS)
+            .onExitCommand(perform: close == nil ? nil : { finish() })
+            #endif
         }
         .task { await load() }
+    }
+
+    private var title: String {
+        switch mode {
+        case .copy: String(localized: "Copy to Playlist", bundle: .module)
+        case .move: String(localized: "Move to Playlist", bundle: .module)
+        case .save: String(localized: "Save to Playlist", bundle: .module)
+        }
+    }
+
+    private func finish() {
+        if let close {
+            close()
+        } else {
+            dismiss()
+        }
     }
 
     @State private var isSubmitting = false
@@ -110,7 +131,7 @@ struct PlaylistPickerSheet: View {
             } catch {
                 onFinished(.failure(error))
             }
-            dismiss()
+            finish()
         }
     }
 }
