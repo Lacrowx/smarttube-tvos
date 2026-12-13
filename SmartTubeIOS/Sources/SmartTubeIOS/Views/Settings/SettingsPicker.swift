@@ -37,7 +37,7 @@ struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>:
             LabeledContent {
                 optionLabel(selection)
             } label: {
-                title
+                title.modifier(SettingsRowText())
             }
         }
         // Not a sheet: on tvOS 26 that is a small glass card whose rows have no insets and whose
@@ -117,6 +117,7 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
                                 Image(systemName: AppSymbol.checkmark)
                             }
                         }
+                        .modifier(SettingsRowText())
                     }
                     .focused($focusedOption, equals: option)
                 }
@@ -129,6 +130,16 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
         // A full-screen cover is see-through on tvOS 26: without this the Settings page shows
         // through the options. Blurred, like the update page.
         .presentationBackground(.thickMaterial)
+    }
+}
+
+/// A Settings row's text in the label colour, like the toggles beside it, instead of the accent
+/// colour a button gives its label: black on the white focus platter, primary otherwise.
+private struct SettingsRowText: ViewModifier {
+    @Environment(\.isFocused) private var isFocused
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(isFocused ? Color.black : Color.primary)
     }
 }
 #endif
