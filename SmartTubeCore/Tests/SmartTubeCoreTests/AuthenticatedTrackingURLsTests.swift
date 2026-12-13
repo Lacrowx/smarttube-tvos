@@ -17,14 +17,16 @@ import Testing
 // `usedFallback=true` and `no tracking data in TV player response` for every
 // video. The body-shape hypothesis was a red herring.
 //
-// The actual root causes are at the transport layer, not the body layer:
+// Root causes:
 //
-// A. `fetchAuthenticatedTrackingURLs` was using `postTV` (googleapis.com TV
-//    client). The googleapis.com InnerTube surface is a restricted API that
-//    exposes streamingData/playabilityStatus/videoDetails but does NOT include
-//    `playbackTracking` in the response. Switching to a www.youtube.com
-//    endpoint (postWebSafari) — which is what the IFrame player and
-//    youtube.com use — reliably returns playbackTracking.
+// A. The tracking params (ei/vm/of) must come from a SIGNED-IN player response. The
+//    www.youtube.com WEB request (postWebSafari) rejects the TV sign-in with HTTP 400 on
+//    every video, so the pings fell back to the signed-out iOS/VisionOS response's params,
+//    which YouTube answers with 200 but never credits. Measured on the Apple TV on
+//    2026-12-14: pings with the params of a signed-in TV-client /player response
+//    (youtubei.googleapis.com, Bearer) reached the account's history within 15 s; pings
+//    with signed-out params did not. (An older note here said googleapis.com returns no
+//    `playbackTracking`; it does now.)
 //
 // B. The stats pings reused the server-supplied `baseUrl`, which frequently
 //    points at `s.youtube.com`. Android rebuilds every ping against
@@ -33,7 +35,7 @@ import Testing
 //    X-Goog-Visitor-Id, so the rebuild is what makes a ping attributable at all.
 //    Pings without `ei`/`vm`/`of` are now skipped instead of fired blindly.
 //
-// The auth is the TV sign-in: postWebSafari sends Bearer+AuthUser for this request.
+// The auth is the TV sign-in: the TV client request sends it as Bearer.
 
 private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responses: [String: (statusCode: Int, body: Data)] = [:]
@@ -171,27 +173,33 @@ struct AuthenticatedTrackingURLsTests {
 
     // MARK: - New tests for the actual fix (#291)
 
-    @Test("fetchAuthenticatedTrackingURLs hits www.youtube.com, not googleapis.com")
-    func fetchesFromWwwYouTube() async {
-        // Red test for #291: the current implementation posts to youtubei.googleapis.com,
-        // which does not return playbackTracking. The fix switches to www.youtube.com
-        // (the same endpoint the IFrame player and youtube.com use), which does.
+    @Test("fetchAuthenticatedTrackingURLs asks the signed-in TV client on googleapis.com")
+    func fetchesFromSignedInTVClient() async {
+        // www.youtube.com rejects the TV sign-in (HTTP 400), so its params were never
+        // account-bound. The TV client accepts it and returns playbackTracking.
         StubURLProtocol.responses = [
             "youtube.com/": (200, Data("\"STS\":12345".utf8)),
             "youtubei/v1/player": (200, Data("{}".utf8)),
         ]
         StubURLProtocol.capturedURLs = [:]
+        StubURLProtocol.capturedBodies = [:]
+        StubURLProtocol.capturedHeaders = [:]
         let api = makeAPI()
         _ = await api.fetchAuthenticatedTrackingURLs(videoId: "testvid123")
 
-        guard let playerURL = StubURLProtocol.capturedURLs["youtubei/v1/player"] else {
-            Issue.record("No request URL captured for /player")
+        guard let playerURL = StubURLProtocol.capturedURLs["youtubei/v1/player"],
+            let bodyData = StubURLProtocol.capturedBodies["youtubei/v1/player"],
+            let body = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any]
+        else {
+            Issue.record("No /player request captured")
             return
         }
+        #expect(playerURL.host == "youtubei.googleapis.com", "Captured: \(playerURL.absoluteString)")
+        let client = (body["context"] as? [String: Any])?["client"] as? [String: Any]
+        #expect(client?["clientName"] as? String == InnerTubeClients.TV.name)
         #expect(
-            playerURL.host?.contains("www.youtube.com") == true,
-            "Tracking-URLs fetch must hit www.youtube.com (where playbackTracking is returned), not youtubei.googleapis.com. Captured: \(playerURL.absoluteString)"
-        )
+            StubURLProtocol.capturedHeaders["youtubei/v1/player"]?["X-YouTube-Client-Name"]
+                == InnerTubeClients.TV.nameID)
     }
 
     @Test("fetchAuthenticatedTrackingURLs uses Bearer auth")

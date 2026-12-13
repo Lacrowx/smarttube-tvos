@@ -466,6 +466,14 @@ public actor VideoPreloadCache {
 
     // MARK: - Private: prefetch implementation
 
+    /// The tracking URLs a prefetch caches. Signed in, none: the player response here is signed
+    /// out, and YouTube credits watch-history pings only with the params of a signed-in
+    /// response, which the player fetches itself when it loads the video (a cached `nil` counts
+    /// as a miss there). Signed out, the player response's own URLs.
+    static func prefetchedTrackingURLs(from player: PlayerInfo?, signedIn: Bool) -> PlaybackTrackingURLs? {
+        signedIn ? nil : player?.trackingURLs
+    }
+
     private func runPrefetch(
         videoId: String,
         sponsorCategories: Set<SponsorSegment.Category>,
@@ -488,24 +496,7 @@ public actor VideoPreloadCache {
         async let deArrowResult =
             allowed.contains("deArrowBranding") ? await deArrow.fetchBranding(videoId: videoId) : nil
 
-        // Pass the caller-supplied token directly — no dependency on api.authToken being set —
-        // eliminating the actor-timing race that caused tracking=false on browse-phase prefetch.
-        // This runs concurrently with the child tasks above (all are in flight by this point).
-        //
-        // Tracking URLs: prefer the `playbackTracking` URLs from the iOS-client player
-        // response (which `getOrFetchPlayerInfo` already obtained) over a separate dedicated
-        // fetch. The previous approach (a separate `fetchAuthenticatedTrackingURLs` call hitting
-        // a separate endpoint) failed for device-code-signed-in users because YouTube's web
-        // client rejects the TV device-code Bearer with HTTP 400, and the cookie-exchange paths
-        // (OAuthLogin + Multilogin) are blocked by Google policy (INVALID_TOKENS / RECOVERABLE).
-        // The iOS client's response reliably includes `playbackTracking` URLs in
-        // `PlayerInfo.trackingURLs` — they are the right shape (full c=IOS, cver=, plid=, etc.
-        // params from a real YouTube response). Previously these URLs were thrown away
-        // (replaced by a nil from the failing dedicated call), forcing the pings onto the
-        // constructed fallback URLs which return 200 but are not credited. The dedicated
-        // `fetchAuthenticatedTrackingURLs` call is no longer used here; it remains in the API
-        // for callers with the account's Bearer auth, where it can return real account-bound URLs.
-
+        // Tracking URLs: see `prefetchedTrackingURLs(from:signedIn:)`.
         let (next, sponsor, dearrow) = await (nextResult, sponsorResult, deArrowResult)
         let player = await playerFetchTask.value
 
@@ -519,7 +510,7 @@ public actor VideoPreloadCache {
         } else {
             gate.noteFailure(videoId: videoId, now: .init())
         }
-        let tracking: PlaybackTrackingURLs? = player?.trackingURLs
+        let tracking = Self.prefetchedTrackingURLs(from: player, signedIn: authToken != nil)
         store(trackingURLs: tracking, for: videoId)
         if let next { store(nextInfo: next, for: videoId) }
         store(sponsorSegments: sponsor, for: videoId)

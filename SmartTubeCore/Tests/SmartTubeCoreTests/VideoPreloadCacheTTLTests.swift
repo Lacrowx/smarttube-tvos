@@ -155,4 +155,28 @@ struct VideoPreloadCacheTTLTests {
         #expect(types.contains(.sponsorSegments))
         #expect(types.contains(.deArrowBranding))
     }
+
+    // MARK: - Prefetched tracking URLs
+
+    private static func playerInfo(tracking: PlaybackTrackingURLs?) -> PlayerInfo {
+        PlayerInfo(
+            video: Video(id: "v", title: "t", channelTitle: "c"), formats: [], hlsURL: nil, dashURL: nil,
+            captionTracks: [], trackingURLs: tracking, endCards: [])
+    }
+
+    private static let signedOutTracking = PlaybackTrackingURLs(
+        playbackURL: URL(string: "https://s.youtube.com/api/stats/playback?ei=E&vm=V&of=O")!,
+        watchtimeURL: URL(string: "https://s.youtube.com/api/stats/watchtime?ei=E&vm=V&of=O")!)
+
+    @Test("signed in, a prefetch caches no tracking URLs from the signed-out player response")
+    func signedInPrefetchCachesNoTracking() {
+        let info = Self.playerInfo(tracking: Self.signedOutTracking)
+        #expect(VideoPreloadCache.prefetchedTrackingURLs(from: info, signedIn: true) == nil)
+    }
+
+    @Test("signed out, a prefetch keeps the player response's tracking URLs")
+    func signedOutPrefetchKeepsTracking() {
+        let info = Self.playerInfo(tracking: Self.signedOutTracking)
+        #expect(VideoPreloadCache.prefetchedTrackingURLs(from: info, signedIn: false) != nil)
+    }
 }

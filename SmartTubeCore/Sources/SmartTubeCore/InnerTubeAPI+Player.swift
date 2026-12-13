@@ -246,24 +246,15 @@ extension InnerTubeAPI {
         )
     }
 
-    /// Fetches account-bound playback tracking URLs by making an authenticated WEB-client
-    /// `/player` request. The iOS-client player request (used for HLS stream URLs) is
-    /// unauthenticated, so its `playbackTracking` URLs carry no account context. A WEB-client
-    /// request on www.youtube.com (the same endpoint the IFrame player and youtube.com use)
-    /// returns URLs that YouTube has pre-bound to the signed-in account server-side — pinging
-    /// those URLs records the view in watch history.
+    /// Fetches account-bound playback tracking URLs with a signed-in TV-client `/player`
+    /// request (youtubei.googleapis.com, Bearer — like every other signed-in TV call). The
+    /// stream requests are signed out, and YouTube credits stats pings only with the
+    /// `ei`/`vm`/`of` params of a signed-in response: pings with signed-out params get a 200
+    /// and are dropped. Measured on an Apple TV on 2026-12-14: with these params the video
+    /// reached the account's watch history within 15 s. The WEB client on www.youtube.com
+    /// (used before) rejects the TV sign-in with HTTP 400.
     ///
-    /// Endpoint: `https://www.youtube.com/youtubei/v1/player` via `postWebSafari`, with
-    /// Bearer + X-Goog-AuthUser auth.
-    ///
-    /// Why not the TV client on googleapis.com (the previous implementation): the
-    /// googleapis.com InnerTube surface is a restricted API that exposes
-    /// streamingData/playabilityStatus/videoDetails but does NOT include `playbackTracking`
-    /// in the response. Confirmed live (user retest after #288's three fixes, 2026-07-08):
-    /// the TV endpoint returned videoDetails/playabilityStatus but the `playbackTracking`
-    /// key was always absent. The www.youtube.com web endpoint reliably returns it.
-    ///
-    /// Called in parallel with the primary iOS player fetch; only the tracking URLs are kept.
+    /// Called in parallel with the primary player fetch; only the tracking URLs are kept.
     public func fetchAuthenticatedTrackingURLs(videoId: String) async -> PlaybackTrackingURLs? {
         guard authToken != nil else {
             return nil
@@ -273,7 +264,7 @@ extension InnerTubeAPI {
             // The caller cancels this when the player request finds the network blocked;
             // don't send the /player request after that.
             try Task.checkCancellation()
-            let data = try await postWebSafari(body: body, allowBearerFallback: true)
+            let data = try await postTV(endpoint: "player", body: body)
             guard
                 let tracking = data["playbackTracking"] as? [String: Any],
                 let pbStr = (tracking["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String,
@@ -282,7 +273,7 @@ extension InnerTubeAPI {
                 let wtURL = URL(string: wtStr)
             else {
                 tubeLog.notice(
-                    "fetchAuthenticatedTrackingURLs: no tracking data in WEB player response for \(videoId, privacy: .public)"
+                    "fetchAuthenticatedTrackingURLs: no tracking data in TV player response for \(videoId, privacy: .public)"
                 )
                 return nil
             }
@@ -296,17 +287,11 @@ extension InnerTubeAPI {
         }
     }
 
-    /// Builds the WEB-client `/player` body for a tracking-URLs-only request on
-    /// www.youtube.com (via postWebSafari): the web client + `playbackContext.contentPlaybackContext` (with optional
-    /// `signatureTimestamp`).
-    ///
-    /// History: an earlier version of this function used the TV client on googleapis.com
-    /// (a restricted API that does not return `playbackTracking` at all), then was updated
-    /// to use a richer body shape with the TV client — which still didn't return
-    /// `playbackTracking`. The actual fix is the endpoint, not the body — confirmed live
-    /// (user retest 2026-07-08).
+    /// The TV-client `/player` body for the tracking-URLs request: the TV client context
+    /// (with `visitorData`), the video, and `playbackContext.contentPlaybackContext` with the
+    /// player's `signatureTimestamp` when known.
     private func buildTrackingURLsBody(videoId: String) async -> [String: Any] {
-        var clientFields = (webSafariClientContext["client"] as? [String: Any]) ?? [:]
+        var clientFields = (tvClientContext["client"] as? [String: Any]) ?? [:]
         if let vd = visitorData { clientFields["visitorData"] = vd }
         let sts = await fetchSignatureTimestampIfNeeded()
         var cpbc: [String: Any] = ["html5Preference": "HTML5_PREF_WANTS"]
@@ -314,6 +299,8 @@ extension InnerTubeAPI {
 
         var body = makeBody(client: ["client": clientFields])
         body["videoId"] = videoId
+        body["racyCheckOk"] = true
+        body["contentCheckOk"] = true
         body["playbackContext"] = ["contentPlaybackContext": cpbc]
         return body
     }

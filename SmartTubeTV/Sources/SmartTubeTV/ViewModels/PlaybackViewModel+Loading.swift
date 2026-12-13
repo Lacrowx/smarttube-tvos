@@ -342,7 +342,8 @@ extension PlaybackViewModel {
             // Kick off an authenticated TV-client player request in parallel with the
             // primary iOS player fetch when the cache doesn't already have tracking URLs.
             // cached.trackingURLs is PlaybackTrackingURLs?? — .some(nil) means the prefetch
-            // ran before auth was ready; treat that as a miss so we still get live URLs.
+            // kept none (it never keeps signed-out ones while signed in); treat that as a miss
+            // so we still get live URLs.
             let cachedTrackingURLs: PlaybackTrackingURLs? = cached.trackingURLs.flatMap { $0 }
             let authTrackingTask: Task<PlaybackTrackingURLs?, Never>?
             if cachedTrackingURLs != nil {
@@ -1076,17 +1077,10 @@ extension PlaybackViewModel {
         guard !Task.isCancelled else { return }
 
         // --- Tracking URLs ---
-        let resolvedTrackingURLs: PlaybackTrackingURLs?
-        if let cachedTracking = cachedTrackingURLs {
-            resolvedTrackingURLs = cachedTracking
-            playerLog.notice("cache HIT: trackingURLs")
-        } else {
-            resolvedTrackingURLs = await authTrackingTask?.value ?? info.trackingURLs
-            await VideoPreloadCache.shared.store(trackingURLs: resolvedTrackingURLs, for: video.id)
-        }
+        let resolvedTrackingURLs = await trackingURLs(
+            cached: cachedTrackingURLs, accountBound: authTrackingTask, signedOut: info.trackingURLs, videoId: video.id)
         guard !Task.isCancelled else { return }
         tracker.setTrackingURLs(resolvedTrackingURLs)
-        playerLog.notice("activeTrackingURLs resolved: \(resolvedTrackingURLs != nil ? "account-bound" : "none")")
 
         // Only the video autoplay will play next: none with shuffle or loop, or from a queue.
         let autoplaysFirstRelated = settings.autoplayEnabled && !settings.shuffleEnabled && !settings.loopEnabled
