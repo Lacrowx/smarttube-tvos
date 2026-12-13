@@ -172,11 +172,8 @@ struct MainTVTabView: View {
             }
         }
         .sheet(isPresented: $showPairingForTesting) { WebSessionPairingView() }
-        // In its own NavigationStack (a separate presentation, not nested) so the player can
-        // push the channel page, as it does from the feed.
-        .fullScreenCover(item: $videoForTesting) { video in
-            NavigationStack { PlayerView(video: video, api: api) }
-        }
+        // Presented the way the feed presents it, so UI tests see the same player.
+        .tvPlayerCover(item: $videoForTesting, api: api)
         #endif
     }
 
