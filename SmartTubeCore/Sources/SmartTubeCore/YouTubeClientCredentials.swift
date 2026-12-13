@@ -14,7 +14,7 @@ private let credLog = Logger(subsystem: appSubsystem, category: "Credentials")
 // application's credentials.  SmartTube Android has been using this technique
 // since the project began.
 
-public struct YouTubeClientCredentials: Sendable {
+public struct YouTubeClientCredentials: Sendable, Equatable {
     public let clientId: String
     public let clientSecret: String
 }
@@ -36,6 +36,11 @@ public actor YouTubeClientCredentialsFetcher {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 15
         self.session = URLSession(configuration: config)
+    }
+
+    /// Fetches with `session` (tests pass a stubbed one).
+    public init(session: URLSession) {
+        self.session = session
     }
 
     /// Returns credentials, using the cache when available.

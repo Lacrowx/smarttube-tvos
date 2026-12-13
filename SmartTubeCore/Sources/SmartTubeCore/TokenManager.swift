@@ -140,6 +140,12 @@ public actor TokenManager {
         Self.kcSet(service: service, group: accessGroup, key: "st_client_secret", value: creds.clientSecret)
     }
 
+    /// Forgets the kept OAuth client, after the token endpoint rejected it.
+    public func clearClientCredentials() {
+        Self.kcSet(service: service, group: accessGroup, key: "st_client_id", value: nil)
+        Self.kcSet(service: service, group: accessGroup, key: "st_client_secret", value: nil)
+    }
+
     public func clearToken() {
         accessToken = nil
         refreshToken = nil

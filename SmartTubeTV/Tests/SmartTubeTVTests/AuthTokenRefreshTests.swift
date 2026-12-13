@@ -56,14 +56,17 @@ private final class GatedTokenURLProtocol: URLProtocol, @unchecked Sendable {
 private let freshToken = #"{"access_token":"fresh-token","expires_in":3600}"#
 
 @MainActor
-private func signedInAuth(expiresIn: TimeInterval = 60) -> AuthService {
+private func signedInAuth(
+    expiresIn: TimeInterval = 60,
+    tokenManager: TokenManager = TokenManager(keychainService: "test-auth-refresh-\(UUID().uuidString)")
+) -> AuthService {
     GatedTokenURLProtocol.reset()
-    let auth = AuthService(
-        tokenManager: TokenManager(keychainService: "test-auth-refresh-\(UUID().uuidString)"),
-        notificationCenter: NotificationCenter())
+    let auth = AuthService(tokenManager: tokenManager, notificationCenter: NotificationCenter())
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [GatedTokenURLProtocol.self]
     auth.tokenSession = URLSession(configuration: config)
+    // The current OAuth client's page fetch goes to the stub too: no live network.
+    auth.credentialsFetcher = YouTubeClientCredentialsFetcher(session: auth.tokenSession)
     auth.refreshRetryDelay = 0
     auth.tokenCredentials = YouTubeClientCredentials(clientId: "issuing-client", clientSecret: "issuing-secret")
     auth.accessToken = "old-token"
@@ -142,9 +145,48 @@ struct AuthTokenRefreshTests {
         let auth = signedInAuth()
         let refresh = Task { await auth.refreshAfterUnauthorized() }
         try await nextRequest().respond(status: 401, json: #"{"error":"invalid_client"}"#)
+        try await nextRequest().respond(status: 404, json: "")  // the current client's page
+        try await nextRequest().respond(status: 401, json: #"{"error":"invalid_client"}"#)
         #expect(await refresh.value == nil)
         #expect(auth.isSignedIn)
         #expect(auth.refreshToken == "refresh-token")
+    }
+
+    @Test("a rejected stored client is forgotten and the current client is tried once")
+    func rejectedStoredClientFallsBackToTheCurrentOne() async throws {
+        let service = "test-auth-refresh-\(UUID().uuidString)"
+        let tokenManager = TokenManager(keychainService: service)
+        await tokenManager.setClientCredentials(
+            YouTubeClientCredentials(clientId: "issuing-client", clientSecret: "issuing-secret"))
+        // The current client comes from the fetcher; its page fetch fails here, so it falls back
+        // to its built-in pair.
+        let auth = signedInAuth(tokenManager: tokenManager)
+        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        try await nextRequest().respond(status: 401, json: #"{"error":"invalid_client"}"#)
+        let scrape = try await nextRequest()
+        #expect(scrape.request.url?.host() == "www.youtube.com")
+        scrape.respond(status: 404, json: "")
+        let retry = try await nextRequest()
+        let body = retry.formBody
+        retry.respond(status: 400, json: #"{"error":"unauthorized_client"}"#)
+        #expect(await refresh.value == nil)
+        #expect(body.contains("refresh_token=refresh-token"))
+        #expect(!body.contains("client_id=issuing-client"))
+        #expect(auth.isSignedIn)
+        #expect(auth.tokenCredentials == nil)
+        #expect(TokenManager(keychainService: service).initialSnapshot.clientCredentials == nil)
+    }
+
+    @Test("the current client's token replaces the rejected stored client")
+    func currentClientSucceedsAfterRejection() async throws {
+        let auth = signedInAuth()
+        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        try await nextRequest().respond(status: 401, json: #"{"error":"unauthorized_client"}"#)
+        try await nextRequest().respond(status: 404, json: "")
+        try await nextRequest().respond(status: 200, json: freshToken)
+        #expect(await refresh.value == "fresh-token")
+        #expect(auth.tokenCredentials != nil)
+        #expect(auth.tokenCredentials?.clientId != "issuing-client")
     }
 
     @Test("a revoked refresh token signs out")

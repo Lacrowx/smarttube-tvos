@@ -39,6 +39,12 @@ extension AuthService {
             throw AuthError.tokenExchangeFailed
         }
 
+        // The kept OAuth client was rejected: forget it and try the current one once.
+        if Self.isClientRejection(statusCode: statusCode, body: data), let kept = tokenCredentials, kept == creds {
+            try await refreshWithCurrentClient(refreshToken: refreshToken, rejected: kept)
+            return
+        }
+
         guard (200..<300).contains(statusCode),
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { throw AuthError.tokenExchangeFailed }
@@ -58,6 +64,28 @@ extension AuthService {
     func refreshCredentials() async -> YouTubeClientCredentials {
         if let tokenCredentials { return tokenCredentials }
         return await credentialsFetcher.credentials()
+    }
+
+    /// Whether the token endpoint rejected the OAuth client (`invalid_client`,
+    /// `unauthorized_client`) rather than the sign-in.
+    static func isClientRejection(statusCode: Int, body: Data) -> Bool {
+        guard statusCode == 400 || statusCode == 401,
+            let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+            let error = json["error"] as? String
+        else { return false }
+        return error == "invalid_client" || error == "unauthorized_client"
+    }
+
+    /// The kept OAuth client was rejected, so every later refresh with it would fail while the
+    /// user stays signed in: forgets it (memory and keychain) and refreshes once with the
+    /// current client. Throws, without signing out, when that is the same client or fails too.
+    private func refreshWithCurrentClient(refreshToken: String, rejected: YouTubeClientCredentials) async throws {
+        authLog.error("refreshAccessToken: the kept OAuth client was rejected — trying the current one")
+        tokenCredentials = nil
+        await tokenManager.clearClientCredentials()
+        let current = await credentialsFetcher.credentials()
+        guard current != rejected else { throw AuthError.tokenExchangeFailed }
+        try await refreshAccessToken(refreshToken: refreshToken, creds: current)
     }
 
     /// Remembers the OAuth client that issued or refreshed the token, in memory and keychain.
