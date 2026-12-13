@@ -113,12 +113,10 @@ struct TVHomeView: View {
         }
         .navigationDestination(item: $seeAll) { rowID in
             TVHomeSeeAllView(vm: vm, rowID: rowID) { video, list in play(video, from: list) }
+                .opensChannels($channelDestination)
         }
         .sheet(isPresented: $showSignIn) { SignInView() }
-        .onReceive(NotificationCenter.default.publisher(for: .openChannel)) { note in
-            guard let channelId = note.userInfo?["channelId"] as? String, !channelId.isEmpty else { return }
-            channelDestination = ChannelDestination(channelId: channelId)
-        }
+        .opensChannels($channelDestination)
         .task(id: auth.accessToken) {
             vm.enabledRows = store.settings.tvHomeRows
             vm.hideShorts = store.settings.hideShorts

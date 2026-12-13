@@ -48,10 +48,7 @@ struct TVSearchView: View {
         .navigationDestination(item: $channelDestination) { destination in
             ChannelView(channelId: destination.channelId, api: api)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .openChannel)) { note in
-            guard let channelId = note.userInfo?["channelId"] as? String, !channelId.isEmpty else { return }
-            channelDestination = ChannelDestination(channelId: channelId)
-        }
+        .opensChannels($channelDestination)
         .sheet(isPresented: $showFilterSheet) {
             SearchFilterSheet(current: vm.filter) { vm.applyFilter($0) }
         }

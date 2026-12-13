@@ -47,10 +47,7 @@ public struct PlaylistView: View {
         .navigationDestination(item: $channelDestination) { dest in
             ChannelView(channelId: dest.channelId, api: api)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .openChannel)) { note in
-            guard let channelId = note.userInfo?["channelId"] as? String, !channelId.isEmpty else { return }
-            channelDestination = ChannelDestination(channelId: channelId)
-        }
+        .opensChannels($channelDestination)
         .alert("Error", isPresented: .constant(vm.error != nil), presenting: vm.error) { _ in
             Button("Retry") { vm.load(playlistId: playlistId) }
             Button("Dismiss", role: .cancel) { vm.error = nil }

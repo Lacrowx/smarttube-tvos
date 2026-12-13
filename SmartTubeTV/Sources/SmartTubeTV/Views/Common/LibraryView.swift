@@ -62,10 +62,7 @@ public struct LibraryView: View {
         .navigationDestination(item: $channelDestination) { dest in
             ChannelView(channelId: dest.channelId, api: api)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .openChannel)) { note in
-            guard let channelId = note.userInfo?["channelId"] as? String, !channelId.isEmpty else { return }
-            channelDestination = ChannelDestination(channelId: channelId)
-        }
+        .opensChannels($channelDestination)
     }
 
     private var libraryContent: some View {

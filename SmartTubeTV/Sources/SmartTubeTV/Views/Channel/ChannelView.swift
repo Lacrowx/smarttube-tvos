@@ -56,10 +56,7 @@ public struct ChannelView: View {
         .navigationDestination(item: $channelDestination) { dest in
             ChannelView(channelId: dest.channelId, api: api)
         }
-        .onReceive(NotificationCenter.default.publisher(for: .openChannel)) { note in
-            guard let channelId = note.userInfo?["channelId"] as? String, !channelId.isEmpty else { return }
-            channelDestination = ChannelDestination(channelId: channelId)
-        }
+        .opensChannels($channelDestination, except: channelId)
         .fullScreenCover(item: $shortsPresentation) { target in
             ShortsPlayerView(videos: target.videos, startIndex: target.startIndex, api: api)
         }

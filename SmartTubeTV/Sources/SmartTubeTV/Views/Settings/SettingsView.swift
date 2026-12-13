@@ -15,10 +15,9 @@ public struct SettingsView: View {
     @State var showGithubQR = false
     @FocusState var focusedCategory: TVCategory?
     /// #126: whether the current visit to this screen has already passed the PIN
-    /// check. Reset to `false` on `.onDisappear` (see body) so leaving and coming back
-    /// to Settings (e.g. switching tabs) re-locks it — a parental-control PIN that
-    /// only had to be entered once per app launch wouldn't stop a kid who's already
-    /// seen the tab switch away and back.
+    /// check. Leaving the Settings tab gives its navigation stack a new identity
+    /// (`MainTVTabView.settingsStackID`), which starts this view, and this flag, afresh:
+    /// coming back re-locks Settings. Opening a category inside Settings does not.
     @State private var isUnlocked = false
     @State var parentalControlsSheetMode: ParentalControlsMode?
 
@@ -32,8 +31,16 @@ public struct SettingsView: View {
                 tvSettingsRoot
             }
         }
-        .onDisappear {
-            if store.settings.settingsPINHash != nil { isUnlocked = false }
+        // A PIN set during this visit doesn't lock the screen it was set on.
+        .onChange(of: store.settings.settingsPINHash) { old, new in
+            if old == nil, new != nil { isUnlocked = true }
+        }
+        // Outside the `if`, so switching between the lock and the settings doesn't close them.
+        .sheet(isPresented: $showGithubQR) {
+            GitHubQRView()
+        }
+        .sheet(item: $parentalControlsSheetMode) { mode in
+            ParentalControlsSheet(mode: mode)
         }
     }
 

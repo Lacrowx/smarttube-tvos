@@ -8,9 +8,6 @@ private let feedLog = Logger(subsystem: "com.smarttube", category: "feed")
 // MARK: - Notification names
 
 extension Notification.Name {
-    /// Posted when the user selects "Open Channel" from a video's context menu.
-    /// userInfo keys: "channelId", "channelTitle"
-    static let openChannel = Notification.Name("com.smarttube.openChannel")
     /// Posted when a feature requests navigation to the Search tab (e.g. empty-state CTA).
     static let navigateToSearch = Notification.Name("com.smarttube.navigateToSearch")
     // hideVideoFromFeed and hideChannelFromFeed are defined in SmartTubeCore/FeedFeedbackNotifications.swift
@@ -36,6 +33,7 @@ public struct VideoCardView: View {
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
+    @Environment(\.openChannel) private var openChannel
     @State private var localProgress: Double?
     // One alert and one playlist picker at the root (`TVCardPresenter`), not one per card.
     @Environment(TVCardPresenter.self) private var presenter: TVCardPresenter?
@@ -104,13 +102,9 @@ public struct VideoCardView: View {
             )
         }
         .contextMenu {
-            if let channelId = video.channelId, !channelId.isEmpty {
+            if let channelId = video.channelId, !channelId.isEmpty, let openChannel {
                 Button {
-                    NotificationCenter.default.post(
-                        name: .openChannel,
-                        object: nil,
-                        userInfo: ["channelId": channelId, "channelTitle": video.channelTitle]
-                    )
+                    openChannel(channelId)
                 } label: {
                     Label("Open Channel", systemImage: AppSymbol.personRectangle)
                 }
@@ -311,11 +305,7 @@ public struct VideoCardView: View {
                     .lineLimit(1)
                     .onTapGesture {
                         guard let channelId = video.channelId, !channelId.isEmpty else { return }
-                        NotificationCenter.default.post(
-                            name: .openChannel,
-                            object: nil,
-                            userInfo: ["channelId": channelId, "channelTitle": video.channelTitle]
-                        )
+                        openChannel?(channelId)
                     }
                     .accessibilityIdentifier("video.card.channelName")
                 HStack(spacing: 4) {
@@ -367,11 +357,7 @@ public struct VideoCardView: View {
                     .foregroundStyle(.secondary)
                     .onTapGesture {
                         guard let channelId = video.channelId, !channelId.isEmpty else { return }
-                        NotificationCenter.default.post(
-                            name: .openChannel,
-                            object: nil,
-                            userInfo: ["channelId": channelId, "channelTitle": video.channelTitle]
-                        )
+                        openChannel?(channelId)
                     }
                     .accessibilityIdentifier("video.card.channelName")
                 let vc = video.formattedViewCount

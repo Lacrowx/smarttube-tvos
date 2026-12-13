@@ -114,12 +114,6 @@ extension SettingsView {
             .frame(maxWidth: .infinity)
         }
         .toolbar(.hidden, for: .navigationBar)
-        .sheet(isPresented: $showGithubQR) {
-            GitHubQRView()
-        }
-        .sheet(item: $parentalControlsSheetMode) { mode in
-            ParentalControlsSheet(mode: mode)
-        }
     }
 
     /// A category's page, laid out like the top level: the category's symbol and name on the

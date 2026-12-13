@@ -239,6 +239,7 @@ private struct TVFeaturedMenuItems: View {
     let isSignedIn: Bool
     let onWatchLater: () -> Void
     @Environment(\.innerTubeAPI) private var api
+    @Environment(\.openChannel) private var openChannel
 
     var body: some View {
         if isSignedIn {
@@ -246,11 +247,9 @@ private struct TVFeaturedMenuItems: View {
                 Label("Save to Watch Later", systemImage: AppSymbol.watchLater)
             }
         }
-        if let channelId = video.channelId, !channelId.isEmpty {
+        if let channelId = video.channelId, !channelId.isEmpty, let openChannel {
             Button {
-                NotificationCenter.default.post(
-                    name: .openChannel, object: nil,
-                    userInfo: ["channelId": channelId, "channelTitle": video.channelTitle])
+                openChannel(channelId)
             } label: {
                 Label("Open Channel", systemImage: AppSymbol.personRectangle)
             }

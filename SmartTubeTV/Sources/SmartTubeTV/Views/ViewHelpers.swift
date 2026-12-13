@@ -15,7 +15,7 @@ struct ShortsPresentation: Identifiable {
 // MARK: - ChannelDestination
 //
 // Identifiable wrapper used to drive navigationDestination(item:) for channel navigation
-// triggered by the .openChannel NotificationCenter event.
+// triggered by a card's "Open Channel" (`OpenChannelAction`).
 
 struct ChannelDestination: Identifiable, Hashable {
     let channelId: String

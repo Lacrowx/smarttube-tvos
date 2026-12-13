@@ -13,6 +13,7 @@ struct ShortsCardView: View {
 
     @Environment(AuthService.self) private var authService
     @Environment(\.innerTubeAPI) private var api
+    @Environment(\.openChannel) private var openChannel
     @State private var watchLaterAlert: DownloadAlertItem?
 
     /// Primary thumbnail URL: portrait oardefault.jpg when the API provided one
@@ -71,13 +72,9 @@ struct ShortsCardView: View {
     }
 
     @ViewBuilder private var menuItems: some View {
-        if let channelId = video.channelId, !channelId.isEmpty {
+        if let channelId = video.channelId, !channelId.isEmpty, let openChannel {
             Button {
-                NotificationCenter.default.post(
-                    name: .openChannel,
-                    object: nil,
-                    userInfo: ["channelId": channelId, "channelTitle": video.channelTitle]
-                )
+                openChannel(channelId)
             } label: {
                 Label("Open Channel", systemImage: AppSymbol.personRectangle)
             }
