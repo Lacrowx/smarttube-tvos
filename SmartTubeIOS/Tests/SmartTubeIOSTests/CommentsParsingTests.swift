@@ -34,6 +34,24 @@ struct CommentsParsingTests {
         #expect(comments.first?.publishedTime == "2 days ago")
     }
 
+    @Test(
+        "A comment nobody liked or replied to has empty counts",
+        arguments: [" ", "", "0", "\u{00A0}"])
+    func noLikes(blank: String) {
+        let json: [String: Any] = [
+            "frameworkUpdates": ["entityBatchUpdate": ["mutations": [entity("c1", likes: blank, replies: blank)]]]
+        ]
+        let comment = InnerTubeAPI.parseCommentEntities(from: json).first
+        #expect(comment?.likeCount == "")
+        #expect(comment?.replyCount == "")
+    }
+
+    @Test("Counts lose surrounding spaces")
+    func trimmedCounts() {
+        #expect(InnerTubeAPI.commentCount(" 12 ") == "12")
+        #expect(InnerTubeAPI.commentCount(nil) == "")
+    }
+
     @Test("The next page token is the list's last continuation item, not the sort menu's")
     func nextPageToken() {
         let json: [String: Any] = [

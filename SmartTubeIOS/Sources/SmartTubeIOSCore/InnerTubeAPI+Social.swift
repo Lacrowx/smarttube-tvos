@@ -293,6 +293,13 @@ extension InnerTubeAPI {
         return nil
     }
 
+    /// A comment's like or reply count as shown, or "" when it has none: YouTube sends a blank
+    /// (a single space) or "0" for a comment nobody liked.
+    static func commentCount(_ raw: String?) -> String {
+        let count = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return count == "0" ? "" : count
+    }
+
     /// Comments in the entity format: `frameworkUpdates.entityBatchUpdate.mutations[].payload.commentEntityPayload`.
     static func parseCommentEntities(from json: [String: Any]) -> [Comment] {
         guard let frameworkUpdates = json["frameworkUpdates"] as? [String: Any],
@@ -312,10 +319,10 @@ extension InnerTubeAPI {
                 author: author?["displayName"] as? String ?? "",
                 authorAvatarURL: (author?["avatarThumbnailUrl"] as? String).flatMap { URL(string: $0) },
                 text: (properties?["content"] as? [String: Any])?["content"] as? String ?? "",
-                likeCount: toolbar?["likeCountNotliked"] as? String ?? "",
+                likeCount: commentCount(toolbar?["likeCountNotliked"] as? String),
                 publishedTime: properties?["publishedTime"] as? String ?? "",
                 isLiked: (toolbar?["likeState"] as? String) == "LIKE_STATE_LIKED",
-                replyCount: toolbar?["replyCount"] as? String ?? ""
+                replyCount: commentCount(toolbar?["replyCount"] as? String)
             )
         }
     }
@@ -506,7 +513,7 @@ extension InnerTubeAPI {
                     let avatarURL = ((cr["authorThumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
                         .last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
                     let text = (cr["contentText"] as? [String: Any]).flatMap { extractText($0) } ?? ""
-                    let likeCount = (cr["voteCount"] as? [String: Any]).flatMap { extractText($0) } ?? ""
+                    let likeCount = Self.commentCount((cr["voteCount"] as? [String: Any]).flatMap { extractText($0) })
                     let publishedTime = (cr["publishedTimeText"] as? [String: Any]).flatMap { extractText($0) } ?? ""
                     let isLiked = cr["isLiked"] as? Bool ?? false
                     comments.append(

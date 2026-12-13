@@ -609,8 +609,8 @@ private struct TVCommentRow: View {
     private var meta: String {
         var parts = [comment.author]
         if !comment.publishedTime.isEmpty { parts.append(comment.publishedTime) }
-        if !comment.likeCount.isEmpty, comment.likeCount != "0" { parts.append("\(comment.likeCount) likes") }
-        if !comment.replyCount.isEmpty, comment.replyCount != "0" { parts.append("\(comment.replyCount) replies") }
+        if !comment.likeCount.isEmpty { parts.append(comment.likeCount == "1" ? "1 like" : "\(comment.likeCount) likes") }
+        if !comment.replyCount.isEmpty { parts.append(comment.replyCount == "1" ? "1 reply" : "\(comment.replyCount) replies") }
         return parts.joined(separator: " · ")
     }
 }
