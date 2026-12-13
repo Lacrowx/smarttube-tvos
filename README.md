@@ -154,7 +154,7 @@ That's all: SmartTube finds atvloadly by itself. You can also check for updates 
 
 | | Minimum |
 |---|---|
-| tvOS | 26.0 |
+| tvOS | 26.6 |
 | Xcode | 26 |
 | Swift | 6.0 |
 

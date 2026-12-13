@@ -6,7 +6,7 @@ let package = Package(
     name: "SmartTubeTV",
     defaultLocalization: "en",
     platforms: [
-        .tvOS("26.0")  // .v26 needs swift-tools-version 6.2
+        .tvOS("26.6")  // matches the app target; .v26 needs swift-tools-version 6.2
     ],
     products: [
         .library(name: "SmartTubeTV", targets: ["SmartTubeTV"])

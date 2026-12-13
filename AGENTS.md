@@ -1,6 +1,6 @@
 # SmartTube for Apple TV — agent guide
 
-Native Swift/SwiftUI YouTube client for tvOS (26+). The only supported app is the tvOS one
+Native Swift/SwiftUI YouTube client for tvOS (26.6+). The only supported app is the tvOS one
 (scheme `SmartTube tvOS`). The iPhone/iPad/Mac app, its extensions and all iOS/macOS code paths were
 removed (the app was last at tag `ios-app-final`); don't add any back.
 Two local packages: `SmartTubeCore/` (Foundation-only models/API/stores; builds for tvOS and, as the
