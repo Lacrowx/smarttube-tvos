@@ -155,8 +155,8 @@ public enum HomeFeedComposer {
                 .map(\.element)
             : []
         // Like YouTube's home: subscribed channels too (Subscriptions has the newest uploads;
-        // `take` keeps a video in one row only).
-        let recommendedVideos = input.recommendations.filter { !$0.isShort }
+        // `take` keeps a video in one row only). Finished videos aren't recommended again.
+        let recommendedVideos = input.recommendations.filter { !$0.isShort && !$0.isFinishedRemotely }
 
         // Featured: new (unstarted) uploads and recommendations, interleaved; one source fills
         // the other's slots when it runs short.

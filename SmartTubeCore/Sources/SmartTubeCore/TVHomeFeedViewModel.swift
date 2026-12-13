@@ -119,7 +119,8 @@ public final class TVHomeFeedViewModel {
             async let accountHistory = signedIn ? Self.history(api) : []
             async let recommendations = Self.recommendations(api, token: nil, trendingTopic: Self.trendingTopics[0])
             async let shorts = Self.shorts(api)
-            let localVideos = signedIn ? await localHistory() : []
+            // Signed out too: what was watched on this device isn't recommended either.
+            let localVideos = await localHistory()
             let (subsResult, watched, recs) = await (subscriptions, accountHistory, recommendations)
             guard !Task.isCancelled else { return }
             let subs = subsResult ?? []

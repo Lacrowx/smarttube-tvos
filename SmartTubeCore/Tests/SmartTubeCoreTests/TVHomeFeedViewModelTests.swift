@@ -70,6 +70,19 @@ struct TVHomeFeedViewModelTests {
         #expect(vm.feed.rows.map(\.kind) == [.shorts, .recommended])
     }
 
+    @Test("Signed out: videos watched on this device aren't recommended")
+    func signedOutLeavesOutWatched() async {
+        let vm = TVHomeFeedViewModel(api: signedInMock(), localHistory: { [self.video("r2")] })
+        defer { vm.cancel() }
+        await vm.updateAuthToken(nil)
+        await settle { vm.feed.rows.contains { $0.kind == .shorts } }
+
+        let ids = vm.feed.featured.map(\.video.id) + vm.feed.rows.flatMap(\.videos).map(\.id)
+        #expect(ids.contains("r1"))
+        #expect(!ids.contains("r2"))
+        #expect(!vm.feed.rows.contains { $0.kind == .continueWatching })
+    }
+
     @Test("Hide Shorts removes the Shorts row")
     func hideShorts() async {
         let vm = TVHomeFeedViewModel(api: signedInMock(), hideShorts: true, localHistory: { [] })

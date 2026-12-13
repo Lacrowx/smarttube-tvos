@@ -109,6 +109,20 @@ struct HomeFeedComposerTests {
         #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["h1", "h2"])
     }
 
+    @Test("Finished videos are neither featured nor recommended")
+    func finishedNotRecommended() {
+        let feed = HomeFeedComposer.compose(
+            input(
+                subscriptions: [video("s-done", channel: "sub", progress: 0.99), video("s1", channel: "sub")],
+                recommendations: [video("r-done", progress: 0.95)] + (1...8).map { video("r\($0)") }
+                    + [video("h-done", progress: 1)],
+                historyPickIDs: ["h-done"]))
+        let featured = feed.featured.map(\.video.id)
+        let recommended = row(.recommended, in: feed)?.videos.map(\.id) ?? []
+        #expect(featured == ["s1", "r1", "r2", "r3", "r4"])
+        #expect(recommended == ["r5", "r6", "r7", "r8"])
+    }
+
     @Test("Continue watching keeps only videos between 5 % and 95 % watched")
     func continueWatchingWindow() {
         let feed = HomeFeedComposer.compose(
