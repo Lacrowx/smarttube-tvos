@@ -16,7 +16,7 @@ Naming a new module after a concept not listed here requires adding the term in 
   HLS, DASH composition, embed, yt-dlp-style, n-descrambled). *Rejected*: "playback method",
   "fallback path" — both blur the distinction between a method and the cascade that orders them.
 - **Client profile** — an InnerTube client context: WEB, iOS, TVHTML5, Android, AndroidVR,
-  VisionOS, WebSafari, WebCreator. Each has its own auth rules, API key, and available fields.
+  VisionOS, WebSafari. Each has its own auth rules, API key, and available fields.
   Playback falls back through VisionOS, AndroidVR, the signed-in TV client, iOS and the Android
   progressive file (`FallbackCascade`); WebSafari only fetches watch-history tracking URLs.
 - **AVPlayer path** — how every video plays: resolve a raw stream URL and hand it to AVPlayer,

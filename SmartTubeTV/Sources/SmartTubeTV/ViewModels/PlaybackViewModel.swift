@@ -42,10 +42,6 @@ public final class PlaybackViewModel {
     /// enters the multi-phase stream-negotiation fallback chain. `nil` while the
     /// fast path is still in-flight or after loading completes.
     public internal(set) var retryStatusMessage: String? = nil
-    /// Populated by `probeStreamMethod` after a successful single-method probe.
-    /// Format: `"HLS 1080p"`, `"1080p"`, `"1080p rqh=1"`, `"muxed 720p"`, `"WKWebView-HLS"`, etc.
-    /// `nil` in normal (non-probe) playback. Read by `player.probeStreamResult` accessibility element.
-    var probeStreamResult: String? = nil
     /// Timestamp set at the start of `load(video:)` — used to log total video-start latency.
     var videoLoadStartedAt: Date = .distantPast
     /// Video ID (and title) that `load(video:)` was last called with. Compared against

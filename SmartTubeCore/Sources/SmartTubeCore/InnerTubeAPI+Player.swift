@@ -143,52 +143,6 @@ extension InnerTubeAPI {
         return try parsePlayerInfo(from: data, videoId: videoId, acceptsSignatureCipher: true)
     }
 
-    /// Fetches player info using the WEB_CREATOR (YouTube Studio) client.
-    /// Per yt-dlp documentation, this client is exempt from rqh=1 CDN enforcement on
-    /// adaptive streams — the returned video/audio URLs do NOT require a pot= token.
-    /// Requires a signed-in session (Bearer auth injected by postWebCreator). Without
-    /// auth, YouTube returns signInRequired and omits streamingData entirely.
-    /// Used in `exhaustiveRetry` as a fallback before the muxed-only phase.
-    public func fetchPlayerInfoWebCreator(videoId: String) async throws -> PlayerInfo {
-        // Inject visitorData so YouTube's session resolution works correctly.
-        var clientFields = (webCreatorClientContext["client"] as? [String: Any]) ?? [:]
-        if let vd = visitorData { clientFields["visitorData"] = vd }
-
-        // html5Preference + signatureTimestamp: same as fetchPlayerInfoAuthenticated.
-        // Without STS, YouTube may return "The page needs to be reloaded".
-        let sts = await fetchSignatureTimestampIfNeeded()
-        var cpbc: [String: Any] = ["html5Preference": "HTML5_PREF_WANTS"]
-        if let sts { cpbc["signatureTimestamp"] = sts }
-
-        var body = makeBody(client: ["client": clientFields])
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        body["playbackContext"] = ["contentPlaybackContext": cpbc]
-        let data = try await postWebCreator(body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
-    }
-
-    /// Fetches player info using the authenticated WEB client (nameID=1, www.youtube.com).
-    /// Mirrors yt-dlp's `web` OAuth client: `Bearer {token}` + `X-Goog-AuthUser: 0`.
-    /// For authenticated users, adaptive stream URLs from the WEB client do not carry
-    /// `rqh=1` CDN enforcement, making this the primary authenticated adaptive path.
-    /// Throws `APIError.notAuthenticated` when no auth token is present.
-    public func fetchPlayerInfoWebAuthenticated(videoId: String) async throws -> PlayerInfo {
-        let sts = await fetchSignatureTimestampIfNeeded()
-        var cpbc: [String: Any] = ["html5Preference": "HTML5_PREF_WANTS"]
-        if let sts { cpbc["signatureTimestamp"] = sts }
-        var clientFields = (webClientContext["client"] as? [String: Any]) ?? [:]
-        if let vd = visitorData { clientFields["visitorData"] = vd }
-        var body = makeBody(client: ["client": clientFields])
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        body["playbackContext"] = ["contentPlaybackContext": cpbc]
-        let data = try await postWebAuthenticated(body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
-    }
-
     public func fetchPlayerInfoAuthenticated(videoId: String) async throws -> PlayerInfo {
         // Build a TV client context that includes visitorData when available.
         // YouTube's TV auth endpoint needs visitorData inside context.client to correctly

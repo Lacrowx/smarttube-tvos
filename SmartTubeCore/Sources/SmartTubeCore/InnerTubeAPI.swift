@@ -147,19 +147,6 @@ public actor InnerTubeAPI {
         ]
     ]
 
-    /// The WEB_CREATOR (YouTube Studio) client context used as a fallback player source.
-    /// Per yt-dlp documentation, this client is exempt from rqh=1 CDN enforcement on
-    /// adaptive streams — URLs returned by WEB_CREATOR do not require a pot= token.
-    let webCreatorClientContext: [String: Any] = [
-        "client": [
-            "hl": "en",
-            "gl": "US",
-            "clientName": InnerTubeClients.WebCreator.name,
-            "clientVersion": InnerTubeClients.WebCreator.version,
-            "clientScreen": "WATCH",
-        ]
-    ]
-
     /// WEB client with macOS Safari UA — mirrors yt-dlp's `web_safari` client (nameID=1).
     /// Unlike the Chrome-UA WEB client, this configuration returns `hlsManifestUrl` for
     /// non-embeddable videos (per yt-dlp empirical testing, May 2026). Includes
