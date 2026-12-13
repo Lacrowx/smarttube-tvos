@@ -17,6 +17,7 @@ extension PlaybackViewModel {
     func prefetchQueueVideo(at index: Int) {
         let sponsorCats = settings.activeSponsorCategories
         let token = currentAuthToken
+        let deArrowEnabled = settings.deArrowEnabled
         Task(priority: .userInitiated) { [weak self] in
             guard let next = await CurrentQueueStore.shared.videoAt(index: index) else { return }
             playerLog.notice("[prefetch] next-queue video index=\(index) id=\(next.id)")
@@ -24,6 +25,7 @@ extension PlaybackViewModel {
                 videoId: next.id,
                 sponsorCategories: sponsorCats,
                 authToken: token,
+                deArrowEnabled: deArrowEnabled,
                 priority: .immediate
             )
             // Also prefetch the one after — avoids a cold start if the user
@@ -36,6 +38,7 @@ extension PlaybackViewModel {
                     videoId: afterNext.id,
                     sponsorCategories: sponsorCats,
                     authToken: token,
+                    deArrowEnabled: deArrowEnabled,
                     priority: .visible  // beats home-feed card prefetches so it finishes before the user taps twice
                 )
             }

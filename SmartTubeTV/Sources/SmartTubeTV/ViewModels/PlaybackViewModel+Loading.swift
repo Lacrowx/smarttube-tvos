@@ -1193,7 +1193,7 @@ extension PlaybackViewModel {
         // BUG-015 fix: read currentAuthToken per-prefetch-call so a token refresh mid-loop
         // uses the fresh token rather than a stale snapshot captured before the loop starts.
         let neighbourIds = Array(relatedVideos.prefix(3).map(\.id))
-        let sponsorCats = settings.activeSponsorCategories
+        let (sponsorCats, deArrowEnabled) = (settings.activeSponsorCategories, settings.deArrowEnabled)
         playerLog.notice("[prefetch] scheduling \(neighbourIds.count) neighbours")
         Task(priority: .background) { [weak self] in
             for videoId in neighbourIds {
@@ -1201,7 +1201,7 @@ extension PlaybackViewModel {
                 await VideoPreloadCache.shared.prefetch(
                     videoId: videoId,
                     sponsorCategories: sponsorCats,
-                    authToken: token,
+                    authToken: token, deArrowEnabled: deArrowEnabled,
                     priority: .speculative
                 )
             }

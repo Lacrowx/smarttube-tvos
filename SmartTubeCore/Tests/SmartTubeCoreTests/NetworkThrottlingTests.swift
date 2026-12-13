@@ -82,3 +82,19 @@ struct NetworkThrottlingTests {
         #expect(VideoPreloadCache.maxQueueDepth > VideoPreloadCache.maxWorkersCellular)
     }
 }
+
+@Suite("Prefetch data types follow the DeArrow setting")
+struct PrefetchDeArrowSettingTests {
+
+    @Test("with DeArrow off no DeArrow lookup is prefetched")
+    func deArrowOffSkipsLookup() async {
+        let types = await VideoPreloadCache.shared.prefetchDataTypes(deArrowEnabled: false)
+        #expect(!types.contains("deArrowBranding"))
+    }
+
+    @Test("with DeArrow on the network path decides")
+    func deArrowOnFollowsPath() async {
+        let cache = VideoPreloadCache.shared
+        #expect(await cache.prefetchDataTypes(deArrowEnabled: true) == cache.allowedPrefetchDataTypes)
+    }
+}

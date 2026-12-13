@@ -77,45 +77,6 @@ extension InnerTubeAPI {
         tubeLog.notice("VisionOS session watch page loaded without visitorData")
     }
 
-    // MARK: - signatureTimestamp fetch
-
-    /// Returns the current YouTube player `signatureTimestamp` (STS), fetching and
-    /// caching it from YouTube's homepage if not already stored or if the cache has
-    /// expired (TTL = 1 hour). The STS is required by the TV authenticated player
-    /// request to validate the player JS version — YouTube returns
-    /// "The page needs to be reloaded" when it is absent or stale.
-    /// Returns `nil` silently on network failure so callers can proceed without it.
-    func fetchSignatureTimestampIfNeeded() async -> Int? {
-        if let sts = signatureTimestamp,
-            let fetchedAt = signatureTimestampFetchedAt,
-            Date().timeIntervalSince(fetchedAt) < 3600
-        {
-            return sts
-        }
-        guard let url = URL(string: "https://www.youtube.com/") else { return nil }
-        do {
-            let (data, _) = try await session.data(from: url)
-            // "STS" appears at byte ~606 KB in YouTube's homepage — scan the full page.
-            guard let html = String(data: data, encoding: .utf8) else { return nil }
-            let pattern = #""STS"\s*:\s*(\d+)"#
-            guard let regex = try? NSRegularExpression(pattern: pattern),
-                let match = regex.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
-                let range = Range(match.range(at: 1), in: html),
-                let sts = Int(html[range])
-            else {
-                tubeLog.error("⚠️ signatureTimestamp: pattern not found in homepage response")
-                return nil
-            }
-            signatureTimestamp = sts
-            signatureTimestampFetchedAt = Date()
-            tubeLog.notice("Fetched signatureTimestamp (STS): \(sts, privacy: .public)")
-            return sts
-        } catch {
-            tubeLog.error("⚠️ signatureTimestamp fetch failed: \(error)")
-            return nil
-        }
-    }
-
     // MARK: - Body builders
 
     func makeBody(

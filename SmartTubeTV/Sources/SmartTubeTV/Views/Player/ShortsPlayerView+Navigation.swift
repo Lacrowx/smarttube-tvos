@@ -43,12 +43,14 @@ extension ShortsPlayerView {
         if !lookahead.isEmpty {
             let token = authService.accessToken
             let cats = store.settings.activeSponsorCategories
+            let deArrowEnabled = store.settings.deArrowEnabled
             Task(priority: .background) {
                 for videoId in lookahead {
                     await VideoPreloadCache.shared.prefetch(
                         videoId: videoId,
                         sponsorCategories: cats,
                         authToken: token,
+                        deArrowEnabled: deArrowEnabled,
                         priority: .speculative
                     )
                 }

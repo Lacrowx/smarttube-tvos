@@ -38,6 +38,8 @@ public actor InnerTubeAPI {
     // The value is fetched lazily from YouTube's homepage and cached for 1 hour.
     var signatureTimestamp: Int?
     var signatureTimestampFetchedAt: Date?
+    /// When the last homepage download for the STS failed; it is not retried for a while.
+    var signatureTimestampFailedAt: Date?
 
     // MARK: - poToken storage (Step 1)
     //

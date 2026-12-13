@@ -42,6 +42,7 @@ private struct PrefetchRequest: Sendable {
     let videoId: String
     let sponsorCategories: Set<SponsorSegment.Category>
     let authToken: String?
+    let deArrowEnabled: Bool
     let priority: PrefetchPriority
     let enqueuedAt: Date
 }
@@ -176,6 +177,7 @@ public actor VideoPreloadCache {
         videoId: String,
         sponsorCategories: Set<SponsorSegment.Category>,
         authToken: String?,
+        deArrowEnabled: Bool,
         priority: PrefetchPriority = .visible
     ) {
         // Global kill-switch: DebugFlags.cachingDisabled covers both the hardcoded flag
@@ -197,6 +199,7 @@ public actor VideoPreloadCache {
                     videoId: videoId,
                     sponsorCategories: sponsorCategories,
                     authToken: authToken,
+                    deArrowEnabled: deArrowEnabled,
                     priority: priority,
                     enqueuedAt: prefetchQueue[idx].enqueuedAt
                 )
@@ -213,6 +216,7 @@ public actor VideoPreloadCache {
             videoId: videoId,
             sponsorCategories: sponsorCategories,
             authToken: authToken,
+            deArrowEnabled: deArrowEnabled,
             priority: priority,
             enqueuedAt: .init()
         )
@@ -273,6 +277,11 @@ public actor VideoPreloadCache {
         return ["playerInfo", "nextInfo", "sponsorSegments", "deArrowBranding"]
     }
 
+    /// `allowedPrefetchDataTypes` without the DeArrow lookup when DeArrow is off.
+    func prefetchDataTypes(deArrowEnabled: Bool) -> Set<String> {  // internal for tests
+        deArrowEnabled ? allowedPrefetchDataTypes : allowedPrefetchDataTypes.subtracting(["deArrowBranding"])
+    }
+
     /// Starts worker tasks up to the current cap until the queue is empty.
     /// Called by `prefetch()` and by each worker on completion.
     func drainQueue(workerCap: Int? = nil) {
@@ -287,7 +296,8 @@ public actor VideoPreloadCache {
                 await self.runPrefetch(
                     videoId: request.videoId,
                     sponsorCategories: request.sponsorCategories,
-                    authToken: request.authToken
+                    authToken: request.authToken,
+                    deArrowEnabled: request.deArrowEnabled
                 )
                 self.activeWorkerCount = max(0, self.activeWorkerCount - 1)
                 self.drainQueue()
@@ -468,11 +478,12 @@ public actor VideoPreloadCache {
     private func runPrefetch(
         videoId: String,
         sponsorCategories: Set<SponsorSegment.Category>,
-        authToken: String?
+        authToken: String?,
+        deArrowEnabled: Bool
     ) async {
         guard !Task.isCancelled else { return }
         let startedAt = Date()
-        let allowed = allowedPrefetchDataTypes
+        let allowed = prefetchDataTypes(deArrowEnabled: deArrowEnabled)
         cacheLog.notice(
             "[prefetch] START \(videoId, privacy: .public) allowed=\(allowed.sorted().joined(separator: ","), privacy: .public)"
         )
