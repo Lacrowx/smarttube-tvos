@@ -5,8 +5,6 @@ import SmartTubeCore
 enum FallbackSource: Equatable, Sendable {
     case visionOS
     case androidVR
-    /// The TV client with the TV sign-in; only asked when signed in.
-    case signedInTV
     case iOS
     /// The Android client's progressive (muxed) file: the last resort.
     case androidProgressive
@@ -18,12 +16,7 @@ enum FallbackCascade {
     static let maxPasses = 2
 
     /// The clients of one pass, in the order they are asked.
-    static func sources(signedIn: Bool) -> [FallbackSource] {
-        var sources: [FallbackSource] = [.visionOS, .androidVR]
-        if signedIn { sources.append(.signedInTV) }
-        sources += [.iOS, .androidProgressive]
-        return sources
-    }
+    static let sources: [FallbackSource] = [.visionOS, .androidVR, .iOS, .androidProgressive]
 
     /// A blocked-network answer from any client stops the cascade at once.
     static func stopsCascade(_ error: any Error) -> Bool {

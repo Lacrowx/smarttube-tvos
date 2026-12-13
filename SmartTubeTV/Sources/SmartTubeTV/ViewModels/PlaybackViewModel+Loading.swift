@@ -359,8 +359,6 @@ extension PlaybackViewModel {
             }
 
             // Fetch player info using the iOS client (unauthenticated).
-            // If YouTube returns UNPLAYABLE/LOGIN_REQUIRED and the user is signed in,
-            // automatically retry with the authenticated TV client before showing an error.
             let info: PlayerInfo
             // The iOS answer had no URLs and `info` is VisionOS's; its HLS stream needs the
             // VisionOS handling (codec filter, user agent), not the regular path below.
@@ -383,10 +381,8 @@ extension PlaybackViewModel {
                 } catch {
                     if case APIError.ipBlocked(let reason) = error {
                         // NW-6-FIX: IP-block short-circuit. Every extra /player call from a
-                        // blocked IP can extend the block duration — skip ALL retries,
-                        // including the TV-authenticated path (an authenticated request
-                        // carries the same blocked IP and will fail too). Throw immediately
-                        // so the error banner appears with the specific VPN message and
+                        // blocked IP can extend the block duration — skip ALL retries.
+                        // Throw immediately so the error banner appears with the specific VPN message and
                         // without a "Try Again" button. Not logged as a player error —
                         // this is a user-side network condition, not an app bug.
                         playerLog.error("⚠️ iOS client detected IP block — reason: \(reason)")
@@ -401,35 +397,6 @@ extension PlaybackViewModel {
                         }
                         blockedWithoutHLS = true
                         info = signedInInfo
-                    } else if case APIError.unavailable = error, hasAuthToken {
-                        playerLog.notice("⚠️ iOS client returned unavailable — retrying with authenticated TV client")
-                        do {
-                            var tvInfo = try await api.fetchPlayerInfoAuthenticated(videoId: video.id)
-                            // NW-3-FIX: TV client may return no HLS manifest and no adaptive
-                            // streams for DRM/protected or region-locked content
-                            // (hlsURL=nil, bestAdaptiveVideoURL=nil). Attempting to play the
-                            // TV muxed direct URL (itag=18, c=TVHTML5) fails with
-                            // AVFoundationErrorDomain -11828 / NSOSStatusErrorDomain -12847.
-                            // Skip the unnecessary AVPlayer attempt and go straight to the
-                            // Android client.
-                            if tvInfo.hlsURL == nil,
-                                tvInfo.bestAdaptiveVideoURL == nil || tvInfo.bestAdaptiveAudioURL == nil
-                            {
-                                playerLog.notice(
-                                    "⚠️ TV client returned no HLS/adaptive streams — falling through to Android client")
-                                tvInfo = try await api.fetchPlayerInfoAndroid(videoId: video.id)
-                            }
-                            info = tvInfo
-                        } catch {
-                            if case APIError.unavailable = error {
-                                // TV client also returned unavailable / cipher-protected formats.
-                                // Fall through to the Android client as a last resort.
-                                playerLog.notice("⚠️ TV client also unavailable — retrying with Android client")
-                                info = try await api.fetchPlayerInfoAndroid(videoId: video.id)
-                            } else {
-                                throw error
-                            }
-                        }
                     } else {
                         throw error
                     }
@@ -848,7 +815,7 @@ extension PlaybackViewModel {
             // the broken auth token. Only applies when signed-in — unsigned users
             // hitting truly age-restricted content get the error immediately.
             //
-            // httpError(403) from the authenticated TV client is the same class of failure:
+            // httpError(403) is the same class of failure:
             // a stale/expired auth token causes YouTube to return a raw HTTP 403 (no JSON
             // body) instead of a LOGIN_REQUIRED playabilityStatus. Since signInRequired
             // detection requires a parseable body, these arrive here as httpError(403).

@@ -7,17 +7,9 @@ import Testing
 @Suite("Fallback cascade")
 struct FallbackCascadeTests {
 
-    @Test("signed out: VisionOS, AndroidVR, iOS, then the Android progressive file")
-    func signedOutOrder() {
-        #expect(FallbackCascade.sources(signedIn: false) == [.visionOS, .androidVR, .iOS, .androidProgressive])
-    }
-
-    @Test("signed in: the TV client comes after AndroidVR and before iOS")
-    func signedInOrder() {
-        #expect(
-            FallbackCascade.sources(signedIn: true) == [
-                .visionOS, .androidVR, .signedInTV, .iOS, .androidProgressive,
-            ])
+    @Test("VisionOS, AndroidVR, iOS, then the Android progressive file")
+    func order() {
+        #expect(FallbackCascade.sources == [.visionOS, .androidVR, .iOS, .androidProgressive])
     }
 
     @Test("a blocked-network answer stops the cascade; other errors do not")

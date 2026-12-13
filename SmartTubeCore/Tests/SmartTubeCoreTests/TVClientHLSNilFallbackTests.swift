@@ -5,23 +5,10 @@ import Testing
 
 // MARK: - TVClientHLSNilFallbackTests (NW-3-FIX)
 //
-// Verifies the model-level condition that guards the NW-3-FIX fallback in
-// PlaybackViewModel+Loading.swift.
-//
-// When the TV authenticated client returns a `PlayerInfo` with:
-//   - hlsURL = nil
-//   - bestAdaptiveVideoURL = nil  (no video-only adaptive stream)
-//   - bestAdaptiveAudioURL = nil  (no audio-only adaptive stream)
-//
-// …the fallback condition fires and the Android client is used instead, avoiding
-// an AVFoundationErrorDomain -11828 / NSOSStatusErrorDomain -12847 failure.
-//
-// The fix lives in PlaybackViewModel+Loading.swift:
-//   if info.hlsURL == nil,
-//      info.bestAdaptiveVideoURL == nil || info.bestAdaptiveAudioURL == nil { … }
-//
-// These tests validate the three `PlayerInfo` computed properties that feed that
-// condition, for the two key TV-client response shapes.
+// The NW-3-FIX fallback that used this condition was removed with the signed-in TV
+// playback client. These tests still validate the `PlayerInfo` computed properties
+// (hlsURL, bestAdaptiveVideoURL, bestAdaptiveAudioURL, preferredStreamURL) for
+// muxed-only, HLS and adaptive-only response shapes.
 
 @Suite("NW-3-FIX: TV client HLS-nil fallback condition")
 struct TVClientHLSNilFallbackTests {

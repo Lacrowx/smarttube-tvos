@@ -31,7 +31,7 @@ public actor InnerTubeAPI {
 
     // MARK: - signatureTimestamp (STS) cache
     //
-    // The TV authenticated player request requires `signatureTimestamp` inside
+    // Player requests send `signatureTimestamp` inside
     // `playbackContext.contentPlaybackContext` to validate the current player JS
     // version. Without it, YouTube returns "The page needs to be reloaded" for
     // sign-in-required or age-restricted content even with a valid Bearer token.

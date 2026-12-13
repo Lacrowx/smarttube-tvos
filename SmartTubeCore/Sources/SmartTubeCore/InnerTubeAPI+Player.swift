@@ -143,57 +143,6 @@ extension InnerTubeAPI {
         return try parsePlayerInfo(from: data, videoId: videoId, acceptsSignatureCipher: true)
     }
 
-    public func fetchPlayerInfoAuthenticated(videoId: String) async throws -> PlayerInfo {
-        // Build a TV client context that includes visitorData when available.
-        // YouTube's TV auth endpoint needs visitorData inside context.client to correctly
-        // identify the session; without it, sign-in-required or region-gated videos return
-        // UNPLAYABLE even when the Bearer token is valid.
-        var clientFields = (tvClientContext["client"] as? [String: Any]) ?? [:]
-        let hadVisitorData = visitorData != nil
-        if let vd = visitorData { clientFields["visitorData"] = vd }
-
-        // signatureTimestamp (STS) validates the player JS version on YouTube's backend.
-        // Without it, TV auth player requests return "The page needs to be reloaded" for
-        // sign-in-required or age-restricted content even with a valid Bearer token.
-        let sts = await fetchSignatureTimestampIfNeeded()
-        var cpbc: [String: Any] = ["html5Preference": "HTML5_PREF_WANTS"]
-        if let sts { cpbc["signatureTimestamp"] = sts }
-
-        let attToken = await fetchAttestationToken(videoId: videoId)
-
-        func buildBody(fields: [String: Any]) -> [String: Any] {
-            var body = makeBody(client: ["client": fields])
-            body["videoId"] = videoId
-            body["racyCheckOk"] = true
-            body["contentCheckOk"] = true
-            body["playbackContext"] = ["contentPlaybackContext": cpbc]
-            if let token = attToken {
-                body["serviceIntegrityDimensions"] = ["poToken": token]
-            }
-            return body
-        }
-
-        let firstData = try await postTV(endpoint: "player", body: buildBody(fields: clientFields))
-
-        // TV auth responses always contain responseContext.visitorData, even when unplayable.
-        // On the very first call visitorData is nil, which causes YouTube to return no
-        // streamingData. Extract and cache it here, then immediately retry so the quality
-        // switch succeeds without waiting 60+ s for background browse calls to populate it.
-        if !hadVisitorData,
-            let rc = firstData["responseContext"] as? [String: Any],
-            let newVD = rc["visitorData"] as? String, !newVD.isEmpty
-        {
-            tubeLog.notice("TVAuth: seeded visitorData from player response — retrying")
-            visitorData = newVD
-            var retryFields = (tvClientContext["client"] as? [String: Any]) ?? [:]
-            retryFields["visitorData"] = newVD
-            let retryData = try await postTV(endpoint: "player", body: buildBody(fields: retryFields))
-            return try parsePlayerInfo(from: retryData, videoId: videoId)
-        }
-
-        return try parsePlayerInfo(from: firstData, videoId: videoId)
-    }
-
     /// Fetches end-screen cards for a video using the Web client.
     /// The iOS player client typically omits `endscreen` data; the Web client reliably includes it.
     /// Returns an empty array if no end cards are available or the request fails.
@@ -349,9 +298,7 @@ extension InnerTubeAPI {
 
     /// Builds the WEB-client `/player` body for a tracking-URLs-only request on
     /// www.youtube.com (via postWebSafari): the web client + `playbackContext.contentPlaybackContext` (with optional
-    /// `signatureTimestamp`). The web endpoint does not use the TV `att/get` attestation
-    /// (`fetchAttestationToken` would fail on the web transport), so the previous
-    /// `serviceIntegrityDimensions.poToken` line is removed.
+    /// `signatureTimestamp`).
     ///
     /// History: an earlier version of this function used the TV client on googleapis.com
     /// (a restricted API that does not return `playbackTracking` at all), then was updated

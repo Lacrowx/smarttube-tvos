@@ -92,57 +92,6 @@ extension InnerTubeAPI {
         return body
     }
 
-    // MARK: - Attestation
-
-    /// Fetches a proof-of-origin attestation token via YouTube's att/get endpoint.
-    /// Sends the TV client context + Bearer auth + contentBindingContext so YouTube
-    /// can confirm the request originates from a legitimate TV session.
-    /// The returned `attestationToken` is included as `serviceIntegrityDimensions.poToken`
-    /// in subsequent TV auth player requests — YouTube may then return `hlsManifestUrl`
-    /// or standard CDN adaptive URLs rather than the SABR-only streaming response.
-    /// Returns nil silently on any failure so callers are unaffected.
-    func fetchAttestationToken(videoId: String) async -> String? {
-        guard let token = authToken else { return nil }
-        // Use playerBaseURL (googleapis.com) — www.youtube.com rejects Bearer tokens
-        // with 400, same as all other authenticated requests (see postTV).
-        guard let url = playerBaseURL.appendingPathComponent("att/get") as URL? else { return nil }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(InnerTubeClients.TV.nameID, forHTTPHeaderField: "X-YouTube-Client-Name")
-        request.setValue(InnerTubeClients.TV.version, forHTTPHeaderField: "X-YouTube-Client-Version")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        activeChannel.apply(to: &request)
-        request.timeoutInterval = 8
-        var clientFields = (tvClientContext["client"] as? [String: Any]) ?? [:]
-        if let vd = visitorData { clientFields["visitorData"] = vd }
-        var body: [String: Any] = ["context": ["client": clientFields]]
-        body["contentBindingContext"] = ["videoId": videoId]
-        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        do {
-            let (data, response) = try await session.data(for: request)
-            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard (200..<300).contains(statusCode),
-                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            else {
-                tubeLog.notice("att/get: statusCode=\(statusCode, privacy: .public) — no JSON")
-                return nil
-            }
-            // Log top-level keys so we can see the real field name if it differs.
-            let topKeys = Array(json.keys.prefix(8))
-            tubeLog.notice("att/get: HTTP \(statusCode, privacy: .public) keys: \(topKeys, privacy: .public)")
-            guard let attToken = json["attestationToken"] as? String, !attToken.isEmpty else {
-                tubeLog.notice("att/get: no attestationToken in response keys=\(topKeys, privacy: .public)")
-                return nil
-            }
-            tubeLog.notice("att/get: ✅ attestationToken obtained (prefix=\(attToken.prefix(20), privacy: .public)…)")
-            return attToken
-        } catch {
-            tubeLog.notice("att/get: failed — \(error, privacy: .public)")
-            return nil
-        }
-    }
-
     // MARK: - Transport
 
     /// Player requests use the iOS client UA, googleapis.com base, and no auth header.

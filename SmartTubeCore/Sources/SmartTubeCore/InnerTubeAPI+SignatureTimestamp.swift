@@ -12,8 +12,8 @@ extension InnerTubeAPI {
 
     /// Returns the current YouTube player `signatureTimestamp` (STS), fetching and
     /// caching it from YouTube's homepage if not already stored or if the cache has
-    /// expired (TTL = 1 hour). The STS is required by the TV authenticated player
-    /// request to validate the player JS version — YouTube returns
+    /// expired (TTL = 1 hour). Player requests send the STS to validate the player
+    /// JS version — YouTube returns
     /// "The page needs to be reloaded" when it is absent or stale.
     /// Returns `nil` silently on network failure so callers can proceed without it; after
     /// a failure the homepage (about 1 MB) is not downloaded again for 5 minutes.

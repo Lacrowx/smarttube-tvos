@@ -115,8 +115,7 @@ extension PlaybackViewModel {
     /// recovery reloads.
     ///
     /// One pass asks the fallback clients in `FallbackCascade.sources` order: VisionOS,
-    /// AndroidVR, the signed-in TV client (only when signed in), iOS, then the Android
-    /// progressive file as the last resort. The first stream that plays ends the cascade.
+    /// AndroidVR, iOS, then the Android progressive file as the last resort. The first stream that plays ends the cascade.
     /// A second pass runs only when the first one saw a network error, never for "no playable
     /// stream". A blocked-network answer from any client stops the cascade at once and is
     /// shown to the user.
@@ -135,7 +134,7 @@ extension PlaybackViewModel {
             await VideoPreloadCache.shared.invalidatePlayerInfo(for: video.id)
 
             var sawNetworkError = false
-            for source in FallbackCascade.sources(signedIn: hasAuthToken) {
+            for source in FallbackCascade.sources {
                 guard !Task.isCancelled else { return }
                 do {
                     if try await playFallbackSource(source, video: video, pass: pass) { return }
@@ -171,9 +170,6 @@ extension PlaybackViewModel {
         case .androidVR:
             let info = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
             return await tryAllStreams(video: video, info: info, label: "AndroidVR[\(pass)]", skipMuxed: true)
-        case .signedInTV:
-            let info = try await api.fetchPlayerInfoAuthenticated(videoId: video.id)
-            return await tryAllStreams(video: video, info: info, label: "TVAuth[\(pass)]", skipMuxed: true)
         case .iOS:
             let info = try await api.fetchPlayerInfo(videoId: video.id)
             await VideoPreloadCache.shared.store(playerInfo: info, for: video.id)
@@ -585,19 +581,11 @@ extension PlaybackViewModel {
             URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "c" })?.value?.uppercased() ?? ""
 
-        // Skip every rqh=1 stream by default.
-        // Exception: TVAuth (TVHTML5) with a valid Bearer token. The official YouTube TV
-        // app plays TVHTML5 rqh=1 adaptive streams — the Bearer token may
-        // satisfy CDN auth for authenticated TV sessions. An 8-second timeout (added to
-        // the raceStream below) prevents indefinite hangs if the CDN holds the connection.
-        let isTVAuthBearer = label.contains("TVAuth") && hasAuthToken && currentAuthToken != nil
+        // Skip every rqh=1 stream except AndroidVR's (probed below).
         let isAndroidVR = clientParam == "ANDROID_VR"
-        if videoRqh && !isTVAuthBearer && !isAndroidVR {
+        if videoRqh && !isAndroidVR {
             playerLog.notice("[\(label)/adaptive] skipping rqh=1 (client=\(clientParam)) — not exempt")
             return false
-        }
-        if videoRqh {
-            playerLog.notice("[\(label)/adaptive] attempting rqh=1 TVAuth with Bearer — CDN auth experiment")
         }
         let ua: String
         switch clientParam {
@@ -626,14 +614,7 @@ extension PlaybackViewModel {
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)
 
-        // Inject Bearer only for TVAuth (TVHTML5 authenticated) — CDN validates the
-        // TV session token for rqh=1 streams. Android VR uses Oculus UA without OAuth;
-        // injecting a TV Bearer token causes CDN to hold the connection and reject it.
-        var assetHeaders: [String: String] = ["User-Agent": ua]
-        if videoRqh && isTVAuthBearer, let token = currentAuthToken {
-            assetHeaders["Authorization"] = "Bearer \(token)"
-            playerLog.notice("[\(label)/adaptive] injecting Bearer auth into CDN headers for TVAuth rqh=1")
-        }
+        let assetHeaders: [String: String] = ["User-Agent": ua]
 
         // CDN probe for Android VR rqh=1 — avoids loadTracks timeout when CDN enforces
         // SABR at the content level. URLSession.data(for:) accumulates the full response
@@ -649,8 +630,6 @@ extension PlaybackViewModel {
         // complete 128 KB body arrives, so the 1.5s timeout fires and we bail early.
         //
         // Timing: 128 KB at 148 Mbps ≈ 7 ms; at 10 Mbps ≈ 100 ms; stall → 1.5s.
-        // TVAuth with Bearer is intentionally excluded — injecting an OAuth token into
-        // a bare URLSession changes CDN session state, separate from AVURLAsset context.
         if videoRqh && isAndroidVR {
             var probeReq = URLRequest(url: videoURL)
             probeReq.setValue(ua, forHTTPHeaderField: "User-Agent")

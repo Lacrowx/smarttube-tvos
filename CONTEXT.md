@@ -18,9 +18,8 @@ Naming a new module after a concept not listed here requires adding the term in 
   the cascade that orders them.
 - **Client profile** — an InnerTube client context (`InnerTubeClients`): WEB, iOS, TVHTML5,
   Android, AndroidVR, VisionOS, WebSafari. Each has its own auth rules, API key, and available
-  fields. Playback starts with iOS and falls back through VisionOS, AndroidVR, the TV client with a
-  sign-in (signed-in users only), iOS and the Android progressive file (`FallbackCascade`);
-  WebSafari only fetches watch-history tracking URLs.
+  fields. Playback starts with iOS and falls back through VisionOS, AndroidVR, iOS and the Android
+  progressive file (`FallbackCascade`); WebSafari only fetches watch-history tracking URLs.
 - **AVPlayer path** — how every video plays: resolve a raw stream URL and hand it to AVPlayer,
   shown in AVKit's native tvOS player.
 - **Queue** — the ordered list of upcoming videos (`CurrentQueueStore`), independent of any one
