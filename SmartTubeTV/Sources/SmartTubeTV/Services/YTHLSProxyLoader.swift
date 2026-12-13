@@ -224,8 +224,8 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     }
 
     /// Rewrites all URI lines in an HLS M3U8 to use our proxy scheme so that
-    /// AVPlayer routes segment/sub-playlist requests through this delegate.
-    private func rewritePlaylist(_ m3u8: String, baseURL: URL) -> String {
+    /// AVPlayer routes segment/sub-playlist requests through this delegate. Internal for tests.
+    func rewritePlaylist(_ m3u8: String, baseURL: URL) -> String {
         var text = m3u8
 
         // Step 1.5: Synthesize missing #EXTINF tags for YouTube's non-standard per-quality
