@@ -719,8 +719,8 @@ private struct TVNativeContentOverlay: View {
             }
             .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.6), radius: 6, y: 2)
-            // The left half: a long title wraps instead of running across the picture.
-            .frame(maxWidth: 960, alignment: .leading)
+            // The safe area's full width; only a title longer than that wraps.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(false)
