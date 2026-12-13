@@ -60,7 +60,7 @@ extension PlaybackViewModel {
                         playerLog.error("[interruption] setActive failed: \(error.localizedDescription)")
                     }
                     if options.contains(.shouldResume) && self.wasPlayingBeforeInterruption {
-                        self.player.rate = Float(self.settings.playbackSpeed)
+                        self.player.rate = Float(self.effectivePlaybackSpeed)
                         self.isPlaying = true
                         self.updateNowPlayingPlayback()
                     }
@@ -90,7 +90,7 @@ extension PlaybackViewModel {
         center.playCommand.addTarget { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                player.rate = Float(settings.playbackSpeed)
+                player.rate = Float(effectivePlaybackSpeed)
                 isPlaying = true
                 updateNowPlayingPlayback()
             }

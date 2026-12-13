@@ -249,6 +249,7 @@ enum AccessibilityID {
     static func settingsHomeRow(_ rowKind: String) -> String { "settings.homeRow.\(rowKind)" }
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
     static let settingsCheckForUpdates = "settings.checkForUpdates"
+    static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
 
     // MARK: tvOS updates
     static let updateTitle = "update.title"

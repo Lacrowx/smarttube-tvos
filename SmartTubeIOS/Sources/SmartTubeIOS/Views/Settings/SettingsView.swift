@@ -173,6 +173,11 @@ public struct SettingsView: View {
             ) { speed in
                 Text(speed == 1.0 ? "Normal" : "\(speed, specifier: "%.2g")×")
             }
+            #if os(tvOS)
+            // A speed picked in the player is kept for the video's channel (tvOS player only).
+            Toggle("Remember Speed per Channel", isOn: $store.settings.rememberSpeedPerChannel)
+                .accessibilityIdentifier(AccessibilityID.settingsRememberSpeedPerChannel)
+            #endif
 
             #if !os(iOS)
             SettingsPicker(

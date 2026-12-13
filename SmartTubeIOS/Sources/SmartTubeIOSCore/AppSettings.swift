@@ -8,6 +8,12 @@ public struct AppSettings: Codable {
     // MARK: Player
     public var preferredQuality: VideoQuality
     public var playbackSpeed: Double
+    /// When `true` (default), a speed picked in the player is remembered for the video's channel
+    /// (`channelPlaybackSpeeds`) instead of only lasting until the next video.
+    public var rememberSpeedPerChannel: Bool
+    /// Channel ID → speed picked in the player for that channel. Only speeds that differ from
+    /// `playbackSpeed` are kept (see `ChannelPlaybackSpeed`).
+    public var channelPlaybackSpeeds: [String: Double]
     public var autoplayEnabled: Bool
     public var subtitlesLanguage: String?
     public var backgroundPlaybackEnabled: Bool
@@ -359,6 +365,8 @@ public struct AppSettings: Codable {
     public init() {
         preferredQuality = .auto
         playbackSpeed = 1.0
+        rememberSpeedPerChannel = true
+        channelPlaybackSpeeds = [:]
         autoplayEnabled = true
         subtitlesLanguage = nil
         backgroundPlaybackEnabled = false
@@ -454,6 +462,8 @@ extension AppSettings {
         case settingsVersion
         case preferredQuality
         case playbackSpeed
+        case rememberSpeedPerChannel
+        case channelPlaybackSpeeds
         case autoplayEnabled
         case subtitlesLanguage
         case backgroundPlaybackEnabled
@@ -511,6 +521,10 @@ extension AppSettings {
         settingsVersion = c.safeDecode(Int.self, forKey: .settingsVersion, default: 0)
         preferredQuality = c.safeDecode(VideoQuality.self, forKey: .preferredQuality, default: d.preferredQuality)
         playbackSpeed = c.safeDecode(Double.self, forKey: .playbackSpeed, default: d.playbackSpeed)
+        rememberSpeedPerChannel = c.safeDecode(
+            Bool.self, forKey: .rememberSpeedPerChannel, default: d.rememberSpeedPerChannel)
+        channelPlaybackSpeeds = c.safeDecode(
+            [String: Double].self, forKey: .channelPlaybackSpeeds, default: d.channelPlaybackSpeeds)
         autoplayEnabled = c.safeDecode(Bool.self, forKey: .autoplayEnabled, default: d.autoplayEnabled)
         subtitlesLanguage = c.safeDecode(String?.self, forKey: .subtitlesLanguage, default: d.subtitlesLanguage)
         backgroundPlaybackEnabled = c.safeDecode(

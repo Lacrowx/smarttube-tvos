@@ -53,7 +53,8 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 ### Playback
 - Apple's native tvOS player (AVPlayerViewController) with the Liquid Glass transport bar
 - Up to 4K, including VP9 4K; manual quality picker and a default quality setting
-- Playback speed, loop, shuffle, autoplay of the next video, sleep timer, audio-only mode
+- Playback speed, remembered per channel when you change it in the player (Settings → Player); loop, shuffle,
+  autoplay of the next video, sleep timer, audio-only mode
 - Multi-track audio with a preferred-language setting
 - Caption track selection, remembered across videos
 - Up on the remote skips to the next chapter (Settings → Player)

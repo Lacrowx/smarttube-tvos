@@ -16,7 +16,7 @@ extension PlaybackViewModel {
         if videoEnded {
             videoEnded = false
             seek(to: 0)
-            player.rate = Float(settings.playbackSpeed)
+            player.rate = Float(effectivePlaybackSpeed)
             isPlaying = true
             showControls()
             #if canImport(UIKit)
@@ -24,7 +24,7 @@ extension PlaybackViewModel {
             #endif
             return
         }
-        if isPlaying { player.pause() } else { player.rate = Float(settings.playbackSpeed) }
+        if isPlaying { player.pause() } else { player.rate = Float(effectivePlaybackSpeed) }
         isPlaying.toggle()
         showControls()
         #if canImport(UIKit)
@@ -123,8 +123,8 @@ extension PlaybackViewModel {
         guard isHoldingToSpeed else { return }
         isHoldingToSpeed = false
         if isPlaying {
-            player.rate = Float(settings.playbackSpeed)
+            player.rate = Float(effectivePlaybackSpeed)
         }
-        playerLog.notice("[hold-speed] ended — restored to \(self.settings.playbackSpeed)×")
+        playerLog.notice("[hold-speed] ended — restored to \(self.effectivePlaybackSpeed)×")
     }
 }

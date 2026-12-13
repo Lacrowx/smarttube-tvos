@@ -23,6 +23,8 @@ extension AVPlayer: PlayerItemSwappable {}
 protocol QualityContext: AnyObject {
     var playerInfo: PlayerInfo? { get }
     var settings: AppSettings { get }
+    /// The speed to restore after a quality switch (`PlaybackViewModel.effectivePlaybackSpeed`).
+    var effectivePlaybackSpeed: Double { get }
     var currentVideo: Video? { get }
     var currentTime: TimeInterval { get }
     var toastMessage: String? { get set }
@@ -284,7 +286,7 @@ final class PlaybackQualityManager {
                     let size = item.presentationSize
                     playerLog.notice(
                         "✅ Quality-switch readyToPlay — presentationSize=\(Int(size.width))x\(Int(size.height))")
-                    self.player.rate = Float(self.delegate?.settings.playbackSpeed ?? 1)
+                    self.player.rate = Float(self.delegate?.effectivePlaybackSpeed ?? 1)
                     self.delegate?.qualityItemDidBecomeReady(item, seekTo: time)
                 case .failed:
                     let err = item.error.map { "\($0)" } ?? "nil"
@@ -643,7 +645,7 @@ final class PlaybackQualityManager {
                 guard let self, !Task.isCancelled else { return }
                 switch status {
                 case .readyToPlay:
-                    self.player.rate = Float(self.delegate?.settings.playbackSpeed ?? 1)
+                    self.player.rate = Float(self.delegate?.effectivePlaybackSpeed ?? 1)
                     self.delegate?.qualityItemDidBecomeReady(item, seekTo: time)
                     playerLog.notice("✅ H.264-capped AVPlayerItem readyToPlay")
                 case .failed:
@@ -722,7 +724,7 @@ final class PlaybackQualityManager {
                     let size = item.presentationSize
                     playerLog.notice(
                         "✅ [wkHLS quality] readyToPlay — presentationSize=\(Int(size.width))x\(Int(size.height))")
-                    self.player.rate = Float(self.delegate?.settings.playbackSpeed ?? 1)
+                    self.player.rate = Float(self.delegate?.effectivePlaybackSpeed ?? 1)
                     self.delegate?.qualityItemDidBecomeReady(item, seekTo: time)
                 case .failed:
                     let err = item.error.map { "\($0)" } ?? "nil"

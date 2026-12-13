@@ -108,7 +108,7 @@ extension PlaybackViewModel {
                     )
                     audioOnlyLog.notice("✅ Audio-only AVPlayerItem readyToPlay")
                     if seekTime > 0 { self.seek(to: seekTime) }
-                    self.player.rate = Float(self.settings.playbackSpeed)
+                    self.player.rate = Float(self.effectivePlaybackSpeed)
                     self.isPlaying = true
                     self.loadAudioTracks(from: item)
                     // Dismiss the spinner — audio item is buffered and playing.

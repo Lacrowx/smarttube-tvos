@@ -107,7 +107,7 @@ extension PlaybackViewModel {
             setupRemoteCommandCenter()
             UIApplication.shared.isIdleTimerDisabled = true
             #endif
-            player.rate = Float(settings.playbackSpeed)
+            player.rate = Float(effectivePlaybackSpeed)
             isPlaying = true
             return
         }
@@ -269,7 +269,7 @@ extension PlaybackViewModel {
         // isPlaying is kept in sync with player.rate via KVO, so this only fires
         // when the player was paused while still intending to play (e.g. background transition).
         if isPlaying && player.rate == 0 {
-            player.rate = Float(settings.playbackSpeed)
+            player.rate = Float(effectivePlaybackSpeed)
             playerLog.notice("[handleForeground] resumed player after foreground transition")
         }
     }
@@ -362,7 +362,7 @@ extension PlaybackViewModel {
         // stays in sync with the player again for this resumed session.
         setupRateObserver()
         setupPlaybackFailureObservers()
-        player.rate = Float(settings.playbackSpeed)
+        player.rate = Float(effectivePlaybackSpeed)
         isPlaying = true
         showControls()
         #if canImport(UIKit)
@@ -565,7 +565,7 @@ extension PlaybackViewModel {
                                 ) { [weak self] _ in
                                     Task { @MainActor [weak self] in
                                         guard let self, self.isPlaying else { return }
-                                        self.player.rate = Float(self.settings.playbackSpeed)
+                                        self.player.rate = Float(self.effectivePlaybackSpeed)
                                         playerLog.notice("[stall] recovery#\(recoveryCount): rate restored")
                                     }
                                 }
@@ -581,7 +581,7 @@ extension PlaybackViewModel {
                     playerLog.error("[loadAsync] local: AVAudioSession setActive failed: \(error.localizedDescription)")
                 }
                 #endif
-                player.rate = Float(settings.playbackSpeed)
+                player.rate = Float(effectivePlaybackSpeed)
                 isPlaying = true
                 // Downloaded videos have no related videos — clear any stale state from a
                 // previous YouTube session so autoplay does not fire a YouTube video when
@@ -1136,7 +1136,7 @@ extension PlaybackViewModel {
                             ) { [weak self] _ in
                                 Task { @MainActor [weak self] in
                                     guard let self, self.isPlaying else { return }
-                                    self.player.rate = Float(self.settings.playbackSpeed)
+                                    self.player.rate = Float(self.effectivePlaybackSpeed)
                                     playerLog.notice("[stall] recovery#\(recoveryCount): rate restored")
                                 }
                             }
@@ -1164,10 +1164,11 @@ extension PlaybackViewModel {
                 playerLog.error("[loadAsync] AVAudioSession setActive(true) failed: \(error.localizedDescription)")
             }
             #endif
+            syncDefaultRateWithEffectiveSpeed()
             playerLog.notice(
-                "[loadAsync] setting rate=\(self.settings.playbackSpeed) — player.timeControlStatus=\(self.player.timeControlStatus.rawValue) isAudioOnlyMode=\(self.isAudioOnlyMode)"
+                "[loadAsync] setting rate=\(self.effectivePlaybackSpeed) — player.timeControlStatus=\(self.player.timeControlStatus.rawValue) isAudioOnlyMode=\(self.isAudioOnlyMode)"
             )
-            player.rate = Float(settings.playbackSpeed)
+            player.rate = Float(effectivePlaybackSpeed)
             isPlaying = true
             playerLog.notice(
                 "[loadAsync] rate set — player.rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue)"

@@ -428,8 +428,9 @@ extension PlayerView {
             } else {
                 vm.load(video: video)
             }
-            vm.setPlaybackSpeed(store.settings.playbackSpeed)
             vm.updateSettings(store.settings)
+            // After the settings: the channel's remembered speed needs them.
+            vm.setPlaybackSpeed(vm.effectivePlaybackSpeed)
             vm.updateAuthToken(authService.accessToken)
             #if os(macOS)
             // UI testing only: force-show controls so the test can find player.nextBtn.

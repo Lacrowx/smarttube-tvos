@@ -122,6 +122,9 @@ extension PlaybackViewModel {
                 if newRate == 0, let item = self.player.currentItem, item.status == .failed {
                     self.recoverFromPlaybackFailure(of: item, error: item.error, trigger: "item failed")
                 }
+                // Apple's speed menu: remember the pick for the channel (never a pause or the
+                // app's own rate change).
+                self.rememberSpeedPickIfNeeded(rate: newRate)
                 if self.followSystemTransport(rate: newRate) { return }
                 let playerWentSilent =
                     newRate == 0 && self.isPlaying && !self.isSwappingItem && !self.isHandlingAudioInterruption
@@ -199,7 +202,7 @@ extension PlaybackViewModel {
                             ) { [weak self] _ in
                                 Task { @MainActor [weak self] in
                                     guard let self, !self.isPlaying, self.player.rate == 0 else { return }
-                                    self.player.rate = Float(self.settings.playbackSpeed)
+                                    self.player.rate = Float(self.effectivePlaybackSpeed)
                                     self.isPlaying = true
                                     playerLog.notice(
                                         "[rateObserver] recovery#\(recoveryCount): rate restored, isPlaying=true")

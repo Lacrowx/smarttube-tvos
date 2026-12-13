@@ -24,6 +24,7 @@ private final class MockPlayer: PlayerItemSwappable {
 private final class MockQualityDelegate: QualityContext, QualityEventHandler {
     var playerInfo: PlayerInfo? = nil
     var settings = AppSettings()
+    var effectivePlaybackSpeed: Double { settings.playbackSpeed }
     var currentVideo: Video? = nil
     var currentTime: TimeInterval = 0
     var toastMessage: String? = nil

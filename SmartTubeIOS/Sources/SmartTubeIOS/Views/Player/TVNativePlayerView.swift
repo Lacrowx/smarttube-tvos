@@ -88,6 +88,8 @@ struct TVNativePlayerActions {
     var toggleAudioOnly: () -> Void
     var toggleQueueShuffle: () -> Void
     var openChannel: () -> Void
+    /// Settings › Remember Speed per Channel: saves the speeds after a pick in the speed menu.
+    var saveChannelPlaybackSpeeds: @MainActor ([String: Double]) -> Void
 }
 
 // MARK: - TVNativePlayerView
@@ -108,6 +110,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         controller.player = vm.player
         // AVKit's play/pause must not look like a stall to the view model (it would resume).
         vm.transportIsSystemOwned = true
+        vm.saveChannelPlaybackSpeeds = actions.saveChannelPlaybackSpeeds
         // PlayerDisplayMatcher owns Match Content and the HDR10 setting.
         controller.appliesPreferredDisplayCriteriaAutomatically = false
         // The system speed menu offers the app's speeds, including the in-between steps.
@@ -146,6 +149,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
 
     static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: Coordinator) {
         coordinator.vm?.transportIsSystemOwned = false
+        coordinator.vm?.saveChannelPlaybackSpeeds = nil
         coordinator.detach()
     }
 
@@ -745,7 +749,8 @@ extension PlayerView {
                     if let channelId, !channelId.isEmpty {
                         channelDestination = ChannelDestination(channelId: channelId)
                     }
-                }
+                },
+                saveChannelPlaybackSpeeds: { speeds in store.settings.channelPlaybackSpeeds = speeds }
             ),
             video: video
         )

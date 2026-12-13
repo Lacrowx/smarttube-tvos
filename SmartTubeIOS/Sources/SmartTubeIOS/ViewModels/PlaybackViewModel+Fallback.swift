@@ -1390,7 +1390,7 @@ extension PlaybackViewModel {
                         hasError: false
                     )
                 }
-                player.rate = Float(settings.playbackSpeed)
+                player.rate = Float(effectivePlaybackSpeed)
                 isPlaying = true
                 launchPhase2(video: video, info: info)
                 // Track whether the succeeded stream is muxed so quality-switch attempts
@@ -1747,7 +1747,7 @@ extension PlaybackViewModel {
                         hasError: false
                     )
                 }
-                player.rate = Float(settings.playbackSpeed)
+                player.rate = Float(effectivePlaybackSpeed)
                 isPlaying = true
                 launchPhase2(video: video, info: info)
                 return true
@@ -2080,7 +2080,7 @@ extension PlaybackViewModel {
                     )
                     if seekTarget > 0 { seek(to: seekTarget) }
                     loadAudioTracks(from: compositeItem)
-                    player.rate = Float(settings.playbackSpeed)
+                    player.rate = Float(effectivePlaybackSpeed)
                     isPlaying = true
                     return
                 case .failed:
@@ -2568,7 +2568,7 @@ extension PlaybackViewModel {
                         hasError: false
                     )
                 }
-                player.rate = Float(settings.playbackSpeed)
+                player.rate = Float(effectivePlaybackSpeed)
                 isPlaying = true
                 qualityManager.isMuxedFallback = false
                 // Fast-start quality ramp: first frame is on screen at 360p. Upgrade ABR hints
@@ -2665,7 +2665,7 @@ extension PlaybackViewModel {
                     let target = CMTime(seconds: position, preferredTimescale: 600)
                     await item.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
                 }
-                player.rate = Float(settings.playbackSpeed)
+                player.rate = Float(effectivePlaybackSpeed)
                 return
             case .failed:
                 let err = item.error?.localizedDescription ?? "nil"
@@ -2806,7 +2806,7 @@ extension PlaybackViewModel {
                 playerLog.notice("✅ [ytDlp[sim]/HLS] readyToPlay")
                 needsQuickStartup = false
                 isLoading = false
-                player.rate = Float(settings.playbackSpeed)
+                player.rate = Float(effectivePlaybackSpeed)
                 isPlaying = true
                 return true
             case .failed:

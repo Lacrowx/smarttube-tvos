@@ -115,7 +115,7 @@ extension PlaybackViewModel {
     public func handlePlaybackEnd() {
         if settings.loopEnabled {
             player.seek(to: .zero)
-            player.rate = Float(settings.playbackSpeed)
+            player.rate = Float(effectivePlaybackSpeed)
             return
         }
         if let idx = currentVideo?.playlistIndex,

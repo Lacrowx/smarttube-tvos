@@ -362,6 +362,14 @@ public final class PlaybackViewModel {
     /// The rate observer then treats rate changes as the user's play/pause and only syncs
     /// `isPlaying`, instead of treating a pause as a stall and resuming playback.
     var transportIsSystemOwned: Bool = false
+    /// The `player.defaultRate` this app last set (Remember Speed per Channel): any other
+    /// value comes from Apple's speed menu. See `PlaybackViewModel+ChannelSpeed.swift`.
+    @ObservationIgnored var appliedDefaultRate: Float = 0
+    /// What `appliedDefaultRate` was set for (video, channel, effective speed); a change resyncs it.
+    @ObservationIgnored var defaultRateSyncKey: String?
+    /// Saves the per-channel speeds after the user picks a speed (the settings store's copy;
+    /// `settings` here is the view model's own).
+    @ObservationIgnored var saveChannelPlaybackSpeeds: (@MainActor ([String: Double]) -> Void)?
     /// Captures `isPlaying` at the start of an audio interruption so playback can be
     /// resumed on `.ended` only if it was actually playing before the call (#244).
     var wasPlayingBeforeInterruption: Bool = false
