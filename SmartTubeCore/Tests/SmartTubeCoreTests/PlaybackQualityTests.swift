@@ -64,102 +64,11 @@ struct PlaybackQualityTests {
         #expect(peakBitRate(for: 360) == 4_000_000)
     }
 
-    // MARK: - HLS variant selection (platform-agnostic logic)
-
-    /// Mirrors the iOS/non-tvOS branch of fetchHLSVariantURLs variant-selection:
-    /// keep first variant, then upgrade to H.264 if existing is non-H.264.
-    private func selectVariantIOS(
-        existing: URL?, existingIsH264: Bool,
-        candidate: URL, candidateIsH264: Bool
-    ) -> (URL, Bool) {
-        if existing == nil {
-            return (candidate, candidateIsH264)
-        }
-        if !existingIsH264 && candidateIsH264 {
-            return (candidate, true)
-        }
-        return (existing!, existingIsH264)
-    }
-
-    /// Mirrors the tvOS branch of fetchHLSVariantURLs variant-selection:
-    /// keep the first variant seen (no H.264 upgrade).
-    private func selectVariantTVOS(
-        existing: URL?, existingIsH264: Bool,
-        candidate: URL, candidateIsH264: Bool
-    ) -> (URL, Bool) {
-        if existing == nil {
-            return (candidate, candidateIsH264)
-        }
-        return (existing!, existingIsH264)
-    }
-
-    @Test func variantSelection_iOS_upgradesHEVCToH264() {
-        let hevcURL = URL(string: "https://example.com/hevc.m3u8")!
-        let h264URL = URL(string: "https://example.com/h264.m3u8")!
-
-        // HEVC variant seen first, then H.264 arrives → should upgrade to H.264 on iOS
-        let (selected, isH264) = selectVariantIOS(
-            existing: hevcURL, existingIsH264: false,
-            candidate: h264URL, candidateIsH264: true
-        )
-        #expect(selected == h264URL)
-        #expect(isH264 == true)
-    }
-
-    @Test func variantSelection_iOS_doesNotDowngradeH264ToHEVC() {
-        let h264URL = URL(string: "https://example.com/h264.m3u8")!
-        let hevcURL = URL(string: "https://example.com/hevc.m3u8")!
-
-        // H.264 seen first, then HEVC → should keep H.264 on iOS
-        let (selected, isH264) = selectVariantIOS(
-            existing: h264URL, existingIsH264: true,
-            candidate: hevcURL, candidateIsH264: false
-        )
-        #expect(selected == h264URL)
-        #expect(isH264 == true)
-    }
-
-    @Test func variantSelection_tvOS_keepsFirstVariant_whenFirstIsHEVC() {
-        let hevcURL = URL(string: "https://example.com/hevc.m3u8")!
-        let h264URL = URL(string: "https://example.com/h264.m3u8")!
-
-        // tvOS: HEVC seen first → keep HEVC even when H.264 arrives
-        let (selected, isH264) = selectVariantTVOS(
-            existing: hevcURL, existingIsH264: false,
-            candidate: h264URL, candidateIsH264: true
-        )
-        #expect(selected == hevcURL)
-        #expect(isH264 == false)
-    }
-
-    @Test func variantSelection_tvOS_keepsFirstVariant_whenFirstIsH264() {
-        let h264URL = URL(string: "https://example.com/h264.m3u8")!
-        let hevcURL = URL(string: "https://example.com/hevc.m3u8")!
-
-        // tvOS: H.264 seen first → keep H.264 even when HEVC arrives
-        let (selected, isH264) = selectVariantTVOS(
-            existing: h264URL, existingIsH264: true,
-            candidate: hevcURL, candidateIsH264: false
-        )
-        #expect(selected == h264URL)
-        #expect(isH264 == true)
-    }
-
-    @Test func variantSelection_firstVariant_alwaysAccepted() {
-        let url = URL(string: "https://example.com/stream.m3u8")!
-
-        // Both platforms: accept any first variant
-        let (selected, isH264) = selectVariantIOS(
-            existing: nil, existingIsH264: false,
-            candidate: url, candidateIsH264: false
-        )
-        #expect(selected == url)
-        #expect(isH264 == false)
-    }
+    // MARK: - HLS variant parsing
 
     @Test func variantSelection_noCODECSAttribute_acceptsVariant() throws {
         // A valid HLS master manifest may omit the CODECS attribute entirely.
-        // The parser must still accept the variant (pendingIsH264 = false) and store its URL.
+        // The parser must still accept the variant and store its URL.
         let manifest = """
             #EXTM3U
             #EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1920x1080

@@ -106,10 +106,10 @@ struct HLSManifestParserTests {
         #expect(result[1080] == URL(string: absolute))
     }
 
-    // MARK: - H.264 vs HEVC codec preference
+    // MARK: - Several variants at one height: the first one listed wins
 
-    @Test("on non-tvOS: HEVC variant at same height is upgraded to H.264 when H.264 follows")
-    func parseHLS_hevcAndH264SameHeight_iOS_prefersH264() {
+    @Test("HEVC first, H.264 second at the same height: the HEVC variant is kept")
+    func parseHLS_hevcAndH264SameHeight_keepsFirst() {
         // YouTube manifests often list HEVC first, then H.264 at the same resolution.
         let manifest = """
             #EXTM3U
@@ -120,10 +120,7 @@ struct HLSManifestParserTests {
             """
         let result = parseHLSMasterManifest(manifest, baseURL: base)
         #expect(result[1080] != nil)
-        // On iOS/macOS the H.264 variant must win; on tvOS the first-seen (HEVC) wins.
-        #expect(
-            result[1080] == URL(string: "https://cdn.example.com/1080p_hevc.m3u8"),
-            "tvOS: keeps first-seen HEVC variant")
+        #expect(result[1080] == URL(string: "https://cdn.example.com/1080p_hevc.m3u8"))
     }
 
     @Test("H.264 first, HEVC second: H.264 is not downgraded")
@@ -136,7 +133,7 @@ struct HLSManifestParserTests {
             https://cdn.example.com/1080p_hevc.m3u8
             """
         let result = parseHLSMasterManifest(manifest, baseURL: base)
-        // H.264 came first; HEVC must not overwrite it on any platform.
+        // H.264 came first; HEVC must not overwrite it.
         #expect(result[1080] == URL(string: "https://cdn.example.com/1080p_h264.m3u8"))
     }
 
