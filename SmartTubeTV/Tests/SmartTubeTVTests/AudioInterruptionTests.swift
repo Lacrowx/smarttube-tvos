@@ -6,17 +6,17 @@ import UIKit
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
-// MARK: - PhoneCallInterruptionTests
+// MARK: - AudioInterruptionTests
 //
-// Regression tests for task #244: an AVAudioSession interruption (e.g. an
-// incoming phone call) must pause background playback WITHOUT the
+// Regression tests for task #244: an AVAudioSession interruption (e.g. another
+// app taking the audio session) must pause playback WITHOUT the
 // rate-observer's stall detection/recovery misinterpreting the resulting
 // rate→0 as a playback stall, and must resume cleanly when the interruption
 // ends with shouldResume.
 
-@Suite("Phone call interruption — flags & rate-observer guard (#244)")
+@Suite("Audio interruption — flags & rate-observer guard (#244)")
 @MainActor
-struct PhoneCallInterruptionFlagTests {
+struct AudioInterruptionFlagTests {
 
     @Test("Interruption flags default to false")
     func interruptionFlagsDefaultToFalse() {
@@ -49,9 +49,9 @@ struct PhoneCallInterruptionFlagTests {
 }
 
 // Serialized: every view model observes the interruption notifications.
-@Suite("Phone call interruption — AVAudioSession notification handling (#244)", .serialized)
+@Suite("Audio interruption — AVAudioSession notification handling (#244)", .serialized)
 @MainActor
-struct PhoneCallInterruptionNotificationTests {
+struct AudioInterruptionNotificationTests {
 
     @Test("Interruption .began pauses the player and sets interruption flags")
     func interruptionBeganPausesAndSetsFlags() async {

@@ -27,7 +27,6 @@ public final class BrowseViewModel {
 
     // MARK: - State
 
-    public private(set) var sections: [BrowseSection] = BrowseSection.defaultSections
     public private(set) var currentSection: BrowseSection = BrowseSection.defaultSections[0]
     public private(set) var videoGroups: [VideoGroup] = []
     /// Populated when the current section is `.channels`; empty for all other sections.
@@ -81,10 +80,6 @@ public final class BrowseViewModel {
         self.subscriptionState = subscriptionState
         self.api = api
         if let initial = initialSection {
-            // Ensure the initial section appears in the picker list.
-            if !sections.contains(initial) {
-                sections = [initial] + sections
-            }
             currentSection = initial
         }
         observeFeedHideNotifications()

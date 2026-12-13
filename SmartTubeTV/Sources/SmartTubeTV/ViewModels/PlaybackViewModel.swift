@@ -55,16 +55,17 @@ public final class PlaybackViewModel {
     public internal(set) var isPlaying: Bool = false {
         didSet {
             guard isPlaying, !oldValue else { return }
-            // fix13: Cross-process Darwin notification for regression-test timing.
-            // XCTDarwinNotificationExpectation in WKHLSReplayRegressionUITests receives
-            // this within ~1 ms when readyToPlay fires, bypassing XCTest's ~1.2 s UIKit
-            // modal accessibility-settle delay so hot cycles measure ~0.84 s (readyToPlay
-            // time) instead of ~1.6 s (accessibility overhead).
+            #if DEBUG
+            // fix13: Cross-process Darwin notification for UI-test timing.
+            // XCTDarwinNotificationExpectation in TVVideoPlaybackBenchmarkUITests receives
+            // this within ~1 ms when playback starts, bypassing XCTest's ~1.2 s
+            // accessibility-settle delay. Debug builds only: nothing else listens.
             CFNotificationCenterPostNotification(
                 CFNotificationCenterGetDarwinNotifyCenter(),
                 CFNotificationName("com.void.smarttube.player.ready" as CFString),
                 nil, nil, true
             )
+            #endif
             checkWrongVideoOnFirstPlay()
         }
     }
