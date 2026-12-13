@@ -93,12 +93,17 @@ extension AppSettings.AccentColorChoice {
         }
     }
 
-    /// Pre-tinted, because Picker menus re-tint template images with the current accent.
+    /// Pre-tinted, because Picker menus re-tint template images with the current accent. A drawn
+    /// dot, not the SF Symbol: tvOS pickers draw a symbol in the label colour (black when
+    /// focused) whatever its rendering mode.
     var swatch: Image {
         #if canImport(UIKit)
         let tint = color.map { UIColor($0) } ?? UIColor(named: "AccentColor") ?? .systemBlue
-        let base = UIImage(systemName: AppSymbol.colorSwatch) ?? UIImage()
-        return Image(uiImage: base.withTintColor(tint, renderingMode: .alwaysOriginal))
+        let dot = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { _ in
+            tint.setFill()
+            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 24, height: 24)).fill()
+        }
+        return Image(uiImage: dot.withRenderingMode(.alwaysOriginal)).renderingMode(.original)
         #else
         let tint = color.map { NSColor($0) } ?? NSColor(named: "AccentColor") ?? .systemBlue
         let base = NSImage(systemSymbolName: AppSymbol.colorSwatch, accessibilityDescription: nil)?
