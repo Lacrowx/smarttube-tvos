@@ -10,7 +10,7 @@ struct VideoAgeTests {
     private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
     private let english = Locale(identifier: "en_US")
 
-    private func label(secondsAgo: TimeInterval) -> String {
+    private func label(secondsAgo: TimeInterval) -> String? {
         VideoAge.label(publishedAt: now.addingTimeInterval(-secondsAgo), now: now, locale: english)
     }
 
@@ -34,9 +34,16 @@ struct VideoAgeTests {
         #expect(label(secondsAgo: 6 * 30 * 86_400) == "6 months ago")
     }
 
-    @Test("A date in the future reads as just now")
+    @Test("A date slightly ahead reads as just now; a premiere still to come has no age")
     func future() {
-        #expect(label(secondsAgo: -500) == "1 minute ago")
+        #expect(label(secondsAgo: -300) == "1 minute ago")
+        #expect(label(secondsAgo: -3 * Self.day) == nil)
+    }
+
+    @Test("Just under a year is 11 months, not 12")
+    func almostAYear() {
+        #expect(label(secondsAgo: 362 * Self.day) == "11 months ago")
+        #expect(label(secondsAgo: 365 * Self.day) == "1 year ago")
     }
 
     @Test("The date text gives the day, with or without a prefix")

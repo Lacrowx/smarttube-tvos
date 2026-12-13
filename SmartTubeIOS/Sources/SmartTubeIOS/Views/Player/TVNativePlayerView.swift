@@ -530,6 +530,12 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 return
             }
             nativeLog.notice("[native] closes \(String(describing: type(of: presented))) to present")
+            // The comments panel hid AVKit's controls and gives them back in its own close, which
+            // closing it from here skips.
+            if presented is UIHostingController<TVCommentsPage?> {
+                controller.playbackControlsIncludeInfoViews = true
+                controller.showsPlaybackControls = true
+            }
             if presented.isBeingDismissed, let coordinator = presented.transitionCoordinator {
                 coordinator.animate(alongsideTransition: nil) { [weak controller] _ in
                     controller?.present(page, animated: true)
@@ -676,16 +682,20 @@ private struct TVNativeContentOverlay: View {
     /// on, and this goes with them.
     private var showsTitle: Bool { model.transportBarVisible && model.hadItem && vm.error == nil }
 
+    /// The video playing now: this view is built once, with the video the player opened with,
+    /// and autoplay or the queue moves on from it.
+    private var current: Video { vm.currentVideo ?? video }
+
     private var title: String {
-        vm.playerInfo?.video.title ?? OriginalTitles.shared.cached(video.id) ?? video.title
+        vm.playerInfo?.video.title ?? OriginalTitles.shared.cached(current.id) ?? current.title
     }
 
-    /// "Channel · 3 days ago"; a live stream has no age.
+    /// "Channel · 3 days ago"; a live or upcoming stream has no age.
     private var channelAndAge: String {
-        let channel = vm.playerInfo?.video.channelTitle ?? video.channelTitle
-        let isLive = vm.playerInfo?.video.isLive ?? video.isLive
-        let published = isLive ? nil : (video.publishedAt ?? vm.publishedAt)
-        return [channel, published.map { VideoAge.label(publishedAt: $0) }]
+        let channel = vm.playerInfo?.video.channelTitle ?? current.channelTitle
+        let isLive = vm.playerInfo?.video.isLive ?? current.isLive
+        let published = isLive || current.isUpcoming ? nil : (current.publishedAt ?? vm.publishedAt)
+        return [channel, published.flatMap { VideoAge.label(publishedAt: $0) }]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 

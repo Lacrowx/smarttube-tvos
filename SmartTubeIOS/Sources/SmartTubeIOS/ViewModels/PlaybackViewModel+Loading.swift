@@ -151,6 +151,8 @@ extension PlaybackViewModel {
         error = nil
         playerInfo = nil
         publishedAt = nil
+        // The last video's like count goes now, not when this one's arrives.
+        likeDislike.beginCounts(youTubeLikes: nil)
         controlsVisible = false
         controlsTimer?.cancel()
         seekDebounceTask?.cancel()

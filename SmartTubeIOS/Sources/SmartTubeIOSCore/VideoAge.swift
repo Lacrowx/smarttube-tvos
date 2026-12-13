@@ -13,7 +13,6 @@ public enum VideoAge {
     /// the unit lengths `InnerTubeAPI.parseRelativeDate` gives its texts, so a date parsed from
     /// "2 years ago" reads "2 years ago" again.
     static func components(publishedAt: Date, now: Date) -> DateComponents {
-        // A date in the future (an approximate date, a clock that is off) reads as just now.
         let elapsed = max(now.timeIntervalSince(publishedAt), minute)
         func count(_ unit: TimeInterval) -> Int { -Int(elapsed / unit) }
         switch elapsed {
@@ -21,14 +20,18 @@ public enum VideoAge {
         case ..<day: return DateComponents(hour: count(hour))
         case ..<(7 * day): return DateComponents(day: count(day))
         case ..<(30 * day): return DateComponents(weekOfMonth: count(7 * day))
-        case ..<(365 * day): return DateComponents(month: count(30 * day))
+        // 360–364 days are 12 thirty-day months, but not yet a year.
+        case ..<(365 * day): return DateComponents(month: max(count(30 * day), -11))
         default: return DateComponents(year: count(365 * day))
         }
     }
 
+    /// `nil` for a date in the future (a premiere or stream that hasn't started).
     public static func label(
         publishedAt: Date, now: Date = Date(), locale: Locale = .autoupdatingCurrent
-    ) -> String {
+    ) -> String? {
+        // A few minutes ahead is an approximate date or a clock that is off: just now.
+        guard publishedAt.timeIntervalSince(now) < 10 * minute else { return nil }
         let formatter = RelativeDateTimeFormatter()
         formatter.locale = locale
         formatter.unitsStyle = .full

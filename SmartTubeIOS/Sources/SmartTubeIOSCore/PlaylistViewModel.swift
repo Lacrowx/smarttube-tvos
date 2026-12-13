@@ -97,8 +97,15 @@ public final class PlaylistViewModel {
         playlistId == HomeFeedComposer.watchLaterPlaylistID
     }
 
-    /// Stops a continuation that never ends; Watch Later holds 5,000 videos at most.
-    static let wholeListPageLimit = 200
+    /// Only stops a continuation that never ends: Watch Later holds 5,000 videos at most, and
+    /// stopping short would drop its newest videos, the ones this order is for.
+    static let wholeListPageLimit = 1_000
+
+    /// Stops a first load when the page is left (a long Watch Later is many requests). A page
+    /// that already shows videos keeps loading its next one: nothing would ask for it again.
+    public func cancelLoading() {
+        if videos.isEmpty { fetchTask?.cancel() }
+    }
 
     private func fetchPage(_ token: String?) async throws -> VideoGroup {
         playlistLog.notice("fetchPlaylistVideos id=\(self.playlistId) page=\(token ?? "first")")
@@ -113,12 +120,16 @@ public final class PlaylistViewModel {
         do {
             var group = try await fetchPage(nextPageToken)
             if Self.showsNewestFirst(playlistId) {
-                var pages = 1
-                while let token = group.nextPageToken, pages < Self.wholeListPageLimit, !Task.isCancelled {
+                var seenTokens = Set<String>()
+                while let token = group.nextPageToken, !Task.isCancelled {
+                    // A token that comes round again, or far too many pages: YouTube is looping.
+                    guard seenTokens.insert(token).inserted, seenTokens.count < Self.wholeListPageLimit else {
+                        playlistLog.error("fetchPlaylistVideos: stopped at \(seenTokens.count) pages, list may be cut")
+                        break
+                    }
                     let next = try await fetchPage(token)
                     group.videos += next.videos
                     group.nextPageToken = next.nextPageToken
-                    pages += 1
                 }
                 group.videos.reverse()
                 group.nextPageToken = nil

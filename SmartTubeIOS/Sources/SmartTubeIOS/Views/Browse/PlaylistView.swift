@@ -18,6 +18,7 @@ public struct PlaylistView: View {
     @State private var vm: PlaylistViewModel
     @State private var selectedVideo: Video?
     @State private var channelDestination: ChannelDestination?
+    @State private var confirmsClearQueue = false
     #if os(iOS)
     @Environment(PlayerRouter.self) private var playerRouter
     #endif
@@ -58,6 +59,7 @@ public struct PlaylistView: View {
         .onAppear {
             vm.load(playlistId: playlistId)
         }
+        .onDisappear { vm.cancelLoading() }
         #if os(tvOS)
         .tvPlayerCover(item: $selectedVideo, api: api)
         #endif
@@ -76,12 +78,16 @@ public struct PlaylistView: View {
         }
     }
 
+    private func clearQueue() {
+        Task {
+            await CurrentQueueStore.shared.clear()
+            dismiss()
+        }
+    }
+
     private var clearQueueButton: some View {
         Button(role: .destructive) {
-            Task {
-                await CurrentQueueStore.shared.clear()
-                dismiss()
-            }
+            clearQueue()
         } label: {
             Label("Clear Queue", systemImage: AppSymbol.trash)
         }
@@ -97,8 +103,18 @@ public struct PlaylistView: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             if playlistId == CurrentQueueStore.playlistID {
-                // Its natural width: squeezed, the label was cut to "Clea…ueue".
-                clearQueueButton.fixedSize()
+                // Its natural width: squeezed, the label was cut to "Clea…ueue". It asks first:
+                // it is the top-most button on the page, one Up and Select away.
+                Button(role: .destructive) {
+                    confirmsClearQueue = true
+                } label: {
+                    Label("Clear Queue", systemImage: AppSymbol.trash)
+                }
+                .fixedSize()
+                .alert("Clear the queue?", isPresented: $confirmsClearQueue) {
+                    Button("Clear Queue", role: .destructive) { clearQueue() }
+                    Button("Cancel", role: .cancel) {}
+                }
             }
         }
         .padding(.horizontal)
@@ -125,7 +141,7 @@ public struct PlaylistView: View {
                                     let captured = displayVideos
                                     await CurrentQueueStore.shared.replaceAll(with: captured)
                                     let startIdx =
-                                        video.playlistIndex ?? captured.firstIndex(where: { $0.id == video.id }) ?? 0
+                                        captured.firstIndex(where: { $0.id == video.id }) ?? 0
                                     selectedVideo = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
                                 }
                             }
@@ -145,7 +161,7 @@ public struct PlaylistView: View {
                                     let captured = displayVideos
                                     await CurrentQueueStore.shared.replaceAll(with: captured)
                                     let startIdx =
-                                        video.playlistIndex ?? captured.firstIndex(where: { $0.id == video.id }) ?? 0
+                                        captured.firstIndex(where: { $0.id == video.id }) ?? 0
                                     let toPlay = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
                                     playerRouter.open(video: toPlay, api: api)
                                 }
@@ -177,8 +193,7 @@ public struct PlaylistView: View {
                                             let captured = displayVideos
                                             await CurrentQueueStore.shared.replaceAll(with: captured)
                                             let startIdx =
-                                                video.playlistIndex ?? captured.firstIndex(where: { $0.id == video.id })
-                                                ?? 0
+                                                captured.firstIndex(where: { $0.id == video.id }) ?? 0
                                             selectedVideo =
                                                 await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
                                         }
@@ -215,7 +230,7 @@ public struct PlaylistView: View {
                                     let captured = displayVideos
                                     await CurrentQueueStore.shared.replaceAll(with: captured)
                                     let startIdx =
-                                        video.playlistIndex ?? captured.firstIndex(where: { $0.id == video.id }) ?? 0
+                                        captured.firstIndex(where: { $0.id == video.id }) ?? 0
                                     let toPlay = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
                                     playerRouter.open(video: toPlay, api: api)
                                 }
@@ -224,7 +239,7 @@ public struct PlaylistView: View {
                                     let captured = displayVideos
                                     await CurrentQueueStore.shared.replaceAll(with: captured)
                                     let startIdx =
-                                        video.playlistIndex ?? captured.firstIndex(where: { $0.id == video.id }) ?? 0
+                                        captured.firstIndex(where: { $0.id == video.id }) ?? 0
                                     selectedVideo = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
                                 }
                                 #endif

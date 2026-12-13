@@ -125,7 +125,9 @@ struct PlaylistPickerSheet: View {
                 if playlist.id == "WL" { WatchLaterMembershipStore.shared.markSaved(video, setVideoId: nil) }
                 if mode == .move, let sourcePlaylistId, let setVideoId = video.setVideoId {
                     try await api.removeFromPlaylist(playlistId: sourcePlaylistId, setVideoId: setVideoId)
-                    if sourcePlaylistId == "WL" { WatchLaterMembershipStore.shared.markRemoved(video.id) }
+                    if sourcePlaylistId == "WL" {
+                        WatchLaterMembershipStore.shared.markRemoved(video.id, entryToken: setVideoId)
+                    }
                 }
                 onFinished(.success(playlist))
             } catch {

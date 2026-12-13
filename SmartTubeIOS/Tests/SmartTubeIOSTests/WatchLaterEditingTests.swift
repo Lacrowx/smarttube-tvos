@@ -48,8 +48,18 @@ struct WatchLaterEditingTests {
         #expect(store.entryToken(for: listed, listedInWatchLater: true) == "WL_ENTRY")
         #expect(store.entryToken(for: listed, listedInWatchLater: false) == nil)
 
-        store.markRemoved(listed.id)
+        store.markRemoved(listed.id, entryToken: "WL_ENTRY")
         #expect(store.entryToken(for: listed, listedInWatchLater: true) == nil)
+
+        // Saved again without a token: the stale listing's spent token must not come back.
+        store.markSaved(listed, setVideoId: nil)
+        #expect(store.entryToken(for: listed, listedInWatchLater: true) == nil)
+
+        // A fresh listing of the video saved again (here or on another device) has a new token.
+        var relisted = listed
+        relisted.setVideoId = "WL_ENTRY_2"
+        store.markRemoved(listed.id)
+        #expect(store.entryToken(for: relisted, listedInWatchLater: true) == "WL_ENTRY_2")
 
         // Saved from another playlist: that playlist's entry token must not be used for Watch Later.
         let fromPlaylist = Video(

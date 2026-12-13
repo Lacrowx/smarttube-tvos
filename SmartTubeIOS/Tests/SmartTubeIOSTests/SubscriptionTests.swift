@@ -149,6 +149,12 @@ struct SubscribedParsingTests {
     @Test("Neither: unknown")
     func unknown() {
         #expect(InnerTubeAPI.parseSubscribed(from: ["contents": ["foo": "bar"]]) == nil)
+        // Two buttons that disagree (another channel's is in the response too): no guess.
+        let conflicting: [String: Any] = [
+            "a": ["subscribeButtonRenderer": ["subscribed": true]],
+            "b": ["subscribeButtonRenderer": ["subscribed": false]],
+        ]
+        #expect(InnerTubeAPI.parseSubscribed(from: conflicting) == nil)
     }
 
     @Test("NextInfo cached before isSubscribed existed still decodes")
@@ -237,7 +243,7 @@ struct SubscriptionStateStoreTests {
         store.updateList(channelIds: [])
 
         let request = Task { await store.setSubscribed(true, channelId: "UCa", api: mock) }
-        while !mock.calls.contains(where: { $0.method == "subscribe" }) { await Task.yield() }
+        for _ in 0..<5_000 where !mock.calls.contains(where: { $0.method == "subscribe" }) { await Task.yield() }
         #expect(store.isSubscribed(to: "UCa") == true)
         #expect(store.pending.contains("UCa"))
         #expect(posted.userInfos.isEmpty)
