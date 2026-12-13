@@ -149,7 +149,7 @@ final class PlaybackQualityManager {
 
     /// Switch to a specific quality. Pass `.auto` to return to Auto (no resolution cap).
     /// - Parameter inPlaceItem: an HLS item whose master already holds every quality (the
-    ///   tvOS AV1 playlist). It is capped with ABR hints instead of being reloaded, since a
+    ///   tvOS AV1 playlist, the WebM remux item). Its resolution is capped instead of being reloaded, since a
     ///   reload would replace it with YouTube's own HLS stream.
     func selectFormat(_ format: VideoFormat?, inPlace inPlaceItem: AVPlayerItem? = nil) {
         let previousLabel = selectedFormat.map { "\($0.height)p" } ?? "Auto"
@@ -177,7 +177,7 @@ final class PlaybackQualityManager {
         qualityTask?.cancel()
         qualityTask = nil
         if let inPlaceItem {
-            applyABRHints(to: inPlaceItem, cap: quality.maxHeight)
+            applyInPlaceCap(to: inPlaceItem, cap: quality.maxHeight)
             return
         }
         guard let delegate else {

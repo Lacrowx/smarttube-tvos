@@ -168,6 +168,11 @@ public struct PlayerInfo: Sendable {
     /// videos list dubs too), then the highest bitrate.
     /// Used together with bestAdaptiveVideoURL for the merge fallback.
     public var bestAdaptiveAudioURL: URL? {
+        bestAdaptiveAudioFormat?.url
+    }
+
+    /// The audio-only MP4 format `bestAdaptiveAudioURL` plays: original language first, then bitrate.
+    public var bestAdaptiveAudioFormat: VideoFormat? {
         let audioOnly = formats.filter {
             $0.mimeType.hasPrefix("audio/mp4") && $0.url != nil
         }
@@ -178,7 +183,7 @@ public struct PlayerInfo: Sendable {
             case false: 0
             }
         }
-        return audioOnly.max { (rank($0), $0.bitrate ?? 0) < (rank($1), $1.bitrate ?? 0) }?.url
+        return audioOnly.max { (rank($0), $0.bitrate ?? 0) < (rank($1), $1.bitrate ?? 0) }
     }
 
     /// AV1 video-only MP4 formats from `minimumHeight` up to `maximumHeight` (`nil` = no cap),

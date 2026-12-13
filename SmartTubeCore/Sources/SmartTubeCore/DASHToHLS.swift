@@ -21,9 +21,11 @@ public struct DASHSegmentIndex: Equatable, Sendable {
     public let initLength: Int64
     public let segments: [Segment]
 
-    /// Peak segment bitrate in bits per second (HLS `BANDWIDTH`).
+    /// Peak segment bitrate in bits per second (HLS `BANDWIDTH`), see `DASHToHLS.peakBitrate`.
     public var peakBitrate: Int {
-        Int(segments.map { Double($0.length) * 8 / max($0.duration, 0.001) }.max() ?? 0)
+        DASHToHLS.peakBitrate(
+            segments: segments.map { (bytes: $0.length, seconds: $0.duration) },
+            targetDuration: DASHToHLS.targetDuration(segments.map(\.duration)))
     }
 
     /// Average bitrate in bits per second (HLS `AVERAGE-BANDWIDTH`).
@@ -143,9 +145,37 @@ public enum DASHToHLS {
         }
     }
 
+    /// HLS `EXT-X-TARGETDURATION` for segments of these durations: the longest, rounded up.
+    public static func targetDuration(_ durations: [Double]) -> Int {
+        Int((durations.max() ?? 1).rounded(.up))
+    }
+
+    /// HLS peak segment bitrate (RFC 8216, 4.3.4.2): the highest rate over any run of
+    /// consecutive segments lasting 0.5 to 1.5 times the target duration, so one very short
+    /// fragment cannot inflate it. Falls back to the overall rate when no run qualifies.
+    public static func peakBitrate(segments: [(bytes: Int64, seconds: Double)], targetDuration: Int) -> Int {
+        let shortest = Double(targetDuration) * 0.5
+        let longest = Double(targetDuration) * 1.5
+        var peak: Double?
+        for start in segments.indices {
+            var bytes: Int64 = 0
+            var seconds = 0.0
+            for segment in segments[start...] {
+                bytes += segment.bytes
+                seconds += segment.seconds
+                if seconds > longest { break }
+                if seconds >= shortest { peak = max(peak ?? 0, Double(bytes) * 8 / seconds) }
+            }
+        }
+        if let peak { return Int(peak) }
+        let totalSeconds = segments.reduce(0) { $0 + $1.seconds }
+        let totalBytes = segments.reduce(Int64(0)) { $0 + $1.bytes }
+        return totalSeconds > 0 ? Int(Double(totalBytes) * 8 / totalSeconds) : 0
+    }
+
     /// VOD media playlist for one DASH file.
     public static func mediaPlaylist(url: URL, index: DASHSegmentIndex) -> String {
-        let target = Int((index.segments.map(\.duration).max() ?? 1).rounded(.up))
+        let target = targetDuration(index.segments.map(\.duration))
         var lines = [
             "#EXTM3U",
             "#EXT-X-VERSION:7",

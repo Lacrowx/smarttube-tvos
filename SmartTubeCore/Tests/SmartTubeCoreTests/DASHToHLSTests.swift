@@ -85,6 +85,25 @@ struct DASHToHLSTests {
         #expect(index.averageBitrate == 2240)  // 3500 B × 8 over 12.5 s
     }
 
+    @Test("a very short last fragment does not inflate the peak bitrate")
+    func shortTrailingSegment() {
+        let segments = [
+            DASHSegmentIndex.Segment(offset: 0, length: 1_000_000, duration: 5),
+            DASHSegmentIndex.Segment(offset: 1_000_000, length: 1_000_000, duration: 5),
+            DASHSegmentIndex.Segment(offset: 2_000_000, length: 100_000, duration: 0.1),
+        ]
+        let index = DASHSegmentIndex(initLength: 100, segments: segments)
+        // Alone the last fragment would be 8 Mbit/s; the HLS peak is taken over windows of at
+        // least half the target duration, so it is 1.1 MB over 5.1 s.
+        #expect(index.peakBitrate == Int(1_100_000.0 * 8 / 5.1))
+    }
+
+    @Test("peak over windows: no window long enough falls back to the overall rate")
+    func peakWithoutQualifyingWindow() {
+        #expect(DASHToHLS.peakBitrate(segments: [(bytes: 1000, seconds: 0.5)], targetDuration: 4) == 16000)
+        #expect(DASHToHLS.peakBitrate(segments: [], targetDuration: 4) == 0)
+    }
+
     @Test("media playlist maps init and every segment as byte ranges of the source URL")
     func mediaPlaylist() throws {
         let sample = file()

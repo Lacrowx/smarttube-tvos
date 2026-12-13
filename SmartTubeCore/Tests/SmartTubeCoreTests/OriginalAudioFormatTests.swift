@@ -75,4 +75,21 @@ struct OriginalAudioFormatTests {
             captionTracks: [], trackingURLs: nil, endCards: [])
         #expect(info.bestAdaptiveAudioURL == URL(string: "https://example.com/high"))
     }
+
+    /// The blocked-network WebM route needs the whole format (its index), with the same ranking.
+    @Test func bestAdaptiveAudioFormat_prefersOriginalOverHigherBitrateDub() {
+        let dub = VideoFormat(
+            label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"mp4a.40.2\"",
+            url: URL(string: "https://example.com/dub"), bitrate: 160_000, isOriginalAudio: false)
+        let original = VideoFormat(
+            label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"mp4a.40.2\"",
+            url: URL(string: "https://example.com/original"), bitrate: 128_000, isOriginalAudio: true)
+        let opus = VideoFormat(
+            label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/webm; codecs=\"opus\"",
+            url: URL(string: "https://example.com/opus"), bitrate: 256_000, isOriginalAudio: true)
+        let info = PlayerInfo(
+            video: Video(id: "v", title: "t", channelTitle: "c"), formats: [dub, opus, original], hlsURL: nil,
+            dashURL: nil, captionTracks: [], trackingURLs: nil, endCards: [])
+        #expect(info.bestAdaptiveAudioFormat?.url == URL(string: "https://example.com/original"))
+    }
 }

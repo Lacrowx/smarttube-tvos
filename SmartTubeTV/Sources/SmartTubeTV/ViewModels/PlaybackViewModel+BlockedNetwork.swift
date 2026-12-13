@@ -142,9 +142,9 @@ extension PlaybackViewModel {
 
     private func playWebM(video: Video, info: PlayerInfo, ladder: [VideoFormat], hdr: Bool) async -> Bool {
         let label = hdr ? "TVSignIn/VP9 HDR" : "TVSignIn/VP9"
-        // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only).
-        let audio = info.formats.filter { $0.mimeType.hasPrefix("audio/mp4") && $0.url != nil }
-            .max { ($0.bitrate ?? 0) < ($1.bitrate ?? 0) }
+        // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only),
+        // the original-language track first, as on the other routes.
+        let audio = info.bestAdaptiveAudioFormat
         guard blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty, let audio
         else {
             blockedLog.notice("[\(label, privacy: .public)] no VP9 above 1080p or no MP4 audio")

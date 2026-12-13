@@ -16,8 +16,9 @@ extension PlaybackViewModel {
         } else {
             qualityLog.notice("[quality] selectFormat → Auto (clearing selectedFormat)")
         }
-        // The tvOS AV1 playlist holds every AV1 height: cap it in place rather than reload.
-        let inPlaceItem = av1PlaylistLoader != nil ? player.currentItem : nil
+        // The tvOS AV1 playlist and the WebM remux item hold every height: cap them in place
+        // rather than reload (a reload only accepts MP4 or YouTube's HLS).
+        let inPlaceItem = av1PlaylistLoader != nil || webMRemuxServer != nil ? player.currentItem : nil
         qualityManager.selectFormat(format, inPlace: inPlaceItem)
         // Refresh Stats for Nerds immediately so the overlay shows the new quality
         // without waiting for the next periodic-observer tick (which may not fire

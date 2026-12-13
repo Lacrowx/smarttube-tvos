@@ -259,11 +259,12 @@ final class WebMRemuxServer: @unchecked Sendable {
     var multivariantPlaylist: String {
         let hlsVariants = variants.enumerated().map { position, variant in
             let average = variant.format.bitrate ?? 0
-            let peak =
-                variant.index.segments.compactMap { segment -> Int? in
-                    guard let end = segment.end, segment.durationSeconds > 0 else { return nil }
-                    return Int(Double(end - segment.start + 1) * 8 / segment.durationSeconds)
-                }.max() ?? average
+            // The last segment is open-ended (size unknown) and left out.
+            let sized = variant.index.segments.compactMap { segment in
+                segment.end.map { (bytes: $0 - segment.start + 1, seconds: segment.durationSeconds) }
+            }
+            let target = DASHToHLS.targetDuration(variant.index.segments.map(\.durationSeconds))
+            let peak = sized.isEmpty ? average : DASHToHLS.peakBitrate(segments: sized, targetDuration: target)
             return DASHToHLS.Variant(
                 uri: "v\(position)/video.m3u8", codecs: variant.configuration.codecString, width: variant.index.width,
                 height: variant.index.height, frameRate: max(variant.format.fps, 1), peakBitrate: max(peak, average),
@@ -281,7 +282,7 @@ final class WebMRemuxServer: @unchecked Sendable {
 
     func mediaPlaylist(_ variant: Variant) -> String {
         let segments = variant.index.segments
-        let target = Int((segments.map(\.durationSeconds).max() ?? 1).rounded(.up))
+        let target = DASHToHLS.targetDuration(segments.map(\.durationSeconds))
         var lines = [
             "#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:\(target)", "#EXT-X-PLAYLIST-TYPE:VOD",
             "#EXT-X-INDEPENDENT-SEGMENTS", "#EXT-X-MAP:URI=\"init.mp4\"",
