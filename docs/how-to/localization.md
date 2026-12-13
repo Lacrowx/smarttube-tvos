@@ -1,30 +1,31 @@
-> status: current (2026-09-11)
+> status: current (2026-12-13)
 
 # Localisation
 
-## Current State (as of May 2026)
+## Current State (as of December 2026)
 
 ### Languages
 | Code | Language | Coverage |
 |------|----------|----------|
-| `ar` | Arabic | 99% |
-| `de` | German | 99% |
+| `ar` | Arabic | 91% |
+| `de` | German | 91% |
 | `en` | English (source) | — |
-| `es` | Spanish | 99% |
-| `fr` | French | 99% |
-| `hi` | Hindi | 99% |
-| `id` | Indonesian | 99% |
-| `it` | Italian | 99% |
-| `ja` | Japanese | 99% |
-| `ko` | Korean | 99% |
-| `pt-BR` | Portuguese (Brazil) | 99% |
-| `ru` | Russian | 99% |
-| `sr` | Serbian | 99% |
-| `hr` | Croatian | 99% |
-| `tr` | Turkish | 99% |
-| `zh-Hans` | Chinese (Simplified) | 99% |
+| `es` | Spanish | 91% |
+| `fr` | French | 91% |
+| `hi` | Hindi | 91% |
+| `id` | Indonesian | 91% |
+| `it` | Italian | 91% |
+| `ja` | Japanese | 91% |
+| `ko` | Korean | 91% |
+| `pt-BR` | Portuguese (Brazil) | 91% |
+| `ru` | Russian | 91% |
+| `sr` | Serbian | 91% |
+| `hr` | Croatian | 91% |
+| `tr` | Turkish | 91% |
+| `zh-Hans` | Chinese (Simplified) | 91% |
 
-**Total keys: 261.** The 3 intentionally untranslated keys are the empty key, `%lld`, and `%lld s` — these are format-specifier-only strings that need no translation.
+**Total keys: 206** (plus the empty key). 18 keys added after the last translation pass have no translations yet
+(Parental Controls, the playlist actions, Hide Watched Videos and a few others); run the script below to fill them in.
 
 The strings file lives at:
 ```
