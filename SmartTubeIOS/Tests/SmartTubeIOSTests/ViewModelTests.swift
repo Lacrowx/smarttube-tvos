@@ -49,6 +49,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     var searchResult: VideoGroup = VideoGroup(title: "Search", videos: [])
     var suggestionsResult: [String] = []
     var playlistVideosResult: VideoGroup = VideoGroup(title: "Playlist", videos: [])
+    /// Later pages of a playlist, by the continuation token that fetches each.
+    var playlistPagesByToken: [String: VideoGroup] = [:]
     var errorToThrow: Error? = nil
     /// Thrown only by `subscribe` / `unsubscribe`.
     var subscriptionError: Error?
@@ -202,6 +204,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     func fetchPlaylistVideos(playlistId: String, continuationToken: String?) async throws -> VideoGroup {
         calls.append(Call(method: "fetchPlaylistVideos", args: [playlistId, continuationToken ?? "nil"]))
         if let e = errorToThrow { throw e }
+        if let token = continuationToken, let page = playlistPagesByToken[token] { return page }
         return playlistVideosResult
     }
 

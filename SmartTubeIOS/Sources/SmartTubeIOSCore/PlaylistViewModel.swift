@@ -90,13 +90,38 @@ public final class PlaylistViewModel {
         fetchTask = Task { await fetch() }
     }
 
+    /// Watch Later shows the videos added last first. YouTube lists it in the order they were
+    /// added and a page at a time, so the newest are on the last page: the whole list is
+    /// fetched before any of it shows.
+    static func showsNewestFirst(_ playlistId: String) -> Bool {
+        playlistId == HomeFeedComposer.watchLaterPlaylistID
+    }
+
+    /// Stops a continuation that never ends; Watch Later holds 5,000 videos at most.
+    static let wholeListPageLimit = 200
+
+    private func fetchPage(_ token: String?) async throws -> VideoGroup {
+        playlistLog.notice("fetchPlaylistVideos id=\(self.playlistId) page=\(token ?? "first")")
+        return try await retryWithBackoff(label: "PlaylistVM") {
+            try await api.fetchPlaylistVideos(playlistId: self.playlistId, continuationToken: token)
+        }
+    }
+
     private func fetch() async {
         isLoading = true
         defer { isLoading = false }
-        playlistLog.notice("fetchPlaylistVideos id=\(self.playlistId) page=\(self.nextPageToken ?? "first")")
         do {
-            let group = try await retryWithBackoff(label: "PlaylistVM") {
-                try await api.fetchPlaylistVideos(playlistId: self.playlistId, continuationToken: self.nextPageToken)
+            var group = try await fetchPage(nextPageToken)
+            if Self.showsNewestFirst(playlistId) {
+                var pages = 1
+                while let token = group.nextPageToken, pages < Self.wholeListPageLimit, !Task.isCancelled {
+                    let next = try await fetchPage(token)
+                    group.videos += next.videos
+                    group.nextPageToken = next.nextPageToken
+                    pages += 1
+                }
+                group.videos.reverse()
+                group.nextPageToken = nil
             }
             if !Task.isCancelled {
                 // Tag each video with the playlistId and its position so the player
