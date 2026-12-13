@@ -7,26 +7,25 @@
 ### Languages
 | Code | Language | Coverage |
 |------|----------|----------|
-| `ar` | Arabic | 95% |
-| `de` | German | 95% |
+| `ar` | Arabic | 100% |
+| `de` | German | 100% |
 | `en` | English (source) | — |
-| `es` | Spanish | 95% |
-| `fr` | French | 95% |
-| `hi` | Hindi | 95% |
-| `id` | Indonesian | 95% |
-| `it` | Italian | 95% |
-| `ja` | Japanese | 95% |
-| `ko` | Korean | 95% |
-| `pt-BR` | Portuguese (Brazil) | 95% |
-| `ru` | Russian | 95% |
-| `sr` | Serbian | 95% |
-| `hr` | Croatian | 95% |
-| `tr` | Turkish | 95% |
-| `zh-Hans` | Chinese (Simplified) | 95% |
+| `es` | Spanish | 100% |
+| `fr` | French | 100% |
+| `hi` | Hindi | 100% |
+| `id` | Indonesian | 100% |
+| `it` | Italian | 100% |
+| `ja` | Japanese | 100% |
+| `ko` | Korean | 100% |
+| `pt-BR` | Portuguese (Brazil) | 100% |
+| `ru` | Russian | 100% |
+| `sr` | Serbian | 100% |
+| `hr` | Croatian | 100% |
+| `tr` | Turkish | 100% |
+| `zh-Hans` | Chinese (Simplified) | 100% |
 
-**Total keys: 186** (plus the empty key). 176 are translated in all 15 languages; the 10 keys
-added in December 2026 (blocked channels, the settings reset and the Stats for Nerds hint) are
-English-only until the script below is run. Check with the coverage snippet at the end.
+**Total keys: 186** (plus the empty key). All 186 are translated in all 15 languages. Check with
+the coverage snippet at the end.
 
 The strings file lives at:
 ```
