@@ -27,11 +27,11 @@ public struct NextInfo: Sendable, Codable {
     public let chapters: [Chapter]
     /// Whether the account subscribes to the video's channel, when the signed-in response says;
     /// `nil` signed out or when it doesn't (see `InnerTubeAPI.parseSubscribed`).
-    public var isSubscribed: Bool? = nil
+    public var isSubscribed: Bool?
     /// The video's like count, when the response carries one (`InnerTubeAPI.parseLikeCount`).
-    public var likeCount: Int? = nil
+    public var likeCount: Int?
     /// When the video was published, when the response says (`InnerTubeAPI.parsePublishedDate`).
-    public var publishedAt: Date? = nil
+    public var publishedAt: Date?
 }
 
 // MARK: - Comment

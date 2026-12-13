@@ -28,7 +28,7 @@ struct PlaylistPickerSheet: View {
     let onFinished: (Result<PlaylistInfo, Error>) -> Void
     /// Closes the picker when it isn't a SwiftUI sheet (the player presents it from UIKit,
     /// where `dismiss` can't reach it). Back closes it too.
-    var close: (@MainActor () -> Void)? = nil
+    var close: (@MainActor () -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var playlists: [PlaylistInfo] = []

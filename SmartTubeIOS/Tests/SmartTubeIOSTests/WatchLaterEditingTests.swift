@@ -9,13 +9,13 @@ import Testing
 @MainActor
 struct WatchLaterEditingTests {
 
-    private func freshStore() -> WatchLaterMembershipStore {
-        WatchLaterMembershipStore(defaults: UserDefaults(suiteName: "wl-edit-\(UUID().uuidString)")!)
+    private func freshStore() throws -> WatchLaterMembershipStore {
+        WatchLaterMembershipStore(defaults: try #require(UserDefaults(suiteName: "wl-edit-\(UUID().uuidString)")))
     }
 
     @Test("Save records the video with the entry token YouTube returned; remove uses it")
     func saveThenRemove() async throws {
-        let store = freshStore()
+        let store = try freshStore()
         let mock = MockInnerTubeAPI()
         mock.addToWatchLaterResult = "ENTRY_1"
         let video = Video(id: "vid_save_1", title: "T", channelTitle: "C")
@@ -32,8 +32,8 @@ struct WatchLaterEditingTests {
     }
 
     @Test("A failed save records nothing")
-    func failedSave() async {
-        let store = freshStore()
+    func failedSave() async throws {
+        let store = try freshStore()
         let mock = MockInnerTubeAPI()
         mock.watchLaterError = URLError(.notConnectedToInternet)
         let video = Video(id: "vid_save_2", title: "T", channelTitle: "C")
@@ -42,8 +42,8 @@ struct WatchLaterEditingTests {
     }
 
     @Test("Entry token: the Watch Later listing's own, unless removed since; never another playlist's")
-    func entryTokens() {
-        let store = freshStore()
+    func entryTokens() throws {
+        let store = try freshStore()
         let listed = Video(id: "vid_wl_1", title: "T", channelTitle: "C", playlistId: "WL", setVideoId: "WL_ENTRY")
         #expect(store.entryToken(for: listed, listedInWatchLater: true) == "WL_ENTRY")
         #expect(store.entryToken(for: listed, listedInWatchLater: false) == nil)

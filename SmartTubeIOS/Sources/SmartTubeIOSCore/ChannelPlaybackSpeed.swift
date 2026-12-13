@@ -57,7 +57,7 @@ public enum ChannelPlaybackSpeed {
         (Double(rate) * 100).rounded() / 100
     }
 
-    static func same(_ a: Double, _ b: Double) -> Bool {
-        abs(a - b) < tolerance
+    static func same(_ lhs: Double, _ rhs: Double) -> Bool {
+        abs(lhs - rhs) < tolerance
     }
 }

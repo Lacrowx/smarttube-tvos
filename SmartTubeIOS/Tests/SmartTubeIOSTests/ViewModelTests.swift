@@ -154,13 +154,13 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     func subscribe(channelId: String) async throws {
         calls.append(Call(method: "subscribe", args: [channelId]))
         await subscriptionGate?()
-        if let e = subscriptionError ?? errorToThrow { throw e }
+        if let error = subscriptionError ?? errorToThrow { throw error }
     }
 
     func unsubscribe(channelId: String) async throws {
         calls.append(Call(method: "unsubscribe", args: [channelId]))
         await subscriptionGate?()
-        if let e = subscriptionError ?? errorToThrow { throw e }
+        if let error = subscriptionError ?? errorToThrow { throw error }
     }
 
     /// Related videos per video ID for `fetchNextInfo`.
@@ -210,13 +210,13 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     func addToWatchLater(videoId: String) async throws -> String? {
         calls.append(Call(method: "addToWatchLater", args: [videoId]))
-        if let e = watchLaterError ?? errorToThrow { throw e }
+        if let error = watchLaterError ?? errorToThrow { throw error }
         return addToWatchLaterResult
     }
 
     func removeFromWatchLater(setVideoId: String) async throws {
         calls.append(Call(method: "removeFromWatchLater", args: [setVideoId]))
-        if let e = watchLaterError ?? errorToThrow { throw e }
+        if let error = watchLaterError ?? errorToThrow { throw error }
     }
 
     func addToPlaylist(playlistId: String, videoId: String) async throws {

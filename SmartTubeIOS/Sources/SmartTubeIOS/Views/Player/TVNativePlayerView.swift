@@ -382,10 +382,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             }
             if let watchLater = state.watchLater {
                 children.append(watchLaterAction(watchLater))
-                children.append(
-                    UIAction(title: "Save to Playlist…", image: UIImage(systemName: AppSymbol.addToPlaylist)) {
-                        [weak self] _ in self?.presentPlaylistPicker()
-                    })
+                let saveToPlaylist = UIAction(
+                    title: "Save to Playlist…", image: UIImage(systemName: AppSymbol.addToPlaylist)
+                ) { [weak self] _ in self?.presentPlaylistPicker() }
+                children.append(saveToPlaylist)
             }
             let sleepOff = UIAction(title: "Off", state: state.sleepTimerMinutes == nil ? .on : .off) { _ in
                 vm.setSleepTimer(minutes: nil)
