@@ -35,4 +35,10 @@ struct FallbackCascadeTests {
         #expect(!FallbackCascade.runsAnotherPass(after: 1, sawNetworkError: false))
         #expect(!FallbackCascade.runsAnotherPass(after: FallbackCascade.maxPasses, sawNetworkError: true))
     }
+
+    @Test("the retry text counts the passes that can actually run")
+    func statusText() {
+        #expect(FallbackCascade.statusMessage(pass: 1) == "Trying alternative sources\u{2026}")
+        #expect(FallbackCascade.statusMessage(pass: 2) == "Retrying (2/2)\u{2026}")
+    }
 }

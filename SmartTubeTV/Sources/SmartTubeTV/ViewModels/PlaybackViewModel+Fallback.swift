@@ -136,7 +136,7 @@ extension PlaybackViewModel {
             guard !Task.isCancelled else { return }
             retryAttempts = pass
             isLoading = true
-            retryStatusMessage = pass == 1 ? "Trying alternative sources\u{2026}" : "Retrying (\(pass)/3)\u{2026}"
+            retryStatusMessage = FallbackCascade.statusMessage(pass: pass)
             playerLog.notice("Fallback pass \(pass)/\(FallbackCascade.maxPasses) for \(video.id)")
 
             // Evict the stale cache entry so each pass gets fresh signed URLs.

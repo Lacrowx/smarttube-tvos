@@ -40,4 +40,9 @@ enum FallbackCascade {
     static func runsAnotherPass(after pass: Int, sawNetworkError: Bool) -> Bool {
         sawNetworkError && pass < maxPasses
     }
+
+    /// The status text shown under the spinner while a pass runs.
+    static func statusMessage(pass: Int) -> String {
+        pass == 1 ? "Trying alternative sources\u{2026}" : "Retrying (\(pass)/\(maxPasses))\u{2026}"
+    }
 }
