@@ -8,5 +8,4 @@
 610 SmartTubeCore/Sources/SmartTubeCore/VideoPreloadCache.swift
 1341 SmartTubeCore/Tests/SmartTubeCoreTests/ModelTests.swift
 720 SmartTubeCore/Tests/SmartTubeCoreTests/ViewModelTests.swift
-690 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift
 811 SmartTubeTV/Sources/SmartTubeTV/Views/Player/TVNativePlayerView.swift
