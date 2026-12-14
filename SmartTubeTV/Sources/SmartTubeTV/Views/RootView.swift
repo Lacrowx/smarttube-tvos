@@ -116,7 +116,7 @@ struct MainTVTabView: View {
 
     @ViewBuilder private func destination(for section: AppSection) -> some View {
         switch section {
-        case .home: TVHomeView(api: api)
+        case .home: TVHomeView()
         case .search: TVSearchView()
         case .library: LibraryView(requestedSection: $requestedLibrarySection)
         case .settings: SettingsView()

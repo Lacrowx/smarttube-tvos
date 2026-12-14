@@ -57,7 +57,7 @@ public struct LibraryView: View {
         .toolbar(.hidden, for: .navigationBar)
         .tvPlayerCover(item: $selectedVideo, api: api)
         .navigationDestination(item: $selectedPlaylist) { stub in
-            PlaylistView(playlistId: stub.id, playlistTitle: stub.title, api: api)
+            PlaylistView(playlistId: stub.id, playlistTitle: stub.title)
         }
         .navigationDestination(item: $channelDestination) { dest in
             ChannelView(channelId: dest.channelId, api: api)

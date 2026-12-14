@@ -13,15 +13,15 @@ public struct PlaylistView: View {
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.dismiss) private var dismiss
-    @State private var vm: PlaylistViewModel
+    @State private var model = LazyModel<PlaylistViewModel>()
+    private var vm: PlaylistViewModel { model { PlaylistViewModel(api: api) } }
     @State private var selectedVideo: Video?
     @State private var channelDestination: ChannelDestination?
     @State private var confirmsClearQueue = false
 
-    public init(playlistId: String, playlistTitle: String, api: InnerTubeAPI) {
+    public init(playlistId: String, playlistTitle: String) {
         self.playlistId = playlistId
         self.playlistTitle = playlistTitle
-        _vm = State(initialValue: PlaylistViewModel(api: api))
     }
 
     public var body: some View {

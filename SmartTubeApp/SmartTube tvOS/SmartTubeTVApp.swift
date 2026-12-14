@@ -6,45 +6,21 @@ import SwiftUI
 /// the user reads a code on screen and activates on their phone at yt.be/activate.
 @main
 struct SmartTubeTVApp: App {
-    // Declared without default values so that init() can build them from one SettingsStore.
-    @State private var api: InnerTubeAPI
-    @State private var authService: AuthService
-    @State private var browseViewModel: BrowseViewModel
-    @State private var searchViewModel: SearchViewModel
-    @State private var settingsStore: SettingsStore
+    /// Built once: the shared client, stores and long-lived view models.
+    @State private var services: AppServices
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         UserDefaultsSizeWatch.start()
-        let settingsStore = SettingsStore()
-        let api = InnerTubeAPI(authToken: nil)
-        _api = State(initialValue: api)
-        let authService = AuthService()
-        // A signed-in request that comes back 401 gets one refresh and one retry.
-        Task { await api.setTokenRefresher { await authService.refreshAfterUnauthorized() } }
-        _authService = State(initialValue: authService)
-        _browseViewModel = State(initialValue: BrowseViewModel(api: api))
-        _searchViewModel = State(initialValue: SearchViewModel(api: api))
-        _settingsStore = State(initialValue: settingsStore)
+        _services = State(initialValue: AppServices())
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environment(authService)
-                .environment(browseViewModel)
-                .environment(searchViewModel)
-                .environment(settingsStore)
-                .environment(\.innerTubeAPI, api)
-                .onChange(of: authService.accessToken, initial: true) { _, newToken in
-                    Task {
-                        await api.setAuthToken(newToken)
-                        await browseViewModel.updateAuthToken(newToken)
-                    }
+                .appServices(services)
+                .onChange(of: services.auth.accessToken, initial: true) { _, _ in
                     warmUpSolverIfSignedIn()
-                }
-                .onChange(of: settingsStore.settings.historyState, initial: true) { _, newState in
-                    browseViewModel.updateHistoryEnabled(newState == .enabled)
                 }
         }
         // The refresh timer doesn't run while the Apple TV sleeps, so the token can be
@@ -52,8 +28,8 @@ struct SmartTubeTVApp: App {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task {
-                    await authService.refreshIfNeeded()
-                    authService.handleForeground()
+                    await services.auth.refreshIfNeeded()
+                    services.auth.handleForeground()
                 }
                 warmUpSolverIfSignedIn()
             }
@@ -63,7 +39,7 @@ struct SmartTubeTVApp: App {
     /// The signed-in stream routes solve YouTube's `n` challenge; preparing the solver ahead
     /// makes the first video start sooner. Re-run on wake picks up a newer player script.
     private func warmUpSolverIfSignedIn() {
-        guard authService.accessToken != nil else { return }
+        guard services.auth.accessToken != nil else { return }
         NChallengeSolverWarmUp.start()
     }
 }

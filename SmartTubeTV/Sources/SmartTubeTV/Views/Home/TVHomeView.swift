@@ -15,12 +15,11 @@ extension Notification.Name {
 // the system tab bar hides as soon as focus moves into the rows.
 
 struct TVHomeView: View {
-    let api: InnerTubeAPI
-
     @Environment(AuthService.self) private var auth
+    @Environment(TVHomeFeedViewModel.self) private var vm
+    @Environment(\.innerTubeAPI) private var api
     @Environment(SettingsStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
-    @State private var vm: TVHomeFeedViewModel
     @State private var selectedVideo: Video?
     @State private var selectedPlaylist: PlaylistInfo?
     @State private var channelDestination: ChannelDestination?
@@ -36,11 +35,6 @@ struct TVHomeView: View {
     /// How far down still counts as the top: the featured card can sit a little below it.
     private static let atTopTolerance: CGFloat = 200
     private static let refreshBadgeMinimum: Duration = .seconds(1.2)
-
-    init(api: InnerTubeAPI) {
-        self.api = api
-        _vm = State(initialValue: TVHomeFeedViewModel(api: api))
-    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -107,7 +101,7 @@ struct TVHomeView: View {
         }
         .tvPlayerCover(item: $selectedVideo, api: api)
         .navigationDestination(item: $selectedPlaylist) { playlist in
-            PlaylistView(playlistId: playlist.id, playlistTitle: playlist.title, api: api)
+            PlaylistView(playlistId: playlist.id, playlistTitle: playlist.title)
         }
         .navigationDestination(item: $channelDestination) { destination in
             ChannelView(channelId: destination.channelId, api: api)

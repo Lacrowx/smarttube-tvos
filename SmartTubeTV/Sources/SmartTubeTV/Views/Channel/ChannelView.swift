@@ -15,7 +15,9 @@ private enum ChannelFilter: String, CaseIterable {
 
 public struct ChannelView: View {
     public let channelId: String
-    @State private var vm: ChannelViewModel
+    private let pageAPI: InnerTubeAPI
+    @State private var model = LazyModel<ChannelViewModel>()
+    private var vm: ChannelViewModel { model { ChannelViewModel(api: pageAPI) } }
     @State private var selectedVideo: Video?
     @State private var shortsPresentation: ShortsPresentation?
     @State private var channelDestination: ChannelDestination?
@@ -29,7 +31,7 @@ public struct ChannelView: View {
     /// session for every channel shown.
     public init(channelId: String, api: InnerTubeAPI) {
         self.channelId = channelId
-        _vm = State(initialValue: ChannelViewModel(api: api))
+        pageAPI = api
     }
 
     public var body: some View {
