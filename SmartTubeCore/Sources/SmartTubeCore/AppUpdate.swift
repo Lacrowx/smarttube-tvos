@@ -45,7 +45,11 @@ public struct AppUpdate: Equatable, Sendable, Identifiable {
         let address = channel == .beta ? ProjectLinks.releases : ProjectLinks.latestRelease
         guard let url = URL(string: address) else { return nil }
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        let (data, _) = try await session.data(for: request)
+        let (data, response) = try await session.data(for: request)
+        // GitHub's rate limit and outages answer with an error page, not releases.
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
         return switch channel {
         case .stable: try AppUpdate(gitHubRelease: data, installedVersion: installedVersion)
         case .beta: try newest(inGitHubReleases: data, installedVersion: installedVersion)

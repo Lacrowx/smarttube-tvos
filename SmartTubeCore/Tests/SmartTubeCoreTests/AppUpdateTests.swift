@@ -3,8 +3,36 @@ import Testing
 
 @testable import SmartTubeCore
 
+/// Answers every request with status 503 and a list of releases newer than any installed version.
+private final class UnavailableURLProtocol: URLProtocol, @unchecked Sendable {
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url,
+            let response = HTTPURLResponse(url: url, statusCode: 503, httpVersion: nil, headerFields: nil)
+        else { return }
+        let body = #"[{"tag_name":"99.0","assets":[{"name":"SmartTube.ipa"}]}]"#
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
 @Suite("AppUpdate")
 struct AppUpdateTests {
+
+    @Test("An error status is an error, whatever its body holds")
+    func errorStatusThrows() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [UnavailableURLProtocol.self]
+        await #expect(throws: URLError.self) {
+            try await AppUpdate.fetch(
+                installedVersion: "5.8", channel: .beta, session: URLSession(configuration: config))
+        }
+    }
 
     private func releaseJSON(
         _ tag: String, notes: String? = nil, files: [String] = ["SmartTube-5.9.ipa"], draft: Bool = false
