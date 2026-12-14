@@ -23,9 +23,14 @@ final class LikeDislikeController {
         self.logError = logError
     }
 
+    /// Counts every change of `likeStatus`, so a failed request rolls back only when nothing
+    /// (another vote, the next video) has changed it since.
+    private var changes = 0
+
     /// Seeds `likeStatus` from a previously-fetched `nextInfo` without making an API call.
     func setLikeStatus(_ status: LikeStatus) {
         likeStatus = status
+        changes += 1
     }
 
     // MARK: Counts
@@ -47,11 +52,13 @@ final class LikeDislikeController {
     }
 
     /// Optimistic update; rolls back on failure.
-    func like(videoId: String?) {
-        guard let videoId else { return }
+    @discardableResult
+    func like(videoId: String?) -> Task<Void, Never>? {
+        guard let videoId else { return nil }
         let prev = likeStatus
-        likeStatus = prev == .like ? .none : .like
-        Task {
+        setLikeStatus(prev == .like ? .none : .like)
+        let change = changes
+        return Task {
             do {
                 if prev == .like {
                     try await api.removeLike(videoId: videoId)
@@ -59,18 +66,20 @@ final class LikeDislikeController {
                     try await api.like(videoId: videoId)
                 }
             } catch {
-                self.likeStatus = prev
+                if self.changes == change { self.setLikeStatus(prev) }
                 logError("like failed: \(String(describing: error))")
             }
         }
     }
 
     /// Optimistic update; rolls back on failure.
-    func dislike(videoId: String?) {
-        guard let videoId else { return }
+    @discardableResult
+    func dislike(videoId: String?) -> Task<Void, Never>? {
+        guard let videoId else { return nil }
         let prev = likeStatus
-        likeStatus = prev == .dislike ? .none : .dislike
-        Task {
+        setLikeStatus(prev == .dislike ? .none : .dislike)
+        let change = changes
+        return Task {
             do {
                 if prev == .dislike {
                     try await api.removeLike(videoId: videoId)
@@ -78,7 +87,7 @@ final class LikeDislikeController {
                     try await api.dislike(videoId: videoId)
                 }
             } catch {
-                self.likeStatus = prev
+                if self.changes == change { self.setLikeStatus(prev) }
                 logError("dislike failed: \(String(describing: error))")
             }
         }

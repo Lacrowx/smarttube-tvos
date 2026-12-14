@@ -97,9 +97,11 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
         videoId: String, cpn: String, trackingURLs: PlaybackTrackingURLs?, lengthSeconds: TimeInterval,
         segmentStart: TimeInterval, segmentEnd: TimeInterval, final: Bool
     ) {}
-    func like(videoId: String) {}
-    func dislike(videoId: String) {}
-    func removeLike(videoId: String) {}
+    private var voteError: (any Error)?
+    func failVotes() { voteError = APIError.unavailable("vote") }
+    func like(videoId: String) throws { if let voteError { throw voteError } }
+    func dislike(videoId: String) throws { if let voteError { throw voteError } }
+    func removeLike(videoId: String) throws { if let voteError { throw voteError } }
     func fetchComments(videoId: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
     func fetchMoreComments(continuation: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
 
