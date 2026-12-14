@@ -413,8 +413,9 @@ extension InnerTubeAPI {
 
     /// Parses related / suggested videos from a `/next` response.
     /// Related videos appear in `secondaryResults`, as `lockupViewModel` (current WEB
-    /// responses) or `compactVideoRenderer` (older ones).
-    nonisolated private func parseRelatedVideos(from json: [String: Any]) -> [Video] {
+    /// responses) or `compactVideoRenderer` (older ones); any item renderer of
+    /// `videoItemRenderers` is read. Shorts shelves are not related videos.
+    nonisolated func parseRelatedVideos(from json: [String: Any]) -> [Video] {
         var videos: [Video] = []
         var rendererKeysFound: Set<String> = []
         func walk(_ obj: Any, depth: Int = 0) {
@@ -422,13 +423,8 @@ extension InnerTubeAPI {
             if let dict = obj as? [String: Any] {
                 // Collect any *Renderer keys for diagnostics
                 for k in dict.keys where k.hasSuffix("Renderer") { rendererKeysFound.insert(k) }
-                if let r = dict["compactVideoRenderer"] as? [String: Any],
-                    let v = parseVideoRenderer(r)
-                {
-                    videos.append(v)
-                } else if let lockup = dict["lockupViewModel"] as? [String: Any],
-                    let video = parseLockupViewModel(lockup)
-                {
+                if dict["reelShelfRenderer"] != nil { return }
+                if let (_, video) = videoItem(in: dict), let video {
                     videos.append(video)
                 } else {
                     for value in dict.values { walk(value, depth: depth + 1) }

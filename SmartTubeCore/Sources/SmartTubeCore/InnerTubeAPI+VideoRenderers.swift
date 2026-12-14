@@ -155,60 +155,24 @@ extension InnerTubeAPI {
                     return
                 }
 
-                if let renderer = dict["tileRenderer"] as? [String: Any] {
-                    // TVHTML5 client (subs, history, home) — Android ItemWrapper.tileRenderer
-                    if var v = parseTileRenderer(renderer) {
-                        if v.publishedAt == nil { v.publishedAt = currentSectionDate }
-                        videos.append(v)
-                        rendererHits["tileRenderer", default: 0] += 1
+                if let (key, video) = videoItem(in: dict) {
+                    if var video {
+                        // History groups items under a dated section header.
+                        if video.publishedAt == nil { video.publishedAt = currentSectionDate }
+                        videos.append(video)
+                        rendererHits[key, default: 0] += 1
                     } else {
-                        rendererMisses["tileRenderer", default: 0] += 1
-                    }
-                } else if let renderer = dict["videoRenderer"] as? [String: Any] {
-                    if let v = parseVideoRenderer(renderer) {
-                        videos.append(v)
-                        rendererHits["videoRenderer", default: 0] += 1
-                    } else {
-                        rendererMisses["videoRenderer", default: 0] += 1
-                    }
-                } else if let renderer = dict["gridVideoRenderer"] as? [String: Any] {
-                    if let v = parseVideoRenderer(renderer) {
-                        videos.append(v)
-                        rendererHits["gridVideoRenderer", default: 0] += 1
-                    } else {
-                        rendererMisses["gridVideoRenderer", default: 0] += 1
-                    }
-                } else if let renderer = dict["reelItemRenderer"] as? [String: Any] {
-                    if let v = parseReelItemRenderer(renderer) {
-                        videos.append(v)
-                        rendererHits["reelItemRenderer", default: 0] += 1
-                    } else {
-                        rendererMisses["reelItemRenderer", default: 0] += 1
+                        rendererMisses[key, default: 0] += 1
                     }
                 } else if let renderer = dict["richItemRenderer"] as? [String: Any],
                     let content = renderer["content"] as? [String: Any]
                 {
-                    if let videoRenderer = content["videoRenderer"] as? [String: Any] {
-                        if let v = parseVideoRenderer(videoRenderer) {
-                            videos.append(v)
-                            rendererHits["richItem/videoRenderer", default: 0] += 1
+                    if let (key, video) = videoItem(in: content) {
+                        if let video {
+                            videos.append(video)
+                            rendererHits["richItem/\(key)", default: 0] += 1
                         } else {
-                            rendererMisses["richItem/videoRenderer", default: 0] += 1
-                        }
-                    } else if let reelRenderer = content["reelItemRenderer"] as? [String: Any] {
-                        if let v = parseReelItemRenderer(reelRenderer) {
-                            videos.append(v)
-                            rendererHits["richItem/reelItemRenderer", default: 0] += 1
-                        } else {
-                            rendererMisses["richItem/reelItemRenderer", default: 0] += 1
-                        }
-                    } else if let lockup = content["lockupViewModel"] as? [String: Any] {
-                        // WEB home v2: richItemRenderer wraps lockupViewModel
-                        if let v = parseLockupViewModel(lockup) {
-                            videos.append(v)
-                            rendererHits["richItem/lockupViewModel", default: 0] += 1
-                        } else {
-                            rendererMisses["richItem/lockupViewModel", default: 0] += 1
+                            rendererMisses["richItem/\(key)", default: 0] += 1
                         }
                     } else if let token = Self.continuationItemToken(in: content) {
                         // Continuation token nested inside richItemRenderer
@@ -220,40 +184,6 @@ extension InnerTubeAPI {
                             "parseVideoGroup: unknown richItem content keys: [\(unknownKeys, privacy: .public)]")
                         rendererMisses["richItem/unknown", default: 0] += 1
                         for value in content.values { walk(value, depth: depth + 1) }
-                    }
-                } else if let renderer = dict["compactVideoRenderer"] as? [String: Any] {
-                    if let v = parseVideoRenderer(renderer) {
-                        videos.append(v)
-                        rendererHits["compactVideoRenderer", default: 0] += 1
-                    } else {
-                        rendererMisses["compactVideoRenderer", default: 0] += 1
-                    }
-                } else if let renderer = dict["playlistVideoRenderer"] as? [String: Any] {
-                    // WEB browse response for VL<playlistId> — playlist video items
-                    // BUG-012 fix: use parsePlaylistVideoRenderer instead of parseVideoRenderer
-                    // so shortBylineText/shortViewCountText fields are read correctly.
-                    if let v = parsePlaylistVideoRenderer(renderer) {
-                        videos.append(v)
-                        rendererHits["playlistVideoRenderer", default: 0] += 1
-                    } else {
-                        rendererMisses["playlistVideoRenderer", default: 0] += 1
-                    }
-                } else if let renderer = dict["lockupViewModel"] as? [String: Any] {
-                    // WEB home v2 (LockupItem in Android) — lockupViewModel
-                    if let v = parseLockupViewModel(renderer) {
-                        videos.append(v)
-                        rendererHits["lockupViewModel", default: 0] += 1
-                    } else {
-                        rendererMisses["lockupViewModel", default: 0] += 1
-                    }
-                } else if let renderer = dict["shortsLockupViewModel"] as? [String: Any] {
-                    // WEB search results — YouTube returns Shorts in shortsLockupViewModel
-                    // inside reelShelfRenderer items instead of videoRenderer (2026-05-28).
-                    if let v = parseShortsLockupViewModel(renderer) {
-                        videos.append(v)
-                        rendererHits["shortsLockupViewModel", default: 0] += 1
-                    } else {
-                        rendererMisses["shortsLockupViewModel", default: 0] += 1
                     }
                 } else if let token = Self.continuationItemToken(in: dict) {
                     noteToken(token)
@@ -275,6 +205,43 @@ extension InnerTubeAPI {
             "parseVideoGroup '\(title ?? "nil", privacy: .public)' → \(videos.count, privacy: .public) videos (\(videos.count - shortsCount, privacy: .public) regular, \(shortsCount, privacy: .public) shorts), nextPage=\((nextPageToken ?? shelfPageToken) != nil ? "yes" : "no", privacy: .public) | hits: \(hitsDesc.isEmpty ? "none" : hitsDesc, privacy: .public) | misses: \(missDesc.isEmpty ? "none" : missDesc, privacy: .public)"
         )
         return VideoGroup(title: title, videos: videos, nextPageToken: nextPageToken ?? shelfPageToken)
+    }
+
+    // MARK: - Item renderers
+
+    /// A feed item renderer that parses into a `Video`.
+    struct VideoItemRenderer: Sendable {
+        let key: String
+        let parse: @Sendable (InnerTubeAPI, [String: Any]) -> Video?
+    }
+
+    /// Every item renderer that parses into a `Video`, in lookup order. `parseVideoGroup`, the
+    /// Home shelf walker (`parseVideoGroupRows`) and `parseRelatedVideos` all find items here,
+    /// so a new renderer type is added in this one place.
+    static let videoItemRenderers: [VideoItemRenderer] = [
+        // TVHTML5 (subs, history, home) — Android ItemWrapper.tileRenderer
+        VideoItemRenderer(key: "tileRenderer") { $0.parseTileRenderer($1) },
+        VideoItemRenderer(key: "videoRenderer") { $0.parseVideoRenderer($1) },
+        VideoItemRenderer(key: "gridVideoRenderer") { $0.parseVideoRenderer($1) },
+        VideoItemRenderer(key: "reelItemRenderer") { $0.parseReelItemRenderer($1) },
+        VideoItemRenderer(key: "compactVideoRenderer") { $0.parseVideoRenderer($1) },
+        // WEB VL<playlistId> browse (BUG-012: its own parser for shortBylineText/shortViewCountText)
+        VideoItemRenderer(key: "playlistVideoRenderer") { $0.parsePlaylistVideoRenderer($1) },
+        // WEB home v2, related videos (LockupItem in Android)
+        VideoItemRenderer(key: "lockupViewModel") { $0.parseLockupViewModel($1) },
+        // WEB search results: Shorts inside reelShelfRenderer items (2026-05-28)
+        VideoItemRenderer(key: "shortsLockupViewModel") { $0.parseShortsLockupViewModel($1) },
+    ]
+
+    /// The item renderer in `dict` from `videoItemRenderers`: its key and its video (nil when it
+    /// doesn't parse). nil when `dict` holds none of them.
+    nonisolated func videoItem(in dict: [String: Any]) -> (key: String, video: Video?)? {
+        for renderer in Self.videoItemRenderers {
+            if let value = dict[renderer.key] as? [String: Any] {
+                return (renderer.key, renderer.parse(self, value))
+            }
+        }
+        return nil
     }
 
     // MARK: - Shared members-only detection (#63, originally #227 for parseTileRenderer only)

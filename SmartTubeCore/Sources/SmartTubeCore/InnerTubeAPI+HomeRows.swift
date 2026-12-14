@@ -33,17 +33,6 @@ extension InnerTubeAPI {
             return str.count > 2000 ? String(str.prefix(2000)) + "\n...(truncated)" : str
         }
 
-        /// The video of a known item renderer (`.some(nil)` when it doesn't parse); `nil` for others.
-        func shelfItem(_ dict: [String: Any]) -> Video?? {
-            if let r = dict["videoRenderer"] as? [String: Any] { return .some(parseVideoRenderer(r)) }
-            if let r = dict["reelItemRenderer"] as? [String: Any] { return .some(parseReelItemRenderer(r)) }
-            if let r = dict["lockupViewModel"] as? [String: Any] { return .some(parseLockupViewModel(r)) }
-            if let r = dict["shortsLockupViewModel"] as? [String: Any] {
-                return .some(parseShortsLockupViewModel(r))
-            }
-            return nil
-        }
-
         func walkShelfContents(_ obj: Any, depth: Int = 0) -> [Video] {
             guard depth < 50 else {
                 tubeLog.warning("walkShelfContents: depth limit (50) reached — skipping subtree")
@@ -51,12 +40,12 @@ extension InnerTubeAPI {
             }
             var videos: [Video] = []
             if let dict = obj as? [String: Any] {
-                if let item = shelfItem(dict) {
+                if let (_, item) = videoItem(in: dict) {
                     if let item { videos.append(item) }
                 } else if let ri = dict["richItemRenderer"] as? [String: Any],
                     let content = ri["content"] as? [String: Any]
                 {
-                    if let item = shelfItem(content) {
+                    if let (_, item) = videoItem(in: content) {
                         if let item { videos.append(item) }
                     } else if content["continuationItemRenderer"] != nil {
                         // A shelf's own "more" entry; the feed's token is read by `walk`.

@@ -4,7 +4,7 @@
 # Lower a cap (or drop the line) when a file shrinks.
 794 SmartTubeCore/Sources/SmartTubeCore/BrowseViewModel.swift
 683 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Player.swift
-995 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+VideoRenderers.swift
+962 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+VideoRenderers.swift
 1341 SmartTubeCore/Tests/SmartTubeCoreTests/ModelTests.swift
 720 SmartTubeCore/Tests/SmartTubeCoreTests/ViewModelTests.swift
 617 SmartTubeTV/Sources/SmartTubeTV/ViewModels/Managers/PlaybackQualityManager.swift
