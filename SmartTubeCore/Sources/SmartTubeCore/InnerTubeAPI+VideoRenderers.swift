@@ -25,6 +25,15 @@ extension InnerTubeAPI {
         var videos: [Video] = []
         // A shelf's own token only pages that shelf sideways; the feed's token wins.
         var (nextPageToken, shelfPageToken): (String?, String?) = (nil, nil)
+        var shelfNesting = 0
+        func noteToken(_ token: String) {
+            if shelfNesting == 0 { nextPageToken = token } else { shelfPageToken = token }
+        }
+        func walkShelf(_ obj: Any, depth: Int) {
+            shelfNesting += 1
+            walk(obj, depth: depth)
+            shelfNesting -= 1
+        }
         // Tracks the approximate watched/published date from section group headers.
         // History (and similar sections) use itemSectionRenderer with a header title
         // like "Today", "Yesterday", "This week" that is the closest available date
@@ -108,7 +117,7 @@ extension InnerTubeAPI {
                     {
                         shelfPageToken = contToken
                     }
-                    walk(r["content"] as Any, depth: depth + 1)
+                    walkShelf(r["content"] as Any, depth: depth + 1)
                     return
                 }
                 if let r = dict["horizontalListRenderer"] as? [String: Any] {
@@ -120,7 +129,12 @@ extension InnerTubeAPI {
                     {
                         shelfPageToken = contToken
                     }
-                    walk(r["items"] as Any, depth: depth + 1)
+                    walkShelf(r["items"] as Any, depth: depth + 1)
+                    return
+                }
+                // WEB shelves: a continuation inside one pages the shelf, not the feed.
+                if let r = (dict["richShelfRenderer"] ?? dict["reelShelfRenderer"]) as? [String: Any] {
+                    walkShelf(r, depth: depth + 1)
                     return
                 }
 
@@ -196,13 +210,9 @@ extension InnerTubeAPI {
                         } else {
                             rendererMisses["richItem/lockupViewModel", default: 0] += 1
                         }
-                    } else if let contItem = content["continuationItemRenderer"] as? [String: Any],
-                        let endpoint = contItem["continuationEndpoint"] as? [String: Any],
-                        let command = endpoint["continuationCommand"] as? [String: Any],
-                        let token = command["token"] as? String
-                    {
+                    } else if let token = Self.continuationItemToken(in: content) {
                         // Continuation token nested inside richItemRenderer
-                        nextPageToken = token
+                        noteToken(token)
                     } else {
                         // Unknown richItemRenderer content type — log keys once, then recurse
                         let unknownKeys = content.keys.sorted().joined(separator: ",")
@@ -245,12 +255,8 @@ extension InnerTubeAPI {
                     } else {
                         rendererMisses["shortsLockupViewModel", default: 0] += 1
                     }
-                } else if let contItem = dict["continuationItemRenderer"] as? [String: Any],
-                    let endpoint = contItem["continuationEndpoint"] as? [String: Any],
-                    let command = endpoint["continuationCommand"] as? [String: Any],
-                    let token = command["token"] as? String
-                {
-                    nextPageToken = token
+                } else if let token = Self.continuationItemToken(in: dict) {
+                    noteToken(token)
                 } else {
                     for value in dict.values { walk(value, depth: depth + 1) }
                 }

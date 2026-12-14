@@ -8,11 +8,15 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 extension InnerTubeAPI {
 
     /// Walks the JSON looking for `richShelfRenderer` sections (YouTube home feed).
-    /// Each shelf becomes a VideoGroup with layout == .row.
+    /// Each shelf becomes a VideoGroup with layout == .row; the feed's own grid items (signed-out
+    /// Home lists them between the shelves) become the first row.
     /// If no shelves are found, falls back to the flat parser.
     func parseVideoGroupRows(from json: [String: Any]) -> [VideoGroup] {
         var rows: [VideoGroup] = []
-        var continuationToken: String?
+        var gridVideos: [Video] = []
+        // The feed's continuation wins over one found inside a section (that pages the section).
+        var (feedToken, sectionToken): (String?, String?) = (nil, nil)
+        var sectionNesting = 0
 
         // Renderer keys that are known ad/promoted slots — skip silently.
         let adRendererKeys: Set<String> = [
@@ -29,6 +33,17 @@ extension InnerTubeAPI {
             return str.count > 2000 ? String(str.prefix(2000)) + "\n...(truncated)" : str
         }
 
+        /// The video of a known item renderer (`.some(nil)` when it doesn't parse); `nil` for others.
+        func shelfItem(_ dict: [String: Any]) -> Video?? {
+            if let r = dict["videoRenderer"] as? [String: Any] { return .some(parseVideoRenderer(r)) }
+            if let r = dict["reelItemRenderer"] as? [String: Any] { return .some(parseReelItemRenderer(r)) }
+            if let r = dict["lockupViewModel"] as? [String: Any] { return .some(parseLockupViewModel(r)) }
+            if let r = dict["shortsLockupViewModel"] as? [String: Any] {
+                return .some(parseShortsLockupViewModel(r))
+            }
+            return nil
+        }
+
         func walkShelfContents(_ obj: Any, depth: Int = 0) -> [Video] {
             guard depth < 50 else {
                 tubeLog.warning("walkShelfContents: depth limit (50) reached — skipping subtree")
@@ -36,19 +51,15 @@ extension InnerTubeAPI {
             }
             var videos: [Video] = []
             if let dict = obj as? [String: Any] {
-                if let vr = dict["videoRenderer"] as? [String: Any], let v = parseVideoRenderer(vr) {
-                    videos.append(v)
+                if let item = shelfItem(dict) {
+                    if let item { videos.append(item) }
                 } else if let ri = dict["richItemRenderer"] as? [String: Any],
                     let content = ri["content"] as? [String: Any]
                 {
-                    if let vr = content["videoRenderer"] as? [String: Any],
-                        let v = parseVideoRenderer(vr)
-                    {
-                        videos.append(v)
-                    } else if let reel = content["reelItemRenderer"] as? [String: Any],
-                        let v = parseReelItemRenderer(reel)
-                    {
-                        videos.append(v)
+                    if let item = shelfItem(content) {
+                        if let item { videos.append(item) }
+                    } else if content["continuationItemRenderer"] != nil {
+                        // A shelf's own "more" entry; the feed's token is read by `walk`.
                     } else {
                         let contentKeys = content.keys.sorted()
                         let isAd = contentKeys.contains(where: { adRendererKeys.contains($0) })
@@ -99,12 +110,19 @@ extension InnerTubeAPI {
                     }
                     return
                 }
-                if let contItem = dict["continuationItemRenderer"] as? [String: Any],
-                    let contEndpoint = contItem["continuationEndpoint"] as? [String: Any],
-                    let contCmd = contEndpoint["continuationCommand"] as? [String: Any],
-                    let ct = contCmd["token"] as? String
-                {
-                    continuationToken = ct
+                if let token = Self.continuationItemToken(in: dict) {
+                    if sectionNesting == 0 { feedToken = token } else { sectionToken = token }
+                    return
+                }
+                // The feed's own grid items, outside any shelf.
+                if let item = dict["richItemRenderer"] as? [String: Any] {
+                    if let content = item["content"] as? [String: Any],
+                        let token = Self.continuationItemToken(in: content)
+                    {
+                        if sectionNesting == 0 { feedToken = token } else { sectionToken = token }
+                    } else if sectionNesting == 0 {
+                        gridVideos += walkShelfContents(dict)
+                    }
                     return
                 }
                 // Log any richSectionRenderer whose inner content is not a richShelfRenderer
@@ -121,9 +139,11 @@ extension InnerTubeAPI {
                         tubeLog.notice(
                             "walk: unrecognised richSectionRenderer — add key to adRendererKeys if it is an ad\nkeys=\(contentKeys, privacy: .public)\nJSON=\(dumpJSON(content), privacy: .public)"
                         )
+                    }
+                    if !isAd {
+                        sectionNesting += 1
                         for value in dict.values { walk(value, depth: depth + 1) }
-                    } else {
-                        for value in dict.values { walk(value, depth: depth + 1) }
+                        sectionNesting -= 1
                     }
                     return
                 }
@@ -140,11 +160,22 @@ extension InnerTubeAPI {
             if let flat = try? parseVideoGroup(from: json, title: BrowseSection.SectionType.home.defaultTitle) {
                 return [flat]
             }
-        } else if let token = continuationToken {
+        } else {
+            if !gridVideos.isEmpty {
+                let title = BrowseSection.SectionType.home.defaultTitle
+                rows.insert(VideoGroup(title: title, videos: gridVideos, layout: .row), at: 0)
+            }
             // Attach continuation to the last row so BrowseViewModel can paginate
-            rows[rows.count - 1].nextPageToken = token
+            if let token = feedToken ?? sectionToken { rows[rows.count - 1].nextPageToken = token }
         }
 
         return rows
+    }
+
+    /// The token of `dict["continuationItemRenderer"]`'s continuation command, if any.
+    static func continuationItemToken(in dict: [String: Any]) -> String? {
+        let item = dict["continuationItemRenderer"] as? [String: Any]
+        let endpoint = item?["continuationEndpoint"] as? [String: Any]
+        return (endpoint?["continuationCommand"] as? [String: Any])?["token"] as? String
     }
 }
