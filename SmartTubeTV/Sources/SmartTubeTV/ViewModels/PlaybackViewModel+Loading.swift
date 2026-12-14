@@ -540,7 +540,7 @@ extension PlaybackViewModel {
                         if info.hlsURL != nil {
                             let targetMaxH = self.settings.preferredQuality.maxHeight
                             Task { [weak self, weak readyItem = item] in
-                                try? await Task.sleep(for: .milliseconds(800))
+                                try? await Task.sleep(for: PlaybackTuning.fastStartRampDelay)
                                 guard let self, !Task.isCancelled else { return }
                                 self.timeToHighQualityMs = Int(Date().timeIntervalSince(self.videoLoadStartedAt) * 1000)
                                 // Reset to system default so scrubbing has a comfortable

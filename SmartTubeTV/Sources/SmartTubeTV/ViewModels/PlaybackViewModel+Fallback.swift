@@ -195,13 +195,13 @@ extension PlaybackViewModel {
 
     /// Background quality upgrade after the Android progressive file (360p) started playing.
     ///
-    /// Fires after a 700 ms stabilisation delay so the initial `readyToPlay` playback is
+    /// Fires after `PlaybackTuning.progressiveUpgradeDelay` so the initial `readyToPlay` playback is
     /// already running, then asks AndroidVR again. On success, replaces the current
     /// AVPlayerItem at the current playback position (saved to `savedPositionToRestore`);
     /// on failure, stays on the progressive file silently — no error shown to the user.
     func backgroundQualityUpgrade(video: Video) async {
         // Stabilisation delay — let readyToPlay fire and playback begin before replacing the item.
-        try? await Task.sleep(nanoseconds: 700_000_000)
+        try? await Task.sleep(for: PlaybackTuning.progressiveUpgradeDelay)
         // Bail if the user navigated to a different video while we were waiting.
         guard isCurrentLoad(video) else {
             playerLog.notice("[VR→HLS/upgrade] video changed — cancelling quality upgrade")
@@ -512,7 +512,7 @@ extension PlaybackViewModel {
         // (matches the primary HLS path). Reset to system default after readyToPlay.
         item.preferredForwardBufferDuration = 0.5
         Task { [weak item] in
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
             item?.preferredForwardBufferDuration = 0
         }
         if applyHLSHints {
@@ -764,7 +764,7 @@ extension PlaybackViewModel {
         // not constrained after startup (same pattern as HLS paths).
         compositeItem.preferredForwardBufferDuration = 0.5
         Task { [weak compositeItem] in
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
             compositeItem?.preferredForwardBufferDuration = 0
         }
         // fix235: Guard cancellation and video identity before touching the player.

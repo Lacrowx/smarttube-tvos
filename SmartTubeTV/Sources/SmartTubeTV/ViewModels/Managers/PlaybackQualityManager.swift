@@ -227,7 +227,7 @@ final class PlaybackQualityManager {
         // Reduce startup latency after a quality switch: play as soon as 2 s is buffered.
         item.preferredForwardBufferDuration = 2.0
         Task { [weak item] in
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
             item?.preferredForwardBufferDuration = 0
         }
         let requestedCap = quality.maxHeight

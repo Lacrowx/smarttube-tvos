@@ -248,7 +248,8 @@ public final class PlaybackViewModel {
     var lastSuccessfulStreamType: String = "unknown"
     /// Elapsed ms from `load()` to the first `readyToPlay` (low-quality fast-start frame). 0 = not yet measured.
     var timeToPlayMs: Int = 0
-    /// Elapsed ms from `load()` to the quality-ramp task firing (~readyToPlay + 800 ms). 0 = not yet measured.
+    /// Elapsed ms from `load()` to the quality-ramp task firing (readyToPlay +
+    /// `PlaybackTuning.fastStartRampDelay`). 0 = not yet measured.
     var timeToHighQualityMs: Int = 0
     /// Cache hit/miss summary set at load time (e.g. "pi:HIT").
     var cacheStatusSummary: String = ""

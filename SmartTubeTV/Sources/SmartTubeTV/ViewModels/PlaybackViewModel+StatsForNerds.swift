@@ -168,7 +168,8 @@ public struct StatsForNerdsSnapshot: Sendable {
     public var pendingQualityLabel: String
     /// Elapsed ms from `load()` to the first `readyToPlay` (low-quality fast-start frame). 0 = not yet measured.
     public var timeToPlayMs: Int
-    /// Elapsed ms from `load()` to the quality-ramp task firing (~readyToPlay + 800 ms). 0 = not yet measured.
+    /// Elapsed ms from `load()` to the quality-ramp task firing (readyToPlay +
+    /// `PlaybackTuning.fastStartRampDelay`). 0 = not yet measured.
     public var timeToHighQualityMs: Int
     /// Cache hit/miss summary at load time (e.g. "pi:HIT").
     public var cacheStatus: String
