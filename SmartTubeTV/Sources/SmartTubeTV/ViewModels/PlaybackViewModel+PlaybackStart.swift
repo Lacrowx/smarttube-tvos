@@ -26,8 +26,13 @@ extension PlaybackViewModel {
         guard isCurrentLoad(video) else { return }
         observeStalls(of: player.currentItem ?? item)
         syncDefaultRateWithEffectiveSpeed()
-        player.rate = Float(effectivePlaybackSpeed)
-        isPlaying = true
+        if session.startsPaused {
+            session.startsPaused = false
+            isPlaying = false
+        } else {
+            player.rate = Float(effectivePlaybackSpeed)
+            isPlaying = true
+        }
         updateNowPlayingInfo()
         // Only reschedule the auto-hide timer when controls are already visible: an
         // unconditional call would cancel a timer a tap during loading started.

@@ -124,6 +124,25 @@ extension CurrentQueueStoreSharedSuites {
             await waitUntil { vm.session.stallCount == 1 }
         }
 
+        @Test("The reload of a video whose item failed while paused leaves it paused")
+        func pausedFailureReloadStaysPaused() async {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let video = PlaybackFixtures.video("v")
+            let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
+            vm.currentVideo = video
+            let failed = Self.installedItem(in: vm)
+            vm.playingItem = failed
+
+            vm.recoverFromPlaybackFailure(of: failed, error: nil, trigger: "item failed", wasPlaying: false)
+            vm.session.exhaustiveRetryTask?.cancel()
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
+
+            #expect(!vm.isPlaying)
+            #expect(vm.player.rate == 0)
+            // The next start (a new load or a later reload) plays as usual.
+            #expect(!vm.session.startsPaused)
+        }
+
         @Test("A start records its route, and the next load clears it")
         func startRecordsRoute() async {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())

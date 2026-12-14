@@ -47,7 +47,8 @@ extension PlaybackViewModel {
         itemStatusObserver = player.observe(\.currentItem?.status, options: [.new]) { [weak self] _, _ in
             Task { @MainActor [weak self] in
                 guard let self, let item = self.player.currentItem, item.status == .failed else { return }
-                self.recoverFromPlaybackFailure(of: item, error: item.error, trigger: "item failed")
+                self.recoverFromPlaybackFailure(
+                    of: item, error: item.error, trigger: "item failed", wasPlaying: self.isPlaying)
             }
         }
     }
@@ -63,8 +64,9 @@ extension PlaybackViewModel {
     }
 
     /// Reloads the current video where it stopped after `item`'s stream failed while playing,
-    /// until `PlaybackFailureRecovery`'s budget for the video is spent.
-    func recoverFromPlaybackFailure(of item: AVPlayerItem, error: Error?, trigger: String) {
+    /// until `PlaybackFailureRecovery`'s budget for the video is spent. A video that was paused
+    /// (`wasPlaying` false) stays paused after the reload.
+    func recoverFromPlaybackFailure(of item: AVPlayerItem, error: Error?, trigger: String, wasPlaying: Bool = true) {
         // Only an item that has played: a stream still loading or a fallback attempt has its own
         // failure handling, and so have a quality change, an item swap and a reload under way.
         guard item === player.currentItem, item === playingItem, let video = currentVideo,
@@ -81,6 +83,7 @@ extension PlaybackViewModel {
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
         let hold = beginPositionHold()
+        session.startsPaused = !wasPlaying
         session.videoLoadStartedAt = Date()
         session.exhaustiveRetryTask?.cancel()
         session.exhaustiveRetryTask = loadBoundTask { [weak self] in

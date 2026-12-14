@@ -60,6 +60,8 @@ final class PlaybackSession {
     /// This load's iOS request (or the cached answer of one) got the video: a VisionOS block
     /// after that is that client's, not the network's.
     @ObservationIgnored var iOSAnswered = false
+    /// A reload of a video whose item failed while paused: the new item stays paused.
+    @ObservationIgnored var startsPaused = false
     /// The video's item while the audio-only item plays, to go back to.
     @ObservationIgnored var videoItemBeforeAudioOnly: AVPlayerItem?
 
