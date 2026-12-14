@@ -401,16 +401,16 @@ extension PlaybackViewModel {
             selectedFormat = nil
 
             playerLog.notice(
-                "playerInfo: formats=\(info.formats.count) hlsURL=\(info.hlsURL?.absoluteString ?? "nil") dashURL=\(info.dashURL?.absoluteString ?? "nil")"
+                "playerInfo: formats=\(info.formats.count) hlsURL=\(info.hlsURL?.logDescription ?? "nil") dashURL=\(info.dashURL?.logDescription ?? "nil")"
             )
             for (i, fmt) in info.formats.enumerated() {
                 playerLog.notice(
-                    "  format[\(i)] mimeType=\(fmt.mimeType) quality=\(fmt.label) url=\(fmt.url?.absoluteString.prefix(80) ?? "nil")"
+                    "  format[\(i)] mimeType=\(fmt.mimeType) quality=\(fmt.label) url=\(fmt.url?.logDescription ?? "nil")"
                 )
             }
 
             let prefURL = info.preferredStreamURL
-            playerLog.notice("preferredStreamURL=\(prefURL?.absoluteString.prefix(120) ?? "nil")")
+            playerLog.notice("preferredStreamURL=\(prefURL?.logDescription ?? "nil")")
 
             // --- SponsorBlock ---
             // Segments from the cache are applied inline (fast path, zero network cost).
@@ -542,7 +542,7 @@ extension PlaybackViewModel {
                 initialMaxH = 0  // unconstrained — resolved to .zero / 0 below
                 playerLog.notice("Initial quality Auto — unconstrained (no resolution/bitrate cap)")
             }
-            playerLog.notice("Starting AVPlayer with: \(initialStreamURL.absoluteString.prefix(120))")
+            playerLog.notice("Starting AVPlayer with: \(initialStreamURL.logDescription)")
             lastAttemptedStreamURL = initialStreamURL
             // HLS manifests get the browser UA plus Origin + Referer, which unlocks the
             // higher-quality variants. Muxed/adaptive direct URLs are signed for the iOS
@@ -650,7 +650,7 @@ extension PlaybackViewModel {
                             }
                         }
                     case .failed:
-                        let err = item.error.map { "\($0)" } ?? "nil"
+                        let err = item.error?.logDescription ?? "nil"
                         playerLog.error("❌ AVPlayerItem failed: \(err)")
                         if let video = self.currentVideo {
                             self.exhaustiveRetryTask?.cancel()

@@ -151,7 +151,7 @@ public final class PlaybackViewModel {
                 context: [
                     "video_id": currentVideo?.id ?? "unknown",
                     "video_title": currentVideo?.title ?? "unknown",
-                    "stream_url": lastAttemptedStreamURL?.absoluteString ?? "none",
+                    "stream_url": lastAttemptedStreamURL?.logDescription ?? "none",
                     "error_message": error.localizedDescription,
                     "error_domain": nsError.domain,
                     "error_code": "\(nsError.code)",

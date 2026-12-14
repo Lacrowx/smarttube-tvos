@@ -242,7 +242,7 @@ final class PlaybackQualityManager {
                         "✅ Quality-switch readyToPlay — presentationSize=\(Int(size.width))x\(Int(size.height))")
                     self.delegate?.qualityItemDidBecomeReady(item, seekTo: time)
                 case .failed:
-                    let err = item.error.map { "\($0)" } ?? "nil"
+                    let err = item.error?.logDescription ?? "nil"
                     playerLog.error("❌ Quality-switch AVPlayerItem failed: \(err)")
                     await self.delegate?.qualityItemDidFail(
                         error: item.error,
@@ -595,7 +595,7 @@ final class PlaybackQualityManager {
                     self.delegate?.qualityItemDidBecomeReady(item, seekTo: time)
                     playerLog.notice("✅ H.264-capped AVPlayerItem readyToPlay")
                 case .failed:
-                    let err = item.error.map { "\($0)" } ?? "nil"
+                    let err = item.error?.logDescription ?? "nil"
                     playerLog.error("❌ H.264-capped AVPlayerItem also failed: \(err)")
                     await self.delegate?.qualityItemDidFail(
                         error: item.error,

@@ -272,7 +272,7 @@ extension PlaybackViewModel {
         let firstAdaptiveURL =
             info.formats.first(where: {
                 $0.mimeType.hasPrefix("video/mp4") && !$0.mimeType.contains(", ") && $0.url != nil
-            })?.url?.absoluteString.prefix(200) ?? "none"
+            })?.url?.logDescription ?? "none"
         playerLog.notice(
             "[\(label)] streams: HLS=\(hasHLS) DASH=\(hasDASH) adaptiveVideo=\(hasAdaptiveVideo) adaptiveAudio=\(hasAdaptiveAudio) muxed=\(hasMuxed) skipMuxed=\(skipMuxed) firstAdaptiveURL=\(firstAdaptiveURL)"
         )
@@ -361,7 +361,7 @@ extension PlaybackViewModel {
                 let muxedBitrate =
                     info.formats.first(where: { $0.url == muxedURL })?.bitrate.map { "\($0/1000)kbps" } ?? "?"
                 playerLog.notice(
-                    "[\(label)] muxed candidate: itag=\(muxedItag) bitrate=\(muxedBitrate) url=\(muxedURL.absoluteString.prefix(100))"
+                    "[\(label)] muxed candidate: itag=\(muxedItag) bitrate=\(muxedBitrate) url=\(muxedURL.logDescription)"
                 )
                 if await attemptURL(muxedURL, for: video, info: info, label: "\(label)/muxed") { return true }
                 playerLog.notice("[\(label)] Muxed failed — no more alternatives for this client")
@@ -376,7 +376,7 @@ extension PlaybackViewModel {
     /// Tries a single URL in AVPlayer. Returns true if `.readyToPlay` is received.
     /// `statusStream` finishes after `.readyToPlay`, `.failed` or `PlaybackTuning.itemStatusTimeout`.
     private func attemptURL(_ url: URL, for video: Video, info: PlayerInfo, label: String) async -> Bool {
-        playerLog.notice("[\(label)]: \(url.absoluteString.prefix(120))")
+        playerLog.notice("[\(label)]: \(url.logDescription)")
 
         playerInfo = info
         let isHLSManifest = label.contains("/HLS")
@@ -545,14 +545,14 @@ extension PlaybackViewModel {
                 launchPhase2(video: video, info: info)
                 return true
             case .failed:
-                let err = item.error.map { "\($0)" } ?? "nil"
+                let err = item.error?.logDescription ?? "nil"
                 let nsErr = item.error as? NSError
-                let failURL = (nsErr?.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.absoluteString
+                let failURL = (nsErr?.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.logDescription
                 playerLog.error("❌ [\(label)] AVPlayerItem failed: \(err)")
                 let failedSource = HLSManifestCache.source(forAttemptLabel: label)
                 HLSManifestCache.shared.invalidate(for: video.id, source: failedSource)
                 if let failURL {
-                    playerLog.error("❌ [\(label)] failing URL: \(failURL.prefix(200))")
+                    playerLog.error("❌ [\(label)] failing URL: \(failURL)")
                 }
                 return false
             case .unknown:

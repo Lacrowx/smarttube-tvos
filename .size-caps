@@ -10,5 +10,5 @@
 720 SmartTubeCore/Tests/SmartTubeCoreTests/ViewModelTests.swift
 617 SmartTubeTV/Sources/SmartTubeTV/ViewModels/Managers/PlaybackQualityManager.swift
 1104 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Fallback.swift
-1089 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift
+1070 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift
 811 SmartTubeTV/Sources/SmartTubeTV/Views/Player/TVNativePlayerView.swift

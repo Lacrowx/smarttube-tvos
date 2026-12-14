@@ -93,7 +93,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                     "[HLSProxy] attaching \(cookies.count) cookies (\(gvCount) googlevideo) to segment request")
             }
         }
-        proxyLog.notice("[HLSProxy] GET \(realURL.absoluteString.prefix(200))")
+        proxyLog.notice("[HLSProxy] GET \(realURL.logDescription, privacy: .public)")
 
         let key = ObjectIdentifier(loadingRequest)
         let task = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in

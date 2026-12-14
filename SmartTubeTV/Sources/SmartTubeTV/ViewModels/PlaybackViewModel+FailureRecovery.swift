@@ -104,11 +104,7 @@ extension PlaybackViewModel {
 
     /// One error-log entry for the device log: status, domain, comment, server and itag.
     private static func summary(of event: AVPlayerItemErrorLogEvent) -> String {
-        let url = event.uri.flatMap { URL(string: $0) }
-        var source = url?.host() ?? "?"
-        if let parts = url?.pathComponents, let index = parts.firstIndex(of: "itag"), index + 1 < parts.count {
-            source += " itag=\(parts[index + 1])"
-        }
+        let source = event.uri.flatMap { URL(string: $0) }?.logDescription ?? "?"
         return "status=\(event.errorStatusCode) \(event.errorDomain) \(event.errorComment ?? "") from \(source)"
     }
 }
