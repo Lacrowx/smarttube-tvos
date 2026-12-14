@@ -134,21 +134,27 @@ public actor VideoPreloadCache {
 
     // MARK: - Disk cache (Phase J)
 
-    private let disk = VideoDiskCache()
+    private let disk: VideoDiskCache
 
     // MARK: - Network-aware throttling (Phase K)
 
     nonisolated private let pathMonitor = NWPathMonitor()
     private var currentPath: NWPath?
 
-    private init(
+    /// `shared` uses the defaults; tests pass stubbed services, their own disk directory and
+    /// `monitorsNetworkPath: false` (no path update, so the Wi-Fi worker cap applies).
+    init(
         api: InnerTubeAPI = InnerTubeAPI(),
         sponsorBlock: SponsorBlockService = SponsorBlockService(),
-        deArrow: DeArrowService = DeArrowService()
+        deArrow: DeArrowService = DeArrowService(),
+        disk: VideoDiskCache = VideoDiskCache(),
+        monitorsNetworkPath: Bool = true
     ) {
         self.api = api
         self.sponsorBlock = sponsorBlock
         self.deArrow = deArrow
+        self.disk = disk
+        guard monitorsNetworkPath else { return }
         pathMonitor.pathUpdateHandler = { [weak self] path in
             Task { await self?.updatePath(path) }
         }
@@ -330,6 +336,9 @@ public actor VideoPreloadCache {
         return task
     }
 
+    /// The running prefetch for `videoId`, so tests can wait for it.
+    func prefetchTask(for videoId: String) -> Task<Void, Never>? { prefetchTasks[videoId] }
+
     /// Returns the in-flight player fetch task for `videoId`, or `nil` if none is running.
     /// Used by `loadAsync` to coalesce with a concurrent prefetch without losing error context.
     public func inFlightPlayerFetch(videoId: String) -> Task<PlayerInfo?, Never>? {
@@ -417,7 +426,9 @@ public actor VideoPreloadCache {
         touch(videoId)
     }
 
-    public func store(sponsorSegments: [SponsorSegment], for videoId: String) {
+    /// `nil` is a failed SponsorBlock lookup and is not stored, so the next load asks again.
+    public func store(sponsorSegments: [SponsorSegment]?, for videoId: String) {
+        guard let sponsorSegments else { return }
         cacheLog.debug(
             "[store] sponsorSegments \(videoId, privacy: .public) count=\(sponsorSegments.count, privacy: .public)")
         sponsorCache[videoId] = CacheEntry(value: sponsorSegments, storedAt: .init(), ttl: Self.sponsorTTL)
@@ -492,7 +503,7 @@ public actor VideoPreloadCache {
         let playerFetchTask = getOrFetchPlayerInfo(videoId: videoId)
         // Gate optional fetches on the current network path (Phase K).
         async let nextResult = allowed.contains("nextInfo") ? (try? await api.fetchNextInfo(videoId: videoId)) : nil
-        async let sponsorResult = await sponsorBlock.fetchSegments(videoId: videoId, categories: sponsorCategories)
+        async let sponsorResult = sponsorBlock.fetchSegments(videoId: videoId, categories: sponsorCategories)
         async let deArrowResult =
             allowed.contains("deArrowBranding") ? await deArrow.fetchBranding(videoId: videoId) : nil
 
@@ -513,11 +524,11 @@ public actor VideoPreloadCache {
         let tracking = Self.prefetchedTrackingURLs(from: player, signedIn: authToken != nil)
         store(trackingURLs: tracking, for: videoId)
         if let next { store(nextInfo: next, for: videoId) }
-        store(sponsorSegments: sponsor, for: videoId)
+        store(sponsorSegments: sponsor, for: videoId)  // a failed lookup (nil) is not stored
         if let dearrow { store(deArrowBranding: dearrow, for: videoId) }
 
         cacheLog.notice(
-            "[prefetch] DONE \(videoId, privacy: .public) elapsed=\(elapsed, privacy: .public) playerInfo=\(player != nil, privacy: .public) tracking=\(tracking != nil, privacy: .public) next=\(next != nil, privacy: .public) sponsor=\(sponsor.count, privacy: .public) deArrow=\(dearrow != nil, privacy: .public)"
+            "[prefetch] DONE \(videoId, privacy: .public) elapsed=\(elapsed, privacy: .public) playerInfo=\(player != nil, privacy: .public) tracking=\(tracking != nil, privacy: .public) next=\(next != nil, privacy: .public) sponsor=\(sponsor.map { String($0.count) } ?? "failed", privacy: .public) deArrow=\(dearrow != nil, privacy: .public)"
         )
         prefetchTasks.removeValue(forKey: videoId)
     }

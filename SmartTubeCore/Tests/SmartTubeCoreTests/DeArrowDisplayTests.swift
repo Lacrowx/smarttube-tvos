@@ -39,7 +39,7 @@ struct DeArrowDisplayTests {
     // MARK: - Branding response parsing
 
     private func branding(_ json: [String: Any]) throws -> DeArrowService.BrandingInfo {
-        DeArrowService.parseBranding(try JSONSerialization.data(withJSONObject: json))
+        try #require(DeArrowService.parseBranding(try JSONSerialization.data(withJSONObject: json)))
     }
 
     @Test("parseBranding takes the first title and thumbnail that are not downvoted")
@@ -82,12 +82,13 @@ struct DeArrowDisplayTests {
         #expect(info.thumbnailTimestamp == nil)
     }
 
-    @Test("parseBranding returns nothing for an empty or invalid response")
-    func parseBranding_invalid() {
-        let info = DeArrowService.parseBranding(Data("not json".utf8))
+    @Test("parseBranding returns an empty result for an empty object and nil for an invalid response")
+    func parseBranding_invalid() throws {
+        let empty = try branding([:])
 
-        #expect(info.title == nil)
-        #expect(info.thumbnailTimestamp == nil)
+        #expect(empty.title == nil)
+        #expect(empty.thumbnailTimestamp == nil)
+        #expect(DeArrowService.parseBranding(Data("not json".utf8)) == nil)
     }
 
     // MARK: - Title display logic

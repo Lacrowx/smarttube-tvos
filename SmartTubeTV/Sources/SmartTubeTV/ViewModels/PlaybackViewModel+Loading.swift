@@ -947,10 +947,10 @@ extension PlaybackViewModel {
                     }
                 } else {
                     // Full miss — fetch now and apply.
-                    var segments = await sponsorBlock.fetchSegments(videoId: videoId, categories: cats)
-                    await VideoPreloadCache.shared.store(sponsorSegments: segments, for: videoId)
+                    let fetched = await sponsorBlock.fetchSegments(videoId: videoId, categories: cats)
+                    await VideoPreloadCache.shared.store(sponsorSegments: fetched, for: videoId)
                     guard !Task.isCancelled else { return }
-                    if minDur > 0 { segments = segments.filter { ($0.end - $0.start) >= minDur } }
+                    let segments = (fetched ?? []).filter { minDur <= 0 || ($0.end - $0.start) >= minDur }
                     sponsorSegments = segments
                     playerLog.notice("[sponsorBlock] phase2 applied \(segments.count) segments for \(videoId)")
                 }

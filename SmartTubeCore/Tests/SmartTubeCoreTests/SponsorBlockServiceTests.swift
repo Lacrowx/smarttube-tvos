@@ -18,6 +18,9 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
+    /// Status code that makes the stub fail the request with a network error instead.
+    static let networkFailure = -1
+
     override func startLoading() {
         let url = request.url?.absoluteString ?? ""
         for key in Self.responses.keys where url.contains(key) {
@@ -26,6 +29,10 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         }
         let match = Self.responses.filter { url.contains($0.key) }.max(by: { $0.key.count < $1.key.count })
         let (statusCode, body) = match.map { ($0.value.statusCode, $0.value.body) } ?? (200, Data("{}".utf8))
+        if statusCode == Self.networkFailure {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
         let httpResponse = HTTPURLResponse(
             url: request.url!, statusCode: statusCode, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
@@ -62,10 +69,10 @@ struct SponsorBlockServiceTests {
 
         let segments = await service.fetchSegments(videoId: "testvid", categories: [.sponsor])
 
-        #expect(segments.count == 1)
-        #expect(segments.first?.apiUUID == "abc123def456")
-        #expect(segments.first?.start == 10.0)
-        #expect(segments.first?.end == 30.0)
+        #expect(segments?.count == 1)
+        #expect(segments?.first?.apiUUID == "abc123def456")
+        #expect(segments?.first?.start == 10.0)
+        #expect(segments?.first?.end == 30.0)
     }
 
     @Test("fetchSegments leaves apiUUID nil when the API response omits it")
@@ -79,8 +86,8 @@ struct SponsorBlockServiceTests {
 
         let segments = await service.fetchSegments(videoId: "testvid", categories: [.sponsor])
 
-        #expect(segments.count == 1)
-        #expect(segments.first?.apiUUID == nil)
+        #expect(segments?.count == 1)
+        #expect(segments?.first?.apiUUID == nil)
     }
 
     @Test("fetchSegments sends only a hash prefix and keeps only the requested video")
@@ -96,10 +103,68 @@ struct SponsorBlockServiceTests {
 
         let segments = await service.fetchSegments(videoId: "testvid", categories: [.sponsor, .hook])
 
-        #expect(segments.map(\.category) == [.hook])
+        #expect(segments?.map(\.category) == [.hook])
         let url = StubURLProtocol.capturedURLs["skipSegments"]
         #expect(url?.path == "/api/skipSegments/\(SponsorBlockService.hashPrefix(of: "testvid"))")
         #expect(url?.absoluteString.contains("testvid") == false)
+    }
+
+    @Test("fetchSegments answers no segments when the video is missing from a 200 or the API says 404")
+    func fetchSegmentsNoData() async throws {
+        let other = try JSONSerialization.data(withJSONObject: [["videoID": "othervid", "segments": []]])
+        let service = makeService()
+
+        StubURLProtocol.responses = ["skipSegments": (200, other)]
+        #expect(await service.fetchSegments(videoId: "testvid", categories: [.sponsor]) == [])
+
+        StubURLProtocol.responses = ["skipSegments": (404, Data("Not Found".utf8))]
+        #expect(await service.fetchSegments(videoId: "testvid", categories: [.sponsor]) == [])
+    }
+
+    @Test(
+        "fetchSegments returns nil when the lookup fails",
+        arguments: [
+            (StubURLProtocol.networkFailure, "[]"), (429, "[]"), (500, "[]"), (503, "[]"), (200, "not json"),
+            (200, "{}"),
+        ])
+    func fetchSegmentsFailure(statusCode: Int, body: String) async {
+        StubURLProtocol.responses = ["skipSegments": (statusCode, Data(body.utf8))]
+        let service = makeService()
+
+        #expect(await service.fetchSegments(videoId: "testvid", categories: [.sponsor]) == nil)
+    }
+
+    // MARK: - DeArrow
+
+    private func makeDeArrow() -> DeArrowService {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubURLProtocol.self]
+        return DeArrowService(session: URLSession(configuration: config))
+    }
+
+    @Test("fetchBranding parses a 200 and answers empty branding for a 404")
+    func fetchBrandingNoData() async throws {
+        let body = try JSONSerialization.data(withJSONObject: [
+            "titles": [["title": "Community title", "original": false, "votes": 1, "locked": false]]
+        ])
+        let service = makeDeArrow()
+
+        StubURLProtocol.responses = ["branding": (200, body)]
+        #expect(await service.fetchBranding(videoId: "testvid")?.title == "Community title")
+
+        StubURLProtocol.responses = ["branding": (404, Data())]
+        let empty = try #require(await service.fetchBranding(videoId: "testvid"))
+        #expect(empty.title == nil)
+        #expect(empty.thumbnailTimestamp == nil)
+    }
+
+    @Test(
+        "fetchBranding returns nil when the lookup fails",
+        arguments: [(StubURLProtocol.networkFailure, "{}"), (429, "{}"), (502, "{}"), (200, "not json")])
+    func fetchBrandingFailure(statusCode: Int, body: String) async {
+        StubURLProtocol.responses = ["branding": (statusCode, Data(body.utf8))]
+
+        #expect(await makeDeArrow().fetchBranding(videoId: "testvid") == nil)
     }
 
     @Test("hashPrefix is the first 4 hex characters of the video ID's SHA-256")
