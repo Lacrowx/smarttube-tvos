@@ -69,16 +69,32 @@ struct ScrollOffsetRestorer: UIViewRepresentable {
     let targetOffset: CGFloat?
     let onComplete: () -> Void
 
+    final class Coordinator {
+        /// The offset a restore is already scheduled for: every SwiftUI update calls
+        /// `updateUIView`, and each scheduling another restore pulled the scroll back
+        /// while the user scrolled.
+        var scheduledOffset: CGFloat?
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
     func makeUIView(context: Context) -> UIView {
         UIView()
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
-        guard let offset = targetOffset else { return }
+        guard let offset = targetOffset else {
+            context.coordinator.scheduledOffset = nil
+            return
+        }
+        guard context.coordinator.scheduledOffset != offset else { return }
+        context.coordinator.scheduledOffset = offset
         // Defer past the current SwiftUI layout commit AND any UIKit navigation
         // pop animation, so contentSize is finalised and contentOffset is stable.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-            var current: UIView? = uiView.superview
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak uiView] in
+            var current: UIView? = uiView?.superview
             while let view = current {
                 if let sv = view as? UIScrollView {
                     // With a VStack (all items rendered) contentSize is already full;
