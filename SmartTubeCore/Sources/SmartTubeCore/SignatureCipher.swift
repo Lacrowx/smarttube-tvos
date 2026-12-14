@@ -16,9 +16,9 @@ public struct SignatureCipher: Hashable, Sendable {
 
     /// Parses `url=…&s=…&sp=…` (form-encoded). Nil without a URL or a signature.
     public init?(queryString: String) {
-        var components = URLComponents()
-        components.percentEncodedQuery = queryString.replacingOccurrences(of: "+", with: "%20")
-        let items = components.queryItems ?? []
+        // Not `percentEncodedQuery`: its setter traps on a stray `%` in the server's text.
+        let items =
+            URLComponents(string: "?" + queryString.replacingOccurrences(of: "+", with: "%20"))?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard let urlString = value("url"), let url = URL(string: urlString), let signature = value("s"),
             !signature.isEmpty
