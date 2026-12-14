@@ -194,10 +194,13 @@ public struct WebMIndex: Equatable, Sendable {
                     for track in field.children(bytes) where track.id == 0xF1 { position = track.unsigned(bytes) }
                 }
             }
-            // Skips cue points whose numbers don't fit (corrupt data) instead of trapping.
+            // Skips cue points whose numbers don't fit (corrupt data) instead of trapping, and
+            // those not after the previous one (a second cue in the same cluster), which would
+            // give a segment that ends before it starts.
             let (scaled, overflow) = time.multipliedReportingOverflow(by: timecodeScale)
             if let position, position < Self.maximumPosition, !overflow,
-                let timeMs = Int64(exactly: scaled / 1_000_000)
+                let timeMs = Int64(exactly: scaled / 1_000_000),
+                cues.last.map({ Int64(position) > $0.position }) ?? true
             {
                 cues.append(Cue(timeMs: timeMs, position: Int64(position)))
             }

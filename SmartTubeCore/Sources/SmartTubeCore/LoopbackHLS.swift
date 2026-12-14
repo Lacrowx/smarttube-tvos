@@ -126,6 +126,7 @@ public enum WebMRemuxDownload {
     /// bytes, fetched in parallel (the CDN serves one large range slowly). A range of at most
     /// `partSize` bytes stays one request.
     public static func parts(start: Int64, end: Int64, partSize: Int64, maximumParts: Int) -> [ClosedRange<Int64>] {
+        guard end >= start else { return [] }
         let length = end - start + 1
         guard length > partSize, maximumParts > 1 else { return [start...end] }
         let count = min(maximumParts, Int((length + partSize - 1) / partSize))

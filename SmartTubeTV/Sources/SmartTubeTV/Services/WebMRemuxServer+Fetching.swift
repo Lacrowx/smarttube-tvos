@@ -64,6 +64,7 @@ extension WebMRemuxServer {
     /// parts are written straight into one buffer.
     static func fetchParallel(_ url: URL, start: Int64, end: Int64?, userAgent: String) async -> [UInt8]? {
         guard let end else { return await fetch(url, from: start, through: nil, exact: false, userAgent: userAgent) }
+        guard end >= start else { return nil }
         let parts = WebMRemuxDownload.parts(start: start, end: end, partSize: partSize, maximumParts: parallelParts)
         guard parts.count > 1 else {
             return await fetch(url, from: start, through: end, exact: true, userAgent: userAgent)

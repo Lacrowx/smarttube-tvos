@@ -89,6 +89,10 @@ struct LoopbackHLSTests {
         #expect(WebMRemuxDownload.parts(start: 100, end: 199, partSize: 1000, maximumParts: 6) == [100...199])
     }
 
+    @Test func aRangeThatEndsBeforeItStartsHasNoParts() {
+        #expect(WebMRemuxDownload.parts(start: 100, end: 99, partSize: 1000, maximumParts: 6).isEmpty)
+    }
+
     @Test func largeRangesSplitIntoContiguousParts() {
         let parts = WebMRemuxDownload.parts(start: 10, end: 10 + 9_999, partSize: 1000, maximumParts: 6)
         #expect(parts.count == 6)
