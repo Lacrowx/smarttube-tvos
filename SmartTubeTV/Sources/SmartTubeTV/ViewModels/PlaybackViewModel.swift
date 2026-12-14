@@ -255,6 +255,8 @@ public final class PlaybackViewModel {
     var upNext: UpNextCountdown?
     /// Tests set 0: the recommendation then plays at once, with no card.
     var upNextCountdownSeconds = PlaybackTuning.upNextCountdownSeconds
+    /// Shorts sets false: at a short's end its list plays on, not a "Play Next" pick.
+    @ObservationIgnored var playsPlayNextPickAtEnd = true
     /// Tests set `.zero`: the cascade then stops after its first source.
     @ObservationIgnored var fallbackCascadeDeadline = PlaybackTuning.fallbackCascadeDeadline
     var stallObserverTask: Task<Void, Never>?

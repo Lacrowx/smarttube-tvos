@@ -150,7 +150,7 @@ extension PlaybackViewModel {
             }
             return
         }
-        if await playUpNextPick() { return }
+        if playsPlayNextPickAtEnd, await playUpNextPick() { return }
         await autoplayFromRecommendations()
     }
 
