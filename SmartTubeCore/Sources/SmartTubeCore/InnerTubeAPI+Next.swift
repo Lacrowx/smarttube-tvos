@@ -15,6 +15,8 @@ extension InnerTubeAPI {
         let likeCount: Int?
         let publishedAt: Date?
         let commentsContinuation: String?
+        let description: String?
+        let title: String?
     }
 
     /// What only the signed-in TV `/next` response knows: the account's like and subscription,
@@ -45,7 +47,8 @@ extension InnerTubeAPI {
             return NextInfo(
                 relatedVideos: parts.relatedVideos, likeStatus: account.likeStatus, chapters: parts.chapters,
                 isSubscribed: account.isSubscribed, likeCount: parts.likeCount ?? account.likeCount,
-                publishedAt: parts.publishedAt, commentsContinuation: parts.commentsContinuation)
+                publishedAt: parts.publishedAt, commentsContinuation: parts.commentsContinuation,
+                description: parts.description, title: parts.title)
         }
         let parts = try await fetchWebNextParts(videoId: videoId)
         tubeLog.notice(
@@ -54,7 +57,7 @@ extension InnerTubeAPI {
         return NextInfo(
             relatedVideos: parts.relatedVideos, likeStatus: .none, chapters: parts.chapters,
             likeCount: parts.likeCount, publishedAt: parts.publishedAt,
-            commentsContinuation: parts.commentsContinuation)
+            commentsContinuation: parts.commentsContinuation, description: parts.description, title: parts.title)
     }
 
     /// The WEB `/next` for `videoId`, parsed off the actor. Keeps its comments token for
@@ -67,7 +70,8 @@ extension InnerTubeAPI {
             WebNextParts(
                 relatedVideos: self.parseRelatedVideos(from: json), chapters: self.parseChapters(from: json),
                 likeCount: Self.parseLikeCount(from: json), publishedAt: self.parsePublishedDate(from: json),
-                commentsContinuation: self.parseCommentsContinuationToken(from: json))
+                commentsContinuation: self.parseCommentsContinuationToken(from: json),
+                description: self.parseDescription(from: json), title: self.parseTitle(from: json))
         }
         if let token = parts.commentsContinuation {
             commentsTokens = commentsTokens.filter {

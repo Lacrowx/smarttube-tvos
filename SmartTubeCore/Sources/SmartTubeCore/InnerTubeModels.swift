@@ -25,6 +25,10 @@ public struct NextInfo: Sendable, Codable {
     /// Loads the first page of comments (`InnerTubeAPI.fetchMoreComments(continuation:)`);
     /// nil when comments are off or the response has none.
     public var commentsContinuation: String?
+    /// The description in English, as the feeds' titles are (`InnerTubeAPI.parseDescription`).
+    public var description: String?
+    /// The title in English, as the feeds give it (`InnerTubeAPI.parseTitle`).
+    public var title: String?
 }
 
 // MARK: - Comment
