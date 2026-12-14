@@ -3,6 +3,8 @@ import SmartTubeCore
 import os
 
 private let playerLog = AppLogger(category: "Player")
+/// One session for every `rqh=1` probe: a session per probe is never freed.
+private let rqhProbeSession = URLSession(configuration: .ephemeral)
 
 // MARK: - Stream attempts
 //
@@ -231,7 +233,7 @@ extension PlaybackViewModel {
             probeReq.setValue(ua, forHTTPHeaderField: "User-Agent")
             probeReq.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
             probeReq.timeoutInterval = PlaybackTuning.rqhProbeTimeout / .seconds(1)
-            if let (_, probeResp) = try? await URLSession(configuration: .ephemeral).data(for: probeReq),
+            if let (_, probeResp) = try? await rqhProbeSession.data(for: probeReq),
                 let http = probeResp as? HTTPURLResponse
             {
                 if http.statusCode == 403 || http.statusCode == 401 {
