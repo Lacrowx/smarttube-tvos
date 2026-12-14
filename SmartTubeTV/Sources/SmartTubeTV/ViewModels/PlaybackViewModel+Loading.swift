@@ -118,11 +118,19 @@ extension PlaybackViewModel {
         error = nil
         playerInfo = nil
         publishedAt = nil
-        // The last video's like count goes now, not when this one's arrives.
+        // The last video's vote and like count go now, not when this one's arrive.
+        likeDislike.setLikeStatus(.none)
         likeDislike.beginCounts(youTubeLikes: nil)
         controlsVisible = false
         controlsTimer?.cancel()
         chapters = []
+        // Next, shuffle and Related must not use the last video's list while this one loads,
+        // nor after its load fails; a queue with a next item turns Next back on below.
+        relatedVideos = []
+        hasNext = false
+        sponsorSegments = []
+        savedPositionToRestore = nil
+        lastAttemptedStreamURL = nil
         captionsManager.reset()
         audioManager.reset()
         endCards = []
@@ -973,6 +981,8 @@ extension PlaybackViewModel {
             let fallbackQuery = video.title.isEmpty ? nil : video.title
             if let query = fallbackQuery {
                 let searched = try? await api.search(query: query)
+                // A later load may have started while the search ran: these aren't its videos.
+                guard !Task.isCancelled, currentVideo?.id == video.id else { return }
                 relatedVideos =
                     searched?.videos.filter { $0.id != video.id }.prefix(InnerTubeClients.maxVideoResults).map {
                         $0
@@ -987,7 +997,9 @@ extension PlaybackViewModel {
             video.playlistId == CurrentQueueStore.playlistID,
             let idx = video.playlistIndex
         {
-            hasNext = await CurrentQueueStore.shared.videoAt(index: idx + 1) != nil
+            let queueHasNext = await CurrentQueueStore.shared.videoAt(index: idx + 1) != nil
+            guard !Task.isCancelled, currentVideo?.id == video.id else { return }
+            hasNext = queueHasNext
         }
         if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
         likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
