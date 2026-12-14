@@ -29,9 +29,16 @@ enum PlaybackDiagnosticsDump {
             lines.append(
                 "rate=\(player.rate) timeControl=\(player.timeControlStatus.rawValue) waiting=\(player.reasonForWaitingToPlay?.rawValue ?? "nil") time=\(player.currentTime().seconds)"
             )
+            let session = AVAudioSession.sharedInstance()
+            lines.append(
+                "audio muted=\(player.isMuted) volume=\(player.volume) sessionVolume=\(session.outputVolume) category=\(session.category.rawValue) outputs=\(session.currentRoute.outputs.map { "\($0.portType.rawValue):\($0.portName)" })"
+            )
             if let item = player.currentItem {
                 lines.append(
                     "item status=\(item.status.rawValue) error=\(item.error?.logDescription ?? "nil")")
+                lines.append(
+                    "item tracks=\(item.tracks.map { "\($0.assetTrack?.mediaType.rawValue ?? "?"):\($0.isEnabled)" }) audioMix=\(item.audioMix != nil)"
+                )
                 lines.append("item asset=\((item.asset as? AVURLAsset)?.url.logDescription ?? "?")")
                 for event in item.errorLog()?.events ?? [] {
                     let uri = event.uri.flatMap { URL(string: $0) }?.logDescription ?? "nil"
