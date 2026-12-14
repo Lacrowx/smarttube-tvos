@@ -14,35 +14,13 @@ extension CurrentQueueStoreSharedSuites {
     struct AudioOnlySwapTests {
         private let first = PlaybackFixtures.video("first")
 
-        /// A tenth of a second of silence: a file AVFoundation opens without a network.
-        private func silentAudioFile() throws -> URL {
-            let sampleRate: UInt32 = 8_000
-            let samples = Data(count: Int(sampleRate) / 10 * 2)
-            var header = Data("RIFF".utf8)
-            func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { header += $0 } }
-            append(UInt32(36 + samples.count))
-            header += Data("WAVEfmt ".utf8)
-            append(UInt32(16))
-            append(UInt16(1))  // PCM
-            append(UInt16(1))  // mono
-            append(sampleRate)
-            append(sampleRate * 2)
-            append(UInt16(2))
-            append(UInt16(16))
-            header += Data("data".utf8)
-            append(UInt32(samples.count))
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("silence-\(UUID()).wav")
-            try (header + samples).write(to: url)
-            return url
-        }
-
         /// A player on `first` with audio-only on, whose swap to audio waits for AndroidVR's
         /// answer (its only audio file) until the test releases it.
         private func playerSwappingToAudio(api: FakePlaybackAPI) async throws -> (PlaybackViewModel, Task<Void, Never>)
         {
             let audio = VideoFormat(
                 label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"mp4a.40.2\"",
-                url: try silentAudioFile())
+                url: try PlaybackFixtures.silentAudioFile())
             await api.answer(
                 .androidVR, for: first.id,
                 with: .success(

@@ -190,4 +190,26 @@ enum PlaybackFixtures {
             video: Video(id: videoId, title: client, channelTitle: "Channel"), formats: [], hlsURL: nil,
             dashURL: nil, captionTracks: [], trackingURLs: nil, endCards: [])
     }
+
+    /// A tenth of a second of silence: a file AVFoundation opens without a network.
+    static func silentAudioFile() throws -> URL {
+        let sampleRate: UInt32 = 8_000
+        let samples = Data(count: Int(sampleRate) / 10 * 2)
+        var header = Data("RIFF".utf8)
+        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { header += $0 } }
+        append(UInt32(36 + samples.count))
+        header += Data("WAVEfmt ".utf8)
+        append(UInt32(16))
+        append(UInt16(1))  // PCM
+        append(UInt16(1))  // mono
+        append(sampleRate)
+        append(sampleRate * 2)
+        append(UInt16(2))
+        append(UInt16(16))
+        header += Data("data".utf8)
+        append(UInt32(samples.count))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("silence-\(UUID()).wav")
+        try (header + samples).write(to: url)
+        return url
+    }
 }
