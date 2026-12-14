@@ -18,13 +18,18 @@ extension PlaybackViewModel {
     /// the files can't be prepared.
     func adaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
         if let cached = tvSignInAdaptive, cached.videoId == videoId { return cached.info }
-        let info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: videoId)
+        guard hasAuthToken else { return nil }
+        let info: PlayerInfo?
+        if let prepare = tvSignInFormatsForTesting {
+            info = await prepare(videoId)
+        } else {
+            info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: videoId)
+        }
         tvSignInAdaptive = (videoId, info)
         return info
     }
 
     private func fetchAdaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
-        guard hasAuthToken else { return nil }
         let api = self.api
         // A second request: some videos' files are all refused for a while, and fresh URLs
         // are sometimes served where the first ones weren't.

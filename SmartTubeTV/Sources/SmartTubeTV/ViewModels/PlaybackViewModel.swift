@@ -228,6 +228,9 @@ public final class PlaybackViewModel {
     /// The TV sign-in's Samsung TV formats for one video after a network block (nil inside: the
     /// request failed), so the AV1 and VP9 paths share one request; reset on every load.
     @ObservationIgnored var tvSignInAdaptive: (videoId: String, info: PlayerInfo?)?
+    /// Tests only: stands in for the TV sign-in's prepared formats, which in the app need YouTube's
+    /// player script (to solve `n`) and the CDN. Nil in the app.
+    @ObservationIgnored var tvSignInFormatsForTesting: ((String) async -> PlayerInfo?)?
     /// After a network block the current video came through the TV sign-in's Samsung TV request,
     /// which has no HLS stream: only the AV1 byte-range and VP9 WebM paths can play it, at any
     /// height. Reset on every load.
