@@ -86,6 +86,33 @@ extension CurrentQueueStoreSharedSuites {
             #expect(!vm.isLoading)
         }
 
+        @Test("A replaced video's TV sign-in answer marks nothing on the next video")
+        func replacedLoadsTVSignInLeavesNextAlone() async {
+            let api = FakePlaybackAPI()
+            let next = PlaybackFixtures.video("next")
+            await api.answer(.iOS, for: videoId, with: .failure(APIError.ipBlocked("blocked")))
+            await api.answer(.tvSignIn, with: .success(PlaybackFixtures.streamlessInfo(videoId, from: "TVSignIn")))
+            await api.answer(.iOS, for: next.id, with: .success(PlaybackFixtures.streamlessInfo(next.id, from: "iOS")))
+            await api.hold("TVSignIn \(videoId)")
+            let vm = PlaybackFixtures.player(api: api)
+            vm.hasAuthToken = true
+            vm.tvSignInFormatsForTesting = { id in
+                try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: id, signatureTimestamp: 0)
+            }
+            vm.load(video: PlaybackFixtures.video(videoId))
+            let replacedLoad = vm.session.loadTask
+            await api.requestArrived("TVSignIn \(videoId)")
+
+            vm.load(video: next)
+            await vm.session.loadTask?.value
+            await api.release("TVSignIn \(videoId)")
+            await replacedLoad?.value
+
+            #expect(vm.playerInfo?.video.title == "iOS")
+            #expect(!vm.session.blockedWithoutHLS)
+            #expect(vm.session.tvSignInAdaptive == nil)
+        }
+
         @Test("A blocked network while signed out is reported at once, with no further request")
         func blockedSignedOutReportsBlock() async {
             let api = FakePlaybackAPI()

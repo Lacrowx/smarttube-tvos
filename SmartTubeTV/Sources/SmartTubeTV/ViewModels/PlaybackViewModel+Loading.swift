@@ -252,9 +252,10 @@ extension PlaybackViewModel {
                         await preloadCache.pauseForNetworkBlock()
                         // The TV sign-in still gets adaptive formats (see fetchPlayerInfoTVSamsungSignedIn);
                         // that is the only way to play. Else report the block.
-                        guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id) else {
-                            throw error
-                        }
+                        let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id)
+                        // `session` is the next video's once another load came meanwhile.
+                        guard isCurrentLoad(video) else { return }
+                        guard let signedInInfo else { throw error }
                         session.blockedWithoutHLS = true
                         info = signedInInfo
                     } else {

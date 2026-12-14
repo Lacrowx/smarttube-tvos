@@ -52,13 +52,16 @@ extension PlaybackViewModel {
     func adaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
         if let cached = session.tvSignInAdaptive, cached.videoId == videoId { return cached.info }
         guard hasAuthToken else { return nil }
+        // The load that asked: a later load replaces `session` meanwhile.
+        let session = self.session
         let info: PlayerInfo?
         if let prepare = tvSignInFormatsForTesting {
             info = await prepare(videoId)
         } else {
             info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: videoId)
         }
-        session.tvSignInAdaptive = (videoId, info)
+        // A cancelled request's nil says nothing about the video.
+        if !Task.isCancelled { session.tvSignInAdaptive = (videoId, info) }
         return info
     }
 
