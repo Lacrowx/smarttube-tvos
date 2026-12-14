@@ -48,7 +48,7 @@ enum PlaybackDiagnosticsDump {
                 }
                 for event in item.accessLog()?.events ?? [] {
                     lines.append(
-                        "accessLog: indicated=\(Int(event.indicatedBitrate)) observed=\(Int(event.observedBitrate)) segments=\(event.numberOfMediaRequests) stalls=\(event.numberOfStalls) bytes=\(event.numberOfBytesTransferred) uri=\(event.uri.flatMap { URL(string: $0) }?.logDescription ?? "nil")"
+                        "accessLog: indicated=\(event.indicatedBitrate) observed=\(event.observedBitrate) segments=\(event.numberOfMediaRequests) stalls=\(event.numberOfStalls) bytes=\(event.numberOfBytesTransferred) uri=\(event.uri.flatMap { URL(string: $0) }?.logDescription ?? "nil")"
                     )
                 }
             } else {
