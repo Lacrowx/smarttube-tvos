@@ -316,11 +316,6 @@ struct SubscriptionChangeFeedTests {
         Video(id: id, title: id, channelTitle: channel, channelId: channel)
     }
 
-    /// The mock answers at once, so yielding lets the view models' tasks finish.
-    private func settle(until condition: () -> Bool) async {
-        for _ in 0..<5000 where !condition() { await Task.yield() }
-    }
-
     @Test("Library Channels: an unsubscribed channel leaves, a subscribed one is added on top")
     func channelsList() async {
         let mock = MockInnerTubeAPI()
@@ -328,7 +323,7 @@ struct SubscriptionChangeFeedTests {
         let store = SubscriptionStateStore(notificationCenter: NotificationCenter())
         let vm = LibraryViewModel(api: mock, section: .channels, subscriptionState: store)
         await vm.updateAuthToken("fake-token")
-        await settle(until: { vm.channels.count == 2 })
+        await waitForTasks(until: { vm.channels.count == 2 })
         // The Channels tab's list also answers the store.
         #expect(store.isSubscribed(to: "UCb") == true)
 
@@ -347,7 +342,7 @@ struct SubscriptionChangeFeedTests {
         let vm = LibraryViewModel(
             api: mock, subscriptionState: SubscriptionStateStore(notificationCenter: NotificationCenter()))
         await vm.updateAuthToken("fake-token")
-        await settle(until: { vm.videos.count == 2 })
+        await waitForTasks(until: { vm.videos.count == 2 })
 
         vm.applySubscriptionChange(channelId: "UCa", subscribed: false, channel: nil)
         #expect(vm.videos.map(\.id) == ["v2"])
@@ -373,7 +368,7 @@ struct SubscriptionChangeFeedTests {
         await vm.updateAuthToken("token")
         // Featured takes some subscriptions videos too: look at everything Home shows.
         let shown = { vm.feed.featured.map(\.video.id) + vm.feed.rows.flatMap(\.videos).map(\.id) }
-        await settle(until: { shown().contains("b1") })
+        await waitForTasks(until: { shown().contains("b1") })
 
         vm.applySubscriptionChange(channelId: "UCb", subscribed: false)
         #expect(!shown().contains("b1"))
@@ -381,7 +376,7 @@ struct SubscriptionChangeFeedTests {
         let fetches = mock.calls.filter { $0.method == "fetchSubscriptions" }.count
         mock.subscriptionsResult.videos.append(video("c1", channel: "UCc"))
         vm.applySubscriptionChange(channelId: "UCc", subscribed: true)
-        await settle(until: { shown().contains("c1") })
+        await waitForTasks(until: { shown().contains("c1") })
         #expect(mock.calls.filter { $0.method == "fetchSubscriptions" }.count == fetches + 1)
     }
 }

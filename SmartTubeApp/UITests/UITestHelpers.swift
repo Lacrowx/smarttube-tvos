@@ -55,29 +55,51 @@ extension XCTestCase {
         treeAttachment.lifetime = .keepAlways
         add(treeAttachment)
     }
+}
 
-    /// Polls for an element's existence while guarding against app crashes.
-    /// Unlike `waitForExistence(timeout:)`, this checks `app.state` before each
-    /// accessibility query so an unexpected process termination returns `false`
-    /// instead of triggering XCTest's crash-detection mechanism, which terminates
-    /// the entire test case even with `continueAfterFailure = true`.
-    func waitForExistenceGuarded(
+// MARK: - Focus and timing
+
+extension XCUIApplication {
+    /// The element with `identifier`, matched only while it has focus.
+    func focusedElement(_ identifier: String) -> XCUIElement {
+        descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
+            .firstMatch
+    }
+
+    /// The focused element whose identifier starts with `prefix`, if there is one.
+    func focusedElement(prefix: String) -> XCUIElement {
+        descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND hasFocus == true", prefix))
+            .firstMatch
+    }
+}
+
+extension XCTestCase {
+    /// Presses `button` and waits until focus has moved off the element focused before, so the
+    /// next step starts from where the press led. Returns false if focus stayed put for
+    /// `timeout` seconds (the press hit the end of a row or list).
+    @discardableResult
+    func press(_ button: XCUIRemote.Button, in app: XCUIApplication, timeout: TimeInterval = 5) -> Bool {
+        let before = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        let identifier = before.exists ? before.identifier : ""
+        let label = before.exists ? before.label : ""
+        XCUIRemote.shared.press(button)
+        let moved = NSPredicate(
+            format: "hasFocus == true AND NOT (identifier == %@ AND label == %@)", identifier, label)
+        return app.descendants(matching: .any).matching(moved).firstMatch.waitForExistence(timeout: timeout)
+    }
+
+    /// Lets `duration` seconds pass, failing as soon as `element` disappears.
+    func assertStays(
         _ element: XCUIElement,
-        in app: XCUIApplication,
-        timeout: TimeInterval
-    ) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        let pollInterval: TimeInterval = 0.25
-        repeat {
-            guard app.state == .runningForeground || app.state == .runningBackground else {
-                return false
-            }
-            if element.exists { return true }
-            Thread.sleep(forTimeInterval: pollInterval)
-        } while Date() < deadline
-        guard app.state == .runningForeground || app.state == .runningBackground else {
-            return false
-        }
-        return element.exists
+        for duration: TimeInterval,
+        _ message: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        gone.isInverted = true
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: duration), .completed, message, file: file, line: line)
     }
 }

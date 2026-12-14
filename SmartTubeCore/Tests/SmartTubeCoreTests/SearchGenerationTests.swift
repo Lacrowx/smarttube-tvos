@@ -33,17 +33,18 @@ struct SearchGenerationTests {
         let gates = SearchGates()
         let mock = MockInnerTubeAPI()
         mock.searchHandler = { await gates.answer($0) }
-        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: "test-\(UUID().uuidString)"))
+        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test")))
 
         vm.query = "old"
         vm.search(recordHistory: false)
         await waitForTasks(until: { gates.waiting["old"] != nil })
+        let oldSearch = vm.searchTask
         vm.query = "new"
         vm.search(recordHistory: false)
         await waitForTasks(until: { gates.waiting["new"] != nil })
 
         gates.release("old", videoId: "oldvid_AAAA", nextPageToken: "old-page")
-        await waitForTasks()
+        await oldSearch?.value
         #expect(vm.results.isEmpty)
         #expect(vm.isLoading)
 
@@ -51,7 +52,7 @@ struct SearchGenerationTests {
         await waitForTasks(until: { !vm.isLoading })
         #expect(vm.results.map(\.id) == ["newvid_BBBB"])
         vm.loadMore()
-        await waitForTasks()
+        await vm.searchTask?.value
         #expect(!mock.calls.contains { $0.args.last == "old-page" })
     }
 }

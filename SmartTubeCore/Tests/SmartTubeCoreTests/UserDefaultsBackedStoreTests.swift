@@ -17,7 +17,7 @@ struct VideoStateStoreConformanceTests {
 
     @Test("Roundtrip: saved position survives persist → loadFrom")
     func roundtrip() async throws {
-        let suite = "test-vss-\(UUID().uuidString)"
+        let suite = scratchSuiteName("test-vss")
         let store = VideoStateStore(suiteName: suite)
         await store.save(videoId: "abc", position: 42, duration: 300)
         // loadFrom uses the same suite → should recover the state
@@ -27,7 +27,7 @@ struct VideoStateStoreConformanceTests {
 
     @Test("Clear: removeObject deletes key from UserDefaults")
     func clearDeletesKey() async throws {
-        let suite = "test-vss-clear-\(UUID().uuidString)"
+        let suite = scratchSuiteName("test-vss-clear")
         let ud = UserDefaults(suiteName: suite) ?? .standard
         let store = VideoStateStore(suiteName: suite)
         await store.save(videoId: "x", position: 10, duration: 100)
@@ -41,8 +41,8 @@ struct VideoStateStoreConformanceTests {
 
     @Test("Isolation: two stores with different suiteNames never share data")
     func isolation() async throws {
-        let suiteA = "test-vss-a-\(UUID().uuidString)"
-        let suiteB = "test-vss-b-\(UUID().uuidString)"
+        let suiteA = scratchSuiteName("test-vss-a")
+        let suiteB = scratchSuiteName("test-vss-b")
         let storeA = VideoStateStore(suiteName: suiteA)
         let storeB = VideoStateStore(suiteName: suiteB)
         await storeA.save(videoId: "vid1", position: 99, duration: 200)
@@ -59,7 +59,7 @@ struct CurrentQueueStoreConformanceTests {
 
     @Test("Roundtrip: appended video survives persist → loadFrom")
     func roundtrip() async throws {
-        let suite = "test-cqs-\(UUID().uuidString)"
+        let suite = scratchSuiteName("test-cqs")
         let store = CurrentQueueStore(suiteName: suite)
         let video = Video(id: "v1", title: "Test", channelTitle: "Ch")
         await store.append(video)
@@ -69,7 +69,7 @@ struct CurrentQueueStoreConformanceTests {
 
     @Test("Clear: removeObject deletes key from UserDefaults")
     func clearDeletesKey() async throws {
-        let suite = "test-cqs-clear-\(UUID().uuidString)"
+        let suite = scratchSuiteName("test-cqs-clear")
         let ud = UserDefaults(suiteName: suite) ?? .standard
         let store = CurrentQueueStore(suiteName: suite)
         await store.append(Video(id: "v2", title: "T", channelTitle: "C"))
@@ -80,8 +80,8 @@ struct CurrentQueueStoreConformanceTests {
 
     @Test("Isolation: two stores with different suiteNames never share data")
     func isolation() async throws {
-        let suiteA = "test-cqs-a-\(UUID().uuidString)"
-        let suiteB = "test-cqs-b-\(UUID().uuidString)"
+        let suiteA = scratchSuiteName("test-cqs-a")
+        let suiteB = scratchSuiteName("test-cqs-b")
         let storeA = CurrentQueueStore(suiteName: suiteA)
         let storeB = CurrentQueueStore(suiteName: suiteB)
         await storeA.append(Video(id: "unique", title: "T", channelTitle: "C"))
@@ -98,7 +98,7 @@ struct SearchHistoryStoreConformanceTests {
 
     @Test("Roundtrip: added query survives persist → loadFrom")
     func roundtrip() async throws {
-        let suite = "test-shs-\(UUID().uuidString)"
+        let suite = scratchSuiteName("test-shs")
         let store = SearchHistoryStore(suiteName: suite)
         await store.add("swift concurrency")
         let loaded = SearchHistoryStore.loadFrom(UserDefaults(suiteName: suite) ?? .standard)
@@ -107,8 +107,8 @@ struct SearchHistoryStoreConformanceTests {
 
     @Test("Isolation: two stores with different suiteNames never share data")
     func isolation() async throws {
-        let suiteA = "test-shs-a-\(UUID().uuidString)"
-        let suiteB = "test-shs-b-\(UUID().uuidString)"
+        let suiteA = scratchSuiteName("test-shs-a")
+        let suiteB = scratchSuiteName("test-shs-b")
         let storeA = SearchHistoryStore(suiteName: suiteA)
         let storeB = SearchHistoryStore(suiteName: suiteB)
         await storeA.add("private query")
@@ -125,7 +125,7 @@ struct LocalSubscriptionStoreConformanceTests {
 
     @Test("Roundtrip: followed channel survives persist → loadFrom")
     func roundtrip() async throws {
-        let suite = "test-lss-\(UUID().uuidString)"
+        let suite = scratchSuiteName("test-lss")
         let store = LocalSubscriptionStore(suiteName: suite)
         let channel = LocalChannel(id: "ch1", title: "Test Channel", thumbnailURL: nil)
         await store.follow(channel)
@@ -135,7 +135,7 @@ struct LocalSubscriptionStoreConformanceTests {
 
     @Test("Unfollow: channel absent after persist → loadFrom")
     func unfollowPersists() async throws {
-        let suite = "test-lss-unfollow-\(UUID().uuidString)"
+        let suite = scratchSuiteName("test-lss-unfollow")
         let store = LocalSubscriptionStore(suiteName: suite)
         let channel = LocalChannel(id: "ch2", title: "Gone", thumbnailURL: nil)
         await store.follow(channel)
@@ -146,8 +146,8 @@ struct LocalSubscriptionStoreConformanceTests {
 
     @Test("Isolation: two stores with different suiteNames never share data")
     func isolation() async throws {
-        let suiteA = "test-lss-a-\(UUID().uuidString)"
-        let suiteB = "test-lss-b-\(UUID().uuidString)"
+        let suiteA = scratchSuiteName("test-lss-a")
+        let suiteB = scratchSuiteName("test-lss-b")
         let storeA = LocalSubscriptionStore(suiteName: suiteA)
         let storeB = LocalSubscriptionStore(suiteName: suiteB)
         await storeA.follow(LocalChannel(id: "ch3", title: "Solo", thumbnailURL: nil))

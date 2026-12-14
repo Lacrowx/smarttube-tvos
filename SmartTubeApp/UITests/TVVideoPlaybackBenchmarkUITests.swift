@@ -83,14 +83,12 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
 
         // ── Pre-warm pause ────────────────────────────────────────────────────
         // Give the app 4 s to settle before the cold timer starts.
-        Thread.sleep(forTimeInterval: 4.0)
+        assertStays(chipBar, for: 4, "Home must stay up while the app settles")
 
         // ── Video 0: cold start ───────────────────────────────────────────────
-        // Navigate: tab bar → chip bar (↓) → video list (↓) → select first card.
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
+        // Navigate: tab bar → featured card (↓) → first row (↓) → select first card.
+        press(.down, in: app)
+        press(.down, in: app)
 
         let coldStart = Date()
         remote.press(.select)
@@ -115,23 +113,18 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
 
             XCTContext.runActivity(named: "Hot video \(index): \(videoID)") { _ in
                 // Let video play briefly so pre-warm has time to warm the next cards.
-                Thread.sleep(forTimeInterval: 3.0)
+                assertStays(playerTitle, for: 3, "The player must stay open while the video plays")
 
                 // Navigate back to feed via Menu.
                 remote.press(.menu)
-                Thread.sleep(forTimeInterval: 1.0)
+                XCTAssertTrue(playerTitle.waitForNonExistence(timeout: 10), "Menu must close the player")
 
                 // Navigate down to video card list (same as cold start: tab → chip → cards).
-                remote.press(.down)
-                Thread.sleep(forTimeInterval: 0.5)
-                remote.press(.down)
-                Thread.sleep(forTimeInterval: 0.5)
+                press(.down, in: app)
+                press(.down, in: app)
 
                 // Move right `index` steps to reach a different (pre-warmed) card.
-                for _ in 0..<index {
-                    remote.press(.right)
-                    Thread.sleep(forTimeInterval: 0.3)
-                }
+                for _ in 0..<index { press(.right, in: app) }
 
                 // Time: select card → com.void.smarttube.player.ready Darwin notification.
                 let readyExp = XCTDarwinNotificationExpectation(

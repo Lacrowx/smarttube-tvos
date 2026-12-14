@@ -23,7 +23,7 @@ public final class SearchViewModel {
     private let api: any InnerTubeAPIProtocol
     private let historyStore: SearchHistoryStore
     private var nextPageToken: String?
-    private var searchTask: Task<Void, Never>?
+    private(set) var searchTask: Task<Void, Never>?  // internal for tests
     /// Bumped by every new search: a replaced search may still answer, and must then leave
     /// the results, page token and spinner to the newer one.
     private var searchGeneration = 0

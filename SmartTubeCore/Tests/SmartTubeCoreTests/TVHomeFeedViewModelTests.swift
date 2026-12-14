@@ -100,8 +100,12 @@ struct TVHomeFeedViewModelTests {
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
 
-        NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": "s6"])
-        await settle { !vm.feed.rows.flatMap(\.videos).contains { $0.id == "s6" } }
+        // The observer subscribes when its task starts, so post until it has handled one.
+        await waitForTasks {
+            if !vm.feed.rows.flatMap(\.videos).contains(where: { $0.id == "s6" }) { return true }
+            NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": "s6"])
+            return false
+        }
 
         let ids = vm.feed.featured.map(\.video.id) + vm.feed.rows.flatMap(\.videos).map(\.id)
         #expect(!ids.contains("s6"))

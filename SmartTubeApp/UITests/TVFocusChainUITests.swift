@@ -57,11 +57,6 @@ final class TVFocusChainUITests: XCTestCase {
         return app.descendants(matching: .any).matching(pred).firstMatch.exists
     }
 
-    private func anyFocused(prefix: String) -> Bool {
-        let pred = NSPredicate(format: "identifier BEGINSWITH %@ AND hasFocus == true", prefix)
-        return app.descendants(matching: .any).matching(pred).firstMatch.exists
-    }
-
     private var featuredPlay: XCUIElement {
         app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'home.featured.play'"))
@@ -76,9 +71,10 @@ final class TVFocusChainUITests: XCTestCase {
         }
 
         remote.press(.down)
-        Thread.sleep(forTimeInterval: 1.0)
 
-        XCTAssertTrue(hasFocus("home.featured.play"), "home.featured.play must have focus after one ↓")
+        XCTAssertTrue(
+            app.focusedElement("home.featured.play").waitForExistence(timeout: 5),
+            "home.featured.play must have focus after one ↓")
     }
 
     /// → on the featured card shows the next featured video; focus stays on the card and
@@ -90,15 +86,18 @@ final class TVFocusChainUITests: XCTestCase {
         }
 
         remote.press(.down)
-        Thread.sleep(forTimeInterval: 1.0)
-        XCTAssertTrue(hasFocus("home.featured.play"), "home.featured.play must have focus after one ↓")
+        XCTAssertTrue(
+            app.focusedElement("home.featured.play").waitForExistence(timeout: 5),
+            "home.featured.play must have focus after one ↓")
         let before = featuredPlay.label
 
         remote.press(.right)
-        Thread.sleep(forTimeInterval: 1.0)
+        let nextVideo = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label != %@", before), object: featuredPlay)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [nextVideo], timeout: 5), .completed, "→ must show the next featured video")
 
         XCTAssertTrue(hasFocus("home.featured.play"), "Focus must stay on the featured card after →")
-        XCTAssertNotEqual(featuredPlay.label, before, "→ must show the next featured video")
         XCTAssertFalse(titleLabel.exists, "→ must not play a video")
     }
 
@@ -109,11 +108,11 @@ final class TVFocusChainUITests: XCTestCase {
             try captureAndSkip("No video cards loaded within 20 s — network unavailable or feed empty", in: app)
         }
 
+        press(.down, in: app)
         remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.8)
-        XCTAssertTrue(anyFocused(prefix: "video.card."), "A video card must have focus after two ↓")
+        XCTAssertTrue(
+            app.focusedElement(prefix: "video.card.").waitForExistence(timeout: 5),
+            "A video card must have focus after two ↓")
 
         remote.press(.select)
         XCTAssertTrue(
@@ -130,14 +129,16 @@ final class TVFocusChainUITests: XCTestCase {
             try captureAndSkip("No video cards loaded within 20 s — network unavailable or feed empty", in: app)
         }
 
+        press(.down, in: app)
         remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
+        XCTAssertTrue(
+            app.focusedElement(prefix: "video.card.").waitForExistence(timeout: 5),
+            "A video card must have focus after two ↓")
         remote.press(.up)
-        Thread.sleep(forTimeInterval: 1.0)
 
-        XCTAssertTrue(hasFocus("home.featured.play"), "home.featured.play must have focus after ↑ from the first row")
+        XCTAssertTrue(
+            app.focusedElement("home.featured.play").waitForExistence(timeout: 5),
+            "home.featured.play must have focus after ↑ from the first row")
         XCTAssertFalse(titleLabel.exists, "player.titleLabel must NOT appear — moving focus must not play a video")
     }
 
@@ -149,7 +150,6 @@ final class TVFocusChainUITests: XCTestCase {
         // Navigate to Settings tab (rightmost)
         for _ in 0..<4 { remote.press(.right) }
         remote.press(.select)
-        Thread.sleep(forTimeInterval: 2)
 
         let accountCategory = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'settings.category.account'"))
@@ -160,12 +160,15 @@ final class TVFocusChainUITests: XCTestCase {
 
         // Scroll down to trigger tab bar hide
         for _ in 0..<12 { remote.press(.down) }
-        Thread.sleep(forTimeInterval: 0.5)
+        let settingsTabButton = app.buttons["Settings"].firstMatch
+        let inList = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasFocus == false"), object: settingsTabButton)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [inList], timeout: 5), .completed, "↓ must move focus into the Settings list")
 
         // Scroll back up past the top to restore tab bar
         for _ in 0..<15 { remote.press(.up) }
 
-        let settingsTabButton = app.buttons["Settings"].firstMatch
         // The presses are processed after they are sent; wait until focus is back on the tab.
         let tabFocused = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "hasFocus == true"), object: settingsTabButton)

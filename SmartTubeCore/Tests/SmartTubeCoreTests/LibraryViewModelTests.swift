@@ -17,7 +17,7 @@ struct LibraryViewModelTests {
     }
 
     private func emptyLocalHistory() -> LocalWatchHistoryStore {
-        LocalWatchHistoryStore(defaults: UserDefaults(suiteName: "hist-\(UUID().uuidString)") ?? .standard)
+        LocalWatchHistoryStore(defaults: scratchDefaults("hist"))
     }
 
     private func subscriptionsVM(_ mock: MockInnerTubeAPI) -> LibraryViewModel {
@@ -117,9 +117,10 @@ struct LibraryViewModelTests {
 
         vm.select(.playlists)
         await waitForTasks(until: { vm.videos.first?.id == "PL1" })
+        let shownLoad = vm.loadTask
         vm.select(.playlists)
-        await waitForTasks()
 
+        #expect(vm.loadTask == shownLoad)
         #expect(vm.section == .playlists)
         #expect(mock.calls.filter { $0.method == "fetchUserPlaylists" }.count == 1)
     }
@@ -131,21 +132,23 @@ struct LibraryViewModelTests {
         let mock = MockInnerTubeAPI()
         let vm = subscriptionsVM(mock)
         await vm.updateAuthToken("token-1")
-        await waitForTasks(until: { !vm.videos.isEmpty })
+        await vm.loadTask?.value
+        let firstLoad = vm.loadTask
         let loads = mock.calls.filter { $0.method == "fetchSubscriptions" }.count
 
         await vm.updateAuthToken("token-2")
-        await waitForTasks()
+
+        #expect(vm.loadTask == firstLoad)
 
         #expect(mock.calls.filter { $0.method == "fetchSubscriptions" }.count == loads)
         #expect(!vm.videos.isEmpty)
     }
 
     @Test("Library isn't loaded before it is shown")
-    func noLoadAtCreation() async {
+    func noLoadAtCreation() {
         let mock = MockInnerTubeAPI()
-        _ = LibraryViewModel(api: mock)
-        await waitForTasks()
+        let vm = LibraryViewModel(api: mock)
+        #expect(vm.loadTask == nil)
         #expect(mock.calls.isEmpty)
     }
 
@@ -206,12 +209,13 @@ struct LibraryViewModelTests {
         let vm = LibraryViewModel(api: mock)
         await vm.updateAuthToken("token")  // first load, held
         await waitForTasks(until: { gate.waiting == 1 })
+        let firstLoad = vm.loadTask
         vm.reload()  // second load, held
         await waitForTasks(until: { gate.waiting == 2 })
 
         mock.subscriptionsResult = VideoGroup(title: "Subs", videos: [video("old")])
         gate.release(0)
-        await waitForTasks()
+        await firstLoad?.value
         #expect(vm.isLoading)
         #expect(vm.videos.isEmpty)
 

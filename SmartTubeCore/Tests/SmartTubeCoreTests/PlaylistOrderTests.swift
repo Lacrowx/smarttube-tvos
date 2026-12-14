@@ -16,10 +16,6 @@ struct PlaylistOrderTests {
         return group
     }
 
-    private func settle(until condition: () -> Bool) async {
-        for _ in 0..<500 where !condition() { await Task.yield() }
-    }
-
     /// A playlist of three pages: a1 a2 · b1 b2 · c1.
     private func pagedMock() -> MockInnerTubeAPI {
         let mock = MockInnerTubeAPI()
@@ -33,7 +29,7 @@ struct PlaylistOrderTests {
         let mock = pagedMock()
         let vm = PlaylistViewModel(api: mock)
         vm.load(playlistId: "WL")
-        await settle { !vm.videos.isEmpty }
+        await waitForTasks { !vm.videos.isEmpty }
 
         #expect(vm.videos.map(\.id) == ["c1", "b2", "b1", "a2", "a1"])
         // Positions follow the order shown: the queue plays from the card that was picked.
@@ -43,7 +39,7 @@ struct PlaylistOrderTests {
 
         // Nothing is left to page in.
         vm.loadMoreIfNeeded(lastVideo: vm.videos[4])
-        await settle { false }
+        await vm.fetchTask?.value
         #expect(mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 3)
     }
 
@@ -52,11 +48,11 @@ struct PlaylistOrderTests {
         let mock = pagedMock()
         let vm = PlaylistViewModel(api: mock)
         vm.load(playlistId: "PL123")
-        await settle { !vm.videos.isEmpty }
+        await waitForTasks { !vm.videos.isEmpty }
         #expect(vm.videos.map(\.id) == ["a1", "a2"])
 
         vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
-        await settle { vm.videos.count == 4 }
+        await waitForTasks { vm.videos.count == 4 }
         #expect(vm.videos.map(\.id) == ["a1", "a2", "b1", "b2"])
     }
 }

@@ -18,10 +18,6 @@ struct DuplicateVideosTests {
         VideoGroup(title: "Page", videos: ids.map(video), nextPageToken: next)
     }
 
-    private func settle(until condition: () -> Bool) async {
-        for _ in 0..<500 where !condition() { await Task.yield() }
-    }
-
     @Test("appendNew keeps the first of each video, within a page too")
     func appendNewKeepsFirst() {
         var list = [video("a"), video("b")]
@@ -33,15 +29,15 @@ struct DuplicateVideosTests {
     func searchDeduplicatesPages() async {
         let mock = MockInnerTubeAPI()
         mock.searchResult = group(["a", "b", "a"], next: "p2")
-        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: "test-\(UUID().uuidString)"))
+        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test")))
         vm.query = "q"
         vm.search(recordHistory: false)
-        await settle { !vm.results.isEmpty && !vm.isLoading }
+        await waitForTasks { !vm.results.isEmpty && !vm.isLoading }
         #expect(vm.results.map(\.id) == ["a", "b"])
 
         mock.searchResult = group(["b", "c"])
         vm.loadMore()
-        await settle { vm.results.count == 3 }
+        await waitForTasks { vm.results.count == 3 }
 
         #expect(vm.results.map(\.id) == ["a", "b", "c"])
     }
@@ -69,15 +65,19 @@ struct DuplicateVideosTests {
         mock.playlistPagesByToken = ["p2": group(["c"])]
         let vm = PlaylistViewModel(api: mock)
         vm.load(playlistId: "PL1")
-        await settle { !vm.videos.isEmpty && !vm.isLoading }
+        await waitForTasks { !vm.videos.isEmpty && !vm.isLoading }
         #expect(vm.videos.map(\.id) == ["a", hidden, "a"])
         #expect(vm.videos.map(\.playlistIndex) == [0, 1, 2])
 
         // A hidden video leaves the list; the next page still gets positions of its own.
-        NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": hidden])
-        await settle { vm.videos.count == 2 }
+        // The observer subscribes when its task starts, so post until it has handled one.
+        await waitForTasks {
+            if vm.videos.count == 2 { return true }
+            NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": hidden])
+            return false
+        }
         vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
-        await settle { vm.videos.count == 3 }
+        await waitForTasks { vm.videos.count == 3 }
 
         #expect(vm.videos.map(\.id) == ["a", "a", "c"])
         #expect(vm.videos.map(\.playlistIndex) == [0, 2, 3])

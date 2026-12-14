@@ -11,7 +11,7 @@ struct LocalSubscriptionStoreTests {
     // MARK: - Helpers
 
     private func makeStore() -> LocalSubscriptionStore {
-        LocalSubscriptionStore(suiteName: "test-\(UUID().uuidString)")
+        LocalSubscriptionStore(suiteName: scratchSuiteName("test"))
     }
 
     private func makeChannel(id: String = "UCtest123", title: String = "Test Channel") -> LocalChannel {
@@ -151,7 +151,7 @@ struct LocalSubscriptionStoreTests {
 
     @Test("Followed channel persists across store instances sharing the same suite")
     func persistenceRoundTrip() async {
-        let suiteName = "test-persist-\(UUID().uuidString)"
+        let suiteName = scratchSuiteName("test-persist")
         let store1 = LocalSubscriptionStore(suiteName: suiteName)
         let channel = makeChannel(id: "UCpersist", title: "Persistent Channel")
         await store1.follow(channel)

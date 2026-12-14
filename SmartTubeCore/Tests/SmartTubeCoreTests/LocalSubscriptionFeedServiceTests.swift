@@ -13,7 +13,7 @@ struct LocalSubscriptionFeedServiceTests {
     // MARK: - Helpers
 
     private func makeStore(suiteName: String? = nil) -> LocalSubscriptionStore {
-        LocalSubscriptionStore(suiteName: suiteName ?? "test-feedsvc-\(UUID().uuidString)")
+        LocalSubscriptionStore(suiteName: suiteName ?? scratchSuiteName("test-feedsvc"))
     }
 
     private func makeCache() -> LocalSubscriptionFeedCache {
@@ -131,6 +131,8 @@ struct LocalSubscriptionFeedServiceTests {
         var waiting: [CheckedContinuation<Void, Never>] = []
         var mostAtOnce = 0
         api.channelVideosGate = {
+            // Counted on entry: every fetch that starts while others are held is seen.
+            mostAtOnce = max(mostAtOnce, waiting.count + 1)
             await withCheckedContinuation { waiting.append($0) }
         }
 
@@ -138,8 +140,6 @@ struct LocalSubscriptionFeedServiceTests {
         var released = 0
         while released < 10 {
             await waitForTasks(until: { waiting.count >= min(6, 10 - released) })
-            await waitForTasks()
-            mostAtOnce = max(mostAtOnce, waiting.count)
             released += waiting.count
             waiting.forEach { $0.resume() }
             waiting = []

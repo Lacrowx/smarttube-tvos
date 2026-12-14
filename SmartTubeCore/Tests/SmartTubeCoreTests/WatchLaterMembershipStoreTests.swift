@@ -13,7 +13,7 @@ struct WatchLaterMembershipStoreTests {
     /// earlier runs persisted, and other suites can create it first, so tests on it were
     /// order-dependent.
     private func freshStore() -> (WatchLaterMembershipStore, UserDefaults) {
-        let defaults = UserDefaults(suiteName: "wl-\(UUID().uuidString)")!
+        let defaults = scratchDefaults("wl")
         return (WatchLaterMembershipStore(defaults: defaults), defaults)
     }
 
@@ -47,7 +47,7 @@ struct WatchLaterMembershipStoreTests {
 
     @Test("recentlySaved only includes saves inside the window, and removal clears it (#157)")
     func recentlySavedWindow() {
-        let store = WatchLaterMembershipStore(defaults: UserDefaults(suiteName: "wl-\(UUID().uuidString)")!)
+        let store = WatchLaterMembershipStore(defaults: scratchDefaults("wl"))
         let now = Date()
         store.markSaved("RECENT", at: now.addingTimeInterval(-30))
         store.markSaved("OLD", at: now.addingTimeInterval(-600))
@@ -58,7 +58,7 @@ struct WatchLaterMembershipStoreTests {
 
     @Test("re-saving an already-saved video refreshes its recency (#157)")
     func resaveRefreshesRecency() {
-        let store = WatchLaterMembershipStore(defaults: UserDefaults(suiteName: "wl-\(UUID().uuidString)")!)
+        let store = WatchLaterMembershipStore(defaults: scratchDefaults("wl"))
         let now = Date()
         store.markSaved("V", at: now.addingTimeInterval(-600))
         store.markSaved("V", at: now)

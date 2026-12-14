@@ -66,8 +66,7 @@ final class TVShortsDownNavigationUITests: XCTestCase {
 
         var downs = 0
         while !anyFocused(prefix: "shorts.card."), downs < maxDownsToShorts {
-            remote.press(.down)
-            Thread.sleep(forTimeInterval: 0.8)
+            press(.down, in: app)
             downs += 1
         }
         snap("1-on-shorts")
@@ -78,11 +77,11 @@ final class TVShortsDownNavigationUITests: XCTestCase {
         }
 
         remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.8)
+        let leftShorts = app.focusedElement(prefix: "shorts.card.").waitForNonExistence(timeout: 5)
         snap("2-after-down-from-shorts")
 
-        XCTAssertFalse(
-            anyFocused(prefix: "shorts.card."),
+        XCTAssertTrue(
+            leftShorts,
             "A Shorts card still has focus after DOWN — DOWN does not leave the Shorts row. "
                 + "focused: \(focusedIdentifier() ?? "<nothing>")"
         )

@@ -64,10 +64,8 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         guard waitForVideoCards(timeout: 20) else {
             try captureAndSkip("No video cards loaded — network unavailable or feed empty", in: app)
         }
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
+        press(.down, in: app)
+        press(.down, in: app)
         remote.press(.select)
         guard titleLabel.waitForExistence(timeout: timeout) else {
             try captureAndSkip(
@@ -83,11 +81,7 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
     func testPlayerOpensWithoutErrorBanner() throws {
         try waitForPlayer()
 
-        Thread.sleep(forTimeInterval: 3.0)
-
-        XCTAssertTrue(
-            titleLabel.exists,
-            "player.titleLabel must still be present 3 s after the player opened")
+        assertStays(titleLabel, for: 3, "player.titleLabel must still be present 3 s after the player opened")
     }
 
     /// Pressing Menu from the player must dismiss it and return to the Home screen.
@@ -95,8 +89,8 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         try waitForPlayer()
 
         remote.press(.menu)
-        Thread.sleep(forTimeInterval: 2.0)
 
+        XCTAssertTrue(titleLabel.waitForNonExistence(timeout: 8), "Menu must close the player")
         XCTAssertTrue(
             chipBar.waitForExistence(timeout: 8),
             "home.feed must reappear after pressing Menu in the player — "
@@ -111,17 +105,14 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
 
         // Dismiss first player.
         remote.press(.menu)
-        Thread.sleep(forTimeInterval: 2.0)
 
-        guard chipBar.waitForExistence(timeout: 8) else {
+        guard titleLabel.waitForNonExistence(timeout: 8), chipBar.waitForExistence(timeout: 8) else {
             try captureAndSkip("home.feed did not reappear after dismissing first player", in: app)
         }
 
         // Navigate down to video list and select the next card.
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
-        remote.press(.down)
-        Thread.sleep(forTimeInterval: 0.6)
+        press(.down, in: app)
+        press(.down, in: app)
         remote.press(.select)
 
         guard titleLabel.waitForExistence(timeout: 15) else {
@@ -143,11 +134,10 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         try waitForPlayer()
 
         // Allow 8 s for playback to start.
-        Thread.sleep(forTimeInterval: 8.0)
-
         let spinners = app.activityIndicators
+        let noSpinner = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: spinners)
         XCTAssertEqual(
-            spinners.count, 0,
+            XCTWaiter().wait(for: [noSpinner], timeout: 8), .completed,
             "Expected 0 activity indicators 8 s after player opened, "
                 + "found \(spinners.count) — loading spinner may be permanently stuck")
     }
@@ -157,13 +147,10 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
     func testPlaybackContinuesAfterControlsHide() throws {
         try waitForPlayer()
 
-        // Wait for the controls overlay to auto-hide.
-        Thread.sleep(forTimeInterval: 5.0)
-
-        XCTAssertTrue(
-            titleLabel.exists,
+        // The controls overlay auto-hides after about 4 s.
+        assertStays(
+            titleLabel, for: 5,
             "player.titleLabel must still exist after controls auto-hide — "
-                + "player may have been dismissed or crashed when controls faded out"
-        )
+                + "player may have been dismissed or crashed when controls faded out")
     }
 }

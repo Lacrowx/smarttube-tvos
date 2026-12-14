@@ -51,32 +51,24 @@ final class TVLibraryUITests: XCTestCase {
     private func openLibrary() throws {
         for _ in 0..<2 { remote.press(.right) }
         remote.press(.select)
-        Thread.sleep(forTimeInterval: 1.5)
         guard chipBar.waitForExistence(timeout: 12) else {
             try captureAndSkip(
                 "library.chipBar not found — Library tab did not open (check right-press count)", in: app)
         }
     }
 
-    private var chipHasFocus: Bool {
-        let pred = NSPredicate(format: "identifier BEGINSWITH 'library.chip.' AND hasFocus == true")
-        return app.descendants(matching: .any).matching(pred).firstMatch.exists
-    }
-
     /// Navigate within the Library chip bar to a specific chip: enter the chip bar if focus is
     /// still on the tab bar (selecting the Library tab already moves focus to the selected chip),
     /// then press right `count` times from the first chip and select.
     private func selectChip(rightPresses count: Int) {
-        if !chipHasFocus {
+        if !app.focusedElement(prefix: "library.chip.").exists {
             remote.press(.down)
-            Thread.sleep(forTimeInterval: 0.6)
+            XCTAssertTrue(
+                app.focusedElement(prefix: "library.chip.").waitForExistence(timeout: 5),
+                "A Library chip must take focus after ↓ from the tab bar")
         }
-        for _ in 0..<count {
-            remote.press(.right)
-            Thread.sleep(forTimeInterval: 0.5)
-        }
+        for _ in 0..<count { press(.right, in: app) }
         remote.press(.select)
-        Thread.sleep(forTimeInterval: 1.5)
     }
 
     /// Returns true if at least one video card is visible in the Library section.
@@ -118,8 +110,6 @@ final class TVLibraryUITests: XCTestCase {
             try captureAndSkip(
                 "History section shows neither video cards nor the Library chip bar — unexpected state", in: app)
         }
-        // If we get here, at least one of the two conditions is true.
-        XCTAssertTrue(hasCards || chipBar.exists, "History section must show content or remain on the Library screen")
     }
 
     /// The Subscriptions chip must be the default chip and focusable without right presses.
@@ -136,20 +126,12 @@ final class TVLibraryUITests: XCTestCase {
 
     /// After selecting Subscriptions, the section must show video cards or remain on Library screen.
     func testSubscriptionsShowsFeedOrEmptyState() throws {
-        // Skip if signed out — Subscriptions content requires authentication.
-        let signInButton = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == 'settings.signInButton'"))
-            .firstMatch
-        if signInButton.waitForExistence(timeout: 3) {
-            // Navigate briefly to Settings to check; but simpler: just open Subscriptions and check.
-        }
         selectChip(rightPresses: 0)
         let hasCards = videoCardsPresent(timeout: 12)
         if !hasCards && !chipBar.exists {
             try captureAndSkip(
                 "Subscriptions section shows neither cards nor Library screen — unexpected state", in: app)
         }
-        XCTAssertTrue(hasCards || chipBar.exists)
     }
 
     /// The Playlists chip must be reachable via two right-presses in the chip bar.
@@ -177,11 +159,9 @@ final class TVLibraryUITests: XCTestCase {
     /// Menu from Library returns focus to the tab bar; moving left to the Home tab shows Home again.
     func testNavigatingBackFromLibraryRestoresHomeFeed() throws {
         remote.press(.menu)
-        Thread.sleep(forTimeInterval: 1.0)
-        for _ in 0..<2 {
-            remote.press(.left)
-            Thread.sleep(forTimeInterval: 0.8)
-        }
+        // Menu moves focus from the chips up to the tab bar.
+        _ = app.focusedElement(prefix: "library.chip.").waitForNonExistence(timeout: 5)
+        for _ in 0..<2 { press(.left, in: app) }
         guard homeFeed.waitForExistence(timeout: 10) else {
             try captureAndSkip("home.feed did not reappear after Menu and moving to the Home tab", in: app)
         }

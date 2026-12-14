@@ -14,7 +14,7 @@ struct CurrentQueueStoreTests {
     // MARK: - Helpers
 
     private func makeStore() -> CurrentQueueStore {
-        CurrentQueueStore(suiteName: "test-\(UUID().uuidString)")
+        CurrentQueueStore(suiteName: scratchSuiteName("test"))
     }
 
     private func makeVideo(id: String) -> Video {
@@ -25,7 +25,7 @@ struct CurrentQueueStoreTests {
 
     @Test("the saved queue keeps what the player needs and drops the rest")
     func savedQueueIsSlim() async {
-        let suite = "test-\(UUID().uuidString)"
+        let suite = scratchSuiteName("test")
         var video = makeVideo(id: "slim1111111")
         video.description = String(repeating: "long description ", count: 50)
         video.viewCount = 12_345
@@ -221,7 +221,7 @@ struct CurrentQueueStoreTests {
 
     @Test("Persistence round-trip restores videos in order")
     func persistenceRoundTrip() async {
-        let suiteName = "test-\(UUID().uuidString)"
+        let suiteName = scratchSuiteName("test")
         let storeA = CurrentQueueStore(suiteName: suiteName)
         await storeA.append(makeVideo(id: "aaa11111111"))
         await storeA.append(makeVideo(id: "bbb22222222"))
@@ -235,7 +235,7 @@ struct CurrentQueueStoreTests {
 
     @Test("clear() removes persisted data so a new store starts empty")
     func clearRemovesPersistence() async {
-        let suiteName = "test-\(UUID().uuidString)"
+        let suiteName = scratchSuiteName("test")
         let storeA = CurrentQueueStore(suiteName: suiteName)
         await storeA.append(makeVideo(id: "aaa11111111"))
         await storeA.clear()

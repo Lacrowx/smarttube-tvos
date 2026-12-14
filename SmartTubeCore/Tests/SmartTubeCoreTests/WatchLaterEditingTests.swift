@@ -10,7 +10,7 @@ import Testing
 struct WatchLaterEditingTests {
 
     private func freshStore() throws -> WatchLaterMembershipStore {
-        WatchLaterMembershipStore(defaults: try #require(UserDefaults(suiteName: "wl-edit-\(UUID().uuidString)")))
+        WatchLaterMembershipStore(defaults: try #require(UserDefaults(suiteName: scratchSuiteName("wl-edit"))))
     }
 
     @Test("Save records the video with the entry token YouTube returned; remove uses it")
