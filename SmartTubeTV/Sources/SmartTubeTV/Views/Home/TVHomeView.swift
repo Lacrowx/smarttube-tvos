@@ -40,15 +40,18 @@ struct TVHomeView: View {
                 // artwork below the top edge.
                 Color.clear.frame(height: 0).id(Self.topID)
                 LazyVStack(alignment: .leading, spacing: 40) {
-                    if !auth.isSignedIn {
-                        signInBanner
-                    }
                     if !vm.feed.featured.isEmpty {
                         TVFeaturedView(
                             items: vm.feed.featured,
                             onPlay: { play($0) },
                             onFocusEnter: { withAnimation { proxy.scrollTo(Self.topID, anchor: .top) } },
                             isPaused: player?.video != nil)
+                    }
+                    // Below the featured video, not above it: Down from the tab bar then reaches
+                    // the featured video and the banner in screen order, and the banner is what
+                    // shows below the artwork.
+                    if !auth.isSignedIn {
+                        signInBanner
                     }
                     ForEach(vm.feed.rows) { row in
                         if row.kind == .recommended {
@@ -135,7 +138,8 @@ struct TVHomeView: View {
         .padding(.vertical, 24)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 32))
         .padding(.horizontal, TVHomeRowView.horizontalInset)
-        .padding(.top, 140)  // below the tab bar
+        // Without featured videos (still loading, or none), the banner is first: below the tab bar.
+        .padding(.top, vm.feed.featured.isEmpty ? 140 : 0)
         .focusSection()
         .accessibilityIdentifier(AccessibilityID.homeSignInBanner)
     }
@@ -151,7 +155,7 @@ struct TVHomeView: View {
             .padding(.horizontal, 32)
             .padding(.vertical, 16)
             .glassEffect(.regular, in: Capsule())
-            .padding(.top, auth.isSignedIn ? 140 : 300)  // below the tab bar (and the sign-in banner)
+            .padding(.top, 140)  // below the tab bar
             .transition(.opacity)
             .accessibilityIdentifier(AccessibilityID.homeRefreshing)
         }

@@ -302,16 +302,19 @@ public struct SettingsView: View {
                     ) { action in
                         switch action {
                         case .skip: Text("Skip")
-                        case .showToast: Text("Show Toast")
+                        case .showToast: Text("Show Skip Button")
                         case .nothing: Text("Nothing")
                         }
                     } label: {
                         Label {
                             Text(cat.displayName)
                         } icon: {
+                            // SponsorBlock's own colours; the ring keeps the dark ones (Outro,
+                            // Hook, Filler) visible on a dark background.
                             Circle()
                                 .fill(cat.color)
-                                .frame(width: 10, height: 10)
+                                .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 2))
+                                .frame(width: 22, height: 22)
                         }
                     }
                     .accessibilityIdentifier("settings.sponsorBlock.\(cat.rawValue)")
@@ -336,7 +339,11 @@ public struct SettingsView: View {
         } header: {
             Text("SponsorBlock")
         } footer: {
-            Text("Skip \u{2014} auto-skips. Show Toast \u{2014} shows a skip button. Nothing \u{2014} plays through.")
+            Text(
+                """
+                Skip \u{2014} skips automatically. Show Skip Button \u{2014} press Select to skip. \
+                Nothing \u{2014} plays through.
+                """)
         }
     }
 
