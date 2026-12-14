@@ -70,6 +70,23 @@ struct LocalSubscriptionFeedServiceTests {
         #expect(channelVideoCalls.isEmpty)
     }
 
+    @Test("A channel that doesn't answer in time leaves the others' videos", .timeLimit(.minutes(1)))
+    func timeLimitKeepsFinishedChannels() async {
+        let store = makeStore()
+        let cache = makeCache()
+        await store.follow(makeChannel(id: "UCanswers"))
+        await store.follow(makeChannel(id: "UCsilent"))
+        await cache.store(videos: [Video(id: "vid-answered", title: "T", channelTitle: "C")], for: "UCanswers")
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SilentURLProtocol.self]
+        let service = LocalSubscriptionFeedService(
+            session: URLSession(configuration: config), timeLimit: .milliseconds(100))
+
+        let videos = await service.fetchFeed(store: store, cache: cache, api: MockInnerTubeAPI())
+
+        #expect(videos.map(\.id) == ["vid-answered"])
+    }
+
     // MARK: - InnerTube fallback (when RSS would fail, InnerTube is tried)
 
     @Test("fetchFeed falls back to InnerTube when RSS returns no data")
@@ -297,5 +314,15 @@ private final class RouterURLProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.fileDoesNotExist))
         }
     }
+    override func stopLoading() {}
+}
+
+// MARK: - SilentURLProtocol
+
+/// Never answers: the request runs until it is cancelled.
+private final class SilentURLProtocol: URLProtocol {
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {}
     override func stopLoading() {}
 }
