@@ -24,9 +24,9 @@ format-check:
     xcrun swift-format lint --strict --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{tv}}/Sources {{tv}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
 
 lint:
-    cd {{root}} && swiftlint lint --strict --baseline .swiftlint.baseline --config .swiftlint.yml
+    cd {{root}} && swiftlint lint --strict --baseline lint/swiftlint-baseline.json --config .swiftlint.yml
 
-# rewrite .swiftlint.baseline (one entry per line); refuses to grow it unless ALLOW_BASELINE_GROWTH=1
+# rewrite lint/swiftlint-baseline.json (one entry per line); refuses to grow it unless ALLOW_BASELINE_GROWTH=1
 lint-baseline:
     cd {{root}} && scripts/write-lint-baseline.sh
 
@@ -36,7 +36,7 @@ secrets-check:
 doc-links:
     cd {{root}} && scripts/check-doc-links.sh
 
-# Swift files: 600 lines max unless .size-caps gives the file its own cap
+# Swift files: 600 lines max unless lint/size-caps.txt gives the file its own cap
 size-caps:
     cd {{root}} && scripts/check-size-caps.sh
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Keeps Swift files from growing without anyone noticing. A Swift file may have
-# at most 600 lines, unless .size-caps lists it with its own cap. Lines in
-# .size-caps are `<max lines> <path>`; `#` starts a comment line. Fails when a
-# file exceeds its cap, or when .size-caps lists a file that no longer exists.
+# at most 600 lines, unless lint/size-caps.txt lists it with its own cap. Lines
+# in lint/size-caps.txt are `<max lines> <path>`; `#` starts a comment line.
+# Fails when a file exceeds its cap, or when lint/size-caps.txt lists a file
+# that no longer exists.
 # Replaces SwiftLint's file_length, whose baseline entries broke on every edit
 # of a long file. Wired into `just ci` as `just size-caps`.
 set -euo pipefail
@@ -10,7 +11,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-caps=.size-caps
+caps=lint/size-caps.txt
 default=600
 
 git ls-files -z --cached --others --exclude-standard -- '*.swift' |

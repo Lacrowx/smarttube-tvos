@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rewrites .swiftlint.baseline from the current SwiftLint violations, one entry
-# per line so diffs stay reviewable. The baseline is a ratchet: if the new one
+# Rewrites lint/swiftlint-baseline.json from the current SwiftLint violations,
+# one entry per line so diffs stay reviewable. The baseline is a ratchet: if the new one
 # has more entries than the committed one (HEAD), the file is left unchanged
 # and the script fails, unless ALLOW_BASELINE_GROWTH=1 is set. Fix new
 # violations instead of baselining them. Used by `just lint-baseline`.
@@ -9,7 +9,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-baseline=.swiftlint.baseline
+baseline=lint/swiftlint-baseline.json
 raw="$(mktemp)"
 pretty="$(mktemp)"
 trap 'rm -f "$raw" "$pretty"' EXIT
