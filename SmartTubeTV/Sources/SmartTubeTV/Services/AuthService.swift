@@ -65,6 +65,9 @@ public final class AuthService {
     var tokenRefreshTask: Task<Void, Never>?
     /// True while the proactive task refreshes: a reschedule then must not cancel it.
     var proactiveRefreshRunning = false
+    /// Bumped by every schedule: a proactive task that failed after another took over (a
+    /// failed `refreshIfNeeded()` reschedules too) leaves the retries to that one.
+    var proactiveRefreshGeneration = 0
     /// The OAuth client that issued the refresh token. Nil for sign-ins stored before it was
     /// kept; those refresh with whatever `credentialsFetcher` returns.
     var tokenCredentials: YouTubeClientCredentials?
@@ -237,6 +240,8 @@ public final class AuthService {
             ? Self.retryDelay(base: refreshRetryDelay, failures: failures)
             : max(expiry.timeIntervalSinceNow - 5 * 60, 0)
         authLog.notice("scheduleProactiveRefresh() — refreshing in \(Int(delay))s")
+        proactiveRefreshGeneration += 1
+        let generation = proactiveRefreshGeneration
         tokenRefreshTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
@@ -249,7 +254,7 @@ public final class AuthService {
                 authLog.notice("scheduleProactiveRefresh() — token refreshed ✅")
             } catch {
                 authLog.error("scheduleProactiveRefresh() failed: \(String(describing: error))")
-                guard !Task.isCancelled, self.isSignedIn else { return }
+                guard !Task.isCancelled, self.isSignedIn, generation == self.proactiveRefreshGeneration else { return }
                 self.scheduleProactiveRefresh(failures: failures + 1)
             }
         }
