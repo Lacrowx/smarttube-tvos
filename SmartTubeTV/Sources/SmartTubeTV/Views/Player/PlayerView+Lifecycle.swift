@@ -98,11 +98,13 @@ extension PlayerView {
             switch page {
             case .channel(let channelId):
                 ChannelView(channelId: channelId, api: api)
+                    .ownTVCardPresenter()
                     .presentationBackground(.background)
             case .playlist(let playlistId, let title):
                 // Its own presenter, like a channel page's: a video plays over the player.
                 PlaylistView(playlistId: playlistId, playlistTitle: title)
                     .presentsVideoPlayer()
+                    .ownTVCardPresenter()
                     .presentationBackground(.background)
             }
         }
