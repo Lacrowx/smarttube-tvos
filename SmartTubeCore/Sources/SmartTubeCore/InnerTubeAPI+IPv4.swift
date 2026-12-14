@@ -69,3 +69,10 @@ extension InnerTubeAPI {
         ipv4PreferredUntil = Date().addingTimeInterval(Self.ipv4PreferenceInterval)
     }
 }
+
+extension InnerTubeAPI {
+    /// Whether player requests go over IPv4 first right now (Settings → Playback Check).
+    public func playerRequestsUseIPv4() -> Bool {
+        ipv4PreferredUntil.map { $0 > Date() } ?? false
+    }
+}

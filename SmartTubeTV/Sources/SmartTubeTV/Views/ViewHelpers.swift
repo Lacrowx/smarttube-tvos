@@ -193,6 +193,10 @@ enum AppSymbol {
     static let skipSegment = "forward.end.alt"
     static let appearance = "paintbrush"
     static let info = "info.circle"
+    static let playbackCheck = "stethoscope"
+    static let checkPassed = "checkmark.circle.fill"
+    static let checkFailed = "xmark.octagon.fill"
+    static let checkSkipped = "minus.circle"
 }
 
 // MARK: - AccessibilityID
@@ -224,6 +228,8 @@ enum AccessibilityID {
     static func settingsHomeRow(_ rowKind: String) -> String { "settings.homeRow.\(rowKind)" }
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
     static let settingsCheckForUpdates = "settings.checkForUpdates"
+    static let settingsRunPlaybackCheck = "settings.runPlaybackCheck"
+    static func settingsPlaybackCheckFinding(_ title: String) -> String { "settings.playbackCheck.\(title)" }
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
     static let settingsBlockedChannels = "settings.blockedChannels"
     static func settingsChannelRow(_ channelId: String) -> String { "settings.channelRow.\(channelId)" }

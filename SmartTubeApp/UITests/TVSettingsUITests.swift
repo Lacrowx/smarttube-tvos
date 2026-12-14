@@ -14,7 +14,7 @@ final class TVSettingsUITests: XCTestCase {
 
     /// The categories in the order Settings lists them.
     private enum Category: Int {
-        case account, homeAndFeeds, player, sponsorBlock, interface, about
+        case account, homeAndFeeds, player, sponsorBlock, interface, playbackCheck, about
     }
 
     // MARK: - Lifecycle
@@ -93,6 +93,16 @@ final class TVSettingsUITests: XCTestCase {
         XCTAssertTrue(
             element("settings.preferredAudioLanguageRow").waitForExistence(timeout: 10),
             "settings.preferredAudioLanguageRow must be on the Player page")
+    }
+
+    func testPlaybackCheckShowsThisAppleTVAndCheckButton() {
+        open(.playbackCheck)
+        XCTAssertTrue(
+            element("settings.playbackCheck.Best Quality Here").waitForExistence(timeout: 10),
+            "Playback Check must show what this Apple TV can play")
+        XCTAssertTrue(
+            element("settings.runPlaybackCheck").waitForExistence(timeout: 10),
+            "Playback Check must offer to check YouTube")
     }
 
     func testResetAllSettingsButtonExists() {
