@@ -191,73 +191,7 @@ extension InnerTubeAPI {
         return found
     }
 
-    // MARK: - Next (related videos / SuggestionsController equivalent)
-
-    /// Fetches related/suggested videos and the current like status for a video.
-    /// When authenticated, uses TVHTML5 on youtubei.googleapis.com so the Bearer
-    /// token is accepted and the response includes the user's current like state.
-    /// Without auth, falls back to the WEB client (like status will be .none).
-    /// Mirrors Android's SuggestionsController + LikeDislikePresenter.
-    public func fetchNextInfo(videoId: String) async throws -> NextInfo {
-        let isAuth = authToken != nil
-        var tvBody = makeBody(client: isAuth ? .tv : .web)
-        tvBody["videoId"] = videoId
-
-        if isAuth {
-            // TV client (/next) returns like status + related but omits
-            // engagementPanels (where chapters live). Make a second sequential
-            // WEB /next call to extract chapters — no auth needed.
-            // (async let cannot be used here: [String:Any] is not Sendable in Swift 6.)
-            var webBody = makeBody(client: .web)
-            webBody["videoId"] = videoId
-            let tvData = try await send(profile: .tv, endpoint: "next", body: tvBody)
-            let webData = try await send(profile: .web, endpoint: "next", body: webBody)
-            let videos = parseRelatedVideos(from: webData)  // WEB client has compactVideoRenderer; TV client does not
-            let status = parseLikeStatus(from: tvData)
-            let chapters = parseChapters(from: webData)
-            // Only the signed-in TV response knows; the WEB one is anonymous.
-            let subscribed = Self.parseSubscribed(from: tvData)
-            tubeLog.notice(
-                "fetchNextInfo (auth) → related=\(videos.count, privacy: .public) chapters=\(chapters.count, privacy: .public)"
-            )
-            let subscribedText = subscribed.map { $0 ? "yes" : "no" } ?? "unknown"
-            tubeLog.notice("fetchNextInfo (auth) → subscribed=\(subscribedText, privacy: .public)")
-            let likeCount = Self.parseLikeCount(from: webData) ?? Self.parseLikeCount(from: tvData)
-            return NextInfo(
-                relatedVideos: videos, likeStatus: status, chapters: chapters, isSubscribed: subscribed,
-                likeCount: likeCount, publishedAt: parsePublishedDate(from: webData))
-        } else {
-            let data = try await send(profile: .web, endpoint: "next", body: tvBody)
-            let videos = parseRelatedVideos(from: data)
-            let chapters = parseChapters(from: data)
-            tubeLog.notice(
-                "fetchNextInfo (anon) → related=\(videos.count, privacy: .public) chapters=\(chapters.count, privacy: .public)"
-            )
-            return NextInfo(
-                relatedVideos: videos, likeStatus: .none, chapters: chapters,
-                likeCount: Self.parseLikeCount(from: data), publishedAt: parsePublishedDate(from: data))
-        }
-    }
-
     // MARK: - Comments
-
-    /// Fetches the first page of top-level comments for a video.
-    /// Uses the WEB client: calls `/next` with the videoId to extract the
-    /// comments continuation token from `engagementPanels`, then fetches comments.
-    /// Returns an empty page when comments are disabled or the token is absent.
-    public func fetchComments(videoId: String) async throws -> CommentsPage {
-        var body = makeBody(client: .web)
-        body["videoId"] = videoId
-        let nextData = try await send(profile: .web, endpoint: "next", body: body)
-        guard let token = parseCommentsContinuationToken(from: nextData) else {
-            tubeLog.notice("fetchComments: no comments token for videoId=\(videoId, privacy: .public)")
-            return CommentsPage(comments: [], continuation: nil)
-        }
-        let page = try await fetchMoreComments(continuation: token)
-        tubeLog.notice(
-            "fetchComments videoId=\(videoId, privacy: .public) → \(page.comments.count, privacy: .public) comments")
-        return page
-    }
 
     /// The next page of comments, from a page's `continuation`. Also a comment's replies, from
     /// its `repliesContinuation`: they come back in the same shape, with a next-page token too.
@@ -373,7 +307,7 @@ extension InnerTubeAPI {
     /// Handles two layouts:
     /// - WEB client: `videoPrimaryInfoRenderer.likeStatus` → string "LIKE" / "DISLIKE" / "INDIFFERENT"
     /// - TV/WEB client: `segmentedLikeDislikeButtonRenderer.{like,dislike}Button.toggleButtonRenderer.isToggled`
-    nonisolated private func parseLikeStatus(from json: [String: Any]) -> LikeStatus {
+    nonisolated func parseLikeStatus(from json: [String: Any]) -> LikeStatus {
         var found: LikeStatus?
         func walk(_ obj: Any, depth: Int = 0) {
             guard found == nil else { return }
@@ -446,7 +380,7 @@ extension InnerTubeAPI {
     /// Each item carries a `title` text object and either
     ///   - `onTap.watchEndpoint.startTimeSeconds` (Int) — preferred, or
     ///   - `timeDescription` text object — fallback (parsed via `parseDuration`).
-    nonisolated private func parseChapters(from json: [String: Any]) -> [Chapter] {
+    nonisolated func parseChapters(from json: [String: Any]) -> [Chapter] {
         var chapters: [Chapter] = []
         func walk(_ obj: Any, depth: Int = 0) {
             guard depth < 50 else { return }
@@ -487,7 +421,7 @@ extension InnerTubeAPI {
     /// Finds the comments continuation token inside the `engagementPanels` of a
     /// `/next` response — looks for the panel whose `panelIdentifier` or header title
     /// contains "comment".
-    nonisolated private func parseCommentsContinuationToken(from json: [String: Any]) -> String? {
+    nonisolated func parseCommentsContinuationToken(from json: [String: Any]) -> String? {
         guard let panels = json["engagementPanels"] as? [[String: Any]] else { return nil }
         for panel in panels {
             guard let pslr = panel["engagementPanelSectionListRenderer"] as? [String: Any] else { continue }

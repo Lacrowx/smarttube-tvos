@@ -23,6 +23,9 @@ public struct NextInfo: Sendable, Codable {
     public var likeCount: Int?
     /// When the video was published, when the response says (`InnerTubeAPI.parsePublishedDate`).
     public var publishedAt: Date?
+    /// Loads the first page of comments (`InnerTubeAPI.fetchMoreComments(continuation:)`);
+    /// nil when comments are off or the response has none.
+    public var commentsContinuation: String?
 }
 
 // MARK: - Comment

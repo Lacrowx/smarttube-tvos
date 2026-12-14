@@ -41,6 +41,10 @@ public actor InnerTubeAPI {
     /// When the last homepage download for the STS failed; it is not retried for a while.
     var signatureTimestampFailedAt: Date?
 
+    /// The comments continuation token of the latest `/next` responses, by video
+    /// (`fetchComments` uses it instead of fetching `/next` again).
+    var commentsTokens: [String: (token: String, fetchedAt: Date)] = [:]
+
     /// The current visitor data identifier (from the most recent InnerTube response). Tests read it.
     func currentVisitorData() -> String? { visitorData }
 
