@@ -60,7 +60,7 @@ extension CurrentQueueStoreSharedSuites {
             await vm.session.loadTask?.value
 
             #expect(vm.playerInfo?.video.title == "TVSignIn")
-            #expect(vm.blockedWithoutHLS)
+            #expect(vm.session.blockedWithoutHLS)
             #expect(await api.requests == ["iOS \(videoId)", "TVSignIn \(videoId)"])
             #expect(await cache.pausedForNetworkBlock)
             #expect(await cache.storedPlayerInfoIds.isEmpty)

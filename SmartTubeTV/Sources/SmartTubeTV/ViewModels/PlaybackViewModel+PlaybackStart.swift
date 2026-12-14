@@ -97,15 +97,17 @@ extension PlaybackViewModel {
 
     /// The preload-cache data `loadAsync` found for `videoId`; nil for another video.
     func prefetchedData(for videoId: String) -> CachedVideoData? {
-        prefetched?.videoId == videoId ? prefetched?.data : nil
+        session.prefetched?.videoId == videoId ? session.prefetched?.data : nil
     }
 
     /// Starts the second loading phase (related videos, end cards, SponsorBlock, tracking URLs)
     /// for `video`, with the data the load found prefetched. Once per load: a reload or a
     /// quality upgrade of the same video keeps what the first start fetched.
     func launchPhase2(video: Video, info: PlayerInfo) {
-        guard phase2Load?.generation != session.generation || phase2Load?.videoId != video.id else { return }
-        phase2Load = (session.generation, video.id)
+        guard session.phase2Load?.generation != session.generation || session.phase2Load?.videoId != video.id else {
+            return
+        }
+        session.phase2Load = (session.generation, video.id)
         let cached =
             prefetchedData(for: video.id)
             ?? CachedVideoData(

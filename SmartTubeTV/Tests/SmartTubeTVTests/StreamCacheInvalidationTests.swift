@@ -11,12 +11,12 @@ struct StreamCacheInvalidationTests {
     func dropsCachedPlayerAnswers() async {
         let vm = PlaybackViewModel()
         let failure = Result<PlayerInfo, any Error>.failure(URLError(.badServerResponse))
-        vm.tvCodecInfoFetch = ("cache-1", Task { failure })
-        vm.tvSignInAdaptive = ("cache-1", nil)
+        vm.session.tvCodecInfoFetch = ("cache-1", Task { failure })
+        vm.session.tvSignInAdaptive = ("cache-1", nil)
 
         await vm.invalidateStreamCaches(for: "cache-1")
 
-        #expect(vm.tvCodecInfoFetch == nil)
-        #expect(vm.tvSignInAdaptive == nil)
+        #expect(vm.session.tvCodecInfoFetch == nil)
+        #expect(vm.session.tvSignInAdaptive == nil)
     }
 }

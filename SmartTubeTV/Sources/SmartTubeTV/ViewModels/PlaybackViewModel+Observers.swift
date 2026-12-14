@@ -41,7 +41,7 @@ extension PlaybackViewModel {
         await preloadCache.invalidatePlayerInfo(for: videoId)
         HLSManifestCache.shared.invalidate(for: videoId)
         forgetVisionOSAnswer()
-        tvSignInAdaptive = nil
+        session.tvSignInAdaptive = nil
         playerLog.notice("[recovery] invalidated cached stream URLs for \(videoId)")
     }
 

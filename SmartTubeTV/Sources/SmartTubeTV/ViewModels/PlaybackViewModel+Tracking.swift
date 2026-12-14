@@ -21,13 +21,13 @@ extension PlaybackViewModel {
         if cached == nil, await !preloadCache.isPausedForNetworkBlock {
             task = Task { [api] in await api.fetchAuthenticatedTrackingURLs(videoId: videoId) }
         }
-        trackingInputs = TrackingInputs(videoId: videoId, cached: cached, accountBound: task)
+        session.trackingInputs = TrackingInputs(videoId: videoId, cached: cached, accountBound: task)
         return task
     }
 
     /// The tracking-URL sources the load kept for `videoId`; none for another video.
     func trackingInputs(for videoId: String) -> TrackingInputs? {
-        trackingInputs?.videoId == videoId ? trackingInputs : nil
+        session.trackingInputs?.videoId == videoId ? session.trackingInputs : nil
     }
 
     /// The tracking URLs for this video's watch-history pings: the cached ones, else the

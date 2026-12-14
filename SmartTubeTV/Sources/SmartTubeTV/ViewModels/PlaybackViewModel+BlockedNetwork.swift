@@ -17,7 +17,7 @@ extension PlaybackViewModel {
     /// solved, for the tvOS UHD paths. Nil when signed out, when no request gets formats or when
     /// the files can't be prepared.
     func adaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
-        if let cached = tvSignInAdaptive, cached.videoId == videoId { return cached.info }
+        if let cached = session.tvSignInAdaptive, cached.videoId == videoId { return cached.info }
         guard hasAuthToken else { return nil }
         let info: PlayerInfo?
         if let prepare = tvSignInFormatsForTesting {
@@ -25,7 +25,7 @@ extension PlaybackViewModel {
         } else {
             info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: videoId)
         }
-        tvSignInAdaptive = (videoId, info)
+        session.tvSignInAdaptive = (videoId, info)
         return info
     }
 
@@ -139,7 +139,8 @@ extension PlaybackViewModel {
         let cap = effectiveQuality.maxHeight
         let hdrLadder = info.vp9VideoLadder(hdr: true, maximumHeight: cap)
         let wantsHDR =
-            AVPlayer.eligibleForHDRPlayback && hdrLadder.contains { blockedWithoutHLS || $0.nominalHeight > 1080 }
+            AVPlayer.eligibleForHDRPlayback
+            && hdrLadder.contains { session.blockedWithoutHLS || $0.nominalHeight > 1080 }
         if wantsHDR, await playWebM(video: video, info: info, ladder: hdrLadder, hdr: true) { return true }
         return await playWebM(
             video: video, info: info, ladder: info.vp9VideoLadder(hdr: false, maximumHeight: cap), hdr: false)
@@ -151,7 +152,8 @@ extension PlaybackViewModel {
         // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only),
         // the original-language track first, as on the other routes.
         let audio = info.bestAdaptiveAudioFormat
-        guard blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty, let audio
+        guard session.blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
+            let audio
         else {
             blockedLog.notice("[\(label, privacy: .public)] no VP9 above 1080p or no MP4 audio")
             return false

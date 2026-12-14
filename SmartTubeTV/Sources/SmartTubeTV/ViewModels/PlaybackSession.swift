@@ -14,6 +14,25 @@ final class PlaybackSession {
     /// What plays the video (`PlaybackRoute`); nil until a route's item starts.
     var route: PlaybackRoute?
 
+    // MARK: Answers
+
+    /// The VisionOS player request for the tvOS VP9/AV1 path, started at the top of
+    /// `loadAsync` so it runs alongside the regular request. Shared by the AV1 and VP9 attempts.
+    @ObservationIgnored var tvCodecInfoFetch: (videoId: String, task: Task<Result<PlayerInfo, any Error>, Never>)?
+    /// The TV sign-in's Samsung TV formats for one video after a network block (nil inside: the
+    /// request failed), so the AV1 and VP9 paths share one request.
+    @ObservationIgnored var tvSignInAdaptive: (videoId: String, info: PlayerInfo?)?
+    /// After a network block the video came through the TV sign-in's Samsung TV request, which
+    /// has no HLS stream: only the AV1 byte-range and VP9 WebM paths can play it, at any height.
+    @ObservationIgnored var blockedWithoutHLS = false
+    /// What the preload cache held for the video loading now, for Phase 2 on any route.
+    @ObservationIgnored var prefetched: (videoId: String, data: CachedVideoData)?
+    /// The tracking URLs of the video loading now (cached, or the account-bound request), kept
+    /// for the stream routes that start the second loading phase themselves.
+    @ObservationIgnored var trackingInputs: TrackingInputs?
+    /// The load (generation and video) Phase 2 was last started for: once per load.
+    @ObservationIgnored var phase2Load: (generation: Int, videoId: String)?
+
     // MARK: Tasks
 
     /// The load itself (`loadAsync`).

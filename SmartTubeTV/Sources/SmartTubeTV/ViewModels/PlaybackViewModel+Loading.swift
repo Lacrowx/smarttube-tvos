@@ -70,6 +70,8 @@ extension PlaybackViewModel {
             isPlaying = true
             return
         }
+        // The last load's VisionOS request ends with it.
+        forgetVisionOSAnswer()
         session = PlaybackSession(generation: session.generation &+ 1)
         // Different video or parked item expired — clear parked state and tear down old item.
         if parkedVideoId != nil {
@@ -140,13 +142,11 @@ extension PlaybackViewModel {
         pendingWrongVideoCheck = true
         hasPrevious = !history.isEmpty
         retryAttempts = 0
-        forgetVisionOSAnswer()
         qualityManager.reset()
         isQualityChangePending = false
         av1PlaylistLoader = nil
         webMRemuxServer?.stop()
         webMRemuxServer = nil
-        prefetched = nil
         AVAssetTrackCache.shared.clear()
 
         // Show the loading spinner synchronously — set before the Task starts so the
@@ -180,8 +180,6 @@ extension PlaybackViewModel {
         setupPlaybackFailureObservers()
         isLoading = true
         stallCount = 0
-        tvSignInAdaptive = nil
-        blockedWithoutHLS = false
         // Note: isLoading = false is set in the AVPlayerItem .readyToPlay observer so the
         // spinner stays visible until the first frame is actually ready. It was previously
         // cleared after player.rate was set, which dismissed the spinner before buffering
@@ -212,7 +210,7 @@ extension PlaybackViewModel {
             let cached = await preloadCache.consume(videoId: video.id)
             guard isCurrentLoad(video) else { return }
             // Phase 2 uses it whichever route ends up playing.
-            prefetched = (video.id, cached)
+            session.prefetched = (video.id, cached)
             // Log the full cache verdict as a single line so wrong-video / prefetch-race
             // scenarios are immediately visible in the device log.
             let cacheVerdict =
@@ -278,7 +276,7 @@ extension PlaybackViewModel {
                         guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id) else {
                             throw error
                         }
-                        blockedWithoutHLS = true
+                        session.blockedWithoutHLS = true
                         info = signedInInfo
                     } else {
                         throw error
@@ -286,7 +284,7 @@ extension PlaybackViewModel {
                 }
                 // A TV sign-in stream after a block needs this load's solved n; don't cache it for
                 // prefetch. Nor a VisionOS one: a cached answer is played as an iOS one.
-                if !blockedWithoutHLS, !isVisionOSInfo {
+                if !session.blockedWithoutHLS, !isVisionOSInfo {
                     await preloadCache.store(playerInfo: info, for: video.id)
                 }
             }

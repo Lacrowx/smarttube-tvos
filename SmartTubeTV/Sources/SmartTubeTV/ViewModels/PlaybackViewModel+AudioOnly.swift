@@ -150,7 +150,7 @@ extension PlaybackViewModel {
     ) async {
         // Every extra player request from a blocked network can extend the block.
         let networkBlocked = await preloadCache.isPausedForNetworkBlock
-        if blockedWithoutHLS || networkBlocked {
+        if session.blockedWithoutHLS || networkBlocked {
             audioOnlyLog.notice("Audio-only: blocked network — not asking android_vr")
         } else {
             do {

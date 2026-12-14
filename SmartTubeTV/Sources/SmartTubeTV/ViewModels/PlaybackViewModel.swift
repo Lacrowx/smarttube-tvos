@@ -219,19 +219,9 @@ public final class PlaybackViewModel {
     /// The last item seen playing, so a mid-play failure is told apart from a stream that
     /// never started (whose failure the loading code handles).
     @ObservationIgnored weak var playingItem: AVPlayerItem?
-    /// The VisionOS player request for the tvOS VP9/AV1 path, started at the top of
-    /// `loadAsync` so it runs alongside the regular request. Shared by the AV1 and VP9 attempts.
-    @ObservationIgnored var tvCodecInfoFetch: (videoId: String, task: Task<Result<PlayerInfo, any Error>, Never>)?
-    /// The TV sign-in's Samsung TV formats for one video after a network block (nil inside: the
-    /// request failed), so the AV1 and VP9 paths share one request; reset on every load.
-    @ObservationIgnored var tvSignInAdaptive: (videoId: String, info: PlayerInfo?)?
     /// Tests only: stands in for the TV sign-in's prepared formats, which in the app need YouTube's
     /// player script (to solve `n`) and the CDN. Nil in the app.
     @ObservationIgnored var tvSignInFormatsForTesting: ((String) async -> PlayerInfo?)?
-    /// After a network block the current video came through the TV sign-in's Samsung TV request,
-    /// which has no HLS stream: only the AV1 byte-range and VP9 WebM paths can play it, at any
-    /// height. Reset on every load.
-    @ObservationIgnored var blockedWithoutHLS = false
     /// Serves the current video's VP9 WebM files as HLS when they came through the TV sign-in
     /// after a network block (`PlaybackViewModel+BlockedNetwork.swift`); stopped on every load.
     @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
@@ -256,9 +246,6 @@ public final class PlaybackViewModel {
     var cacheStatusSummary: String = ""
     var itemObserverTask: Task<Void, Never>?
     var endObserverTask: Task<Void, Never>?
-    /// The tracking URLs of the video loading now (cached, or the account-bound request), kept
-    /// for the stream routes that start the second loading phase themselves.
-    var trackingInputs: TrackingInputs?
     /// Picks and loads what plays after the current video ended (see `handlePlaybackEnd()`).
     var playbackEndTask: Task<Void, Never>?
     var stallObserverTask: Task<Void, Never>?
@@ -332,10 +319,6 @@ public final class PlaybackViewModel {
     // AVMediaSelectionGroup (forwarded to AudioTrackManager)
 
     // Caption cues (forwarded to CaptionsManager)
-    /// The load (generation and video) Phase 2 was last started for: once per load.
-    @ObservationIgnored var phase2Load: (generation: Int, videoId: String)?
-    /// What the preload cache held for the video loading now, for Phase 2 on any route.
-    @ObservationIgnored var prefetched: (videoId: String, data: CachedVideoData)?
     // fix12: videoId of the item stop() left alive in player.currentItem (parked).
     // When load() is called for the same id and the item is still .readyToPlay, the
     // entire exhaustiveRetry race (~1.27s) is skipped — audio session re-activated and

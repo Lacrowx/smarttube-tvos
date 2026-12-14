@@ -19,27 +19,27 @@ extension PlaybackViewModel {
     /// Starts the VisionOS player request for `tryTVPreferredCodecPlayback`, so it runs
     /// alongside the regular request instead of after it. Does nothing when only H.264 applies.
     func startTVCodecInfoFetch(videoId: String) {
-        tvCodecInfoFetch?.task.cancel()
-        tvCodecInfoFetch = nil
+        session.tvCodecInfoFetch?.task.cancel()
+        session.tvCodecInfoFetch = nil
         guard !tvCodecPlaybackOrder.isEmpty else { return }
         let api = self.api
-        tvCodecInfoFetch = (videoId, Task { await Self.visionOSInfo(api: api, videoId: videoId) })
+        session.tvCodecInfoFetch = (videoId, Task { await Self.visionOSInfo(api: api, videoId: videoId) })
     }
 
     /// The VisionOS answer for `videoId`: the request already running for it, else a new one
     /// that `tryTVPreferredCodecPlayback` then reuses.
     func visionOSInfo(videoId: String) async -> Result<PlayerInfo, any Error> {
-        if let fetch = tvCodecInfoFetch, fetch.videoId == videoId { return await fetch.task.value }
+        if let fetch = session.tvCodecInfoFetch, fetch.videoId == videoId { return await fetch.task.value }
         let api = self.api
         let task = Task { await Self.visionOSInfo(api: api, videoId: videoId) }
-        tvCodecInfoFetch = (videoId, task)
+        session.tvCodecInfoFetch = (videoId, task)
         return await task.value
     }
 
     /// Drops the VisionOS answer (or request) kept for this video, so the next use asks again.
     func forgetVisionOSAnswer() {
-        tvCodecInfoFetch?.task.cancel()
-        tvCodecInfoFetch = nil
+        session.tvCodecInfoFetch?.task.cancel()
+        session.tvCodecInfoFetch = nil
     }
 
     /// The VisionOS player request, keeping its error: a bot check sends the UHD paths through
@@ -62,7 +62,7 @@ extension PlaybackViewModel {
         // Through the TV sign-in there is no H.264 HLS stream to fall back to, so AV1 / VP9 are
         // used even when the Video Codec setting is H.264.
         let order =
-            blockedWithoutHLS && tvCodecPlaybackOrder.isEmpty
+            session.blockedWithoutHLS && tvCodecPlaybackOrder.isEmpty
             ? AppSettings.TVVideoCodec.av1.playbackOrder(
                 vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
                 av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
@@ -73,7 +73,7 @@ extension PlaybackViewModel {
         }
         guard !order.isEmpty else { return false }
         // The regular request was already refused; don't send the VisionOS one too.
-        if blockedWithoutHLS { return await tryUHDWithTVSignIn(video: video, order: order) }
+        if session.blockedWithoutHLS { return await tryUHDWithTVSignIn(video: video, order: order) }
         // One VisionOS request serves both AV1 and VP9; reuse the one loadAsync started.
         let result: Result<PlayerInfo, any Error>
         if Self.forcesBotCheck {
@@ -147,7 +147,7 @@ extension PlaybackViewModel {
         // HDR videos only have 10-bit PQ AV1; keep those only when the display can show HDR.
         let hdrOK = AVPlayer.eligibleForHDRPlayback
         let ladder = info.av1VideoLadder(maximumHeight: cap, allowsHDR: hdrOK)
-        guard blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
+        guard session.blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
             let audioURL = info.bestAdaptiveAudioURL,
             let audio = info.formats.first(where: { $0.url == audioURL }),
             let audioCodec = DASHToHLS.codecs(fromMimeType: audio.mimeType)
@@ -173,7 +173,7 @@ extension PlaybackViewModel {
         var (playlists, variants) = await Self.av1MediaPlaylists(
             ladder: ladder, audioURL: audioURL, audioIndex: audioIndex, indexes: indexes)
         let indexedUHD = ladder.contains { format in
-            (blockedWithoutHLS || format.nominalHeight > 1080) && format.url.map { indexes[$0] != nil } == true
+            (session.blockedWithoutHLS || format.nominalHeight > 1080) && format.url.map { indexes[$0] != nil } == true
         }
         guard indexedUHD else {
             playerLog.notice("[VisionOS/AV1] UHD index unavailable — falling back")
