@@ -16,7 +16,7 @@ import Foundation
 public func parseHLSMasterManifest(_ manifestText: String, baseURL: URL) -> [Int: URL] {
     var variants: [Int: URL] = [:]
     let lines = manifestText.components(separatedBy: .newlines)
-    var pendingHeight: Int? = nil
+    var pendingHeight: Int?
 
     for line in lines {
         let trimmed = line.trimmingCharacters(in: .whitespaces)

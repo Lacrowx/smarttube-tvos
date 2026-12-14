@@ -26,7 +26,7 @@ extension InnerTubeAPI {
     /// If no shelves are found, falls back to the flat parser.
     func parseVideoGroupRows(from json: [String: Any]) -> [VideoGroup] {
         var rows: [VideoGroup] = []
-        var continuationToken: String? = nil
+        var continuationToken: String?
 
         // Renderer keys that are known ad/promoted slots — skip silently.
         let adRendererKeys: Set<String> = [
@@ -172,7 +172,7 @@ extension InnerTubeAPI {
         // History (and similar sections) use itemSectionRenderer with a header title
         // like "Today", "Yesterday", "This week" that is the closest available date
         // when the tile metadata lines contain no relative date string.
-        var currentSectionDate: Date? = nil
+        var currentSectionDate: Date?
         // Diagnostic counters for unknown/skipped renderers — logged at the end.
         var rendererHits: [String: Int] = [:]
         var rendererMisses: [String: Int] = [:]
@@ -639,7 +639,7 @@ extension InnerTubeAPI {
         )
 
         // publishedAt: best-effort from tileMetadata lines (second line may contain "2 years ago")
-        var publishedTimeText: String? = nil
+        var publishedTimeText: String?
         var isUpcoming: Bool = false
         let publishedAt: Date? = {
             guard let lines = tileMetadata?["lines"] as? [[String: Any]], lines.count > 1 else { return nil }

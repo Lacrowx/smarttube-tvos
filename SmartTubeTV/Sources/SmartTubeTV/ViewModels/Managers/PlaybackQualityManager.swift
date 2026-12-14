@@ -72,7 +72,7 @@ final class PlaybackQualityManager {
 
     // MARK: - State
 
-    var selectedFormat: VideoFormat? = nil
+    var selectedFormat: VideoFormat?
     /// The quality label most recently chosen by the user (e.g. "720p60").
     /// Unlike `selectedFormat`, this is NOT cleared when a CDN/composition failure
     /// reverts `selectedFormat` to nil. It reflects user *intent*, used by the
@@ -83,16 +83,16 @@ final class PlaybackQualityManager {
     /// `nil` = no pick this video (the persisted default applies); `.auto` = the
     /// user explicitly chose Auto for this video. Unlike `selectedFormat`, this
     /// survives CDN-failure reverts; cleared only by `reset()` on a new video.
-    var perVideoQuality: AppSettings.VideoQuality? = nil
+    var perVideoQuality: AppSettings.VideoQuality?
     var availableFormats: [VideoFormat] = []
     var hlsVariantURLs: [Int: URL] = [:]
     private var hlsPlaybackUserAgent = InnerTubeClients.Web.userAgent
-    private var hlsPlaybackMaximumHeight: Int? = nil
+    private var hlsPlaybackMaximumHeight: Int?
     private var hlsAllowedVideoCodecs: [String]?
-    @ObservationIgnored private var nativeHLSProxyLoader: YTHLSProxyLoader? = nil
+    @ObservationIgnored private var nativeHLSProxyLoader: YTHLSProxyLoader?
     var hasAppliedH264Cap: Bool = false
-    @ObservationIgnored var qualityTask: Task<Void, Never>? = nil
-    @ObservationIgnored private var itemObserverTask: Task<Void, Never>? = nil
+    @ObservationIgnored var qualityTask: Task<Void, Never>?
+    @ObservationIgnored private var itemObserverTask: Task<Void, Never>?
 
     // MARK: - Cross-load HLS manifest cache
     //

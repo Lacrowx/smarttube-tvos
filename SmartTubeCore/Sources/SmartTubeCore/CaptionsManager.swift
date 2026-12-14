@@ -11,12 +11,12 @@ public final class CaptionsManager {
     // MARK: - State
 
     public var availableCaptions: [CaptionTrack] = []
-    public var selectedCaption: CaptionTrack? = nil
-    public var currentCaptionCue: CaptionCue? = nil
+    public var selectedCaption: CaptionTrack?
+    public var currentCaptionCue: CaptionCue?
 
     // Not observed (task handle, not UI state)
     @ObservationIgnored public var captionCues: [CaptionCue] = []
-    @ObservationIgnored public var captionFetchTask: Task<Void, Never>? = nil
+    @ObservationIgnored public var captionFetchTask: Task<Void, Never>?
 
     // MARK: - Init
 

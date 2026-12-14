@@ -34,7 +34,7 @@ struct TVVideoGridLine: View, Equatable {
 struct VideoGridSection: View {
     let videos: [Video]
     let onSelect: (Video) -> Void
-    var loadMore: (() -> Void)? = nil
+    var loadMore: (() -> Void)?
 
     @Environment(SettingsStore.self) private var store
 

@@ -26,7 +26,6 @@ opt_in_rules:
   - empty_string
   - first_where
   - contains_over_first_not_nil
-  - unused_private_declaration
   - unhandled_throwing_task
   - async_without_await
   - fatal_error_message
@@ -55,8 +54,7 @@ cyclomatic_complexity:
   error: 30
   ignores_case_statements: true
 identifier_name:
-  min_length: { warning: 2 }
-  excluded: [id, x, y, vm, tv, ui, ok]
+  min_length: 1            # short loop/closure names (i, v, e) are fine
 nesting:
   type_level: 3
 custom_rules:

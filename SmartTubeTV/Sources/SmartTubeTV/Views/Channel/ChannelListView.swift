@@ -56,8 +56,7 @@ private struct ChannelListRow: View {
             AsyncImage(url: url) { phase in
                 switch phase {
                 case .success(let img):
-                    img.resizable()
-                        .aspectRatio(contentMode: .fill)
+                    img.resizable().scaledToFill()
                         .frame(width: 48, height: 48)
                         .clipShape(Circle())
                 default:

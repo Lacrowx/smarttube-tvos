@@ -51,7 +51,7 @@ public actor InnerTubeAPI {
     // browse request and is tied to the new IP context, avoiding UNPLAYABLE responses
     // caused by session/IP mismatch after a network transition.
     nonisolated private let pathMonitor = NWPathMonitor()
-    private var lastPathStatus: NWPath.Status? = nil
+    private var lastPathStatus: NWPath.Status?
 
     /// The web client context used to fetch home/search/channel feeds.
     let webClientContext: [String: Any] = [

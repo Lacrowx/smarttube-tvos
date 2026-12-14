@@ -6,7 +6,7 @@ import Testing
 
 // MARK: - Playlist mock data
 
-private nonisolated(unsafe) let mockLibraryResponse: [String: Any] = [
+nonisolated(unsafe) private let mockLibraryResponse: [String: Any] = [
     "contents": [
         "singleColumnBrowseResultsRenderer": [
             "tabs": [

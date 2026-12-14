@@ -18,11 +18,11 @@ import Testing
 private final class SpyDelegate: SponsorBlockDelegate {
     var settings: AppSettings
     var duration: Double = 100.0
-    var seekCalled: Double? = nil
+    var seekCalled: Double?
     var playbackEndCalled = false
     var playbackEndCount = 0
     var showControlsCalled = false
-    var snapCalled: Double? = nil
+    var snapCalled: Double?
 
     init(sponsorBlockEnabled: Bool = true) {
         var s = AppSettings()

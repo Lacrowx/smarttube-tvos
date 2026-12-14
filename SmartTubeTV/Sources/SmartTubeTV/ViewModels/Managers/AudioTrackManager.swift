@@ -22,10 +22,10 @@ final class AudioTrackManager {
     // MARK: - State
 
     var availableAudioTracks: [AudioTrack] = []
-    var selectedAudioTrack: AudioTrack? = nil
+    var selectedAudioTrack: AudioTrack?
 
     // AVMediaSelectionGroup is not Sendable — keep nonisolated(unsafe) on MainActor class
-    @ObservationIgnored nonisolated(unsafe) var audioSelectionGroup: AVMediaSelectionGroup? = nil
+    @ObservationIgnored nonisolated(unsafe) var audioSelectionGroup: AVMediaSelectionGroup?
     @ObservationIgnored var audioOptionsByID: [String: AVMediaSelectionOption] = [:]
 
     /// Called when the user selects a language track via the YT-EXT-AUDIO-CONTENT-ID path

@@ -139,7 +139,7 @@ public actor VideoPreloadCache {
     // MARK: - Network-aware throttling (Phase K)
 
     nonisolated private let pathMonitor = NWPathMonitor()
-    private var currentPath: NWPath? = nil
+    private var currentPath: NWPath?
 
     private init(
         api: InnerTubeAPI = InnerTubeAPI(),

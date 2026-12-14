@@ -21,7 +21,7 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
 
     /// The synthetic playlist ID used to tag queued videos. Declared `nonisolated`
     /// so it can be read from any actor context (e.g. @MainActor views) without `await`.
-    public nonisolated static let playlistID = "__current_queue__"
+    nonisolated public static let playlistID = "__current_queue__"
 
     // MARK: - State
 

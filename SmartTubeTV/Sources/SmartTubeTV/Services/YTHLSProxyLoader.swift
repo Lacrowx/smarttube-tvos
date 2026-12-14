@@ -347,7 +347,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             }
             if hasVariants {
                 var filteredLines: [String] = []
-                var pendingKeep: Bool? = nil
+                var pendingKeep: Bool?
                 var keptVariantCount = 0
 
                 for line in currentLines {

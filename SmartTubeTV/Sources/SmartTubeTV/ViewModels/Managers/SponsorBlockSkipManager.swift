@@ -29,7 +29,7 @@ public final class SponsorBlockSkipManager {
     // MARK: - State
 
     public var sponsorSegments: [SponsorSegment] = []
-    public var currentToastSegment: SponsorSegment? = nil
+    public var currentToastSegment: SponsorSegment?
     /// True while a SponsorBlock auto-skip seek is in-flight. Guards against the
     /// periodic time observer re-triggering before the seek completes.
     public private(set) var isSkippingSegment: Bool = false

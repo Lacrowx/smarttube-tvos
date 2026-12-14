@@ -24,9 +24,9 @@ public struct VideoCardView: View {
     /// When set, this is the `playlistId` of the list the user is currently browsing.
     /// Pass `"WL"` when inside the Watch Later playlist so the context menu shows
     /// "Remove from Watch Later" instead of "Save to Watch Later".
-    public var currentPlaylistId: String? = nil
+    public var currentPlaylistId: String?
     /// Called when the user selects the card (the action of the card's Button).
-    public var onSelect: (() -> Void)? = nil
+    public var onSelect: (() -> Void)?
 
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store

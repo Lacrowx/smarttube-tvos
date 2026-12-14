@@ -41,14 +41,14 @@ public final class PlaybackViewModel {
     /// Short user-facing message shown under the loading spinner when the player
     /// enters the multi-phase stream-negotiation fallback chain. `nil` while the
     /// fast path is still in-flight or after loading completes.
-    public internal(set) var retryStatusMessage: String? = nil
+    public internal(set) var retryStatusMessage: String?
     /// Timestamp set at the start of `load(video:)` — used to log total video-start latency.
     var videoLoadStartedAt: Date = .distantPast
     /// Video ID (and title) that `load(video:)` was last called with. Compared against
     /// `currentVideo.id` when `isPlaying` fires for the first time in each load cycle
     /// to detect a wrong-video outcome (fix236).
-    var intendedVideoId: String? = nil
-    var intendedVideoTitle: String? = nil
+    var intendedVideoId: String?
+    var intendedVideoTitle: String?
     /// Set to `true` at the start of each `load()` and cleared on the first
     /// `isPlaying = true` of that load cycle so the check fires exactly once.
     var pendingWrongVideoCheck: Bool = false
@@ -198,7 +198,7 @@ public final class PlaybackViewModel {
     /// Videos played before the current one (oldest first).
     var history: [Video] = []
     /// The video currently loaded (nil before first load).
-    var currentVideo: Video? = nil
+    var currentVideo: Video?
     /// When "Keep up with live" last jumped to the live edge.
     @ObservationIgnored var lastLiveCatchUp: Date?
 
@@ -267,7 +267,7 @@ public final class PlaybackViewModel {
     /// Wall-clock time of the first stall in the current sequence. Used by rateObserver to
     /// detect a rapid-repeat stall loop (≥3 stalls in <30s) where seeks re-stall immediately
     /// because the CDN URL is expired/rate-limited. Reset to nil alongside stallCount in load().
-    var firstRapidStallTime: Date? = nil
+    var firstRapidStallTime: Date?
     /// True while `replaceCurrentItem` is executing; guards the rate observer from
     /// treating the transient rate-drop as an unexpected external pause.
     var isSwappingItem: Bool = false
@@ -321,7 +321,7 @@ public final class PlaybackViewModel {
     /// Available sleep timer durations in minutes.
     public static let sleepTimerOptions: [Int] = [15, 30, 45, 60]
     /// Position to seek to once the AVPlayerItem is ready.
-    var savedPositionToRestore: TimeInterval? = nil
+    var savedPositionToRestore: TimeInterval?
     /// Manages watch-history state: position saving, playback-started ping,
     /// and watchtime segment reporting. See WatchtimeTracker.
     var tracker: WatchtimeTracker
@@ -350,8 +350,8 @@ public final class PlaybackViewModel {
     // causes EXC_BREAKPOINT. Mirror the dict locally instead.
     @ObservationIgnored var nowPlayingInfoCache: [String: Any] = [:]
     // Cached thumbnail for MPMediaItemArtwork.
-    var cachedArtwork: UIImage? = nil
-    @ObservationIgnored var cachedArtworkVideoID: String? = nil
+    var cachedArtwork: UIImage?
+    @ObservationIgnored var cachedArtworkVideoID: String?
 
     // MARK: - Dependencies
 
@@ -362,7 +362,7 @@ public final class PlaybackViewModel {
     /// `settings` is only this player's copy.
     @ObservationIgnored public var persistCaptionLanguage: (@MainActor (String?) -> Void)?
     var hasAuthToken: Bool = false
-    var currentAuthToken: String? = nil
+    var currentAuthToken: String?
 
     public init(
         api: InnerTubeAPI = InnerTubeAPI(),

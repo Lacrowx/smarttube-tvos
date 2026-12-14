@@ -123,7 +123,7 @@ extension InnerTubeAPI {
         let data = try await post(endpoint: "search", body: body)
         let targetPath = "/" + handle.lowercased()
 
-        var found: String? = nil
+        var found: String?
         func walk(_ obj: Any, depth: Int = 0) {
             guard found == nil, depth < 50 else { return }
             if let dict = obj as? [String: Any] {

@@ -44,7 +44,7 @@ public final class BrowseViewModel {
     public private(set) var recommendedShortsVideos: [Video] = []
     /// Timestamp of the last successful content fetch for the current section.
     /// Used to detect stale feeds after the app returns from background.
-    public private(set) var loadedAt: Date? = nil
+    public private(set) var loadedAt: Date?
 
     // MARK: - Dependencies
 
@@ -279,7 +279,7 @@ public final class BrowseViewModel {
                 let authSections: Set<BrowseSection.SectionType> = [.subscriptions, .history, .playlists, .channels]
                 if let apiErr = error as? APIError,
                     case .httpError(let code) = apiErr,
-                    (code == 401 || code == 403),
+                    code == 401 || code == 403,
                     authSections.contains(section.type)
                 {
                     isAuthRequired = true

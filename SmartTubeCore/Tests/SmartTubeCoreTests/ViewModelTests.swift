@@ -22,36 +22,36 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     // MARK: - Configurable return values
 
-    var homeResult: VideoGroup = VideoGroup(title: "Home", videos: [])
+    var homeResult = VideoGroup(title: "Home", videos: [])
     var homeRowsResult: [VideoGroup] = []
-    var subscriptionsResult: VideoGroup = VideoGroup(title: "Subs", videos: [])
-    var historyResult: VideoGroup = VideoGroup(title: "History", videos: [])
-    var shortsResult: VideoGroup = VideoGroup(title: "Shorts", videos: [])
-    var shortsMoreResult: VideoGroup = VideoGroup(title: "Shorts", videos: [])
+    var subscriptionsResult = VideoGroup(title: "Subs", videos: [])
+    var historyResult = VideoGroup(title: "History", videos: [])
+    var shortsResult = VideoGroup(title: "Shorts", videos: [])
+    var shortsMoreResult = VideoGroup(title: "Shorts", videos: [])
     /// When set, overrides `shortsMoreResult` and is called for each
     /// `fetchShortsMore` invocation — lets tests vary the response per call
     /// (e.g. to simulate a multi-page continuation sequence).
-    var shortsMoreHandler: ((String) -> VideoGroup)? = nil
-    var musicResult: VideoGroup = VideoGroup(title: "Music", videos: [])
-    var gamingResult: VideoGroup = VideoGroup(title: "Gaming", videos: [])
-    var newsResult: VideoGroup = VideoGroup(title: "News", videos: [])
-    var liveResult: VideoGroup = VideoGroup(title: "Live", videos: [])
-    var sportsResult: VideoGroup = VideoGroup(title: "Sports", videos: [])
+    var shortsMoreHandler: ((String) -> VideoGroup)?
+    var musicResult = VideoGroup(title: "Music", videos: [])
+    var gamingResult = VideoGroup(title: "Gaming", videos: [])
+    var newsResult = VideoGroup(title: "News", videos: [])
+    var liveResult = VideoGroup(title: "Live", videos: [])
+    var sportsResult = VideoGroup(title: "Sports", videos: [])
     var playlistsResult: [PlaylistInfo] = []
     var channelsResult: [Channel] = []
-    var channelThumbnailResult: URL? = nil
+    var channelThumbnailResult: URL?
     var channelResult: (channel: Channel, videos: VideoGroup) = (
         Channel(id: "ch1", title: "Channel"), VideoGroup(title: "Ch", videos: [])
     )
-    var channelVideosResult: VideoGroup = VideoGroup(title: "ChVideos", videos: [])
+    var channelVideosResult = VideoGroup(title: "ChVideos", videos: [])
     /// Thrown only by `fetchChannelVideos`, so a test can fail the Videos tab while Home succeeds.
     var channelVideosError: Error?
-    var searchResult: VideoGroup = VideoGroup(title: "Search", videos: [])
+    var searchResult = VideoGroup(title: "Search", videos: [])
     var suggestionsResult: [String] = []
-    var playlistVideosResult: VideoGroup = VideoGroup(title: "Playlist", videos: [])
+    var playlistVideosResult = VideoGroup(title: "Playlist", videos: [])
     /// Later pages of a playlist, by the continuation token that fetches each.
     var playlistPagesByToken: [String: VideoGroup] = [:]
-    var errorToThrow: Error? = nil
+    var errorToThrow: Error?
     /// Thrown only by `subscribe` / `unsubscribe`.
     var subscriptionError: Error?
     /// Awaited by `subscribe` / `unsubscribe` before they answer, so a test can look at the

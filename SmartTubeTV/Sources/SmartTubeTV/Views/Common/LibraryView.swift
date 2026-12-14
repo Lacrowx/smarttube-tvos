@@ -17,8 +17,8 @@ public struct LibraryView: View {
     @State private var selectedPlaylist: Video?
     @State private var channelDestination: ChannelDestination?
     @State private var scrollStore = ScrollOffsetStore()
-    @State private var savedScrollOffset: CGFloat? = nil
-    @State private var restoreOffset: CGFloat? = nil
+    @State private var savedScrollOffset: CGFloat?
+    @State private var restoreOffset: CGFloat?
     @State private var queueVideosCount: Int = 0
     @FocusState private var focusedSection: LibrarySection?
 

@@ -40,7 +40,7 @@ struct AudioSessionInitTests {
     func videoPreloadCacheInitIsAudioAgnostic() async {
         // VideoPreloadCache.shared is initialised at App.init() time alongside
         // PlaybackViewModel. Accessing it must have no audio side effects.
-        let _ = await VideoPreloadCache.shared.consume(
+        _ = await VideoPreloadCache.shared.consume(
             videoId: "audio-session-init-test-\(Int.random(in: 0..<Int.max))"
         )
         // If this doesn't crash, the cache is audio-session-independent.

@@ -29,7 +29,7 @@ extension AuthService {
         // Only `invalid_grant` means the refresh token itself is revoked or expired. A client
         // error (`invalid_client`, `unauthorized_client`) says nothing about the sign-in, so
         // it is thrown like any other failure and the user stays signed in.
-        if (statusCode == 400 || statusCode == 401),
+        if statusCode == 400 || statusCode == 401,
             let errJson = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let oauthError = errJson["error"] as? String,
             oauthError == "invalid_grant"

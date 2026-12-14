@@ -8,7 +8,7 @@ import Foundation
 @Observable
 final class SleepTimerController {
 
-    private(set) var sleepTimerMinutes: Int? = nil
+    private(set) var sleepTimerMinutes: Int?
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
