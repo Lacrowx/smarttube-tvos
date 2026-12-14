@@ -98,6 +98,9 @@ extension PlaybackViewModel {
     }
 
     func setupRateObserver() {
+        // The stall detection below must know about interruptions (#244), and stop() removes
+        // the interruption observer along with this one.
+        setupAudioSessionObserver()
         // Without this isPlaying stays true after a system pause and handleForeground() restarts a ghost session.
         rateObserver = player.observe(\.rate, options: [.new]) { [weak self] _, change in
             guard let self, let newRate = change.newValue else { return }

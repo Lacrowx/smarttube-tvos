@@ -96,4 +96,22 @@ struct AudioInterruptionNotificationTests {
 
         #expect(vm.isPlaying, "playback resumes after .ended with shouldResume")
     }
+
+    @Test("An interruption after stop() and resume() (Shorts leaving and coming back) is still handled")
+    func interruptionAfterStopAndResumeIsHandled() async {
+        let vm = PlaybackViewModel()
+        vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
+        vm.stop()
+        vm.resume()
+        #expect(vm.audioSessionObserver != nil)
+
+        NotificationCenter.default.post(
+            name: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
+        )
+
+        // The suite's time limit bounds this wait when the observer is missing.
+        await waitUntil { vm.isHandlingAudioInterruption }
+    }
 }

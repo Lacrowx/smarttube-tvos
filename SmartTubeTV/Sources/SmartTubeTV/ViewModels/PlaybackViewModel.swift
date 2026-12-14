@@ -385,7 +385,6 @@ public final class PlaybackViewModel {
         setupRateObserver()
         setupPlaybackFailureObservers()
         setupRemoteCommandCenter()
-        setupAudioSessionObserver()
 
         // Wire delegates (self is now fully initialised).
         sbm.delegate = self
