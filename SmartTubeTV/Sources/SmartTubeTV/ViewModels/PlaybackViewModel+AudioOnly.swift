@@ -24,7 +24,7 @@ extension PlaybackViewModel {
         if isAudioOnlyMode {
             // Overlay shows immediately via isAudioOnlyMode = true.
             // Attempt stream swap in background; failure does NOT revert the overlay.
-            Task { [weak self] in
+            _ = loadBoundTask { [weak self] in
                 guard let self else { return }
                 await self.loadAudioOnlyItemIfEnabled(seekTo: savedTime, liveToggle: true)
             }
@@ -33,7 +33,7 @@ extension PlaybackViewModel {
             // otherwise HLS is already playing and no reload is needed.
             if route?.audioOnly == true {
                 route?.audioOnly = false
-                Task { [weak self] in
+                _ = loadBoundTask { [weak self] in
                     guard let self else { return }
                     // Restore the user's quality preference (fixes W6: passing nil dropped the preference).
                     await self.reloadHLSItem(seekTo: savedTime, quality: settings.preferredQuality)
@@ -53,7 +53,7 @@ extension PlaybackViewModel {
     ///   fall back to HLS and reset the flag.
     func loadAudioOnlyItemIfEnabled(seekTo seekTime: TimeInterval = 0, liveToggle: Bool = false) async {
         guard isAudioOnlyMode else { return }
-        guard let info = playerInfo else { return }
+        guard let info = playerInfo, let video = currentVideo else { return }
 
         // Live streams have no adaptive audio-only URL. Leave HLS path untouched.
         guard !info.video.isLive else {
@@ -67,39 +67,47 @@ extension PlaybackViewModel {
             let url = hlsAudioRenditionURL(in: manifest, for: selectedAudioTrack),
             let asset = qualityManager.makeHLSAudioRenditionAsset(url: url)
         {
-            if await tryLoadAudio(asset, url: url, seekTo: seekTime, liveToggle: liveToggle) { return }
+            if await tryLoadAudio(asset, url: url, for: video, seekTo: seekTime, liveToggle: liveToggle) { return }
+            guard swapsToAudio(for: video) else { return }
             audioOnlyLog.notice("Audio-only: HLS audio rendition failed, trying the adaptive audio URL")
         }
 
         // Attempt 2: iOS client URL (already in memory, zero extra network cost).
         if let url = info.bestAdaptiveAudioURL {
             let success = await tryLoadAudioURL(
-                url, userAgent: InnerTubeClients.iOS.userAgent, seekTo: seekTime, liveToggle: liveToggle)
+                url, userAgent: InnerTubeClients.iOS.userAgent, for: video, seekTo: seekTime, liveToggle: liveToggle)
             if success { return }
+            guard swapsToAudio(for: video) else { return }
             audioOnlyLog.notice("Audio-only: iOS client URL failed, retrying with android_vr")
         }
 
         // Attempt 3: android_vr client — no PO Token required for unauthenticated users.
-        await retryAudioOnlyWithAndroidVR(videoId: info.video.id, seekTo: seekTime, liveToggle: liveToggle)
+        await retryAudioOnlyWithAndroidVR(video: video, seekTo: seekTime, liveToggle: liveToggle)
+    }
+
+    /// Whether the swap to audio for `video` may still go on: no other video or load came, and
+    /// audio-only is still on. Opening the audio file can take minutes.
+    private func swapsToAudio(for video: Video) -> Bool {
+        isCurrentLoad(video) && isAudioOnlyMode
     }
 
     /// Builds an `AVURLAsset` for the given audio URL, checks playability, and replaces
     /// the current player item. Returns `true` on success.
     private func tryLoadAudioURL(
-        _ url: URL, userAgent: String, seekTo seekTime: TimeInterval = 0, liveToggle: Bool = false
+        _ url: URL, userAgent: String, for video: Video, seekTo seekTime: TimeInterval = 0, liveToggle: Bool = false
     ) async -> Bool {
         let opts: [String: Any] = [
             "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": userAgent]
         ]
         return await tryLoadAudio(
-            AVURLAsset(url: url, options: opts), url: url, seekTo: seekTime, liveToggle: liveToggle)
+            AVURLAsset(url: url, options: opts), url: url, for: video, seekTo: seekTime, liveToggle: liveToggle)
     }
 
     /// Checks that `asset` plays and replaces the current player item with it. Returns `true` on success.
     private func tryLoadAudio(
-        _ asset: AVURLAsset, url: URL, seekTo seekTime: TimeInterval, liveToggle: Bool
+        _ asset: AVURLAsset, url: URL, for video: Video, seekTo seekTime: TimeInterval, liveToggle: Bool
     ) async -> Bool {
-        guard (try? await asset.load(.isPlayable)) == true else { return false }
+        guard (try? await asset.load(.isPlayable)) == true, swapsToAudio(for: video) else { return false }
 
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .spectral
@@ -111,9 +119,9 @@ extension PlaybackViewModel {
         route?.audioOnly = true
         player.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
-        itemObserverTask = Task { [weak self] in
+        itemObserverTask = loadBoundTask { [weak self] in
             for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
-                guard let self, !Task.isCancelled else { return }
+                guard let self, item === self.player.currentItem, self.isCurrentLoad(video) else { return }
                 switch status {
                 case .readyToPlay:
                     audioOnlyLog.notice(
@@ -137,7 +145,7 @@ extension PlaybackViewModel {
                 }
             }
             // Neither ready nor failed by the deadline: handled as a failure.
-            guard let self, !Task.isCancelled, item.status == .unknown, item === self.player.currentItem
+            guard let self, item.status == .unknown, item === self.player.currentItem, self.isCurrentLoad(video)
             else { return }
             audioOnlyLog.error("❌ Audio-only AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout)")
             await self.audioOnlyItemFailed(liveToggle: liveToggle)
@@ -163,7 +171,7 @@ extension PlaybackViewModel {
     /// Fetches player info with the android_vr client and retries loading the audio URL.
     /// Falls back to the existing HLS item (already in player) on any failure.
     private func retryAudioOnlyWithAndroidVR(
-        videoId: String, seekTo seekTime: TimeInterval = 0, liveToggle: Bool = false
+        video: Video, seekTo seekTime: TimeInterval = 0, liveToggle: Bool = false
     ) async {
         // Every extra player request from a blocked network can extend the block.
         let networkBlocked = await preloadCache.isPausedForNetworkBlock
@@ -171,16 +179,19 @@ extension PlaybackViewModel {
             audioOnlyLog.notice("Audio-only: blocked network — not asking android_vr")
         } else {
             do {
-                let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: videoId)
-                if let url = vrInfo.bestAdaptiveAudioURL {
+                let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
+                if let url = vrInfo.bestAdaptiveAudioURL, swapsToAudio(for: video) {
                     let success = await tryLoadAudioURL(
-                        url, userAgent: InnerTubeClients.AndroidVR.userAgent, seekTo: seekTime, liveToggle: liveToggle)
+                        url, userAgent: InnerTubeClients.AndroidVR.userAgent, for: video, seekTo: seekTime,
+                        liveToggle: liveToggle)
                     if success { return }
                 }
             } catch {
                 audioOnlyLog.error("Audio-only: android_vr fetch failed: \(error)")
             }
         }
+        // Another video, or audio-only turned off meanwhile: its state isn't this swap's to change.
+        guard swapsToAudio(for: video) else { return }
 
         // Both attempts failed.
         route?.audioOnly = false
