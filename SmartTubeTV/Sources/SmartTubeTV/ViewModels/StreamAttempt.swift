@@ -45,6 +45,10 @@ struct StreamAttempt: Equatable, Sendable, CustomStringConvertible {
     /// The same answer played with `method`.
     func using(_ method: Method) -> StreamAttempt { StreamAttempt(source, origin, method) }
 
+    /// The HLS playlist the preload cache received while this attempt's composition ran. The
+    /// cache holds iOS answers, so it plays with the iOS profile whichever client this one is.
+    var lateHLS: StreamAttempt { StreamAttempt(.iOS, origin, .lateHLS) }
+
     /// Whether this attempt plays an HLS playlist.
     var isHLS: Bool { method == .hls || method == .lateHLS }
 

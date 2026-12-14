@@ -90,4 +90,14 @@ struct FallbackSourceProfileTests {
         #expect(FallbackSource.allCases.filter(\.profile.cacheable) == [.iOS])
         #expect(FallbackSource.allCases.filter(\.profile.reusesLoadAnswer) == [.visionOS])
     }
+
+    @Test("a late HLS playlist from the cache plays as iOS's, not as the asking client's")
+    func lateHLSUsesTheIOSProfile() {
+        let late = StreamAttempt(.visionOS, .cascade(pass: 1)).lateHLS
+        #expect(late.source == .iOS)
+        #expect(late.description == "iOS[1]/HLS-late")
+        let policy = HLSPlaybackPolicy.resolve(source: late.source, isHLS: late.isHLS)
+        #expect(policy.userAgent == InnerTubeClients.iOS.userAgent)
+        #expect(!policy.filtersMasterManifest)
+    }
 }

@@ -324,7 +324,7 @@ extension PlaybackViewModel {
                     playerLog.notice("[\(label)] HLS URL appeared in cache after adaptive failed — trying HLS")
                     if await attemptURL(
                         freshHLSURL, for: video, info: freshCachedInfo,
-                        attempt: attempt.using(.lateHLS))
+                        attempt: attempt.lateHLS)
                     {
                         return true
                     }
