@@ -17,6 +17,7 @@ Glossary: CONTEXT.md · Docs index: docs/README.md. Design docs, plans, specs an
 - `just test-unit` — all unit tests (Swift Testing): `just test-core` (SmartTubeCore, `swift test` on the Mac)
   then `just test-tv` (SmartTubeTV, tvOS Simulator). Filters: `just test-unit-filter <Name>` (Core), `just test-tv-filter <Name>` (TV).
 - `just test-ui` / `just test-ui-one <id>` — tvOS UI tests (live ones need a signed-in simulator; 3 workers max, see docs/how-to/run-tests.md).
+- To run the app in the Simulator and look at a change: the `verify` skill (`.claude/skills/verify/SKILL.md`).
 - `just format` — swift-format in place. `just lint` — SwiftLint against the committed baseline
   (`just lint-baseline` rewrites it and refuses to let it grow). `just size-caps` — Swift files max 600 lines
   unless `.size-caps` gives a file its own cap; raise a cap only with a reason in the commit message.
