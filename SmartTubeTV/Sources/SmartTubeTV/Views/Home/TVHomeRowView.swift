@@ -8,11 +8,19 @@ import SwiftUI
 // next row's. Each row is its own focus section, so Up/Down moves between rows and
 // Left/Right within one. Recommended for You is a grid instead: `TVHomeGridLines`.
 
-struct TVHomeRowView: View {
+///
+/// Equatable on its row and settings: Home recomposes its feed when one row changes, and the
+/// other rows skip their body. The actions (See All too) are the same for every update of a row.
+struct TVHomeRowView: View, Equatable {
     let row: HomeRow
+    var thumbnails = ThumbnailOptions()
     let onSelectVideo: (Video) -> Void
     let onSelectPlaylist: (PlaylistInfo) -> Void
     var onSeeAll: (() -> Void)?
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.row == rhs.row && lhs.thumbnails == rhs.thumbnails
+    }
 
     static let videoCardWidth: CGFloat = 400
     static let shortsCardWidth: CGFloat = 200
@@ -71,7 +79,7 @@ struct TVHomeRowView: View {
     }
 
     private func videoCard(_ video: Video) -> some View {
-        VideoCardView(video: video, onSelect: { onSelectVideo(video) })
+        VideoCardView(video: video, thumbnails: thumbnails, onSelect: { onSelectVideo(video) })
             .accessibilityIdentifier(AccessibilityID.videoCard(video.id))
     }
 }
@@ -197,9 +205,7 @@ private struct TVPlaylistCard: View {
 
     @ViewBuilder private var thumbnail: some View {
         if let url = playlist.thumbnailURL {
-            AsyncImage(url: url) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
+            ThumbnailImage(urls: [url], maxPointSize: width * 1.2) { _ in
                 Color.secondary.opacity(0.2)
             }
         } else {

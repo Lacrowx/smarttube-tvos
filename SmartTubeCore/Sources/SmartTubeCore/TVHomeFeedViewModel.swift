@@ -19,8 +19,9 @@ public final class TVHomeFeedViewModel {
     public private(set) var isLoading = false
     /// The last time a load finished its first paint.
     public private(set) var loadedAt: Date?
-    public var enabledRows: Set<HomeRowKind> { didSet { recompose() } }
-    public var hideShorts: Bool { didSet { recompose() } }
+    /// Setting these recomposes the feed only when the value changes: a recompose redraws Home.
+    public var enabledRows: Set<HomeRowKind> { didSet { if enabledRows != oldValue { recompose() } } }
+    public var hideShorts: Bool { didSet { if hideShorts != oldValue { recompose() } } }
     /// Channels left out of Home (`AppSettings.blockedChannels`).
     public var blockedChannelIDs: Set<String> = [] {
         didSet { if blockedChannelIDs != oldValue { recompose() } }

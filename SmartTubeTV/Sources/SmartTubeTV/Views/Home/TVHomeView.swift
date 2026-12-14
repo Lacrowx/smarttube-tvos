@@ -33,7 +33,8 @@ struct TVHomeView: View {
     private static let refreshBadgeMinimum: Duration = .seconds(1.2)
 
     var body: some View {
-        ScrollViewReader { proxy in
+        let thumbnails = ThumbnailOptions(store.settings)
+        return ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 // Scroll anchor outside the stack, so the stack spacing doesn't push the
                 // artwork below the top edge.
@@ -58,10 +59,12 @@ struct TVHomeView: View {
                                 onNearEnd: { vm.loadMoreRecommended() })
                         } else {
                             TVHomeRowView(
-                                row: row,
+                                row: row, thumbnails: thumbnails,
                                 onSelectVideo: { play($0) },
                                 onSelectPlaylist: { navigate?(.playlist(id: $0.id, title: $0.title)) },
-                                onSeeAll: seeAllAction(for: row))
+                                onSeeAll: seeAllAction(for: row)
+                            )
+                            .equatable()
                         }
                     }
                 }

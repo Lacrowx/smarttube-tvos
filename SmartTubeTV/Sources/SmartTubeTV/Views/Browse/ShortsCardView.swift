@@ -19,6 +19,9 @@ struct ShortsCardView: View {
         video.hasPortraitThumbnail ? video.portraitThumbnailURL : video.thumbnailURL
     }
 
+    /// A 9:16 card is about 360 points tall; a 16:9 image filling it is 640 wide.
+    private static let thumbnailPoints: CGFloat = 640
+
     var body: some View {
         // The card is the button, so a long press reaches its context menu (inside a
         // button's label it never would) and Select plays.
@@ -31,7 +34,14 @@ struct ShortsCardView: View {
 
     private var card: some View {
         ZStack(alignment: .bottom) {
-            ThumbnailFillView(primaryURL: primaryURL, fallbackURLs: video.thumbnailFallbackURLs)
+            // A landscape fallback is cropped to portrait: loaded wide enough for the card's height.
+            ThumbnailImage(
+                urls: ([primaryURL].compactMap { $0 } + video.thumbnailFallbackURLs).uniqued(),
+                maxPointSize: Self.thumbnailPoints
+            ) { failed in
+                Color.secondary.opacity(0.15)
+                    .overlay { if !failed { ProgressView().tint(.white) } }
+            }
 
             // Dark gradient + title overlay at the bottom.
             LinearGradient(

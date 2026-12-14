@@ -19,6 +19,8 @@ struct TVFeaturedView: View {
 
     /// Runs under the tab bar, so it is taller than the visible artwork below the bar.
     static let height: CGFloat = 760
+    /// The artwork spans the screen.
+    private static let artworkWidth: CGFloat = 1920
     /// Room for the tab bar at the top of the artwork.
     private static let tabBarClearance: CGFloat = 160
     private static let autoAdvanceInterval: Duration = .seconds(10)
@@ -100,13 +102,12 @@ struct TVFeaturedView: View {
     // MARK: - Artwork (content: no glass)
 
     private func artwork(_ video: Video) -> some View {
-        ZStack {
-            AsyncImage(url: video.thumbnailURL) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                Color.black
-            }
-            TVHighResThumbnail(urls: [video.maxResThumbnailURL].compactMap { $0 } + video.highResThumbnailFallbackURLs)
+        // One image: the largest that exists, the feed's own thumbnail last.
+        let urls = [video.maxResThumbnailURL].compactMap { $0 } + video.highResThumbnailFallbackURLs
+        return ThumbnailImage(
+            urls: (urls + [video.thumbnailURL].compactMap { $0 }).uniqued(), maxPointSize: Self.artworkWidth
+        ) { _ in
+            Color.black
         }
         .id(video.id)
         .transition(.opacity)

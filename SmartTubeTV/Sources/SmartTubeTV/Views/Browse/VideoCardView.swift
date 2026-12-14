@@ -27,11 +27,11 @@ public struct VideoCardView: View {
     public var currentPlaylistId: String?
     /// Called when the user selects the card (the action of the card's Button).
     public var onSelect: (() -> Void)?
+    /// The settings the thumbnail and title follow, as plain values: a card doesn't observe
+    /// every setting.
+    public var thumbnails: ThumbnailOptions
 
-    @Environment(SettingsStore.self) private var store
     @State private var localProgress: Double?
-    /// Index into `video.thumbnailFallbackURLs`. -1 = use primary `thumbnailURL`.
-    @State private var thumbnailFallbackIndex: Int = -1
     @FocusState private var isFocused: Bool
 
     private var effectiveProgress: Double? {
@@ -46,10 +46,14 @@ public struct VideoCardView: View {
         currentPlaylistId ?? video.playlistId
     }
 
-    public init(video: Video, compact: Bool = false, currentPlaylistId: String? = nil, onSelect: (() -> Void)? = nil) {
+    public init(
+        video: Video, compact: Bool = false, currentPlaylistId: String? = nil,
+        thumbnails: ThumbnailOptions = ThumbnailOptions(), onSelect: (() -> Void)? = nil
+    ) {
         self.video = video
         self.compact = compact
         self.currentPlaylistId = currentPlaylistId
+        self.thumbnails = thumbnails
         self.onSelect = onSelect
     }
 
@@ -218,7 +222,7 @@ public struct VideoCardView: View {
 
     /// Returns the DeArrow thumbnail URL if the feature is enabled and a timestamp is available.
     private var deArrowThumbnailURL: URL? {
-        guard store.settings.deArrowEnabled,
+        guard thumbnails.deArrow,
             let ts = video.deArrowThumbnailTimestamp
         else { return nil }
         return DeArrowService.thumbnailURL(videoId: video.id, timestamp: ts)
@@ -226,7 +230,7 @@ public struct VideoCardView: View {
 
     /// The community de-arrow title, when enabled.
     private var deArrowTitle: String? {
-        guard store.settings.deArrowEnabled else { return nil }
+        guard thumbnails.deArrow else { return nil }
         return video.deArrowTitle
     }
 
@@ -235,46 +239,32 @@ public struct VideoCardView: View {
         if video.thumbnailURL == nil, video.id == "WL" || video.id == "LL" {
             systemPlaylistThumbnail
         } else {
-            // Walk a fallback chain on each successive failure:
-            //   -1 → deArrowThumbnailURL (community thumbnail), else maxresdefault.jpg when
+            // Tried in order until one loads:
+            //   deArrowThumbnailURL (community thumbnail), else maxresdefault.jpg when
             //        High Resolution is on, else thumbnailURL (API-provided)
             //    (High Resolution only: hq720.jpg, then the standard chain below)
-            //    0 → sddefault.jpg  (640×480, available for most videos)
-            //    1 → hqdefault.jpg  (480×360, always available)
-            //    2 → mqdefault.jpg  (320×180, always available — last resort)
+            //   sddefault.jpg  (640×480, available for most videos)
+            //   hqdefault.jpg  (480×360, always available)
+            //   mqdefault.jpg  (320×180, always available — last resort)
             // High-res URLs are built from `/vi/<id>/`, so they only make sense for real
             // videos: playlist placeholder cards (Playlists section: id == playlistId) would
             // walk the whole chain against a playlist ID and end on a grey placeholder, and
             // Shorts would swap their portrait thumbnail for a landscape one.
-            let highRes =
-                store.settings.highResThumbnails && video.playlistId != video.id && !video.isShort
+            let highRes = thumbnails.highResolution && video.playlistId != video.id && !video.isShort
             let fallbacks = highRes ? video.highResThumbnailFallbackURLs : video.thumbnailFallbackURLs
-            let url: URL? =
-                thumbnailFallbackIndex < 0
-                ? (deArrowThumbnailURL ?? (highRes ? video.maxResThumbnailURL : video.thumbnailURL) ?? fallbacks.first)
-                : (thumbnailFallbackIndex < fallbacks.count ? fallbacks[thumbnailFallbackIndex] : nil)
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let img):
-                    img.resizable().scaledToFill()
-                case .failure:
-                    let nextIndex = thumbnailFallbackIndex + 1
-                    if nextIndex < fallbacks.count {
-                        placeholderThumbnail
-                            .onAppear { thumbnailFallbackIndex = nextIndex }
-                    } else {
-                        placeholderThumbnail
-                    }
-                default:
-                    placeholderThumbnail.overlay(ProgressView())
-                }
-            }
-            .task(id: video.id) {
-                // Reset so a reused card slot always tries the primary URL for the new video.
-                thumbnailFallbackIndex = -1
+            let primary = deArrowThumbnailURL ?? (highRes ? video.maxResThumbnailURL : video.thumbnailURL)
+            ThumbnailImage(
+                urls: ([primary].compactMap { $0 } + fallbacks).uniqued(),
+                maxPointSize: compact ? Self.compactThumbnailPoints : Self.gridThumbnailPoints
+            ) { failed in
+                if failed { placeholderThumbnail } else { placeholderThumbnail.overlay(ProgressView()) }
             }
         }
     }
+
+    /// The widest a thumbnail shows, focused (a grid card is about 410 points wide).
+    private static let gridThumbnailPoints: CGFloat = 480
+    private static let compactThumbnailPoints: CGFloat = 160
 
     private var systemPlaylistThumbnail: some View {
         let icon = video.id == "WL" ? AppSymbol.watchLaterPlaylist : AppSymbol.likedPlaylist
@@ -316,26 +306,34 @@ public struct VideoCardView: View {
             .padding(4)
     }
 
+    /// Made once: a formatter is costly to create, and every card's label needs one.
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.timeStyle = .short
+        return formatter
+    }()
+    private static let dateTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
     private var uploadDateLabel: String? {
         guard !video.isLive else { return nil }
         // Upcoming/scheduled: show when the stream starts instead of an upload date.
         if video.isUpcoming {
             guard let date = video.publishedAt else { return nil }
             let cal = Calendar.current
-            let timeFmt = DateFormatter()
-            timeFmt.locale = .autoupdatingCurrent
-            timeFmt.timeStyle = .short
             if cal.isDateInToday(date) {
-                return "Scheduled: Today, \(timeFmt.string(from: date))"
+                return "Scheduled: Today, \(Self.timeFormatter.string(from: date))"
             }
             if cal.isDateInTomorrow(date) {
-                return "Scheduled: Tomorrow, \(timeFmt.string(from: date))"
+                return "Scheduled: Tomorrow, \(Self.timeFormatter.string(from: date))"
             }
-            let dateFmt = DateFormatter()
-            dateFmt.locale = .autoupdatingCurrent
-            dateFmt.dateStyle = .medium
-            dateFmt.timeStyle = .short
-            return "Scheduled: \(dateFmt.string(from: date))"
+            return "Scheduled: \(Self.dateTimeFormatter.string(from: date))"
         }
         guard let date = video.publishedAt else { return nil }
         let now = Date()

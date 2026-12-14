@@ -50,7 +50,7 @@ public struct FeaturedVideo: Hashable, Sendable {
     }
 }
 
-public struct HomeRow: Identifiable, Sendable {
+public struct HomeRow: Identifiable, Equatable, Sendable {
     public let id: String
     public let kind: HomeRowKind
     public let title: String

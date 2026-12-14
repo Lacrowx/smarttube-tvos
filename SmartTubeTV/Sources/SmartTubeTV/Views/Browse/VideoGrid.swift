@@ -60,16 +60,19 @@ struct VideoGridLines: View {
     let onSelect: (Video) -> Void
     var onNearEnd: (() -> Void)?
 
+    @Environment(SettingsStore.self) private var store
     @State private var actions = VideoGridActions()
 
     var body: some View {
         let compact = compact && kind != .shorts
+        let thumbnails = ThumbnailOptions(store.settings)
         let columns = compact ? 1 : kind.columns
         actions.update(onSelect: onSelect, onNearEnd: onNearEnd)
         return ForEach(Array(stride(from: 0, to: videos.count, by: columns)), id: \.self) { start in
             VideoGridLine(
                 videos: Array(videos[start..<min(start + columns, videos.count)]),
-                kind: kind, compact: compact, columns: columns, spacing: compact ? 0 : lineSpacing,
+                kind: kind, compact: compact, thumbnails: thumbnails, columns: columns,
+                spacing: compact ? 0 : lineSpacing,
                 horizontalPadding: horizontalPadding,
                 isNearEnd: VideoPaging.isNearEnd(lineStart: start, itemCount: videos.count, columns: columns),
                 actions: actions
@@ -97,6 +100,7 @@ private struct VideoGridLine: View, Equatable {
     let videos: [Video]
     let kind: VideoCardKind
     let compact: Bool
+    let thumbnails: ThumbnailOptions
     let columns: Int
     let spacing: CGFloat
     let horizontalPadding: CGFloat?
@@ -105,6 +109,7 @@ private struct VideoGridLine: View, Equatable {
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.videos == rhs.videos && lhs.kind == rhs.kind && lhs.compact == rhs.compact
+            && lhs.thumbnails == rhs.thumbnails
             && lhs.columns == rhs.columns && lhs.spacing == rhs.spacing
             && lhs.horizontalPadding == rhs.horizontalPadding && lhs.isNearEnd == rhs.isNearEnd
     }
@@ -131,7 +136,7 @@ private struct VideoGridLine: View, Equatable {
             VStack(spacing: 0) {
                 ForEach(videos, id: \.gridID) { video in
                     VideoCardView(
-                        video: video, compact: true, currentPlaylistId: playlistId,
+                        video: video, compact: true, currentPlaylistId: playlistId, thumbnails: thumbnails,
                         onSelect: { actions.onSelect(video) }
                     )
                     .padding(.horizontal)
@@ -154,7 +159,7 @@ private struct VideoGridLine: View, Equatable {
             HStack(alignment: .top, spacing: videoGridRowSpacing) {
                 ForEach(videos, id: \.gridID) { video in
                     VideoCardView(
-                        video: video, compact: false, currentPlaylistId: playlistId,
+                        video: video, compact: false, currentPlaylistId: playlistId, thumbnails: thumbnails,
                         onSelect: { actions.onSelect(video) }
                     )
                     .frame(maxWidth: .infinity)
