@@ -69,12 +69,8 @@ struct TVSearchView: View {
         if vm.isLoading && results.isEmpty {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
         } else if !results.isEmpty {
-            VideoGridSection(
-                videos: results,
-                onSelect: { play($0, from: results) },
-                loadMore: vm.loadMore
-            )
-            .accessibilityIdentifier(AccessibilityID.searchResults)
+            VideoGrid(videos: results, onSelect: { play($0, from: results) }, onNearEnd: vm.loadMore)
+                .accessibilityIdentifier(AccessibilityID.searchResults)
             if vm.isLoading {
                 ProgressView().frame(maxWidth: .infinity).padding()
             }
@@ -102,12 +98,7 @@ struct TVSearchView: View {
     }
 
     private var displayResults: [Video] {
-        let settings = store.settings
-        return vm.results
-            .filter { !settings.hideShorts || !$0.isShort }
-            .filter { !settings.hideLiveShorts || !($0.isLive && $0.isShort) }
-            .filter { !settings.hideVideoPremieres || !$0.isUpcoming }
-            .excludingChannels(Set(settings.blockedChannels.keys))
+        FeedFilter(store.settings, for: .search).apply(vm.results)
     }
 
     private func play(_ video: Video, from results: [Video]) {

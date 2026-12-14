@@ -31,6 +31,14 @@ public struct LibraryView: View {
         var id: String { rawValue }
         /// The chip's label; `rawValue` stays the identifier.
         var title: String { self == .subscriptions ? "Subscriptions" : rawValue }
+        /// The settings this section's videos follow.
+        var feed: FeedFilter.Feed {
+            switch self {
+            case .subscriptions: return .subscriptions
+            case .history: return .history
+            case .playlists, .channels: return .playlists
+            }
+        }
         var browseSectionType: BrowseSection.SectionType {
             switch self {
             case .subscriptions: return .subscriptions
@@ -120,11 +128,8 @@ public struct LibraryView: View {
                 } else if browseVM.videoGroups.flatMap({ $0.videos }).isEmpty && !browseVM.isLoading {
                     emptyLibraryView
                 } else {
-                    let applyHideShorts = store.settings.hideShorts && selectedSection != .history
-                    let blocked = selectedSection == .subscriptions ? Set(store.settings.blockedChannels.keys) : []
-                    let videos = browseVM.videoGroups.flatMap { $0.videos }
-                        .filter { !applyHideShorts || !$0.isShort }
-                        .excludingChannels(blocked)
+                    let videos = FeedFilter(store.settings, for: selectedSection.feed)
+                        .apply(browseVM.videoGroups.flatMap { $0.videos })
                     ScrollView {
                         // KVO reader — always present; writes to ScrollOffsetStore
                         // without triggering SwiftUI re-renders on every scroll tick.
@@ -137,7 +142,7 @@ public struct LibraryView: View {
                         if selectedSection == .playlists, queueVideosCount > 0 {
                             currentQueueRow
                         }
-                        VideoGridSection(
+                        VideoGrid(
                             videos: videos,
                             onSelect: { video in
                                 if video.playlistId == video.id {
@@ -146,7 +151,7 @@ public struct LibraryView: View {
                                     selectedVideo = video
                                 }
                             },
-                            loadMore: {
+                            onNearEnd: {
                                 if let last = videos.last {
                                     browseVM.loadMoreIfNeeded(lastVideo: last)
                                 }

@@ -114,8 +114,7 @@ struct TVHomeView: View {
         .opensChannels($channelDestination)
         .task(id: auth.accessToken) {
             vm.enabledRows = store.settings.tvHomeRows
-            vm.hideShorts = store.settings.hideShorts
-            vm.blockedChannelIDs = Set(store.settings.blockedChannels.keys)
+            apply(FeedFilter(store.settings, for: .home))
             vm.recommendedAge = store.settings.tvRecommendedAge
             await vm.updateAuthToken(auth.accessToken)
         }
@@ -126,8 +125,7 @@ struct TVHomeView: View {
             if old != nil, new == nil { vm.refreshContinueWatching() }
         }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
-        .onChange(of: store.settings.hideShorts) { _, hide in vm.hideShorts = hide }
-        .onChange(of: store.settings.blockedChannels) { _, blocked in vm.blockedChannelIDs = Set(blocked.keys) }
+        .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { vm.refreshIfStale() }
@@ -205,6 +203,12 @@ struct TVHomeView: View {
             name: .tvShowLibrarySection, object: nil, userInfo: ["section": section.rawValue])
     }
 
+    /// Home leaves out what the filter does row by row (the Shorts row goes with Hide Shorts).
+    private func apply(_ filter: FeedFilter) {
+        vm.hideShorts = filter.hidesShorts
+        vm.blockedChannelIDs = filter.blockedChannelIDs
+    }
+
     private func play(_ video: Video, from list: [Video]) {
         if video.playlistId == video.id, let playlistId = video.playlistId {
             selectedPlaylist = PlaylistInfo(id: playlistId, title: video.title)
@@ -228,34 +232,12 @@ private struct TVHomeSeeAllView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text(row?.title ?? "")
                     .font(.title2.weight(.bold))
-                if row?.kind == .shorts {
-                    shortsGrid(videos)
-                } else {
-                    VideoGridSection(
-                        videos: videos, onSelect: { onSelect($0, videos) },
-                        loadMore: row?.kind == .recommended ? { vm.loadMoreRecommended() } : nil)
-                }
+                VideoGrid(
+                    videos: videos, kind: row?.kind == .shorts ? .shorts : .video(),
+                    onSelect: { onSelect($0, videos) },
+                    onNearEnd: row?.kind == .recommended ? { vm.loadMoreRecommended() } : nil)
             }
             .padding(.horizontal, TVHomeRowView.horizontalInset)
         }
     }
-
-    /// Shorts stay portrait, as in their Home row: lines of `shortsColumns`.
-    private func shortsGrid(_ videos: [Video]) -> some View {
-        LazyVStack(alignment: .leading, spacing: TVHomeRowView.cardSpacing) {
-            ForEach(Array(stride(from: 0, to: videos.count, by: Self.shortsColumns)), id: \.self) { start in
-                HStack(spacing: TVHomeRowView.cardSpacing) {
-                    ForEach(videos[start..<min(start + Self.shortsColumns, videos.count)]) { video in
-                        ShortsCardView(video: video, onTap: { onSelect(video, videos) })
-                            .frame(width: TVHomeRowView.shortsCardWidth, height: TVHomeRowView.shortsCardWidth * 16 / 9)
-                            .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
-                    }
-                }
-                .focusSection()
-            }
-        }
-        .padding(.vertical, 20)
-    }
-
-    private static let shortsColumns = 7
 }

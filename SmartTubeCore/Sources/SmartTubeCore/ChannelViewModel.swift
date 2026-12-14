@@ -15,11 +15,11 @@ public final class ChannelViewModel {
     public private(set) var shorts: [Video] = []
     public private(set) var isLoading: Bool = false
     public var error: Error?
-    /// Settings → Hide Shorts: `displayedVideos` leaves Shorts out.
-    public var hideShorts = false
+    /// What Settings leave out (`FeedFilter`): `displayedVideos` doesn't show it.
+    public var filter = FeedFilter()
 
     /// `videos` as the Videos tab shows them.
-    public var displayedVideos: [Video] { hideShorts ? videos.filter { !$0.isShort } : videos }
+    public var displayedVideos: [Video] { filter.apply(videos) }
 
     private let api: any InnerTubeAPIProtocol
     private var nextPageToken: String?
@@ -68,8 +68,8 @@ public final class ChannelViewModel {
         Task { await loadMoreAsync() }
     }
 
-    /// Called as a card appears: the last card shown asks for the next page. With Hide Shorts
-    /// on, that need not be the last video fetched.
+    /// Called as a card appears: the last card shown asks for the next page. With a filter
+    /// on (Hide Shorts), that need not be the last video fetched.
     public func loadMoreIfNeeded(lastVideo: Video) {
         guard lastVideo.id == displayedVideos.last?.id else { return }
         loadMore()

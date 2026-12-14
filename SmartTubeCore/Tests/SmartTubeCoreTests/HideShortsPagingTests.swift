@@ -42,7 +42,7 @@ struct HideShortsPagingTests {
         let mock = channelMock(firstPage: group([video("v1"), video("s1", short: true)], next: "p2"))
         mock.channelVideosPagesByToken = ["p2": group([video("v2")])]
         let vm = ChannelViewModel(api: mock)
-        vm.hideShorts = true
+        vm.filter = FeedFilter(hidesShorts: true)
         await vm.loadAsync(channelId: "UCc")
         #expect(vm.displayedVideos.map(\.id) == ["v1"])
 
@@ -61,7 +61,7 @@ struct HideShortsPagingTests {
             "p3": group([video("v3")], next: "p4"),
         ]
         let vm = ChannelViewModel(api: mock)
-        vm.hideShorts = true
+        vm.filter = FeedFilter(hidesShorts: true)
         await vm.loadAsync(channelId: "UCc")
 
         await vm.loadMoreAsync()
@@ -75,7 +75,7 @@ struct HideShortsPagingTests {
         let mock = channelMock(firstPage: group([video("s1", short: true)], next: "p2"))
         mock.channelVideosPagesByToken = ["p2": group([video("v2")])]
         let vm = ChannelViewModel(api: mock)
-        vm.hideShorts = true
+        vm.filter = FeedFilter(hidesShorts: true)
         await vm.loadAsync(channelId: "UCc")
 
         #expect(vm.displayedVideos.map(\.id) == ["v2"])
@@ -89,7 +89,7 @@ struct HideShortsPagingTests {
         mock.playlistVideosResult = group([video("v1"), video("s1", short: true)], next: "p2")
         mock.playlistPagesByToken = ["p2": group([video("v2")])]
         let vm = PlaylistViewModel(api: mock)
-        vm.hideShorts = true
+        vm.filter = FeedFilter(hidesShorts: true)
         vm.load(playlistId: "PL1")
         await settle { !vm.videos.isEmpty && !vm.isLoading }
 
@@ -107,7 +107,7 @@ struct HideShortsPagingTests {
         mock.playlistVideosResult = group([video("s0", short: true)], next: "loop")
         mock.playlistPagesByToken = ["loop": group([video("s1", short: true)], next: "loop")]
         let vm = PlaylistViewModel(api: mock)
-        vm.hideShorts = true
+        vm.filter = FeedFilter(hidesShorts: true)
         vm.load(playlistId: "PL1")
         await settle { vm.videos.count == VideoPaging.maxHiddenPagesInARow && !vm.isLoading }
         await settle { false }

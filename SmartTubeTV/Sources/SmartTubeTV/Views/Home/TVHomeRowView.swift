@@ -18,7 +18,6 @@ struct TVHomeRowView: View {
     static let shortsCardWidth: CGFloat = 200
     static let horizontalInset: CGFloat = 80
     static let cardSpacing: CGFloat = 40
-    static let gridColumns = 4
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -117,20 +116,10 @@ struct TVHomeGridLines: View {
                 .padding(.horizontal, TVHomeRowView.horizontalInset)
                 .onAppear { onNearEnd?() }
         }
-        ForEach(Array(stride(from: 0, to: row.videos.count, by: TVHomeRowView.gridColumns)), id: \.self) { start in
-            let line = Array(row.videos[start..<min(start + TVHomeRowView.gridColumns, row.videos.count)])
-            TVVideoGridLine(
-                videos: line, columnCount: TVHomeRowView.gridColumns, spacing: TVHomeRowView.cardSpacing,
-                onSelect: { [videos = row.videos, onSelectVideo] video in onSelectVideo(video, videos) }
-            )
-            .equatable()
-            .padding(.horizontal, TVHomeRowView.horizontalInset)
-            .focusSection()
-            .onAppear {
-                // The last two lines ask for more.
-                if start >= row.videos.count - 2 * TVHomeRowView.gridColumns { onNearEnd?() }
-            }
-        }
+        VideoGridLines(
+            videos: row.videos, lineSpacing: 0, horizontalPadding: TVHomeRowView.horizontalInset,
+            onSelect: { [videos = row.videos, onSelectVideo] video in onSelectVideo(video, videos) },
+            onNearEnd: onNearEnd)
     }
 
     private var ageMenu: some View {

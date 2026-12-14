@@ -41,11 +41,11 @@ public final class PlaylistViewModel {
     public private(set) var videos: [Video] = []
     public private(set) var isLoading = false
     public var error: Error?
-    /// Settings → Hide Shorts: `displayedVideos` leaves Shorts out.
-    public var hideShorts = false
+    /// What Settings leave out (`FeedFilter`): `displayedVideos` doesn't show it.
+    public var filter = FeedFilter()
 
     /// `videos` as the page shows them.
-    public var displayedVideos: [Video] { hideShorts ? videos.filter { !$0.isShort } : videos }
+    public var displayedVideos: [Video] { filter.apply(videos) }
 
     private var playlistId: String = ""
     private var nextPageToken: String?
@@ -99,8 +99,8 @@ public final class PlaylistViewModel {
         fetchTask = Task { await fetch() }
     }
 
-    /// Called as a card appears: the last card shown asks for the next page. With Hide Shorts
-    /// on, that need not be the last video fetched.
+    /// Called as a card appears: the last card shown asks for the next page. With a filter
+    /// on (Hide Shorts), that need not be the last video fetched.
     public func loadMoreIfNeeded(lastVideo: Video) {
         guard let last = displayedVideos.last, last.id == lastVideo.id,
             nextPageToken != nil, !isLoading
