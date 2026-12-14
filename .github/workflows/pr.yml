@@ -1,7 +1,7 @@
 name: CI
 on:
   pull_request:
-  push: { branches: [main] }
+  push: { branches: [main, dev] }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   gate:
@@ -9,10 +9,15 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Select newest Xcode
+      - name: Select Xcode 26.6 (newest as fallback)
         run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          XCODE=$(ls -d /Applications/Xcode_26.6*.app 2> /dev/null | sort -V | tail -1 || true)
+          if [ -z "$XCODE" ]; then
+            XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+            echo "::warning::Xcode 26.6 not found on the runner, using $XCODE"
+          fi
           sudo xcode-select -s "$XCODE"
+          echo "Using $XCODE"
           xcodebuild -version
       - name: Install tools
         run: brew install just swiftlint
@@ -26,7 +31,9 @@ jobs:
           RUNTIME=$(xcrun simctl list runtimes | awk '/^tvOS/ {id=$NF} END {print id}')
           xcrun simctl create "SmartTube CI" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$RUNTIME"
           echo "SMARTTUBE_SIM=SmartTube CI" >> "$GITHUB_ENV"
-      - name: Gate (secrets, doc links, format, lint, unit tests)
+      - name: Gate (secrets, doc links, format, size caps, lint, unit tests)
         run: just ci
-      - name: Build tvOS app
+      - name: Build tvOS app (Debug, warnings are errors)
         run: just build-tvos
+      - name: Build tvOS app (Release, warnings are errors)
+        run: just build-tvos-release
