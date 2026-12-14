@@ -177,9 +177,6 @@ public final class PlaybackViewModel {
     /// When `true`, the player loads only the audio-only adaptive stream and displays
     /// the video thumbnail in place of the player layer. Updated from `AppSettings.audioOnlyMode`.
     public var isAudioOnlyMode: Bool = false
-    /// `true` when an actual audio-only AVPlayerItem (not HLS) is the current item.
-    /// Used by `toggleAudioOnlyLive` to decide whether to reload HLS on turn-off.
-    var audioOnlyItemActive: Bool = false
 
     // MARK: - Audio tracks (forwarded to AudioTrackManager)
 
@@ -238,14 +235,13 @@ public final class PlaybackViewModel {
     /// Serves the current video's VP9 WebM files as HLS when they came through the TV sign-in
     /// after a network block (`PlaybackViewModel+BlockedNetwork.swift`); stopped on every load.
     @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
+    /// What plays the current video (`PlaybackRoute`); nil until a route's item starts.
+    var route: PlaybackRoute?
     /// The route playing the current video after a bot check; nil when the stream came the
-    /// normal way. Set once the route is ready to play; reset on every load.
-    var blockedNetworkRoute: BlockedNetworkRoute?
+    /// normal way.
+    var blockedNetworkRoute: BlockedNetworkRoute? { route?.blockedNetworkRoute }
     /// Counts exhaustive retry cycles (0 = no retry yet). Set by exhaustiveRetry(video:originalError:).
     var retryAttempts: Int = 0
-    /// The stream type that produced the current AVPlayerItem, set by each successful load path.
-    /// Used by the slow-load log line to identify which fallback path was used.
-    var lastSuccessfulStreamType: String = "unknown"
     /// Elapsed ms from `load()` to the first `readyToPlay` (low-quality fast-start frame). 0 = not yet measured.
     var timeToPlayMs: Int = 0
     /// Elapsed ms from `load()` to the quality-ramp task firing (readyToPlay +

@@ -13,6 +13,9 @@ extension CurrentQueueStoreSharedSuites {
     @Suite("Every route starts playback the same way")
     @MainActor
     struct PlaybackStartTests {
+        /// The route of an AndroidVR answer in the cascade's first pass.
+        private static let fallbackRoute = PlaybackRoute(.attempt(StreamAttempt(.androidVR, .cascade(pass: 1))))
+
         /// The item a route installs before its start.
         private static func installedItem(in vm: PlaybackViewModel) -> AVPlayerItem {
             let item = AVPlayerItem(asset: AVMutableComposition())
@@ -30,7 +33,7 @@ extension CurrentQueueStoreSharedSuites {
             vm.playerInfo = info
             vm.isAudioOnlyMode = true
 
-            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info)
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
 
             // The answer has no audio stream, so audio-only asks AndroidVR for one, finds none
             // and goes back to the video.
@@ -56,7 +59,7 @@ extension CurrentQueueStoreSharedSuites {
             await vm.loadTask?.value
 
             let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
-            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info)
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
             await vm.phase2Task?.value
 
             #expect(!(await api.requests.contains("next \(video.id)")))
@@ -71,9 +74,9 @@ extension CurrentQueueStoreSharedSuites {
             let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
             vm.currentVideo = video
 
-            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info)
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
             await vm.phase2Task?.value
-            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info)
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
             await vm.phase2Task?.value
 
             #expect(await api.requests.filter { $0 == "next \(video.id)" }.count == 1)
@@ -88,11 +91,27 @@ extension CurrentQueueStoreSharedSuites {
             vm.stallCount = 4
             let item = Self.installedItem(in: vm)
 
-            await vm.didStartPlayback(item, video: video, info: info)
+            await vm.didStartPlayback(item, video: video, info: info, route: Self.fallbackRoute)
             #expect(vm.stallCount == 0)
 
             NotificationCenter.default.post(name: AVPlayerItem.playbackStalledNotification, object: item)
             await waitUntil { vm.stallCount == 1 }
+        }
+
+        @Test("A start records its route, and the next load clears it")
+        func startRecordsRoute() async {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let video = PlaybackFixtures.video("v")
+            let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
+            vm.currentVideo = video
+
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
+            #expect(vm.route == Self.fallbackRoute)
+            #expect(vm.route?.source == .androidVR)
+
+            vm.load(video: PlaybackFixtures.video("next"))
+            #expect(vm.route == nil)
+            await vm.loadTask?.value
         }
     }
 }

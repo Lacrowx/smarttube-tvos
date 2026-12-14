@@ -146,7 +146,8 @@ extension PlaybackViewModel {
     }
 
     private func playWebM(video: Video, info: PlayerInfo, ladder: [VideoFormat], hdr: Bool) async -> Bool {
-        let label = hdr ? "TVSignIn/VP9 HDR" : "TVSignIn/VP9"
+        let route = PlaybackRoute(.webM(hdr: hdr))
+        let label = route.description
         // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only),
         // the original-language track first, as on the other routes.
         let audio = info.bestAdaptiveAudioFormat
@@ -178,11 +179,10 @@ extension PlaybackViewModel {
         let item = AVPlayerItem(url: playlistURL)
         // The server is kept only once its item is the player's: a swap that aborts must leave
         // the current item with its own server.
-        if await playPreparedItem(item, for: video, info: info, label: label) {
+        if await playPreparedItem(item, for: video, info: info, route: route) {
             webMRemuxServer = server
             availableFormats = ladder.filter { format in server.variants.contains { $0.format.height == format.height }
             }
-            blockedNetworkRoute = .vp9(hdr: hdr)
             return true
         }
         server.stop()

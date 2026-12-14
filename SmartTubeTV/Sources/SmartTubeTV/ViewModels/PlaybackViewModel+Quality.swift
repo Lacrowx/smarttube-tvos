@@ -18,7 +18,7 @@ extension PlaybackViewModel {
         }
         // The tvOS AV1 playlist and the WebM remux item hold every height: cap them in place
         // rather than reload (a reload only accepts MP4 or YouTube's HLS).
-        let inPlaceItem = av1PlaylistLoader != nil || webMRemuxServer != nil ? player.currentItem : nil
+        let inPlaceItem = route?.capsQualityInPlace == true ? player.currentItem : nil
         qualityManager.selectFormat(format, inPlace: inPlaceItem)
         // Refresh Stats for Nerds immediately so the overlay shows the new quality
         // without waiting for the next periodic-observer tick (which may not fire

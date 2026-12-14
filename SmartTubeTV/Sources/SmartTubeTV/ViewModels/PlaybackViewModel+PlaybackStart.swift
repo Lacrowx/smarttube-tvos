@@ -11,11 +11,12 @@ private let playerLog = AppLogger(category: "Player")
 // the playback rate and the second loading phase are the same whichever route plays.
 
 extension PlaybackViewModel {
-    /// Starts playing `item`, the player's new item for `video` from the answer `info`:
-    /// swaps in the audio-only stream when that mode is on, watches the playing item for
-    /// stalls, sets the rate and starts the second loading phase (once per load, with the data
-    /// the load found prefetched).
-    func didStartPlayback(_ item: AVPlayerItem, video: Video, info: PlayerInfo) async {
+    /// Starts playing `item`, the player's new item for `video` from the answer `info` on
+    /// `route`: records the route, swaps in the audio-only stream when that mode is on, watches
+    /// the playing item for stalls, sets the rate and starts the second loading phase (once per
+    /// load, with the data the load found prefetched).
+    func didStartPlayback(_ item: AVPlayerItem, video: Video, info: PlayerInfo, route: PlaybackRoute) async {
+        self.route = route
         // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure.
         await loadAudioOnlyItemIfEnabled()
         guard isCurrentLoad(video) else { return }

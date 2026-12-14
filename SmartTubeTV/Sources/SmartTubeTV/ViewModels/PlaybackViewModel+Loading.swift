@@ -14,7 +14,6 @@ extension PlaybackViewModel {
         )
         playerLog.notice("[benchmark] load started — videoId=\(video.id) title=\(video.title)")
         videoLoadStartedAt = Date()
-        lastSuccessfulStreamType = "unknown"
         timeToPlayMs = 0
         timeToHighQualityMs = 0
         cacheStatusSummary = ""
@@ -146,6 +145,7 @@ extension PlaybackViewModel {
         forgetVisionOSAnswer()
         qualityManager.reset()
         isQualityChangePending = false
+        route = nil
         av1PlaylistLoader = nil
         webMRemuxServer?.stop()
         webMRemuxServer = nil
@@ -189,7 +189,6 @@ extension PlaybackViewModel {
         stallCount = 0
         tvSignInAdaptive = nil
         blockedWithoutHLS = false
-        blockedNetworkRoute = nil
         // Note: isLoading = false is set in the AVPlayerItem .readyToPlay observer so the
         // spinner stays visible until the first frame is actually ready. It was previously
         // cleared after player.rate was set, which dismissed the spinner before buffering
@@ -514,16 +513,11 @@ extension PlaybackViewModel {
                         playerLog.notice(
                             "[benchmark] readyToPlay in \(elapsedMs) ms since load() — videoId=\(self.currentVideo?.id ?? "nil") title=\(self.currentVideo?.title ?? "nil")"
                         )
-                        // Only set the stream type here if a fallback path hasn't already set it
-                        // (fallback paths set it in their readyToPlay handlers).
-                        if self.lastSuccessfulStreamType == "unknown" {
-                            self.lastSuccessfulStreamType = isHLS ? "primaryHLS" : "primaryDirect"
-                        }
                         if elapsedMs > 4_000 {
                             AppLogger.logSlowVideoLoad(
                                 videoId: self.currentVideo?.id ?? "unknown",
                                 elapsedMs: elapsedMs,
-                                streamType: self.lastSuccessfulStreamType,
+                                streamType: self.route?.description ?? "unknown",
                                 hasError: item.error != nil,
                                 errorDescription: item.error?.localizedDescription
                             )
@@ -590,7 +584,7 @@ extension PlaybackViewModel {
                 playerLog.error("[loadAsync] AVAudioSession setActive(true) failed: \(error.localizedDescription)")
             }
             // Audio-only swap, stall watch, rate and Phase 2: the same for every route.
-            await didStartPlayback(item, video: video, info: info)
+            await didStartPlayback(item, video: video, info: info, route: PlaybackRoute(.regular(hls: isHLS)))
         } catch {
             // A load replaced or stopped meanwhile leaves the spinner and error to the next one.
             guard isCurrentLoad(video) else { return }

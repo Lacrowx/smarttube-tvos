@@ -198,13 +198,12 @@ extension PlaybackViewModel {
         // the current item with its own loader.
         let item = AVPlayerItem(asset: asset)
         if await playPreparedItem(
-            item, for: video, info: info, label: "\(StreamAttempt(.visionOS, .firstChoice, .av1))")
+            item, for: video, info: info, route: PlaybackRoute(.av1(blocked: whileBlocked)))
         {
             av1PlaylistLoader = loader
             // Quality menu = the AV1 variants in the playlist; picking one caps this item's
             // ABR in place (`PlaybackQualityManager.selectFormat(_:inPlace:)`).
             availableFormats = ladder.filter { format in variants.contains { $0.height == format.height } }
-            if whileBlocked { blockedNetworkRoute = .av1 }
             return true
         }
         if player.currentItem === item { av1PlaylistLoader = nil }

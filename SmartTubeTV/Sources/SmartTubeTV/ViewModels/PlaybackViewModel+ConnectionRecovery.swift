@@ -44,8 +44,8 @@ extension PlaybackViewModel {
     /// the video when its connection got stuck.
     func watchConnectionSpeed(now: Date = Date()) {
         // Only the VP9/AV1/H.264 streams up to 4K; not the local server, live streams or a pause.
-        guard isPlaying, webMRemuxServer == nil,
-            av1PlaylistLoader != nil || qualityManager.currentHLSMultivariantManifest != nil,
+        guard isPlaying, route?.isLocallyServed != true,
+            route?.isAV1 == true || qualityManager.currentHLSMultivariantManifest != nil,
             let video = currentVideo, playerInfo?.video.isLive != true, let item = player.currentItem,
             connectionWatch.isDue(item: ObjectIdentifier(item), videoId: video.id, now: now),
             let events = item.accessLog()?.events
@@ -93,7 +93,7 @@ extension PlaybackViewModel {
 
     /// A media file of the stream playing now, on the server it comes from.
     private func currentStreamFileURL() async -> URL? {
-        if av1PlaylistLoader != nil { return lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
+        if route?.isAV1 == true { return lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
         guard let variant = hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
         var request = URLRequest(url: variant, timeoutInterval: 8)
         request.setValue(InnerTubeClients.VisionOS.userAgent, forHTTPHeaderField: "User-Agent")

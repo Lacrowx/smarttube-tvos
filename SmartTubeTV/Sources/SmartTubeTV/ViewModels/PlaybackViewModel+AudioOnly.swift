@@ -13,7 +13,7 @@ extension PlaybackViewModel {
     ///   stream in the background. If the swap fails, the overlay stays visible with
     ///   HLS audio playing underneath — the setting is NOT reverted.
     /// - Turning OFF: overlay hides; reloads HLS only if an audio-only stream was
-    ///   successfully loaded (tracked by `audioOnlyItemActive`).
+    ///   successfully loaded (`PlaybackRoute.audioOnly`).
     /// The caller is responsible for persisting `store.settings.audioOnlyMode`.
     @MainActor
     func toggleAudioOnlyLive() {
@@ -31,8 +31,8 @@ extension PlaybackViewModel {
         } else {
             // Only reload HLS if we actually swapped to an audio-only stream;
             // otherwise HLS is already playing and no reload is needed.
-            if audioOnlyItemActive {
-                audioOnlyItemActive = false
+            if route?.audioOnly == true {
+                route?.audioOnly = false
                 Task { [weak self] in
                     guard let self else { return }
                     // Restore the user's quality preference (fixes W6: passing nil dropped the preference).
@@ -91,7 +91,7 @@ extension PlaybackViewModel {
         // pattern used by every other load path. Without this the audio item's
         // .failed status is never observed, causing silent playback stalls.
         // BUG-009 fix: replace the current item BEFORE setting up the observer.
-        audioOnlyItemActive = true
+        route?.audioOnly = true
         player.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
         itemObserverTask = Task { [weak self] in
@@ -132,7 +132,7 @@ extension PlaybackViewModel {
 
     /// The audio-only item failed: back to the video's stream where audio stopped.
     private func audioOnlyItemFailed(liveToggle: Bool) async {
-        audioOnlyItemActive = false
+        route?.audioOnly = false
         // BUG-008 fix: only reset isAudioOnlyMode when this is NOT a live toggle.
         // On liveToggle, the overlay stays visible with HLS audio underneath.
         if !liveToggle {
@@ -166,7 +166,7 @@ extension PlaybackViewModel {
         }
 
         // Both attempts failed.
-        audioOnlyItemActive = false
+        route?.audioOnly = false
         if liveToggle {
             // Live toggle: keep overlay showing with HLS audio underneath.
             // Don't reset isAudioOnlyMode — the user's preference stays.

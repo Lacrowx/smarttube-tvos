@@ -525,7 +525,6 @@ extension PlaybackViewModel {
                 playerLog.notice("✅ [\(label)] readyToPlay")
                 itemBecameReady(item)
                 timeToPlayMs = Int(Date().timeIntervalSince(videoLoadStartedAt) * 1000)
-                lastSuccessfulStreamType = label
                 if timeToPlayMs > 4_000 {
                     AppLogger.logSlowVideoLoad(
                         videoId: video.id,
@@ -534,7 +533,7 @@ extension PlaybackViewModel {
                         hasError: false
                     )
                 }
-                await didStartPlayback(item, video: video, info: info)
+                await didStartPlayback(item, video: video, info: info, route: PlaybackRoute(.attempt(attempt)))
                 startQualityPrefetch(video: video, info: info)
                 return true
             case .failed:
@@ -696,7 +695,8 @@ extension PlaybackViewModel {
             adoptCompositionInfo(info, label: label)
             lastAttemptedStreamURL = videoURL
             let compositeItem = AVPlayerItem(asset: composition)
-            return await playPreparedItem(compositeItem, for: video, info: info, label: label)
+            return await playPreparedItem(
+                compositeItem, for: video, info: info, route: PlaybackRoute(.attempt(attempt)))
         } catch {
             let nsErr = error as NSError
             let httpStatus = (nsErr.userInfo[NSUnderlyingErrorKey] as? NSError)?.code == -12660 ? 403 : nsErr.code
@@ -728,8 +728,9 @@ extension PlaybackViewModel {
     /// (duration, seek restore, audio tracks, loading state, Phase 2). Extracted from
     /// `attemptComposition` so the tvOS AV1 DASH→HLS path can reuse it.
     func playPreparedItem(
-        _ compositeItem: AVPlayerItem, for video: Video, info: PlayerInfo, label: String
+        _ compositeItem: AVPlayerItem, for video: Video, info: PlayerInfo, route: PlaybackRoute
     ) async -> Bool {
+        let label = route.description
         compositeItem.audioTimePitchAlgorithm = .spectral
         // fix11: Fast-start — fire readyToPlay after 0.5 s of buffered content.
         // Without this, AVMutableComposition items use the system default heuristic
@@ -768,7 +769,7 @@ extension PlaybackViewModel {
                         hasError: false
                     )
                 }
-                await didStartPlayback(compositeItem, video: video, info: info)
+                await didStartPlayback(compositeItem, video: video, info: info, route: route)
                 startQualityPrefetch(video: video, info: info)
                 return true
             case .failed:

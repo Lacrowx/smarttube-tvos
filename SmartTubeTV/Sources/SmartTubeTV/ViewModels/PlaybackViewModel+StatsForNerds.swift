@@ -119,7 +119,7 @@ extension PlaybackViewModel {
                 let path = components.isEmpty ? "" : "/" + components.joined(separator: "/")
                 return host + path
             } ?? "—",
-            streamType: lastSuccessfulStreamType,
+            streamType: route?.description ?? "unknown",
             blockedNetworkRoute: blockedNetworkRoute?.label ?? ""
         )
     }
