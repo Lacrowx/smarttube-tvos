@@ -61,7 +61,7 @@ struct SearchViewModelFeedHideTests {
         mock.searchResult = VideoGroup(title: "Results", videos: videos)
         return SearchViewModel(
             api: mock,
-            historyStore: SearchHistoryStore(suiteName: "test-\(UUID().uuidString)")
+            historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test"))
         )
     }
 

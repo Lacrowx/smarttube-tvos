@@ -261,7 +261,7 @@ private func makeVideo(_ id: String) -> Video {
 /// search-history entries across the suite.
 @MainActor
 private func makeSearchViewModel(api: any InnerTubeAPIProtocol) -> SearchViewModel {
-    SearchViewModel(api: api, historyStore: SearchHistoryStore(suiteName: "test-\(UUID().uuidString)"))
+    SearchViewModel(api: api, historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test")))
 }
 
 // MARK: - SearchViewModelTests

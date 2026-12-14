@@ -17,7 +17,7 @@ struct LibraryViewModelTests {
     }
 
     private func emptyLocalHistory() -> LocalWatchHistoryStore {
-        LocalWatchHistoryStore(defaults: UserDefaults(suiteName: "hist-\(UUID().uuidString)") ?? .standard)
+        LocalWatchHistoryStore(defaults: scratchDefaults("hist"))
     }
 
     private func subscriptionsVM(_ mock: MockInnerTubeAPI) -> LibraryViewModel {

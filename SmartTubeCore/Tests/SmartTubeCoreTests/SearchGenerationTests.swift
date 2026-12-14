@@ -33,7 +33,7 @@ struct SearchGenerationTests {
         let gates = SearchGates()
         let mock = MockInnerTubeAPI()
         mock.searchHandler = { await gates.answer($0) }
-        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: "test-\(UUID().uuidString)"))
+        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test")))
 
         vm.query = "old"
         vm.search(recordHistory: false)

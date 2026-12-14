@@ -10,7 +10,7 @@ import Testing
 struct LocalWatchHistoryStoreTests {
 
     private func makeStore() -> (LocalWatchHistoryStore, UserDefaults, String) {
-        let suite = "LocalWatchHistoryStoreTests-\(UUID().uuidString)"
+        let suite = scratchSuiteName("LocalWatchHistoryStoreTests")
         let defaults = UserDefaults(suiteName: suite)!
         return (LocalWatchHistoryStore(defaults: defaults), defaults, suite)
     }

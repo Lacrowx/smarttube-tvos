@@ -14,7 +14,7 @@ struct SearchHistoryStoreTests {
     // MARK: - Helpers
 
     private func makeStore() -> SearchHistoryStore {
-        SearchHistoryStore(suiteName: "test-\(UUID().uuidString)")
+        SearchHistoryStore(suiteName: scratchSuiteName("test"))
     }
 
     // MARK: - Add
@@ -85,7 +85,7 @@ struct SearchHistoryStoreTests {
 
     @Test("Entries persist across store re-initialization with the same suite name")
     func persistsAcrossReinit() async {
-        let suite = "test-persist-\(UUID().uuidString)"
+        let suite = scratchSuiteName("test-persist")
         let store1 = SearchHistoryStore(suiteName: suite)
         await store1.add("persisted query")
 
@@ -97,8 +97,8 @@ struct SearchHistoryStoreTests {
 
     @Test("Different suite names do not share state")
     func isolatedSuites() async {
-        let storeA = SearchHistoryStore(suiteName: "test-A-\(UUID().uuidString)")
-        let storeB = SearchHistoryStore(suiteName: "test-B-\(UUID().uuidString)")
+        let storeA = SearchHistoryStore(suiteName: scratchSuiteName("test-A"))
+        let storeB = SearchHistoryStore(suiteName: scratchSuiteName("test-B"))
         await storeA.add("only in A")
         #expect(await storeB.all.isEmpty)
     }

@@ -15,7 +15,7 @@ struct VideoStateStoreTests {
 
     /// Returns a fresh, isolated VideoStateStore backed by a unique UserDefaults suite.
     private func makeStore() -> VideoStateStore {
-        VideoStateStore(suiteName: "test-\(UUID().uuidString)")
+        VideoStateStore(suiteName: scratchSuiteName("test"))
     }
 
     // MARK: - Save & retrieve

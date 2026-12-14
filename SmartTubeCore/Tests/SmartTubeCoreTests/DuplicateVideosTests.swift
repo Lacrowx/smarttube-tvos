@@ -29,7 +29,7 @@ struct DuplicateVideosTests {
     func searchDeduplicatesPages() async {
         let mock = MockInnerTubeAPI()
         mock.searchResult = group(["a", "b", "a"], next: "p2")
-        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: "test-\(UUID().uuidString)"))
+        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test")))
         vm.query = "q"
         vm.search(recordHistory: false)
         await waitForTasks { !vm.results.isEmpty && !vm.isLoading }

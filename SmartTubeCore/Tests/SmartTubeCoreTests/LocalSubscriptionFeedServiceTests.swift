@@ -13,7 +13,7 @@ struct LocalSubscriptionFeedServiceTests {
     // MARK: - Helpers
 
     private func makeStore(suiteName: String? = nil) -> LocalSubscriptionStore {
-        LocalSubscriptionStore(suiteName: suiteName ?? "test-feedsvc-\(UUID().uuidString)")
+        LocalSubscriptionStore(suiteName: suiteName ?? scratchSuiteName("test-feedsvc"))
     }
 
     private func makeCache() -> LocalSubscriptionFeedCache {
