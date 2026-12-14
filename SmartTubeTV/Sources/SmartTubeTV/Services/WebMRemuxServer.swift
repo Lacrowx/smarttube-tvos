@@ -47,6 +47,7 @@ final class WebMRemuxServer: @unchecked Sendable {
     private var inFlight: [SegmentKey: Task<[UInt8]?, Never>] = [:]
     private var waiters = SegmentWaiters<SegmentKey>()
     private var listener: NWListener?
+    private var listenerReady = false
     private var startSeconds: Double?
     private var playlistURL: URL?
     private static let cacheLimit = 4
@@ -109,27 +110,60 @@ final class WebMRemuxServer: @unchecked Sendable {
     /// video doesn't first show its opening frame.
     func start(atSeconds startSeconds: Double? = nil) async -> URL? {
         lock.withLock { self.startSeconds = startSeconds }
-        let parameters = NWParameters.tcp
-        parameters.requiredInterfaceType = .loopback
-        parameters.allowLocalEndpointReuse = true
-        guard let listener = try? NWListener(using: parameters, on: .any) else { return nil }
-        lock.withLock { self.listener = listener }
-        listener.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
-        listener.stateUpdateHandler = { [weak self] state in
-            guard case .failed(let error) = state else { return }
-            remuxLog.error("listener failed: \(error.localizedDescription, privacy: .public)")
-            self?.stop()
-        }
-        // NWListener requires a dispatch queue.
-        listener.start(queue: .global(qos: .userInitiated))
+        guard let listener = listen(on: .any) else { return nil }
         for _ in 0..<40 where (listener.port?.rawValue ?? 0) == 0 {
             try? await Task.sleep(for: .milliseconds(25))
         }
         guard let port = listener.port?.rawValue, port != 0,
             let url = URL(string: "http://127.0.0.1:\(port)/multivariant.m3u8")
-        else { return nil }
+        else {
+            stop()
+            return nil
+        }
         lock.withLock { playlistURL = url }
         return url
+    }
+
+    private func listen(on port: NWEndpoint.Port) -> NWListener? {
+        let parameters = NWParameters.tcp
+        parameters.requiredInterfaceType = .loopback
+        parameters.allowLocalEndpointReuse = true
+        guard let listener = try? NWListener(using: parameters, on: port) else { return nil }
+        lock.withLock {
+            self.listener = listener
+            listenerReady = false
+        }
+        listener.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
+        listener.stateUpdateHandler = { [weak self, weak listener] state in
+            remuxLog.notice("listener: \(String(describing: state), privacy: .public)")
+            guard let self, let listener else { return }
+            switch state {
+            case .ready: lock.withLock { if self.listener === listener { listenerReady = true } }
+            case .failed: listenAgain(replacing: listener)
+            default: break
+            }
+        }
+        // NWListener requires a dispatch queue.
+        listener.start(queue: .global(qos: .userInitiated))
+        return listener
+    }
+
+    /// The listener failed (a suspended app can lose its sockets): listens again on the same
+    /// port, which the playlists and the player's item point to, keeping the downloads and
+    /// cache. Only once per listener that got ready, so a port that can't be had again stops.
+    private func listenAgain(replacing failed: NWListener) {
+        failed.cancel()
+        let (current, port) = lock.withLock { () -> (Bool, NWEndpoint.Port?) in
+            let port = listenerReady ? playlistURL?.port.flatMap { NWEndpoint.Port(rawValue: UInt16($0)) } : nil
+            return (listener === failed, port)
+        }
+        guard current else { return }
+        guard let port, listen(on: port) != nil else {
+            remuxLog.error("listener failed and can't listen again: stopping")
+            stop()
+            return
+        }
+        remuxLog.notice("listening again on \(port.rawValue)")
     }
 
     /// Whether `url` (an item's asset URL) is this server's playlist.
@@ -141,6 +175,7 @@ final class WebMRemuxServer: @unchecked Sendable {
         let (listener, tasks) = lock.withLock {
             let state = (self.listener, Array(inFlight.values))
             self.listener = nil
+            playlistURL = nil
             inFlight = [:]
             waiters = SegmentWaiters()
             cache = [:]
