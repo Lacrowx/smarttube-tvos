@@ -342,10 +342,13 @@ extension PlaybackViewModel {
             }
             // Filter the picker to heights the HLS manifest offers; fetched in the background, off the critical path.
             if let hlsURL = info.hlsURL, !isVisionOSInfo {
-                Task { [weak self] in
+                _ = loadBoundTask { [weak self] in
                     let variantURLs = await self?.fetchHLSVariantURLs(url: hlsURL) ?? [:]
-                    // A later load may have moved on: these variants are not its quality menu.
-                    guard let self, !variantURLs.isEmpty, self.isCurrentLoad(video) else { return }
+                    // A later load, or another route (VP9 and AV1 reach above the HLS stream's
+                    // 1080p), may have moved on: these variants are not its quality menu.
+                    guard let self, !variantURLs.isEmpty, self.isCurrentLoad(video),
+                        self.route.map({ $0.stream == .regular(hls: true) }) ?? true
+                    else { return }
                     self.hlsVariantURLs = variantURLs
                     let beforeCount = self.availableFormats.count
                     self.availableFormats = PlaybackQualityManager.hlsQualityOptions(
