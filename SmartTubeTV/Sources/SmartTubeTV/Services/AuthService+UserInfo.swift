@@ -7,6 +7,7 @@ extension AuthService {
 
     func fetchUserInfo() async throws {
         authLog.notice("fetchUserInfo() — calling validAccessToken()")
+        let generation = sessionGeneration
         let token = try await validAccessToken()
         authLog.notice("fetchUserInfo() — token len=\(token.count), calling InnerTube accounts_list API")
         // Same request as Android's accounts_list: TV client context plus accountReadMask.
@@ -30,9 +31,12 @@ extension AuthService {
             ],
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: req)
+        let (data, response) = try await tokenSession.data(for: req)
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
         authLog.notice("fetchUserInfo() — HTTP \(statusCode)")
+        // Signed out while the request ran: the answer would bring the account back.
+        guard generation == sessionGeneration else { throw AuthError.notSignedIn }
+        guard (200..<300).contains(statusCode) else { throw URLError(.badServerResponse) }
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             authLog.error("fetchUserInfo() — JSON parse failed")
             return

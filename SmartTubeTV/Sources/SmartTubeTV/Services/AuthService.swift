@@ -72,7 +72,7 @@ public final class AuthService {
     var sessionGeneration = 0
     /// The refresh in flight, shared by every path that refreshes (`sharedRefresh`).
     var refreshInFlight: Task<String, any Error>?
-    /// Session for the OAuth token endpoint; tests pass a stubbed one.
+    /// Session for the OAuth token endpoint and the account list; tests pass a stubbed one.
     var tokenSession = URLSession.shared
     /// First wait before a failed refresh is tried again; doubles per failure.
     var refreshRetryDelay: TimeInterval = 1

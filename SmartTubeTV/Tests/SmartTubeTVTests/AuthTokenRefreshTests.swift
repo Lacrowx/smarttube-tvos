@@ -60,6 +60,10 @@ private final class GatedTokenURLProtocol: URLProtocol, @unchecked Sendable {
 }
 
 private let freshToken = #"{"access_token":"fresh-token","expires_in":3600}"#
+private let accountsList = """
+    {"contents":[{"accountSectionListRenderer":{"contents":[{"accountItemSectionRenderer":{"contents":[\
+    {"accountItem":{"accountName":{"simpleText":"Account A"},"isSelected":true}}]}}]}}]}
+    """
 
 @MainActor
 private func signedInAuth(
@@ -233,6 +237,29 @@ struct AuthTokenRefreshTests {
         try await nextRequest().respond(status: 400, json: #"{"error":"invalid_grant"}"#)
         #expect(await refresh.value == nil)
         #expect(!auth.isSignedIn)
+    }
+
+    // MARK: - Account info
+
+    @Test("account info that arrives after sign-out is dropped")
+    func accountInfoAfterSignOutIsDropped() async throws {
+        let auth = signedInAuth(expiresIn: 3000)
+        let fetch = Task { try await auth.fetchUserInfo() }
+        let request = try await nextRequest()
+        auth.signOut()
+        request.respond(status: 200, json: accountsList)
+        _ = try? await fetch.value
+        #expect(auth.accountName == nil)
+        #expect(auth.channels.isEmpty)
+    }
+
+    @Test("an error page from the account list is an error")
+    func accountListErrorPageThrows() async throws {
+        let auth = signedInAuth(expiresIn: 3000)
+        let fetch = Task { try await auth.fetchUserInfo() }
+        try await nextRequest().respond(status: 500, json: #"{"error":{"code":500}}"#)
+        await #expect(throws: (any Error).self) { try await fetch.value }
+        auth.signOut()
     }
 
     @Test("form values escape the characters that are separators in a form body")
