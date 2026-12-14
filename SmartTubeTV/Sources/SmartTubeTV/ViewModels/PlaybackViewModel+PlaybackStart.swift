@@ -17,8 +17,12 @@ extension PlaybackViewModel {
     /// load, with the data the load found prefetched).
     func didStartPlayback(_ item: AVPlayerItem, video: Video, info: PlayerInfo, route: PlaybackRoute) async {
         self.route = route
-        // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure.
-        await loadAudioOnlyItemIfEnabled()
+        // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure. The
+        // audio starts where the load resumes: the saved position `item` hasn't applied yet,
+        // else where `item` already is.
+        await loadAudioOnlyItemIfEnabled(seekTo: session.savedPositionToRestore ?? currentTime)
+        // The audio stream took the position over; `item`, now replaced, never applies it.
+        if self.route?.audioOnly == true { session.savedPositionToRestore = nil }
         guard isCurrentLoad(video) else { return }
         observeStalls(of: player.currentItem ?? item)
         syncDefaultRateWithEffectiveSpeed()
