@@ -29,15 +29,14 @@ public actor InnerTubeAPI {
     /// Selected Brand Account, sent as `X-Goog-Pageid` on authenticated requests.
     let activeChannel: ActiveChannel
 
-    // MARK: - signatureTimestamp (STS) cache
+    // MARK: - signatureTimestamp (STS)
     //
     // Player requests send `signatureTimestamp` inside
     // `playbackContext.contentPlaybackContext` to validate the current player JS
     // version. Without it, YouTube returns "The page needs to be reloaded" for
     // sign-in-required or age-restricted content even with a valid Bearer token.
-    // The value is fetched lazily from YouTube's homepage and cached for 1 hour.
-    var signatureTimestamp: Int?
-    var signatureTimestampFetchedAt: Date?
+    // The value comes from YouTube's homepage (`homepage`, cached for 1 hour).
+    let homepage: YouTubeHomepage
     /// When the last homepage download for the STS failed; it is not retried for a while.
     var signatureTimestampFailedAt: Date?
 
@@ -76,6 +75,7 @@ public actor InnerTubeAPI {
         // Offline: fail at once with an error instead of waiting out the resource timeout.
         config.waitsForConnectivity = false
         self.session = URLSession(configuration: config)
+        self.homepage = .shared
         self.authToken = authToken
         self.activeChannel = activeChannel
         // Start observing network path changes so visitorData is cleared on network transitions.
@@ -90,6 +90,7 @@ public actor InnerTubeAPI {
     /// Accepts a custom `URLSession` so tests can inject a mock via `URLProtocol`.
     init(authToken: String?, session: URLSession, activeChannel: ActiveChannel = ActiveChannel()) {
         self.session = session
+        self.homepage = YouTubeHomepage(session: session)
         self.authToken = authToken
         self.activeChannel = activeChannel
     }
