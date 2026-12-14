@@ -51,21 +51,21 @@ struct PlaylistViewModelQueueLoaderTests {
         #expect(vm.videos.first?.id == "aaa")
     }
 
-    @Test("Loader returning nil falls through to API path (no crash)")
+    @Test("Loader returning nil falls through to API path")
     func loaderReturningNilFallsThrough() async {
         let loader = MockQueueLoader(
             stubbedVideos: nil,
             expectedPlaylistId: "QUEUE_PLAYLIST"
         )
-        let vm = PlaylistViewModel(
-            api: MockInnerTubeAPI(),
-            queueLoader: loader
-        )
+        let api = MockInnerTubeAPI()
+        api.playlistVideosResult = VideoGroup(title: "PL", videos: [makeVideo(id: "ccc")])
+        let vm = PlaylistViewModel(api: api, queueLoader: loader)
         // A non-queue playlist ID — loader returns nil, so API path is taken.
-        // MockInnerTubeAPI throws, so videos stays empty, but no crash.
         vm.load(playlistId: "PLsomeOtherPlaylist")
-        // No assertion needed — this test verifies the seam doesn't crash on nil.
-        #expect(vm.videos.isEmpty)
+        await vm.fetchTask?.value
+
+        #expect(api.calls.contains { $0.method == "fetchPlaylistVideos" })
+        #expect(vm.videos.map(\.id) == ["ccc"])
     }
 
     @Test("CurrentQueuePlaylistLoader returns nil for non-queue playlist ID")

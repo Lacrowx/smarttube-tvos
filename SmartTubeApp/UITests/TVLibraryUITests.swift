@@ -110,8 +110,6 @@ final class TVLibraryUITests: XCTestCase {
             try captureAndSkip(
                 "History section shows neither video cards nor the Library chip bar — unexpected state", in: app)
         }
-        // If we get here, at least one of the two conditions is true.
-        XCTAssertTrue(hasCards || chipBar.exists, "History section must show content or remain on the Library screen")
     }
 
     /// The Subscriptions chip must be the default chip and focusable without right presses.
@@ -128,20 +126,12 @@ final class TVLibraryUITests: XCTestCase {
 
     /// After selecting Subscriptions, the section must show video cards or remain on Library screen.
     func testSubscriptionsShowsFeedOrEmptyState() throws {
-        // Skip if signed out — Subscriptions content requires authentication.
-        let signInButton = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == 'settings.signInButton'"))
-            .firstMatch
-        if signInButton.waitForExistence(timeout: 3) {
-            // Navigate briefly to Settings to check; but simpler: just open Subscriptions and check.
-        }
         selectChip(rightPresses: 0)
         let hasCards = videoCardsPresent(timeout: 12)
         if !hasCards && !chipBar.exists {
             try captureAndSkip(
                 "Subscriptions section shows neither cards nor Library screen — unexpected state", in: app)
         }
-        XCTAssertTrue(hasCards || chipBar.exists)
     }
 
     /// The Playlists chip must be reachable via two right-presses in the chip bar.
