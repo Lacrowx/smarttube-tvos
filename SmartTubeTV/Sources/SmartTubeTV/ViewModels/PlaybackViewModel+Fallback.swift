@@ -21,8 +21,9 @@ extension PlaybackViewModel {
     /// The first pass reuses the VisionOS answer this load already has (the stand-in for an
     /// iOS answer without URLs, or the VP9/AV1 path's); a later pass asks again for fresh URLs.
     func exhaustiveRetry(video: Video, originalError: Error?) async {
+        let deadline = ContinuousClock.now + fallbackCascadeDeadline
         var pass = 1
-        while true {
+        passes: while true {
             guard isCurrentLoad(video) else { return }
             session.retryAttempts = pass
             isLoading = true
@@ -48,6 +49,10 @@ extension PlaybackViewModel {
                     }
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
                     playerLog.notice("[\(String(describing: source))] player request failed: \(error)")
+                }
+                guard ContinuousClock.now < deadline else {
+                    playerLog.error("❌ fallback cascade out of time after \(String(describing: source))")
+                    break passes
                 }
             }
 

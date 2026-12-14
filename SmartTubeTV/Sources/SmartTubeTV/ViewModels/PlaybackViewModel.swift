@@ -255,6 +255,8 @@ public final class PlaybackViewModel {
     var upNext: UpNextCountdown?
     /// Tests set 0: the recommendation then plays at once, with no card.
     var upNextCountdownSeconds = PlaybackTuning.upNextCountdownSeconds
+    /// Tests set `.zero`: the cascade then stops after its first source.
+    @ObservationIgnored var fallbackCascadeDeadline = PlaybackTuning.fallbackCascadeDeadline
     var stallObserverTask: Task<Void, Never>?
     /// Observes `AVPlayerItem.duration` via KVO after `.readyToPlay` for HLS streams
     /// where the duration is `.invalid` at ready-time and arrives later. Cancelled in `stop()`.

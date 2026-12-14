@@ -161,6 +161,24 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.player.currentItem == nil)
         }
 
+        @Test("A cascade out of time asks no further client and shows the error")
+        func cascadePastDeadlineStops() async {
+            let api = FakePlaybackAPI()
+            let vm = PlaybackFixtures.player(api: api)
+            let video = PlaybackFixtures.video(videoId)
+            vm.currentVideo = video
+            vm.fallbackCascadeDeadline = .zero
+
+            await vm.exhaustiveRetry(video: video, originalError: nil)
+
+            #expect(await api.requests == [request(FallbackCascade.sources[0])])
+            guard case .unavailable = vm.error as? APIError else {
+                Issue.record("expected the unplayable error, got \(String(describing: vm.error))")
+                return
+            }
+            #expect(!vm.isLoading)
+        }
+
         @Test("A load replaced by a second one never applies its answer")
         func supersededLoadIsDiscarded() async {
             let api = FakePlaybackAPI()
