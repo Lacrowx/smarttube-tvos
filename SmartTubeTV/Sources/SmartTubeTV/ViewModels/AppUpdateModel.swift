@@ -51,6 +51,7 @@ final class AppUpdateModel {
         static let skippedVersion = "appUpdate.skippedVersion"
         static let serverAddress = "appUpdate.atvloadlyAddress"
         static let channel = "appUpdate.channel"
+        static let channelUnsynced = "appUpdate.channelUnsynced"
     }
 
     init(
@@ -85,8 +86,9 @@ final class AppUpdateModel {
         {
             return
         }
-        guard let update = await check(), update.version != defaults.string(forKey: Key.skippedVersion) else { return }
-        pending = update
+        await syncChannel()
+        let update = await check()
+        pending = update?.version == defaults.string(forKey: Key.skippedVersion) ? nil : update
     }
 
     func showPending() {
@@ -110,12 +112,25 @@ final class AppUpdateModel {
     func choose(_ channel: UpdateChannel) async {
         guard channel != self.channel else { return }
         self.channel = channel
+        // Found on the other channel: Install would take this channel's newest, maybe an older one.
+        pending = nil
         defaults.set(channel.rawValue, forKey: Key.channel)
         defaults.removeObject(forKey: Key.lastCheck)
+        defaults.set(true, forKey: Key.channelUnsynced)
         if lastCheck != .checking { lastCheck = .idle }
-        guard let saved = savedServerAddress, let server = await find([saved]) else { return }
+        await syncChannel()
+    }
+
+    /// Tells a known atvloadly the channel, if it hasn't heard yet. Tried again by the next
+    /// daily check when it can't be reached.
+    private func syncChannel() async {
+        guard defaults.bool(forKey: Key.channelUnsynced), let saved = savedServerAddress,
+            let server = await find([saved])
+        else { return }
         do {
-            try await server.follow(channel, app: server.installedApp(bundleID: bundleID, tvAddress: tvAddress()))
+            let app = try await server.installedApp(bundleID: bundleID, tvAddress: tvAddress())
+            try await server.follow(channel, app: app)
+            defaults.removeObject(forKey: Key.channelUnsynced)
         } catch {
             updateLog.error("atvloadly didn't take the update channel: \(error)")
         }
@@ -124,14 +139,20 @@ final class AppUpdateModel {
     private func check() async -> AppUpdate? {
         guard lastCheck != .checking else { return nil }
         lastCheck = .checking
+        let channel = channel
         do {
             let update = try await fetch(installedVersion, channel)
+            // The answer for a channel left meanwhile says nothing about this one.
+            guard channel == self.channel else {
+                lastCheck = .idle
+                return nil
+            }
             defaults.set(now(), forKey: Key.lastCheck)
             lastCheck = update == nil ? .upToDate : .idle
             return update
         } catch {
             updateLog.error("update check failed: \(error.localizedDescription)")
-            lastCheck = .failed
+            lastCheck = channel == self.channel ? .failed : .idle
             return nil
         }
     }
@@ -157,6 +178,7 @@ final class AppUpdateModel {
             // Remembered only once it knows this app: any host can answer on the port.
             defaults.set(server.baseURL.absoluteString, forKey: Key.serverAddress)
             try await server.startUpdate(of: app, channel: channel)
+            defaults.removeObject(forKey: Key.channelUnsynced)
             step = .installing
             await waitForInstall(of: app, by: server)
         } catch ATVLoadlyClient.Failure.notInstalledByIt {

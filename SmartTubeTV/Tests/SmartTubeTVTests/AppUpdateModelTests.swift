@@ -40,6 +40,8 @@ private final class World {
     var offline = false
     var fetches = 0
     var fetchedChannels: [UpdateChannel] = []
+    /// Runs while a check waits for its answer.
+    var whileFetching: (@MainActor () async -> Void)?
     /// Where atvloadly answers.
     var server: FakeServer?
     var searches: [[String]] = []
@@ -60,6 +62,7 @@ private final class World {
             fetch: { _, channel in
                 self.fetches += 1
                 self.fetchedChannels.append(channel)
+                await self.whileFetching?()
                 if self.offline { throw URLError(.notConnectedToInternet) }
                 return self.release
             },
@@ -163,6 +166,51 @@ struct AppUpdateModelTests {
         await world.model.install()
         #expect(calls.followed == [.beta])
         #expect(calls.updatedOn == [.stable, .beta])
+    }
+
+    @Test("An update found on the other channel isn't offered after switching")
+    func switchDropsPending() async throws {
+        let world = try World()
+        await world.model.choose(.beta)
+        world.release = AppUpdate(version: "5.9-beta.1", sections: [])
+        await world.model.checkIfDue()
+        await world.model.choose(.stable)
+        world.release = nil
+        await world.checkAndShow()
+        #expect(world.model.presented == nil)
+    }
+
+    @Test("A check that was running when the channel changed counts for neither")
+    func switchDuringCheck() async throws {
+        let world = try World()
+        world.whileFetching = {
+            world.whileFetching = nil
+            await world.model.choose(.beta)
+        }
+        await world.model.checkNow()
+        #expect(world.model.presented == nil)
+        #expect(world.model.lastCheck == .idle)
+
+        await world.checkAndShow()
+        #expect(world.fetchedChannels == [.stable, .beta])
+        #expect(world.model.presented?.version == "5.9")
+    }
+
+    @Test("An atvloadly that couldn't be reached hears of the channel at the next check")
+    func channelSyncedLater() async throws {
+        let world = try World()
+        try world.startServer()
+        await world.model.install()
+        let server = world.server
+        world.server = nil
+        await world.model.choose(.beta)
+        world.server = server
+
+        await world.model.checkIfDue()
+        #expect(server?.calls.followed == [.beta])
+        world.now += 25 * 60 * 60
+        await world.model.checkIfDue()
+        #expect(server?.calls.followed == [.beta])
     }
 
     @Test("Without a known atvloadly, choosing a channel searches no network")
