@@ -47,8 +47,10 @@ struct PrefetchSponsorCachingTests {
         )
     }
 
-    private func makeDisk() -> VideoDiskCache {
-        VideoDiskCache(cacheDir: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+    /// A disk cache in its own folder; the test removes the folder when it ends.
+    private func makeDisk() -> (VideoDiskCache, folder: URL) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        return (VideoDiskCache(cacheDir: folder), folder)
     }
 
     private func prefetch(_ cache: VideoPreloadCache) async {
@@ -61,7 +63,8 @@ struct PrefetchSponsorCachingTests {
     @Test("a failed lookup is cached neither in memory nor on disk", arguments: [429, 500, 503])
     func failureNotCached(status: Int) async {
         PrefetchStubURLProtocol.statuses = ["skipSegments": status, "branding": status]
-        let disk = makeDisk()
+        let (disk, folder) = makeDisk()
+        defer { try? FileManager.default.removeItem(at: folder) }
         let cache = makeCache(disk: disk)
 
         await prefetch(cache)
@@ -77,7 +80,8 @@ struct PrefetchSponsorCachingTests {
     @Test("a 404 (nothing for this video) is cached as empty")
     func noDataCached() async {
         PrefetchStubURLProtocol.statuses = ["skipSegments": 404, "branding": 404]
-        let disk = makeDisk()
+        let (disk, folder) = makeDisk()
+        defer { try? FileManager.default.removeItem(at: folder) }
         let cache = makeCache(disk: disk)
 
         await prefetch(cache)

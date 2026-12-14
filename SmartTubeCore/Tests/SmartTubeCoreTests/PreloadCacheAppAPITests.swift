@@ -43,15 +43,21 @@ struct PreloadCacheAppAPITests {
         return URLSession(configuration: config)
     }
 
+    /// The disk cache's folder for one test; the test removes it when it ends.
+    private func makeFolder() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    }
+
     @Test("prefetch sends the app API's token and retries a 401 with its refreshed token")
     func prefetchUsesAppAPIRefresher() async {
         AuthStubURLProtocol.reset()
+        let folder = makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
         let cache = VideoPreloadCache(
             api: InnerTubeAPI(authToken: nil, session: session()),
             sponsorBlock: SponsorBlockService(session: session()),
             deArrow: DeArrowService(session: session()),
-            disk: VideoDiskCache(
-                cacheDir: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)),
+            disk: VideoDiskCache(cacheDir: folder),
             monitorsNetworkPath: false
         )
         let appAPI = InnerTubeAPI(authToken: "expired", session: session())
@@ -71,10 +77,11 @@ struct PreloadCacheAppAPITests {
 
     @Test("setAuthToken leaves the app's API alone once configured")
     func setAuthTokenIgnoredAfterConfigure() async {
+        let folder = makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
         let cache = VideoPreloadCache(
             api: InnerTubeAPI(authToken: nil, session: session()),
-            disk: VideoDiskCache(
-                cacheDir: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)),
+            disk: VideoDiskCache(cacheDir: folder),
             monitorsNetworkPath: false
         )
         let appAPI = InnerTubeAPI(authToken: "app-token", session: session())
