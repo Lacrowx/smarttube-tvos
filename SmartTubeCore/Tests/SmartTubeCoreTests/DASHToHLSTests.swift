@@ -104,6 +104,21 @@ struct DASHToHLSTests {
         #expect(DASHToHLS.peakBitrate(segments: [], targetDuration: 4) == 0)
     }
 
+    @Test("zero durations and impossible rates give no bitrate instead of trapping")
+    func corruptDurations() {
+        let index = DASHSegmentIndex(
+            initLength: 100,
+            segments: [
+                .init(offset: 100, length: 1000, duration: 0), .init(offset: 1100, length: 1000, duration: 0),
+            ])
+        #expect(DASHToHLS.targetDuration(index.segments.map(\.duration)) == 1)
+        #expect(index.peakBitrate == 0)
+        #expect(DASHToHLS.peakBitrate(segments: [(bytes: 4_000_000_000, seconds: 1e-9)], targetDuration: 1) == 0)
+        #expect(
+            DASHSegmentIndex(initLength: 0, segments: [.init(offset: 0, length: 1 << 40, duration: 1e-9)])
+                .averageBitrate == 0)
+    }
+
     @Test("media playlist maps init and every segment as byte ranges of the source URL")
     func mediaPlaylist() throws {
         let sample = file()
