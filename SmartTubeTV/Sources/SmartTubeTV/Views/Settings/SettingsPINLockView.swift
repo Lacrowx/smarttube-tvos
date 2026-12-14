@@ -17,12 +17,8 @@ struct SettingsPINLockView: View {
             subtitle: "Enter PIN to continue",
             errorMessage: errorMessage
         ) { pin in
-            if SettingsPINHasher.hash(pin) == expectedHash {
-                errorMessage = nil
-                onUnlock()
-            } else {
-                errorMessage = String(localized: "Incorrect PIN")
-            }
+            errorMessage = SettingsPINCheck.error(for: pin, expectedHash: expectedHash)
+            if errorMessage == nil { onUnlock() }
         }
         .accessibilityIdentifier("settingsPINLock")
     }
