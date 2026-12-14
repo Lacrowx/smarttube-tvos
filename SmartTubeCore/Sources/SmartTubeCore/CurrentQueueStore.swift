@@ -111,6 +111,14 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
         persist()
     }
 
+    /// `replaceAll` for a list that may be longer than the queue holds: keeps the part around
+    /// `index` and returns where `newVideos[index]` is in the queue.
+    public func replaceAll(with newVideos: [Video], around index: Int) -> Int {
+        let start = min(max(index - Self.maxCount / 2, 0), max(newVideos.count - Self.maxCount, 0))
+        replaceAll(with: Array(newVideos[start...]))
+        return index - start
+    }
+
     // MARK: - Playlist adapter
 
     /// Returns the video at `index` tagged with the queue's synthetic `playlistId`
