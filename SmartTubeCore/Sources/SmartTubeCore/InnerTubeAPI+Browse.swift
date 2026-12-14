@@ -27,7 +27,7 @@ extension InnerTubeAPI {
     public func fetchHome(continuationToken: String? = nil) async throws -> VideoGroup {
         let isAuth = authToken != nil
         var body = makeBody(
-            client: isAuth ? tvClientContext : webClientContext,
+            client: isAuth ? .tv : .web,
             continuationToken: continuationToken,
             includeVisitorData: true)
         if continuationToken == nil {
@@ -35,8 +35,8 @@ extension InnerTubeAPI {
         }
         let data =
             isAuth
-            ? try await postTV(endpoint: "browse", body: body)
-            : try await post(endpoint: "browse", body: body)
+            ? try await send(profile: .tv, endpoint: "browse", body: body)
+            : try await send(profile: .web, endpoint: "browse", body: body)
         updateVisitorData(from: data)
         return try parseVideoGroup(from: data, title: BrowseSection.SectionType.home.defaultTitle)
     }
@@ -47,7 +47,7 @@ extension InnerTubeAPI {
     public func fetchHomeRows(continuationToken: String? = nil) async throws -> [VideoGroup] {
         let isAuth = authToken != nil
         var body = makeBody(
-            client: isAuth ? tvClientContext : webClientContext,
+            client: isAuth ? .tv : .web,
             continuationToken: continuationToken,
             includeVisitorData: true)
         if continuationToken == nil {
@@ -55,8 +55,8 @@ extension InnerTubeAPI {
         }
         let data =
             isAuth
-            ? try await postTV(endpoint: "browse", body: body)
-            : try await post(endpoint: "browse", body: body)
+            ? try await send(profile: .tv, endpoint: "browse", body: body)
+            : try await send(profile: .web, endpoint: "browse", body: body)
         updateVisitorData(from: data)
         let rows = parseVideoGroupRows(from: data)
         tubeLog.notice("fetchHomeRows → \(rows.count, privacy: .public) shelves")
@@ -74,11 +74,11 @@ extension InnerTubeAPI {
     /// Uses TVHTML5 client on youtubei.googleapis.com — the only endpoint that accepts
     /// the OAuth token issued by the TV device-code flow.
     public func fetchSubscriptions(continuationToken: String? = nil) async throws -> VideoGroup {
-        var body = makeBody(client: tvClientContext, continuationToken: continuationToken)
+        var body = makeBody(client: .tv, continuationToken: continuationToken)
         if continuationToken == nil {
             body["browseId"] = "FEsubscriptions"
         }
-        let data = try await postTV(endpoint: "browse", body: body)
+        let data = try await send(profile: .tv, endpoint: "browse", body: body)
         let group = try parseVideoGroup(from: data, title: "Subscriptions")
         // Preserve the API's arrival order — YouTube returns tiles in the order
         // it considers most relevant. Sorting by date re-inserts new pages'
@@ -95,8 +95,8 @@ extension InnerTubeAPI {
     ///     TVHTML5 video-tile subscription feed (channel IDs + names, no avatars).
     public func fetchSubscribedChannels() async throws -> [Channel] {
         // Primary: TV guide sidebar — includes subscribed channels with avatar thumbnails
-        let guideBody = makeBody(client: tvClientContext)
-        let guideData = try await postTV(endpoint: "guide", body: guideBody)
+        let guideBody = makeBody(client: .tv)
+        let guideData = try await send(profile: .tv, endpoint: "guide", body: guideBody)
         let guideKeys = Array(guideData.keys.sorted().prefix(8))
         tubeLog.notice("fetchSubscribedChannels guide top-level keys: \(guideKeys, privacy: .public)")
         let guideChannels = parseGuideChannels(from: guideData)
@@ -105,19 +105,19 @@ extension InnerTubeAPI {
 
         // Fallback: TV subscription video-tile feed — extract unique channels (no avatars)
         tubeLog.notice("fetchSubscribedChannels: guide returned 0 — falling back to video tile parse")
-        var tvBody = makeBody(client: tvClientContext)
+        var tvBody = makeBody(client: .tv)
         tvBody["browseId"] = "FEsubscriptions"
-        let tvData = try await postTV(endpoint: "browse", body: tvBody)
+        let tvData = try await send(profile: .tv, endpoint: "browse", body: tvBody)
         return parseSubscribedChannels(from: tvData)
     }
 
     /// Fetches watch history (requires auth).
     public func fetchHistory(continuationToken: String? = nil) async throws -> VideoGroup {
-        var body = makeBody(client: tvClientContext, continuationToken: continuationToken)
+        var body = makeBody(client: .tv, continuationToken: continuationToken)
         if continuationToken == nil {
             body["browseId"] = "FEhistory"
         }
-        let data = try await postTV(endpoint: "browse", body: body)
+        let data = try await send(profile: .tv, endpoint: "browse", body: body)
         return try parseVideoGroup(from: data, title: "History")
     }
 
@@ -128,14 +128,14 @@ extension InnerTubeAPI {
         continuationToken: String? = nil,
         filter: SearchFilter = .default
     ) async throws -> VideoGroup {
-        var body = makeBody(client: webClientContext, continuationToken: continuationToken)
+        var body = makeBody(client: .web, continuationToken: continuationToken)
         if continuationToken == nil {
             body["query"] = query
             if let params = filter.encodedParams() {
                 body["params"] = params
             }
         }
-        let data = try await post(endpoint: "search", body: body)
+        let data = try await send(profile: .web, endpoint: "search", body: body)
         return try parseVideoGroup(from: data, title: "Search: \(query)")
     }
 
@@ -262,8 +262,8 @@ extension InnerTubeAPI {
 
         switch source {
         case "stv":
-            let body = makeBody(client: tvClientContext, continuationToken: rawToken)
-            let data = try await postTV(endpoint: "browse", body: body)
+            let body = makeBody(client: .tv, continuationToken: rawToken)
+            let data = try await send(profile: .tv, endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Shorts")
             let shorts = group.videos.filter { $0.isShort }
             tubeLog.notice(
@@ -272,8 +272,8 @@ extension InnerTubeAPI {
             return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken.map { "stv:" + $0 })
 
         case "stvc":
-            let body = makeBody(client: tvClientContext, continuationToken: rawToken)
-            let data = try await postTVCategory(endpoint: "browse", body: body)
+            let body = makeBody(client: .tv, continuationToken: rawToken)
+            let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Shorts")
             let shorts = group.videos.filter { $0.isShort }
             tubeLog.notice(
@@ -282,8 +282,8 @@ extension InnerTubeAPI {
             return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken.map { "stvc:" + $0 })
 
         case "web":
-            let body = makeBody(client: webClientContext, continuationToken: rawToken)
-            let data = try await post(endpoint: "browse", body: body)
+            let body = makeBody(client: .web, continuationToken: rawToken)
+            let data = try await send(profile: .web, endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Shorts")
             let shorts = group.videos.filter { $0.isShort }
             tubeLog.notice(
@@ -303,8 +303,8 @@ extension InnerTubeAPI {
             // Legacy un-prefixed token (from older app versions): try all clients as before.
             if isAuth {
                 do {
-                    let body = makeBody(client: tvClientContext, continuationToken: rawToken)
-                    let data = try await postTV(endpoint: "browse", body: body)
+                    let body = makeBody(client: .tv, continuationToken: rawToken)
+                    let data = try await send(profile: .tv, endpoint: "browse", body: body)
                     let group = try parseVideoGroup(from: data, title: "Shorts")
                     let shorts = group.videos.filter { $0.isShort }
                     let token = group.nextPageToken.map { String($0.prefix(16)) + "…" } ?? "nil"
@@ -320,8 +320,8 @@ extension InnerTubeAPI {
             }
 
             do {
-                let body = makeBody(client: tvClientContext, continuationToken: rawToken)
-                let data = try await postTVCategory(endpoint: "browse", body: body)
+                let body = makeBody(client: .tv, continuationToken: rawToken)
+                let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
                 let group = try parseVideoGroup(from: data, title: "Shorts")
                 let shorts = group.videos.filter { $0.isShort }
                 let token = group.nextPageToken.map { String($0.prefix(16)) + "…" } ?? "nil"
@@ -336,8 +336,8 @@ extension InnerTubeAPI {
             }
 
             do {
-                let body = makeBody(client: webClientContext, continuationToken: rawToken)
-                let data = try await post(endpoint: "browse", body: body)
+                let body = makeBody(client: .web, continuationToken: rawToken)
+                let data = try await send(profile: .web, endpoint: "browse", body: body)
                 let group = try parseVideoGroup(from: data, title: "Shorts")
                 let shorts = group.videos.filter { $0.isShort }
                 let token = group.nextPageToken.map { String($0.prefix(16)) + "\u{2026}" } ?? "nil"
@@ -367,9 +367,9 @@ extension InnerTubeAPI {
     public func fetchMusic() async throws -> VideoGroup {
         do {
             // FEmusic_home is the TVHTML5 browse ID for the music category page.
-            var body = makeBody(client: tvClientContext)
+            var body = makeBody(client: .tv)
             body["browseId"] = "FEmusic_home"
-            let data = try await postTVCategory(endpoint: "browse", body: body)
+            let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Music")
             if !group.videos.isEmpty { return group }
         } catch {
@@ -381,9 +381,9 @@ extension InnerTubeAPI {
     public func fetchGaming() async throws -> VideoGroup {
         do {
             // FEgaming requires TVHTML5 context on www.youtube.com (not googleapis.com).
-            var body = makeBody(client: tvClientContext)
+            var body = makeBody(client: .tv)
             body["browseId"] = "FEgaming"
-            let data = try await postTVCategory(endpoint: "browse", body: body)
+            let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Gaming")
             if !group.videos.isEmpty { return group }
         } catch {
@@ -399,9 +399,9 @@ extension InnerTubeAPI {
 
     public func fetchLive() async throws -> VideoGroup {
         do {
-            var body = makeBody(client: tvClientContext)
+            var body = makeBody(client: .tv)
             body["browseId"] = "FElive_home"
-            let data = try await postTVCategory(endpoint: "browse", body: body)
+            let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Live")
             if !group.videos.isEmpty { return group }
         } catch {
@@ -413,9 +413,9 @@ extension InnerTubeAPI {
     public func fetchSports() async throws -> VideoGroup {
         do {
             // FEsportsau is the known TVHTML5 browse ID for the sports category.
-            var body = makeBody(client: tvClientContext)
+            var body = makeBody(client: .tv)
             body["browseId"] = "FEsportsau"
-            let data = try await postTVCategory(endpoint: "browse", body: body)
+            let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
             let group = try parseVideoGroup(from: data, title: "Sports")
             if !group.videos.isEmpty { return group }
         } catch {

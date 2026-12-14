@@ -12,20 +12,22 @@ extension InnerTubeAPI {
     /// like and playlist-edit endpoints: the WEB client rejects the TV sign-in's token.
     public func subscribe(channelId: String) async throws {
         guard authToken != nil else { throw APIError.notAuthenticated }
-        _ = try await postTV(endpoint: "subscription/subscribe", body: subscriptionBody(channelId: channelId))
+        _ = try await send(
+            profile: .tv, endpoint: "subscription/subscribe", body: subscriptionBody(channelId: channelId))
         tubeLog.notice("subscribe channelId=\(channelId, privacy: .public)")
     }
 
     /// Unsubscribes the signed-in account from a channel (`UC…` ID). Same client as `subscribe`.
     public func unsubscribe(channelId: String) async throws {
         guard authToken != nil else { throw APIError.notAuthenticated }
-        _ = try await postTV(endpoint: "subscription/unsubscribe", body: subscriptionBody(channelId: channelId))
+        _ = try await send(
+            profile: .tv, endpoint: "subscription/unsubscribe", body: subscriptionBody(channelId: channelId))
         tubeLog.notice("unsubscribe channelId=\(channelId, privacy: .public)")
     }
 
     /// The TV client context plus `channelIds`, the body both subscription endpoints take.
     func subscriptionBody(channelId: String) -> [String: Any] {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["channelIds"] = [channelId]
         return body
     }

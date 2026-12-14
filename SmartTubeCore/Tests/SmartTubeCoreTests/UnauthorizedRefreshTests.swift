@@ -49,9 +49,9 @@ private actor RefreshCounter {
 }
 
 extension InnerTubeAPI {
-    /// `postTV`'s dictionary is not Sendable; tests only need to know the call returned.
+    /// `send`'s dictionary is not Sendable; tests only need to know the call returned.
     fileprivate func postBrowseTV() async throws {
-        _ = try await postTV(endpoint: "browse", body: [:]).count
+        _ = try await send(profile: .tv, endpoint: "browse", body: [:]).count
     }
 }
 
@@ -103,5 +103,19 @@ struct UnauthorizedRefreshTests {
         }
         #expect(await counter.calls == 0)
         #expect(StatusQueueURLProtocol.recordedAuthHeaders().count == 1)
+    }
+
+    @Test("the signed-in Samsung TV /player refreshes and retries too")
+    func samsungPlayerRefreshesAndRetries() async {
+        StatusQueueURLProtocol.reset(statuses: [401, 200])
+        let counter = RefreshCounter()
+        let api = makeAPI(token: "stale-token")
+        await api.setTokenRefresher { await counter.next() }
+
+        // The stub answers `{}`, which has no streams; only the requests matter here.
+        _ = try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: "vid", signatureTimestamp: 20437)
+
+        #expect(await counter.calls == 1)
+        #expect(StatusQueueURLProtocol.recordedAuthHeaders() == ["Bearer stale-token", "Bearer fresh-token"])
     }
 }

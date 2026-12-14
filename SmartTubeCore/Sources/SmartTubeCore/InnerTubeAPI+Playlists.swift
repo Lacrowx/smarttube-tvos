@@ -17,9 +17,9 @@ extension InnerTubeAPI {
     // MARK: - Public endpoints
 
     public func fetchUserPlaylists() async throws -> [PlaylistInfo] {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["browseId"] = "FElibrary"
-        let data = try await postTV(endpoint: "browse", body: body)
+        let data = try await send(profile: .tv, endpoint: "browse", body: body)
         // Log the second-level structure so it's easy to diagnose mismatches
         // if the live response shape differs from the mock.
         let contentsKeys = (data["contents"] as? [String: Any])?.keys.map { $0 } ?? []
@@ -39,15 +39,15 @@ extension InnerTubeAPI {
     public func fetchPlaylistVideos(playlistId: String, continuationToken: String? = nil) async throws -> VideoGroup {
         let isAuth = authToken != nil
         var body = makeBody(
-            client: isAuth ? tvClientContext : webClientContext,
+            client: isAuth ? .tv : .web,
             continuationToken: continuationToken)
         if continuationToken == nil {
             body["browseId"] = "VL\(playlistId)"
         }
         let data =
             isAuth
-            ? try await postTV(endpoint: "browse", body: body)
-            : try await post(endpoint: "browse", body: body)
+            ? try await send(profile: .tv, endpoint: "browse", body: body)
+            : try await send(profile: .web, endpoint: "browse", body: body)
         return try parseVideoGroup(from: data, title: nil)
     }
 

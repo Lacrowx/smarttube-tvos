@@ -12,25 +12,25 @@ extension InnerTubeAPI {
     /// Sends a like for the given video (requires authentication).
     /// Mirrors Android's `LikeDislikePresenter` → `PostVideoAction.LIKE`.
     public func like(videoId: String) async throws {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["target"] = ["videoId": videoId]
-        _ = try await postTV(endpoint: "like/like", body: body)
+        _ = try await send(profile: .tv, endpoint: "like/like", body: body)
     }
 
     /// Sends a dislike for the given video (requires authentication).
     /// Mirrors Android's `LikeDislikePresenter` → `PostVideoAction.DISLIKE`.
     public func dislike(videoId: String) async throws {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["target"] = ["videoId": videoId]
-        _ = try await postTV(endpoint: "like/dislike", body: body)
+        _ = try await send(profile: .tv, endpoint: "like/dislike", body: body)
     }
 
     /// Removes any existing like or dislike for the given video (requires authentication).
     /// Mirrors Android's `LikeDislikePresenter` → `PostVideoAction.REMOVE_LIKE`.
     public func removeLike(videoId: String) async throws {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["target"] = ["videoId": videoId]
-        _ = try await postTV(endpoint: "like/removelike", body: body)
+        _ = try await send(profile: .tv, endpoint: "like/removelike", body: body)
     }
 
     /// Adds a video to the authenticated user's Watch Later playlist (id "WL").
@@ -43,10 +43,10 @@ extension InnerTubeAPI {
     /// in the Watch Later list before YouTube's index catches up can still be removed (#157).
     @discardableResult
     public func addToWatchLater(videoId: String) async throws -> String? {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["playlistId"] = "WL"
         body["actions"] = [["addedVideoId": videoId, "action": "ACTION_ADD_VIDEO"]]
-        let response = try await postTV(endpoint: "browse/edit_playlist", body: body)
+        let response = try await send(profile: .tv, endpoint: "browse/edit_playlist", body: body)
         let setVideoId = Self.findPlaylistEntryToken(in: response)
         tubeLog.notice(
             "addToWatchLater videoId=\(videoId, privacy: .public) setVideoId=\(setVideoId ?? "nil", privacy: .public)")
@@ -64,10 +64,10 @@ extension InnerTubeAPI {
     /// recognizes and the removal silently fails.
     /// Requires authentication.
     public func removeFromWatchLater(setVideoId: String) async throws {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["playlistId"] = "WL"
         body["actions"] = [["setVideoId": setVideoId, "action": "ACTION_REMOVE_VIDEO"]]
-        _ = try await postTV(endpoint: "browse/edit_playlist", body: body)
+        _ = try await send(profile: .tv, endpoint: "browse/edit_playlist", body: body)
         tubeLog.notice("removeFromWatchLater setVideoId=\(setVideoId, privacy: .public)")
     }
 
@@ -75,10 +75,10 @@ extension InnerTubeAPI {
     /// generalized to any `playlistId` from `fetchUserPlaylists()`.
     /// Requires authentication.
     public func addToPlaylist(playlistId: String, videoId: String) async throws {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["playlistId"] = playlistId
         body["actions"] = [["addedVideoId": videoId, "action": "ACTION_ADD_VIDEO"]]
-        _ = try await postTV(endpoint: "browse/edit_playlist", body: body)
+        _ = try await send(profile: .tv, endpoint: "browse/edit_playlist", body: body)
         tubeLog.notice("addToPlaylist playlistId=\(playlistId, privacy: .public) videoId=\(videoId, privacy: .public)")
     }
 
@@ -87,10 +87,10 @@ extension InnerTubeAPI {
     /// function's doc comment for why).
     /// Requires authentication.
     public func removeFromPlaylist(playlistId: String, setVideoId: String) async throws {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["playlistId"] = playlistId
         body["actions"] = [["setVideoId": setVideoId, "action": "ACTION_REMOVE_VIDEO"]]
-        _ = try await postTV(endpoint: "browse/edit_playlist", body: body)
+        _ = try await send(profile: .tv, endpoint: "browse/edit_playlist", body: body)
         tubeLog.notice(
             "removeFromPlaylist playlistId=\(playlistId, privacy: .public) setVideoId=\(setVideoId, privacy: .public)"
         )
@@ -102,9 +102,9 @@ extension InnerTubeAPI {
     /// Tokens are parsed from `videoRenderer.menu.menuRenderer.items` in the feed response.
     /// Requires authentication.
     public func sendFeedback(token: String) async throws {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["feedbackTokens"] = [token]
-        _ = try await postTV(endpoint: "feedback", body: body)
+        _ = try await send(profile: .tv, endpoint: "feedback", body: body)
         tubeLog.notice("sendFeedback token=\(token.prefix(20), privacy: .public)…")
     }
 
@@ -124,9 +124,9 @@ extension InnerTubeAPI {
     /// silently (it logs a warning but does not throw) so the caller's hide-from-feed
     /// notification can still be posted.
     public func sendFeedbackForVideo(videoId: String, iconType: String) async throws {
-        var body = makeBody(client: webClientContext)
+        var body = makeBody(client: .web)
         body["videoId"] = videoId
-        let nextData = try await post(endpoint: "next", body: body)
+        let nextData = try await send(profile: .web, endpoint: "next", body: body)
         guard let token = parseFeedbackToken(iconType: iconType, from: nextData) else {
             tubeLog.warning(
                 "sendFeedbackForVideo: no \(iconType, privacy: .public) token in /next for videoId=\(videoId, privacy: .public)"
@@ -159,10 +159,10 @@ extension InnerTubeAPI {
 
     /// Loads a TV home tile's feedback panel and returns its tokens. Requires authentication.
     public func fetchFeedbackPanelTokens(_ panel: FeedbackPanelRef) async throws -> FeedbackPanelTokens {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["panelId"] = panel.panelId
         body["params"] = panel.params
-        let json = try await postTV(endpoint: "get_panel", body: body)
+        let json = try await send(profile: .tv, endpoint: "get_panel", body: body)
         return FeedbackPanelTokens.parse(panelResponse: json)
     }
 
@@ -200,7 +200,7 @@ extension InnerTubeAPI {
     /// Mirrors Android's SuggestionsController + LikeDislikePresenter.
     public func fetchNextInfo(videoId: String) async throws -> NextInfo {
         let isAuth = authToken != nil
-        var tvBody = makeBody(client: isAuth ? tvClientContext : webClientContext)
+        var tvBody = makeBody(client: isAuth ? .tv : .web)
         tvBody["videoId"] = videoId
 
         if isAuth {
@@ -208,10 +208,10 @@ extension InnerTubeAPI {
             // engagementPanels (where chapters live). Make a second sequential
             // WEB /next call to extract chapters — no auth needed.
             // (async let cannot be used here: [String:Any] is not Sendable in Swift 6.)
-            var webBody = makeBody(client: webClientContext)
+            var webBody = makeBody(client: .web)
             webBody["videoId"] = videoId
-            let tvData = try await postTV(endpoint: "next", body: tvBody)
-            let webData = try await post(endpoint: "next", body: webBody)
+            let tvData = try await send(profile: .tv, endpoint: "next", body: tvBody)
+            let webData = try await send(profile: .web, endpoint: "next", body: webBody)
             let videos = parseRelatedVideos(from: webData)  // WEB client has compactVideoRenderer; TV client does not
             let status = parseLikeStatus(from: tvData)
             let chapters = parseChapters(from: webData)
@@ -227,7 +227,7 @@ extension InnerTubeAPI {
                 relatedVideos: videos, likeStatus: status, chapters: chapters, isSubscribed: subscribed,
                 likeCount: likeCount, publishedAt: parsePublishedDate(from: webData))
         } else {
-            let data = try await post(endpoint: "next", body: tvBody)
+            let data = try await send(profile: .web, endpoint: "next", body: tvBody)
             let videos = parseRelatedVideos(from: data)
             let chapters = parseChapters(from: data)
             tubeLog.notice(
@@ -246,9 +246,9 @@ extension InnerTubeAPI {
     /// comments continuation token from `engagementPanels`, then fetches comments.
     /// Returns an empty page when comments are disabled or the token is absent.
     public func fetchComments(videoId: String) async throws -> CommentsPage {
-        var body = makeBody(client: webClientContext)
+        var body = makeBody(client: .web)
         body["videoId"] = videoId
-        let nextData = try await post(endpoint: "next", body: body)
+        let nextData = try await send(profile: .web, endpoint: "next", body: body)
         guard let token = parseCommentsContinuationToken(from: nextData) else {
             tubeLog.notice("fetchComments: no comments token for videoId=\(videoId, privacy: .public)")
             return CommentsPage(comments: [], continuation: nil)
@@ -262,8 +262,8 @@ extension InnerTubeAPI {
     /// The next page of comments, from a page's `continuation`. Also a comment's replies, from
     /// its `repliesContinuation`: they come back in the same shape, with a next-page token too.
     public func fetchMoreComments(continuation: String) async throws -> CommentsPage {
-        let body = makeBody(client: webClientContext, continuationToken: continuation)
-        let data = try await post(endpoint: "next", body: body)
+        let body = makeBody(client: .web, continuationToken: continuation)
+        let data = try await send(profile: .web, endpoint: "next", body: body)
         return CommentsPage(
             comments: parseComments(from: data), continuation: Self.parseCommentsNextPageToken(from: data))
     }
