@@ -1,3 +1,4 @@
+@preconcurrency import AVFoundation
 import Foundation
 import Observation
 import SmartTubeCore
@@ -56,6 +57,8 @@ final class PlaybackSession {
     @ObservationIgnored var phase2Load: (generation: Int, videoId: String)?
     /// `suspend()` stopped this load, a reload or a quality change before its item played.
     @ObservationIgnored var stoppedBySuspend = false
+    /// The video's item while the audio-only item plays, to go back to.
+    @ObservationIgnored var videoItemBeforeAudioOnly: AVPlayerItem?
 
     // MARK: Tasks
 

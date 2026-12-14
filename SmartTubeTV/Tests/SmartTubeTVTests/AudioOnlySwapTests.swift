@@ -67,5 +67,23 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.player.currentItem == nil)
             #expect(vm.route?.audioOnly == false)
         }
+
+        @Test("Turning audio-only off goes back to the video's own stream, on a route without HLS")
+        func turningOffRestoresVideoItem() async throws {
+            let api = FakePlaybackAPI()
+            let (vm, swap) = try await playerSwappingToAudio(api: api)
+            vm.route = PlaybackRoute(.webM(hdr: false))
+            let videoItem = AVPlayerItem(url: try PlaybackFixtures.silentAudioFile())
+            vm.player.replaceCurrentItem(with: videoItem)
+            await api.release("AndroidVR \(first.id)")
+            await swap.value
+            try #require(vm.route?.audioOnly == true && vm.player.currentItem !== videoItem)
+
+            vm.toggleAudioOnlyLive()
+            for _ in 0..<10_000 where vm.player.currentItem !== videoItem { await Task.yield() }
+
+            #expect(vm.player.currentItem === videoItem)
+            #expect(vm.route?.stream == .webM(hdr: false))
+        }
     }
 }

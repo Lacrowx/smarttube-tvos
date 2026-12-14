@@ -12,7 +12,7 @@ extension PlaybackViewModel {
     /// - Turning ON: overlay appears immediately; attempts to swap to an audio-only
     ///   stream in the background. If the swap fails, the overlay stays visible with
     ///   HLS audio playing underneath — the setting is NOT reverted.
-    /// - Turning OFF: overlay hides; reloads HLS only if an audio-only stream was
+    /// - Turning OFF: overlay hides; back to the video only if an audio-only stream was
     ///   successfully loaded (`PlaybackRoute.audioOnly`).
     /// The caller is responsible for persisting `store.settings.audioOnlyMode`.
     @MainActor
@@ -29,14 +29,12 @@ extension PlaybackViewModel {
                 await self.loadAudioOnlyItemIfEnabled(seekTo: savedTime, liveToggle: true)
             }
         } else {
-            // Only reload HLS if we actually swapped to an audio-only stream;
-            // otherwise HLS is already playing and no reload is needed.
+            // Only go back if we actually swapped to an audio-only stream;
+            // otherwise the video is still playing.
             if route?.audioOnly == true {
                 route?.audioOnly = false
                 _ = loadBoundTask { [weak self] in
-                    guard let self else { return }
-                    // Restore the user's quality preference (fixes W6: passing nil dropped the preference).
-                    await self.reloadHLSItem(seekTo: savedTime, quality: settings.preferredQuality)
+                    await self?.returnToVideo(at: savedTime)
                 }
             }
         }
@@ -116,6 +114,7 @@ extension PlaybackViewModel {
         // pattern used by every other load path. Without this the audio item's
         // .failed status is never observed, causing silent playback stalls.
         // Replace the current item BEFORE setting up the observer.
+        if route?.audioOnly != true { session.videoItemBeforeAudioOnly = player.currentItem }
         route?.audioOnly = true
         player.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
@@ -163,9 +162,26 @@ extension PlaybackViewModel {
         if !liveToggle {
             isAudioOnlyMode = false
         }
-        // The audio item replaced the video's: reload that where audio stopped, as
+        // The audio item replaced the video's: back to that where audio stopped, as
         // turning audio-only off does.
-        await reloadHLSItem(seekTo: currentTime, quality: settings.preferredQuality)
+        await returnToVideo(at: currentTime)
+    }
+
+    /// Puts the video's own item back in place of the audio item, at `time`: whatever route
+    /// played it (another source's streams, VP9 or AV1 have no HLS to reload), at its quality.
+    /// Only without that item (it failed) does YouTube's HLS stream reload.
+    private func returnToVideo(at time: TimeInterval) async {
+        guard let videoItem = session.videoItemBeforeAudioOnly, videoItem.status != .failed else {
+            await reloadHLSItem(seekTo: time, quality: effectiveQuality)
+            return
+        }
+        session.videoItemBeforeAudioOnly = nil
+        isSwappingItem = true
+        player.replaceCurrentItem(with: videoItem)
+        isSwappingItem = false
+        if time > 0.5 { seek(to: time) }
+        if isPlaying { player.rate = Float(effectivePlaybackSpeed) }
+        loadAudioTracks(from: videoItem)
     }
 
     /// Fetches player info with the android_vr client and retries loading the audio URL.
