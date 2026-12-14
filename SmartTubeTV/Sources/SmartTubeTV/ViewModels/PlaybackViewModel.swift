@@ -264,10 +264,6 @@ public final class PlaybackViewModel {
     var durationObserverTask: Task<Void, Never>?
     /// Number of `AVPlayerItemPlaybackStalled` (or rateObserver rate→0) events in this session.
     var stallCount: Int = 0
-    /// Wall-clock time of the first stall in the current sequence. Used by rateObserver to
-    /// detect a rapid-repeat stall loop (≥3 stalls in <30s) where seeks re-stall immediately
-    /// because the CDN URL is expired/rate-limited. Reset to nil alongside stallCount in load().
-    var firstRapidStallTime: Date?
     /// True while `replaceCurrentItem` is executing; guards the rate observer from
     /// treating the transient rate-drop as an unexpected external pause.
     var isSwappingItem: Bool = false

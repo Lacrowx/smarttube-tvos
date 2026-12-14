@@ -232,11 +232,10 @@ extension PlaybackViewModel {
         loadTask = nil
         exhaustiveRetryTask?.cancel()
         exhaustiveRetryTask = nil
-        // rateObserver's KVO closure can independently re-spawn a brand-new
-        // exhaustiveRetryTask (see setupRateObserver()'s "rapid stall loop"
-        // escalation) — it was never invalidated outside deinit, so it kept firing
-        // after suspend() and undoing the cancellation above, recreating the same
-        // crash task-190 was supposed to have fixed. Re-established in resume().
+        // rateObserver's KVO closure can independently start a new exhaustiveRetryTask
+        // (its "item failed" recovery) — it was never invalidated outside deinit, so it
+        // kept firing after suspend() and undoing the cancellation above, recreating the
+        // same crash task-190 was supposed to have fixed. Re-established in resume().
         rateObserver?.invalidate()
         rateObserver = nil
         // The failure observer can start a retry too.
@@ -287,7 +286,6 @@ extension PlaybackViewModel {
         setupPlaybackFailureObservers()
         isLoading = true
         stallCount = 0
-        firstRapidStallTime = nil
         tvSignInAdaptive = nil
         blockedWithoutHLS = false
         blockedNetworkRoute = nil
