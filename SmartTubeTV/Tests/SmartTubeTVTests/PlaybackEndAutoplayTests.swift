@@ -6,11 +6,8 @@ import Testing
 
 // MARK: - PlaybackEndAutoplayTests
 //
-// Regression tests for task #243: when the user's queue (CurrentQueueStore) is
-// exhausted at the end of playback, handlePlaybackEnd() must fall through to
-// YouTube's recommended videos (relatedVideos) the same way it already does
-// when there's no queue at all — instead of unconditionally setting
-// videoEnded = true.
+// Regression: with the queue exhausted at the end of playback, handlePlaybackEnd() falls through to
+// relatedVideos instead of just setting videoEnded.
 
 extension CurrentQueueStoreSharedSuites {
     @Suite("Playback end — queue exhaustion autoplay (#243)")

@@ -2,9 +2,6 @@ import XCTest
 
 // MARK: - TVSettingsUITests
 //
-// Verifies that the Settings tab is reachable via the tvOS tab bar, that it opens on its
-// categories, and that key controls are on the category pages.
-//
 // No network access is required — all tested elements are static UI.
 //
 // Navigation: tab bar → right × 4 → select = Settings tab (focus lands on the first category);
@@ -58,7 +55,6 @@ final class TVSettingsUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// The sign-in button must appear under Account when the user is not signed in.
     func testSignInButtonVisibleWhenSignedOut() throws {
         open(.account)
         let signInButton = element("settings.signInButton")
@@ -71,7 +67,6 @@ final class TVSettingsUITests: XCTestCase {
         XCTAssertTrue(signInButton.exists, "settings.signInButton must be in the accessibility tree when signed out")
     }
 
-    /// Home & Feeds holds the Home Rows link and the Hide Shorts toggle.
     func testHomeAndFeedsShowsHomeRowsAndHideShorts() {
         open(.homeAndFeeds)
         XCTAssertTrue(
@@ -82,7 +77,6 @@ final class TVSettingsUITests: XCTestCase {
             "settings.hideShortsToggle must be on the Home & Feeds page")
     }
 
-    /// The SponsorBlock toggle must be on the SponsorBlock & DeArrow page.
     func testSponsorBlockToggleExists() {
         open(.sponsorBlock)
         XCTAssertTrue(
@@ -91,7 +85,6 @@ final class TVSettingsUITests: XCTestCase {
         )
     }
 
-    /// The quality and audio-language pickers must be on the Player page.
     func testPlayerPageShowsQualityAndAudioLanguage() {
         open(.player)
         XCTAssertTrue(
@@ -102,7 +95,6 @@ final class TVSettingsUITests: XCTestCase {
             "settings.preferredAudioLanguageRow must be on the Player page")
     }
 
-    /// The Reset All Settings button must be on the About page.
     func testResetAllSettingsButtonExists() {
         open(.about)
         XCTAssertTrue(
@@ -115,8 +107,7 @@ final class TVSettingsUITests: XCTestCase {
     /// Before the fix, MainTVTabView used an unbound TabView which made the tvOS focus
     /// engine require two presses — the first focused the tab, the second activated it.
     func testSettingsTabOpensSingleSelectPress() throws {
-        // setUpWithError already calls openSettings() which presses select exactly once.
-        // If the sentinel was found (setup succeeded), Settings opened on a single press.
+        // setUpWithError already opened Settings with one select, so reaching the sentinel is the check.
         XCTAssertTrue(
             element("settings.category.account").waitForExistence(timeout: 10),
             "#149 regression: Settings tab must open after a single select press, not two"

@@ -6,8 +6,8 @@ import XCTest
 //
 // Log events to verify per video:
 //   ✓ [load] load() called — id=<videoID>
-//   ✓ cache HIT: playerInfo (skipping network)     — for every video AFTER the first
-//   ✓ readyToPlay [<path>]                          — note the path
+//   ✓ cache HIT: nextInfo (skipping network)       — for every video AFTER the first
+//   ✓ [benchmark] readyToPlay — <path>              — note the path
 //   ✓ [prefetch] ENQUEUE <nextID> priority=2        — prefetch for the following video
 //
 // RED FLAGS:
@@ -17,10 +17,7 @@ import XCTest
 
 /// Sequential per-video playback benchmark for tvOS.
 ///
-/// Opens videos with tvOS remote navigation:
-///   - Remote D-pad (↓↓ select) to open first video from Home
-///   - Menu back to the feed and the next card for subsequent videos
-///   - Darwin notification `com.void.smarttube.player.ready` for sub-100ms timing
+/// Times select to player-ready through the Darwin notification `com.void.smarttube.player.ready` (sub-100 ms).
 ///
 /// Run via:
 ///   xcodebuild test \
@@ -32,10 +29,10 @@ import XCTest
 final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
 
     private static let allVideoIDs: [String] = [
-        "v2ZtAi2rDzA",  // rqh=1 worst-case — WKWebView HLS cold path
-        "l7To2evwGKs",  // rqh=1 real-world — BotGuardWV fast path
+        "v2ZtAi2rDzA",  // rqh=1 worst case
+        "l7To2evwGKs",  // rqh=1 real-world case
         "dQw4w9WgXcQ",  // Rick Astley — stable adaptive/HLS path
-        "LSMQ3U1Thzw",  // BotGuard probe test video
+        "LSMQ3U1Thzw",
     ]
 
     private var app: XCUIApplication!
@@ -65,11 +62,10 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
         let videoIDs = orderedVideoIDs
         let playerTitle = app.staticTexts["player.titleLabel"].firstMatch
 
-        // ── Navigate to Home feed ─────────────────────────────────────────────
-        let chipBar = app.descendants(matching: .any)
+        let homeFeed = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'home.feed'"))
             .firstMatch
-        guard chipBar.waitForExistence(timeout: 30) else {
+        guard homeFeed.waitForExistence(timeout: 30) else {
             try captureAndSkip("home.feed did not appear — app failed to reach Home", in: app)
         }
         let cardPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
@@ -81,12 +77,9 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
             try captureAndSkip("No video cards — network unavailable or feed empty", in: app)
         }
 
-        // ── Pre-warm pause ────────────────────────────────────────────────────
         // Give the app 4 s to settle before the cold timer starts.
-        assertStays(chipBar, for: 4, "Home must stay up while the app settles")
+        assertStays(homeFeed, for: 4, "Home must stay up while the app settles")
 
-        // ── Video 0: cold start ───────────────────────────────────────────────
-        // Navigate: tab bar → featured card (↓) → first row (↓) → select first card.
         press(.down, in: app)
         press(.down, in: app)
 
@@ -105,9 +98,7 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
         ]
         print("[benchmark-tv] \(videoIDs[0])  cold  \(String(format: "%.2f", coldElapsed))s")
 
-        // ── Videos 1…N: feed-based hot navigation ────────────────────────────
-        // Wait 3s in the player → Menu back to feed → right to next pre-warmed card
-        // → select. This matches real tvOS user flow and tests the pre-warm hot path.
+        // Mirrors the real user flow and exercises the pre-warm hot path.
         for index in 1..<videoIDs.count {
             let videoID = videoIDs[index]
 
@@ -115,18 +106,16 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
                 // Let video play briefly so pre-warm has time to warm the next cards.
                 assertStays(playerTitle, for: 3, "The player must stay open while the video plays")
 
-                // Navigate back to feed via Menu.
                 remote.press(.menu)
                 XCTAssertTrue(playerTitle.waitForNonExistence(timeout: 10), "Menu must close the player")
 
-                // Navigate down to video card list (same as cold start: tab → chip → cards).
+                // Down to the card list (same as cold start).
                 press(.down, in: app)
                 press(.down, in: app)
 
                 // Move right `index` steps to reach a different (pre-warmed) card.
                 for _ in 0..<index { press(.right, in: app) }
 
-                // Time: select card → com.void.smarttube.player.ready Darwin notification.
                 let readyExp = XCTDarwinNotificationExpectation(
                     notificationName: "com.void.smarttube.player.ready"
                 )
@@ -136,7 +125,6 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
                 let readyResult = XCTWaiter().wait(for: [readyExp], timeout: 35)
                 let elapsed = Date().timeIntervalSince(start)
 
-                // Wait for player title to confirm playback started.
                 guard playerTitle.waitForExistence(timeout: max(35.0 - elapsed, 5.0)),
                     !playerTitle.label.isEmpty
                 else {
@@ -155,7 +143,6 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
             }
         }
 
-        // ── Report ────────────────────────────────────────────────────────────
         let separator = String(repeating: "-", count: 44)
         var lines = [separator, "videoID        type  elapsed", separator]
         for t in timings {

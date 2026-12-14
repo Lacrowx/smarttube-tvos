@@ -5,12 +5,6 @@ import Testing
 @testable import SmartTubeTV
 
 // MARK: - SponsorBlockSkipManager unit tests
-//
-// Tests verify the four key behaviours from task #63:
-//   1. .skip category seeks past the segment and returns true
-//   2. isSkippingSegment guard prevents re-entry while a seek is in-flight
-//   3. .showToast category surfaces currentToastSegment without auto-seeking
-//   4. Near-end segment calls handlePlaybackEnd instead of seeking
 
 // MARK: - Test double
 
@@ -58,7 +52,6 @@ struct SponsorBlockSkipManagerTests {
                 id: UUID(), start: 10.0, end: 30.0, category: .sponsor
             )
         ]
-        // Override delegate settings to use .skip for sponsor
         var settings = AppSettings()
         settings.sponsorBlockEnabled = true
         settings.sponsorBlockActions[.sponsor] = .skip
@@ -86,11 +79,9 @@ struct SponsorBlockSkipManagerTests {
         settings.sponsorBlockActions[.sponsor] = .skip
         delegate.settings = settings
 
-        // First call sets isSkippingSegment = true
         _ = manager.checkSponsorSkip(at: 10.0)
         #expect(manager.isSkippingSegment == true)
 
-        // Second call while flag is set should still return true (guard path)
         let secondResult = manager.checkSponsorSkip(at: 10.0)
         #expect(secondResult == true)
     }

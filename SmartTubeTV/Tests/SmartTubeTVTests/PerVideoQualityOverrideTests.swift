@@ -7,11 +7,8 @@ import Testing
 
 // MARK: - PerVideoQualityOverrideTests
 //
-// The quality picker's per-video pick must be temporary: it overrides the
-// persisted default (AppSettings.preferredQuality) for the current video only.
-// PlaybackQualityManager records the pick in `perVideoQuality` (survives
-// CDN-failure reverts of `selectedFormat`) and exposes `effectiveQuality`
-// (per-video pick ?? persisted default) for recovery/stream-selection paths.
+// The per-video pick overrides AppSettings.preferredQuality for the current video only and survives
+// CDN-failure reverts of selectedFormat.
 
 // MARK: - Mocks
 

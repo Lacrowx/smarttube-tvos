@@ -5,9 +5,6 @@ import Testing
 @testable import SmartTubeTV
 
 // MARK: - PlaybackQualitySelectionTests
-//
-// Bit-rate caps, the adaptive-composition quality cap and the quality-picker list, tested
-// through the production functions in PlaybackQualityManager.
 
 @Suite("Playback quality selection")
 @MainActor
@@ -36,11 +33,8 @@ struct PlaybackQualitySelectionTests {
     }
 
     @Test func peakBitRate_unlistedHeight_usesNextLowerKey() {
-        // 800p → 720 cap (8M)
         #expect(PlaybackViewModel().peakBitRate(for: 800) == 8_000_000)
-        // 600p → 480 cap (4M)
         #expect(PlaybackViewModel().peakBitRate(for: 600) == 4_000_000)
-        // 4320p → 2160 cap (45M)
         #expect(PlaybackViewModel().peakBitRate(for: 4320) == 45_000_000)
     }
 
@@ -49,7 +43,6 @@ struct PlaybackQualitySelectionTests {
     }
 
     @Test func peakBitRate_belowAllKeys_usesLowestCap() {
-        // 240p → nothing <= 240 exists, fall back to the lowest key (360 = 1.5M)
         #expect(PlaybackViewModel().peakBitRate(for: 240) == 1_500_000)
     }
 
@@ -62,7 +55,7 @@ struct PlaybackQualitySelectionTests {
     }
 
     @Test func adaptiveComposition_qualityCapFiltersHigherFormats() {
-        // 2160p VP9 has higher bitrate than 1080p H.264 — old logic picked 2160p even when user wanted 1080p.
+        // 2160p has a higher bitrate than 1080p, yet the cap must still pick 1080p.
         let url2160 = URL(string: "https://example.com/2160p.mp4")!
         let url1080 = URL(string: "https://example.com/1080p.mp4")!
         let formats = [
@@ -93,7 +86,6 @@ struct PlaybackQualitySelectionTests {
                 mimeType: "video/mp4; codecs=\"avc1.640028\"",
                 url: urlH2641080, bitrate: 8_000_000),
         ]
-        // Auto quality (nil cap): H.264 1080p must win over AV1 2160p.
         let selected = qualityCapVideoURL(from: formats, preferredMaxHeight: nil)
         #expect(
             selected == urlH2641080,
@@ -137,7 +129,6 @@ struct PlaybackQualitySelectionTests {
                 mimeType: "video/mp4; codecs=\"av01.0.09M.08\"",
                 url: urlAV11080, bitrate: 8_000_000),
         ]
-        // When only AV1 is available, picks the best (highest resolution) AV1.
         let selected = qualityCapVideoURL(from: formats, preferredMaxHeight: nil)
         #expect(
             selected == urlAV12160,
@@ -167,9 +158,6 @@ struct PlaybackQualitySelectionTests {
         #expect(result.first?.url == mp4URL, "Only the H.264 MP4 format must survive")
     }
 
-    /// H.264 and AV1 at the same height are BOTH shown as separate picker entries.
-    /// The picker labels them distinctly ("144p H.264", "144p AV1"), and tapping either
-    /// selects that specific codec's URL for playback.
     @Test func deduplicatedVideoFormats_showsBothH264AndAV1AtSameHeight() {
         let mp4URL = URL(string: "https://r1.example.com/144p_h264.mp4")!
         let av1URL = URL(string: "https://r2.example.com/144p_av1.mp4")!
@@ -190,7 +178,6 @@ struct PlaybackQualitySelectionTests {
         #expect(urls.contains(av1URL), "AV1 entry must be present")
     }
 
-    /// At the same height and fps, H.264 sorts first (before AV1/other codecs).
     @Test func deduplicatedVideoFormats_sortsH264BeforeAV1_sameFps() {
         let mp4H264URL = URL(string: "https://r1.example.com/1080p_h264.mp4")!
         let mp4AV1URL = URL(string: "https://r2.example.com/1080p_av1.mp4")!
@@ -209,7 +196,6 @@ struct PlaybackQualitySelectionTests {
         #expect(result.first?.url == mp4H264URL, "H.264 must sort before AV1 at the same height and fps")
     }
 
-    /// Formats without a URL or with height=0 must be excluded even if they are video/mp4.
     @Test func deduplicatedVideoFormats_excludesFormatsWithNilUrlOrZeroHeight() {
         let validURL = URL(string: "https://example.com/720p.mp4")!
         let formats = [
@@ -251,7 +237,6 @@ struct PlaybackQualitySelectionTests {
     }
 
     @Test func selectBestVideoFormat_fallsBackWhenCapExcludesAll() {
-        // Cap is 480p but only 1080p and 720p are available — fall back to best available.
         let url720 = URL(string: "https://example.com/720p.mp4")!
         let url1080 = URL(string: "https://example.com/1080p.mp4")!
         let formats = [
@@ -268,8 +253,7 @@ struct PlaybackQualitySelectionTests {
         #expect(result == url1080, "When cap excludes all formats, fall back to highest available")
     }
 
-    /// ABR auto-quality: peakBitRate(for:) values must cover all standard YouTube heights.
-    /// These constants steer AVPlayer's ABR algorithm when quality is set to Auto.
+    /// These constants steer AVPlayer's ABR algorithm when quality is Auto.
     @Test func abrHints_coverAllStandardHeights() {
         let standardHeights = [2160, 1440, 1080, 720, 480, 360, 240, 144]
         for height in standardHeights {
@@ -288,8 +272,6 @@ struct PlaybackQualitySelectionTests {
             "Auto-quality display cap must be at least 1080p to allow HD HLS variants")
     }
 
-    /// When quality is set to a specific height, ABR hints must be computed from that
-    /// height rather than the display resolution.
     @Test func abrHints_explicitQuality_usesCappedHeight() {
         let preferredQuality = AppSettings.VideoQuality.q720
         guard let maxH = preferredQuality.maxHeight else {

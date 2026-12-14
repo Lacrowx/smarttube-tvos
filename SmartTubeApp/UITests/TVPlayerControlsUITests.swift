@@ -29,7 +29,6 @@ final class TVNativePlayerUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    /// A transport-bar button or menu row, by its title.
     private func cell(_ label: String) -> XCUIElement {
         app.cells.matching(labelPredicate(label)).firstMatch
     }
@@ -48,7 +47,6 @@ final class TVNativePlayerUITests: XCTestCase {
         NSPredicate(format: "label == %@ OR label ENDSWITH %@ OR label BEGINSWITH %@", label, ", \(label)", "\(label),")
     }
 
-    /// Presses `button` until the cell titled `label` has focus, at most `limit` times.
     private func press(_ button: XCUIRemote.Button, untilFocused label: String, limit: Int = 6) -> Bool {
         let target = focusedCell(label)
         for _ in 0..<limit {
@@ -59,15 +57,12 @@ final class TVNativePlayerUITests: XCTestCase {
         return target.exists
     }
 
-    /// Whichever transport-bar menu button has focus.
     private var focusedMenuButton: XCUIElement {
         app.cells.matching(
             NSPredicate(format: "label IN %@ AND hasFocus == true", ["Quality", "More", "Subtitles", "Audio"])
         ).firstMatch
     }
 
-    /// Waits for the video's player info, shows the transport bar and moves focus onto the
-    /// app's menu buttons.
     private func showMenuButtons() throws {
         let title = app.staticTexts["player.titleLabel"].firstMatch
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != ''"), object: title)
@@ -77,9 +72,9 @@ final class TVNativePlayerUITests: XCTestCase {
         // AVKit keeps the menu buttons in the accessibility tree while the bar is hidden, so
         // wait until one of them has focus.
         for _ in 0..<3 where !focusedMenuButton.exists {
-            remote.press(.select)  // shows the transport bar
+            remote.press(.select)
             _ = cell("More").waitForExistence(timeout: 5)
-            remote.press(.up)  // onto the menu buttons
+            remote.press(.up)
             _ = focusedMenuButton.waitForExistence(timeout: 3)
             // Signed in, Previous/Next Video sit left of the menus and can take the focus.
             for _ in 0..<4 where !focusedMenuButton.exists {
@@ -106,7 +101,6 @@ final class TVNativePlayerUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// The app's Quality and More menus sit next to Apple's Subtitles and Audio buttons.
     func testTransportBarHasTheAppMenus() throws {
         try showMenuButtons()
         XCTAssertTrue(cell("Quality").exists, "Quality menu button missing")
@@ -123,7 +117,6 @@ final class TVNativePlayerUITests: XCTestCase {
         }
     }
 
-    /// Picking a quality marks it as the selected row when the menu opens again.
     func testPickedQualityIsMarkedSelected() throws {
         try showMenuButtons()
         try openMenu("Quality")
@@ -131,7 +124,7 @@ final class TVNativePlayerUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "Quality menu has no 720p row")
         XCTAssertTrue(press(.down, untilFocused: "720p", limit: 8), "Focus did not reach the 720p row")
         remote.press(.select)
-        _ = row.waitForNonExistence(timeout: 3)  // the menu closes
+        _ = row.waitForNonExistence(timeout: 3)
         try showMenuButtons()
         try openMenu("Quality")
         let selected = app.cells.matching(
@@ -140,7 +133,6 @@ final class TVNativePlayerUITests: XCTestCase {
         XCTAssertTrue(selected.waitForExistence(timeout: 5), "720p is not marked selected")
     }
 
-    /// More → Go to Channel opens the video's channel page.
     func testGoToChannelOpensTheChannel() throws {
         try showMenuButtons()
         try openMenu("More")

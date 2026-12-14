@@ -5,21 +5,14 @@ import Testing
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
-/// Tests that setupRemoteCommandCenter registers next/previous track commands and
-/// that updateNowPlayingInfo correctly reflects hasNext/hasPrevious in the enabled
-/// state of those commands.
-///
-/// Regression test for Task #233: the Now Playing controls were missing
-/// next/previous buttons because nextTrackCommand / previousTrackCommand were never
-/// registered in setupRemoteCommandCenter().
+/// Regression: Now Playing lacked next/previous buttons because the commands were never registered in
+/// setupRemoteCommandCenter().
 @Suite(.serialized)  // MPRemoteCommandCenter.shared() is process-wide
 @MainActor
 struct NowPlayingCommandsTests {
 
     // MARK: - isEnabled reflects hasNext / hasPrevious
 
-    /// When hasNext is true and updateNowPlayingInfo() is called,
-    /// nextTrackCommand.isEnabled must be true.
     @Test func nextTrackCommandEnabledWhenHasNext() {
         let vm = PlaybackViewModel()
         vm.setupRemoteCommandCenter()
@@ -53,8 +46,6 @@ struct NowPlayingCommandsTests {
 
     // MARK: - Artwork fetch starts on new video
 
-    /// updateNowPlayingInfo() should set cachedArtworkVideoID when a video with a
-    /// thumbnailURL is first seen, signalling a fetch was kicked off.
     @Test func artworkFetchStartedForNewVideo() {
         let vm = PlaybackViewModel()
         vm.setupRemoteCommandCenter()
@@ -64,12 +55,9 @@ struct NowPlayingCommandsTests {
         vm.currentVideo = video
         vm.updateNowPlayingInfo()
 
-        // cachedArtworkVideoID should be set after the first updateNowPlayingInfo call.
         #expect(vm.cachedArtworkVideoID == "artworkVideo")
     }
 
-    /// Calling updateNowPlayingInfo() again for the same video must NOT reset
-    /// cachedArtworkVideoID (i.e. the redundant-fetch guard works).
     @Test func artworkFetchNotRestartedForSameVideo() {
         let vm = PlaybackViewModel()
         vm.setupRemoteCommandCenter()
@@ -83,7 +71,6 @@ struct NowPlayingCommandsTests {
         vm.cachedArtwork = UIImage()
 
         vm.updateNowPlayingInfo()
-        // cachedArtwork must still be non-nil (was not reset to nil on the second call).
         #expect(vm.cachedArtwork != nil)
         #expect(vm.cachedArtworkVideoID == "sameVideo")
     }

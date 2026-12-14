@@ -1,16 +1,11 @@
 import XCTest
 
 // MARK: - UITestHelpers
-//
-// Shared utilities reused across all UI test suites.
 
 // MARK: - XCTestCase diagnostic helpers
 
 extension XCTestCase {
 
-    /// Captures a screenshot and accessibility-tree dump, attaches both with
-    /// `keepAlways` lifetime, then throws `XCTSkip` with the given reason.
-    ///
     /// The `throws -> Never` signature lets Swift treat every call site as a
     /// guaranteed scope-exit, so no trailing `return` is needed in guard-else blocks:
     ///
@@ -39,9 +34,7 @@ extension XCTestCase {
         throw XCTSkip(reason, file: file, line: line)
     }
 
-    /// Captures a screenshot and accessibility-tree dump and attaches both with
-    /// `keepAlways` lifetime. Call this immediately before an assertion that may
-    /// fail to provide visual context in the result bundle.
+    /// Call just before an assertion that may fail, so the result bundle has visual context.
     func captureState(_ label: String = "failure", in app: XCUIApplication) {
         guard app.state != .notRunning else { return }
         let shot = app.screenshot()
@@ -60,14 +53,12 @@ extension XCTestCase {
 // MARK: - Focus and timing
 
 extension XCUIApplication {
-    /// The element with `identifier`, matched only while it has focus.
     func focusedElement(_ identifier: String) -> XCUIElement {
         descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
             .firstMatch
     }
 
-    /// The focused element whose identifier starts with `prefix`, if there is one.
     func focusedElement(prefix: String) -> XCUIElement {
         descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND hasFocus == true", prefix))
@@ -90,7 +81,6 @@ extension XCTestCase {
         return app.descendants(matching: .any).matching(moved).firstMatch.waitForExistence(timeout: timeout)
     }
 
-    /// Lets `duration` seconds pass, failing as soon as `element` disappears.
     func assertStays(
         _ element: XCUIElement,
         for duration: TimeInterval,

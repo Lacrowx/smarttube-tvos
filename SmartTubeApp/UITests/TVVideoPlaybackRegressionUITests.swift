@@ -1,13 +1,3 @@
-// TVVideoPlaybackRegressionUITests.swift
-// Tests for task #119 — tvOS Playback Regression
-//
-// Test matrix:
-//   testPlayerOpensWithoutErrorBanner      — deeplink player opens, no error banner
-//   testPlayerDoesNotCrashAfterMenuDismiss — Menu press from player returns to home
-//   testSecondVideoPlaysAfterFirst         — navigate to second video after dismissing first
-//   testNoLoadingSpinnerAfterPlaybackStarts — spinner gone 8 s after player opens
-//   testPlaybackContinuesAfterControlsHide  — player still up after controls auto-hide
-
 import XCTest
 
 final class TVVideoPlaybackRegressionUITests: XCTestCase {
@@ -40,11 +30,10 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         app.staticTexts["player.titleLabel"].firstMatch
     }
 
-    private var chipBar: XCUIElement {
+    private var homeFeed: XCUIElement {
         element(identifier: "home.feed")
     }
 
-    /// Waits for at least one video card to appear on Home.
     private func waitForVideoCards(timeout: TimeInterval = 20) -> Bool {
         let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
         let cards = app.descendants(matching: .any).matching(predicate)
@@ -54,11 +43,9 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         return XCTWaiter().wait(for: [exp], timeout: timeout) == .completed
     }
 
-    /// Navigates from the Home screen into the player:
-    ///   ↓ (tab bar → chips) → ↓ (chips → video list) → select
-    /// Skips the test if Home content doesn't load (network unavailable).
+    /// Navigates from Home into the player. Skips the test if Home content doesn't load (network unavailable).
     private func waitForPlayer(timeout: TimeInterval = 20) throws {
-        guard chipBar.waitForExistence(timeout: 15) else {
+        guard homeFeed.waitForExistence(timeout: 15) else {
             try captureAndSkip("home.feed did not appear — app failed to launch", in: app)
         }
         guard waitForVideoCards(timeout: 20) else {
@@ -84,7 +71,6 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         assertStays(titleLabel, for: 3, "player.titleLabel must still be present 3 s after the player opened")
     }
 
-    /// Pressing Menu from the player must dismiss it and return to the Home screen.
     func testPlayerDoesNotCrashAfterMenuDismiss() throws {
         try waitForPlayer()
 
@@ -92,25 +78,21 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
 
         XCTAssertTrue(titleLabel.waitForNonExistence(timeout: 8), "Menu must close the player")
         XCTAssertTrue(
-            chipBar.waitForExistence(timeout: 8),
+            homeFeed.waitForExistence(timeout: 8),
             "home.feed must reappear after pressing Menu in the player — "
                 + "app may have crashed or become unresponsive"
         )
     }
 
-    /// After dismissing the first video, navigating to a second video card
-    /// must open the player again without crashing or getting stuck.
     func testSecondVideoPlaysAfterFirst() throws {
         try waitForPlayer()
 
-        // Dismiss first player.
         remote.press(.menu)
 
-        guard titleLabel.waitForNonExistence(timeout: 8), chipBar.waitForExistence(timeout: 8) else {
+        guard titleLabel.waitForNonExistence(timeout: 8), homeFeed.waitForExistence(timeout: 8) else {
             try captureAndSkip("home.feed did not reappear after dismissing first player", in: app)
         }
 
-        // Navigate down to video list and select the next card.
         press(.down, in: app)
         press(.down, in: app)
         remote.press(.select)
@@ -128,12 +110,10 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
             "player.titleLabel must exist after opening second video — " + "player may be in a ghost/stuck state")
     }
 
-    /// After 8 seconds of playback, no activity indicator (loading spinner) must
-    /// be visible. A persistent spinner indicates the playback pipeline is stalled.
+    /// A persistent spinner means the playback pipeline is stalled.
     func testNoLoadingSpinnerAfterPlaybackStarts() throws {
         try waitForPlayer()
 
-        // Allow 8 s for playback to start.
         let spinners = app.activityIndicators
         let noSpinner = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: spinners)
         XCTAssertEqual(
@@ -142,12 +122,10 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
                 + "found \(spinners.count) — loading spinner may be permanently stuck")
     }
 
-    /// The player must remain open and functional after the controls overlay
-    /// auto-hides (typically after ~4 seconds of inactivity).
+    /// The controls overlay auto-hides after about 4 s; the player must outlive it.
     func testPlaybackContinuesAfterControlsHide() throws {
         try waitForPlayer()
 
-        // The controls overlay auto-hides after about 4 s.
         assertStays(
             titleLabel, for: 5,
             "player.titleLabel must still exist after controls auto-hide — "

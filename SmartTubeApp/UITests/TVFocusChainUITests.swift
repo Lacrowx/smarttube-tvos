@@ -8,7 +8,6 @@ import XCTest
 //   Featured card → → → next featured video, focus stays on the card
 //
 // Run against the "SmartTube tvOS" tvOS target.
-// XCUIRemote simulates Siri Remote D-pad, select, and menu (back) presses.
 
 final class TVFocusChainUITests: XCTestCase {
 
@@ -39,7 +38,6 @@ final class TVFocusChainUITests: XCTestCase {
         app.staticTexts["player.titleLabel"].firstMatch
     }
 
-    /// Waits up to `timeout` seconds for at least one video card to appear.
     private func waitForVideoCards(timeout: TimeInterval = 20) -> Bool {
         let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
         let cards = app.descendants(matching: .any).matching(predicate)
@@ -63,7 +61,6 @@ final class TVFocusChainUITests: XCTestCase {
             .firstMatch
     }
 
-    /// Pressing ↓ once from the tab bar lands on the featured card.
     func testDownOneFocusesFeaturedPlay() throws {
         XCTAssertTrue(homeFeed.waitForExistence(timeout: 15), "home.feed must appear")
         guard featuredPlay.waitForExistence(timeout: 20) else {
@@ -77,8 +74,6 @@ final class TVFocusChainUITests: XCTestCase {
             "home.featured.play must have focus after one ↓")
     }
 
-    /// → on the featured card shows the next featured video; focus stays on the card and
-    /// nothing plays.
     func testRightOnFeaturedShowsNextVideo() throws {
         XCTAssertTrue(homeFeed.waitForExistence(timeout: 15), "home.feed must appear")
         guard featuredPlay.waitForExistence(timeout: 20) else {
@@ -101,7 +96,6 @@ final class TVFocusChainUITests: XCTestCase {
         XCTAssertFalse(titleLabel.exists, "→ must not play a video")
     }
 
-    /// Pressing ↓ twice enters the first row; Select plays the focused video.
     func testDownTwiceEntersRowAndSelectPlaysVideo() throws {
         XCTAssertTrue(homeFeed.waitForExistence(timeout: 15), "home.feed must appear")
         guard waitForVideoCards(timeout: 20), featuredPlay.waitForExistence(timeout: 10) else {
@@ -122,7 +116,6 @@ final class TVFocusChainUITests: XCTestCase {
         )
     }
 
-    /// Pressing ↑ from the first row returns to the featured card without playing.
     func testUpFromRowReturnsToFeaturedWithoutPlaying() throws {
         XCTAssertTrue(homeFeed.waitForExistence(timeout: 15), "home.feed must appear")
         guard waitForVideoCards(timeout: 20), featuredPlay.waitForExistence(timeout: 10) else {
@@ -144,10 +137,8 @@ final class TVFocusChainUITests: XCTestCase {
 
     // MARK: - Settings nav bar regression (task-102 / gh-34)
 
-    /// After scrolling Settings down then back up, the tvOS tab bar must still be
-    /// visible (hittable) — not stuck transparent due to nav bar animation conflict.
+    /// Regression: scrolling Settings must not leave the tab bar stuck transparent (nav bar animation conflict).
     func testSettingsTabBarVisibleAfterScrollDownAndUp() throws {
-        // Navigate to Settings tab (rightmost)
         for _ in 0..<4 { remote.press(.right) }
         remote.press(.select)
 
@@ -158,7 +149,6 @@ final class TVFocusChainUITests: XCTestCase {
             try captureAndSkip("settings.category.account not found — Settings did not open", in: app)
         }
 
-        // Scroll down to trigger tab bar hide
         for _ in 0..<12 { remote.press(.down) }
         let settingsTabButton = app.buttons["Settings"].firstMatch
         let inList = XCTNSPredicateExpectation(
@@ -166,7 +156,6 @@ final class TVFocusChainUITests: XCTestCase {
         XCTAssertEqual(
             XCTWaiter().wait(for: [inList], timeout: 5), .completed, "↓ must move focus into the Settings list")
 
-        // Scroll back up past the top to restore tab bar
         for _ in 0..<15 { remote.press(.up) }
 
         // The presses are processed after they are sent; wait until focus is back on the tab.

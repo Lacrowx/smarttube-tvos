@@ -2,9 +2,6 @@ import XCTest
 
 // MARK: - TVHomeFeedUITests
 //
-// Verifies the tvOS Home tab: the featured videos and rows load, no error state on launch,
-// and clicking the selected Home tab again returns to the top (and, at the top, reloads).
-//
 // Run against the "SmartTube tvOS" tvOS scheme:
 //   xcodebuild test -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS"
 //     -destination "id=<simulator-udid>"
@@ -35,7 +32,6 @@ final class TVHomeFeedUITests: XCTestCase {
             .firstMatch
     }
 
-    /// Waits up to `timeout` seconds for at least one element whose identifier starts with `prefix`.
     private func waitForAny(prefix: String, timeout: TimeInterval = 20) -> Bool {
         let predicate = NSPredicate(format: "identifier BEGINSWITH %@", prefix)
         let matches = app.descendants(matching: .any).matching(predicate)
@@ -45,12 +41,10 @@ final class TVHomeFeedUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Home must appear within 15 s of launch.
     func testHomeFeedLoadsWithinTimeout() throws {
         XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear within 15 s of launch")
     }
 
-    /// At least one video card must appear once the feeds load.
     func testVideoCardsPopulateHomeFeed() throws {
         XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
         guard waitForAny(prefix: "video.card.") else {
@@ -58,7 +52,6 @@ final class TVHomeFeedUITests: XCTestCase {
         }
     }
 
-    /// Signed in, the featured videos sit on top and the rows follow.
     func testFeaturedAndRowsAppear() throws {
         XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
         guard element("home.featured").waitForExistence(timeout: 20) else {
@@ -68,7 +61,6 @@ final class TVHomeFeedUITests: XCTestCase {
         XCTAssertTrue(waitForAny(prefix: "home.row.", timeout: 10), "At least one Home row must appear")
     }
 
-    /// No error state on a normal launch.
     func testNoErrorStateOnHomeLoad() throws {
         XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
         guard waitForAny(prefix: "video.card.") else {
@@ -79,15 +71,12 @@ final class TVHomeFeedUITests: XCTestCase {
             "The load-error state must not show when the feed loaded")
     }
 
-    /// Clicking the selected Home tab again scrolls back to the top: after moving into the
-    /// rows and back up to the tab bar, Down lands on the featured card again.
     func testReselectingHomeTabReturnsToTop() throws {
         XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
         guard element("home.featured.play").waitForExistence(timeout: 20), waitForAny(prefix: "video.card.") else {
             try captureAndSkip("No featured videos or cards — network unavailable or feed empty", in: app)
         }
 
-        // Into the rows, then up past the featured video to the tab bar.
         let contentFocus = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true"))
             .matching(NSPredicate(format: "identifier BEGINSWITH 'home.' OR identifier BEGINSWITH 'video.card.'"))
             .firstMatch

@@ -49,8 +49,6 @@ final class TVShortsDownNavigationUITests: XCTestCase {
 
     // MARK: - Test
 
-    /// Moves down row by row until a Shorts card has focus, then presses DOWN once more and
-    /// verifies focus left the Shorts row.
     func test_DownFromShortsRow_ReachesNextRow() throws {
         let feed = app.descendants(matching: .any)["home.feed"]
         guard feed.waitForExistence(timeout: 20) else {

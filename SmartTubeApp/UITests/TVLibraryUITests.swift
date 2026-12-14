@@ -2,10 +2,6 @@ import XCTest
 
 // MARK: - TVLibraryUITests
 //
-// Verifies the tvOS Library tab: chip bar presence, section chips focusable via
-// D-pad, each section shows content or empty state, and back-navigation restores
-// the Home feed.
-//
 // Run against the "SmartTube tvOS" tvOS scheme:
 //   xcodebuild test -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS"
 //     -destination "id=<simulator-udid>"
@@ -43,11 +39,6 @@ final class TVLibraryUITests: XCTestCase {
             .firstMatch
     }
 
-    /// Navigate to the Library tab.
-    /// Tab order: Home=1, Search=2, Library=3, Settings=4 (each right press advances one tab).
-    /// Right × 2 from the default focus position opens Library (Home is already selected on launch,
-    /// so right × 1 = Search, right × 2 = Library; this aligns with Settings needing right × 4
-    /// where the first press activates the tab bar focus scope before advancing).
     private func openLibrary() throws {
         for _ in 0..<2 { remote.press(.right) }
         remote.press(.select)
@@ -57,9 +48,8 @@ final class TVLibraryUITests: XCTestCase {
         }
     }
 
-    /// Navigate within the Library chip bar to a specific chip: enter the chip bar if focus is
-    /// still on the tab bar (selecting the Library tab already moves focus to the selected chip),
-    /// then press right `count` times from the first chip and select.
+    /// Selecting the Library tab already moves focus to the selected chip, so enter the chip bar only if focus
+    /// is still on the tab bar.
     private func selectChip(rightPresses count: Int) {
         if !app.focusedElement(prefix: "library.chip.").exists {
             remote.press(.down)
@@ -71,7 +61,6 @@ final class TVLibraryUITests: XCTestCase {
         remote.press(.select)
     }
 
-    /// Returns true if at least one video card is visible in the Library section.
     private func videoCardsPresent(timeout: TimeInterval = 10) -> Bool {
         let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
         let cards = app.descendants(matching: .any).matching(predicate)
@@ -84,7 +73,6 @@ final class TVLibraryUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// The History chip must be reachable via one right-press in the chip bar.
     func testHistorySegmentFocusable() throws {
         let historyChip = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'library.chip.history'"))
@@ -96,10 +84,8 @@ final class TVLibraryUITests: XCTestCase {
         XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting History chip")
     }
 
-    /// After selecting History, the section must show video cards or remain on the Library screen.
     func testHistoryShowsFeedOrEmptyState() throws {
         selectChip(rightPresses: 1)
-        // Either video cards appear, or the chip bar is still present (empty state still on Library screen).
         let hasCards = videoCardsPresent(timeout: 8)
         if !hasCards && !chipBar.exists {
             try captureAndSkip(
@@ -107,7 +93,6 @@ final class TVLibraryUITests: XCTestCase {
         }
     }
 
-    /// The Subscriptions chip must be the default chip and focusable without right presses.
     func testSubscriptionsSegmentFocusable() throws {
         let subsChip = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'library.chip.subs'"))
@@ -119,7 +104,6 @@ final class TVLibraryUITests: XCTestCase {
         XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting Subscriptions chip")
     }
 
-    /// After selecting Subscriptions, the section must show video cards or remain on Library screen.
     func testSubscriptionsShowsFeedOrEmptyState() throws {
         selectChip(rightPresses: 0)
         let hasCards = videoCardsPresent(timeout: 12)
@@ -129,7 +113,6 @@ final class TVLibraryUITests: XCTestCase {
         }
     }
 
-    /// The Playlists chip must be reachable via two right-presses in the chip bar.
     func testPlaylistsSegmentFocusable() throws {
         let playlistsChip = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'library.chip.playlists'"))
@@ -141,7 +124,6 @@ final class TVLibraryUITests: XCTestCase {
         XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting Playlists chip")
     }
 
-    /// The Channels chip (moved here from the Home chips) must open the channel list.
     func testChannelsChipFocusable() throws {
         let channelsChip = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == 'library.chip.channels'"))
@@ -151,10 +133,8 @@ final class TVLibraryUITests: XCTestCase {
         XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting Channels chip")
     }
 
-    /// Menu from Library returns focus to the tab bar; moving left to the Home tab shows Home again.
     func testNavigatingBackFromLibraryRestoresHomeFeed() throws {
         remote.press(.menu)
-        // Menu moves focus from the chips up to the tab bar.
         _ = app.focusedElement(prefix: "library.chip.").waitForNonExistence(timeout: 5)
         for _ in 0..<2 { press(.left, in: app) }
         guard homeFeed.waitForExistence(timeout: 10) else {

@@ -1,9 +1,6 @@
 import SmartTubeTV
 import SwiftUI
 
-/// tvOS entry point for SmartTube.
-/// The device-code + QR sign-in flow is natively designed for Apple TV —
-/// the user reads a code on screen and activates on their phone at yt.be/activate.
 @main
 struct SmartTubeTVApp: App {
     /// Built once: the shared client, stores and long-lived view models.

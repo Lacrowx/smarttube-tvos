@@ -8,11 +8,8 @@ import UIKit
 
 // MARK: - AudioInterruptionTests
 //
-// Regression tests for task #244: an AVAudioSession interruption (e.g. another
-// app taking the audio session) must pause playback WITHOUT the
-// rate-observer's stall detection/recovery misinterpreting the resulting
-// rate→0 as a playback stall, and must resume cleanly when the interruption
-// ends with shouldResume.
+// Regression: an audio session interruption pauses playback without the rate observer reading rate 0 as a
+// stall, and resumes cleanly on .ended with shouldResume.
 
 @Suite("Audio interruption — flags & rate-observer guard (#244)")
 @MainActor

@@ -58,7 +58,6 @@ private func accountsList(_ items: [[String: Any]]) -> [String: Any] {
 @Suite("Brand Account — accounts_list parsing")
 struct BrandAccountParsingTests {
 
-    // deve listar a conta principal e os Brand Accounts, com pageId nil só na principal
     @Test("should list the primary account and Brand Accounts with a nil pageId only on the primary")
     func listsPrimaryAndBrandAccounts() {
         let json = accountsList([
@@ -75,7 +74,6 @@ struct BrandAccountParsingTests {
         #expect(channels[1].isPrimary)
     }
 
-    // deve ler o nome em runs e normalizar o avatar protocol-relative para https
     @Test("should read the name from runs and normalize a protocol-relative avatar to https")
     func readsRunsNameAndNormalizesAvatar() {
         let json = accountsList([
@@ -88,14 +86,12 @@ struct BrandAccountParsingTests {
         #expect(channel?.avatarURL == URL(string: "https://yt3.ggpht.com/a.jpg"))
     }
 
-    // deve retornar lista vazia quando a resposta não tem a estrutura esperada
     @Test("should return an empty list when the response does not have the expected shape")
     func returnsEmptyForMalformedResponse() {
         #expect(YouTubeChannel.list(fromAccountsList: [:]).isEmpty)
         #expect(YouTubeChannel.list(fromAccountsList: ["contents": "unexpected"]).isEmpty)
     }
 
-    // deve ignorar item de conta sem nome
     @Test("should skip an account item without a name")
     func skipsItemWithoutName() {
         let json = accountsList([["accountItem": ["isSelected": true]], accountItem(name: "Watch", pageId: "2")])
@@ -115,7 +111,6 @@ struct BrandAccountRequestHeaderTests {
         return InnerTubeAPI(authToken: authToken, session: session, activeChannel: activeChannel)
     }
 
-    // deve enviar X-Goog-Pageid junto com o Bearer quando um Brand Account está ativo
     @Test("should send X-Goog-Pageid along with the Bearer token when a Brand Account is active")
     func sendsPageIdWithBearer() async {
         let channel = ActiveChannel()
@@ -129,7 +124,6 @@ struct BrandAccountRequestHeaderTests {
         #expect(headers?["X-Goog-Pageid"] == "100000000000000000001")
     }
 
-    // não deve enviar X-Goog-Pageid quando a conta principal está ativa
     @Test("should not send X-Goog-Pageid when the primary account is active")
     func omitsPageIdForPrimary() async {
         let api = makeAPI(authToken: "fake-token", activeChannel: ActiveChannel())
@@ -141,7 +135,6 @@ struct BrandAccountRequestHeaderTests {
         #expect(headers?["X-Goog-Pageid"] == nil)
     }
 
-    // não deve enviar X-Goog-Pageid em requisição sem autenticação
     @Test("should not send X-Goog-Pageid on an unauthenticated request")
     func omitsPageIdWhenUnauthenticated() async {
         let channel = ActiveChannel()
@@ -156,7 +149,6 @@ struct BrandAccountRequestHeaderTests {
         #expect(headers?["X-Goog-Pageid"] == nil)
     }
 
-    // deve usar o novo canal na requisição seguinte após a troca, sem recriar a API
     @Test("should use the new channel on the next request after switching, without recreating the API")
     func appliesSwitchOnNextRequest() async {
         let channel = ActiveChannel()
@@ -208,7 +200,6 @@ struct BrandAccountAuthServiceTests {
         return counter.count
     }
 
-    // deve disparar activeChannelDidChange ao trocar para um Brand Account diferente do ativo
     @Test("should post activeChannelDidChange when switching to a different Brand Account")
     func postsChangeOnSwitch() {
         let auth = makeAuth()
@@ -221,7 +212,6 @@ struct BrandAccountAuthServiceTests {
         #expect(auth.activePageId == brand.pageId)
     }
 
-    // não deve disparar activeChannelDidChange ao selecionar o canal que já está ativo
     @Test("should not post activeChannelDidChange when selecting the already active channel")
     func skipsChangeForActiveChannel() {
         let auth = makeAuth()
@@ -234,7 +224,6 @@ struct BrandAccountAuthServiceTests {
         #expect(changes == 0)
     }
 
-    // deve limpar o canal selecionado no logout e enviar a próxima requisição sem X-Goog-Pageid
     @Test("should clear the selected channel on sign-out and send the next request without X-Goog-Pageid")
     func signOutClearsSelectedChannel() async {
         let auth = makeAuth()
