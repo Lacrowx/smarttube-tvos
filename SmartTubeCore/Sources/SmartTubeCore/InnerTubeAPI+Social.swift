@@ -168,7 +168,7 @@ extension InnerTubeAPI {
 
     /// Walks a `/next` (WEB) response and returns the first `feedbackEndpoint` token
     /// whose `menuServiceItemRenderer.icon.iconType` matches `iconType`.
-    private func parseFeedbackToken(iconType: String, from json: [String: Any]) -> String? {
+    nonisolated private func parseFeedbackToken(iconType: String, from json: [String: Any]) -> String? {
         var found: String?
         func walk(_ obj: Any, depth: Int = 0) {
             guard found == nil, depth < 50 else { return }
@@ -264,8 +264,10 @@ extension InnerTubeAPI {
     public func fetchMoreComments(continuation: String) async throws -> CommentsPage {
         let body = makeBody(client: .web, continuationToken: continuation)
         let data = try await send(profile: .web, endpoint: "next", body: body)
-        return CommentsPage(
-            comments: parseComments(from: data), continuation: Self.parseCommentsNextPageToken(from: data))
+        return try await parsed(data) {
+            CommentsPage(
+                comments: self.parseComments(from: $0), continuation: Self.parseCommentsNextPageToken(from: $0))
+        }
     }
 
     /// The token of the next comments page: the `continuationItemRenderer` at the end of the
@@ -371,7 +373,7 @@ extension InnerTubeAPI {
     /// Handles two layouts:
     /// - WEB client: `videoPrimaryInfoRenderer.likeStatus` → string "LIKE" / "DISLIKE" / "INDIFFERENT"
     /// - TV/WEB client: `segmentedLikeDislikeButtonRenderer.{like,dislike}Button.toggleButtonRenderer.isToggled`
-    private func parseLikeStatus(from json: [String: Any]) -> LikeStatus {
+    nonisolated private func parseLikeStatus(from json: [String: Any]) -> LikeStatus {
         var found: LikeStatus?
         func walk(_ obj: Any, depth: Int = 0) {
             guard found == nil else { return }
@@ -412,7 +414,7 @@ extension InnerTubeAPI {
     /// Parses related / suggested videos from a `/next` response.
     /// Related videos appear in `secondaryResults`, as `lockupViewModel` (current WEB
     /// responses) or `compactVideoRenderer` (older ones).
-    private func parseRelatedVideos(from json: [String: Any]) -> [Video] {
+    nonisolated private func parseRelatedVideos(from json: [String: Any]) -> [Video] {
         var videos: [Video] = []
         var rendererKeysFound: Set<String> = []
         func walk(_ obj: Any, depth: Int = 0) {
@@ -448,7 +450,7 @@ extension InnerTubeAPI {
     /// Each item carries a `title` text object and either
     ///   - `onTap.watchEndpoint.startTimeSeconds` (Int) — preferred, or
     ///   - `timeDescription` text object — fallback (parsed via `parseDuration`).
-    private func parseChapters(from json: [String: Any]) -> [Chapter] {
+    nonisolated private func parseChapters(from json: [String: Any]) -> [Chapter] {
         var chapters: [Chapter] = []
         func walk(_ obj: Any, depth: Int = 0) {
             guard depth < 50 else { return }
@@ -489,7 +491,7 @@ extension InnerTubeAPI {
     /// Finds the comments continuation token inside the `engagementPanels` of a
     /// `/next` response — looks for the panel whose `panelIdentifier` or header title
     /// contains "comment".
-    private func parseCommentsContinuationToken(from json: [String: Any]) -> String? {
+    nonisolated private func parseCommentsContinuationToken(from json: [String: Any]) -> String? {
         guard let panels = json["engagementPanels"] as? [[String: Any]] else { return nil }
         for panel in panels {
             guard let pslr = panel["engagementPanelSectionListRenderer"] as? [String: Any] else { continue }
@@ -528,7 +530,7 @@ extension InnerTubeAPI {
 
     /// The comments of a comments (or replies) continuation `/next` response, each with its
     /// replies token when it has replies.
-    private func parseComments(from json: [String: Any]) -> [Comment] {
+    nonisolated private func parseComments(from json: [String: Any]) -> [Comment] {
         let replyTokens = Self.parseReplyTokens(from: json)
         return parseCommentList(from: json).map { comment in
             var comment = comment
@@ -538,7 +540,7 @@ extension InnerTubeAPI {
     }
 
     /// Parses `commentRenderer` objects from a comments continuation `/next` response.
-    private func parseCommentList(from json: [String: Any]) -> [Comment] {
+    nonisolated private func parseCommentList(from json: [String: Any]) -> [Comment] {
         var comments: [Comment] = []
 
         // New entity-based format (YouTube InnerTube v2):
@@ -591,9 +593,4 @@ extension InnerTubeAPI {
         }
         return comments
     }
-
-    // MARK: - Private: parseVideoRenderer passthrough
-    // Social parsers (parseRelatedVideos) call parseVideoRenderer which lives in
-    // InnerTubeAPI+VideoRenderers.swift. Because both files declare extensions on the
-    // same actor, Swift resolves the call correctly at compile time.
 }

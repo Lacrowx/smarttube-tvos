@@ -119,7 +119,7 @@ extension InnerTubeAPI {
     /// Sends `body` to `endpoint` as `profile`'s client and returns the JSON response.
     /// A 401 on a request that carried the TV sign-in asks `tokenRefresher` for a new token
     /// and retries once with it.
-    func send(profile: ClientProfile, endpoint: String, body: [String: Any]) async throws -> [String: Any] {
+    func send(profile: ClientProfile, endpoint: String, body: [String: Any]) async throws -> sending [String: Any] {
         let token: String?
         switch profile.auth {
         case .none: token = nil
@@ -175,7 +175,7 @@ extension InnerTubeAPI {
 
     private func sendOnce(
         profile: ClientProfile, endpoint: String, body: Data, token: String?
-    ) async throws -> [String: Any] {
+    ) async throws -> sending [String: Any] {
         let request = try makeRequest(profile: profile, endpoint: endpoint, body: body, token: token)
         let label = "/\(endpoint) [\(profile.label)]"
         tubeLog.notice("POST \(label, privacy: .public) auth=\(token != nil ? "yes" : "no", privacy: .public)")
@@ -185,7 +185,7 @@ extension InnerTubeAPI {
             tubeLog.error("❌ HTTP \(statusCode, privacy: .public) for \(label, privacy: .public)")
             throw APIError.httpError(statusCode)
         }
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let json = try await Self.decodeObject(data) else {
             tubeLog.error("❌ Non-dictionary JSON root for \(label, privacy: .public)")
             throw APIError.decodingError("Root JSON is not a dictionary")
         }
@@ -200,4 +200,25 @@ extension InnerTubeAPI {
         }
         return json
     }
+
+    // MARK: - Off the actor
+
+    // `async` is what moves these two off the actor; they have nothing to await.
+    // swiftlint:disable async_without_await
+
+    /// Decodes a JSON object off the actor, so a large response doesn't hold up the actor's
+    /// other requests. nil when the root is not an object.
+    static func decodeObject(_ data: Data) async throws -> sending [String: Any]? {
+        try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    }
+
+    /// Runs `parse` off the actor, so parsing one response doesn't hold up the actor's other
+    /// requests (Home loads several feeds at once, and `/player` waits behind them).
+    nonisolated func parsed<T: Sendable>(
+        _ json: sending [String: Any], _ parse: @Sendable ([String: Any]) throws -> T
+    ) async throws -> T {
+        try parse(json)
+    }
+
+    // swiftlint:enable async_without_await
 }

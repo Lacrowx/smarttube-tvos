@@ -7,7 +7,7 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
 extension InnerTubeAPI {
 
-    func extractText(_ dict: [String: Any]) -> String? {
+    nonisolated func extractText(_ dict: [String: Any]) -> String? {
         if let simple = dict["simpleText"] as? String { return simple }
         if let runs = dict["runs"] as? [[String: Any]] {
             return runs.compactMap { $0["text"] as? String }.joined()
@@ -21,7 +21,7 @@ extension InnerTubeAPI {
     /// extractText() joins them all → "Inequality Media and Robert Reich".
     /// This helper returns only the run whose browseEndpoint.browseId matches
     /// `channelId`, falling back to the full extractText result when no run matches.
-    func extractText(_ dict: [String: Any], matchingChannelId channelId: String) -> String? {
+    nonisolated func extractText(_ dict: [String: Any], matchingChannelId channelId: String) -> String? {
         guard let runs = dict["runs"] as? [[String: Any]] else {
             return extractText(dict)
         }
@@ -37,7 +37,7 @@ extension InnerTubeAPI {
         return extractText(dict)
     }
 
-    func parseDuration(_ text: String) -> TimeInterval? {
+    nonisolated func parseDuration(_ text: String) -> TimeInterval? {
         let parts = text.split(separator: ":").compactMap { Int($0) }
         switch parts.count {
         case 2: return TimeInterval(parts[0] * 60 + parts[1])
@@ -47,7 +47,7 @@ extension InnerTubeAPI {
     }
 
     /// Extracts the display title from an itemSectionRenderer header dict.
-    func extractSectionTitle(from header: [String: Any]) -> String? {
+    nonisolated func extractSectionTitle(from header: [String: Any]) -> String? {
         let rendererKeys = [
             "tileGroupHeaderRenderer",
             "itemSectionHeaderRenderer",
@@ -66,7 +66,7 @@ extension InnerTubeAPI {
     }
 
     /// Maps a section label ("Today", "Yesterday", …) to an approximate Date.
-    func parseSectionDate(_ title: String) -> Date? {
+    nonisolated func parseSectionDate(_ title: String) -> Date? {
         let cal = Calendar.current
         let now = Date.now
         let startOfToday = cal.startOfDay(for: now)
@@ -110,7 +110,7 @@ extension InnerTubeAPI {
 
     /// Parses "Scheduled for 5/27/26, 4:00 PM" style strings from upcoming video tiles.
     /// Returns the scheduled future date, or nil if the format is not recognised.
-    func parseScheduledDate(_ text: String) -> Date? {
+    nonisolated func parseScheduledDate(_ text: String) -> Date? {
         let stripped = text.replacingOccurrences(
             of: #"^Scheduled for\s+"#, with: "", options: .regularExpression)
         guard stripped != text else { return nil }  // no "Scheduled for" prefix → bail early
@@ -129,7 +129,7 @@ extension InnerTubeAPI {
 
     /// "11mo ago" → "11 months ago": related videos abbreviate their dates. Other text stays
     /// as it is.
-    func spellingOutRelativeDate(_ text: String) -> String {
+    nonisolated func spellingOutRelativeDate(_ text: String) -> String {
         let units = [
             "s": "second", "sec": "second", "m": "minute", "min": "minute", "h": "hour", "hr": "hour", "d": "day",
             "w": "week", "wk": "week", "mo": "month", "y": "year", "yr": "year",
@@ -139,7 +139,7 @@ extension InnerTubeAPI {
         return text.replacingCharacters(in: match.range, with: "\(match.1) \(unit)\(match.1 == "1" ? "" : "s") ago")
     }
 
-    func parseRelativeDate(_ text: String) -> Date? {
+    nonisolated func parseRelativeDate(_ text: String) -> Date? {
         let stripped =
             spellingOutRelativeDate(text)
             .replacingOccurrences(of: #"^(Streamed|Premiered|Started)\s+"#, with: "", options: .regularExpression)
@@ -176,7 +176,7 @@ extension InnerTubeAPI {
     /// A view count from a metadata line that may also be the age or something else:
     /// "1.2K views" and "829 watching" count, "3 days ago" does not. A compact count
     /// ("1.2K") counts on its own; a plain number only next to "view" or "watching".
-    func extractViewCount(_ text: String) -> Int? {
+    nonisolated func extractViewCount(_ text: String) -> Int? {
         let lower = text.lowercased()
         if lower.contains("view") || lower.contains("watching") { return extractNumber(text) }
         return extractCompactNumber(text)
@@ -187,7 +187,7 @@ extension InnerTubeAPI {
         lowerText.range(of: #"\bbots?\b"#, options: .regularExpression) != nil
     }
 
-    func extractNumber(_ text: String) -> Int? {
+    nonisolated func extractNumber(_ text: String) -> Int? {
         if let compact = extractCompactNumber(text) { return compact }
         // Plain path: strip non-digits (handles commas in "1,234 views")
         let digits = text.replacingOccurrences(of: ",", with: "")
@@ -195,7 +195,7 @@ extension InnerTubeAPI {
         return digits.isEmpty ? nil : Int(digits)
     }
 
-    private func extractCompactNumber(_ text: String) -> Int? {
+    nonisolated private func extractCompactNumber(_ text: String) -> Int? {
         // Suffix path: extract leading decimal + K/M/B multiplier (e.g. "1.5K" → 1500)
         let pattern = #"([\d,]+(?:\.\d+)?)\s*([KkMmBb])\b"#
         if let regex = try? NSRegularExpression(pattern: pattern),

@@ -21,7 +21,7 @@ extension InnerTubeAPI {
         body["browseId"] = resolvedId
         tubeLog.notice("fetchChannel browseId=\(resolvedId, privacy: .public)")
         let data = try await send(profile: .web, endpoint: "browse", body: body)
-        return try parseChannel(from: data, channelId: resolvedId)
+        return try await parsed(data) { try self.parseChannel(from: $0, channelId: resolvedId) }
     }
 
     /// Lightweight channel thumbnail fetch.
@@ -55,7 +55,7 @@ extension InnerTubeAPI {
             "fetchChannelVideos browseId=\(channelId, privacy: .public) hasContinuation=\(continuationToken != nil, privacy: .public) params=\(videosParams, privacy: .public)"
         )
         let data = try await send(profile: .web, endpoint: "browse", body: body)
-        return try parseVideoGroup(from: data, title: nil)
+        return try await parsed(data) { try self.parseVideoGroup(from: $0, title: nil) }
     }
 
     // MARK: - Private channel helpers
@@ -149,7 +149,7 @@ extension InnerTubeAPI {
         return found
     }
 
-    private func parseChannel(from json: [String: Any], channelId: String) throws -> (Channel, VideoGroup) {
+    nonisolated private func parseChannel(from json: [String: Any], channelId: String) throws -> (Channel, VideoGroup) {
         let headerDict = json["header"] as? [String: Any]
         tubeLog.notice(
             "parseChannel header keys=[\((headerDict?.keys.joined(separator: ",")) ?? "nil", privacy: .public)]")
@@ -262,7 +262,7 @@ extension InnerTubeAPI {
     //   navigationEndpoint.browseEndpoint.browseId  → channel ID
     //   formattedTitle / title                       → channel name
     //   thumbnail.thumbnails                         → avatar URL
-    func parseGuideChannels(from json: [String: Any]) -> [Channel] {
+    nonisolated func parseGuideChannels(from json: [String: Any]) -> [Channel] {
         var channels: [Channel] = []
         var seen = Set<String>()
         var firstEntryDumped = false
@@ -359,7 +359,7 @@ extension InnerTubeAPI {
     // Extracts unique Channel objects from a TVHTML5 FEsubscriptions response.
     // Each video tileRenderer carries the channelId and channel name in its metadata;
     // thumbnail URLs and subscriber counts are not present and remain nil.
-    func parseSubscribedChannels(from json: [String: Any]) -> [Channel] {
+    nonisolated func parseSubscribedChannels(from json: [String: Any]) -> [Channel] {
         var channels: [Channel] = []
         var seen = Set<String>()
 

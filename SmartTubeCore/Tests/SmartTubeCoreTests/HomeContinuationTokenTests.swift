@@ -27,7 +27,7 @@ struct HomeContinuationTokenTests {
     }
 
     @Test("a shelf's own continuation does not replace the feed's")
-    func feedTokenWins() async {
+    func feedTokenWins() {
         let response: [String: Any] = [
             "contents": [
                 "sectionListRenderer": [
@@ -36,12 +36,12 @@ struct HomeContinuationTokenTests {
                 ]
             ]
         ]
-        let rows = await InnerTubeAPI().parseVideoGroupRowsForTesting(response)
+        let rows = InnerTubeAPI().parseVideoGroupRowsForTesting(response)
         #expect(rows.last(where: { $0.nextPageToken != nil })?.nextPageToken == "FEED-PAGE-2")
     }
 
     @Test("on a continuation page the feed's next token wins too")
-    func continuationPageFeedTokenWins() async {
+    func continuationPageFeedTokenWins() {
         let response: [String: Any] = [
             "continuationContents": [
                 "sectionListContinuation": [
@@ -50,16 +50,16 @@ struct HomeContinuationTokenTests {
                 ]
             ]
         ]
-        let rows = await InnerTubeAPI().parseVideoGroupRowsForTesting(response)
+        let rows = InnerTubeAPI().parseVideoGroupRowsForTesting(response)
         #expect(rows.last(where: { $0.nextPageToken != nil })?.nextPageToken == "FEED-PAGE-3")
     }
 
     @Test("without a feed token a shelf's token is still used")
-    func shelfTokenAsFallback() async {
+    func shelfTokenAsFallback() {
         let response: [String: Any] = [
             "contents": ["sectionListRenderer": ["contents": [shelf("SHELF-ONLY")]]]
         ]
-        let rows = await InnerTubeAPI().parseVideoGroupRowsForTesting(response)
+        let rows = InnerTubeAPI().parseVideoGroupRowsForTesting(response)
         #expect(rows.last(where: { $0.nextPageToken != nil })?.nextPageToken == "SHELF-ONLY")
     }
 }

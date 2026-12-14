@@ -9,14 +9,20 @@ extension InnerTubeAPI {
 
     // MARK: - Visitor data helper
 
-    /// Extracts `responseContext.visitorData` from a browse response and stores it.
-    /// The stored token is included in subsequent home-feed requests so YouTube can
-    /// tailor recommendations to this specific device/session.
-    func updateVisitorData(from response: [String: Any]) {
+    /// `responseContext.visitorData` of a browse response, if any.
+    static func responseVisitorData(_ response: [String: Any]) -> String? {
         guard let ctx = response["responseContext"] as? [String: Any],
             let vd = ctx["visitorData"] as? String, !vd.isEmpty
-        else { return }
-        visitorData = vd
+        else { return nil }
+        return vd
+    }
+
+    /// Stores a browse response's `visitorData` (`responseVisitorData`). The stored token is
+    /// included in subsequent home-feed requests so YouTube can tailor recommendations to this
+    /// specific device/session.
+    func updateVisitorData(_ value: String?) {
+        guard let value else { return }
+        visitorData = value
     }
 
     // MARK: - Home
@@ -37,8 +43,10 @@ extension InnerTubeAPI {
             isAuth
             ? try await send(profile: .tv, endpoint: "browse", body: body)
             : try await send(profile: .web, endpoint: "browse", body: body)
-        updateVisitorData(from: data)
-        return try parseVideoGroup(from: data, title: BrowseSection.SectionType.home.defaultTitle)
+        updateVisitorData(Self.responseVisitorData(data))
+        return try await parsed(data) {
+            try self.parseVideoGroup(from: $0, title: BrowseSection.SectionType.home.defaultTitle)
+        }
     }
 
     /// Fetches the home feed as multiple named shelves (TYPE_ROW in Android).
@@ -57,8 +65,8 @@ extension InnerTubeAPI {
             isAuth
             ? try await send(profile: .tv, endpoint: "browse", body: body)
             : try await send(profile: .web, endpoint: "browse", body: body)
-        updateVisitorData(from: data)
-        let rows = parseVideoGroupRows(from: data)
+        updateVisitorData(Self.responseVisitorData(data))
+        let rows = try await parsed(data) { self.parseVideoGroupRows(from: $0) }
         tubeLog.notice("fetchHomeRows → \(rows.count, privacy: .public) shelves")
         let rowShortsDetail = rows.map { row -> String in
             let s = row.videos.filter { $0.isShort }.count
@@ -79,7 +87,7 @@ extension InnerTubeAPI {
             body["browseId"] = "FEsubscriptions"
         }
         let data = try await send(profile: .tv, endpoint: "browse", body: body)
-        let group = try parseVideoGroup(from: data, title: "Subscriptions")
+        let group = try await parsed(data) { try self.parseVideoGroup(from: $0, title: "Subscriptions") }
         // Preserve the API's arrival order — YouTube returns tiles in the order
         // it considers most relevant. Sorting by date re-inserts new pages'
         // videos between existing ones instead of appending them.
@@ -99,7 +107,7 @@ extension InnerTubeAPI {
         let guideData = try await send(profile: .tv, endpoint: "guide", body: guideBody)
         let guideKeys = Array(guideData.keys.sorted().prefix(8))
         tubeLog.notice("fetchSubscribedChannels guide top-level keys: \(guideKeys, privacy: .public)")
-        let guideChannels = parseGuideChannels(from: guideData)
+        let guideChannels = try await parsed(guideData) { self.parseGuideChannels(from: $0) }
         tubeLog.notice("fetchSubscribedChannels guide → \(guideChannels.count, privacy: .public) channels")
         if !guideChannels.isEmpty { return guideChannels }
 
@@ -108,7 +116,7 @@ extension InnerTubeAPI {
         var tvBody = makeBody(client: .tv)
         tvBody["browseId"] = "FEsubscriptions"
         let tvData = try await send(profile: .tv, endpoint: "browse", body: tvBody)
-        return parseSubscribedChannels(from: tvData)
+        return try await parsed(tvData) { self.parseSubscribedChannels(from: $0) }
     }
 
     /// Fetches watch history (requires auth).
@@ -118,7 +126,7 @@ extension InnerTubeAPI {
             body["browseId"] = "FEhistory"
         }
         let data = try await send(profile: .tv, endpoint: "browse", body: body)
-        return try parseVideoGroup(from: data, title: "History")
+        return try await parsed(data) { try self.parseVideoGroup(from: $0, title: "History") }
     }
 
     // MARK: - Search
@@ -136,7 +144,7 @@ extension InnerTubeAPI {
             }
         }
         let data = try await send(profile: .web, endpoint: "search", body: body)
-        return try parseVideoGroup(from: data, title: "Search: \(query)")
+        return try await parsed(data) { try self.parseVideoGroup(from: $0, title: "Search: \(query)") }
     }
 
     public func fetchSearchSuggestions(query: String) async throws -> [String] {

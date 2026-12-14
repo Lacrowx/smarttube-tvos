@@ -65,19 +65,19 @@ struct VideoAgeTests {
     }
 
     @Test("The watch page's relative date wins; its date is the fallback; neither gives nil")
-    func primaryInfo() async throws {
+    func primaryInfo() throws {
         let api = InnerTubeAPI()
-        let relative = await api.parsePublishedDate(
+        let relative = api.parsePublishedDate(
             from: Self.watchPage([
                 "relativeDateText": ["simpleText": "Streamed 2 days ago"], "dateText": ["simpleText": "Jan 1, 2020"],
             ]))
         let age = try #require(relative).timeIntervalSinceNow
         #expect(abs(age + 2 * 86_400) < 60)
 
-        let dated = await api.parsePublishedDate(from: Self.watchPage(["dateText": ["simpleText": "Jan 1, 2020"]]))
+        let dated = api.parsePublishedDate(from: Self.watchPage(["dateText": ["simpleText": "Jan 1, 2020"]]))
         #expect(dated == InnerTubeAPI.dateFromDateText("Jan 1, 2020"))
 
-        let none = await api.parsePublishedDate(from: ["contents": ["x": 1]])
+        let none = api.parsePublishedDate(from: ["contents": ["x": 1]])
         #expect(none == nil)
     }
 }

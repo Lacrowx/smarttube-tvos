@@ -37,10 +37,10 @@ struct LockupContentTypeTests {
           "image": {"thumbnails": [{"url": "https://i.ytimg.com/vi/v1/hq.jpg"}]}}}}}
         """
 
-    private func parse(_ lockup: String) async throws -> [Video] {
+    private func parse(_ lockup: String) throws -> [Video] {
         let json = "{\"contents\": [{\"lockupViewModel\": \(lockup)}]}"
         let response = try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
-        return try await InnerTubeAPI().parseVideoGroupForTesting(response, title: nil).videos
+        return try InnerTubeAPI().parseVideoGroupForTesting(response, title: nil).videos
     }
 
     @Test("a playlist lockup is not parsed as a video")

@@ -10,18 +10,18 @@ extension InnerTubeAPI {
     // MARK: - Testing hooks
 
     /// Internal accessor so unit tests can exercise the JSON parser without a live network.
-    func parseVideoGroupForTesting(_ json: [String: Any], title: String?) throws -> VideoGroup {
+    nonisolated func parseVideoGroupForTesting(_ json: [String: Any], title: String?) throws -> VideoGroup {
         try parseVideoGroup(from: json, title: title)
     }
 
     /// Internal accessor so unit tests can exercise the multi-shelf home row parser without a live network.
-    func parseVideoGroupRowsForTesting(_ json: [String: Any]) -> [VideoGroup] {
+    nonisolated func parseVideoGroupRowsForTesting(_ json: [String: Any]) -> [VideoGroup] {
         parseVideoGroupRows(from: json)
     }
 
     // MARK: - Flat video group parser
 
-    func parseVideoGroup(from json: [String: Any], title: String?) throws -> VideoGroup {
+    nonisolated func parseVideoGroup(from json: [String: Any], title: String?) throws -> VideoGroup {
         var videos: [Video] = []
         // A shelf's own token only pages that shelf sideways; the feed's token wins.
         var (nextPageToken, shelfPageToken): (String?, String?) = (nil, nil)
@@ -287,7 +287,7 @@ extension InnerTubeAPI {
     // members-only videos too, instead of only tileRenderer-shaped ones. The third signal
     // (secondary tileMetadata line text) is TV-tile-specific layout and stays inline in
     // parseTileRenderer since other renderers don't share that structure.
-    private func isMembersOnlyVideo(overlays: [[String: Any]]?, badges: [[String: Any]]?) -> Bool {
+    nonisolated private func isMembersOnlyVideo(overlays: [[String: Any]]?, badges: [[String: Any]]?) -> Bool {
         if overlays?.contains(where: { $0["thumbnailOverlayMembershipBadgeRenderer"] != nil }) == true {
             return true
         }
@@ -304,7 +304,7 @@ extension InnerTubeAPI {
 
     // MARK: – TVHTML5 tileRenderer parser (Android TileItem methodology)
     // Mirrors: TileItem.getVideoId(), getTitle(), getThumbnails(), getBadgeText(), getChannelId()
-    private func parseTileRenderer(_ tile: [String: Any]) -> Video? {
+    nonisolated private func parseTileRenderer(_ tile: [String: Any]) -> Video? {
         // Only parse video tiles — require the content type to be explicitly set.
         // Tiles with nil or non-video contentType (e.g. ads with customData/onFirstVisibleCommand)
         // are silently dropped. Android: TILE_CONTENT_TYPE_VIDEO
@@ -627,7 +627,7 @@ extension InnerTubeAPI {
     }
 
     // MARK: – Shorts reelItemRenderer parser
-    func parseReelItemRenderer(_ r: [String: Any]) -> Video? {
+    nonisolated func parseReelItemRenderer(_ r: [String: Any]) -> Video? {
         guard let videoId = r["videoId"] as? String else { return nil }
         let title = (r["headline"] as? [String: Any]).flatMap { extractText($0) } ?? ""
         let thumbnails = (r["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
@@ -678,7 +678,7 @@ extension InnerTubeAPI {
     }
 
     // MARK: – WEB videoRenderer parser
-    func parseVideoRenderer(_ r: [String: Any]) -> Video? {
+    nonisolated func parseVideoRenderer(_ r: [String: Any]) -> Video? {
         guard let videoId = r["videoId"] as? String else { return nil }
         let title =
             (r["title"] as? [String: Any]).flatMap { extractText($0) }
@@ -801,7 +801,7 @@ extension InnerTubeAPI {
     // MARK: – WEB playlistVideoRenderer parser (BUG-012 fix)
     // Playlist video items use shortBylineText/shortViewCountText instead of
     // ownerText/viewCountText which parseVideoRenderer expects.
-    private func parsePlaylistVideoRenderer(_ r: [String: Any]) -> Video? {
+    nonisolated private func parsePlaylistVideoRenderer(_ r: [String: Any]) -> Video? {
         guard let videoId = r["videoId"] as? String else { return nil }
         // #63: drop members-only videos here too — this renderer serves the same
         // Home/Subscriptions/History feeds parseTileRenderer does (see this function's
@@ -896,7 +896,7 @@ extension InnerTubeAPI {
     /// - the `SHORTS` time-status overlay (the subscriptions feed often has only this);
     /// - `ustreamerConfig == "GgIIBQ=="` (TV subs/history tiles), as in `parseTileRenderer`;
     /// - a portrait thumbnail (height > width), as in `parseTileRenderer`.
-    private func isShortVideoRenderer(_ renderer: [String: Any], duration: TimeInterval?) -> Bool {
+    nonisolated private func isShortVideoRenderer(_ renderer: [String: Any], duration: TimeInterval?) -> Bool {
         guard ShortsLength.fits(duration, unknown: true) else { return false }
         let navigationEndpoint = renderer["navigationEndpoint"] as? [String: Any]
         if navigationEndpoint?["reelWatchEndpoint"] != nil { return true }
@@ -927,7 +927,7 @@ extension InnerTubeAPI {
     //   viewCount: overlayMetadata.secondaryText.content  (e.g. "3.3K views")
     //   thumbnail: onTap.innertubeCommand.reelWatchEndpoint.thumbnail.thumbnails[-1].url
     //              or thumbnailViewModel.image.sources[-1].url as fallback
-    func parseShortsLockupViewModel(_ r: [String: Any]) -> Video? {
+    nonisolated func parseShortsLockupViewModel(_ r: [String: Any]) -> Video? {
         // videoId — from reelWatchEndpoint inside onTap.innertubeCommand
         guard let onTap = r["onTap"] as? [String: Any],
             let command = onTap["innertubeCommand"] as? [String: Any],

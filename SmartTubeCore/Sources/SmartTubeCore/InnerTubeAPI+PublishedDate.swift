@@ -10,7 +10,7 @@ import Foundation
 extension InnerTubeAPI {
 
     /// When the video was published, or `nil` when the response doesn't say.
-    func parsePublishedDate(from json: [String: Any]) -> Date? {
+    nonisolated func parsePublishedDate(from json: [String: Any]) -> Date? {
         guard let info = Self.firstDictionary(named: "videoPrimaryInfoRenderer", in: json, depth: 0) else {
             return nil
         }

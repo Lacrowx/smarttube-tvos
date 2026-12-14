@@ -44,16 +44,16 @@ struct HomeRowsGridAndShelfTests {
         try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
     }
 
-    private func homeRows(_ gridContents: [String]) async throws -> [VideoGroup] {
+    private func homeRows(_ gridContents: [String]) throws -> [VideoGroup] {
         let response = try json(
             #"{"contents": {"richGridRenderer": {"contents": [\#(gridContents.joined(separator: ","))]}}}"#)
-        return await InnerTubeAPI().parseVideoGroupRowsForTesting(response)
+        return InnerTubeAPI().parseVideoGroupRowsForTesting(response)
     }
 
-    private func flatGroup(_ contents: [String]) async throws -> VideoGroup {
+    private func flatGroup(_ contents: [String]) throws -> VideoGroup {
         let response = try json(
             #"{"contents": {"sectionListRenderer": {"contents": [\#(contents.joined(separator: ","))]}}}"#)
-        return try await InnerTubeAPI().parseVideoGroupForTesting(response, title: nil)
+        return try InnerTubeAPI().parseVideoGroupForTesting(response, title: nil)
     }
 
     @Test("grid items are kept as the first row next to the shelves")

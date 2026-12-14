@@ -90,17 +90,17 @@ struct PlaylistsTests {
     // MARK: - Renders correct playlist rows
 
     @Test("Parses all three gridPlaylistRenderer items into PlaylistInfo rows")
-    func parsesAllPlaylistRows() async throws {
+    func parsesAllPlaylistRows() throws {
         let api = InnerTubeAPI()
-        let playlists = try await api.parsePlaylistsForTesting(mockLibraryResponse)
+        let playlists = try api.parsePlaylistsForTesting(mockLibraryResponse)
 
         #expect(playlists.count == 3, "Library grid should produce one row per playlist")
     }
 
     @Test("Each playlist row carries its id, title and thumbnail URL")
-    func playlistRowContent() async throws {
+    func playlistRowContent() throws {
         let api = InnerTubeAPI()
-        let playlists = try await api.parsePlaylistsForTesting(mockLibraryResponse)
+        let playlists = try api.parsePlaylistsForTesting(mockLibraryResponse)
 
         let favourites = try #require(playlists.first(where: { $0.id == "PLdummy0001" }))
         #expect(favourites.title == "Favourites")
@@ -114,25 +114,25 @@ struct PlaylistsTests {
     }
 
     @Test("videoCountText runs format ('12 videos') is parsed to an Int")
-    func videoCountParsedFromRuns() async throws {
+    func videoCountParsedFromRuns() throws {
         let api = InnerTubeAPI()
-        let playlists = try await api.parsePlaylistsForTesting(mockLibraryResponse)
+        let playlists = try api.parsePlaylistsForTesting(mockLibraryResponse)
         let favourites = try #require(playlists.first(where: { $0.id == "PLdummy0001" }))
         #expect(favourites.videoCount == 12)
     }
 
     @Test("videoCount plain string ('27') is parsed to an Int")
-    func videoCountParsedFromPlainString() async throws {
+    func videoCountParsedFromPlainString() throws {
         let api = InnerTubeAPI()
-        let playlists = try await api.parsePlaylistsForTesting(mockLibraryResponse)
+        let playlists = try api.parsePlaylistsForTesting(mockLibraryResponse)
         let musicMix = try #require(playlists.first(where: { $0.id == "PLdummy0003" }))
         #expect(musicMix.videoCount == 27)
     }
 
     @Test("Empty response produces an empty playlists array")
-    func emptyResponseProducesEmptyArray() async throws {
+    func emptyResponseProducesEmptyArray() throws {
         let api = InnerTubeAPI()
-        let playlists = try await api.parsePlaylistsForTesting([:])
+        let playlists = try api.parsePlaylistsForTesting([:])
         #expect(playlists.isEmpty)
     }
 
@@ -144,7 +144,7 @@ struct PlaylistsTests {
         let before = Date()
 
         let api = InnerTubeAPI()
-        let playlists = try await api.parsePlaylistsForTesting(mockLibraryResponse)
+        let playlists = try api.parsePlaylistsForTesting(mockLibraryResponse)
 
         // Give the logging subsystem a moment to flush the entry.
         try await Task.sleep(for: .milliseconds(200))

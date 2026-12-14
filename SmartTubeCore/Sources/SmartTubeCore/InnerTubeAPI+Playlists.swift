@@ -10,7 +10,7 @@ extension InnerTubeAPI {
     // MARK: - Testing hook
 
     /// Internal accessor so unit tests can exercise the playlist parser without a live network.
-    func parsePlaylistsForTesting(_ json: [String: Any]) throws -> [PlaylistInfo] {
+    nonisolated func parsePlaylistsForTesting(_ json: [String: Any]) throws -> [PlaylistInfo] {
         try parsePlaylists(from: json)
     }
 
@@ -24,7 +24,7 @@ extension InnerTubeAPI {
         // if the live response shape differs from the mock.
         let contentsKeys = (data["contents"] as? [String: Any])?.keys.map { $0 } ?? []
         tubeLog.notice("fetchUserPlaylists FElibrary contents keys: \(contentsKeys, privacy: .public)")
-        var playlists = try parsePlaylists(from: data)
+        var playlists = try await parsed(data) { try self.parsePlaylists(from: $0) }
         // Watch Later (id "WL") is a special system playlist. On the TVHTML5 FElibrary
         // response it appears as a specialCollectionRenderer / video-item shelf rather
         // than a gridPlaylistRenderer, so parsePlaylists never picks it up. Prepend it
@@ -48,12 +48,12 @@ extension InnerTubeAPI {
             isAuth
             ? try await send(profile: .tv, endpoint: "browse", body: body)
             : try await send(profile: .web, endpoint: "browse", body: body)
-        return try parseVideoGroup(from: data, title: nil)
+        return try await parsed(data) { try self.parseVideoGroup(from: $0, title: nil) }
     }
 
     // MARK: - Private playlist parser
 
-    private func parsePlaylists(from json: [String: Any]) throws -> [PlaylistInfo] {
+    nonisolated private func parsePlaylists(from json: [String: Any]) throws -> [PlaylistInfo] {
         var playlists: [PlaylistInfo] = []
 
         // Extracts a PlaylistInfo from a renderer dict, handling both

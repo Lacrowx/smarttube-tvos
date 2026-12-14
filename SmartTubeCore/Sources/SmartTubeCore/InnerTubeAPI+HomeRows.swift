@@ -11,7 +11,7 @@ extension InnerTubeAPI {
     /// Each shelf becomes a VideoGroup with layout == .row; the feed's own grid items (signed-out
     /// Home lists them between the shelves) become the first row.
     /// If no shelves are found, falls back to the flat parser.
-    func parseVideoGroupRows(from json: [String: Any]) -> [VideoGroup] {
+    nonisolated func parseVideoGroupRows(from json: [String: Any]) -> [VideoGroup] {
         var rows: [VideoGroup] = []
         var gridVideos: [Video] = []
         // The feed's continuation wins over one found inside a section (that pages the section).

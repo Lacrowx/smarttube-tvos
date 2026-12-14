@@ -6,7 +6,7 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 extension InnerTubeAPI {
     // MARK: – WEB lockupViewModel parser (Android LockupItem methodology)
     // Mirrors: LockupItem.getVideoId(), getTitle(), getThumbnails() in CommonHelper.kt
-    func parseLockupViewModel(_ lockup: [String: Any]) -> Video? {
+    nonisolated func parseLockupViewModel(_ lockup: [String: Any]) -> Video? {
         // videoId: rendererContext.commandContext.onTap.innertubeCommand.{watchEndpoint|reelWatchEndpoint}.videoId
         // Shorts use reelWatchEndpoint; regular videos use watchEndpoint.
         guard let rendererContext = lockup["rendererContext"] as? [String: Any],
@@ -168,14 +168,14 @@ extension InnerTubeAPI {
 
     /// The first `thumbnailBadgeViewModel.text` under a lockup's thumbnail overlays that parses
     /// as a duration ("12:34", "1:02:03").
-    func lockupBadgeDuration(in obj: Any) -> TimeInterval? {
+    nonisolated func lockupBadgeDuration(in obj: Any) -> TimeInterval? {
         lockupThumbnailBadges(in: obj).lazy.compactMap { badge in
             (badge["text"] as? String).flatMap { self.parseDuration($0.trimmingCharacters(in: .whitespaces)) }
         }.first
     }
 
     /// `true` when a lockup's thumbnail overlays carry the LIVE badge.
-    func lockupBadgeIsLive(in obj: Any) -> Bool {
+    nonisolated func lockupBadgeIsLive(in obj: Any) -> Bool {
         lockupThumbnailBadges(in: obj).contains {
             ($0["badgeStyle"] as? String) == "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE"
                 || ($0["text"] as? String)?.trimmingCharacters(in: .whitespaces).uppercased() == "LIVE"
@@ -183,7 +183,7 @@ extension InnerTubeAPI {
     }
 
     /// Every `thumbnailBadgeViewModel` under a lockup's thumbnail overlays, in order.
-    private func lockupThumbnailBadges(in obj: Any, depth: Int = 0) -> [[String: Any]] {
+    nonisolated private func lockupThumbnailBadges(in obj: Any, depth: Int = 0) -> [[String: Any]] {
         guard depth < 8 else { return [] }
         if let dict = obj as? [String: Any] {
             if let badge = dict["thumbnailBadgeViewModel"] as? [String: Any] { return [badge] }

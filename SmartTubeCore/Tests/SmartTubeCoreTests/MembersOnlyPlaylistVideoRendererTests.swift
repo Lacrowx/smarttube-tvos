@@ -40,7 +40,7 @@ struct MembersOnlyPlaylistVideoRendererTests {
     }
 
     @Test("Signal 1: thumbnailOverlayMembershipBadgeRenderer drops the video")
-    func membershipOverlayDrops() async throws {
+    func membershipOverlayDrops() throws {
         let json: [String: Any] = [
             "items": [
                 makeRendererJSON(
@@ -49,12 +49,12 @@ struct MembersOnlyPlaylistVideoRendererTests {
                 )
             ]
         ]
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         #expect(group.videos.isEmpty)
     }
 
     @Test("Signal 2: metadataBadgeRenderer with MEMBERS_ONLY icon type drops the video")
-    func memberBadgeDrops() async throws {
+    func memberBadgeDrops() throws {
         let json: [String: Any] = [
             "items": [
                 makeRendererJSON(
@@ -69,14 +69,14 @@ struct MembersOnlyPlaylistVideoRendererTests {
                 )
             ]
         ]
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         #expect(group.videos.isEmpty)
     }
 
     @Test("a regular video (no membership signal) is included in the feed")
-    func regularVideoIncluded() async throws {
+    func regularVideoIncluded() throws {
         let json: [String: Any] = ["items": [makeRendererJSON(videoId: "REGULAR_1")]]
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         #expect(group.videos.count == 1)
         #expect(group.videos.first?.id == "REGULAR_1")
     }
