@@ -16,7 +16,7 @@ extension PlaybackCheck {
 
         /// The main 4K streams (VisionOS).
         let streams: @Sendable (String) async throws -> PlayerInfo
-        /// The other signed-out sources, asked only when the main streams fail.
+        /// The other signed-out sources, asked only when the main streams fail without a refusal.
         let backups: [@Sendable (String) async throws -> PlayerInfo]
         /// Whether player requests now go over IPv4 because IPv6 was refused.
         let usesIPv4: @Sendable () async -> Bool
@@ -70,11 +70,18 @@ extension PlaybackCheck {
             }
             let streamsFinding = await streamsFinding(info: info, failure: failure)
             let mainWorks = streamsFinding.status != .problem
+            let backupsFinding: Finding
+            if mainWorks {
+                backupsFinding = Finding("Backup Streams", "Not needed", .notChecked)
+            } else if case .ipBlocked? = failure as? APIError {
+                // The backups would be refused too, and each request can extend the refusal.
+                backupsFinding = Finding("Backup Streams", "Not checked", .notChecked)
+            } else {
+                backupsFinding = await self.backupsFinding(videoId: videoId)
+            }
             return [
                 streamsFinding,
-                mainWorks
-                    ? Finding("Backup Streams", "Not needed", .notChecked)
-                    : await backupsFinding(videoId: videoId),
+                backupsFinding,
                 await signedInFinding(videoId: videoId, mainWorks: mainWorks),
                 await serversFinding(info: info),
             ]

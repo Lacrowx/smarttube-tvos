@@ -14,6 +14,13 @@ final class PlaybackCheckModel {
     }
 
     private(set) var network = NetworkCheck.idle
+    @ObservationIgnored private var networkCheck: Task<Void, Never>?
+
+    /// Leaving the page releases the model and so stops a running check. Not `onDisappear`:
+    /// in a Form it can also fire when a row only scrolls out of sight.
+    isolated deinit {
+        networkCheck?.cancel()
+    }
 
     /// Read each time: the display mode and the Video Codec setting can change.
     func deviceFindings(codecSetting: AppSettings.TVVideoCodec) -> [PlaybackCheck.Finding] {
@@ -24,7 +31,7 @@ final class PlaybackCheckModel {
         ).findings
     }
 
-    func runNetworkCheck(api: InnerTubeAPI, signedIn: Bool) async {
+    func runNetworkCheck(api: InnerTubeAPI, signedIn: Bool) {
         guard network != .running else { return }
         network = .running
         let check = PlaybackCheck.Network(
@@ -35,7 +42,11 @@ final class PlaybackCheckModel {
             ],
             usesIPv4: { await api.playerRequestsUseIPv4() },
             signedInStreams: signedIn ? Self.signedInStreams(api: api) : nil)
-        network = .done(await check.run())
+        // Holds the model only weakly, so leaving the page can release it.
+        networkCheck = Task { [weak self] in
+            let findings = await check.run()
+            self?.network = .done(findings)
+        }
     }
 
     /// Whether a TV identity with the sign-in gets formats, the one that last worked first.

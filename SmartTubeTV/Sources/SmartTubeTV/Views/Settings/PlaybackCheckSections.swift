@@ -1,7 +1,8 @@
 import SmartTubeCore
 import SwiftUI
 
-/// Settings → Playback Check. The YouTube part runs when the page opens and on request.
+/// Settings → Playback Check. The YouTube part runs only from its button (every request from a
+/// refused network can extend the refusal) and stops when the page goes away.
 struct PlaybackCheckSections: View {
     @Environment(\.innerTubeAPI) private var api
     @Environment(AuthService.self) private var auth
@@ -33,12 +34,10 @@ struct PlaybackCheckSections: View {
         } header: {
             Text("YouTube on This Network")
         }
-        .task { if model.network == .idle { run() } }
     }
 
     private func run() {
-        let signedIn = auth.accessToken != nil
-        Task { await model.runNetworkCheck(api: api, signedIn: signedIn) }
+        model.runNetworkCheck(api: api, signedIn: auth.accessToken != nil)
     }
 }
 

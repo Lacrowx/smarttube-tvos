@@ -59,17 +59,33 @@ struct PlaybackCheckNetworkTests {
         #expect(finding("Streams", in: findings)?.status == .notice)
     }
 
-    @Test("Refused network: backups are asked and the sign-in is suggested")
+    @Test("Refused network: backups are not asked and the sign-in is suggested")
     func refused() async {
+        let requests = Requests()
         let findings = await network(
             streams: { _ in throw APIError.ipBlocked("bot") },
-            backups: [{ _ in throw APIError.ipBlocked("bot") }, { _ in info() }]
+            backups: [
+                { id in
+                    await requests.add(id)
+                    return info()
+                }
+            ]
         ).run()
         #expect(finding("Streams", in: findings)?.value == "Refused")
         #expect(finding("Streams", in: findings)?.status == .problem)
-        #expect(finding("Backup Streams", in: findings)?.value == "1 of 2 working")
+        #expect(finding("Backup Streams", in: findings)?.value == "Not checked")
+        #expect(await requests.log.isEmpty)
         #expect(finding("Sign-In Streams", in: findings)?.status == .notice)
         #expect(finding("Video Servers", in: findings)?.status == .notChecked)
+    }
+
+    @Test("Main streams failing without a refusal: backups are asked")
+    func mainFails() async {
+        let findings = await network(
+            streams: { _ in throw APIError.missingStreamURLs },
+            backups: [{ _ in throw APIError.missingStreamURLs }, { _ in info() }]
+        ).run()
+        #expect(finding("Backup Streams", in: findings)?.value == "1 of 2 working")
     }
 
     @Test("No playable streams says an app update is probably needed")
