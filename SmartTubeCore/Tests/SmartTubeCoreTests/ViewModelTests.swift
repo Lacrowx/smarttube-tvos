@@ -61,6 +61,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     var subscriptionGate: (@MainActor () async -> Void)?
     /// Awaited by `fetchChannelVideos` before it answers (a test can hold the requests).
     var channelVideosGate: (@MainActor () async -> Void)?
+    /// Awaited by `fetchHomeRows`, `fetchSubscriptions` and `fetchHistory` (method, token).
+    var feedGate: (@MainActor (String, String?) async -> Void)?
     /// When set, answers `search` instead of `searchResult` (a test can hold a query's answer).
     var searchHandler: (@MainActor (String) async -> VideoGroup)?
     /// Thrown only by `addToWatchLater` / `removeFromWatchLater`.
@@ -82,18 +84,21 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     func fetchHomeRows(continuationToken: String?) async throws -> [VideoGroup] {
         calls.append(Call(method: "fetchHomeRows", args: [continuationToken ?? "nil"]))
+        await feedGate?("fetchHomeRows", continuationToken)
         if let e = errorToThrow { throw e }
         return homeRowsResult
     }
 
     func fetchSubscriptions(continuationToken: String?) async throws -> VideoGroup {
         calls.append(Call(method: "fetchSubscriptions", args: [continuationToken ?? "nil"]))
+        await feedGate?("fetchSubscriptions", continuationToken)
         if let e = errorToThrow { throw e }
         return subscriptionsResult
     }
 
     func fetchHistory(continuationToken: String?) async throws -> VideoGroup {
         calls.append(Call(method: "fetchHistory", args: [continuationToken ?? "nil"]))
+        await feedGate?("fetchHistory", continuationToken)
         if let e = errorToThrow { throw e }
         return historyResult
     }
