@@ -456,7 +456,7 @@ extension PlaybackViewModel: QualityEventHandler {
             if let video = currentVideo {
                 playerLog.notice("Quality-switch 403 — invalidating cache and re-fetching player info")
                 qualityManager.selectedFormat = nil
-                await recoverFailedQualitySwitch(video: video, error: error)
+                recoverFailedQualitySwitch(video: video, error: error)
             } else {
                 isQualityChangePending = false
             }

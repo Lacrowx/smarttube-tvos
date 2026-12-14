@@ -46,7 +46,7 @@ extension PlaybackViewModel {
                         guard isCurrentLoad(video) else { return }
                         playerLog.error(
                             "❌ [quality/DASH] loadTracks timed out after 10s — triggering 403 recovery retry")
-                        await failQualityRebuild(video: video, error: nil)
+                        failQualityRebuild(video: video, error: nil)
                         return
                     }
                 }
@@ -57,7 +57,7 @@ extension PlaybackViewModel {
             else {
                 guard isCurrentLoad(video) else { return }
                 playerLog.error("❌ [quality/DASH] no tracks in remote assets — triggering 403 recovery retry")
-                await failQualityRebuild(video: video, error: nil)
+                failQualityRebuild(video: video, error: nil)
                 return
             }
 
@@ -118,7 +118,7 @@ extension PlaybackViewModel {
                     let errStr = itemError.map { "\($0)" } ?? "nil"
                     playerLog.error("❌ [quality/DASH] AVPlayerItem failed: \(errStr) — triggering 403 recovery retry")
                     guard isCurrentLoad(video) else { return }
-                    await failQualityRebuild(video: video, error: itemError)
+                    failQualityRebuild(video: video, error: itemError)
                     return
                 case .unknown:
                     continue
@@ -129,19 +129,19 @@ extension PlaybackViewModel {
             // Neither ready nor failed by the deadline: the switch failed.
             guard isCurrentLoad(video) else { return }
             playerLog.error("❌ [quality/DASH] item not ready after \(PlaybackTuning.itemStatusTimeout) — 403 recovery")
-            await failQualityRebuild(video: video, error: AVPlayerItem.statusTimeoutError)
+            failQualityRebuild(video: video, error: AVPlayerItem.statusTimeoutError)
         } catch {
             playerLog.error("❌ [quality/DASH] composition build error: \(error) — triggering 403 recovery retry")
             guard isCurrentLoad(video) else { return }
-            await failQualityRebuild(video: video, error: error)
+            failQualityRebuild(video: video, error: error)
         }
     }
 
     /// A DASH quality switch failed: back to Auto in the menu, then fresh stream URLs and a
     /// reload where it stopped.
-    private func failQualityRebuild(video: Video, error: Error?) async {
+    private func failQualityRebuild(video: Video, error: Error?) {
         selectedFormat = nil
         if statsForNerdsVisible { updateStatsSnapshot() }
-        await recoverFailedQualitySwitch(video: video, error: error)
+        recoverFailedQualitySwitch(video: video, error: error)
     }
 }

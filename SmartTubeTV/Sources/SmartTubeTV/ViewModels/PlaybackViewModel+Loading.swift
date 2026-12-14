@@ -466,6 +466,9 @@ extension PlaybackViewModel {
         // the upgrade, Phase 2 and the prefetch.
         session.cancelTasks()
         cancelUpNext()
+        // A quality switch under way: its new item's handlers would restart playback or a reload.
+        qualityManager.cancel()
+        isQualityChangePending = false
         // Reset isLoading immediately so a same-video re-open via play() does not hit
         // the early-return guard in load() before the cancelled task cleans up.
         isLoading = false
