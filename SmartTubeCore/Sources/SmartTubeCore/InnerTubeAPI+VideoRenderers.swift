@@ -345,13 +345,13 @@ extension InnerTubeAPI {
         // from an authenticated playlist fetch (e.g. the Home page's Watch Later section, which
         // goes through the TV client) always fails with "Missing playlist entry information",
         // since VideoCardView's remove action requires `Video.setVideoId`.
-        // Its place in TV responses is unverified, so a playlist's tile falls back to a bounded search
-        // of the tile — e.g. a "Remove from Watch later" menu item's playlistEditEndpoint action.
-        let isPlaylistTile = watchEndpoint?["playlistId"] != nil || reelWatchEndpoint?["playlistId"] != nil
+        // Its place in TV responses is unverified, so every tile falls back to a bounded search of
+        // the tile — e.g. a "Remove from Watch later" menu item's playlistEditEndpoint action. Not
+        // limited to tiles whose watch endpoint names a playlist: Watch Later tiles may not.
         let setVideoId =
             watchEndpoint?["playlistSetVideoId"] as? String
             ?? reelWatchEndpoint?["playlistSetVideoId"] as? String
-            ?? (isPlaylistTile ? Self.findPlaylistEntryToken(in: tile) : nil)
+            ?? Self.findPlaylistEntryToken(in: tile)
 
         // title: metadata.tileMetadataRenderer.title — Android: TileItem.getTitle()
         let tileMetadata = (tile["metadata"] as? [String: Any])?["tileMetadataRenderer"] as? [String: Any]
