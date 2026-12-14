@@ -6,20 +6,60 @@ import Testing
 @Suite("AppUpdate")
 struct AppUpdateTests {
 
+    private func releaseJSON(
+        _ tag: String, notes: String? = nil, files: [String] = ["SmartTube-5.9.ipa"], draft: Bool = false
+    ) -> [String: Any] {
+        ["tag_name": tag, "assets": files.map { ["name": $0] }, "body": notes ?? NSNull(), "draft": draft]
+    }
+
     private func release(_ tag: String, notes: String? = nil, files: [String] = ["SmartTube-5.9.ipa"]) throws -> Data {
-        var json: [String: Any] = ["tag_name": tag, "assets": files.map { ["name": $0] }]
-        json["body"] = notes ?? NSNull()
-        return try JSONSerialization.data(withJSONObject: json)
+        try JSONSerialization.data(withJSONObject: releaseJSON(tag, notes: notes, files: files))
+    }
+
+    private func newest(of releases: [[String: Any]], installed: String) throws -> AppUpdate? {
+        try AppUpdate.newest(
+            inGitHubReleases: JSONSerialization.data(withJSONObject: releases), installedVersion: installed)
     }
 
     @Test(
-        "A version is newer by its numbers, not its spelling",
+        "A version is newer by its numbers, not its spelling, and after its betas",
         arguments: [
             ("5.9", "5.8", true), ("5.10", "5.9", true), ("6.0", "5.9", true), ("5.8.1", "5.8", true),
             ("5.8", "5.8", false), ("5.8.0", "5.8", false), ("5.8", "5.8.0", false), ("5.7", "5.8", false),
+            ("v6.1-beta.1", "6.0.1", true), ("6.1-beta.10", "6.1-beta.9", true), ("6.1", "6.1-beta.3", true),
+            ("6.1-beta.3", "6.1", false), ("6.1-beta.2", "6.1-beta.2", false), ("6.0.1", "6.1-beta.1", false),
         ])
-    func newer(version: String, installed: String, expected: Bool) {
-        #expect(AppUpdate.isVersion(version, newerThan: installed) == expected)
+    func newer(version: String, installed: String, expected: Bool) throws {
+        let isNewer = try #require(ReleaseVersion(version)) > #require(ReleaseVersion(installed))
+        #expect(isNewer == expected)
+    }
+
+    @Test("Only release tags are versions", arguments: ["", "v", "6.x", "6..1", "6.1-beta", "6.1-rc.1", "-1.0"])
+    func notAVersion(text: String) {
+        #expect(ReleaseVersion(text) == nil)
+    }
+
+    @Test("A version reads as written, without the tag's v")
+    func spelling() {
+        #expect(ReleaseVersion("v6.1-beta.2")?.description == "6.1-beta.2")
+    }
+
+    @Test("Betas get the newest release, beta or not")
+    func newestRelease() throws {
+        let releases = [releaseJSON("v6.1-beta.2"), releaseJSON("v6.0.1"), releaseJSON("v6.1-beta.1")]
+        #expect(try newest(of: releases, installed: "6.0.1")?.version == "6.1-beta.2")
+        let released = [releaseJSON("v6.1")] + releases
+        #expect(try newest(of: released, installed: "6.1-beta.2")?.version == "6.1")
+    }
+
+    @Test("Betas skip drafts and releases without an .ipa")
+    func unfinishedReleases() throws {
+        let releases = [
+            releaseJSON("v6.1-beta.3", draft: true), releaseJSON("v6.1-beta.2", files: []),
+            releaseJSON("v6.1-beta.1"),
+        ]
+        #expect(try newest(of: releases, installed: "6.0.1")?.version == "6.1-beta.1")
+        #expect(try newest(of: releases, installed: "6.1-beta.1") == nil)
     }
 
     @Test("A newer release is an update")

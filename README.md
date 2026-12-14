@@ -150,6 +150,12 @@ SmartTube looks for a new release once a day and shows what changed. **Install U
 That's all: SmartTube finds atvloadly by itself. You can also check for updates in
 **Settings → About**.
 
+**Update Channel** in **Settings → About** chooses which updates you get. **Stable**, the
+default, gets releases: fewer, larger updates. **Beta** also gets betas, which come out more
+often with new features that are still being tested. Both SmartTube and atvloadly's own
+automatic updates follow the channel. Going back to Stable keeps the beta you have until a
+newer release comes out.
+
 ## Requirements
 
 | | Minimum |

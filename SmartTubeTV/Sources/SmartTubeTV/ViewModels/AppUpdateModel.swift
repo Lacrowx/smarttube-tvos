@@ -29,6 +29,7 @@ final class AppUpdateModel {
     var presented: AppUpdate?
     private(set) var lastCheck = Check.idle
     private(set) var step = Step.offer
+    private(set) var channel: UpdateChannel
 
     let installedVersion: String
     /// What the address field starts with: the network part of this Apple TV's own address.
@@ -39,7 +40,8 @@ final class AppUpdateModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: @MainActor () -> Date
     @ObservationIgnored private let tvAddress: @MainActor () -> String?
-    @ObservationIgnored private let fetch: @MainActor (_ installedVersion: String) async throws -> AppUpdate?
+    @ObservationIgnored private let fetch:
+        @MainActor (_ installedVersion: String, UpdateChannel) async throws -> AppUpdate?
     @ObservationIgnored private let find: @MainActor ([URL]) async -> (any UpdateServer)?
     @ObservationIgnored private let sleep: @MainActor (Duration) async -> Void
     @ObservationIgnored private let quit: @MainActor () -> Void
@@ -48,6 +50,7 @@ final class AppUpdateModel {
         static let lastCheck = "appUpdate.lastCheck"
         static let skippedVersion = "appUpdate.skippedVersion"
         static let serverAddress = "appUpdate.atvloadlyAddress"
+        static let channel = "appUpdate.channel"
     }
 
     init(
@@ -55,8 +58,8 @@ final class AppUpdateModel {
         defaults: UserDefaults = .standard,
         now: @escaping @MainActor () -> Date = { Date() },
         tvAddress: @escaping @MainActor () -> String? = { LocalNetworkAddress.current() },
-        fetch: @escaping @MainActor (String) async throws -> AppUpdate? = {
-            try await AppUpdate.fetch(installedVersion: $0)
+        fetch: @escaping @MainActor (String, UpdateChannel) async throws -> AppUpdate? = {
+            try await AppUpdate.fetch(installedVersion: $0, channel: $1)
         },
         find: @escaping @MainActor ([URL]) async -> (any UpdateServer)? = { await ATVLoadlyClient.find(among: $0) },
         sleep: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) },
@@ -70,6 +73,7 @@ final class AppUpdateModel {
         self.find = find
         self.sleep = sleep
         self.quit = quit
+        channel = defaults.string(forKey: Key.channel).flatMap(UpdateChannel.init) ?? .stable
     }
 
     // MARK: - Checking
@@ -101,11 +105,27 @@ final class AppUpdateModel {
         presented = nil
     }
 
+    /// Settings → Update Channel. The next daily check is due at once, and a known atvloadly
+    /// follows the channel too, for the updates it installs by itself.
+    func choose(_ channel: UpdateChannel) async {
+        guard channel != self.channel else { return }
+        self.channel = channel
+        defaults.set(channel.rawValue, forKey: Key.channel)
+        defaults.removeObject(forKey: Key.lastCheck)
+        if lastCheck != .checking { lastCheck = .idle }
+        guard let saved = savedServerAddress, let server = await find([saved]) else { return }
+        do {
+            try await server.follow(channel, app: server.installedApp(bundleID: bundleID, tvAddress: tvAddress()))
+        } catch {
+            updateLog.error("atvloadly didn't take the update channel: \(error)")
+        }
+    }
+
     private func check() async -> AppUpdate? {
         guard lastCheck != .checking else { return nil }
         lastCheck = .checking
         do {
-            let update = try await fetch(installedVersion)
+            let update = try await fetch(installedVersion, channel)
             defaults.set(now(), forKey: Key.lastCheck)
             lastCheck = update == nil ? .upToDate : .idle
             return update
@@ -133,11 +153,10 @@ final class AppUpdateModel {
             return
         }
         do {
-            let app = try await server.installedApp(
-                bundleID: Bundle.main.bundleIdentifier ?? "", tvAddress: tvAddress())
+            let app = try await server.installedApp(bundleID: bundleID, tvAddress: tvAddress())
             // Remembered only once it knows this app: any host can answer on the port.
             defaults.set(server.baseURL.absoluteString, forKey: Key.serverAddress)
-            try await server.startUpdate(of: app)
+            try await server.startUpdate(of: app, channel: channel)
             step = .installing
             await waitForInstall(of: app, by: server)
         } catch ATVLoadlyClient.Failure.notInstalledByIt {
@@ -153,13 +172,15 @@ final class AppUpdateModel {
             guard let address = ATVLoadlyClient.address(from: typedAddress) else { return nil }
             return await find([address])
         }
-        if let saved = defaults.string(forKey: Key.serverAddress).flatMap(URL.init(string:)),
-            let server = await find([saved])
-        {
+        if let saved = savedServerAddress, let server = await find([saved]) {
             return server
         }
         return await find(tvAddress().map(ATVLoadlyClient.candidates(near:)) ?? [])
     }
+
+    private var savedServerAddress: URL? { defaults.string(forKey: Key.serverAddress).flatMap(URL.init(string:)) }
+
+    private var bundleID: String { Bundle.main.bundleIdentifier ?? "" }
 
     /// The Apple TV installs the update only once the app is closed, so the app closes itself,
     /// unless the user left the update screen. The half minute before that is for showing an
@@ -192,5 +213,14 @@ final class AppUpdateModel {
         case .notInstalledByIt, nil:
             "atvloadly stopped answering."
         }
+    }
+}
+
+extension Bundle {
+    /// The release this app was built as. The release workflow writes a beta's version
+    /// ("6.1-beta.2") into Info.plist, because the app's own version can only be numbers.
+    var releaseVersion: String {
+        object(forInfoDictionaryKey: "SmartTubeReleaseVersion") as? String
+            ?? object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
     }
 }

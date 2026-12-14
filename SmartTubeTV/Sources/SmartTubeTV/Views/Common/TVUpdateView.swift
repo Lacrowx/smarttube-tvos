@@ -192,10 +192,34 @@ private struct TVUpdateChangeRow: View {
     }
 }
 
-// MARK: - TVUpdateCheckRow
+// MARK: - Settings
 
-/// Settings → About → Check for Updates.
-struct TVUpdateCheckRow: View {
+/// Settings → About: Check for Updates and the channel.
+struct TVUpdatesSection: View {
+    @Environment(AppUpdateModel.self) private var model
+
+    var body: some View {
+        Section {
+            TVUpdateCheckRow()
+            SettingsPicker(
+                "Update Channel",
+                selection: Binding(get: { model.channel }, set: { channel in Task { await model.choose(channel) } }),
+                options: UpdateChannel.allCases
+            ) { channel in
+                switch channel {
+                case .stable: Text("Stable")
+                case .beta: Text("Beta")
+                }
+            }
+        } footer: {
+            Text(
+                "Beta gets new features sooner and may have more bugs. Going back to Stable keeps the beta until a newer release comes out."
+            )
+        }
+    }
+}
+
+private struct TVUpdateCheckRow: View {
     @Environment(AppUpdateModel.self) private var model
 
     var body: some View {
@@ -264,6 +288,6 @@ private struct TVAppUpdates: ViewModifier {
             return String(version.dropFirst(argument.count))
         }
         #endif
-        return Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        return Bundle.main.releaseVersion
     }
 }

@@ -4,8 +4,15 @@ import Testing
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
+/// What atvloadly was asked to do.
+private final class ServerCalls: @unchecked Sendable {
+    var followed: [UpdateChannel] = []
+    var updatedOn: [UpdateChannel] = []
+}
+
 private struct FakeServer: UpdateServer {
     let baseURL: URL
+    let calls = ServerCalls()
     var failure: ATVLoadlyClient.Failure?
     var installing = false
     /// `isInstalling` gets no answer.
@@ -16,7 +23,8 @@ private struct FakeServer: UpdateServer {
         if let failure { throw failure }
         return try JSONDecoder().decode(ATVLoadlyClient.App.self, from: Self.record)
     }
-    func startUpdate(of app: ATVLoadlyClient.App) {}
+    func follow(_ channel: UpdateChannel, app: ATVLoadlyClient.App) { calls.followed.append(channel) }
+    func startUpdate(of app: ATVLoadlyClient.App, channel: UpdateChannel) { calls.updatedOn.append(channel) }
     func isInstalling(_ app: ATVLoadlyClient.App) throws -> Bool {
         if unanswered { throw URLError(.timedOut) }
         return installing
@@ -31,6 +39,7 @@ private final class World {
     var release: AppUpdate? = AppUpdate(version: "5.9", sections: [])
     var offline = false
     var fetches = 0
+    var fetchedChannels: [UpdateChannel] = []
     /// Where atvloadly answers.
     var server: FakeServer?
     var searches: [[String]] = []
@@ -48,8 +57,9 @@ private final class World {
     func restart() {
         model = AppUpdateModel(
             installedVersion: "5.8", defaults: defaults, now: { self.now }, tvAddress: { "192.168.1.20" },
-            fetch: { _ in
+            fetch: { _, channel in
                 self.fetches += 1
+                self.fetchedChannels.append(channel)
                 if self.offline { throw URLError(.notConnectedToInternet) }
                 return self.release
             },
@@ -127,6 +137,39 @@ struct AppUpdateModelTests {
 
         await world.model.checkNow()
         #expect(world.model.presented?.version == "5.9")
+    }
+
+    // MARK: - Channel
+
+    @Test("Stable until Beta is chosen, which is kept and checked at once")
+    func chooseBeta() async throws {
+        let world = try World()
+        #expect(world.model.channel == .stable)
+        await world.model.checkIfDue()
+        await world.model.choose(.beta)
+        world.restart()
+        #expect(world.model.channel == .beta)
+        await world.model.checkIfDue()
+        #expect(world.fetchedChannels == [.stable, .beta])
+    }
+
+    @Test("A known atvloadly follows the chosen channel and installs from it")
+    func serverFollowsChannel() async throws {
+        let world = try World()
+        try world.startServer()
+        await world.model.install()
+        let calls = try #require(world.server?.calls)
+        await world.model.choose(.beta)
+        await world.model.install()
+        #expect(calls.followed == [.beta])
+        #expect(calls.updatedOn == [.stable, .beta])
+    }
+
+    @Test("Without a known atvloadly, choosing a channel searches no network")
+    func chooseWithoutServer() async throws {
+        let world = try World()
+        await world.model.choose(.beta)
+        #expect(world.searches.isEmpty)
     }
 
     @Test("Nothing newer")

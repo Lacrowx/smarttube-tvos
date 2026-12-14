@@ -165,7 +165,7 @@ extension SettingsView {
                     appearanceRows
                 }
             case .about:
-                Section { TVUpdateCheckRow() }
+                TVUpdatesSection()
                 aboutSection
             }
         }

@@ -6,7 +6,8 @@ public protocol UpdateServer: Sendable {
     /// The server's record of the running app. `tvAddress` is this Apple TV's IP address, which
     /// tells apart several Apple TVs.
     func installedApp(bundleID: String, tvAddress: String?) async throws -> ATVLoadlyClient.App
-    func startUpdate(of app: ATVLoadlyClient.App) async throws
+    func follow(_ channel: UpdateChannel, app: ATVLoadlyClient.App) async throws
+    func startUpdate(of app: ATVLoadlyClient.App, channel: UpdateChannel) async throws
     func isInstalling(_ app: ATVLoadlyClient.App) async throws -> Bool
 }
 
@@ -17,6 +18,23 @@ public struct ATVLoadlyClient: UpdateServer {
         struct Source: Decodable, Equatable, Sendable {
             let kind: String
             let url: String
+            let filter: String
+            let prerelease: Bool
+            let autoUpdate: Bool
+
+            private enum CodingKeys: String, CodingKey {
+                case kind, url, filter, prerelease
+                case autoUpdate = "auto_update"
+            }
+
+            init(from decoder: Decoder) throws {
+                let values = try decoder.container(keyedBy: CodingKeys.self)
+                kind = try values.decodeIfPresent(String.self, forKey: .kind) ?? ""
+                url = try values.decodeIfPresent(String.self, forKey: .url) ?? ""
+                filter = try values.decodeIfPresent(String.self, forKey: .filter) ?? ""
+                prerelease = try values.decodeIfPresent(Bool.self, forKey: .prerelease) ?? false
+                autoUpdate = try values.decodeIfPresent(Bool.self, forKey: .autoUpdate) ?? false
+            }
         }
         let id: Int
         let udid: String
@@ -61,7 +79,7 @@ public struct ATVLoadlyClient: UpdateServer {
 
     static let defaultPort = 5533
     /// Selects the .ipa among a release's files.
-    static let assetFilter = #"(?i)^SmartTube-[0-9.]+\.ipa$"#
+    static let assetFilter = #"(?i)^SmartTube-[0-9.]+(-beta\.[0-9]+)?\.ipa$"#
 
     public let baseURL: URL
     private let session: URLSession
@@ -130,19 +148,34 @@ public struct ATVLoadlyClient: UpdateServer {
         return app
     }
 
-    public func startUpdate(of app: App) async throws {
+    /// Has it follow SmartTube's releases on `channel`, for this update and for its own automatic
+    /// updates, which stay as the user set them.
+    public func follow(_ channel: UpdateChannel, app: App) async throws {
         struct Source: Encodable {
             let kind = "github"
             let url = ProjectLinks.repository
             let filter = ATVLoadlyClient.assetFilter
+            let prerelease: Bool
+            let autoUpdate: Bool
+
+            private enum CodingKeys: String, CodingKey {
+                case kind, url, filter, prerelease
+                case autoUpdate = "auto_update"
+            }
         }
+        let prerelease = channel == .beta
         if let source = app.source, !source.kind.isEmpty {
             guard source.kind == "github",
                 source.url.caseInsensitiveCompare(ProjectLinks.repository) == .orderedSame
             else { throw Failure.followsOtherSource(source.url) }
-        } else {
-            try await post("api/apps/\(app.id)/source", body: JSONEncoder().encode(Source()))
+            if source.prerelease == prerelease, source.filter == Self.assetFilter { return }
         }
+        let source = Source(prerelease: prerelease, autoUpdate: app.source?.autoUpdate ?? false)
+        try await post("api/apps/\(app.id)/source", body: JSONEncoder().encode(source))
+    }
+
+    public func startUpdate(of app: App, channel: UpdateChannel) async throws {
+        try await follow(channel, app: app)
         try await post("api/apps/\(app.id)/source/update", body: Data("{}".utf8))
     }
 
