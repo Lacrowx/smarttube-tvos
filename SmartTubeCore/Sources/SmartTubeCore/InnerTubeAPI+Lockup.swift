@@ -114,7 +114,7 @@ extension InnerTubeAPI {
                     return h > w && w > 0
                 } ?? false
             if isVerticalThumbnail {
-                tubeLog.notice(
+                tubeLog.debug(
                     "lockupViewModel isShort=false but has portrait thumbnail (#41 diagnostic) id=\(videoId, privacy: .public) thumbDims=\(thumbnails?.map { "\($0["width"] ?? 0)x\($0["height"] ?? 0)" }.joined(separator: ",") ?? "nil", privacy: .public)"
                 )
             }

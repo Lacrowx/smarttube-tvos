@@ -26,11 +26,7 @@ extension InnerTubeAPI {
     static func dateFromDateText(_ text: String) -> Date? {
         let pattern = #"[A-Z][a-z]{2} \d{1,2}, \d{4}"#
         guard let range = text.range(of: pattern, options: .regularExpression) else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "MMM d, yyyy"
-        return formatter.date(from: String(text[range]))
+        return TextFormats.publishDate.date(from: String(text[range]))
     }
 
     private static func firstDictionary(named key: String, in object: Any, depth: Int) -> [String: Any]? {

@@ -70,39 +70,39 @@ extension InnerTubeAPI {
         let cal = Calendar.current
         let now = Date.now
         let startOfToday = cal.startOfDay(for: now)
-        let fmt: (Date?) -> String = { d in d.map { ISO8601DateFormatter().string(from: $0) } ?? "nil" }
+        let fmt: (Date?) -> String = { d in d?.ISO8601Format() ?? "nil" }
         switch title.lowercased() {
         case "today":
             let d = startOfToday
-            tubeLog.notice("parseSectionDate '\(title, privacy: .public)' → today (\(fmt(d), privacy: .public))")
+            tubeLog.debug("parseSectionDate '\(title, privacy: .public)' → today (\(fmt(d), privacy: .public))")
             return d
         case "yesterday":
             let d = cal.date(byAdding: .day, value: -1, to: startOfToday)
-            tubeLog.notice("parseSectionDate '\(title, privacy: .public)' → -1d (\(fmt(d), privacy: .public))")
+            tubeLog.debug("parseSectionDate '\(title, privacy: .public)' → -1d (\(fmt(d), privacy: .public))")
             return d
         case "this week":
             let d = cal.date(byAdding: .day, value: -4, to: startOfToday)
-            tubeLog.notice("parseSectionDate '\(title, privacy: .public)' → -4d (\(fmt(d), privacy: .public))")
+            tubeLog.debug("parseSectionDate '\(title, privacy: .public)' → -4d (\(fmt(d), privacy: .public))")
             return d
         case "last week":
             let d = cal.date(byAdding: .day, value: -10, to: startOfToday)
-            tubeLog.notice("parseSectionDate '\(title, privacy: .public)' → -10d (\(fmt(d), privacy: .public))")
+            tubeLog.debug("parseSectionDate '\(title, privacy: .public)' → -10d (\(fmt(d), privacy: .public))")
             return d
         case "earlier this month":
             let d = cal.date(byAdding: .day, value: -15, to: startOfToday)
-            tubeLog.notice("parseSectionDate '\(title, privacy: .public)' → -15d (\(fmt(d), privacy: .public))")
+            tubeLog.debug("parseSectionDate '\(title, privacy: .public)' → -15d (\(fmt(d), privacy: .public))")
             return d
         case "this month":
             let d = cal.date(byAdding: .day, value: -7, to: startOfToday)
-            tubeLog.notice("parseSectionDate '\(title, privacy: .public)' → -7d (\(fmt(d), privacy: .public))")
+            tubeLog.debug("parseSectionDate '\(title, privacy: .public)' → -7d (\(fmt(d), privacy: .public))")
             return d
         case "last month":
             let d = cal.date(byAdding: .month, value: -1, to: startOfToday)
-            tubeLog.notice("parseSectionDate '\(title, privacy: .public)' → -1mo (\(fmt(d), privacy: .public))")
+            tubeLog.debug("parseSectionDate '\(title, privacy: .public)' → -1mo (\(fmt(d), privacy: .public))")
             return d
         default:
             let d = parseRelativeDate(title)
-            tubeLog.notice(
+            tubeLog.debug(
                 "parseSectionDate '\(title, privacy: .public)' → relativeDate fallback → \(fmt(d), privacy: .public)")
             return d
         }
@@ -111,19 +111,14 @@ extension InnerTubeAPI {
     /// Parses "Scheduled for 5/27/26, 4:00 PM" style strings from upcoming video tiles.
     /// Returns the scheduled future date, or nil if the format is not recognised.
     nonisolated func parseScheduledDate(_ text: String) -> Date? {
-        let stripped = text.replacingOccurrences(
-            of: #"^Scheduled for\s+"#, with: "", options: .regularExpression)
-        guard stripped != text else { return nil }  // no "Scheduled for" prefix → bail early
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "M/d/yy, h:mm a"
-        if let date = formatter.date(from: stripped) {
-            tubeLog.notice(
-                "parseScheduledDate '\(text, privacy: .public)' → \(ISO8601DateFormatter().string(from: date), privacy: .public)"
-            )
+        let prefix = "Scheduled for"
+        guard text.hasPrefix(prefix) else { return nil }  // no "Scheduled for" prefix → bail early
+        let stripped = text.dropFirst(prefix.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        if let date = TextFormats.scheduledDate.date(from: stripped) {
+            tubeLog.debug("parseScheduledDate '\(text, privacy: .public)' → \(date.ISO8601Format(), privacy: .public)")
             return date
         }
-        tubeLog.notice("parseScheduledDate '\(text, privacy: .public)' → no match")
+        tubeLog.debug("parseScheduledDate '\(text, privacy: .public)' → no match")
         return nil
     }
 
@@ -144,14 +139,14 @@ extension InnerTubeAPI {
             spellingOutRelativeDate(text)
             .replacingOccurrences(of: #"^(Streamed|Premiered|Started)\s+"#, with: "", options: .regularExpression)
             .lowercased()
-        let pattern = #"(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-            let match = regex.firstMatch(in: stripped, range: NSRange(stripped.startIndex..., in: stripped)),
+        guard
+            let match = TextFormats.relativeDate.firstMatch(
+                in: stripped, range: NSRange(stripped.startIndex..., in: stripped)),
             let valueRange = Range(match.range(at: 1), in: stripped),
             let unitRange = Range(match.range(at: 2), in: stripped),
             let value = Int(stripped[valueRange])
         else {
-            tubeLog.notice("parseRelativeDate '\(text, privacy: .public)' → no regex match")
+            tubeLog.debug("parseRelativeDate '\(text, privacy: .public)' → no regex match")
             return nil
         }
         let unit = String(stripped[unitRange])
@@ -167,8 +162,8 @@ extension InnerTubeAPI {
         default: return nil
         }
         let result = Date(timeIntervalSinceNow: -seconds)
-        tubeLog.notice(
-            "parseRelativeDate '\(text, privacy: .public)' → \(value, privacy: .public) \(unit, privacy: .public)(s) ago → \(ISO8601DateFormatter().string(from: result), privacy: .public)"
+        tubeLog.debug(
+            "parseRelativeDate '\(text, privacy: .public)' → \(value, privacy: .public) \(unit, privacy: .public)(s) ago → \(result.ISO8601Format(), privacy: .public)"
         )
         return result
     }
@@ -197,9 +192,7 @@ extension InnerTubeAPI {
 
     nonisolated private func extractCompactNumber(_ text: String) -> Int? {
         // Suffix path: extract leading decimal + K/M/B multiplier (e.g. "1.5K" → 1500)
-        let pattern = #"([\d,]+(?:\.\d+)?)\s*([KkMmBb])\b"#
-        if let regex = try? NSRegularExpression(pattern: pattern),
-            let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+        if let match = TextFormats.compactNumber.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
             let numRange = Range(match.range(at: 1), in: text),
             let suffixRange = Range(match.range(at: 2), in: text)
         {
@@ -217,5 +210,41 @@ extension InnerTubeAPI {
             }
         }
         return nil
+    }
+}
+
+/// Formatters and patterns the text parsers use for every item, built once.
+enum TextFormats {
+    /// "5/27/26, 4:00 PM" of "Scheduled for 5/27/26, 4:00 PM".
+    static let scheduledDate: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "M/d/yy, h:mm a"
+        return formatter
+    }()
+
+    /// "Dec 11, 2026" (UTC).
+    static let publishDate: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "MMM d, yyyy"
+        return formatter
+    }()
+
+    /// "3 days ago": the number and the unit.
+    static let relativeDate = pattern(#"(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago"#)
+    /// "1.5K": the number and the K/M/B suffix.
+    static let compactNumber = pattern(#"([\d,]+(?:\.\d+)?)\s*([KkMmBb])\b"#)
+    /// "12,345" or "1.2K": the number and an optional K/M/B suffix.
+    static let likeCount = pattern(#"(\d[\d,.  ]*)\s?([KkMmBb]\b)?"#)
+
+    /// The patterns above are literals; a typo is caught by the tests that use them.
+    private static func pattern(_ pattern: String) -> NSRegularExpression {
+        do {
+            return try NSRegularExpression(pattern: pattern)
+        } catch {
+            preconditionFailure("invalid pattern \(pattern): \(error)")
+        }
     }
 }

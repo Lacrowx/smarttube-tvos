@@ -90,9 +90,7 @@ extension InnerTubeAPI {
 
     /// "12,345 likes" → 12345, "1.2K" → 1200, "3M" → 3000000; `nil` without a number.
     static func countFromText(_ text: String) -> Int? {
-        let pattern = #"(\d[\d,.  ]*)\s?([KkMmBb]\b)?"#
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-            let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+        guard let match = TextFormats.likeCount.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
             let numberRange = Range(match.range(at: 1), in: text)
         else { return nil }
         // A trailing separator ("12,345." at the end of a sentence) isn't part of the number.

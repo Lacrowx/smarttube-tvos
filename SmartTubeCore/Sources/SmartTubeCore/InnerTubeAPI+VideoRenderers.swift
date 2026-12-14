@@ -345,13 +345,13 @@ extension InnerTubeAPI {
         // from an authenticated playlist fetch (e.g. the Home page's Watch Later section, which
         // goes through the TV client) always fails with "Missing playlist entry information",
         // since VideoCardView's remove action requires `Video.setVideoId`.
-        // The exact location in TV responses is unverified against live data, so after the
-        // watch endpoint, fall back to a bounded search of the whole tile — e.g. a "Remove
-        // from Watch later" menu item's playlistEditEndpoint action carries `setVideoId`.
+        // Its place in TV responses is unverified, so a playlist's tile falls back to a bounded search
+        // of the tile — e.g. a "Remove from Watch later" menu item's playlistEditEndpoint action.
+        let isPlaylistTile = watchEndpoint?["playlistId"] != nil || reelWatchEndpoint?["playlistId"] != nil
         let setVideoId =
             watchEndpoint?["playlistSetVideoId"] as? String
             ?? reelWatchEndpoint?["playlistSetVideoId"] as? String
-            ?? Self.findPlaylistEntryToken(in: tile)
+            ?? (isPlaylistTile ? Self.findPlaylistEntryToken(in: tile) : nil)
 
         // title: metadata.tileMetadataRenderer.title — Android: TileItem.getTitle()
         let tileMetadata = (tile["metadata"] as? [String: Any])?["tileMetadataRenderer"] as? [String: Any]
@@ -483,7 +483,7 @@ extension InnerTubeAPI {
                     else { continue }
                     if let date = parseRelativeDate(str) {
                         publishedTimeText = spellingOutRelativeDate(str)
-                        tubeLog.notice(
+                        tubeLog.debug(
                             "tileRenderer id=\(videoId, privacy: .public) publishedTimeText='\(str, privacy: .public)'")
                         return date
                     }
@@ -495,7 +495,7 @@ extension InnerTubeAPI {
                     }
                 }
             }
-            tubeLog.notice(
+            tubeLog.debug(
                 "tileRenderer id=\(videoId, privacy: .public) publishedTimeText=nil (no date in tileMetadata)")
             return nil
         }()
@@ -742,8 +742,8 @@ extension InnerTubeAPI {
 
         let publishedTimeText: String? = (r["publishedTimeText"] as? [String: Any]).flatMap { extractText($0) }
         let publishedAt: Date? = publishedTimeText.flatMap { parseRelativeDate($0) }
-        let _ptv = publishedTimeText ?? "nil"
-        tubeLog.notice("videoRenderer id=\(videoId, privacy: .public) publishedTimeText='\(_ptv, privacy: .public)'")
+        tubeLog.debug(
+            "videoRenderer id=\(videoId, privacy: .public) published='\(publishedTimeText ?? "nil", privacy: .public)'")
 
         return Video(
             id: videoId,
@@ -833,9 +833,9 @@ extension InnerTubeAPI {
 
         let publishedTimeText: String? = (r["publishedTimeText"] as? [String: Any]).flatMap { extractText($0) }
         let publishedAt: Date? = publishedTimeText.flatMap { parseRelativeDate($0) }
-        let _ptp = publishedTimeText ?? "nil"
-        tubeLog.notice(
-            "playlistVideoRenderer id=\(videoId, privacy: .public) publishedTimeText='\(_ptp, privacy: .public)'")
+        tubeLog.debug(
+            "playlistVideoRenderer id=\(videoId, privacy: .public) publishedTimeText='\(publishedTimeText ?? "nil", privacy: .public)'"
+        )
 
         return Video(
             id: videoId,
