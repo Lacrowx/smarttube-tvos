@@ -82,6 +82,7 @@ final class PlaybackQualityManager {
     private var hlsPlaybackMaximumHeight: Int?
     private var hlsAllowedVideoCodecs: [String]?
     @ObservationIgnored private var nativeHLSProxyLoader: YTHLSProxyLoader?
+    @ObservationIgnored private var audioRenditionProxyLoader: YTHLSProxyLoader?
     var hasAppliedH264Cap: Bool = false
     @ObservationIgnored var qualityTask: Task<Void, Never>?
     @ObservationIgnored private var itemObserverTask: Task<Void, Never>?
@@ -127,6 +128,7 @@ final class PlaybackQualityManager {
         hlsPlaybackMaximumHeight = nil
         hlsAllowedVideoCodecs = nil
         nativeHLSProxyLoader = nil
+        audioRenditionProxyLoader = nil
         hasAppliedH264Cap = false
         qualityTask?.cancel()
         qualityTask = nil
@@ -269,6 +271,26 @@ final class PlaybackQualityManager {
 
     /// Master manifest the HLS proxy last served to AVFoundation, if the proxy is in use.
     var currentHLSMultivariantManifest: String? { nativeHLSProxyLoader?.lastMultivariantManifest }
+
+    /// An asset for an audio rendition playlist of the current HLS stream, requested as the
+    /// stream's own playlists are. It gets its own proxy: the resource loader holds its delegate
+    /// weakly, and the video item's proxy must outlive a rendition that fails to open.
+    func makeHLSAudioRenditionAsset(url: URL) -> AVURLAsset? {
+        guard let proxyURL = url.proxyURL else { return nil }
+        let loader = YTHLSProxyLoader(ua: hlsPlaybackUserAgent)
+        let asset = AVURLAsset(
+            url: proxyURL,
+            options: [
+                "AVURLAssetHTTPHeaderFieldsKey": [
+                    "User-Agent": hlsPlaybackUserAgent,
+                    "Origin": "https://www.youtube.com",
+                    "Referer": "https://www.youtube.com/",
+                ]
+            ])
+        asset.resourceLoader.setDelegate(loader, queue: .global(qos: .userInitiated))
+        audioRenditionProxyLoader = loader
+        return asset
+    }
 
     func makeHLSAsset(url: URL, options: [String: Any]) -> AVURLAsset {
         guard let allowedVideoCodecs = hlsAllowedVideoCodecs,

@@ -160,6 +160,34 @@ private func hlsMediaLineIsOriginalAudio(_ line: String) -> Bool {
         && data.range(of: Data("descriptive".utf8)) == nil
 }
 
+// MARK: - Audio rendition (audio-only mode)
+
+/// The audio rendition playlist to play on its own, from the audio group of the master's
+/// highest-bandwidth variant: the one in `track`'s language (an audio description only for an
+/// audio-description track), else the original, else the group's default.
+public func hlsAudioRenditionURL(in manifest: String, for track: AudioTrack?) -> URL? {
+    let lines = manifest.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
+    let bandwidth = { (line: String) in hlsAttribute("BANDWIDTH", in: line).flatMap(Int.init) ?? 0 }
+    let bestGroup =
+        lines.filter { $0.hasPrefix("#EXT-X-STREAM-INF:") }
+        .max { bandwidth($0) < bandwidth($1) }
+        .flatMap { hlsAttribute("AUDIO", in: $0) }
+    let renditions = lines.filter {
+        $0.hasPrefix("#EXT-X-MEDIA:") && hlsAttribute("TYPE", in: $0) == "AUDIO" && hlsAttribute("URI", in: $0) != nil
+            && (bestGroup == nil || hlsAttribute("GROUP-ID", in: $0) == bestGroup)
+    }
+    let inTrackLanguage = track.flatMap { track in
+        renditions.first {
+            hlsAttribute("LANGUAGE", in: $0) == track.languageCode
+                && $0.localizedCaseInsensitiveContains("descriptive") == track.isAudioDescription
+        }
+    }
+    let chosen =
+        inTrackLanguage ?? renditions.first(where: hlsMediaLineIsOriginalAudio)
+        ?? renditions.first { hlsAttribute("DEFAULT", in: $0) == "YES" } ?? renditions.first
+    return chosen.flatMap { hlsAttribute("URI", in: $0) }.flatMap { URL(string: $0) }
+}
+
 // MARK: - Selected variant lookup (Stats for Nerds)
 
 /// One `#EXT-X-STREAM-INF` entry, summarised for display.

@@ -61,7 +61,17 @@ extension PlaybackViewModel {
             return
         }
 
-        // Attempt 1: iOS client URL (already in memory, zero extra network cost).
+        // Attempt 1: the playing HLS stream's audio rendition, which starts within seconds. The
+        // adaptive audio file below takes about a minute per 20 minutes of video to open.
+        if let manifest = qualityManager.currentHLSMultivariantManifest,
+            let url = hlsAudioRenditionURL(in: manifest, for: selectedAudioTrack),
+            let asset = qualityManager.makeHLSAudioRenditionAsset(url: url)
+        {
+            if await tryLoadAudio(asset, url: url, seekTo: seekTime, liveToggle: liveToggle) { return }
+            audioOnlyLog.notice("Audio-only: HLS audio rendition failed, trying the adaptive audio URL")
+        }
+
+        // Attempt 2: iOS client URL (already in memory, zero extra network cost).
         if let url = info.bestAdaptiveAudioURL {
             let success = await tryLoadAudioURL(
                 url, userAgent: InnerTubeClients.iOS.userAgent, seekTo: seekTime, liveToggle: liveToggle)
@@ -69,7 +79,7 @@ extension PlaybackViewModel {
             audioOnlyLog.notice("Audio-only: iOS client URL failed, retrying with android_vr")
         }
 
-        // Attempt 2: android_vr client — no PO Token required for unauthenticated users.
+        // Attempt 3: android_vr client — no PO Token required for unauthenticated users.
         await retryAudioOnlyWithAndroidVR(videoId: info.video.id, seekTo: seekTime, liveToggle: liveToggle)
     }
 
@@ -81,7 +91,14 @@ extension PlaybackViewModel {
         let opts: [String: Any] = [
             "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": userAgent]
         ]
-        let asset = AVURLAsset(url: url, options: opts)
+        return await tryLoadAudio(
+            AVURLAsset(url: url, options: opts), url: url, seekTo: seekTime, liveToggle: liveToggle)
+    }
+
+    /// Checks that `asset` plays and replaces the current player item with it. Returns `true` on success.
+    private func tryLoadAudio(
+        _ asset: AVURLAsset, url: URL, seekTo seekTime: TimeInterval, liveToggle: Bool
+    ) async -> Bool {
         guard (try? await asset.load(.isPlayable)) == true else { return false }
 
         let item = AVPlayerItem(asset: asset)
