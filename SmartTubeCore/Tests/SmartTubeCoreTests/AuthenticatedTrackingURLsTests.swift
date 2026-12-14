@@ -227,6 +227,35 @@ struct AuthenticatedTrackingURLsTests {
         #expect(value("docid") == "abc123")
     }
 
+    @Test("a + in a session param reaches the server as a +, not a space")
+    func statsURLEncodesPlus() throws {
+        let session = InnerTubeAPI.TrackingSession(
+            eventId: "E", visitorMonitoring: "a+b", ofParam: "O", playlistId: nil)
+        let url = try #require(InnerTubeAPI.statsURLForTesting("playback", session: session, params: [:]))
+        #expect(url.absoluteString.contains("vm=a%2Bb"))
+    }
+
+    @Test("a caption URL keeps its encoded + when fmt=vtt is added")
+    func captionURLKeepsEncodedPlus() throws {
+        let json: [String: Any] = [
+            "playabilityStatus": ["status": "OK"],
+            "streamingData": ["hlsManifestUrl": "https://example.com/master.m3u8"],
+            "captions": [
+                "playerCaptionsTracklistRenderer": [
+                    "captionTracks": [
+                        [
+                            "baseUrl": "https://www.youtube.com/api/timedtext?v=x&signature=A%2BB&fmt=srv3",
+                            "languageCode": "en", "vssId": ".en",
+                        ]
+                    ]
+                ]
+            ],
+        ]
+        let info = try InnerTubeAPI().parsePlayerInfo(from: json, videoId: "x")
+        let url = try #require(info.captionTracks.first?.baseURL.absoluteString)
+        #expect(url == "https://www.youtube.com/api/timedtext?v=x&signature=A%2BB&fmt=vtt")
+    }
+
     @Test("tracking session is only derived when ei, vm and of are all present")
     func trackingSessionRequiresAllParams() {
         func urls(_ query: String) -> PlaybackTrackingURLs {

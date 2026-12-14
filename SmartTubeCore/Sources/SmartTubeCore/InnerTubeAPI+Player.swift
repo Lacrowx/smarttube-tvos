@@ -341,11 +341,13 @@ extension InnerTubeAPI {
                     let rawURL = URL(string: baseUrlStr)
                 else { return nil }
                 // Force WebVTT format by appending fmt=vtt to the base URL
+                // Encoded items: decoded ones would turn a "%2B" in the signature into a "+",
+                // which the server reads as a space.
                 var comps = URLComponents(url: rawURL, resolvingAgainstBaseURL: false)
-                var items = comps?.queryItems ?? []
+                var items = comps?.percentEncodedQueryItems ?? []
                 items.removeAll { $0.name == "fmt" }
                 items.append(URLQueryItem(name: "fmt", value: "vtt"))
-                comps?.queryItems = items
+                comps?.percentEncodedQueryItems = items
                 guard let baseURL = comps?.url else { return nil }
                 let languageCode = track["languageCode"] as? String ?? ""
                 let name =
@@ -457,6 +459,12 @@ extension InnerTubeAPI {
         return TrackingSession(eventId: ei, visitorMonitoring: vm, ofParam: of, playlistId: value("plid"))
     }
 
+    /// `query` with "+" encoded: `URLComponents.queryItems` leaves it as is, and the server
+    /// reads it as a space.
+    static func encodingPlus(_ query: String) -> String {
+        query.replacingOccurrences(of: "+", with: "%2B")
+    }
+
     static func formatSeconds(_ seconds: TimeInterval) -> String {
         String(format: "%.3f", max(0, seconds))
     }
@@ -488,6 +496,7 @@ extension InnerTubeAPI {
             items.append(URLQueryItem(name: "plid", value: plid))
         }
         comps.queryItems = items
+        comps.percentEncodedQuery = comps.percentEncodedQuery.map(Self.encodingPlus)
         guard let url = comps.url else {
             tubeLog.error("pingStatsEndpoint: failed to build URL for \(endpoint, privacy: .public)")
             return
@@ -570,6 +579,7 @@ extension InnerTubeAPI {
             items.append(URLQueryItem(name: "plid", value: plid))
         }
         comps.queryItems = items
+        comps.percentEncodedQuery = comps.percentEncodedQuery.map(Self.encodingPlus)
         return comps.url
     }
 }
