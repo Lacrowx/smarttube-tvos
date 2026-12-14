@@ -115,11 +115,8 @@ public final class SearchViewModel {
                 try await api.search(query: query, continuationToken: continuationToken, filter: filter)
             }
             guard generation == searchGeneration else { return }
-            if continuationToken == nil {
-                results = group.videos
-            } else {
-                results.append(contentsOf: group.videos)
-            }
+            if continuationToken == nil { results = [] }
+            results.appendNew(group.videos)
             nextPageToken = group.nextPageToken
         } catch {
             if !Task.isCancelled, generation == searchGeneration { self.error = error }
@@ -207,14 +204,15 @@ public final class ChannelViewModel {
             let grid = try? await retryWithBackoff(label: "ChannelVM") {
                 try await api.fetchChannelVideos(channelId: ch.id, continuationToken: nil)
             }
+            videos = []
             if let grid, !grid.videos.isEmpty {
-                videos = grid.videos
+                videos.appendNew(grid.videos)
                 nextPageToken = grid.nextPageToken
                 // No card shows, so none would ask for the next page.
                 if displayedVideos.isEmpty { try await fetchNextPages(channelId: ch.id) }
             } else {
                 // No Videos tab (or the request failed): show what Home has, as before.
-                videos = home.videos
+                videos.appendNew(home.videos)
                 nextPageToken = home.nextPageToken
             }
             var seen = Set<String>()
@@ -254,7 +252,7 @@ public final class ChannelViewModel {
                 try await api.fetchChannelVideos(channelId: channelId, continuationToken: token)
             }
             let shownBefore = displayedVideos.count
-            videos.append(contentsOf: group.videos)
+            videos.appendNew(group.videos)
             nextPageToken = group.nextPageToken
             guard displayedVideos.count == shownBefore else { return }
             hiddenPages += 1

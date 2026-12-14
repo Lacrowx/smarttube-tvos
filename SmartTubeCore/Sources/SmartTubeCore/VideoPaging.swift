@@ -9,3 +9,12 @@ import Foundation
 enum VideoPaging {
     static let maxHiddenPagesInARow = 5
 }
+
+extension Array where Element == Video {
+    /// Appends the videos not already in the list, keeping the first of each (a later page
+    /// can repeat one, and SwiftUI lists need unique IDs).
+    mutating func appendNew(_ videos: [Video]) {
+        var seen = Set(map(\.id))
+        append(contentsOf: videos.filter { seen.insert($0.id).inserted })
+    }
+}

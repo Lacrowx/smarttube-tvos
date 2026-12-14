@@ -104,7 +104,7 @@ public struct PlaylistView: View {
             if store.settings.compactThumbnails {
 
                 LazyVStack(spacing: 0) {
-                    ForEach(displayVideos) { video in
+                    ForEach(displayVideos, id: \.playlistEntryID) { video in
                         VideoCardView(
                             video: video, compact: true, currentPlaylistId: playlistId,
                             onSelect: {
@@ -112,7 +112,7 @@ public struct PlaylistView: View {
                                     let captured = displayVideos
                                     await CurrentQueueStore.shared.replaceAll(with: captured)
                                     let startIdx =
-                                        captured.firstIndex(where: { $0.id == video.id }) ?? 0
+                                        captured.firstIndex { $0.playlistEntryID == video.playlistEntryID } ?? 0
                                     selectedVideo = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
                                 }
                             }
@@ -134,7 +134,7 @@ public struct PlaylistView: View {
                         let rowVideos = Array(
                             displayVideos[startIdx..<min(startIdx + columnCount, displayVideos.count)])
                         HStack(alignment: .top, spacing: videoGridRowSpacing) {
-                            ForEach(rowVideos) { video in
+                            ForEach(rowVideos, id: \.playlistEntryID) { video in
                                 VideoCardView(
                                     video: video, compact: false, currentPlaylistId: playlistId,
                                     onSelect: {
@@ -142,7 +142,7 @@ public struct PlaylistView: View {
                                             let captured = displayVideos
                                             await CurrentQueueStore.shared.replaceAll(with: captured)
                                             let startIdx =
-                                                captured.firstIndex(where: { $0.id == video.id }) ?? 0
+                                                captured.firstIndex { $0.playlistEntryID == video.playlistEntryID } ?? 0
                                             selectedVideo =
                                                 await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
                                         }
@@ -189,4 +189,9 @@ public struct PlaylistView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+}
+
+private extension Video {
+    /// A playlist can hold a video twice: its position tells the two entries apart.
+    var playlistEntryID: String { "\(playlistIndex ?? -1)-\(id)" }
 }

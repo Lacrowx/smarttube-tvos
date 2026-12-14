@@ -173,8 +173,10 @@ public final class PlaylistViewModel {
         if !Task.isCancelled {
             // Tag each video with the playlistId and its position so the player
             // can navigate next/prev in the correct order. The offset accounts for
-            // previously-loaded pages so indices are monotonically increasing.
-            let offset = videos.count
+            // previously-loaded pages so indices are monotonically increasing; it follows the
+            // last index, not the count, so a hidden video can't make two entries share one
+            // (a playlist can hold a video twice, and the page tells entries apart by index).
+            let offset = (videos.last?.playlistIndex).map { $0 + 1 } ?? 0
             let tagged = group.videos.enumerated().map { (idx, v) -> Video in
                 var copy = v
                 copy.playlistId = playlistId
