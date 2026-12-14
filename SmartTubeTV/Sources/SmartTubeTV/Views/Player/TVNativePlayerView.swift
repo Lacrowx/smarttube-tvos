@@ -621,27 +621,22 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         }
 
         /// Presents `page` from the player once nothing else is: AVKit's info panel (or a closing
-        /// menu) is a presented controller, and a controller presents one at a time.
-        private func presentOverPlayer(_ page: UIViewController) {
+        /// menu) is a presented controller, and a controller presents one at a time. `presented`
+        /// runs once `page` shows.
+        private func presentOverPlayer(_ page: UIViewController, presented shown: (() -> Void)? = nil) {
             guard let controller else { return }
             guard let presented = controller.presentedViewController else {
-                controller.present(page, animated: true)
+                controller.present(page, animated: true, completion: shown)
                 return
             }
             nativeLog.notice("[native] closes \(String(describing: type(of: presented))) to present")
-            // The comments panel hid AVKit's controls and gives them back in its own close, which
-            // closing it from here skips.
-            if presented is UIHostingController<TVCommentsPage?> {
-                controller.playbackControlsIncludeInfoViews = true
-                controller.showsPlaybackControls = true
-            }
             if presented.isBeingDismissed, let coordinator = presented.transitionCoordinator {
                 coordinator.animate(alongsideTransition: nil) { [weak controller] _ in
-                    controller?.present(page, animated: true)
+                    controller?.present(page, animated: true, completion: shown)
                 }
             } else {
                 presented.dismiss(animated: false) { [weak controller] in
-                    controller?.present(page, animated: true)
+                    controller?.present(page, animated: true, completion: shown)
                 }
             }
         }
@@ -672,13 +667,17 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             var top: UIViewController = controller
             while let next = top.presentedViewController { top = next }
             guard !(top is UIHostingController<TVCommentsPage?>) else { return }
-            let page = UIHostingController<TVCommentsPage?>(rootView: nil)
+            let page = TVCommentsPanelController(rootView: nil)
             page.rootView = TVCommentsPage(
                 comments: vm.comments, videoId: videoId, startingAt: comment
-            ) { [weak page, weak controller] in
+            ) { [weak page] in
                 // Only this page: dismiss on a controller that isn't presented would close the player.
                 guard let page, page.presentingViewController != nil else { return }
                 page.dismiss(animated: true)
+            }
+            // However the panel goes: its Back, the idle timeout, UIKit's own dismissal while
+            // nothing in it has focus, or another page taking its place.
+            page.onDisappear = { [weak controller] in
                 controller?.playbackControlsIncludeInfoViews = true
                 controller?.showsPlaybackControls = true
             }
@@ -687,21 +686,23 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             page.modalPresentationStyle = .overFullScreen
             page.modalTransitionStyle = .crossDissolve
             page.view.backgroundColor = .clear
-            // AVKit's controls stay hidden while the panel is open. Anything AVKit presents over
-            // the player (its info panel) doesn't hide with them: it's closed first.
-            controller.showsPlaybackControls = false
-            if let infoPanel = controller.presentedViewController {
-                nativeLog.notice("[native] comments panel closes \(String(describing: type(of: infoPanel)))")
-                infoPanel.dismiss(animated: false) { [weak controller] in
-                    controller?.present(page, animated: true)
-                }
-            } else {
-                // Not presented after all: take the info views away until the panel closes.
-                nativeLog.notice("[native] comments panel: AVKit presents nothing to close")
-                controller.playbackControlsIncludeInfoViews = false
-                controller.present(page, animated: true)
+            // AVKit's controls and info views stay hidden while the panel is open; hidden once it
+            // shows, so a presentation UIKit drops leaves them alone.
+            presentOverPlayer(page) { [weak controller] in
+                controller?.playbackControlsIncludeInfoViews = false
+                controller?.showsPlaybackControls = false
             }
         }
+    }
+}
+
+/// The comments panel's controller, which reports its disappearance.
+private final class TVCommentsPanelController: UIHostingController<TVCommentsPage?> {
+    var onDisappear: (() -> Void)?
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        onDisappear?()
     }
 }
 

@@ -209,8 +209,10 @@ private struct TVCommentsStatus: View {
 
     var body: some View {
         if isLoading {
+            // Focusable so Back reaches the page's own close while nothing else is there.
             ProgressView()
                 .frame(maxWidth: .infinity)
+                .focusable()
         } else if failed {
             HStack(spacing: 24) {
                 Text("Couldn't load comments.")
