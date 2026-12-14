@@ -65,8 +65,13 @@ extension PlaybackViewModel {
     private func fetchAdaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
         let api = self.api
         // The second identity is also a second request: some videos' files are all refused for
-        // a while, and fresh URLs are sometimes served where the first ones weren't.
-        for identity in TVSignInIdentity.order(preferring: Self.preferredTVSignInIdentity) {
+        // a while, and fresh URLs are sometimes served where the first ones weren't. So an
+        // identity whose player script can't be fetched or prepared gives its turn to Samsung.
+        for preferred in TVSignInIdentity.order(preferring: Self.preferredTVSignInIdentity) {
+            var identity = preferred
+            if identity != .samsung, await !NChallengeSolver.shared.prepares(identity.playerVariant) {
+                identity = .samsung
+            }
             if let info = await solvedAdaptivePlayerInfo(
                 videoId: videoId, route: "TV sign-in (\(identity.rawValue))", variant: identity.playerVariant,
                 fetch: { sts in try await identity.fetch(api, videoId: videoId, signatureTimestamp: sts) })

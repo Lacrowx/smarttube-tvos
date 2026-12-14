@@ -36,7 +36,12 @@ struct YouTubePlayerScript: Sendable {
         guard let version = try await homepage.playerFacts().version,
             let scriptURL = URL(string: "https://www.youtube.com/s/player/\(version)/\(variant.rawValue)")
         else { throw URLError(.cannotParseResponse) }
-        let (scriptData, _) = try await session.data(from: scriptURL)
+        let (scriptData, response) = try await session.data(from: scriptURL)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            solverLog.error("player \(version, privacy: .public) \(variant.rawValue, privacy: .public): HTTP \(status)")
+            throw URLError(.badServerResponse)
+        }
         guard let source = String(bytes: scriptData, encoding: .utf8) else { throw URLError(.cannotDecodeContentData) }
         guard let sts = source.firstMatch(of: /signatureTimestamp:(\d+)/).flatMap({ Int($0.1) }) else {
             throw URLError(.cannotParseResponse)
@@ -116,10 +121,21 @@ actor NChallengeSolver {
         }
     }
 
+    /// Whether `variant`'s current player script can be fetched and prepared; prepares it.
+    func prepares(_ variant: YouTubePlayerScript.Variant) async -> Bool {
+        do {
+            _ = try solve([], player: try await currentPlayer(variant))
+            return true
+        } catch {
+            solverLog.error(
+                "\(variant.rawValue, privacy: .public) unusable: \(String(describing: error), privacy: .public)")
+            return false
+        }
+    }
+
     /// Solves `n` challenges (`kind` "n") or scrambled signatures (`kind` "sig") for `player`.
     func solve(_ challenges: [String], kind: String = "n", player: YouTubePlayerScript) throws -> [String: String] {
         let context = try loadedContext()
-        lastVariant = player.variant
         if preparedScript != player.id {
             solved = [:]
             context.setObject(player.source, forKeyedSubscript: "__stPlayer" as NSString)
@@ -130,6 +146,7 @@ actor NChallengeSolver {
             context.evaluateScript("delete globalThis.__stPlayer")
             preparedScript = player.id
         }
+        lastVariant = player.variant
         let missing = challenges.filter { solved[kind]?[$0] == nil }
         if !missing.isEmpty {
             context.setObject(missing, forKeyedSubscript: "__stChallenges" as NSString)
