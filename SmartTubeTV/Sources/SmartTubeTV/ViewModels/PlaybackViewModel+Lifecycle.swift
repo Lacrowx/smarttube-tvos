@@ -21,6 +21,7 @@ extension PlaybackViewModel {
         stop()
         // Nothing started for this player's loads may write state after this.
         session.generation &+= 1
+        isClosed = true
         setSleepTimer(minutes: nil)
         sleepTimerPauseObserver = nil
         webMRemuxServer?.stop()

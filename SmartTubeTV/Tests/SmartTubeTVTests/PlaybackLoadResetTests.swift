@@ -49,6 +49,20 @@ extension CurrentQueueStoreSharedSuites {
             #expect(!vm.isLoading)
         }
 
+        @Test("A new load drops the last video's skip button")
+        func loadClearsSkipButton() async {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let segment = SponsorSegment(id: UUID(), start: 10, end: 20, category: .intro)
+            vm.sponsorSegments = [segment]
+            vm.currentToastSegment = segment
+
+            vm.load(video: PlaybackFixtures.video("next"))
+
+            #expect(vm.sponsorSegments.isEmpty)
+            #expect(vm.currentToastSegment == nil)
+            await vm.session.loadTask?.value
+        }
+
         @Test("Related videos from a search that ends after the next load started are dropped")
         func staleSearchResultsAreDropped() async {
             let api = FakePlaybackAPI()

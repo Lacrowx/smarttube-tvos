@@ -39,7 +39,7 @@ extension PlaybackViewModel {
             durationObserverTask = Task { [weak self, weak item] in
                 guard let durations = item?.firstValidDurationStream else { return }
                 for await seconds in durations {
-                    guard let self, !Task.isCancelled else { return }
+                    guard let self, let item, !Task.isCancelled, item === self.player.currentItem else { return }
                     let previous = self.duration
                     self.duration = seconds
                     playerLog.notice(

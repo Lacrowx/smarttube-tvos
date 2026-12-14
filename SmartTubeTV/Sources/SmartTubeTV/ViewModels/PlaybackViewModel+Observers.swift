@@ -12,7 +12,8 @@ extension PlaybackViewModel {
     func setupTimeObserver() {
         let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: nil) { [weak self] time in
-            guard let self else { return }
+            // An item without a time yet reports NaN, which the `Int(currentTime)` log lines trap on.
+            guard let self, time.isNumeric else { return }
             let seconds = time.seconds
             Task { @MainActor [weak self] in
                 guard let self else { return }

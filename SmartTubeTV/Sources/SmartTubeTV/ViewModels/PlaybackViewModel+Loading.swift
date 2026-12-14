@@ -27,10 +27,16 @@ extension PlaybackViewModel {
             return
         }
         playerLog.notice("[load] active video \(video.id) (\(video.title.prefix(120)))")
+        isClosed = false
         loadOriginalTitle(of: video.id)
         // Cancel the previous load's tasks so we never have two concurrent API fetches for
         // the same (or different) video running at the same time.
         session.cancelTasks()
+        // The last item's ready, failed and duration handlers must not run for this video.
+        itemObserverTask?.cancel()
+        itemObserverTask = nil
+        durationObserverTask?.cancel()
+        durationObserverTask = nil
 
         // A parked, still-ready item for the same video skips the exhaustiveRetry race.
         if let parked = parkedVideoId,
@@ -120,7 +126,7 @@ extension PlaybackViewModel {
         // nor after its load fails; a queue with a next item turns Next back on below.
         relatedVideos = []
         hasNext = false
-        sponsorSegments = []
+        sponsorBlockManager.reset()
         captionsManager.reset()
         audioManager.reset()
         endCards = []
@@ -146,7 +152,7 @@ extension PlaybackViewModel {
         // one-frame gap (one run-loop cycle) where the PlayerView renders with isLoading=false,
         // making the spinner invisible until the Task runs and sets it inside loadAsync().
         isLoading = true
-        session.loadTask = loadBoundTask { await self.loadAsync(video: video) }
+        session.loadTask = task(forLoad: session.generation) { await self.loadAsync(video: video) }
 
         // Prefetch now so the whole video duration is warm-up time.
         let queueIndex = video.playlistId == CurrentQueueStore.playlistID ? video.playlistIndex : nil

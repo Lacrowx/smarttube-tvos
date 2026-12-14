@@ -237,6 +237,8 @@ public final class PlaybackViewModel {
     @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
     /// The state of the current load (`PlaybackSession`), replaced by every `load()`.
     var session = PlaybackSession()
+    /// `close()` ran and no `load()` since: tasks not bound to a load may no longer write state.
+    @ObservationIgnored var isClosed = false
     /// What plays the current video (`PlaybackRoute`); nil until a route's item starts.
     var route: PlaybackRoute? {
         get { session.route }

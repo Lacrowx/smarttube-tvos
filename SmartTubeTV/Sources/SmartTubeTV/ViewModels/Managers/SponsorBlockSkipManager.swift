@@ -46,6 +46,14 @@ public final class SponsorBlockSkipManager {
 
     // MARK: - Interface
 
+    /// A new video: the last one's segments, toast and skip in progress go.
+    public func reset() {
+        sponsorSegments = []
+        currentToastSegment = nil
+        isSkippingSegment = false
+        hasEndedPlayback = false
+    }
+
     /// Returns true if an auto-seek was triggered.
     /// Returns true if an auto-seek was triggered.
     @discardableResult
