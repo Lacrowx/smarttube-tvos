@@ -16,6 +16,8 @@ extension PlaybackViewModel {
             policy.filtersMasterManifest
             ? await qualityManager.fetchHLSVariantURLs(url: hlsURL, userAgent: policy.userAgent)
             : await fetchHLSVariantURLs(url: hlsURL)
+        // A cancelled fetch's answer (or its empty one) says nothing about the stream.
+        guard !Task.isCancelled else { return ([:], false) }
         if !fetched.isEmpty {
             PlaybackQualityManager.cacheHLSVariants(fetched, for: videoId, source: source)
             return (fetched, false)

@@ -192,6 +192,8 @@ extension PlaybackViewModel {
 
         let loader = InMemoryPlaylistLoader(playlists: playlists)
         guard let asset = loader.makeAsset(multivariantName: "master.m3u8") else { return false }
+        // The index fetches above may outlast this video's load.
+        guard isCurrentLoad(video) else { return false }
         playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)

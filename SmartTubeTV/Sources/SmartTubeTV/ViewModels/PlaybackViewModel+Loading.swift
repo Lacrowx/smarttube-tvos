@@ -35,6 +35,10 @@ extension PlaybackViewModel {
         // Cancel any previous in-flight load so we never have two concurrent API
         // fetches for the same (or different) video running at the same time.
         loadTask?.cancel()
+        // Tasks still running for the last load must not write this one's state.
+        loadGeneration &+= 1
+        backgroundUpgradeTask?.cancel()
+        backgroundUpgradeTask = nil
 
         // fix12: Same-video re-open fast path — if stop() parked the AVPlayerItem and it is
         // still .readyToPlay, bypass the entire exhaustiveRetry race (~1.27s saved per hot
@@ -167,7 +171,7 @@ extension PlaybackViewModel {
         // one-frame gap (one run-loop cycle) where the PlayerView renders with isLoading=false,
         // making the spinner invisible until the Task runs and sets it inside loadAsync().
         isLoading = true
-        loadTask = Task { await loadAsync(video: video) }
+        loadTask = loadBoundTask { await self.loadAsync(video: video) }
 
         // Kick off a background prefetch for the next video in the queue
         // so its PlayerInfo is warm in VideoPreloadCache before it is needed.
@@ -395,7 +399,7 @@ extension PlaybackViewModel {
             }
             // BUG-005 fix: guard against rapid navigation — if the user navigated away while we
             // were awaiting the player info, discard this result rather than overwrite ViewModel state.
-            guard currentVideo?.id == video.id else {
+            guard isCurrentLoad(video) else {
                 playerLog.notice("[loadAsync] superseded: discarding playerInfo for \(video.id)")
                 return
             }
@@ -461,6 +465,7 @@ extension PlaybackViewModel {
 
             // Restore saved watch position (mirrors VideoStateController)
             let savedState = await VideoStateStore.shared.state(for: video.id)
+            guard isCurrentLoad(video) else { return }
             if savedState != nil, video.isFinishedRemotely {
                 // Finished on another device: the local position is stale, start from the top.
                 await VideoStateStore.shared.clear(videoId: video.id)
@@ -481,8 +486,7 @@ extension PlaybackViewModel {
                 Task { [weak self] in
                     let variantURLs = await self?.fetchHLSVariantURLs(url: hlsURL) ?? [:]
                     // A later load may have moved on: these variants are not its quality menu.
-                    guard let self, !Task.isCancelled, !variantURLs.isEmpty, self.currentVideo?.id == video.id
-                    else { return }
+                    guard let self, !variantURLs.isEmpty, self.isCurrentLoad(video) else { return }
                     self.hlsVariantURLs = variantURLs
                     let beforeCount = self.availableFormats.count
                     self.availableFormats = PlaybackQualityManager.hlsQualityOptions(
@@ -497,6 +501,7 @@ extension PlaybackViewModel {
             }
             // Settings → video codec (VP9 / AV1): try before the regular path, which caps at 1080p H.264.
             if await tryTVPreferredCodecPlayback(video: video) { return }
+            guard isCurrentLoad(video) else { return }
             if isVisionOSInfo {
                 // H.264 setting, or nothing above 1080p: exhaustiveRetry starts with VisionOS's H.264 stream.
                 await exhaustiveRetry(video: video, originalError: nil, playerInfo: info, cached: cached)
@@ -662,7 +667,7 @@ extension PlaybackViewModel {
                         playerLog.error("❌ AVPlayerItem failed: \(err)")
                         if let video = self.currentVideo {
                             self.exhaustiveRetryTask?.cancel()
-                            self.exhaustiveRetryTask = Task {
+                            self.exhaustiveRetryTask = self.loadBoundTask {
                                 await self.reloadInPlace(video: video, originalError: item.error)
                             }
                         } else {
@@ -773,8 +778,7 @@ extension PlaybackViewModel {
             // or stop() so stale network callbacks never write to a new video's state.
             let p2Cached = cached
             let p2Info = info
-            let p2CachedTracking = cachedTrackingURLs
-            let p2AuthTask = authTrackingTask
+            let p2Tracking = trackingInputs(for: video.id)
             let p2SponsorCached = sponsorCached
             let p2Video = video
             phase2Task = Task(priority: .utility) { [weak self] in
@@ -782,12 +786,13 @@ extension PlaybackViewModel {
                     video: p2Video,
                     cached: p2Cached,
                     info: p2Info,
-                    cachedTrackingURLs: p2CachedTracking,
-                    authTrackingTask: p2AuthTask,
+                    tracking: p2Tracking,
                     sponsorCached: p2SponsorCached
                 )
             }
         } catch {
+            // A load replaced or stopped meanwhile leaves the spinner and error to the next one.
+            guard isCurrentLoad(video) else { return }
             isLoading = false
             // Ignore CancellationError — it is expected when stop() or a new load()
             // cancels an in-flight loadTask. Surfacing it would show a spurious error
@@ -825,7 +830,7 @@ extension PlaybackViewModel {
                     "⚠️ \(error.localizedDescription) from primary client (signed-in user) — routing to exhaustiveRetry for fallback clients"
                 )
                 exhaustiveRetryTask?.cancel()
-                exhaustiveRetryTask = Task { [weak self] in
+                exhaustiveRetryTask = loadBoundTask { [weak self] in
                     await self?.exhaustiveRetry(video: video, originalError: error)
                 }
             } else {
@@ -868,6 +873,8 @@ extension PlaybackViewModel {
         // exhaustiveRetryTask is left dangling otherwise.
         exhaustiveRetryTask?.cancel()
         exhaustiveRetryTask = nil
+        backgroundUpgradeTask?.cancel()
+        backgroundUpgradeTask = nil
         // Reset isLoading immediately so a same-video re-open via play() does not hit
         // the early-return guard in load() before the cancelled task cleans up.
         isLoading = false
@@ -898,185 +905,5 @@ extension PlaybackViewModel {
             NotificationCenter.default.removeObserver(obs)
             audioSessionObserver = nil
         }
-    }
-
-    // MARK: - Phase 2: Background enrichment
-
-    /// Runs concurrently with playback after Phase 1 completes.
-    /// Fetches data that is not needed to start AVPlayer: related videos, end cards,
-    /// SponsorBlock segments (cache miss only), tracking URLs, and the prefetch of the video
-    /// autoplay will play next.
-    /// All property assignments happen on @MainActor because PlaybackViewModel is @MainActor.
-    func loadAsyncPhase2(
-        video: Video,
-        cached: CachedVideoData,
-        info: PlayerInfo,
-        cachedTrackingURLs: PlaybackTrackingURLs?,
-        authTrackingTask: Task<PlaybackTrackingURLs?, Never>?,
-        sponsorCached: Bool
-    ) async {
-        guard !Task.isCancelled else { return }
-
-        // --- SponsorBlock cache miss or stale ---
-        if !sponsorCached, settings.sponsorBlockEnabled {
-            let channelIsExcluded =
-                video.channelId.map {
-                    settings.sponsorBlockExcludedChannels.keys.contains($0)
-                } ?? false
-            if !channelIsExcluded {
-                let videoId = video.id
-                let cats = settings.activeSponsorCategories
-                let minDur = settings.sponsorBlockMinSegmentDuration
-                if cached.staleFields.contains(.sponsorSegments) {
-                    // Stale data was already applied in Phase 1 — revalidate silently.
-                    Task(priority: .background) { [weak self] in
-                        guard let self else { return }
-                        let segments = await self.sponsorBlock.fetchSegments(videoId: videoId, categories: cats)
-                        await preloadCache.store(sponsorSegments: segments, for: videoId)
-                    }
-                } else {
-                    // Full miss — fetch now and apply.
-                    var segments = await sponsorBlock.fetchSegments(videoId: videoId, categories: cats)
-                    await preloadCache.store(sponsorSegments: segments, for: videoId)
-                    guard !Task.isCancelled else { return }
-                    if minDur > 0 { segments = segments.filter { ($0.end - $0.start) >= minDur } }
-                    sponsorSegments = segments
-                    playerLog.notice("[sponsorBlock] phase2 applied \(segments.count) segments for \(videoId)")
-                }
-            }
-        }
-
-        guard !Task.isCancelled else { return }
-
-        // --- Related videos + like status ---
-        // Fresh cache hit: use immediately (no network).
-        // Stale cache hit: stale data was already returned by consume() — revalidate silently in background.
-        // Full miss: live blocking fetch so relatedVideos is populated before the panel opens.
-        let nextInfo: NextInfo?
-        if let cachedNext = cached.nextInfo, !cached.staleFields.contains(.nextInfo) {
-            playerLog.notice("cache HIT: nextInfo chapters=\(cachedNext.chapters.count) (skipping network)")
-            nextInfo = cachedNext
-        } else if let staleNext = cached.nextInfo, cached.staleFields.contains(.nextInfo) {
-            playerLog.notice(
-                "SWR: nextInfo stale chapters=\(staleNext.chapters.count) — using cached, revalidating in background"
-            )
-            nextInfo = staleNext
-            let videoId = video.id
-            Task(priority: .background) { [api = self.api, preloadCache = self.preloadCache] in
-                if let fresh = try? await api.fetchNextInfo(videoId: videoId) {
-                    await preloadCache.store(nextInfo: fresh, for: videoId)
-                }
-            }
-        } else {
-            nextInfo = try? await api.fetchNextInfo(videoId: video.id)
-            if let nextInfo { await preloadCache.store(nextInfo: nextInfo, for: video.id) }
-        }
-
-        guard !Task.isCancelled else { return }
-
-        if let nextInfo, !nextInfo.relatedVideos.isEmpty {
-            relatedVideos = nextInfo.relatedVideos.filter { $0.id != video.id }
-            hasNext = !relatedVideos.isEmpty
-        } else {
-            let fallbackQuery = video.title.isEmpty ? nil : video.title
-            if let query = fallbackQuery {
-                let searched = try? await api.search(query: query)
-                // A later load may have started while the search ran: these aren't its videos.
-                guard !Task.isCancelled, currentVideo?.id == video.id else { return }
-                relatedVideos =
-                    searched?.videos.filter { $0.id != video.id }.prefix(InnerTubeClients.maxVideoResults).map {
-                        $0
-                    } ?? []
-                hasNext = !relatedVideos.isEmpty
-            }
-        }
-        // If the related-videos fetch resolved hasNext=false but this is a queue
-        // video that still has a subsequent item, restore hasNext=true so the
-        // next button stays enabled for queue playback.
-        if !hasNext,
-            video.playlistId == CurrentQueueStore.playlistID,
-            let idx = video.playlistIndex
-        {
-            let queueHasNext = await CurrentQueueStore.shared.videoAt(index: idx + 1) != nil
-            guard !Task.isCancelled, currentVideo?.id == video.id else { return }
-            hasNext = queueHasNext
-        }
-        if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
-        likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
-        publishedAt = nextInfo?.publishedAt
-        reportedSubscription = nextInfo?.isSubscribed.map { (video.id, $0) }
-        if hasAuthToken {
-            Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
-        }
-        if let ch = nextInfo?.chapters, !ch.isEmpty {
-            chapters = ch
-            playerLog.notice("[chapters] applied \(ch.count) chapters for \(video.id)")
-        } else {
-            playerLog.notice(
-                "[chapters] none for \(video.id) (nextInfo chapters=\(nextInfo?.chapters.count ?? -1))")
-        }
-
-        // hasNext is now fully resolved (related videos + queue fallback). Update the
-        // Now Playing info so nextTrackCommand.isEnabled reflects the real
-        // state. Without this call the next/prev buttons only appear if hasNext was
-        // already true during phase-1 (playlist videos); for home-feed autoplay the
-        // buttons are permanently missing.
-        updateNowPlayingInfo()
-
-        guard !Task.isCancelled else { return }
-
-        // --- End cards ---
-        if let cachedCards = cached.endCards, !cached.staleFields.contains(.endCards) {
-            playerLog.notice("cache HIT: endCards (skipping network)")
-            endCards = cachedCards
-        } else if let staleCards = cached.endCards, cached.staleFields.contains(.endCards) {
-            playerLog.notice("SWR: endCards stale — using cached, revalidating in background")
-            endCards = staleCards
-            let videoId = video.id
-            Task(priority: .background) { [api = self.api, preloadCache = self.preloadCache] in
-                if let fresh = try? await api.fetchEndCards(videoId: videoId) {
-                    await preloadCache.store(endCards: fresh, for: videoId)
-                }
-            }
-        } else if !info.endCards.isEmpty {
-            endCards = info.endCards
-            playerLog.notice("endCards: \(info.endCards.count) from primary response")
-            await preloadCache.store(endCards: info.endCards, for: video.id)
-        } else {
-            do {
-                let webCards = try await api.fetchEndCards(videoId: video.id)
-                guard !Task.isCancelled else { return }
-                endCards = webCards
-                playerLog.notice("endCards: \(webCards.count) from web client fallback")
-                await preloadCache.store(endCards: webCards, for: video.id)
-            } catch {
-                playerLog.error("endCards fetch failed: \(error.localizedDescription)")
-                endCards = []
-            }
-        }
-
-        guard !Task.isCancelled else { return }
-
-        // --- Tracking URLs ---
-        let resolvedTrackingURLs = await trackingURLs(
-            cached: cachedTrackingURLs, accountBound: authTrackingTask, signedOut: info.trackingURLs, videoId: video.id)
-        guard !Task.isCancelled else { return }
-        tracker.setTrackingURLs(resolvedTrackingURLs)
-
-        // Only the video autoplay will play next: none with shuffle or loop, or from a queue.
-        let autoplaysFirstRelated = settings.autoplayEnabled && !settings.shuffleEnabled && !settings.loopEnabled
-        guard autoplaysFirstRelated, video.playlistId != CurrentQueueStore.playlistID,
-            let nextId = relatedVideos.first?.id
-        else { return }
-        let (sponsorCats, deArrowEnabled, token) = (
-            settings.activeSponsorCategories, settings.deArrowEnabled, currentAuthToken
-        )
-        playerLog.notice("[prefetch] scheduling autoplay's next video")
-        Task(priority: .background) { [preloadCache] in
-            await preloadCache.prefetch(
-                videoId: nextId, sponsorCategories: sponsorCats, authToken: token,
-                deArrowEnabled: deArrowEnabled, priority: .speculative)
-        }
-
     }
 }

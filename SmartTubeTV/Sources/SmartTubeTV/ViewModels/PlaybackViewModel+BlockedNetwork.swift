@@ -163,6 +163,11 @@ extension PlaybackViewModel {
             blockedLog.error("[\(label, privacy: .public)] server could not start")
             return false
         }
+        // Preparing the server may outlast this video's load.
+        guard isCurrentLoad(video) else {
+            server.stop()
+            return false
+        }
         playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)

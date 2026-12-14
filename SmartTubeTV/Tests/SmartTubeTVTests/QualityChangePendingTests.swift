@@ -30,3 +30,29 @@ struct QualityChangePendingTests {
         #expect(!vm.isQualityChangePending)
     }
 }
+
+@Suite("Position hold of a reload")
+@MainActor
+struct PositionHoldTests {
+    @Test("A cancelled reload ending late leaves its successor's hold in place")
+    func cancelledReloadKeepsSuccessorsHold() {
+        let vm = PlaybackViewModel()
+        let cancelled = vm.beginPositionHold()
+        let successor = vm.beginPositionHold()
+
+        vm.endPositionHold(cancelled)
+        #expect(vm.isQualityChangePending)
+        vm.endPositionHold(successor)
+        #expect(!vm.isQualityChangePending)
+    }
+
+    @Test("A reload ending after a quality change began leaves that change pending")
+    func reloadKeepsLaterQualityChange() {
+        let vm = PlaybackViewModel()
+        let hold = vm.beginPositionHold()
+        vm.isQualityChangePending = true
+
+        vm.endPositionHold(hold)
+        #expect(vm.isQualityChangePending)
+    }
+}

@@ -15,6 +15,8 @@ extension PlaybackViewModel {
     /// server and the item itself. Nothing reopens this view model's video afterwards.
     public func close() {
         stop()
+        // Nothing started for this player's loads may write state after this.
+        loadGeneration &+= 1
         setSleepTimer(minutes: nil)
         sleepTimerPauseObserver = nil
         webMRemuxServer?.stop()

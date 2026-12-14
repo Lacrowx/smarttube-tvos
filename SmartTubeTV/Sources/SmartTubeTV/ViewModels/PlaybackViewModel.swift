@@ -295,8 +295,12 @@ public final class PlaybackViewModel {
     var isQualityChangePending: Bool = false {
         didSet {
             if isQualityChangePending, !oldValue { playsAfterQualityChange = player.rate != 0 }
+            if isQualityChangePending { positionHoldTicket &+= 1 }
         }
     }
+    /// Changes whenever `isQualityChangePending` is set, so a reload ends only its own hold
+    /// (`endPositionHold`).
+    @ObservationIgnored var positionHoldTicket = 0
     /// Whether the video was playing when the current quality change began: a paused video
     /// stays paused when the new item is ready.
     @ObservationIgnored var playsAfterQualityChange = true
@@ -330,6 +334,11 @@ public final class PlaybackViewModel {
     // Caption cues (forwarded to CaptionsManager)
     /// Tracks the in-flight loadAsync so it can be cancelled if load() is called again.
     var loadTask: Task<Void, Never>?
+    /// Bumped by `load()` and `close()`; see `PlaybackViewModel+LoadGeneration.swift`.
+    @ObservationIgnored var loadGeneration = 0
+    /// The AndroidVR upgrade after the Android progressive file started; cancelled by
+    /// `load()` and `stop()`.
+    @ObservationIgnored var backgroundUpgradeTask: Task<Void, Never>?
     /// Phase 2 background work: nextInfo, endCards, trackingURLs, neighbour prefetch.
     /// Cancelled at the start of every new load() and in stop().
     var phase2Task: Task<Void, Never>?
@@ -425,7 +434,7 @@ public final class PlaybackViewModel {
         for task in [loadTask, exhaustiveRetryTask, itemObserverTask, endObserverTask, stallObserverTask] {
             task?.cancel()
         }
-        for task in [durationObserverTask, phase2Task, prefetchTask] { task?.cancel() }
+        for task in [durationObserverTask, phase2Task, prefetchTask, backgroundUpgradeTask] { task?.cancel() }
         webMRemuxServer?.stop()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
         // Only its own: another player may be the active one by now.

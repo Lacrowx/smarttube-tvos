@@ -126,7 +126,7 @@ extension PlaybackViewModel {
     ) async {
         var pass = 1
         while true {
-            guard !Task.isCancelled else { return }
+            guard isCurrentLoad(video) else { return }
             retryAttempts = pass
             isLoading = true
             retryStatusMessage = FallbackCascade.statusMessage(pass: pass)
@@ -137,10 +137,11 @@ extension PlaybackViewModel {
 
             var sawNetworkError = false
             for source in FallbackCascade.sources {
-                guard !Task.isCancelled else { return }
+                guard isCurrentLoad(video) else { return }
                 do {
                     if try await playFallbackSource(source, video: video, pass: pass) { return }
                 } catch {
+                    guard isCurrentLoad(video) else { return }
                     if FallbackCascade.stopsCascade(error) {
                         playerLog.error("❌ blocked network reported by \(String(describing: source)) — \(error)")
                         self.error = error
@@ -156,7 +157,7 @@ extension PlaybackViewModel {
             pass += 1
         }
 
-        guard !Task.isCancelled else { return }
+        guard isCurrentLoad(video) else { return }
         playerLog.error("❌ All fallback clients failed for \(video.id)")
         error = APIError.unavailable("Unable to play this video")
         isLoading = false
@@ -178,11 +179,12 @@ extension PlaybackViewModel {
             return await tryAllStreams(video: video, info: info, label: "iOS[\(pass)]", skipMuxed: true)
         case .androidProgressive:
             let info = try await api.fetchPlayerInfoAndroid(videoId: video.id)
-            guard info.bestMuxedDownloadURL != nil else { return false }
+            guard info.bestMuxedDownloadURL != nil, isCurrentLoad(video) else { return false }
             retryStatusMessage = "Using fallback stream\u{2026}"
             guard await tryAllStreams(video: video, info: info, label: "Android[\(pass)]/muxed") else { return false }
             // The progressive file is low quality: try AndroidVR again in the background.
-            Task { [weak self] in await self?.backgroundQualityUpgrade(video: video) }
+            backgroundUpgradeTask?.cancel()
+            backgroundUpgradeTask = loadBoundTask { [weak self] in await self?.backgroundQualityUpgrade(video: video) }
             return true
         }
     }
@@ -198,9 +200,8 @@ extension PlaybackViewModel {
     func backgroundQualityUpgrade(video: Video) async {
         // Stabilisation delay — let readyToPlay fire and playback begin before replacing the item.
         try? await Task.sleep(nanoseconds: 700_000_000)
-        guard !Task.isCancelled else { return }
         // Bail if the user navigated to a different video while we were waiting.
-        guard currentVideo?.id == video.id else {
+        guard isCurrentLoad(video) else {
             playerLog.notice("[VR→HLS/upgrade] video changed — cancelling quality upgrade")
             return
         }
@@ -212,10 +213,9 @@ extension PlaybackViewModel {
         //
         // On failure: keep availableFormats = AndroidVR's format list (so the quality picker
         // shows e.g. 1080p/720p options).
-        guard !Task.isCancelled, currentVideo?.id == video.id else { return }
         do {
             let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
-            guard !Task.isCancelled, currentVideo?.id == video.id else { return }
+            guard isCurrentLoad(video) else { return }
             let vrPos = currentTime
             if vrPos > 0.5 { savedPositionToRestore = vrPos }
             if await tryAllStreams(
@@ -378,7 +378,6 @@ extension PlaybackViewModel {
     private func attemptURL(_ url: URL, for video: Video, info: PlayerInfo, label: String) async -> Bool {
         playerLog.notice("[\(label)]: \(url.logDescription)")
 
-        playerInfo = info
         let isHLSManifest = label.contains("/HLS")
         let hlsPolicy = HLSPlaybackPolicy.resolve(
             label: label, isHLS: isHLSManifest,
@@ -386,6 +385,21 @@ extension PlaybackViewModel {
             allowsHDR: AVPlayer.eligibleForHDRPlayback
         )
         let newFormats = hlsPolicy.menuFormats(from: info.formats)
+        // The variant fetch comes before any write, so an attempt whose load was replaced
+        // meanwhile leaves the next video's formats, user agent and quality cap alone.
+        var fetchedVariants: (variants: [Int: URL], fromCache: Bool)?
+        if let hlsURL = info.hlsURL, url == hlsURL {
+            fetchedVariants = await hlsVariantURLs(for: hlsURL, videoId: video.id, label: label, policy: hlsPolicy)
+        }
+        // fix235: a stale exhaustiveRetry (cancelled by load() or stop()) must not swap the
+        // AVPlayerItem under a correctly-playing video. No await from here to the swap.
+        guard isCurrentLoad(video) else {
+            playerLog.notice(
+                "⚠️ [\(label)] fix235: task cancelled or video changed (current=\(currentVideo?.id ?? "nil") expected=\(video.id)) — aborting replaceCurrentItem"
+            )
+            return false
+        }
+        playerInfo = info
         // Never reduce quality options for adaptive/HLS streams — preserve the richest set seen.
         // Exception: muxed fallback (label contains "/muxed") always resets availableFormats to
         // the muxed-only formats. This prevents stale rqh=1-blocked adaptive formats from
@@ -408,9 +422,8 @@ extension PlaybackViewModel {
 
         var effectiveURL = url
         var applyHLSHints = false
-        if let hlsURL = info.hlsURL, url == hlsURL {
-            let (allVariantURLs, variantsFromCache) = await hlsVariantURLs(
-                for: hlsURL, videoId: video.id, label: label, policy: hlsPolicy)
+        if let hlsURL = info.hlsURL, let fetchedVariants {
+            let (allVariantURLs, variantsFromCache) = fetchedVariants
             let variantURLs =
                 hlsPolicy.maximumHeight.map { cap in
                     allVariantURLs.filter { $0.key <= cap }
@@ -512,15 +525,6 @@ extension PlaybackViewModel {
                 playerLog.notice("[\(label)] HLS ABR hints cleared (Auto quality, unconstrained)")
             }
         }
-        // fix235: Guard cancellation and video identity immediately before touching the player.
-        // Covers adaptive/muxed paths: a stale exhaustiveRetry (cancelled by load() or stop())
-        // must not swap the AVPlayerItem under a correctly-playing video.
-        guard !Task.isCancelled, currentVideo?.id == video.id else {
-            playerLog.notice(
-                "⚠️ [\(label)] fix235: task cancelled or video changed (current=\(currentVideo?.id ?? "nil") expected=\(video.id)) — aborting replaceCurrentItem"
-            )
-            return false
-        }
         player.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
 
@@ -601,20 +605,6 @@ extension PlaybackViewModel {
         }
 
         playerLog.notice("[\(label)/adaptive] videoItag=\(videoItag) client=\(clientParam) audioItag=\(audioItag)")
-
-        playerInfo = info
-        let newFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
-        // Never reduce quality options — same policy as attemptURL.
-        let maxCurrentHeight = availableFormats.map(\.height).max() ?? 0
-        let maxNewHeight = newFormats.map(\.height).max() ?? 0
-        if newFormats.count > availableFormats.count || maxNewHeight > maxCurrentHeight || availableFormats.isEmpty {
-            availableFormats = newFormats
-        }
-        playerLog.notice(
-            "[\(label)/adaptive] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
-        )
-        availableCaptions = info.captionTracks
-        autoApplyCaptionPreference(tracks: info.captionTracks)
 
         let assetHeaders: [String: String] = ["User-Agent": ua]
 
@@ -723,6 +713,9 @@ extension PlaybackViewModel {
             try compAudio.insertTimeRange(timeRange, of: sourceAudioTrack, at: .zero)
 
             playerLog.notice("✅ [\(label)/adaptive] composition built — testing playback for \(video.id)")
+            // Written only now: the probe and track loads above may outlast this video's load.
+            guard isCurrentLoad(video) else { return false }
+            adoptCompositionInfo(info, label: label)
             lastAttemptedStreamURL = videoURL
             let compositeItem = AVPlayerItem(asset: composition)
             return await playPreparedItem(compositeItem, for: video, info: info, label: label)
@@ -734,6 +727,23 @@ extension PlaybackViewModel {
             )
             return false
         }
+    }
+
+    /// The player answer, quality menu and captions of a composition about to play.
+    private func adoptCompositionInfo(_ info: PlayerInfo, label: String) {
+        playerInfo = info
+        let newFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
+        // Never reduce quality options — same policy as attemptURL.
+        let maxCurrentHeight = availableFormats.map(\.height).max() ?? 0
+        let maxNewHeight = newFormats.map(\.height).max() ?? 0
+        if newFormats.count > availableFormats.count || maxNewHeight > maxCurrentHeight || availableFormats.isEmpty {
+            availableFormats = newFormats
+        }
+        playerLog.notice(
+            "[\(label)/adaptive] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
+        )
+        availableCaptions = info.captionTracks
+        autoApplyCaptionPreference(tracks: info.captionTracks)
     }
 
     /// Swaps `compositeItem` into the player and runs the shared `.readyToPlay` bookkeeping
@@ -754,7 +764,7 @@ extension PlaybackViewModel {
             compositeItem?.preferredForwardBufferDuration = 0
         }
         // fix235: Guard cancellation and video identity before touching the player.
-        guard !Task.isCancelled, currentVideo?.id == video.id else {
+        guard isCurrentLoad(video) else {
             playerLog.notice(
                 "⚠️ [\(label)/adaptive] fix235: task cancelled or video changed (current=\(currentVideo?.id ?? "nil") expected=\(video.id)) — aborting replaceCurrentItem"
             )
@@ -819,8 +829,8 @@ extension PlaybackViewModel {
             let tracking = self?.trackingInputs(for: video.id)
             await self?.loadAsyncPhase2(
                 video: video, cached: p2Cached, info: info,
-                cachedTrackingURLs: tracking?.cached ?? cached?.trackingURLs ?? nil,
-                authTrackingTask: tracking?.accountBound,
+                tracking: tracking
+                    ?? TrackingInputs(videoId: video.id, cached: cached?.trackingURLs ?? nil, accountBound: nil),
                 sponsorCached: cached?.sponsorSegments != nil
             )
         }
@@ -847,12 +857,12 @@ extension PlaybackViewModel {
         playerLog.notice("[prefetch] muxed fallback — fetching AndroidVR playerInfo in background")
         do {
             let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
-            guard !Task.isCancelled else { return }
+            guard isCurrentLoad(video) else { return }
             guard vrInfo.bestAdaptiveAudioURL != nil else {
                 playerLog.notice("[prefetch] AndroidVR returned no adaptive audio — playerInfo not upgraded")
                 return
             }
-            guard currentVideo?.id == video.id, playerInfo?.bestAdaptiveAudioURL == nil else {
+            guard playerInfo?.bestAdaptiveAudioURL == nil else {
                 playerLog.notice("[prefetch] playerInfo already upgraded or video changed — discarding prefetch result")
                 return
             }
@@ -910,154 +920,6 @@ extension PlaybackViewModel {
             playerLog.notice("⚡ [prefetch] tracks cached for preferredQuality=\(maxH)p (itag=\(itag))")
         } else {
             playerLog.notice("[prefetch] track prefetch timed out/failed for preferredQuality=\(maxH)p")
-        }
-    }
-
-    /// Rebuilds the `AVMutableComposition` during a quality switch for DASH/MP4-only videos
-    /// (where `hlsURL == nil`). Mirrors `attemptComposition` but does not reset `playerInfo`
-    /// or `availableFormats` and does not call `launchPhase2` — this is a mid-playback swap.
-    func rebuildCompositionForQuality(videoURL: URL, audioURL: URL, seekTo: TimeInterval) async {
-        let videoItag =
-            URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
-        let audioItag =
-            URLComponents(url: audioURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
-        // Always use the iOS UA regardless of URL signing (c=ANDROID or c=IOS).
-        // The initial attemptComposition path uses iOS UA for all URLs including
-        // Android-client-signed ones, and it succeeds. Using Android UA for c=ANDROID
-        // URLs was an incorrect assumption — it caused HTTP 403 instead of preventing it.
-        let ua = InnerTubeClients.iOS.userAgent
-        playerLog.notice("[quality/DASH] rebuilding composition — videoItag=\(videoItag) audioItag=\(audioItag) ua=iOS")
-
-        let videoAsset = AVURLAsset(url: videoURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
-        let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
-
-        do {
-            // ── loadTracks with 60-second timeout ────────────────────────────────────
-            // Without a timeout, rqh=1 CDN URLs hold the TCP connection open indefinitely,
-            // causing quality-switch composition to hang forever (player stays at 360p).
-            // The AsyncStream + Task.detached pattern mirrors attemptComposition to avoid
-            // @MainActor scheduling pressure on withThrowingTaskGroup child tasks.
-            let vTracks: [AVAssetTrack]
-            let aTracks: [AVAssetTrack]
-            let cachedV = AVAssetTrackCache.shared.videoTracks(for: videoURL)
-            let cachedA = AVAssetTrackCache.shared.audioTracks(for: audioURL)
-            if let cv = cachedV, let ca = cachedA, !cv.isEmpty, !ca.isEmpty {
-                vTracks = cv
-                aTracks = ca
-                playerLog.notice("⚡ [quality/DASH] loadTracks cache hit (itag=\(videoItag)) — skipping CDN round-trip")
-            } else {
-                do {
-                    if let box = await LoadedTracks.load(video: videoAsset, audio: audioAsset, timeout: .seconds(10)) {
-                        vTracks = box.video
-                        aTracks = box.audio
-                        AVAssetTrackCache.shared.store(
-                            videoTracks: vTracks, audioTracks: aTracks,
-                            videoURL: videoURL, audioURL: audioURL)
-                    } else {
-                        playerLog.error(
-                            "❌ [quality/DASH] loadTracks timed out after 10s — triggering 403 recovery retry")
-                        selectedFormat = nil
-                        if statsForNerdsVisible { updateStatsSnapshot() }
-                        if let video = currentVideo {
-                            await preloadCache.invalidatePlayerInfo(for: video.id)
-                            HLSManifestCache.shared.invalidate(for: video.id)
-                            await retryWith403Recovery(video: video, originalError: nil)
-                        }
-                        return
-                    }
-                }
-            }  // end cache-miss else
-            // ─────────────────────────────────────────────────────────────────────────
-
-            guard let sourceVideoTrack = vTracks.first,
-                let sourceAudioTrack = aTracks.first
-            else {
-                playerLog.error("❌ [quality/DASH] no tracks in remote assets — triggering 403 recovery retry")
-                selectedFormat = nil
-                if statsForNerdsVisible { updateStatsSnapshot() }
-                if let video = currentVideo {
-                    await preloadCache.invalidatePlayerInfo(for: video.id)
-                    HLSManifestCache.shared.invalidate(for: video.id)
-                    await retryWith403Recovery(video: video, originalError: nil)
-                }
-                return
-            }
-
-            let videoDuration = try await videoAsset.load(.duration)
-            let timeRange = CMTimeRange(start: .zero, duration: videoDuration)
-            let composition = AVMutableComposition()
-
-            guard
-                let compVideo = composition.addMutableTrack(
-                    withMediaType: .video,
-                    preferredTrackID: kCMPersistentTrackID_Invalid),
-                let compAudio = composition.addMutableTrack(
-                    withMediaType: .audio,
-                    preferredTrackID: kCMPersistentTrackID_Invalid)
-            else {
-                playerLog.error("❌ [quality/DASH] could not add composition tracks")
-                selectedFormat = nil
-                if statsForNerdsVisible { updateStatsSnapshot() }
-                return
-            }
-
-            try compVideo.insertTimeRange(timeRange, of: sourceVideoTrack, at: .zero)
-            try compAudio.insertTimeRange(timeRange, of: sourceAudioTrack, at: .zero)
-            playerLog.notice("✅ [quality/DASH] composition built — swapping item")
-
-            lastAttemptedStreamURL = videoURL
-            let compositeItem = AVPlayerItem(asset: composition)
-            isQualityChangePending = true
-            isSwappingItem = true
-            player.replaceCurrentItem(with: compositeItem)
-            isSwappingItem = false
-            itemObserverTask?.cancel()
-
-            for await status in compositeItem.statusStream {
-                switch status {
-                case .readyToPlay:
-                    let size = compositeItem.presentationSize
-                    let benchVid = self.currentVideo?.id ?? "nil"
-                    let benchTitle = self.currentVideo?.title ?? "nil"
-                    playerLog.notice("[benchmark] readyToPlay — quality/DASH — videoId=\(benchVid) title=\(benchTitle)")
-                    playerLog.notice(
-                        "✅ [quality/DASH] readyToPlay — presentationSize=\(Int(size.width))x\(Int(size.height))")
-                    isQualityChangePending = false
-                    // Use currentTime (preserved by time observer freeze) instead of seekTo
-                    // to honour any user seek that occurred during the DASH rebuild transition.
-                    let seekTarget = currentTime > 0 ? currentTime : seekTo
-                    playerLog.notice(
-                        "[quality/DASH] readyToPlay — seekTarget=\(seekTarget)s (currentTime=\(currentTime)s savedSeekTo=\(seekTo)s)"
-                    )
-                    if seekTarget > 0 { seek(to: seekTarget) }
-                    loadAudioTracks(from: compositeItem)
-                    resumeAfterQualityChange()
-                    return
-                case .failed:
-                    let itemError = compositeItem.error
-                    let errStr = itemError.map { "\($0)" } ?? "nil"
-                    playerLog.error("❌ [quality/DASH] AVPlayerItem failed: \(errStr) — triggering 403 recovery retry")
-                    selectedFormat = nil
-                    if statsForNerdsVisible { updateStatsSnapshot() }
-                    if let video = currentVideo {
-                        await recoverFailedQualitySwitch(video: video, error: itemError)
-                    }
-                    return
-                case .unknown:
-                    continue
-                @unknown default:
-                    continue
-                }
-            }
-        } catch {
-            playerLog.error("❌ [quality/DASH] composition build error: \(error) — triggering 403 recovery retry")
-            selectedFormat = nil
-            if statsForNerdsVisible { updateStatsSnapshot() }
-            if let video = currentVideo {
-                await recoverFailedQualitySwitch(video: video, error: error)
-            }
         }
     }
 

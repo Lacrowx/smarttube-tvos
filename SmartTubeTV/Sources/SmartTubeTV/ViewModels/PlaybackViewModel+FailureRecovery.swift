@@ -80,13 +80,13 @@ extension PlaybackViewModel {
         playerLog.notice("\(failure) reloading where it stopped")
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
-        isQualityChangePending = true
+        let hold = beginPositionHold()
         videoLoadStartedAt = Date()
         exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = Task { [weak self] in
+        exhaustiveRetryTask = loadBoundTask { [weak self] in
             guard let self else { return }
-            defer { self.isQualityChangePending = false }
             await self.reloadAfterFailure(video: video, error: error)
+            self.endPositionHold(hold)
         }
     }
 

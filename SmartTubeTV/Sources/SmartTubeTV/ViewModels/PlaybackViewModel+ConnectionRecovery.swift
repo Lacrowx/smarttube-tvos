@@ -59,7 +59,7 @@ extension PlaybackViewModel {
         connectionWatch.lastAttempt = now
         // Cancelled like any other retry when another video loads or the player closes.
         exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = Task { await reloadFromMirror(video: video, item: item) }
+        exhaustiveRetryTask = loadBoundTask { await self.reloadFromMirror(video: video, item: item) }
     }
 
     private func reloadFromMirror(video: Video, item: AVPlayerItem) async {
@@ -84,8 +84,8 @@ extension PlaybackViewModel {
         savedPositionToRestore = currentTime
         videoLoadStartedAt = Date()
         // Keeps the position while the new item isn't ready.
-        isQualityChangePending = true
-        defer { isQualityChangePending = false }
+        let hold = beginPositionHold()
+        defer { endPositionHold(hold) }
         if await tryTVPreferredCodecPlayback(video: video) { return }
         guard !Task.isCancelled else { return }
         await reloadInPlace(video: video, originalError: nil)

@@ -40,8 +40,8 @@ extension CurrentQueueStoreSharedSuites {
             vm.phase2Task = Task {
                 await vm.loadAsyncPhase2(
                     video: first, cached: await FakePreloadCache().consume(videoId: first.id),
-                    info: PlaybackFixtures.streamlessInfo(first.id, from: "iOS"), cachedTrackingURLs: nil,
-                    authTrackingTask: nil, sponsorCached: true)
+                    info: PlaybackFixtures.streamlessInfo(first.id, from: "iOS"), tracking: nil,
+                    sponsorCached: true)
             }
             let phase2 = vm.phase2Task
             await api.requestArrived("search \(first.title)")
