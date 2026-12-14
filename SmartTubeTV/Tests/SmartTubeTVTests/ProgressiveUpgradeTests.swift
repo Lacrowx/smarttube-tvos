@@ -14,7 +14,7 @@ struct ProgressiveUpgradeTests {
     private func playerOnProgressiveFile() async throws -> (PlaybackViewModel, AVPlayerItem) {
         let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
         vm.currentVideo = PlaybackFixtures.video("v")
-        let progressive = AVPlayerItem(url: try PlaybackFixtures.silentAudioFile())
+        let progressive = AVPlayerItem(url: try PlaybackFixtures.localAudioFile(seconds: 1))
         vm.player.replaceCurrentItem(with: progressive)
         for await status in progressive.statusStream(timeout: .seconds(10)) where status != .unknown { break }
         try #require(progressive.status == .readyToPlay)

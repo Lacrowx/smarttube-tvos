@@ -20,7 +20,7 @@ extension CurrentQueueStoreSharedSuites {
         {
             let audio = VideoFormat(
                 label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"mp4a.40.2\"",
-                url: try PlaybackFixtures.silentAudioFile())
+                url: try PlaybackFixtures.localAudioFile(seconds: 1))
             await api.answer(
                 .androidVR, for: first.id,
                 with: .success(
@@ -73,7 +73,7 @@ extension CurrentQueueStoreSharedSuites {
             let api = FakePlaybackAPI()
             let (vm, swap) = try await playerSwappingToAudio(api: api)
             vm.route = PlaybackRoute(.webM(hdr: false))
-            let videoItem = AVPlayerItem(url: try PlaybackFixtures.silentAudioFile())
+            let videoItem = AVPlayerItem(url: try PlaybackFixtures.localAudioFile(seconds: 1))
             vm.player.replaceCurrentItem(with: videoItem)
             await api.release("AndroidVR \(first.id)")
             await swap.value

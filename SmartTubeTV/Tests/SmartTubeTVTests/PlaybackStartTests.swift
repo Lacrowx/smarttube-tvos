@@ -48,7 +48,7 @@ extension CurrentQueueStoreSharedSuites {
             let video = PlaybackFixtures.video("v")
             let audio = VideoFormat(
                 label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"mp4a.40.2\"",
-                url: try Self.localAudioFile(seconds: 40))
+                url: try PlaybackFixtures.localAudioFile(seconds: 40))
             let info = PlayerInfo(
                 video: video, formats: [audio], hlsURL: nil, dashURL: nil, captionTracks: [], trackingURLs: nil,
                 endCards: [])
@@ -66,23 +66,6 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.currentTime >= 30)
             // The audio stream took the position over: nothing applies it again later.
             #expect(vm.session.savedPositionToRestore == nil)
-        }
-
-        /// A silent AAC file of `seconds` in a fresh temporary folder: an audio-only stream that
-        /// plays without the network.
-        private static func localAudioFile(seconds: Double) throws -> URL {
-            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let url = folder.appendingPathComponent("audio.m4a")
-            let rate = 44_100.0
-            let file = try AVAudioFile(
-                forWriting: url,
-                settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1])
-            let frames = AVAudioFrameCount(rate * seconds)
-            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames))
-            buffer.frameLength = frames
-            try file.write(from: buffer)
-            return url
         }
 
         @Test("A fallback start uses the related videos the load found prefetched")

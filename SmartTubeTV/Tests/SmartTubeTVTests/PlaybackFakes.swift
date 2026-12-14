@@ -1,4 +1,6 @@
+import AVFoundation
 import Foundation
+import Testing
 
 @testable import SmartTubeCore
 @testable import SmartTubeTV
@@ -191,25 +193,20 @@ enum PlaybackFixtures {
             dashURL: nil, captionTracks: [], trackingURLs: nil, endCards: [])
     }
 
-    /// A tenth of a second of silence: a file AVFoundation opens without a network.
-    static func silentAudioFile() throws -> URL {
-        let sampleRate: UInt32 = 8_000
-        let samples = Data(count: Int(sampleRate) / 10 * 2)
-        var header = Data("RIFF".utf8)
-        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { header += $0 } }
-        append(UInt32(36 + samples.count))
-        header += Data("WAVEfmt ".utf8)
-        append(UInt32(16))
-        append(UInt16(1))  // PCM
-        append(UInt16(1))  // mono
-        append(sampleRate)
-        append(sampleRate * 2)
-        append(UInt16(2))
-        append(UInt16(16))
-        header += Data("data".utf8)
-        append(UInt32(samples.count))
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("silence-\(UUID()).wav")
-        try (header + samples).write(to: url)
+    /// A silent AAC file of `seconds` in a fresh temporary folder: an audio-only stream that
+    /// plays without the network.
+    static func localAudioFile(seconds: Double) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("audio.m4a")
+        let rate = 44_100.0
+        let file = try AVAudioFile(
+            forWriting: url,
+            settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1])
+        let frames = AVAudioFrameCount(rate * seconds)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames))
+        buffer.frameLength = frames
+        try file.write(from: buffer)
         return url
     }
 }
