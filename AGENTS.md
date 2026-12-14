@@ -11,7 +11,7 @@ Glossary: CONTEXT.md · Docs index: docs/README.md. Design docs, plans, specs an
 
 ## Commands (always via `just`; run `just` to list)
 - `just ci` — secrets check + doc links + format check + size caps + lint + unit tests. Run before every commit.
-- `just build-tvos` — simulator build, no signing needed.
+- `just build-tvos` — simulator build, no signing needed; Swift compiler warnings fail it. `just build-tvos-release` — same, Release.
 - `just test-unit` — all unit tests (Swift Testing): `just test-core` (SmartTubeCore, `swift test` on the Mac)
   then `just test-tv` (SmartTubeTV, tvOS Simulator). Filters: `just test-unit-filter <Name>` (Core), `just test-tv-filter <Name>` (TV).
 - `just test-ui` / `just test-ui-one <id>` — tvOS UI tests (live ones need a signed-in simulator; 3 workers max, see docs/how-to/run-tests.md).

@@ -38,8 +38,12 @@ size-caps:
     cd {{root}} && scripts/check-size-caps.sh
 
 # --- build & test ------------------------------------------------------------
+# simulator builds, no signing; Swift compiler warnings fail the build
 build-tvos:
-    xcodebuild build -workspace {{workspace}} -scheme "SmartTube tvOS" -destination "generic/platform=tvOS Simulator" -derivedDataPath {{derived}} CODE_SIGNING_ALLOWED=NO -quiet
+    xcodebuild build -workspace {{workspace}} -scheme "SmartTube tvOS" -destination "generic/platform=tvOS Simulator" -derivedDataPath {{derived}} CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -quiet
+
+build-tvos-release:
+    xcodebuild build -workspace {{workspace}} -scheme "SmartTube tvOS" -configuration Release -destination "generic/platform=tvOS Simulator" -derivedDataPath {{derived}} CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES -quiet
 
 # all unit tests: SmartTubeCore on the Mac, then SmartTubeTV on the tvOS Simulator
 test-unit: test-core test-tv
