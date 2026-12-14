@@ -470,10 +470,10 @@ extension InnerTubeAPI {
         let ustreamerConfig = watchEndpoint?["ustreamerConfig"] as? String
         // GgIIBQ== encodes CONTENT_TYPE_SHORTS, but YouTube also attaches it to long-form
         // videos that appear in Shorts-adjacent shelves (subscription Shorts shelf, history,
-        // home recommendations). Guard with a 180 s ceiling — the maximum YouTube Shorts
-        // length — so only genuine Shorts are matched. When duration is unknown (nil),
+        // home recommendations). Guard with the maximum Shorts length (`ShortsLength`)
+        // so only genuine Shorts are matched. When duration is unknown (nil),
         // default to trusting the signal.
-        let isUstreamerShorts = ustreamerConfig == "GgIIBQ==" && (duration.map { $0 <= 180 } ?? true)
+        let isUstreamerShorts = ustreamerConfig == "GgIIBQ==" && ShortsLength.fits(duration, unknown: true)
 
         let isShort =
             (tile["style"] as? String) == "TILE_STYLE_YTLR_SHORTS"
@@ -482,7 +482,7 @@ extension InnerTubeAPI {
                 ($0["thumbnailOverlayTimeStatusRenderer"] as? [String: Any])?["style"] as? String == "SHORTS"
             } ?? false
             || isUstreamerShorts
-            || (isVerticalThumbnail && (duration.map { $0 <= 180 } ?? true))
+            || (isVerticalThumbnail && ShortsLength.fits(duration, unknown: true))
 
         if isUstreamerShorts {
             tubeLog.debug(
@@ -888,8 +888,8 @@ extension InnerTubeAPI {
         )
     }
 
-    /// Whether a `videoRenderer` or `playlistVideoRenderer` is a Short. Only videos of at most
-    /// 180 s (or of unknown length) can be: YouTube sometimes attaches Shorts signals to
+    /// Whether a `videoRenderer` or `playlistVideoRenderer` is a Short. Only videos that fit
+    /// `ShortsLength` (or of unknown length) can be: YouTube sometimes attaches Shorts signals to
     /// regular videos (also published as a Short, shown in Shorts-adjacent shelves, or with a
     /// portrait thumbnail such as a trailer). Any one signal is enough:
     /// - `reelWatchEndpoint` in `navigationEndpoint` (home, search, most feeds);
@@ -897,7 +897,7 @@ extension InnerTubeAPI {
     /// - `ustreamerConfig == "GgIIBQ=="` (TV subs/history tiles), as in `parseTileRenderer`;
     /// - a portrait thumbnail (height > width), as in `parseTileRenderer`.
     private func isShortVideoRenderer(_ renderer: [String: Any], duration: TimeInterval?) -> Bool {
-        guard duration.map({ $0 <= 180 }) ?? true else { return false }
+        guard ShortsLength.fits(duration, unknown: true) else { return false }
         let navigationEndpoint = renderer["navigationEndpoint"] as? [String: Any]
         if navigationEndpoint?["reelWatchEndpoint"] != nil { return true }
         let hasShortOverlay =

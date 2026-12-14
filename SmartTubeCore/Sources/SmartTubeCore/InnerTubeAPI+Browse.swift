@@ -202,27 +202,36 @@ extension InnerTubeAPI {
         // WEB client videoRenderer items in search results rarely carry reelWatchEndpoint or
         // the SHORTS overlay style, so parseVideoRenderer leaves isShort=false for most of them
         // even though they are genuine Shorts. Since the duration:short filter guarantees
-        // every result is ≤ 4 min and we searched for "#shorts", we treat any video ≤ 180 s
-        // as a Short and override isShort in-place.
+        // every result is ≤ 4 min and we searched for "#shorts", we treat any video that fits
+        // `ShortsLength` as a Short and override isShort in-place (`shortsFromSearch`).
         let shortsFilter = SearchFilter(duration: .short)
         let searchGroup = try await search(query: "#shorts", filter: shortsFilter)
-        // Accept videos already flagged isShort=true by the parser (shortsLockupViewModel sets
-        // isShort=true directly), OR any video with duration ≤ 180 s that wasn't flagged.
-        // Do NOT reject on nil duration — shortsLockupViewModel items have nil duration.
-        var shorts = searchGroup.videos.filter { $0.isShort || ($0.duration.map { $0 <= 180 } ?? false) }
-        for i in shorts.indices where !shorts[i].isShort { shorts[i].isShort = true }
-        let dropped = searchGroup.videos.filter { !($0.isShort || ($0.duration.map { $0 <= 180 } ?? false)) }
-        for v in dropped {
-            tubeLog.notice(
-                "fetchShorts DROPPED: id=\(v.id, privacy: .public) dur=\(v.duration.map { "\($0)" } ?? "nil", privacy: .public) isShort=\(v.isShort, privacy: .public) title=\(v.title.prefix(40), privacy: .public)"
-            )
-        }
+        let (shorts, dropped) = Self.shortsFromSearch(searchGroup.videos, label: "fetchShorts")
         tubeLog.notice(
             "fetchShorts search → \(searchGroup.videos.count, privacy: .public) total, \(shorts.count, privacy: .public) kept as shorts (\(dropped.count, privacy: .public) dropped), token=\(searchGroup.nextPageToken.map { String($0.prefix(16)) + "\u{2026}" } ?? "nil", privacy: .public)"
         )
         // Tag token with "srch:" so fetchShortsMore() uses only the search continuation path.
         return VideoGroup(
             title: "Shorts", videos: shorts, nextPageToken: searchGroup.nextPageToken.map { "srch:" + $0 })
+    }
+
+    /// Splits "#shorts" search results into Shorts and the rest. Videos the parser flagged
+    /// (shortsLockupViewModel sets isShort directly, with no duration) are kept, and so is any
+    /// unflagged video that fits `ShortsLength`, which is then flagged; unknown length is not.
+    static func shortsFromSearch(_ videos: [Video], label: String) -> (shorts: [Video], dropped: [Video]) {
+        var (shorts, dropped): ([Video], [Video]) = ([], [])
+        for var video in videos {
+            if video.isShort || ShortsLength.fits(video.duration, unknown: false) {
+                video.isShort = true
+                shorts.append(video)
+            } else {
+                dropped.append(video)
+                tubeLog.notice(
+                    "\(label, privacy: .public) DROPPED: id=\(video.id, privacy: .public) dur=\(video.duration.map { "\($0)" } ?? "nil", privacy: .public) title=\(video.title.prefix(40), privacy: .public)"
+                )
+            }
+        }
+        return (shorts, dropped)
     }
 
     public func fetchShortsMore(continuationToken: String) async throws -> VideoGroup {
@@ -284,14 +293,7 @@ extension InnerTubeAPI {
 
         case "srch":
             let group = try await search(query: "#shorts", continuationToken: rawToken)
-            var shorts = group.videos.filter { $0.isShort || ($0.duration.map { $0 <= 180 } ?? false) }
-            for i in shorts.indices where !shorts[i].isShort { shorts[i].isShort = true }
-            let dropped = group.videos.filter { !($0.isShort || ($0.duration.map { $0 <= 180 } ?? false)) }
-            for v in dropped {
-                tubeLog.notice(
-                    "fetchShortsMore DROPPED: id=\(v.id, privacy: .public) dur=\(v.duration.map { "\($0)" } ?? "nil", privacy: .public) isShort=\(v.isShort, privacy: .public) title=\(v.title.prefix(40), privacy: .public)"
-                )
-            }
+            let (shorts, dropped) = Self.shortsFromSearch(group.videos, label: "fetchShortsMore")
             tubeLog.notice(
                 "fetchShortsMore search → \(group.videos.count, privacy: .public) total, \(shorts.count, privacy: .public) kept (\(dropped.count, privacy: .public) dropped), nextToken=\(group.nextPageToken != nil ? "yes" : "no", privacy: .public)"
             )
