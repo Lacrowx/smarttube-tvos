@@ -84,8 +84,19 @@ public struct AppUpdate: Equatable, Sendable, Identifiable {
         }
     }
 
+    /// The change without Markdown, and without the closing "(#8, closes #21)" that links it to its
+    /// pull request, commits and issues, which only matters on GitHub.
     private static func plainText(_ markdown: String) -> String {
         guard let text = try? AttributedString(markdown: markdown) else { return markdown }
-        return String(text.characters)
+        let plain = String(text.characters)
+        let references = ["pull", "commit", "issues"].map { "\(ProjectLinks.page)/\($0)/" }
+        guard plain.hasSuffix(")"),
+            let reference = text.runs.first(where: { run in
+                references.contains { run.link?.absoluteString.hasPrefix($0) == true }
+            })
+        else { return plain }
+        let before = String(text[..<reference.range.lowerBound].characters)
+        guard let open = before.lastIndex(of: "(") else { return plain }
+        return before[..<open].trimmingCharacters(in: .whitespaces)
     }
 }

@@ -70,6 +70,32 @@ struct AppUpdateTests {
             ])
     }
 
+    @Test("The links to pull requests, commits and issues at the end of a change are left out")
+    func references() {
+        let repo = "https://github.com/Lacrowx/smarttube-tvos"
+        let notes = """
+            ### Fixed
+            - Play Next plays next
+              ([d36c39b](\(repo)/commit/d36c39b),
+              closes [#21](\(repo)/issues/21))
+            - Up skips to the next chapter ([#8](\(repo)/pull/8))
+            - Comments show beside the video. Contributed by [dmarjoram](https://github.com/dmarjoram)
+              ([#30](\(repo)/pull/30))
+            - Subscribe from the More menu (signed in)
+            """
+        #expect(
+            AppUpdate.sections(ofNotes: notes) == [
+                .init(
+                    title: "Fixed",
+                    changes: [
+                        "Play Next plays next",
+                        "Up skips to the next chapter",
+                        "Comments show beside the video. Contributed by dmarjoram",
+                        "Subscribe from the More menu (signed in)",
+                    ])
+            ])
+    }
+
     @Test("Windows line ends in notes edited on GitHub")
     func windowsLineEnds() {
         #expect(
