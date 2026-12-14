@@ -75,6 +75,20 @@ struct TVNativePlayerState: Equatable {
         endScreenPickCount = vm.showsEndScreenBubble ? vm.endScreenCards.count : 0
         endScreenPick = vm.endScreenPick
     }
+
+    /// The state without what the transport bar's menus don't show: while it stays the same,
+    /// the menus aren't rebuilt, which would close or move focus in one that is open.
+    var menuState: TVNativePlayerState {
+        var state = self
+        state.segmentMarkers = []
+        state.skipSegment = nil
+        state.description = ""
+        state.upSkipsToNextChapter = false
+        state.upNextVideoId = nil
+        state.endScreenPickCount = 0
+        state.endScreenPick = nil
+        return state
+    }
 }
 
 /// The More menu's Watch Later item: Save, or Remove when this app knows the entry to remove.
@@ -247,7 +261,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             let previous = lastState
             lastState = state
 
-            rebuildMenus()
+            if previous?.menuState != state.menuState { rebuildMenus() }
             let countsAppeared = (previous?.voteCounts == nil) != (state.voteCounts == nil)
             if controller.customInfoViewControllers.isEmpty || previous?.description != state.description
                 || countsAppeared
