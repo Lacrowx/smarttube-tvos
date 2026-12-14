@@ -356,10 +356,14 @@ public struct SettingsView: View {
         @Bindable var store = store
         return Section {
             Toggle("Enable DeArrow", isOn: $store.settings.deArrowEnabled)
+            Toggle("DeArrow Thumbnails", isOn: $store.settings.deArrowThumbnailsEnabled)
+                .disabled(!store.settings.deArrowEnabled)
         } header: {
             Text("DeArrow")
         } footer: {
-            Text("Replace clickbait titles and thumbnails with community-sourced alternatives.")
+            Text(
+                "Replace clickbait titles with community-sourced ones. Titles are looked up by part of a hash, so DeArrow doesn't learn which videos you see. Its thumbnails need the video ID itself."
+            )
         }
     }
 

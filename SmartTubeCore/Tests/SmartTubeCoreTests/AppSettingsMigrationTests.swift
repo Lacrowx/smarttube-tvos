@@ -67,6 +67,8 @@ struct AppSettingsMigrationTests {
         #expect(settings.sponsorBlockEnabled == false)
         #expect(settings.sponsorBlockMinSegmentDuration == 2.5)
         #expect(settings.deArrowEnabled == true)
+        // DeArrow thumbnails send the video ID, so they stay off until turned on.
+        #expect(settings.deArrowThumbnailsEnabled == false)
         #expect(settings.audioOnlyMode == true)
         // The removed "Prefer H.264" toggle becomes the H.264 codec choice
         #expect(settings.tvVideoCodec == .h264)
@@ -139,6 +141,7 @@ struct AppSettingsMigrationTests {
         original.historyState = .disabled
         original.sponsorBlockEnabled = false
         original.deArrowEnabled = true
+        original.deArrowThumbnailsEnabled = true
 
         let encoded = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(AppSettings.self, from: encoded)
@@ -152,6 +155,7 @@ struct AppSettingsMigrationTests {
         #expect(decoded.historyState == original.historyState)
         #expect(decoded.sponsorBlockEnabled == original.sponsorBlockEnabled)
         #expect(decoded.deArrowEnabled == original.deArrowEnabled)
+        #expect(decoded.deArrowThumbnailsEnabled == original.deArrowThumbnailsEnabled)
     }
 
     // MARK: - Home rows

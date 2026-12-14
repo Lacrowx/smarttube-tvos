@@ -206,7 +206,7 @@ public struct VideoCardView: View {
     // MARK: Shared
 
     private var deArrowThumbnailURL: URL? {
-        guard thumbnails.deArrow,
+        guard thumbnails.deArrowThumbnails,
             let ts = video.deArrowThumbnailTimestamp
         else { return nil }
         return DeArrowService.thumbnailURL(videoId: video.id, timestamp: ts)

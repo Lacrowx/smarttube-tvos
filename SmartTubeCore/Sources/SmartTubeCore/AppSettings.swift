@@ -112,6 +112,9 @@ public struct AppSettings: Codable, Equatable {
 
     // MARK: DeArrow
     public var deArrowEnabled: Bool
+    /// Community thumbnails too (off by default). DeArrow's thumbnail server needs the video ID,
+    /// unlike the title lookup, which sends only part of a hash of it.
+    public var deArrowThumbnailsEnabled: Bool
 
     // MARK: Audio-only mode
     /// When `true`, videos load only the audio stream and display the thumbnail.
@@ -304,6 +307,7 @@ public struct AppSettings: Codable, Equatable {
         preferredAudioLanguage = nil
         preferredCaptionLanguage = nil
         deArrowEnabled = false
+        deArrowThumbnailsEnabled = false
         audioOnlyMode = false
         tvVideoCodec = .vp9
         tvDisplayMode = .matchVideo
@@ -362,6 +366,7 @@ extension AppSettings {
         case preferredAudioLanguage
         case preferredCaptionLanguage
         case deArrowEnabled
+        case deArrowThumbnailsEnabled
         case audioOnlyMode
         case tvVideoCodec
         case tvDisplayMode
@@ -421,6 +426,8 @@ extension AppSettings {
         preferredCaptionLanguage = c.safeDecode(
             String?.self, forKey: .preferredCaptionLanguage, default: defaults.preferredCaptionLanguage)
         deArrowEnabled = c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: defaults.deArrowEnabled)
+        deArrowThumbnailsEnabled = c.safeDecode(
+            Bool.self, forKey: .deArrowThumbnailsEnabled, default: defaults.deArrowThumbnailsEnabled)
         audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: defaults.audioOnlyMode)
         // Settings saved before the Video Codec picker existed: "Prefer H.264 Codec" on means H.264.
         let preferH264 =

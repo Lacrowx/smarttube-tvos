@@ -143,7 +143,8 @@ struct SponsorBlockServiceTests {
     @Test("fetchBranding parses a 200 and answers empty branding for a 404")
     func fetchBrandingNoData() async throws {
         let body = try JSONSerialization.data(withJSONObject: [
-            "titles": [["title": "Community title", "original": false, "votes": 1, "locked": false]]
+            "othervid": ["titles": [["title": "Not ours", "original": false, "votes": 1, "locked": false]]],
+            "testvid": ["titles": [["title": "Community title", "original": false, "votes": 1, "locked": false]]],
         ])
         let service = makeDeArrow()
 
@@ -163,6 +164,17 @@ struct SponsorBlockServiceTests {
         StubURLProtocol.responses = ["branding": (statusCode, Data(body.utf8))]
 
         #expect(await makeDeArrow().fetchBranding(videoId: "testvid") == nil)
+    }
+
+    @Test("fetchBranding sends only a hash prefix of the video ID, never the ID")
+    func fetchBrandingSendsHashPrefix() async throws {
+        StubURLProtocol.responses = ["branding": (200, Data("{}".utf8))]
+
+        let empty = try #require(await makeDeArrow().fetchBranding(videoId: "dQw4w9WgXcQ"))
+
+        let url = try #require(StubURLProtocol.capturedURLs["branding"])
+        #expect(url.absoluteString == "https://sponsor.ajay.app/api/branding/5f6b")
+        #expect(empty.title == nil, "A response without the video means no branding")
     }
 
     @Test("hashPrefix is the first 4 hex characters of the video ID's SHA-256")
