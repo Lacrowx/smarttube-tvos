@@ -17,7 +17,6 @@ public protocol PlaybackPreloadCache: AnyObject, Sendable {
     func prefetch(
         videoId: String, sponsorCategories: Set<SponsorSegment.Category>, authToken: String?,
         deArrowEnabled: Bool, priority: PrefetchPriority) async
-    func setAuthToken(_ token: String?) async
     func evictAuthSensitiveData() async
     func evictTrackingURLs() async
 }

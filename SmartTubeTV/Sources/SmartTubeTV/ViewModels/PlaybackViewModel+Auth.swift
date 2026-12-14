@@ -16,9 +16,6 @@ extension PlaybackViewModel {
         // WatchtimeTracker sends authenticated watch-time pings (fixes watch history
         // not being recorded for signed-in users — GitHub issue #51).
         Task { await api.setAuthToken(token) }
-        // Keep the cache's InnerTubeAPI instance in sync so prefetch requests
-        // can make authenticated calls (e.g. fetchAuthenticatedTrackingURLs).
-        Task { [preloadCache] in await preloadCache.setAuthToken(token) }
         if wasAuthenticated, token == nil {
             // Signed out: evict account-bound cache data
             Task { [preloadCache] in await preloadCache.evictAuthSensitiveData() }

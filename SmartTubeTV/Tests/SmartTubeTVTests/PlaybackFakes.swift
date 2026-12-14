@@ -148,7 +148,6 @@ actor FakePreloadCache: PlaybackPreloadCache {
         videoId: String, sponsorCategories: Set<SponsorSegment.Category>, authToken: String?,
         deArrowEnabled: Bool, priority: PrefetchPriority
     ) {}
-    func setAuthToken(_ token: String?) {}
     func evictAuthSensitiveData() {}
     func evictTrackingURLs() {}
 }

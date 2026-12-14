@@ -56,11 +56,9 @@ public actor VideoPreloadCache {
     // Callers only supply `videoId`, the auth token and `sponsorCategories`; no service
     // references flow through the view hierarchy. The app hands over its own InnerTubeAPI
     // with `configure(api:)` (its token, 401 refresher and visitorData); until then the
-    // cache uses its own, kept signed in via `setAuthToken(_:)`. Tests inject via init.
+    // cache uses its own, signed out. Tests inject via init.
 
     private var api: InnerTubeAPI
-    /// Set by `configure(api:)`: the app keeps that API's token current itself.
-    private var usesAppAPI = false
     private let sponsorBlock: SponsorBlockService
     private let deArrow: DeArrowService
 
@@ -167,15 +165,6 @@ public actor VideoPreloadCache {
     /// token refresh. Call once at startup, before the first prefetch.
     public func configure(api: InnerTubeAPI) {
         self.api = api
-        usesAppAPI = true
-    }
-
-    /// Forward the current auth token so prefetch requests can make authenticated calls.
-    /// Does nothing after `configure(api:)`: the app's API gets its token from the app.
-    public func setAuthToken(_ token: String?) async {
-        guard !usesAppAPI else { return }
-        cacheLog.notice("[auth] setAuthToken: \(token != nil ? "present" : "nil", privacy: .public)")
-        await api.setAuthToken(token)
     }
 
     // MARK: - Public: prefetch
@@ -183,9 +172,8 @@ public actor VideoPreloadCache {
     /// Enqueues a background prefetch for all data types for `videoId`.
     /// Requests are sorted by `priority`; the queue is bounded at `maxQueueDepth`
     /// and evicts the lowest-priority item on overflow (enqueue-not-drop pattern).
-    /// Pass the actual `authToken` value (not just a Bool) so the cache can
-    /// sync it to its internal API before the tracking URL fetch fires —
-    /// eliminating a race where prefetch starts before `setAuthToken` runs.
+    /// `authToken` only says whether the user is signed in (see `prefetchedTrackingURLs`);
+    /// requests are signed in by the API passed to `configure(api:)`.
     public func prefetch(
         videoId: String,
         sponsorCategories: Set<SponsorSegment.Category>,

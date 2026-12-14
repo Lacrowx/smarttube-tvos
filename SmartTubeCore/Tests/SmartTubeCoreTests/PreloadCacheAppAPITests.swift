@@ -74,21 +74,4 @@ struct PreloadCacheAppAPITests {
         #expect(seen.contains("Bearer refreshed"))
         #expect(await appAPI.authToken == "refreshed")
     }
-
-    @Test("setAuthToken leaves the app's API alone once configured")
-    func setAuthTokenIgnoredAfterConfigure() async {
-        let folder = makeFolder()
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let cache = VideoPreloadCache(
-            api: InnerTubeAPI(authToken: nil, session: session()),
-            disk: VideoDiskCache(cacheDir: folder),
-            monitorsNetworkPath: false
-        )
-        let appAPI = InnerTubeAPI(authToken: "app-token", session: session())
-        await cache.configure(api: appAPI)
-
-        await cache.setAuthToken(nil)
-
-        #expect(await appAPI.authToken == "app-token")
-    }
 }
