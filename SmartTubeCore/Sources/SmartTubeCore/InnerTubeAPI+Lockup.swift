@@ -21,6 +21,15 @@ extension InnerTubeAPI {
             let videoId = reelEndpoint?["videoId"] as? String
                 ?? watchEndpoint?["videoId"] as? String
         else { return nil }
+        // Playlists and Mixes are lockups too: their watchEndpoint opens the first video of
+        // the list. They are not videos ("Mix – …" cards in Related and search).
+        let thumbVM = (lockup["contentImage"] as? [String: Any])?["thumbnailViewModel"] as? [String: Any]
+        if reelEndpoint == nil,
+            !Self.isVideoLockup(lockup, watchEndpoint: watchEndpoint, hasVideoThumbnail: thumbVM != nil)
+        {
+            tubeLog.debug("lockupViewModel skipped: not a video id=\(videoId, privacy: .public)")
+            return nil
+        }
 
         // title: metadata.lockupMetadataViewModel.title
         // The field may be a TextViewModel ({"content": "…"}) in newer API responses,
@@ -71,7 +80,6 @@ extension InnerTubeAPI {
             }()
 
         // thumbnail: contentImage.thumbnailViewModel.image.thumbnails
-        let thumbVM = (lockup["contentImage"] as? [String: Any])?["thumbnailViewModel"] as? [String: Any]
         let thumbnails = (thumbVM?["image"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
         let thumbURL = thumbnails?.last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
 
@@ -144,29 +152,46 @@ extension InnerTubeAPI {
             }(),
             publishedAt: publishedTimeText.flatMap { parseRelativeDate($0) },
             publishedTimeText: publishedTimeText,
-            isLive: false, isShort: isShort, badges: []
+            isLive: (thumbVM?["overlays"]).map { lockupBadgeIsLive(in: $0) } ?? false, isShort: isShort, badges: []
         )
+    }
+
+    /// Whether a (non-Shorts) lockup is a video. `contentType` says so when present; without
+    /// it, a watchEndpoint into a playlist with a collection thumbnail (no plain video
+    /// thumbnail) is a playlist or Mix.
+    static func isVideoLockup(_ lockup: [String: Any], watchEndpoint: [String: Any]?, hasVideoThumbnail: Bool) -> Bool {
+        if let contentType = lockup["contentType"] as? String {
+            return contentType == "LOCKUP_CONTENT_TYPE_VIDEO"
+        }
+        return watchEndpoint?["playlistId"] == nil || hasVideoThumbnail
     }
 
     /// The first `thumbnailBadgeViewModel.text` under a lockup's thumbnail overlays that parses
     /// as a duration ("12:34", "1:02:03").
-    func lockupBadgeDuration(in obj: Any, depth: Int = 0) -> TimeInterval? {
-        guard depth < 8 else { return nil }
-        if let dict = obj as? [String: Any] {
-            if let badge = dict["thumbnailBadgeViewModel"] as? [String: Any],
-                let text = badge["text"] as? String,
-                let duration = parseDuration(text.trimmingCharacters(in: .whitespaces))
-            {
-                return duration
-            }
-            for value in dict.values {
-                if let duration = lockupBadgeDuration(in: value, depth: depth + 1) { return duration }
-            }
-        } else if let array = obj as? [Any] {
-            for item in array {
-                if let duration = lockupBadgeDuration(in: item, depth: depth + 1) { return duration }
-            }
+    func lockupBadgeDuration(in obj: Any) -> TimeInterval? {
+        lockupThumbnailBadges(in: obj).lazy.compactMap { badge in
+            (badge["text"] as? String).flatMap { self.parseDuration($0.trimmingCharacters(in: .whitespaces)) }
+        }.first
+    }
+
+    /// `true` when a lockup's thumbnail overlays carry the LIVE badge.
+    func lockupBadgeIsLive(in obj: Any) -> Bool {
+        lockupThumbnailBadges(in: obj).contains {
+            ($0["badgeStyle"] as? String) == "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE"
+                || ($0["text"] as? String)?.trimmingCharacters(in: .whitespaces).uppercased() == "LIVE"
         }
-        return nil
+    }
+
+    /// Every `thumbnailBadgeViewModel` under a lockup's thumbnail overlays, in order.
+    private func lockupThumbnailBadges(in obj: Any, depth: Int = 0) -> [[String: Any]] {
+        guard depth < 8 else { return [] }
+        if let dict = obj as? [String: Any] {
+            if let badge = dict["thumbnailBadgeViewModel"] as? [String: Any] { return [badge] }
+            return dict.values.flatMap { lockupThumbnailBadges(in: $0, depth: depth + 1) }
+        }
+        if let array = obj as? [Any] {
+            return array.flatMap { lockupThumbnailBadges(in: $0, depth: depth + 1) }
+        }
+        return []
     }
 }
