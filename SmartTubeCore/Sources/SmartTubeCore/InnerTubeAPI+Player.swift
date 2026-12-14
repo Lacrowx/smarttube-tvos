@@ -10,18 +10,22 @@ extension InnerTubeAPI {
     // MARK: - Player stream URLs
 
     public func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo {
-        let body = playerBody(.iOS, videoId: videoId)
-        let data = try await send(profile: .iOS, endpoint: "player", body: body)
-        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        try await withIPv4Fallback {
+            let body = playerBody(.iOS, videoId: videoId)
+            let data = try await send(profile: .iOS, endpoint: "player", body: body)
+            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        }
     }
 
     /// Fetches player info using the Android client (a playback fallback). Its CDN URLs
     /// are signed with `c=ANDROID` and load with a standard Android UA; unlike
     /// TVHTML5-signed URLs, they do not require session cookies.
     public func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo {
-        let body = playerBody(.android, videoId: videoId)
-        let data = try await send(profile: .android, endpoint: "player", body: body)
-        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        try await withIPv4Fallback {
+            let body = playerBody(.android, videoId: videoId)
+            let data = try await send(profile: .android, endpoint: "player", body: body)
+            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        }
     }
 
     /// Fetches player info using the Android VR (Oculus) client.
@@ -34,11 +38,13 @@ extension InnerTubeAPI {
     public func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo {
         // As yt-dlp's _generate_player_context: html5Preference, visitorData in the client too,
         // and the sts when known (android_vr has REQUIRE_JS_PLAYER=False, so nil is fine).
-        let sts = await fetchSignatureTimestampIfNeeded()
-        let body = playerBody(
-            .androidVR, videoId: videoId, visitorDataInClient: true, wantsHTML5: true, signatureTimestamp: sts)
-        let data = try await send(profile: .androidVR, endpoint: "player", body: body)
-        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        try await withIPv4Fallback {
+            let sts = await fetchSignatureTimestampIfNeeded()
+            let body = playerBody(
+                .androidVR, videoId: videoId, visitorDataInClient: true, wantsHTML5: true, signatureTimestamp: sts)
+            let data = try await send(profile: .androidVR, endpoint: "player", body: body)
+            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        }
     }
 
     /// Fetches player data using current yt-dlp's primary JS-less visionOS client.
@@ -59,9 +65,11 @@ extension InnerTubeAPI {
     }
 
     private func requestPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo {
-        let body = playerBody(.visionOS, videoId: videoId, visitorDataInClient: true, wantsHTML5: true)
-        let data = try await send(profile: .visionOS, endpoint: "player", body: body)
-        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        try await withIPv4Fallback {
+            let body = playerBody(.visionOS, videoId: videoId, visitorDataInClient: true, wantsHTML5: true)
+            let data = try await send(profile: .visionOS, endpoint: "player", body: body)
+            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        }
     }
 
     /// The iOS player client omits `endscreen`; the Web client includes it. Empty when none or the request fails.

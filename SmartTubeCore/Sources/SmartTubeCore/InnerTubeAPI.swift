@@ -25,6 +25,16 @@ public actor InnerTubeAPI {
     /// Selected Brand Account, sent as `X-Goog-Pageid` on authenticated requests.
     let activeChannel: ActiveChannel
 
+    // MARK: - IPv4 for bot-checked player requests (InnerTubeAPI+IPv4.swift)
+
+    /// Gives the IPv4 session in the app; nil in tests, which set `ipv4Session` instead.
+    let ipv4Relay: IPv4Relay?
+    var ipv4Session: URLSession?
+    /// Until then `/player` goes over IPv4 first: IPv6 was bot-checked and IPv4 was not.
+    var ipv4PreferredUntil: Date?
+    /// Whether the network has an IPv6 route; without one a request already went over IPv4.
+    var pathHasIPv6 = false
+
     // MARK: - signatureTimestamp (STS)
     //
     // Player requests send `signatureTimestamp` inside
@@ -66,6 +76,7 @@ public actor InnerTubeAPI {
         // Offline: fail at once with an error instead of waiting out the resource timeout.
         config.waitsForConnectivity = false
         self.session = URLSession(configuration: config)
+        self.ipv4Relay = IPv4Relay()
         self.homepage = .shared
         self.authToken = authToken
         self.activeChannel = activeChannel
@@ -78,8 +89,14 @@ public actor InnerTubeAPI {
 
     /// Package-internal initializer for testing only.
     /// Accepts a custom `URLSession` so tests can inject a mock via `URLProtocol`.
-    init(authToken: String?, session: URLSession, activeChannel: ActiveChannel = ActiveChannel()) {
+    init(
+        authToken: String?, session: URLSession, activeChannel: ActiveChannel = ActiveChannel(),
+        ipv4Session: URLSession? = nil
+    ) {
         self.session = session
+        self.ipv4Relay = nil
+        self.ipv4Session = ipv4Session
+        self.pathHasIPv6 = ipv4Session != nil
         self.homepage = YouTubeHomepage(session: session)
         self.authToken = authToken
         self.activeChannel = activeChannel
@@ -93,8 +110,10 @@ public actor InnerTubeAPI {
         // on first start by comparing to the previously recorded status.
         let prev = lastPathStatus
         lastPathStatus = path.status
+        pathHasIPv6 = path.supportsIPv6
         guard path.status == .satisfied, prev == .satisfied else { return }
         visitorData = nil
+        ipv4PreferredUntil = nil
         tubeLog.notice("visitorData cleared — network path changed (VPN/WiFi transition)")
     }
 

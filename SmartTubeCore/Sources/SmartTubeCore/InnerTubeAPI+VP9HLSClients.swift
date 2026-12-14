@@ -14,9 +14,11 @@ extension InnerTubeAPI {
     /// Keeps the manifest as served (H.264 only) when the CDN refuses the rewritten one, as it
     /// will once YouTube signs `dover`.
     public func fetchPlayerInfoIOSProducer(videoId: String) async throws -> PlayerInfo {
-        let body = playerBody(.iOSProducer, videoId: videoId, visitorDataInClient: true, wantsHTML5: true)
-        let data = try await send(profile: .iOSProducer, endpoint: "player", body: body)
-        let info = try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        let info = try await withIPv4Fallback {
+            let body = playerBody(.iOSProducer, videoId: videoId, visitorDataInClient: true, wantsHTML5: true)
+            let data = try await send(profile: .iOSProducer, endpoint: "player", body: body)
+            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        }
         guard let hlsURL = info.hlsURL, let vp9URL = InnerTubeClients.IOSProducer.vp9ManifestURL(hlsURL) else {
             return info
         }
@@ -31,9 +33,11 @@ extension InnerTubeAPI {
 
     /// The Google app for iOS client.
     public func fetchPlayerInfoIOSGoogleApp(videoId: String) async throws -> PlayerInfo {
-        let body = playerBody(.iOSGoogleApp, videoId: videoId, visitorDataInClient: true, wantsHTML5: true)
-        let data = try await send(profile: .iOSGoogleApp, endpoint: "player", body: body)
-        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        try await withIPv4Fallback {
+            let body = playerBody(.iOSGoogleApp, videoId: videoId, visitorDataInClient: true, wantsHTML5: true)
+            let data = try await send(profile: .iOSGoogleApp, endpoint: "player", body: body)
+            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        }
     }
 
     private func servesManifest(_ url: URL, userAgent: String) async -> Bool {
