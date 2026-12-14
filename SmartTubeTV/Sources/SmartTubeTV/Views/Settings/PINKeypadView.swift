@@ -8,8 +8,7 @@ struct PINKeypadView: View {
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
     var errorMessage: String?
-    /// Fired once exactly `pinLength` digits have been entered. The caller is
-    /// responsible for calling `clear()` (via the returned reset) if the PIN was wrong.
+    /// Fired once exactly `pinLength` digits have been entered; the dots are cleared for the next attempt.
     let onSubmit: (String) -> Void
 
     private let pinLength = 4
@@ -48,9 +47,6 @@ struct PINKeypadView: View {
             keypad
         }
         .padding()
-        .onChange(of: errorMessage) { _, newValue in
-            if newValue != nil { digits.removeAll() }
-        }
     }
 
     private static let deleteKey = -1
@@ -106,6 +102,7 @@ struct PINKeypadView: View {
         digits.append(digit)
         if digits.count == pinLength {
             let pin = digits.map(String.init).joined()
+            digits.removeAll()
             onSubmit(pin)
         }
     }
