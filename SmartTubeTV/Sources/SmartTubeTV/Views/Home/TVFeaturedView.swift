@@ -192,8 +192,8 @@ struct TVFeaturedView: View {
 
     private func label(for item: FeaturedVideo) -> String {
         switch item.source {
-        case .subscription: return String(localized: "New from \(item.video.channelTitle)", bundle: .module)
-        case .recommended: return String(localized: "Recommended", bundle: .module)
+        case .subscription: return String(localized: "New from \(item.video.channelTitle)")
+        case .recommended: return String(localized: "Recommended")
         }
     }
 

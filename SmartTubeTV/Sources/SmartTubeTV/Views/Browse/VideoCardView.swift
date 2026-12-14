@@ -367,7 +367,7 @@ public struct VideoCardView: View {
             .foregroundStyle(.white)
             .clipShape(Circle())
             .padding(4)
-            .accessibilityLabel(Text("Saved to Watch Later", bundle: .module))
+            .accessibilityLabel(Text("Saved to Watch Later"))
     }
 }
 

@@ -128,7 +128,7 @@ private struct TVEndScreenCard: View {
     private var detail: String {
         let kind =
             card.style == .playlist
-            ? String(localized: "Playlist", bundle: .module) : String(localized: "Video", bundle: .module)
+            ? String(localized: "Playlist") : String(localized: "Video")
         guard let metadata = card.metadata, !metadata.isEmpty else { return kind }
         return kind + " · " + metadata
     }

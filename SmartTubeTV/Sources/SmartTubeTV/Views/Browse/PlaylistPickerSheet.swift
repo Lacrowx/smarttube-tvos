@@ -42,13 +42,13 @@ struct PlaylistPickerSheet: View {
                     ProgressView()
                 } else if let loadErrorMessage {
                     ContentUnavailableView(
-                        String(localized: "Could Not Load Playlists", bundle: .module),
+                        String(localized: "Could Not Load Playlists"),
                         systemImage: AppSymbol.warningOutline,
                         description: Text(loadErrorMessage)
                     )
                 } else if playlists.isEmpty {
                     ContentUnavailableView(
-                        String(localized: "No Playlists", bundle: .module),
+                        String(localized: "No Playlists"),
                         systemImage: AppSymbol.playlistEmpty
                     )
                 } else {
@@ -73,7 +73,7 @@ struct PlaylistPickerSheet: View {
             .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel", bundle: .module)) { finish() }
+                    Button(String(localized: "Cancel")) { finish() }
                 }
             }
             .onExitCommand(perform: close == nil ? nil : { finish() })
@@ -83,9 +83,9 @@ struct PlaylistPickerSheet: View {
 
     private var title: String {
         switch mode {
-        case .copy: String(localized: "Copy to Playlist", bundle: .module)
-        case .move: String(localized: "Move to Playlist", bundle: .module)
-        case .save: String(localized: "Save to Playlist", bundle: .module)
+        case .copy: String(localized: "Copy to Playlist")
+        case .move: String(localized: "Move to Playlist")
+        case .save: String(localized: "Save to Playlist")
         }
     }
 

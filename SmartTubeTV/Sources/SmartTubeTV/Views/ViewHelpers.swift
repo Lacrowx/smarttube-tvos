@@ -74,17 +74,17 @@ extension AppSettings.AccentColorChoice {
 
     var displayName: String {
         switch self {
-        case .system: return String(localized: "Default", bundle: .module)
-        case .red: return String(localized: "Red", bundle: .module)
-        case .orange: return String(localized: "Orange", bundle: .module)
-        case .yellow: return String(localized: "Yellow", bundle: .module)
-        case .green: return String(localized: "Green", bundle: .module)
-        case .mint: return String(localized: "Mint", bundle: .module)
-        case .teal: return String(localized: "Teal", bundle: .module)
-        case .blue: return String(localized: "Blue", bundle: .module)
-        case .indigo: return String(localized: "Indigo", bundle: .module)
-        case .purple: return String(localized: "Purple", bundle: .module)
-        case .pink: return String(localized: "Pink", bundle: .module)
+        case .system: return String(localized: "Default")
+        case .red: return String(localized: "Red")
+        case .orange: return String(localized: "Orange")
+        case .yellow: return String(localized: "Yellow")
+        case .green: return String(localized: "Green")
+        case .mint: return String(localized: "Mint")
+        case .teal: return String(localized: "Teal")
+        case .blue: return String(localized: "Blue")
+        case .indigo: return String(localized: "Indigo")
+        case .purple: return String(localized: "Purple")
+        case .pink: return String(localized: "Pink")
         }
     }
 

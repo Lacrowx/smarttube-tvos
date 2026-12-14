@@ -20,7 +20,7 @@ final class TVNativePlayerUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["--uitesting-deeplink-video=dQw4w9WgXcQ"]
-        app.launch()
+        app.launchInEnglish()
     }
 
     override func tearDownWithError() throws {
@@ -162,7 +162,7 @@ final class TVEndScreenUITests: XCTestCase {
             "--uitesting-deeplink-video=dQw4w9WgXcQ", "--uitesting-seek-to-end-screen",
             "--uitesting-disable-sponsorblock",
         ]
-        app.launch()
+        app.launchInEnglish()
     }
 
     override func tearDownWithError() throws {

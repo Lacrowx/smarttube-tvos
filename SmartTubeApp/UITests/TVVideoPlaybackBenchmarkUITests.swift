@@ -48,7 +48,7 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
             "--uitesting",
             "--uitesting-disable-sponsorblock",
         ]
-        app.launch()
+        app.launchInEnglish()
     }
 
     override func tearDownWithError() throws {

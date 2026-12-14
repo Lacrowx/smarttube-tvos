@@ -228,7 +228,7 @@ private struct CountdownView: View {
     private var timeString: String {
         let mins = Int(remaining) / 60
         let secs = Int(remaining) % 60
-        let fmt = String(localized: "Code expires in %d:%02d", bundle: .module)
+        let fmt = String(localized: "Code expires in %d:%02d")
         return String(format: fmt, mins, secs)
     }
 }

@@ -42,6 +42,15 @@ enum AppSection: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var title: LocalizedStringKey {
+        switch self {
+        case .home: "Home"
+        case .search: "Search"
+        case .library: "Library"
+        case .settings: "Settings"
+        }
+    }
+
     var icon: String {
         switch self {
         case .home: return AppSymbol.home
@@ -81,7 +90,7 @@ struct MainTVTabView: View {
                         }
                     }
                 } label: {
-                    Label(section.rawValue, systemImage: section.icon)
+                    Label(section.title, systemImage: section.icon)
                 }
             }
         }

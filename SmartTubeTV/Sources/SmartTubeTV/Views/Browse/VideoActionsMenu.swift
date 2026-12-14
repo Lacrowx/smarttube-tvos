@@ -102,20 +102,19 @@ struct VideoActionsMenu: View {
             let watchLater = WatchLaterMembershipStore.shared
             guard let setVideoId = watchLater.entryToken(for: video, listedInWatchLater: true) else {
                 showAlert(
-                    String(localized: "Could Not Remove", bundle: .module),
-                    String(localized: "Missing playlist entry information for \"\(video.title)\".", bundle: .module))
+                    String(localized: "Could Not Remove"),
+                    String(localized: "Missing playlist entry information for \"\(video.title)\"."))
                 return
             }
             Task {
                 do {
                     try await watchLater.remove(video, entryToken: setVideoId, api: api)
                     showAlert(
-                        String(localized: "Removed from Watch Later", bundle: .module),
+                        String(localized: "Removed from Watch Later"),
                         String(
-                            localized: "\"\(video.title)\" was removed from your Watch Later playlist.",
-                            bundle: .module))
+                            localized: "\"\(video.title)\" was removed from your Watch Later playlist."))
                 } catch {
-                    showAlert(String(localized: "Could Not Remove", bundle: .module), error.localizedDescription)
+                    showAlert(String(localized: "Could Not Remove"), error.localizedDescription)
                 }
             }
         } label: {
@@ -128,11 +127,11 @@ struct VideoActionsMenu: View {
             do {
                 try await WatchLaterMembershipStore.shared.save(video, api: api)
                 showAlert(
-                    String(localized: "Saved to Watch Later", bundle: .module),
+                    String(localized: "Saved to Watch Later"),
                     String(
-                        localized: "\"\(video.title)\" was added to your Watch Later playlist.", bundle: .module))
+                        localized: "\"\(video.title)\" was added to your Watch Later playlist."))
             } catch {
-                showAlert(String(localized: "Could Not Save", bundle: .module), error.localizedDescription)
+                showAlert(String(localized: "Could Not Save"), error.localizedDescription)
             }
         }
     }
@@ -148,12 +147,12 @@ struct VideoActionsMenu: View {
                 switch result {
                 case .success(let playlist):
                     presenter?.alert = DownloadAlertItem(
-                        title: String(localized: "Added to Playlist", bundle: .module),
+                        title: String(localized: "Added to Playlist"),
                         message: String(
-                            localized: "\"\(video.title)\" was added to \"\(playlist.title)\".", bundle: .module))
+                            localized: "\"\(video.title)\" was added to \"\(playlist.title)\"."))
                 case .failure(let error):
                     presenter?.alert = DownloadAlertItem(
-                        title: String(localized: "Could Not Update Playlist", bundle: .module),
+                        title: String(localized: "Could Not Update Playlist"),
                         message: error.localizedDescription)
                 }
             })

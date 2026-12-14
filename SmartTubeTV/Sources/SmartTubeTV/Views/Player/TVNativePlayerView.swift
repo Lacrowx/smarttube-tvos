@@ -368,7 +368,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             let liked = state.likeStatus == .like
             var items: [UIMenuElement] = [
                 UIAction(
-                    title: Self.title(liked ? "Liked" : "Like", count: state.voteCounts?.likes),
+                    title: Self.title(
+                        liked ? String(localized: "Liked") : String(localized: "Like"), count: state.voteCounts?.likes),
                     image: UIImage(systemName: liked ? AppSymbol.thumbsUpFilled : AppSymbol.thumbsUp),
                     state: liked ? .on : .off
                 ) { _ in vm.like() }
@@ -382,9 +383,9 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
 
         private func captionsMenu(for state: TVNativePlayerState, vm: PlaybackViewModel) -> UIMenu? {
             guard !state.captions.isEmpty, !overlayModel.itemHasSubtitles else { return nil }
-            let off = UIAction(title: "Off", state: state.selectedCaptionID == nil ? .on : .off) { _ in
-                vm.selectCaption(nil)
-            }
+            let off = UIAction(
+                title: String(localized: "Off"), state: state.selectedCaptionID == nil ? .on : .off
+            ) { _ in vm.selectCaption(nil) }
             let tracks = state.captions.sortedForMenu().map { track in
                 UIAction(
                     title: track.menuTitle,
@@ -392,7 +393,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 ) { _ in vm.selectCaption(track) }
             }
             return UIMenu(
-                title: "Captions", image: UIImage(systemName: AppSymbol.captions), options: .singleSelection,
+                title: String(localized: "Captions"), image: UIImage(systemName: AppSymbol.captions),
+                options: .singleSelection,
                 children: [off] + tracks)
         }
 
@@ -402,34 +404,36 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             guard state.audioTracks.count > 1, !state.systemAudioMenuListsTracks else { return nil }
             let tracks = state.audioTracks.sortedForPicker().map { track in
                 UIAction(
-                    title: track.isOriginal ? "\(track.name) (Original)" : track.name,
+                    title: track.isOriginal ? String(localized: "\(track.name) (Original)") : track.name,
                     state: track.id == state.selectedAudioID ? .on : .off
                 ) { _ in vm.selectAudioTrack(track) }
             }
             return UIMenu(
-                title: "Audio Language", image: UIImage(systemName: AppSymbol.audioLanguage),
+                title: String(localized: "Audio Language"), image: UIImage(systemName: AppSymbol.audioLanguage),
                 options: .singleSelection, children: tracks)
         }
 
         private func qualityMenu(for state: TVNativePlayerState, vm: PlaybackViewModel) -> UIMenu? {
             guard !state.formats.isEmpty else { return nil }
-            let auto = UIAction(title: "Auto", state: state.selectedFormatID == nil ? .on : .off) { _ in
-                vm.selectFormat(nil)
-            }
+            let auto = UIAction(
+                title: String(localized: "Auto"), state: state.selectedFormatID == nil ? .on : .off
+            ) { _ in vm.selectFormat(nil) }
             let formats = state.formats.map { format in
                 UIAction(title: format.qualityLabel, state: format.id == state.selectedFormatID ? .on : .off) { _ in
                     vm.selectFormat(format)
                 }
             }
             return UIMenu(
-                title: "Quality", image: UIImage(systemName: AppSymbol.quality), options: .singleSelection,
+                title: String(localized: "Quality"), image: UIImage(systemName: AppSymbol.quality),
+                options: .singleSelection,
                 children: [auto] + formats)
         }
 
         private func moreMenu(
             for state: TVNativePlayerState, vm: PlaybackViewModel, actions: TVNativePlayerActions
         ) -> UIMenu {
-            let dislikeTitle = state.likeStatus == .dislike ? "Disliked" : "Dislike"
+            let dislikeTitle =
+                state.likeStatus == .dislike ? String(localized: "Disliked") : String(localized: "Dislike")
             var children: [UIMenuElement] = [
                 navigationSection(for: state, vm: vm),
                 UIAction(
@@ -439,54 +443,61 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             ]
             if state.hasChannel {
                 children.append(
-                    UIAction(title: "Go to Channel", image: UIImage(systemName: AppSymbol.personCircle)) { _ in
+                    UIAction(
+                        title: String(localized: "Go to Channel"), image: UIImage(systemName: AppSymbol.personCircle)
+                    ) { _ in
                         actions.openChannel()
                     })
             }
             if let subscribed = state.subscribed {
                 children.append(
                     UIAction(
-                        title: subscribed ? "Unsubscribe" : "Subscribe",
+                        title: subscribed ? String(localized: "Unsubscribe") : String(localized: "Subscribe"),
                         image: UIImage(systemName: subscribed ? AppSymbol.unsubscribe : AppSymbol.subscribe)
                     ) { _ in vm.toggleSubscription() })
             }
             if let watchLater = state.watchLater {
                 children.append(watchLaterAction(watchLater))
                 let saveToPlaylist = UIAction(
-                    title: "Save to Playlist…", image: UIImage(systemName: AppSymbol.addToPlaylist)
+                    title: String(localized: "Save to Playlist…"), image: UIImage(systemName: AppSymbol.addToPlaylist)
                 ) { [weak self] _ in self?.presentPlaylistPicker() }
                 children.append(saveToPlaylist)
             }
-            let sleepOff = UIAction(title: "Off", state: state.sleepTimerMinutes == nil ? .on : .off) { _ in
+            let sleepOff = UIAction(title: String(localized: "Off"), state: state.sleepTimerMinutes == nil ? .on : .off)
+            { _ in
                 vm.setSleepTimer(minutes: nil)
             }
             let sleepOptions = PlaybackViewModel.sleepTimerOptions.map { minutes in
-                UIAction(title: "\(minutes) min", state: state.sleepTimerMinutes == minutes ? .on : .off) { _ in
+                UIAction(
+                    title: String(localized: "\(minutes) min"), state: state.sleepTimerMinutes == minutes ? .on : .off
+                ) { _ in
                     vm.setSleepTimer(minutes: minutes)
                 }
             }
             children.append(
                 UIMenu(
-                    title: "Sleep Timer", image: UIImage(systemName: AppSymbol.sleepTimer), options: .singleSelection,
+                    title: String(localized: "Sleep Timer"), image: UIImage(systemName: AppSymbol.sleepTimer),
+                    options: .singleSelection,
                     children: [sleepOff] + sleepOptions))
             children.append(
                 UIAction(
-                    title: "Audio Only", image: UIImage(systemName: AppSymbol.audioOnly),
+                    title: String(localized: "Audio Only"), image: UIImage(systemName: AppSymbol.audioOnly),
                     state: state.audioOnly ? .on : .off
                 ) { _ in actions.toggleAudioOnly() })
             if let shuffle = state.queueShuffle {
                 children.append(
                     UIAction(
-                        title: "Shuffle Queue", image: UIImage(systemName: AppSymbol.shuffle),
+                        title: String(localized: "Shuffle Queue"), image: UIImage(systemName: AppSymbol.shuffle),
                         state: shuffle ? .on : .off
                     ) { _ in actions.toggleQueueShuffle() })
             }
             children.append(
                 UIAction(
-                    title: "Stats for Nerds", image: UIImage(systemName: AppSymbol.stats),
+                    title: String(localized: "Stats for Nerds"), image: UIImage(systemName: AppSymbol.stats),
                     state: state.statsVisible ? .on : .off
                 ) { _ in vm.toggleStatsForNerds() })
-            return UIMenu(title: "More", image: UIImage(systemName: AppSymbol.more), children: children)
+            return UIMenu(
+                title: String(localized: "More"), image: UIImage(systemName: AppSymbol.more), children: children)
         }
 
         /// Previous and Next Video, Next Chapter and Comments, at the top of More.
@@ -494,27 +505,31 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             var items: [UIMenuElement] = []
             if state.hasPrevious {
                 items.append(
-                    UIAction(title: "Previous Video", image: UIImage(systemName: AppSymbol.previousTrack)) { _ in
+                    UIAction(
+                        title: String(localized: "Previous Video"), image: UIImage(systemName: AppSymbol.previousTrack)
+                    ) { _ in
                         vm.playPrevious()
                     })
             }
             if state.hasNext {
                 items.append(
-                    UIAction(title: "Next Video", image: UIImage(systemName: AppSymbol.nextTrack)) { _ in
-                        vm.playNext()
-                    })
+                    UIAction(
+                        title: String(localized: "Next Video"), image: UIImage(systemName: AppSymbol.nextTrack)
+                    ) { _ in vm.playNext() })
             }
             if !state.chapters.isEmpty {
                 // Jump straight to the next chapter without scrubbing (no-op in the last one).
                 items.append(
-                    UIAction(title: "Next Chapter", image: UIImage(systemName: AppSymbol.nextChapter)) { _ in
+                    UIAction(
+                        title: String(localized: "Next Chapter"), image: UIImage(systemName: AppSymbol.nextChapter)
+                    ) { _ in
                         vm.skipToNextChapter()
                     })
             }
             items.append(
-                UIAction(title: "Comments", image: UIImage(systemName: AppSymbol.comments)) { [weak self] _ in
-                    self?.presentComments(startingAt: nil)
-                })
+                UIAction(
+                    title: String(localized: "Comments"), image: UIImage(systemName: AppSymbol.comments)
+                ) { [weak self] _ in self?.presentComments(startingAt: nil) })
             return UIMenu(options: .displayInline, children: items)
         }
 
@@ -530,16 +545,18 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             let image = UIImage(systemName: AppSymbol.watchLater)
             switch watchLater {
             case .notSaved:
-                return UIAction(title: "Save to Watch Later", image: image) { [weak self] _ in
+                return UIAction(title: String(localized: "Save to Watch Later"), image: image) { [weak self] _ in
                     self?.saveToWatchLater()
                 }
             case .saved(let entryToken):
-                return UIAction(title: "Remove from Watch Later", image: image) { [weak self] _ in
+                return UIAction(title: String(localized: "Remove from Watch Later"), image: image) { [weak self] _ in
                     self?.removeFromWatchLater(entryToken: entryToken)
                 }
             case .savedWithoutEntryToken:
                 // Removing needs the entry token; the Watch Later list has it.
-                return UIAction(title: "Saved to Watch Later", image: image, attributes: .disabled, state: .on) { _ in }
+                return UIAction(
+                    title: String(localized: "Saved to Watch Later"), image: image, attributes: .disabled, state: .on
+                ) { _ in }
             }
         }
 
@@ -549,10 +566,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             Task { [weak self] in
                 do {
                     try await WatchLaterMembershipStore.shared.save(video, api: vm.api)
-                    self?.showNotice(String(localized: "Saved to Watch Later", bundle: .module))
+                    self?.showNotice(String(localized: "Saved to Watch Later"))
                 } catch {
                     nativeLog.error("[native] save to Watch Later failed: \(error.localizedDescription)")
-                    self?.showNotice(String(localized: "Could Not Save", bundle: .module), error: error)
+                    self?.showNotice(String(localized: "Could Not Save"), error: error)
                 }
             }
         }
@@ -562,10 +579,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             Task { [weak self] in
                 do {
                     try await WatchLaterMembershipStore.shared.remove(video, entryToken: entryToken, api: vm.api)
-                    self?.showNotice(String(localized: "Removed from Watch Later", bundle: .module))
+                    self?.showNotice(String(localized: "Removed from Watch Later"))
                 } catch {
                     nativeLog.error("[native] remove from Watch Later failed: \(error.localizedDescription)")
-                    self?.showNotice(String(localized: "Could Not Remove", bundle: .module), error: error)
+                    self?.showNotice(String(localized: "Could Not Remove"), error: error)
                 }
             }
         }
@@ -580,12 +597,12 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 onFinished: { [weak self] result in
                     switch result {
                     case .success(let playlist):
-                        let added = String(localized: "Added to Playlist", bundle: .module)
+                        let added = String(localized: "Added to Playlist")
                         self?.showNotice(added + ": " + playlist.title)
                     case .failure(let error):
                         nativeLog.error("[native] save to playlist failed: \(error.localizedDescription)")
                         self?.showNotice(
-                            String(localized: "Could Not Add to Playlist", bundle: .module), error: error)
+                            String(localized: "Could Not Add to Playlist"), error: error)
                     }
                 },
                 close: { [weak page] in
@@ -634,11 +651,11 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         private func infoControllers(for state: TVNativePlayerState, vm: PlaybackViewModel) -> [UIViewController] {
             var controllers: [UIViewController] = []
             let related = UIHostingController(rootView: TVNativeRelatedView(vm: vm))
-            related.title = "Related"
+            related.title = String(localized: "Related")
             controllers.append(related)
             let description = UIHostingController(
                 rootView: TVNativeDescriptionView(text: state.description, vm: vm))
-            description.title = "Description"
+            description.title = String(localized: "Description")
             controllers.append(description)
             for controller in controllers {
                 controller.view.backgroundColor = .clear

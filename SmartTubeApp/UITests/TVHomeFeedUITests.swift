@@ -17,7 +17,7 @@ final class TVHomeFeedUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launch()
+        app.launchInEnglish()
     }
 
     override func tearDownWithError() throws {
