@@ -135,25 +135,31 @@ struct LoopbackHLSTests {
 
     @Test func theLastLeavingWaiterCancels() {
         var waiters = SegmentWaiters<String>()
-        waiters.join("a")
-        waiters.join("a")
-        let first = waiters.leave("a")
-        let last = waiters.leave("a")
+        let firstTicket = waiters.join("a")
+        let lastTicket = waiters.join("a")
+        let first = waiters.leave(firstTicket)
+        let last = waiters.leave(lastTicket)
         #expect(!first)
         #expect(last)
     }
 
-    @Test func finishedDownloadsForgetTheirWaiters() {
+    @Test func aWaiterLeavingTwiceDoesNotTakeAnothersPlace() {
         var waiters = SegmentWaiters<String>()
-        waiters.join("a")
-        waiters.finished("a")
-        let cancels = waiters.leave("a")
-        #expect(!cancels)
+        let cancelled = waiters.join("a")
+        let cancelledWasLast = waiters.leave(cancelled)
+        let next = waiters.join("a")
+        let leftAgain = waiters.leave(cancelled)
+        let stillWaited = waiters.unwaited(among: ["a"], keeping: []).isEmpty
+        let nextWasLast = waiters.leave(next)
+        #expect(cancelledWasLast)
+        #expect(!leftAgain)
+        #expect(stillWaited)
+        #expect(nextWasLast)
     }
 
     @Test func unwaitedDownloadsAreTheStaleOnes() {
         var waiters = SegmentWaiters<String>()
-        waiters.join("v0/5")
+        _ = waiters.join("v0/5")
         let stale = waiters.unwaited(among: ["v0/5", "v0/6", "v1/9"], keeping: ["v0/6"])
         #expect(stale == ["v1/9"])
     }

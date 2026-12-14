@@ -163,34 +163,37 @@ public enum WebMRemuxPlaylists {
     }
 }
 
-/// How many player requests wait for each segment download. A download nobody waits for any
+/// Which player requests wait for each segment download. A download nobody waits for any
 /// more (its connection closed, or a prefetch the player moved away from) can be cancelled.
 public struct SegmentWaiters<Key: Hashable>: Sendable where Key: Sendable {
-    private var counts: [Key: Int] = [:]
+    /// One waiting request: leaving with it twice (cancelled, then done) counts once, so it
+    /// can't take another request's place.
+    public struct Ticket: Hashable, Sendable {
+        public let key: Key
+        let id: Int
+    }
+
+    private var waiting: [Key: Set<Int>] = [:]
+    private var nextID = 0
 
     public init() {}
 
-    public mutating func join(_ key: Key) {
-        counts[key, default: 0] += 1
+    public mutating func join(_ key: Key) -> Ticket {
+        nextID += 1
+        waiting[key, default: []].insert(nextID)
+        return Ticket(key: key, id: nextID)
     }
 
     /// Returns `true` when the last waiter of a still-running download left.
-    public mutating func leave(_ key: Key) -> Bool {
-        guard let count = counts[key] else { return false }
-        if count > 1 {
-            counts[key] = count - 1
-            return false
-        }
-        counts[key] = nil
+    public mutating func leave(_ ticket: Ticket) -> Bool {
+        guard waiting[ticket.key]?.remove(ticket.id) != nil else { return false }
+        guard waiting[ticket.key]?.isEmpty == true else { return false }
+        waiting[ticket.key] = nil
         return true
-    }
-
-    public mutating func finished(_ key: Key) {
-        counts[key] = nil
     }
 
     /// The downloads in `keys` nobody waits for, except those in `keeping`.
     public func unwaited(among keys: [Key], keeping: Set<Key>) -> [Key] {
-        keys.filter { counts[$0] == nil && !keeping.contains($0) }
+        keys.filter { waiting[$0] == nil && !keeping.contains($0) }
     }
 }

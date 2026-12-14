@@ -238,8 +238,8 @@ final class WebMRemuxServer: @unchecked Sendable {
     /// download is cancelled. A new request also cancels the downloads nobody waits for any
     /// more, such as the prefetch of a segment the player skipped by seeking.
     private func segment(_ key: SegmentKey, waits: Bool) async -> [UInt8]? {
+        let ticket = waits ? lock.withLock { waiters.join(key) } : nil
         let (task, stale): (Task<[UInt8]?, Never>, [Task<[UInt8]?, Never>]) = lock.withLock {
-            if waits { waiters.join(key) }
             let stale =
                 waits
                 ? waiters.unwaited(among: Array(inFlight.keys), keeping: [key, key.next]).compactMap { inFlight[$0] }
@@ -252,16 +252,18 @@ final class WebMRemuxServer: @unchecked Sendable {
         }
         stale.forEach { $0.cancel() }
         let body =
-            waits
-            ? await withTaskCancellationHandler {
+            if let ticket {
+                await withTaskCancellationHandler {
+                    await task.value
+                } onCancel: { [weak self] in
+                    self?.abandon(ticket)
+                }
+            } else {
                 await task.value
-            } onCancel: { [weak self] in
-                self?.abandon(key)
             }
-            : await task.value
         lock.withLock {
             if inFlight[key] == task { inFlight[key] = nil }
-            waiters.finished(key)
+            if let ticket { _ = waiters.leave(ticket) }
             guard let body, cache[key] == nil else { return }
             cache[key] = body
             cacheOrder.append(key)
@@ -271,8 +273,8 @@ final class WebMRemuxServer: @unchecked Sendable {
     }
 
     /// A waiting request went away: cancels the download when it was the last one waiting.
-    private func abandon(_ key: SegmentKey) {
-        let task = lock.withLock { waiters.leave(key) ? inFlight[key] : nil }
+    private func abandon(_ ticket: SegmentWaiters<SegmentKey>.Ticket) {
+        let task = lock.withLock { waiters.leave(ticket) ? inFlight[ticket.key] : nil }
         task?.cancel()
     }
 
