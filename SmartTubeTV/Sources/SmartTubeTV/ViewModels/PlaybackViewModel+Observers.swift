@@ -88,6 +88,25 @@ extension PlaybackViewModel {
         return true
     }
 
+    /// Whether the rate dropping to `newRate` is the player going silent on its own (a stall or
+    /// an outside pause) while the app believes it plays.
+    func rateDropIsUnexpected(newRate: Float) -> Bool {
+        // Ignore rate changes that we ourselves triggered (load/pause/resume/stop)
+        // by only acting when the player goes silent unexpectedly while we
+        // believed it was playing.
+        //
+        // Also ignore rate→0 when currentTime is within 1 s of the total
+        // duration: that's the video naturally reaching its end, not a stall.
+        // In that case AVFoundation will post didPlayToEndTimeNotification
+        // immediately after, which calls handlePlaybackEnd() correctly.
+        // Without this guard the recovery logic seeks back by ~1 s and fights
+        // the natural ending, causing repeated spurious stall reports and
+        // blocking the end-of-video / autoplay-next flow (seen in the logs:
+        // stall #1–4 at t=15s for a 15.3 s video).
+        let nearEnd = duration > 0 && currentTime >= duration - 1.0
+        return newRate == 0 && isPlaying && !isSwappingItem && !isHandlingAudioInterruption && !nearEnd
+    }
+
     func setupRateObserver() {
         // KVO on player.rate so isPlaying stays in sync when the system externally
         // pauses the player (e.g. headphones removed, audio session interruption ends
@@ -97,19 +116,6 @@ extension PlaybackViewModel {
             guard let self, let newRate = change.newValue else { return }
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                // Ignore rate changes that we ourselves triggered (load/pause/resume/stop)
-                // by only acting when the player goes silent unexpectedly while we
-                // believed it was playing.
-                //
-                // Also ignore rate→0 when currentTime is within 1 s of the total
-                // duration: that's the video naturally reaching its end, not a stall.
-                // In that case AVFoundation will post didPlayToEndTimeNotification
-                // immediately after, which calls handlePlaybackEnd() correctly.
-                // Without this guard the recovery logic seeks back by ~1 s and fights
-                // the natural ending, causing repeated spurious stall reports and
-                // blocking the end-of-video / autoplay-next flow (seen in the logs:
-                // stall #1–4 at t=15s for a 15.3 s video).
-                let nearEnd = self.duration > 0 && self.currentTime >= self.duration - 1.0
                 // A stream that failed mid-play drops the rate to 0 too: that is no pause or stall.
                 if newRate == 0, let item = self.player.currentItem, item.status == .failed {
                     self.recoverFromPlaybackFailure(of: item, error: item.error, trigger: "item failed")
@@ -118,10 +124,7 @@ extension PlaybackViewModel {
                 // app's own rate change).
                 self.rememberSpeedPickIfNeeded(rate: newRate)
                 if self.followSystemTransport(rate: newRate) { return }
-                let playerWentSilent =
-                    newRate == 0 && self.isPlaying && !self.isSwappingItem && !self.isHandlingAudioInterruption
-                    && !nearEnd
-                if playerWentSilent {
+                if self.rateDropIsUnexpected(newRate: newRate) {
                     self.isPlaying = false
                     playerLog.notice("[rateObserver] player.rate→0 while isPlaying=true — syncing isPlaying=false")
                     self.stallCount += 1

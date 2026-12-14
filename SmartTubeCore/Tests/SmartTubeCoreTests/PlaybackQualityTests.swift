@@ -5,9 +5,8 @@ import Testing
 
 // MARK: - PlaybackQualityTests
 
-/// Tests for HLS quality selection logic.
-/// These mirror the algorithm in PlaybackViewModel+Quality.swift so that
-/// correctness can be verified without an AVPlayer or network connection.
+/// HLS manifest parsing, quality heights, the quality-switch recovery policy and the HLS
+/// manifest cache.
 
 @Suite("Playback Quality")
 struct PlaybackQualityTests {
@@ -28,54 +27,6 @@ struct PlaybackQualityTests {
         #expect(variants[1080] == URL(string: "https://example.com/1080p.m3u8"))
     }
 
-    private func makeFormat(height: Int, bitrate: Int? = nil) -> VideoFormat {
-        let url = URL(string: "https://example.com/\(height)p.ts")!
-        return VideoFormat(
-            label: "\(height)p", width: height * 16 / 9, height: height,
-            fps: 30, mimeType: "video/mp4", url: url, bitrate: bitrate)
-    }
-
-    /// Test helper: finds best format at or below maxHeight and returns the variant URL if present.
-    private func applyQualityPreference(
-        availableFormats: [VideoFormat],
-        hlsVariantURLs: [Int: URL],
-        maxHeight: Int,
-        masterURL: URL
-    ) -> (selectedFormat: VideoFormat?, resolvedURL: URL) {
-        let matchingFormat = availableFormats.first { $0.height <= maxHeight }
-        if let height = matchingFormat?.height, let variantURL = hlsVariantURLs[height] {
-            return (matchingFormat, variantURL)
-        }
-        return (matchingFormat, masterURL)
-    }
-
-    @Test func qualitySelection_picksHighestAtOrBelowMax() {
-        let formats = [makeFormat(height: 2160), makeFormat(height: 1440), makeFormat(height: 1080)]
-        let master = URL(string: "https://example.com/master.m3u8")!
-        let variant1440 = URL(string: "https://example.com/1440p.m3u8")!
-        let hlsURLs: [Int: URL] = [
-            2160: URL(string: "https://example.com/2160p.m3u8")!, 1440: variant1440,
-            1080: URL(string: "https://example.com/1080p.m3u8")!,
-        ]
-        let (selected, resolved) = applyQualityPreference(
-            availableFormats: formats, hlsVariantURLs: hlsURLs, maxHeight: 1440, masterURL: master)
-        #expect(selected?.height == 1440, "Should pick 1440p — the highest format at or below maxHeight 1440")
-        #expect(resolved == variant1440, "Should return the direct 1440p variant URL")
-    }
-
-    @Test func qualitySelection_noMatchAbove_fallsToNextLower() {
-        // HLS manifest only contains 1080p and 720p (YouTube cap)
-        let formats = [makeFormat(height: 1080), makeFormat(height: 720)]
-        let master = URL(string: "https://example.com/master.m3u8")!
-        let hlsURLs: [Int: URL] = [
-            1080: URL(string: "https://example.com/1080p.m3u8")!, 720: URL(string: "https://example.com/720p.m3u8")!,
-        ]
-        // User set 2160p preference — must silently downgrade to best available
-        let (selected, _) = applyQualityPreference(
-            availableFormats: formats, hlsVariantURLs: hlsURLs, maxHeight: 2160, masterURL: master)
-        #expect(selected?.height == 1080, "Should fall to 1080p — best available when 2160p is not in HLS manifest")
-    }
-
     /// Task #161: VideoQuality.from(height:) returns nil for non-standard heights so that
     /// selectFormat and the quality picker can detect and log/assert the unexpected case.
     @Test func videoQuality_fromHeight_returnsNilForNonStandardHeight() {
@@ -91,114 +42,7 @@ struct PlaybackQualityTests {
         #expect(AppSettings.VideoQuality.from(height: 0) == nil, "0 is non-standard — must return nil")
     }
 
-    @Test func qualityHint_notAppliedForDirectMP4_guardConditionEvaluatesToFalse() {
-        // The guard: `preferredQuality != .auto && maxH != nil && info.hlsURL != nil`
-        // When hlsURL is nil (direct MP4 asset), the hint must NOT be applied.
-        let hlsURL: URL? = nil
-        let preferredQuality = AppSettings.VideoQuality.q1080
-        let maxH = preferredQuality.maxHeight
-        // Simulate the guard condition (task #128: condition no longer checks initialStreamURL)
-        let shouldApplyHint =
-            preferredQuality != .auto
-            && maxH != nil
-            && hlsURL != nil
-        #expect(shouldApplyHint == false, "preferredMaximumResolution hint must not be applied to direct MP4 assets")
-    }
-
-    /// Task #128: initial load must always use the master HLS URL even when a variant URL
-    /// exists for the preferred quality. Variant playlists omit EXT-X-MEDIA alternate audio
-    /// renditions, which causes AudioTrackManager to exit early and produce silent audio.
-    @Test func initialLoad_alwaysUsesMasterURL_whenPreferredQualityIsNonAuto() {
-        let masterURL = URL(string: "https://example.com/master.m3u8")!
-        let variantURL = URL(string: "https://example.com/1080p.m3u8")!
-        let hlsVariantURLs: [Int: URL] = [1080: variantURL, 720: URL(string: "https://example.com/720p.m3u8")!]
-
-        // Mirror the fixed logic: initialStreamURL is always masterURL regardless of hlsVariantURLs
-        func resolveInitialStreamURL(preferredMaxHeight: Int?, masterURL: URL) -> URL {
-            // Task #128 fix: do NOT index hlsVariantURLs for initial load.
-            return masterURL
-        }
-
-        let resolved = resolveInitialStreamURL(preferredMaxHeight: 1080, masterURL: masterURL)
-        #expect(
-            resolved == masterURL,
-            "Initial load must use master HLS URL so EXT-X-MEDIA audio renditions are available")
-        #expect(
-            resolved != variantURL,
-            "Variant playlist URL must NOT be used on initial load — it lacks alternate audio entries")
-    }
-
-    /// Task #128: quality hints must be applied to HLS master URL when preference is non-auto,
-    /// without requiring initialStreamURL == masterStreamURL (old gating condition removed).
-    @Test func qualityHint_appliedWhenHLSURLPresentAndQualityNonAuto() {
-        let hlsURL: URL? = URL(string: "https://example.com/master.m3u8")
-        let preferredQuality = AppSettings.VideoQuality.q1080
-        let maxH = preferredQuality.maxHeight
-        // Fixed condition: no longer gates on initialStreamURL == masterStreamURL
-        let shouldApplyHint =
-            preferredQuality != .auto
-            && maxH != nil
-            && hlsURL != nil
-        #expect(
-            shouldApplyHint == true,
-            "Quality ABR hints must be applied when quality is non-auto and an HLS URL is present")
-    }
-
-    // MARK: - cancel() / reset() H264 cap flag contract (#136)
-
-    /// Structural test: validates that cancel() clears hasAppliedH264Cap,
-    /// preventing the stale-flag bug when a video is reloaded without reset().
-    /// Mirrors the cancel() behaviour of PlaybackQualityManager (requires AVPlayer to instantiate directly).
-    @Test func cancel_clearsH264CapFlag() {
-        struct MockQualityState {
-            var hasAppliedH264Cap: Bool = false
-            var qualityTaskCancelled: Bool = false
-            mutating func cancel() {
-                qualityTaskCancelled = true
-                hasAppliedH264Cap = false  // Task #136: must clear flag
-            }
-            mutating func reset() {
-                qualityTaskCancelled = true
-                hasAppliedH264Cap = false
-            }
-        }
-        var state = MockQualityState()
-        state.hasAppliedH264Cap = true
-        state.cancel()
-        #expect(
-            state.hasAppliedH264Cap == false,
-            "cancel() must clear hasAppliedH264Cap to prevent stale cap flag on next load")
-    }
-
-    @Test func reset_alsoClears_H264CapFlag() {
-        struct MockQualityState {
-            var hasAppliedH264Cap: Bool = false
-            mutating func reset() { hasAppliedH264Cap = false }
-        }
-        var state = MockQualityState()
-        state.hasAppliedH264Cap = true
-        state.reset()
-        #expect(state.hasAppliedH264Cap == false, "reset() must clear hasAppliedH264Cap")
-    }
-
-    // MARK: - URLSession injection guard contract (#137)
-
-    /// Structural test: mirrors the guard in fetchHLSVariantURLs that returns [:] on network error.
-    /// Validates the guard semantics without requiring AVFoundation or a live URLSession.
-    @Test func fetchHLSVariantURLs_networkError_returnsEmpty() {
-        // Guard: `try? await session.data(for: request)` returns nil on error.
-        // Mirrors: `guard let (data, _) = try? await self.session.data(for: request) else { return [:] }`
-        let simulatedData: (Data, URLResponse)? = nil  // simulates network failure
-        let result: [Int: URL]
-        if let (data, _) = simulatedData,
-            let text = String(data: data, encoding: .utf8)
-        {
-            result = parseHLSMasterManifest(text, baseURL: URL(string: "https://example.com/")!)
-        } else {
-            result = [:]  // guard path: return empty on network error
-        }
-        #expect(result.isEmpty, "Network error must produce empty variant map")
-    }
+    // MARK: - Empty manifest (#137)
 
     @Test func fetchHLSVariantURLs_emptyResponseBody_returnsEmpty() {
         // Guard: empty body decoded as UTF-8 is an empty string → parseHLSMasterManifest returns [:]
@@ -271,12 +115,6 @@ struct PlaybackQualityTests {
         }
     }
 
-    // MARK: - PlayerItemSwappable abstraction (#142)
-    //
-    // PlayerItemSwappable lives in SmartTubeTV (requires AVFoundation), so we cannot
-    // import it here. These structural tests document the protocol contract using local
-    // mirror types.
-
     // MARK: - HLS manifest cache (#163)
 
     /// Task #163: cached variants are returned for the same videoId within the TTL window.
@@ -326,72 +164,6 @@ struct PlaybackQualityTests {
             cache.variants(for: videoId, source: "iOS") == nil,
             "After 403, stale CDN variant URLs must be evicted so retry fetches fresh ones"
         )
-    }
-
-    @Test @MainActor func playerItemSwappable_replaceCurrentItem_calledOnce() async {
-        // Structural: documents that PlaybackQualityManager calls replaceCurrentItem exactly
-        // once per reload path (both reloadHLSItem and reloadHLSItemH264Capped).
-        final class MockPlayerMirror {
-            var rate: Float = 0
-            private(set) var replaceCallCount = 0
-            func replaceCurrentItem() { replaceCallCount += 1 }
-        }
-        let mock = MockPlayerMirror()
-        mock.replaceCurrentItem()
-        #expect(mock.replaceCallCount == 1, "replaceCurrentItem must be called exactly once per reload")
-    }
-
-    @Test func playerItemSwappable_rateIsSetAfterReady() {
-        // Structural: documents that rate is set on the player when status becomes readyToPlay.
-        final class MockPlayerMirror {
-            var rate: Float = 0
-        }
-        let mock = MockPlayerMirror()
-        mock.rate = 1.5
-        #expect(mock.rate == 1.5, "player.rate must reflect the requested playback speed")
-    }
-
-    // MARK: - HLS stream configuration (#HLS-CFG)
-
-    /// The startup forward buffer must be 2 seconds so playback begins quickly on slow
-    /// networks. The value is applied to every HLS AVPlayerItem at creation time
-    /// (initial load, fallback retry, and quality switch).
-    @Test func hlsStartupBufferDuration_is2Seconds() {
-        // Mirrors the constant used in:
-        //   PlaybackViewModel+Loading.swift: item.preferredForwardBufferDuration = 2.0
-        //   PlaybackViewModel+Fallback.swift (attemptURL): item.preferredForwardBufferDuration = 2.0
-        //   PlaybackQualityManager.reloadHLSItem: item.preferredForwardBufferDuration = 2.0
-        let startupBuffer: TimeInterval = 2.0
-        #expect(
-            startupBuffer == 2.0,
-            "HLS startup buffer must be 2 s — reduces spinner time before first frame appears")
-    }
-
-    /// After startup, the forward buffer is reset to 0 (system default ~30 s) so that
-    /// scrubbing and seeking have enough lookahead. The reset fires after 5 seconds.
-    @Test func hlsBufferResetDelay_is5Seconds() {
-        let resetDelay: TimeInterval = 5.0
-        #expect(
-            resetDelay == 5.0,
-            "Buffer reset delay must be 5 s — long enough that first-frame has rendered before resetting")
-    }
-
-    /// After reset, preferredForwardBufferDuration == 0 restores the system default (~30 s).
-    /// A value of 0 means "use AVPlayer's default" per Apple documentation.
-    @Test func hlsBufferAfterReset_isZero() {
-        let afterResetValue: TimeInterval = 0
-        #expect(
-            afterResetValue == 0,
-            "preferredForwardBufferDuration = 0 restores AVPlayer system default after startup")
-    }
-
-    /// The User-Agent header key for AVURLAsset must match the string Apple expects.
-    /// A typo here silently drops the custom header and may cause CDN signature failures.
-    @Test func hlsAssetHeaderKey_isCorrect() {
-        let key = "AVURLAssetHTTPHeaderFieldsKey"
-        #expect(
-            key == "AVURLAssetHTTPHeaderFieldsKey",
-            "AVURLAsset header key must match the exact string expected by AVFoundation")
     }
 
     /// The iOS client User-Agent must be non-empty; an empty string would cause AVPlayer to

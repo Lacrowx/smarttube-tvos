@@ -9,15 +9,18 @@ extension CurrentQueueStoreSharedSuites {
     @Suite("Player load resets the last video's state")
     @MainActor
     struct PlaybackLoadResetTests {
-        @Test("A new load drops the last video's related videos and Next")
+        @Test("A new load drops the last video's player answer, related videos and Next")
         func loadClearsRelatedVideos() async {
             let api = FakePlaybackAPI()
             let vm = PlaybackFixtures.player(api: api)
+            vm.playerInfo = PlaybackFixtures.streamlessInfo("last", from: "iOS")
             vm.relatedVideos = [PlaybackFixtures.video("related")]
             vm.hasNext = true
 
             vm.load(video: PlaybackFixtures.video("next"))
 
+            // Stats for Nerds names playerInfo's video before currentVideo's (#225).
+            #expect(vm.playerInfo == nil)
             #expect(vm.relatedVideos.isEmpty)
             #expect(!vm.hasNext)
             await vm.loadTask?.value
