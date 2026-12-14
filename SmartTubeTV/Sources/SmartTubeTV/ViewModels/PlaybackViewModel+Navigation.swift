@@ -18,10 +18,10 @@ extension PlaybackViewModel {
         let sponsorCats = settings.activeSponsorCategories
         let token = currentAuthToken
         let deArrowEnabled = settings.deArrowEnabled
-        Task(priority: .userInitiated) {
+        Task(priority: .userInitiated) { [preloadCache] in
             guard let next = await CurrentQueueStore.shared.videoAt(index: index) else { return }
             playerLog.notice("[prefetch] next-queue video index=\(index) id=\(next.id)")
-            await VideoPreloadCache.shared.prefetch(
+            await preloadCache.prefetch(
                 videoId: next.id,
                 sponsorCategories: sponsorCats,
                 authToken: token,

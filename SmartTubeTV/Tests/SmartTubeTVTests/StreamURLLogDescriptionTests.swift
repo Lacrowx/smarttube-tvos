@@ -28,11 +28,11 @@ struct StreamURLLogDescriptionTests {
     }
 
     @Test("A player item's error is logged without the failing URL from its user info")
-    func errorLeavesOutFailingURL() {
-        let failing = "https://rr3---sn-abc.googlevideo.com/videoplayback?ip=203.0.113.7"
+    func errorLeavesOutFailingURL() throws {
+        let failing = try #require(URL(string: "https://rr3---sn-abc.googlevideo.com/videoplayback?ip=203.0.113.7"))
         let error = NSError(
             domain: NSURLErrorDomain, code: -1013,
-            userInfo: [NSURLErrorFailingURLStringErrorKey: failing, NSLocalizedDescriptionKey: "refused"])
+            userInfo: [NSURLErrorFailingURLErrorKey: failing, NSLocalizedDescriptionKey: "refused"])
 
         #expect(error.logDescription == "\(NSURLErrorDomain) -1013: refused")
     }

@@ -484,10 +484,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         /// The video card's playlist picker, presented over the player (a SwiftUI sheet can't be:
         /// the player is UIKit's). Its blur keeps the video showing behind the list.
         private func presentPlaylistPicker() {
-            guard let vm, let video else { return }
+            guard let api = vm?.api as? InnerTubeAPI, let video else { return }
             let page = UIHostingController<PlaylistPickerSheet?>(rootView: nil)
             page.rootView = PlaylistPickerSheet(
-                mode: .save, video: video, sourcePlaylistId: nil, api: vm.api,
+                mode: .save, video: video, sourcePlaylistId: nil, api: api,
                 onFinished: { [weak self] result in
                     switch result {
                     case .success(let playlist):

@@ -38,7 +38,7 @@ extension PlaybackViewModel {
     /// Drops every cached stream URL for `videoId` (player responses, HLS variants) so the next
     /// attempt fetches fresh ones.
     func invalidateStreamCaches(for videoId: String) async {
-        await VideoPreloadCache.shared.invalidatePlayerInfo(for: videoId)
+        await preloadCache.invalidatePlayerInfo(for: videoId)
         HLSManifestCache.shared.invalidate(for: videoId)
         tvCodecInfoFetch?.task.cancel()
         tvCodecInfoFetch = nil

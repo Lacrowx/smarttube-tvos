@@ -54,7 +54,7 @@ extension PlaybackViewModel {
     /// Recovers from a quality switch whose new item failed: fetches fresh stream URLs and
     /// reloads where it stopped. The quality change ends whatever the outcome.
     func recoverFailedQualitySwitch(video: Video, error: Error?) async {
-        await VideoPreloadCache.shared.invalidatePlayerInfo(for: video.id)
+        await preloadCache.invalidatePlayerInfo(for: video.id)
         HLSManifestCache.shared.invalidate(for: video.id)
         await retryWith403Recovery(video: video, originalError: error)
         isQualityChangePending = false

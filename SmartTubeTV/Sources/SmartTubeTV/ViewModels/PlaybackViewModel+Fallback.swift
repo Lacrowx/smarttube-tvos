@@ -133,7 +133,7 @@ extension PlaybackViewModel {
             playerLog.notice("Fallback pass \(pass)/\(FallbackCascade.maxPasses) for \(video.id)")
 
             // Evict the stale cache entry so each pass gets fresh signed URLs.
-            await VideoPreloadCache.shared.invalidatePlayerInfo(for: video.id)
+            await preloadCache.invalidatePlayerInfo(for: video.id)
 
             var sawNetworkError = false
             for source in FallbackCascade.sources {
@@ -174,7 +174,7 @@ extension PlaybackViewModel {
             return await tryAllStreams(video: video, info: info, label: "AndroidVR[\(pass)]", skipMuxed: true)
         case .iOS:
             let info = try await api.fetchPlayerInfo(videoId: video.id)
-            await VideoPreloadCache.shared.store(playerInfo: info, for: video.id)
+            await preloadCache.store(playerInfo: info, for: video.id)
             return await tryAllStreams(video: video, info: info, label: "iOS[\(pass)]", skipMuxed: true)
         case .androidProgressive:
             let info = try await api.fetchPlayerInfoAndroid(videoId: video.id)
@@ -331,7 +331,7 @@ extension PlaybackViewModel {
                 // A background prefetch may have stored an HLS URL in the cache while adaptive
                 // was running (confirmed in logs: hls=true stored mid-retry for LSMQ3U1Thzw).
                 // Check before falling through to muxed — HLS gives us multi-audio track support.
-                let freshCachedInfo = await VideoPreloadCache.shared.consume(videoId: video.id).playerInfo
+                let freshCachedInfo = await preloadCache.consume(videoId: video.id).playerInfo
                 if let freshHLSURL = freshCachedInfo?.hlsURL, freshHLSURL != info.hlsURL {
                     playerLog.notice("[\(label)] HLS URL appeared in cache after adaptive failed — trying HLS")
                     if await attemptURL(
@@ -961,7 +961,7 @@ extension PlaybackViewModel {
                         selectedFormat = nil
                         if statsForNerdsVisible { updateStatsSnapshot() }
                         if let video = currentVideo {
-                            await VideoPreloadCache.shared.invalidatePlayerInfo(for: video.id)
+                            await preloadCache.invalidatePlayerInfo(for: video.id)
                             HLSManifestCache.shared.invalidate(for: video.id)
                             await retryWith403Recovery(video: video, originalError: nil)
                         }
@@ -978,7 +978,7 @@ extension PlaybackViewModel {
                 selectedFormat = nil
                 if statsForNerdsVisible { updateStatsSnapshot() }
                 if let video = currentVideo {
-                    await VideoPreloadCache.shared.invalidatePlayerInfo(for: video.id)
+                    await preloadCache.invalidatePlayerInfo(for: video.id)
                     HLSManifestCache.shared.invalidate(for: video.id)
                     await retryWith403Recovery(video: video, originalError: nil)
                 }

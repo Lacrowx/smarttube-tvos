@@ -307,7 +307,7 @@ extension PlaybackViewModel {
             // --- Cache-first load ---
             // Check VideoPreloadCache for all data types. Fresh hits skip the network
             // call entirely; partial hits fill only the missing pieces in parallel.
-            let cached = await VideoPreloadCache.shared.consume(videoId: video.id)
+            let cached = await preloadCache.consume(videoId: video.id)
             // Log the full cache verdict as a single line so wrong-video / prefetch-race
             // scenarios are immediately visible in the device log.
             let cacheVerdict =
@@ -346,7 +346,7 @@ extension PlaybackViewModel {
                     "PREFETCH_HIT: playerInfo for \(video.id) — skipping network (hls=\(cachedInfo.hlsURL != nil) dash=\(cachedInfo.dashURL != nil) formats=\(cachedInfo.formats.count))"
                 )
                 info = cachedInfo
-            } else if let inFlight = await VideoPreloadCache.shared.inFlightPlayerFetch(videoId: video.id),
+            } else if let inFlight = await preloadCache.inFlightPlayerFetch(videoId: video.id),
                 let coalescedInfo = await inFlight.value
             {
                 playerLog.notice("PREFETCH_COALESCE: playerInfo for \(video.id) — joined in-flight prefetch task")
@@ -367,7 +367,7 @@ extension PlaybackViewModel {
                         // Feed prefetches would keep asking from the same blocked network,
                         // and the parallel tracking request has not reached /player yet.
                         authTrackingTask?.cancel()
-                        await VideoPreloadCache.shared.pauseForNetworkBlock()
+                        await preloadCache.pauseForNetworkBlock()
                         // The TV sign-in still gets adaptive formats (see fetchPlayerInfoTVSamsungSignedIn);
                         // that is the only way to play. Else report the block.
                         guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id) else {
@@ -382,7 +382,7 @@ extension PlaybackViewModel {
                 // A TV sign-in stream after a block needs this load's solved n; don't cache it for
                 // prefetch. Nor a VisionOS one: a cached answer is played as an iOS one.
                 if !blockedWithoutHLS, !isVisionOSInfo {
-                    await VideoPreloadCache.shared.store(playerInfo: info, for: video.id)
+                    await preloadCache.store(playerInfo: info, for: video.id)
                 }
             }
             // BUG-005 fix: guard against rapid navigation — if the user navigated away while we
@@ -924,12 +924,12 @@ extension PlaybackViewModel {
                     Task(priority: .background) { [weak self] in
                         guard let self else { return }
                         let segments = await self.sponsorBlock.fetchSegments(videoId: videoId, categories: cats)
-                        await VideoPreloadCache.shared.store(sponsorSegments: segments, for: videoId)
+                        await preloadCache.store(sponsorSegments: segments, for: videoId)
                     }
                 } else {
                     // Full miss — fetch now and apply.
                     var segments = await sponsorBlock.fetchSegments(videoId: videoId, categories: cats)
-                    await VideoPreloadCache.shared.store(sponsorSegments: segments, for: videoId)
+                    await preloadCache.store(sponsorSegments: segments, for: videoId)
                     guard !Task.isCancelled else { return }
                     if minDur > 0 { segments = segments.filter { ($0.end - $0.start) >= minDur } }
                     sponsorSegments = segments
@@ -954,14 +954,14 @@ extension PlaybackViewModel {
             )
             nextInfo = staleNext
             let videoId = video.id
-            Task(priority: .background) { [api = self.api] in
+            Task(priority: .background) { [api = self.api, preloadCache = self.preloadCache] in
                 if let fresh = try? await api.fetchNextInfo(videoId: videoId) {
-                    await VideoPreloadCache.shared.store(nextInfo: fresh, for: videoId)
+                    await preloadCache.store(nextInfo: fresh, for: videoId)
                 }
             }
         } else {
             nextInfo = try? await api.fetchNextInfo(videoId: video.id)
-            if let nextInfo { await VideoPreloadCache.shared.store(nextInfo: nextInfo, for: video.id) }
+            if let nextInfo { await preloadCache.store(nextInfo: nextInfo, for: video.id) }
         }
 
         guard !Task.isCancelled else { return }
@@ -1021,22 +1021,22 @@ extension PlaybackViewModel {
             playerLog.notice("SWR: endCards stale — using cached, revalidating in background")
             endCards = staleCards
             let videoId = video.id
-            Task(priority: .background) { [api = self.api] in
+            Task(priority: .background) { [api = self.api, preloadCache = self.preloadCache] in
                 if let fresh = try? await api.fetchEndCards(videoId: videoId) {
-                    await VideoPreloadCache.shared.store(endCards: fresh, for: videoId)
+                    await preloadCache.store(endCards: fresh, for: videoId)
                 }
             }
         } else if !info.endCards.isEmpty {
             endCards = info.endCards
             playerLog.notice("endCards: \(info.endCards.count) from primary response")
-            await VideoPreloadCache.shared.store(endCards: info.endCards, for: video.id)
+            await preloadCache.store(endCards: info.endCards, for: video.id)
         } else {
             do {
                 let webCards = try await api.fetchEndCards(videoId: video.id)
                 guard !Task.isCancelled else { return }
                 endCards = webCards
                 playerLog.notice("endCards: \(webCards.count) from web client fallback")
-                await VideoPreloadCache.shared.store(endCards: webCards, for: video.id)
+                await preloadCache.store(endCards: webCards, for: video.id)
             } catch {
                 playerLog.error("endCards fetch failed: \(error.localizedDescription)")
                 endCards = []
@@ -1060,8 +1060,8 @@ extension PlaybackViewModel {
             settings.activeSponsorCategories, settings.deArrowEnabled, currentAuthToken
         )
         playerLog.notice("[prefetch] scheduling autoplay's next video")
-        Task(priority: .background) {
-            await VideoPreloadCache.shared.prefetch(
+        Task(priority: .background) { [preloadCache] in
+            await preloadCache.prefetch(
                 videoId: nextId, sponsorCategories: sponsorCats, authToken: token,
                 deArrowEnabled: deArrowEnabled, priority: .speculative)
         }

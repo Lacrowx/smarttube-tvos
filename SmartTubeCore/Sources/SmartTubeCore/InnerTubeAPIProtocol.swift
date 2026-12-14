@@ -1,10 +1,13 @@
 import Foundation
+import os
+
+private let protocolLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
 // MARK: - InnerTubeAPIProtocol
 //
-// The dependency interface for all four feed ViewModels (Home, Browse, Search,
-// Playlist).  Decouples ViewModels from the concrete InnerTubeAPI actor so
-// they can be injected with a mock in unit tests.
+// The dependency interface for the feed ViewModels (Home, Browse, Search,
+// Playlist) and the player.  Decouples them from the concrete InnerTubeAPI actor
+// so they can be injected with a mock in unit tests.
 //
 // All methods are declared `async` (matching how ViewModels call them).
 // A synchronous actor method satisfies an `async` protocol requirement in
@@ -55,6 +58,28 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     @discardableResult
     func addToWatchLater(videoId: String) async throws -> String?
     func removeFromWatchLater(setVideoId: String) async throws
+
+    // MARK: Playback (the player's stream requests, tracking and video actions)
+    func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo
+    func fetchPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo
+    func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo
+    func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo
+    func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo
+    func fetchEndCards(videoId: String) async throws -> [EndCard]
+    func fetchAuthenticatedTrackingURLs(videoId: String) async -> PlaybackTrackingURLs?
+    // swiftlint:disable:next function_parameter_count
+    func reportPlaybackStarted(
+        videoId: String, cpn: String, trackingURLs: PlaybackTrackingURLs?, lengthSeconds: TimeInterval,
+        startPosition: TimeInterval, final: Bool) async
+    // swiftlint:disable:next function_parameter_count
+    func reportWatchtime(
+        videoId: String, cpn: String, trackingURLs: PlaybackTrackingURLs?, lengthSeconds: TimeInterval,
+        segmentStart: TimeInterval, segmentEnd: TimeInterval, final: Bool) async
+    func like(videoId: String) async throws
+    func dislike(videoId: String) async throws
+    func removeLike(videoId: String) async throws
+    func fetchComments(videoId: String) async throws -> CommentsPage
+    func fetchMoreComments(continuation: String) async throws -> CommentsPage
 }
 
 // MARK: - Default-parameter convenience wrappers
@@ -84,6 +109,31 @@ public extension InnerTubeAPIProtocol {
     /// Searches using default filter and no continuation.
     func search(query: String) async throws -> VideoGroup {
         try await search(query: query, continuationToken: nil, filter: .default)
+    }
+}
+
+// MARK: - Player info with the VisionOS stand-in
+
+public extension InnerTubeAPIProtocol {
+
+    /// The iOS client's answer, or VisionOS's when YouTube gives the iOS client formats without
+    /// any URL. `visionOS` is only called in that case.
+    /// Throws VisionOS's `ipBlocked`, so the caller takes its route for a blocked network.
+    func fetchPlayerInfo(
+        videoId: String, withoutURLs visionOS: @Sendable () async -> Result<PlayerInfo, any Error>
+    ) async throws -> (info: PlayerInfo, isVisionOS: Bool) {
+        do {
+            return (try await fetchPlayerInfo(videoId: videoId), false)
+        } catch let error as APIError where error.isMissingStreamURLs {
+            protocolLog.notice("iOS answer has no URLs for \(videoId, privacy: .public) — using VisionOS")
+            switch await visionOS() {
+            case .success(let info): return (info, true)
+            case .failure(let blocked as APIError):
+                if case .ipBlocked = blocked { throw blocked }
+                throw error
+            case .failure: throw error
+            }
+        }
     }
 }
 

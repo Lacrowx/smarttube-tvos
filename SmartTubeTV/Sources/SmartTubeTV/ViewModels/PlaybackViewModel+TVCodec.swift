@@ -38,7 +38,9 @@ extension PlaybackViewModel {
 
     /// The VisionOS player request, keeping its error: a bot check sends the UHD paths through
     /// the TV sign-in.
-    private static func visionOSInfo(api: InnerTubeAPI, videoId: String) async -> Result<PlayerInfo, any Error> {
+    private static func visionOSInfo(
+        api: any InnerTubeAPIProtocol, videoId: String
+    ) async -> Result<PlayerInfo, any Error> {
         do {
             return .success(try await api.fetchPlayerInfoVisionOS(videoId: videoId))
         } catch {

@@ -15,10 +15,10 @@ final class LikeDislikeController {
 
     private(set) var likeStatus: LikeStatus = .none
 
-    private let api: InnerTubeAPI
+    private let api: any InnerTubeAPIProtocol
     private let logError: (String) -> Void
 
-    init(api: InnerTubeAPI, logError: @escaping (String) -> Void) {
+    init(api: any InnerTubeAPIProtocol, logError: @escaping (String) -> Void) {
         self.api = api
         self.logError = logError
     }

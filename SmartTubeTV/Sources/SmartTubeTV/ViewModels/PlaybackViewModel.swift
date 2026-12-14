@@ -351,7 +351,9 @@ public final class PlaybackViewModel {
 
     // MARK: - Dependencies
 
-    let api: InnerTubeAPI
+    let api: any InnerTubeAPIProtocol
+    /// Prefetched player data (`VideoPreloadCache.shared` in the app).
+    let preloadCache: any PlaybackPreloadCache
     let sponsorBlock: SponsorBlockService
     public var settings: AppSettings
     /// Saves a caption language pick to the app's settings (the view wires it to the store);
@@ -361,11 +363,13 @@ public final class PlaybackViewModel {
     var currentAuthToken: String?
 
     public init(
-        api: InnerTubeAPI = InnerTubeAPI(),
+        api: any InnerTubeAPIProtocol = InnerTubeAPI(),
+        preloadCache: any PlaybackPreloadCache = VideoPreloadCache.shared,
         sponsorBlock: SponsorBlockService = SponsorBlockService(),
         settings: AppSettings = AppSettings()
     ) {
         self.api = api
+        self.preloadCache = preloadCache
         self.tracker = WatchtimeTracker(api: api)
         self.sponsorBlock = sponsorBlock
         self.settings = settings

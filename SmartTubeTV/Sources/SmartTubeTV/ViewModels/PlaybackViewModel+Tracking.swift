@@ -18,7 +18,7 @@ extension PlaybackViewModel {
     func startTrackingURLs(videoId: String, cached: PlaybackTrackingURLs?) async -> Task<PlaybackTrackingURLs?, Never>?
     {
         var task: Task<PlaybackTrackingURLs?, Never>?
-        if cached == nil, await !VideoPreloadCache.shared.isPausedForNetworkBlock {
+        if cached == nil, await !preloadCache.isPausedForNetworkBlock {
             task = Task { [api] in await api.fetchAuthenticatedTrackingURLs(videoId: videoId) }
         }
         trackingInputs = TrackingInputs(videoId: videoId, cached: cached, accountBound: task)
@@ -46,7 +46,7 @@ extension PlaybackViewModel {
             return cached
         }
         if let urls = await accountBound?.value {
-            await VideoPreloadCache.shared.store(trackingURLs: urls, for: videoId)
+            await preloadCache.store(trackingURLs: urls, for: videoId)
             playerLog.notice("activeTrackingURLs resolved: account-bound")
             return urls
         }
