@@ -1,6 +1,8 @@
 # Claude Code local overrides
 .claude/settings.local.json
 CLAUDE.local.md
+CLAUDE.md
+.claude/rules/
 
 # macOS
 .DS_Store
@@ -77,6 +79,9 @@ docs/archive/
 docs/native-player-trial/
 docs/adr/
 docs/architecture.md
+docs/how-to/release.md
+cliff.toml
+local.just
 docs/explanation/*
 !docs/explanation/swift-style.md
 !docs/explanation/solid.md

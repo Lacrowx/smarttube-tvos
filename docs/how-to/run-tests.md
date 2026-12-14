@@ -27,8 +27,8 @@ Verify: `xcrun simctl spawn "Apple TV 4K (4th generation)" defaults read com.app
 
 ## Memory ceiling
 
-16 GB Mac Mini. Each simulator clone adds ~500–750 MB RAM (copy-on-write). **3 workers is the
-ceiling** — 5 stalls clone boot indefinitely with no output. `justfile` hardcodes 3; don't raise
+Each simulator clone adds ~500–750 MB RAM (copy-on-write). On a 16 GB Mac **3 workers is the
+ceiling** — 5 stall clone boot indefinitely with no output. `justfile` hardcodes 3; don't raise
 it without more RAM.
 
 ## Commands

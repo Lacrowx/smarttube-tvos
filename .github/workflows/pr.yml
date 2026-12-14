@@ -24,7 +24,6 @@ jobs:
       - name: Docs sanity
         run: |
           test $(wc -l < AGENTS.md) -le 200
-          head -1 CLAUDE.md | grep -q '^@AGENTS.md$'
       - name: tvOS Simulator for the SmartTubeTV tests
         run: |
           xcrun simctl list runtimes | grep -q '^tvOS' || xcodebuild -downloadPlatform tvOS

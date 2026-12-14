@@ -8,10 +8,13 @@ tv        := root + "/SmartTubeTV"
 derived   := env_var_or_default("SMARTTUBE_DERIVED_DATA", env_var("HOME") + "/DevTemp/smarttube/derived-data/xcode")
 # Single source of truth for the target simulator. Override: `just sim="Apple TV 4K (3rd generation)" test-ui`.
 sim       := env_var_or_default("SMARTTUBE_SIM", "Apple TV 4K (4th generation)")
-workers   := "3"   # 16 GB Mac Mini ceiling; 5 stalls clone boot (docs/how-to/run-tests.md)
+workers   := "3"   # more stall clone boot on a 16 GB Mac (docs/how-to/run-tests.md)
 
 default:
     @just --list
+
+# your own recipes, if any (gitignored)
+import? 'local.just'
 
 # --- quality gates ---------------------------------------------------------
 format:
@@ -75,17 +78,3 @@ test-ui-one id:
 
 ci: secrets-check doc-links format-check size-caps lint test-unit
     @echo "CI gate passed"
-
-# regenerate the Unreleased section of CHANGELOG.md from Conventional Commits since the last tag
-changelog:
-    git-cliff --config {{root}}/cliff.toml --unreleased --prepend {{root}}/CHANGELOG.md
-
-# --- metrics (maintainability ratchet) ---------------------------------------
-metrics:
-    @echo "largest files:"; find {{core}}/Sources {{tv}}/Sources -name '*.swift' -exec wc -l {} + | sort -rn | head -11
-    @echo "AGENTS.md bytes/lines:"; wc -c -l {{root}}/AGENTS.md
-    @echo "a11y literals:"; grep -rho 'accessibilityIdentifier("' --include='*.swift' {{core}}/Sources {{tv}}/Sources | wc -l
-    @echo "sleep( in UITests:"; grep -rhoE '\bsleep\(' {{root}}/SmartTubeApp/UITests | wc -l
-    @echo "XCTSkip:"; grep -rho 'XCTSkip' {{root}}/SmartTubeApp/UITests | wc -l
-    @echo ".shared reads in Views:"; grep -rho '\.shared\b' --include='*.swift' {{tv}}/Sources/SmartTubeTV/Views | wc -l
-    @echo "mirror tests:"; grep -rli 'mirror' {{core}}/Tests {{tv}}/Tests | wc -l
