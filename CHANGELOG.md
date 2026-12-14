@@ -9,67 +9,128 @@ All notable changes to SmartTube for Apple TV are documented here.
 ### Added
 - Comments open from a Comments button in the player and show in a glass panel beside the video,
   with their replies. Contributed by [dmarjoram](https://github.com/dmarjoram)
+  ([6751beb](https://github.com/Lacrowx/smarttube-tvos/commit/6751beb),
+   [c195a1c](https://github.com/Lacrowx/smarttube-tvos/commit/c195a1c),
+   [f6363e1](https://github.com/Lacrowx/smarttube-tvos/commit/f6363e1),
+   [799f496](https://github.com/Lacrowx/smarttube-tvos/commit/799f496))
 - Subscribe and unsubscribe from a channel page and from the player's More menu (signed in).
   Contributed by [dmarjoram](https://github.com/dmarjoram)
+  ([105c026](https://github.com/Lacrowx/smarttube-tvos/commit/105c026))
 - Save the playing video to Watch Later or a playlist from the player's More menu (signed in).
   Contributed by [dmarjoram](https://github.com/dmarjoram)
+  ([febb62e](https://github.com/Lacrowx/smarttube-tvos/commit/febb62e))
 - The playback speed is remembered per channel.
   Contributed by [dmarjoram](https://github.com/dmarjoram)
+  ([77e23c4](https://github.com/Lacrowx/smarttube-tvos/commit/77e23c4))
 - The player shows the like count, and the video's title, channel and age with its controls.
   Contributed by [dmarjoram](https://github.com/dmarjoram)
+  ([0573f9d](https://github.com/Lacrowx/smarttube-tvos/commit/0573f9d),
+   [e7a1178](https://github.com/Lacrowx/smarttube-tvos/commit/e7a1178))
 - Settings › Home & Feeds › Blocked Channels lists the channels you chose not to see and can
   unblock them
+  ([034969b](https://github.com/Lacrowx/smarttube-tvos/commit/034969b))
 
 ### Changed
 - Settings choices open as a full-screen list, and their rows look like the toggles around them.
   Contributed by [dmarjoram](https://github.com/dmarjoram)
+  ([401f511](https://github.com/Lacrowx/smarttube-tvos/commit/401f511),
+   [0d642b0](https://github.com/Lacrowx/smarttube-tvos/commit/0d642b0),
+   [786cc00](https://github.com/Lacrowx/smarttube-tvos/commit/786cc00))
 - Watch Later shows the videos added last first.
   Contributed by [dmarjoram](https://github.com/dmarjoram)
+  ([e94d4f9](https://github.com/Lacrowx/smarttube-tvos/commit/e94d4f9))
 - The Description tab is readable and scrollable, and starts with the title, channel, views, age,
   length and likes
+  ([1930437](https://github.com/Lacrowx/smarttube-tvos/commit/1930437))
 - Videos you have finished are left out of Recommended and the featured strip
+  ([b0f69f9](https://github.com/Lacrowx/smarttube-tvos/commit/b0f69f9))
 - Reset All Settings asks first
+  ([47397d0](https://github.com/Lacrowx/smarttube-tvos/commit/47397d0))
 - Fewer requests while scrolling: cards are no longer loaded ahead, DeArrow and SponsorBlock are
   contacted only while they are turned on, and YouTube's homepage is no longer downloaded again
   and again
+  ([2535a71](https://github.com/Lacrowx/smarttube-tvos/commit/2535a71),
+   [6dd37ff](https://github.com/Lacrowx/smarttube-tvos/commit/6dd37ff),
+   [bbc9556](https://github.com/Lacrowx/smarttube-tvos/commit/bbc9556))
 - Searches and account details are kept out of the device log
+  ([8711ab6](https://github.com/Lacrowx/smarttube-tvos/commit/8711ab6))
 - Without a connection, screens show an error within seconds instead of minutes
+  ([257c9ec](https://github.com/Lacrowx/smarttube-tvos/commit/257c9ec))
 
 ### Removed
 - RSS Feeds in the Library: a channel's Follow button covers it
+  ([c983122](https://github.com/Lacrowx/smarttube-tvos/commit/c983122))
 - The website sign-in sent from the iPhone app
+  ([ddf317d](https://github.com/Lacrowx/smarttube-tvos/commit/ddf317d))
 - The Hide Watched Videos, Background Playback and Sync to iCloud settings, which did nothing
+  ([e780d56](https://github.com/Lacrowx/smarttube-tvos/commit/e780d56),
+   [883934b](https://github.com/Lacrowx/smarttube-tvos/commit/883934b))
 
 ### Fixed
 - A video whose stream fails during playback, or while paused in the background, reloads and
   continues instead of freezing
+  ([3830243](https://github.com/Lacrowx/smarttube-tvos/commit/3830243),
+   [9813ce0](https://github.com/Lacrowx/smarttube-tvos/commit/9813ce0))
 - The end of a video is detected on every playback route, so autoplay and the queue continue
+  ([ca25860](https://github.com/Lacrowx/smarttube-tvos/commit/ca25860))
 - Play Next puts the video right after the current one instead of at the end of the queue
+  ([d36c39b](https://github.com/Lacrowx/smarttube-tvos/commit/d36c39b))
 - Channels chosen with Don't Recommend Channel stay hidden on Home, in Subscriptions and in Search
+  ([034969b](https://github.com/Lacrowx/smarttube-tvos/commit/034969b))
 - Home keeps loading more videos past the first pages, and reloads when you switch accounts
+  ([1316a43](https://github.com/Lacrowx/smarttube-tvos/commit/1316a43),
+   [10219bd](https://github.com/Lacrowx/smarttube-tvos/commit/10219bd))
 - The sign-in survives a failed token refresh and installing the app another way
+  ([60ba431](https://github.com/Lacrowx/smarttube-tvos/commit/60ba431),
+   [3ffca1c](https://github.com/Lacrowx/smarttube-tvos/commit/3ffca1c),
+   [3a65e24](https://github.com/Lacrowx/smarttube-tvos/commit/3a65e24))
 - Watch history keeps saving the position after seeking backwards, and Continue Watching shows a
   part-watched video first
+  ([8654cb6](https://github.com/Lacrowx/smarttube-tvos/commit/8654cb6),
+   [d298473](https://github.com/Lacrowx/smarttube-tvos/commit/d298473))
 - Coming back from a channel page keeps the video that was playing
+  ([93ae16b](https://github.com/Lacrowx/smarttube-tvos/commit/93ae16b))
 - Opening a channel no longer shows it in another tab later; the tab behind no longer shows
   through the channel page
+  ([c60fa5b](https://github.com/Lacrowx/smarttube-tvos/commit/c60fa5b),
+   [173917a](https://github.com/Lacrowx/smarttube-tvos/commit/173917a))
 - The original audio track is chosen on multi-language videos
+  ([14fcc87](https://github.com/Lacrowx/smarttube-tvos/commit/14fcc87))
 - Focused rows in lists are no longer cut off, and the Accent Color picker shows its colours.
   Contributed by [dmarjoram](https://github.com/dmarjoram)
+  ([c663c80](https://github.com/Lacrowx/smarttube-tvos/commit/c663c80),
+   [2c46e6e](https://github.com/Lacrowx/smarttube-tvos/commit/2c46e6e),
+   [3a3c33c](https://github.com/Lacrowx/smarttube-tvos/commit/3a3c33c))
 - Members-only videos are recognised in more places.
   Contributed by [lupomancer](https://github.com/lupomancer)
+  ([a15aba0](https://github.com/Lacrowx/smarttube-tvos/commit/a15aba0))
 - Playlist Retry, Shorts paging, the featured carousel, and smaller playback slips around quality,
   audio and timers
+  ([47397d0](https://github.com/Lacrowx/smarttube-tvos/commit/47397d0),
+   [efe4ebd](https://github.com/Lacrowx/smarttube-tvos/commit/efe4ebd))
 
 ### Under the hood
 - The code is tvOS only now: what was left of the iPhone, iPad and Mac app, its screens, the
   iPhone pairing and iCloud sync is gone. With the clean-ups below, the project is about 35,000
   lines smaller than 5.9
+  ([afd4c3d](https://github.com/Lacrowx/smarttube-tvos/commit/afd4c3d),
+   [ce1b015](https://github.com/Lacrowx/smarttube-tvos/commit/ce1b015),
+   [d2ae91f](https://github.com/Lacrowx/smarttube-tvos/commit/d2ae91f),
+   [883934b](https://github.com/Lacrowx/smarttube-tvos/commit/883934b))
 - The code is split into two packages: SmartTubeCore (models, YouTube API, stores; Foundation
   only, tested on the Mac) and SmartTubeTV (screens, view models, services)
+  ([ebd9409](https://github.com/Lacrowx/smarttube-tvos/commit/ebd9409),
+   [6c4bb23](https://github.com/Lacrowx/smarttube-tvos/commit/6c4bb23))
 - Playback tries fewer fallback clients, only those that still return playable streams
+  ([f1455d4](https://github.com/Lacrowx/smarttube-tvos/commit/f1455d4),
+   [13fe628](https://github.com/Lacrowx/smarttube-tvos/commit/13fe628))
 - Settings, player state, tests and translations nothing used anymore are removed, and the
   build has no warnings
+  ([2126923](https://github.com/Lacrowx/smarttube-tvos/commit/2126923),
+   [f8bef57](https://github.com/Lacrowx/smarttube-tvos/commit/f8bef57),
+   [36159d7](https://github.com/Lacrowx/smarttube-tvos/commit/36159d7),
+   [1e031bf](https://github.com/Lacrowx/smarttube-tvos/commit/1e031bf),
+   [77aed7b](https://github.com/Lacrowx/smarttube-tvos/commit/77aed7b))
 
 ---
 
