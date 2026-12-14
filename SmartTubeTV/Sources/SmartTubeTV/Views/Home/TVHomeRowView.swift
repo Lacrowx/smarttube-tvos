@@ -8,17 +8,24 @@ import SwiftUI
 // next row's. Each row is its own focus section, so Up/Down moves between rows and
 // Left/Right within one. Recommended for You is a grid instead: `TVHomeGridLines`.
 
-struct TVHomeRowView: View {
+///
+/// Equatable on its row and settings: Home recomposes its feed when one row changes, and the
+/// other rows skip their body. The actions (See All too) are the same for every update of a row.
+struct TVHomeRowView: View, Equatable {
     let row: HomeRow
-    let onSelectVideo: (Video, [Video]) -> Void
+    var thumbnails = ThumbnailOptions()
+    let onSelectVideo: (Video) -> Void
     let onSelectPlaylist: (PlaylistInfo) -> Void
     var onSeeAll: (() -> Void)?
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.row == rhs.row && lhs.thumbnails == rhs.thumbnails
+    }
 
     static let videoCardWidth: CGFloat = 400
     static let shortsCardWidth: CGFloat = 200
     static let horizontalInset: CGFloat = 80
     static let cardSpacing: CGFloat = 40
-    static let gridColumns = 4
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -59,7 +66,7 @@ struct TVHomeRowView: View {
             }
         case .shorts:
             ForEach(row.videos) { video in
-                ShortsCardView(video: video, onTap: { onSelectVideo(video, row.videos) })
+                ShortsCardView(video: video, onTap: { onSelectVideo(video) })
                     .frame(width: Self.shortsCardWidth, height: Self.shortsCardWidth * 16 / 9)
                     .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
             }
@@ -72,7 +79,7 @@ struct TVHomeRowView: View {
     }
 
     private func videoCard(_ video: Video) -> some View {
-        VideoCardView(video: video, onSelect: { onSelectVideo(video, row.videos) })
+        VideoCardView(video: video, thumbnails: thumbnails, onSelect: { onSelectVideo(video) })
             .accessibilityIdentifier(AccessibilityID.videoCard(video.id))
     }
 }
@@ -100,7 +107,7 @@ struct TVHomeRowHeader: View {
 struct TVHomeGridLines: View {
     let row: HomeRow
     @Binding var age: RecommendedAge
-    let onSelectVideo: (Video, [Video]) -> Void
+    let onSelectVideo: (Video) -> Void
     var onNearEnd: (() -> Void)?
 
     var body: some View {
@@ -117,20 +124,10 @@ struct TVHomeGridLines: View {
                 .padding(.horizontal, TVHomeRowView.horizontalInset)
                 .onAppear { onNearEnd?() }
         }
-        ForEach(Array(stride(from: 0, to: row.videos.count, by: TVHomeRowView.gridColumns)), id: \.self) { start in
-            let line = Array(row.videos[start..<min(start + TVHomeRowView.gridColumns, row.videos.count)])
-            TVVideoGridLine(
-                videos: line, columnCount: TVHomeRowView.gridColumns, spacing: TVHomeRowView.cardSpacing,
-                onSelect: { [videos = row.videos, onSelectVideo] video in onSelectVideo(video, videos) }
-            )
-            .equatable()
-            .padding(.horizontal, TVHomeRowView.horizontalInset)
-            .focusSection()
-            .onAppear {
-                // The last two lines ask for more.
-                if start >= row.videos.count - 2 * TVHomeRowView.gridColumns { onNearEnd?() }
-            }
-        }
+        VideoGridLines(
+            videos: row.videos, lineSpacing: 0, horizontalPadding: TVHomeRowView.horizontalInset,
+            onSelect: onSelectVideo,
+            onNearEnd: onNearEnd)
     }
 
     private var ageMenu: some View {
@@ -208,9 +205,7 @@ private struct TVPlaylistCard: View {
 
     @ViewBuilder private var thumbnail: some View {
         if let url = playlist.thumbnailURL {
-            AsyncImage(url: url) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
+            ThumbnailImage(urls: [url], maxPointSize: width * 1.2) { _ in
                 Color.secondary.opacity(0.2)
             }
         } else {

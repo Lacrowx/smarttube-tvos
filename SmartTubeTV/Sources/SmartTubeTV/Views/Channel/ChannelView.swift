@@ -15,24 +15,37 @@ private enum ChannelFilter: String, CaseIterable {
 
 public struct ChannelView: View {
     public let channelId: String
-    @State private var vm: ChannelViewModel
-    @State private var selectedVideo: Video?
-    @State private var shortsPresentation: ShortsPresentation?
-    @State private var channelDestination: ChannelDestination?
-    @State private var filter: ChannelFilter = .all
-    @State private var isFollowedLocally = false
-    @Environment(SettingsStore.self) private var store
-    @Environment(AuthService.self) private var auth
-    @Environment(\.innerTubeAPI) private var api
+    private let api: InnerTubeAPI
 
     /// `api` is the app's shared client: a client of its own per page would open a new
     /// session for every channel shown.
     public init(channelId: String, api: InnerTubeAPI) {
         self.channelId = channelId
-        _vm = State(initialValue: ChannelViewModel(api: api))
+        self.api = api
     }
 
     public var body: some View {
+        // In the app this is the app's presenter; on a channel page opened from the player, the
+        // page's own, so a video plays over the player as before.
+        ChannelPage(channelId: channelId, pageAPI: api)
+            .presentsVideoPlayer()
+    }
+}
+
+private struct ChannelPage: View {
+    let channelId: String
+    let pageAPI: InnerTubeAPI
+    @State private var model = LazyModel<ChannelViewModel>()
+    private var vm: ChannelViewModel { model { ChannelViewModel(api: pageAPI) } }
+    @State private var shortsPresentation: ShortsPresentation?
+    @State private var filter: ChannelFilter = .all
+    @State private var isFollowedLocally = false
+    @Environment(SettingsStore.self) private var store
+    @Environment(AuthService.self) private var auth
+    @Environment(\.innerTubeAPI) private var api
+    @Environment(\.videoPlayer) private var player
+
+    var body: some View {
         Group {
             if vm.isLoading && vm.channel == nil {
                 ProgressView("Loading channel…")
@@ -46,17 +59,16 @@ public struct ChannelView: View {
         // Only the first time: coming back from the player must keep the loaded videos (and
         // with them focus and scroll position).
         .onAppear { if vm.channel == nil, !vm.isLoading { vm.load(channelId: channelId) } }
+        .onChange(of: FeedFilter(store.settings, for: .channelVideos), initial: true) { _, feedFilter in
+            vm.filter = feedFilter
+        }
         .task(id: vm.channel?.id) {
             guard let id = vm.channel?.id else { return }
             isFollowedLocally = await LocalSubscriptionStore.shared.isFollowing(id)
             // The channel's own response is anonymous: the account's list says whether it subscribes.
             if auth.isSignedIn { await subscriptions.loadListIfNeeded(api: api) }
         }
-        .tvPlayerCover(item: $selectedVideo, api: api)
-        .navigationDestination(item: $channelDestination) { dest in
-            ChannelView(channelId: dest.channelId, api: api)
-        }
-        .opensChannels($channelDestination, except: channelId)
+        .opensChannels(except: channelId)
         .fullScreenCover(item: $shortsPresentation) { target in
             ShortsPlayerView(videos: target.videos, startIndex: target.startIndex, api: api)
         }
@@ -109,11 +121,17 @@ public struct ChannelView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(AccessibilityID.channelFilterPicker)
 
-                let filtered = filteredVideos
+                // Lines of this stack, not a grid stack nested in it.
                 if filter == .shorts {
-                    shortsGrid(filtered)
+                    VideoGridLines(
+                        videos: vm.shorts, kind: .shorts, horizontalPadding: nil,
+                        onSelect: { selectShort($0, from: vm.shorts) })
                 } else {
-                    videosGrid(filtered)
+                    // Compact cards bring their own padding.
+                    let compact = store.settings.compactThumbnails
+                    VideoGridLines(
+                        videos: vm.displayedVideos, compact: compact, horizontalPadding: compact ? 0 : nil,
+                        onSelect: { player?.play($0) }, onNearEnd: { vm.loadMore() })
                 }
 
                 if vm.isLoading {
@@ -122,73 +140,6 @@ public struct ChannelView: View {
             }
         }
         .accessibilityIdentifier("channel.view")
-    }
-
-    // MARK: - Filtered data
-
-    private var filteredVideos: [Video] {
-        switch filter {
-        case .all: return vm.videos.filter { !store.settings.hideShorts || !$0.isShort }
-        case .shorts: return vm.shorts
-        }
-    }
-
-    // MARK: - Grid layouts
-
-    private func videosGrid(_ videos: [Video]) -> some View {
-        let compact = store.settings.compactThumbnails
-        return Group {
-            if compact {
-                LazyVStack(spacing: 0) {
-                    ForEach(videos) { video in
-                        VideoCardView(video: video, compact: true, onSelect: { selectedVideo = video })
-                            .padding(.horizontal)
-                            .padding(.vertical, 6)
-                            .accessibilityIdentifier("video.card.\(video.id)")
-                            .onAppear {
-                                if video.id == vm.videos.last?.id { vm.loadMore() }
-                            }
-                        Divider().padding(.horizontal)
-                    }
-                }
-            } else {
-                let columnCount = 4
-                LazyVStack(alignment: .leading, spacing: videoGridRowSpacing) {
-                    ForEach(Array(stride(from: 0, to: videos.count, by: columnCount)), id: \.self) { startIdx in
-                        let rowVideos = Array(videos[startIdx..<min(startIdx + columnCount, videos.count)])
-                        HStack(alignment: .top, spacing: videoGridRowSpacing) {
-                            ForEach(rowVideos) { video in
-                                VideoCardView(video: video, compact: false, onSelect: { selectedVideo = video })
-                                    .frame(maxWidth: .infinity)
-                                    .accessibilityIdentifier("video.card.\(video.id)")
-                            }
-                            let remainder = columnCount - rowVideos.count
-                            if remainder > 0 {
-                                ForEach(0..<remainder, id: \.self) { _ in
-                                    Color.clear.frame(maxWidth: .infinity)
-                                }
-                            }
-                        }
-                        .onAppear {
-                            if rowVideos.last?.id == vm.videos.last?.id { vm.loadMore() }
-                        }
-                    }
-                }
-                .padding()
-            }
-        }
-    }
-
-    private func shortsGrid(_ videos: [Video]) -> some View {
-        let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
-        return LazyVGrid(columns: columns, spacing: 8) {
-            ForEach(videos) { video in
-                VideoCardView(video: video, onSelect: { selectShort(video, from: videos) })
-                    .aspectRatio(9 / 16, contentMode: .fit)
-            }
-        }
-        .padding(.horizontal)
-        .accessibilityIdentifier("channel.videoGrid")
     }
 
     private func selectShort(_ video: Video, from videos: [Video]) {
@@ -253,7 +204,7 @@ public struct ChannelView: View {
                 } label: {
                     Label(
                         isFollowedLocally ? "Unfollow" : "Follow",
-                        systemImage: isFollowedLocally ? "bell.slash" : "bell"
+                        systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
                     )
                 }
                 .secondaryActionButtonStyle()

@@ -36,7 +36,7 @@ public struct SignInView: View {
                 auth.cancelSignIn()
                 dismiss()
             } label: {
-                Label("Cancel", systemImage: "xmark")
+                Label("Cancel", systemImage: AppSymbol.xmark)
                     .font(.headline)
             }
             .secondaryActionButtonStyle()

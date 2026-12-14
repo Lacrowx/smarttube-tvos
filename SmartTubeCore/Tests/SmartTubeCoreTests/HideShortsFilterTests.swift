@@ -5,10 +5,7 @@ import Testing
 
 // MARK: - HideShortsFilterTests
 //
-// Unit-tests the `hideShorts` filter predicate used in TVSearchView,
-// LibraryView, ChannelView and PlaylistView:
-//
-//   videos.filter { !settings.hideShorts || !$0.isShort }
+// Unit-tests Hide Shorts in `FeedFilter`, the predicate every feed uses.
 //
 // All assertions are pure value transforms — no SwiftUI, no network.
 
@@ -21,9 +18,8 @@ struct HideShortsFilterTests {
         Video(id: id, title: id, channelTitle: "ch", isShort: isShort)
     }
 
-    /// Applies the same predicate used in the fixed views.
     private func apply(hideShorts: Bool, to videos: [Video]) -> [Video] {
-        videos.filter { !hideShorts || !$0.isShort }
+        FeedFilter(hidesShorts: hideShorts).apply(videos)
     }
 
     // MARK: - hideShorts == false (default)

@@ -12,16 +12,15 @@ public struct PlaylistView: View {
 
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
+    @Environment(\.videoPlayer) private var player
     @Environment(\.dismiss) private var dismiss
-    @State private var vm: PlaylistViewModel
-    @State private var selectedVideo: Video?
-    @State private var channelDestination: ChannelDestination?
+    @State private var model = LazyModel<PlaylistViewModel>()
+    private var vm: PlaylistViewModel { model { PlaylistViewModel(api: api) } }
     @State private var confirmsClearQueue = false
 
-    public init(playlistId: String, playlistTitle: String, api: InnerTubeAPI) {
+    public init(playlistId: String, playlistTitle: String) {
         self.playlistId = playlistId
         self.playlistTitle = playlistTitle
-        _vm = State(initialValue: PlaylistViewModel(api: api))
     }
 
     public var body: some View {
@@ -42,12 +41,10 @@ public struct PlaylistView: View {
         .onAppear {
             vm.load(playlistId: playlistId)
         }
-        .onDisappear { vm.cancelLoading() }
-        .tvPlayerCover(item: $selectedVideo, api: api)
-        .navigationDestination(item: $channelDestination) { dest in
-            ChannelView(channelId: dest.channelId, api: api)
+        .onChange(of: FeedFilter(store.settings, for: .playlist), initial: true) { _, feedFilter in
+            vm.filter = feedFilter
         }
-        .opensChannels($channelDestination)
+        .onDisappear { vm.cancelLoading() }
         .alert("Error", isPresented: hasError, presenting: vm.error) { _ in
             Button("Retry") { vm.retry(playlistId: playlistId) }
             Button("Dismiss", role: .cancel) { vm.error = nil }
@@ -100,80 +97,25 @@ public struct PlaylistView: View {
     private var content: some View {
         ScrollView {
             header
-            if store.settings.compactThumbnails {
-
-                LazyVStack(spacing: 0) {
-                    ForEach(displayVideos) { video in
-                        VideoCardView(
-                            video: video, compact: true, currentPlaylistId: playlistId,
-                            onSelect: {
-                                Task { @MainActor in
-                                    let captured = displayVideos
-                                    await CurrentQueueStore.shared.replaceAll(with: captured)
-                                    let startIdx =
-                                        captured.firstIndex(where: { $0.id == video.id }) ?? 0
-                                    selectedVideo = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
-                                }
-                            }
-                        )
-                        .padding(.horizontal)
-                        .padding(.vertical, 6)
-                        .accessibilityIdentifier("video.card.\(video.id)")
-                        .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
-                        Divider().padding(.horizontal)
-                    }
-                    if vm.isLoading {
-                        ProgressView().frame(maxWidth: .infinity).padding()
-                    }
-                }
-            } else {
-                let columnCount = 4
-                LazyVStack(alignment: .leading, spacing: videoGridRowSpacing) {
-                    ForEach(Array(stride(from: 0, to: displayVideos.count, by: columnCount)), id: \.self) { startIdx in
-                        let rowVideos = Array(
-                            displayVideos[startIdx..<min(startIdx + columnCount, displayVideos.count)])
-                        HStack(alignment: .top, spacing: videoGridRowSpacing) {
-                            ForEach(rowVideos) { video in
-                                VideoCardView(
-                                    video: video, compact: false, currentPlaylistId: playlistId,
-                                    onSelect: {
-                                        Task { @MainActor in
-                                            let captured = displayVideos
-                                            await CurrentQueueStore.shared.replaceAll(with: captured)
-                                            let startIdx =
-                                                captured.firstIndex(where: { $0.id == video.id }) ?? 0
-                                            selectedVideo =
-                                                await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
-                                        }
-                                    }
-                                )
-                                .frame(maxWidth: .infinity)
-                                .accessibilityIdentifier("video.card.\(video.id)")
-                            }
-                            let remainder = columnCount - rowVideos.count
-                            if remainder > 0 {
-                                ForEach(0..<remainder, id: \.self) { _ in
-                                    Color.clear.frame(maxWidth: .infinity)
-                                }
-                            }
-                        }
-                        .onAppear {
-                            if let last = rowVideos.last { vm.loadMoreIfNeeded(lastVideo: last) }
-                        }
-                    }
-                }
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                if vm.isLoading {
-                    ProgressView().frame(maxWidth: .infinity).padding()
-                }
+            VideoGrid(
+                videos: displayVideos, kind: .video(playlistId: playlistId), onSelect: play,
+                onNearEnd: { if let last = displayVideos.last { vm.loadMoreIfNeeded(lastVideo: last) } }
+            )
+            // Compact cards bring their own padding.
+            .padding(.horizontal, store.settings.compactThumbnails ? 0 : nil)
+            if vm.isLoading {
+                ProgressView().frame(maxWidth: .infinity).padding()
             }
         }
         .accessibilityIdentifier("playlistView.feed")
     }
 
-    private var displayVideos: [Video] {
-        vm.videos.filter { !store.settings.hideShorts || !$0.isShort }
+    private var displayVideos: [Video] { vm.displayedVideos }
+
+    /// Plays from `video` on, the page's videos becoming the queue.
+    private func play(_ video: Video) {
+        let videos = displayVideos
+        player?.play(video, queue: videos, at: videos.firstIndex { $0.gridID == video.gridID } ?? 0)
     }
 
     private var emptyState: some View {

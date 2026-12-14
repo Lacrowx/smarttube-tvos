@@ -9,13 +9,13 @@ import SwiftUI
 
 public struct LibraryView: View {
     @Environment(AuthService.self) private var auth
-    @Environment(BrowseViewModel.self) private var browseVM
     @Environment(\.innerTubeAPI) private var api
+    @Environment(\.videoPlayer) private var player
+    @Environment(\.navigate) private var navigate
     @Environment(SettingsStore.self) private var store
     @State private var selectedSection: LibrarySection = .subscriptions
-    @State private var selectedVideo: Video?
-    @State private var selectedPlaylist: Video?
-    @State private var channelDestination: ChannelDestination?
+    @State private var model = LazyModel<LibraryViewModel>()
+    private var vm: LibraryViewModel { model { LibraryViewModel(api: api, section: selectedSection.model) } }
     @State private var scrollStore = ScrollOffsetStore()
     @State private var savedScrollOffset: CGFloat?
     @State private var restoreOffset: CGFloat?
@@ -31,7 +31,15 @@ public struct LibraryView: View {
         var id: String { rawValue }
         /// The chip's label; `rawValue` stays the identifier.
         var title: String { self == .subscriptions ? "Subscriptions" : rawValue }
-        var browseSectionType: BrowseSection.SectionType {
+        /// The settings this section's videos follow.
+        var feed: FeedFilter.Feed {
+            switch self {
+            case .subscriptions: return .subscriptions
+            case .history: return .history
+            case .playlists, .channels: return .playlists
+            }
+        }
+        var model: LibraryViewModel.Section {
             switch self {
             case .subscriptions: return .subscriptions
             case .history: return .history
@@ -55,14 +63,6 @@ public struct LibraryView: View {
             libraryContent
         }
         .toolbar(.hidden, for: .navigationBar)
-        .tvPlayerCover(item: $selectedVideo, api: api)
-        .navigationDestination(item: $selectedPlaylist) { stub in
-            PlaylistView(playlistId: stub.id, playlistTitle: stub.title, api: api)
-        }
-        .navigationDestination(item: $channelDestination) { dest in
-            ChannelView(channelId: dest.channelId, api: api)
-        }
-        .opensChannels($channelDestination)
     }
 
     private var libraryContent: some View {
@@ -104,53 +104,45 @@ public struct LibraryView: View {
 
             Group {
                 if selectedSection == .channels {
-                    if browseVM.subscribedChannels.isEmpty && browseVM.isLoading {
+                    if vm.channels.isEmpty && vm.isAwaitingContent {
                         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else if browseVM.subscribedChannels.isEmpty {
+                    } else if vm.channels.isEmpty {
                         emptyLibraryView
                     } else {
-                        ChannelListView(channels: browseVM.subscribedChannels) { channel in
-                            channelDestination = ChannelDestination(channelId: channel.id)
+                        ChannelListView(channels: vm.channels) { channel in
+                            navigate?(.channel(id: channel.id))
                         }
                     }
                 } else if !auth.isSignedIn && selectedSection != .subscriptions {
                     segmentSignInPrompt
-                } else if browseVM.isLoading && browseVM.videoGroups.flatMap({ $0.videos }).isEmpty {
+                } else if vm.isAwaitingContent && vm.displayedVideos.isEmpty {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if browseVM.videoGroups.flatMap({ $0.videos }).isEmpty && !browseVM.isLoading {
+                } else if vm.displayedVideos.isEmpty {
                     emptyLibraryView
                 } else {
-                    let applyHideShorts = store.settings.hideShorts && selectedSection != .history
-                    let blocked = selectedSection == .subscriptions ? Set(store.settings.blockedChannels.keys) : []
-                    let videos = browseVM.videoGroups.flatMap { $0.videos }
-                        .filter { !applyHideShorts || !$0.isShort }
-                        .excludingChannels(blocked)
+                    let videos = vm.displayedVideos
                     ScrollView {
                         // KVO reader — always present; writes to ScrollOffsetStore
                         // without triggering SwiftUI re-renders on every scroll tick.
                         ScrollOffsetReader(store: scrollStore)
                             .frame(width: 0, height: 0)
 
-                        if browseVM.isLoading && videos.isEmpty {
+                        if vm.isLoading && videos.isEmpty {
                             ProgressView().frame(maxWidth: .infinity).padding()
                         }
                         if selectedSection == .playlists, queueVideosCount > 0 {
                             currentQueueRow
                         }
-                        VideoGridSection(
+                        VideoGrid(
                             videos: videos,
                             onSelect: { video in
                                 if video.playlistId == video.id {
-                                    selectedPlaylist = video
+                                    navigate?(.playlist(id: video.id, title: video.title))
                                 } else {
-                                    selectedVideo = video
+                                    player?.play(video)
                                 }
                             },
-                            loadMore: {
-                                if let last = videos.last {
-                                    browseVM.loadMoreIfNeeded(lastVideo: last)
-                                }
-                            }
+                            onNearEnd: { vm.loadMore() }
                         )
                         // Offset restorer — always present; no-op when restoreOffset is nil.
                         ScrollOffsetRestorer(targetOffset: restoreOffset) {
@@ -158,7 +150,7 @@ public struct LibraryView: View {
                         }
                         .frame(width: 0, height: 0)
 
-                        if browseVM.isLoading && !videos.isEmpty {
+                        if vm.isLoading && !videos.isEmpty {
                             ProgressView().frame(maxWidth: .infinity).padding()
                         }
                     }
@@ -167,17 +159,20 @@ public struct LibraryView: View {
             // Fill the space below the chips, so a short empty state doesn't pull them down.
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .onChange(of: selectedSection) { _, section in
-            browseVM.select(
-                section: BrowseSection(
-                    id: section.id,
-                    title: section.rawValue,
-                    type: section.browseSectionType
-                ))
+        .onChange(of: selectedSection) { _, section in vm.select(section.model) }
+        .onChange(of: FeedFilter(store.settings, for: selectedSection.feed), initial: true) { _, filter in
+            vm.filter = filter
         }
-        // tvOS: player is opened via navigationDestination(item: $selectedVideo).
-        // Save offset when selectedVideo is set; restore when it clears.
-        .onChange(of: selectedVideo) { old, new in
+        .onChange(of: store.settings.historyState, initial: true) { _, state in
+            vm.updateHistoryEnabled(state == .enabled)
+        }
+        // Signing in or out reloads; the first time, this is the first load.
+        .task(id: auth.accessToken) {
+            await vm.updateAuthToken(auth.accessToken)
+            vm.loadIfNeeded()
+        }
+        // Save the offset when a player opens; restore it when the player closes.
+        .onChange(of: player?.video) { old, new in
             if old == nil, new != nil {
                 savedScrollOffset = scrollStore.scrollView?.contentOffset.y ?? 0
             } else if old != nil, new == nil, let saved = savedScrollOffset {
@@ -194,12 +189,6 @@ public struct LibraryView: View {
             }
         }
         .onAppear {
-            browseVM.select(
-                section: BrowseSection(
-                    id: selectedSection.id,
-                    title: selectedSection.rawValue,
-                    type: selectedSection.browseSectionType
-                ))
             // Restore scroll position when returning from the player, another tab,
             // or any navigation that caused onDisappear to fire.
             if let saved = savedScrollOffset {
@@ -216,14 +205,10 @@ public struct LibraryView: View {
     // A Button, not a tap gesture: tvOS can only focus (and select) buttons.
     @ViewBuilder private var currentQueueRow: some View {
         Button {
-            selectedPlaylist = Video(
-                id: CurrentQueueStore.playlistID,
-                title: "Current Queue",
-                channelTitle: ""
-            )
+            navigate?(.playlist(id: CurrentQueueStore.playlistID, title: "Current Queue"))
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "list.number")
+                Image(systemName: AppSymbol.queue)
                     .font(.title2)
                     .frame(width: 44, height: 44)
                     .foregroundStyle(Color.accentColor)
@@ -237,7 +222,7 @@ public struct LibraryView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(systemName: "chevron.right")
+                Image(systemName: AppSymbol.chevronRight)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -251,19 +236,12 @@ public struct LibraryView: View {
     }
 
     private func reloadSection() {
-        browseVM.loadContent(
-            for: BrowseSection(
-                id: selectedSection.id,
-                title: selectedSection.rawValue,
-                type: selectedSection.browseSectionType
-            ),
-            refresh: true
-        )
+        vm.reload()
     }
 
     @ViewBuilder private var emptyLibraryView: some View {
         if !auth.isSignedIn && selectedSection == .subscriptions {
-            EmptyStateView(symbol: "person.badge.plus", title: "Follow channels to see their latest videos here") {
+            EmptyStateView(symbol: AppSymbol.followChannels, title: "Follow channels to see their latest videos here") {
                 Button("Search") {
                     NotificationCenter.default.post(name: .navigateToSearch, object: nil)
                 }

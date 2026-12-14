@@ -1,0 +1,56 @@
+import Observation
+import SmartTubeCore
+import SwiftUI
+
+// MARK: - AppServices
+//
+// The composition root: the app's shared InnerTubeAPI, its stores and the view models that live
+// as long as the app. Built once by the app entry and handed to the views through the
+// environment (`appServices(_:)`), so no screen builds its own client. A screen's own view
+// model (Library, Channel, Playlist) is built once by the screen, from this `api`.
+
+@MainActor
+@Observable
+public final class AppServices {
+    /// The one signed-in client every screen and the player use.
+    public let api: InnerTubeAPI
+    public let auth: AuthService
+    public let settings: SettingsStore
+    public let search: SearchViewModel
+    public let home: TVHomeFeedViewModel
+
+    public init() {
+        let settings = SettingsStore()
+        let api = InnerTubeAPI(authToken: nil)
+        let auth = AuthService()
+        // A signed-in request that comes back 401 gets one refresh and one retry.
+        Task { await api.setTokenRefresher { await auth.refreshAfterUnauthorized() } }
+        // Prefetching uses this same client, so its requests are signed in and refreshed too.
+        Task { await VideoPreloadCache.shared.configure(api: api) }
+        self.api = api
+        self.auth = auth
+        self.settings = settings
+        search = SearchViewModel(api: api)
+        home = TVHomeFeedViewModel(api: api)
+    }
+
+    /// The signed-in account changed (or its token was refreshed).
+    func authTokenChanged(_ token: String?) async {
+        await api.setAuthToken(token)
+    }
+}
+
+extension View {
+    /// Puts the app's services into the environment of everything below.
+    public func appServices(_ services: AppServices) -> some View {
+        environment(services)
+            .environment(services.auth)
+            .environment(services.settings)
+            .environment(services.search)
+            .environment(services.home)
+            .environment(\.innerTubeAPI, services.api)
+            .onChange(of: services.auth.accessToken, initial: true) { _, token in
+                Task { await services.authTokenChanged(token) }
+            }
+    }
+}

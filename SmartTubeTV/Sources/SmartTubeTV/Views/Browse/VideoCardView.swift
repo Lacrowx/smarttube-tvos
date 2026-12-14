@@ -27,29 +27,11 @@ public struct VideoCardView: View {
     public var currentPlaylistId: String?
     /// Called when the user selects the card (the action of the card's Button).
     public var onSelect: (() -> Void)?
+    /// The settings the thumbnail and title follow, as plain values: a card doesn't observe
+    /// every setting.
+    public var thumbnails: ThumbnailOptions
 
-    @Environment(AuthService.self) private var authService
-    @Environment(SettingsStore.self) private var store
-    @Environment(\.innerTubeAPI) private var api
-    @Environment(\.openChannel) private var openChannel
     @State private var localProgress: Double?
-    // One alert and one playlist picker at the root (`TVCardPresenter`), not one per card.
-    @Environment(TVCardPresenter.self) private var presenter: TVCardPresenter?
-    private var watchLaterAlert: DownloadAlertItem? {
-        get { nil }
-        nonmutating set { if let newValue { presenter?.alert = newValue } }
-    }
-    private var playlistPickerMode: PlaylistPickerSheet.Mode? {
-        get { nil }
-        nonmutating set {
-            guard let mode = newValue else { return }
-            presenter?.playlistPicker = TVCardPresenter.PlaylistPickerRequest(
-                mode: mode, video: video, sourcePlaylistId: effectivePlaylistId,
-                onFinished: handlePlaylistPickerResult)
-        }
-    }
-    /// Index into `video.thumbnailFallbackURLs`. -1 = use primary `thumbnailURL`.
-    @State private var thumbnailFallbackIndex: Int = -1
     @FocusState private var isFocused: Bool
 
     private var effectiveProgress: Double? {
@@ -64,10 +46,14 @@ public struct VideoCardView: View {
         currentPlaylistId ?? video.playlistId
     }
 
-    public init(video: Video, compact: Bool = false, currentPlaylistId: String? = nil, onSelect: (() -> Void)? = nil) {
+    public init(
+        video: Video, compact: Bool = false, currentPlaylistId: String? = nil,
+        thumbnails: ThumbnailOptions = ThumbnailOptions(), onSelect: (() -> Void)? = nil
+    ) {
         self.video = video
         self.compact = compact
         self.currentPlaylistId = currentPlaylistId
+        self.thumbnails = thumbnails
         self.onSelect = onSelect
     }
 
@@ -92,111 +78,7 @@ public struct VideoCardView: View {
             localProgress = await VideoStateStore.shared.state(for: video.id)?.watchedFraction
         }
         .contextMenu {
-            if let channelId = video.channelId, !channelId.isEmpty, let openChannel {
-                Button {
-                    openChannel(channelId)
-                } label: {
-                    Label("Open Channel", systemImage: AppSymbol.personRectangle)
-                }
-            }
-            if authService.isSignedIn {
-                if effectivePlaylistId == "WL" {
-                    Button(role: .destructive) {
-                        // Removal is keyed by setVideoId (the playlist-entry token), not the
-                        // video ID — see InnerTubeAPI+Social.swift's removeFromWatchLater (#122).
-                        // It's only populated when this card came from browsing the WL playlist
-                        // itself, which is the only place this button is shown.
-                        // A video saved this session may be listed before YouTube indexed it,
-                        // without its own token; use the one returned when it was saved.
-                        let watchLater = WatchLaterMembershipStore.shared
-                        guard let setVideoId = watchLater.entryToken(for: video, listedInWatchLater: true) else {
-                            watchLaterAlert = DownloadAlertItem(
-                                title: String(localized: "Could Not Remove", bundle: .module),
-                                message: String(
-                                    localized: "Missing playlist entry information for \"\(video.title)\".",
-                                    bundle: .module)
-                            )
-                            return
-                        }
-                        Task {
-                            do {
-                                try await watchLater.remove(video, entryToken: setVideoId, api: api)
-                                watchLaterAlert = DownloadAlertItem(
-                                    title: String(localized: "Removed from Watch Later", bundle: .module),
-                                    message: String(
-                                        localized: "\"\(video.title)\" was removed from your Watch Later playlist.",
-                                        bundle: .module)
-                                )
-                            } catch {
-                                watchLaterAlert = DownloadAlertItem(
-                                    title: String(localized: "Could Not Remove", bundle: .module),
-                                    message: error.localizedDescription
-                                )
-                            }
-                        }
-                    } label: {
-                        Label("Remove from Watch Later", systemImage: AppSymbol.watchLater)
-                    }
-                } else {
-                    Button {
-                        Task {
-                            do {
-                                try await WatchLaterMembershipStore.shared.save(video, api: api)
-                                watchLaterAlert = DownloadAlertItem(
-                                    title: String(localized: "Saved to Watch Later", bundle: .module),
-                                    message: String(
-                                        localized: "\"\(video.title)\" was added to your Watch Later playlist.",
-                                        bundle: .module)
-                                )
-                            } catch {
-                                watchLaterAlert = DownloadAlertItem(
-                                    title: String(localized: "Could Not Save", bundle: .module),
-                                    message: error.localizedDescription
-                                )
-                            }
-                        }
-                    } label: {
-                        Label("Save to Watch Later", systemImage: AppSymbol.watchLater)
-                    }
-                }
-                Button {
-                    playlistPickerMode = .copy
-                } label: {
-                    Label("Copy to Playlist", systemImage: AppSymbol.addToPlaylist)
-                }
-                if effectivePlaylistId != nil {
-                    Button {
-                        playlistPickerMode = .move
-                    } label: {
-                        Label("Move to Playlist", systemImage: "arrow.right.circle")
-                    }
-                }
-            }
-            Button {
-                Task { await CurrentQueueStore.shared.append(video) }
-            } label: {
-                Label("Add to Queue", systemImage: "text.badge.plus")
-            }
-            Button {
-                Task { await CurrentQueueStore.shared.insertAfterPlaying(video) }
-            } label: {
-                Label("Play Next", systemImage: "text.insert")
-            }
-            if authService.isSignedIn {
-                Button(role: .destructive) {
-                    Task {
-                        try? await api.sendFeedback(for: video, iconType: "NOT_INTERESTED")
-                        NotificationCenter.default.post(
-                            name: .hideVideoFromFeed,
-                            object: nil,
-                            userInfo: ["videoId": video.id]
-                        )
-                    }
-                } label: {
-                    Label("Not Interested", systemImage: "hand.raised")
-                }
-            }
-            DontRecommendChannelButton(video: video)
+            VideoActionsMenu(video: video, context: .card(playlistId: effectivePlaylistId))
         } preview: {
             Group {
                 if compact {
@@ -233,22 +115,6 @@ public struct VideoCardView: View {
             focusLog.info("[VideoCard] isFocused=\(newValue) id=\(self.video.id)")
         }
         .zIndex(isFocused ? 1 : 0)
-    }
-
-    private func handlePlaylistPickerResult(_ result: Result<PlaylistInfo, Error>) {
-        switch result {
-        case .success(let playlist):
-            watchLaterAlert = DownloadAlertItem(
-                title: String(localized: "Added to Playlist", bundle: .module),
-                message: String(
-                    localized: "\"\(video.title)\" was added to \"\(playlist.title)\".", bundle: .module)
-            )
-        case .failure(let error):
-            watchLaterAlert = DownloadAlertItem(
-                title: String(localized: "Could Not Update Playlist", bundle: .module),
-                message: error.localizedDescription
-            )
-        }
     }
 
     /// View counts and similar: `.tertiary` is too faint to read from the couch.
@@ -356,7 +222,7 @@ public struct VideoCardView: View {
 
     /// Returns the DeArrow thumbnail URL if the feature is enabled and a timestamp is available.
     private var deArrowThumbnailURL: URL? {
-        guard store.settings.deArrowEnabled,
+        guard thumbnails.deArrow,
             let ts = video.deArrowThumbnailTimestamp
         else { return nil }
         return DeArrowService.thumbnailURL(videoId: video.id, timestamp: ts)
@@ -364,7 +230,7 @@ public struct VideoCardView: View {
 
     /// The community de-arrow title, when enabled.
     private var deArrowTitle: String? {
-        guard store.settings.deArrowEnabled else { return nil }
+        guard thumbnails.deArrow else { return nil }
         return video.deArrowTitle
     }
 
@@ -373,49 +239,35 @@ public struct VideoCardView: View {
         if video.thumbnailURL == nil, video.id == "WL" || video.id == "LL" {
             systemPlaylistThumbnail
         } else {
-            // Walk a fallback chain on each successive failure:
-            //   -1 → deArrowThumbnailURL (community thumbnail), else maxresdefault.jpg when
+            // Tried in order until one loads:
+            //   deArrowThumbnailURL (community thumbnail), else maxresdefault.jpg when
             //        High Resolution is on, else thumbnailURL (API-provided)
             //    (High Resolution only: hq720.jpg, then the standard chain below)
-            //    0 → sddefault.jpg  (640×480, available for most videos)
-            //    1 → hqdefault.jpg  (480×360, always available)
-            //    2 → mqdefault.jpg  (320×180, always available — last resort)
+            //   sddefault.jpg  (640×480, available for most videos)
+            //   hqdefault.jpg  (480×360, always available)
+            //   mqdefault.jpg  (320×180, always available — last resort)
             // High-res URLs are built from `/vi/<id>/`, so they only make sense for real
             // videos: playlist placeholder cards (Playlists section: id == playlistId) would
             // walk the whole chain against a playlist ID and end on a grey placeholder, and
             // Shorts would swap their portrait thumbnail for a landscape one.
-            let highRes =
-                store.settings.highResThumbnails && video.playlistId != video.id && !video.isShort
+            let highRes = thumbnails.highResolution && video.playlistId != video.id && !video.isShort
             let fallbacks = highRes ? video.highResThumbnailFallbackURLs : video.thumbnailFallbackURLs
-            let url: URL? =
-                thumbnailFallbackIndex < 0
-                ? (deArrowThumbnailURL ?? (highRes ? video.maxResThumbnailURL : video.thumbnailURL) ?? fallbacks.first)
-                : (thumbnailFallbackIndex < fallbacks.count ? fallbacks[thumbnailFallbackIndex] : nil)
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let img):
-                    img.resizable().scaledToFill()
-                case .failure:
-                    let nextIndex = thumbnailFallbackIndex + 1
-                    if nextIndex < fallbacks.count {
-                        placeholderThumbnail
-                            .onAppear { thumbnailFallbackIndex = nextIndex }
-                    } else {
-                        placeholderThumbnail
-                    }
-                default:
-                    placeholderThumbnail.overlay(ProgressView())
-                }
-            }
-            .task(id: video.id) {
-                // Reset so a reused card slot always tries the primary URL for the new video.
-                thumbnailFallbackIndex = -1
+            let primary = deArrowThumbnailURL ?? (highRes ? video.maxResThumbnailURL : video.thumbnailURL)
+            ThumbnailImage(
+                urls: ([primary].compactMap { $0 } + fallbacks).uniqued(),
+                maxPointSize: compact ? Self.compactThumbnailPoints : Self.gridThumbnailPoints
+            ) { failed in
+                if failed { placeholderThumbnail } else { placeholderThumbnail.overlay(ProgressView()) }
             }
         }
     }
 
+    /// The widest a thumbnail shows, focused (a grid card is about 410 points wide).
+    private static let gridThumbnailPoints: CGFloat = 480
+    private static let compactThumbnailPoints: CGFloat = 160
+
     private var systemPlaylistThumbnail: some View {
-        let icon = video.id == "WL" ? "clock.fill" : "hand.thumbsup.fill"
+        let icon = video.id == "WL" ? AppSymbol.watchLaterPlaylist : AppSymbol.likedPlaylist
         return ZStack {
             Rectangle().fill(Color.secondary.opacity(0.15))
             Image(systemName: icon)
@@ -454,26 +306,34 @@ public struct VideoCardView: View {
             .padding(4)
     }
 
+    /// Made once: a formatter is costly to create, and every card's label needs one.
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.timeStyle = .short
+        return formatter
+    }()
+    private static let dateTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
     private var uploadDateLabel: String? {
         guard !video.isLive else { return nil }
         // Upcoming/scheduled: show when the stream starts instead of an upload date.
         if video.isUpcoming {
             guard let date = video.publishedAt else { return nil }
             let cal = Calendar.current
-            let timeFmt = DateFormatter()
-            timeFmt.locale = .autoupdatingCurrent
-            timeFmt.timeStyle = .short
             if cal.isDateInToday(date) {
-                return "Scheduled: Today, \(timeFmt.string(from: date))"
+                return "Scheduled: Today, \(Self.timeFormatter.string(from: date))"
             }
             if cal.isDateInTomorrow(date) {
-                return "Scheduled: Tomorrow, \(timeFmt.string(from: date))"
+                return "Scheduled: Tomorrow, \(Self.timeFormatter.string(from: date))"
             }
-            let dateFmt = DateFormatter()
-            dateFmt.locale = .autoupdatingCurrent
-            dateFmt.dateStyle = .medium
-            dateFmt.timeStyle = .short
-            return "Scheduled: \(dateFmt.string(from: date))"
+            return "Scheduled: \(Self.dateTimeFormatter.string(from: date))"
         }
         guard let date = video.publishedAt else { return nil }
         let now = Date()
@@ -516,7 +376,7 @@ public struct VideoCardView: View {
     /// WatchLaterMembershipStore's doc comment for why this can't reflect Watch
     /// Later state from other clients.
     private var watchLaterSavedBadge: some View {
-        Image(systemName: "bookmark.fill")
+        Image(systemName: AppSymbol.savedToWatchLater)
             .font(.caption2)
             .padding(5)
             .background(.black.opacity(0.75))

@@ -9,10 +9,8 @@ import SwiftUI
 
 struct TVSearchView: View {
     @Environment(SearchViewModel.self) private var vm
-    @Environment(\.innerTubeAPI) private var api
     @Environment(SettingsStore.self) private var store
-    @State private var selectedVideo: Video?
-    @State private var channelDestination: ChannelDestination?
+    @Environment(\.videoPlayer) private var player
     @State private var showFilterSheet = false
 
     /// Pause after the last keystroke before searching.
@@ -44,11 +42,6 @@ struct TVSearchView: View {
             guard !Task.isCancelled else { return }
             vm.search(recordHistory: false)
         }
-        .tvPlayerCover(item: $selectedVideo, api: api)
-        .navigationDestination(item: $channelDestination) { destination in
-            ChannelView(channelId: destination.channelId, api: api)
-        }
-        .opensChannels($channelDestination)
         .sheet(isPresented: $showFilterSheet) {
             SearchFilterSheet(current: vm.filter) { vm.applyFilter($0) }
         }
@@ -69,12 +62,8 @@ struct TVSearchView: View {
         if vm.isLoading && results.isEmpty {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
         } else if !results.isEmpty {
-            VideoGridSection(
-                videos: results,
-                onSelect: { play($0, from: results) },
-                loadMore: vm.loadMore
-            )
-            .accessibilityIdentifier(AccessibilityID.searchResults)
+            VideoGrid(videos: results, onSelect: { play($0, from: results) }, onNearEnd: vm.loadMore)
+                .accessibilityIdentifier(AccessibilityID.searchResults)
             if vm.isLoading {
                 ProgressView().frame(maxWidth: .infinity).padding()
             }
@@ -102,20 +91,12 @@ struct TVSearchView: View {
     }
 
     private var displayResults: [Video] {
-        let settings = store.settings
-        return vm.results
-            .filter { !settings.hideShorts || !$0.isShort }
-            .filter { !settings.hideLiveShorts || !($0.isLive && $0.isShort) }
-            .filter { !settings.hideVideoPremieres || !$0.isUpcoming }
-            .excludingChannels(Set(settings.blockedChannels.keys))
+        FeedFilter(store.settings, for: .search).apply(vm.results)
     }
 
+    /// Plays from `video` on, the results becoming the queue.
     private func play(_ video: Video, from results: [Video]) {
-        Task { @MainActor in
-            await CurrentQueueStore.shared.replaceAll(with: results)
-            let start = results.firstIndex(where: { $0.id == video.id }) ?? 0
-            selectedVideo = await CurrentQueueStore.shared.videoAt(index: start) ?? video
-        }
+        player?.play(video, queue: results, at: results.firstIndex(where: { $0.id == video.id }) ?? 0)
     }
 
     // MARK: - Filters (glass)

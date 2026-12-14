@@ -77,7 +77,7 @@ public struct SettingsView: View {
                             image.resizable().scaledToFill()
                         case .failure, .empty:
                             Circle().fill(Color.secondary.opacity(0.3))
-                                .overlay(Image(systemName: "person.fill").foregroundStyle(.secondary))
+                                .overlay(Image(systemName: AppSymbol.personFill).foregroundStyle(.secondary))
                         @unknown default:
                             Circle().fill(Color.secondary.opacity(0.3))
                         }
@@ -366,7 +366,7 @@ public struct SettingsView: View {
             Button {
                 showGithubQR = true
             } label: {
-                Label("View on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
+                Label("View on GitHub", systemImage: AppSymbol.sourceCode)
             }
             // It also removes the PIN, the excluded and blocked channels and the speeds per channel.
             destructiveRow("Reset All Settings") { confirmReset = true }

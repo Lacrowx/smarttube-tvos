@@ -19,8 +19,9 @@ public final class TVHomeFeedViewModel {
     public private(set) var isLoading = false
     /// The last time a load finished its first paint.
     public private(set) var loadedAt: Date?
-    public var enabledRows: Set<HomeRowKind> { didSet { recompose() } }
-    public var hideShorts: Bool { didSet { recompose() } }
+    /// Setting these recomposes the feed only when the value changes: a recompose redraws Home.
+    public var enabledRows: Set<HomeRowKind> { didSet { if enabledRows != oldValue { recompose() } } }
+    public var hideShorts: Bool { didSet { if hideShorts != oldValue { recompose() } } }
     /// Channels left out of Home (`AppSettings.blockedChannels`).
     public var blockedChannelIDs: Set<String> = [] {
         didSet { if blockedChannelIDs != oldValue { recompose() } }
@@ -30,7 +31,8 @@ public final class TVHomeFeedViewModel {
         didSet {
             guard recommendedAge != oldValue else { return }
             recompose()
-            guard loadedAt != nil else { return }
+            // A load under way fills Recommended itself.
+            guard loadedAt != nil, !isLoading else { return }
             Task { await fillRecommendations() }
         }
     }
@@ -83,6 +85,10 @@ public final class TVHomeFeedViewModel {
     private var nextTrendingTopic = 0
     private var isLoadingMoreRecommended = false
     private var loadTask: Task<Void, Never>?
+    /// Bumped by every `load()`. Work started for an earlier load (a Recommended page, Continue
+    /// Watching, a subscription refetch) checks it after each request and drops its answer:
+    /// it may carry an old continuation token or the previous account's videos.
+    private var loadGeneration = 0
     private var observerTasks: [Task<Void, Never>] = []
 
     public init(
@@ -113,6 +119,9 @@ public final class TVHomeFeedViewModel {
 
     public func load() {
         loadTask?.cancel()
+        loadGeneration += 1
+        // A page still loading for the previous feed must not hold up this one's.
+        isLoadingMoreRecommended = false
         isLoading = true
         let signedIn = hasAuthToken
         let api = self.api
@@ -178,14 +187,17 @@ public final class TVHomeFeedViewModel {
     public func refreshContinueWatching() {
         guard hasAuthToken, loadedAt != nil else { return }
         let api = self.api
+        let generation = loadGeneration
         Task {
             let local = await localHistory()
+            guard generation == loadGeneration else { return }
             sources.history = Self.merging(local: local, account: sources.history)
             recompose()
             let account = await Self.history(api)
             // Read again: the player saves the final position as it closes, which can land
             // after the first read.
             let latest = await localHistory()
+            guard generation == loadGeneration else { return }
             sources.history = Self.merging(local: latest, account: account.isEmpty ? sources.history : account)
             recompose()
         }
@@ -222,7 +234,8 @@ public final class TVHomeFeedViewModel {
 
     /// Called when the Recommended row nears its end.
     public func loadMoreRecommended() {
-        guard !isLoadingMoreRecommended, hasMoreRecommendations else { return }
+        // While a load replaces the feed, a page of the old one would mix into the new one.
+        guard !isLoadingMoreRecommended, !isLoading, hasMoreRecommendations else { return }
         Task { await loadNextRecommendationPage() }
     }
 
@@ -289,8 +302,9 @@ public final class TVHomeFeedViewModel {
     /// Pages recommendations until enough show. An age filter can need more than YouTube's feed
     /// and the watch history picks.
     private func fillRecommendations() async {
+        let generation = loadGeneration
         var pages = 1
-        while pages < Self.maxRecommendationPages,
+        while pages < Self.maxRecommendationPages, generation == loadGeneration,
             recommendationsToken != nil || !sources.historyPicks.isEmpty
                 || (recommendedAge != .anyTime && hasMoreRecommendations),
             !Task.isCancelled
@@ -307,7 +321,9 @@ public final class TVHomeFeedViewModel {
     private func loadNextRecommendationPage() async {
         guard !isLoadingMoreRecommended else { return }
         isLoadingMoreRecommended = true
-        defer { isLoadingMoreRecommended = false }
+        let generation = loadGeneration
+        // A newer load has reset the flag and may have set it again for its own page.
+        defer { if generation == loadGeneration { isLoadingMoreRecommended = false } }
         let before = visibleRecommendedCount
         for _ in 0..<Self.maxFetchesPerLoad where !Task.isCancelled {
             let videos: [Video]
@@ -315,6 +331,7 @@ public final class TVHomeFeedViewModel {
             let hasTrending = nextTrendingTopic < Self.trendingTopics.count
             if let token = recommendationsToken {
                 let page = await Self.recommendations(api, token: token, trendingTopic: nil)
+                guard generation == loadGeneration else { return }
                 recommendationsToken = page.token
                 videos = page.videos
                 source = "feed page"
@@ -330,12 +347,16 @@ public final class TVHomeFeedViewModel {
                 // Related videos of the recommendations come first: they follow the viewer's
                 // taste. Trending (most viewed this week, worldwide) is only a last resort.
                 usedRelatedSeeds.insert(seed.id)
-                videos = (try? await api.fetchNextInfo(videoId: seed.id).relatedVideos) ?? []
+                let related = (try? await api.fetchNextInfo(videoId: seed.id).relatedVideos) ?? []
+                guard generation == loadGeneration else { return }
+                videos = related
                 source = "related"
             } else if hasTrending {
                 let topic = Self.trendingTopics[nextTrendingTopic]
                 nextTrendingTopic += 1
-                videos = await Self.trending(api, topic: topic)
+                let trending = await Self.trending(api, topic: topic)
+                guard generation == loadGeneration else { return }
+                videos = trending
                 source = "trending \(topic)"
             } else {
                 break
@@ -390,8 +411,9 @@ public final class TVHomeFeedViewModel {
             return
         }
         let api = self.api
+        let generation = loadGeneration
         Task {
-            guard let subscriptions = await Self.subscriptions(api), !Task.isCancelled else { return }
+            guard let subscriptions = await Self.subscriptions(api), generation == loadGeneration else { return }
             sources.subscriptions = subscriptions
             recompose()
         }

@@ -50,7 +50,7 @@ public struct FeaturedVideo: Hashable, Sendable {
     }
 }
 
-public struct HomeRow: Identifiable, Sendable {
+public struct HomeRow: Identifiable, Equatable, Sendable {
     public let id: String
     public let kind: HomeRowKind
     public let title: String
@@ -139,7 +139,7 @@ public enum HomeFeedComposer {
         guard let duration = video.duration, duration > 0 else { return false }
         return progress * duration >= continueWatchingMinimumTime
     }
-    static let watchLaterPlaylistID = "WL"
+    public static let watchLaterPlaylistID = "WL"
 
     public static func compose(_ input: HomeFeedInput) -> HomeFeed {
         var input = input

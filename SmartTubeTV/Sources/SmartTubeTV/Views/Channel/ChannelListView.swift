@@ -44,7 +44,7 @@ private struct ChannelListRow: View {
                 }
             }
             Spacer()
-            Image(systemName: "chevron.right")
+            Image(systemName: AppSymbol.chevronRight)
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }

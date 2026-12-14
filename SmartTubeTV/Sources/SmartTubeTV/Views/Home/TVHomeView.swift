@@ -15,17 +15,12 @@ extension Notification.Name {
 // the system tab bar hides as soon as focus moves into the rows.
 
 struct TVHomeView: View {
-    let api: InnerTubeAPI
-
     @Environment(AuthService.self) private var auth
+    @Environment(TVHomeFeedViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
-    @State private var vm: TVHomeFeedViewModel
-    @State private var selectedVideo: Video?
-    @State private var selectedPlaylist: PlaylistInfo?
-    @State private var channelDestination: ChannelDestination?
-    /// The `HomeRow.id` whose See All grid is open.
-    @State private var seeAll: String?
+    @Environment(\.videoPlayer) private var player
+    @Environment(\.navigate) private var navigate
     @State private var showSignIn = false
     /// Home is scrolled to (or near) the top, so clicking the Home tab again reloads.
     @State private var isAtTop = true
@@ -37,13 +32,9 @@ struct TVHomeView: View {
     private static let atTopTolerance: CGFloat = 200
     private static let refreshBadgeMinimum: Duration = .seconds(1.2)
 
-    init(api: InnerTubeAPI) {
-        self.api = api
-        _vm = State(initialValue: TVHomeFeedViewModel(api: api))
-    }
-
     var body: some View {
-        ScrollViewReader { proxy in
+        let thumbnails = ThumbnailOptions(store.settings)
+        return ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 // Scroll anchor outside the stack, so the stack spacing doesn't push the
                 // artwork below the top edge.
@@ -55,23 +46,25 @@ struct TVHomeView: View {
                     if !vm.feed.featured.isEmpty {
                         TVFeaturedView(
                             items: vm.feed.featured,
-                            onPlay: { play($0, from: vm.feed.featured.map(\.video)) },
+                            onPlay: { play($0) },
                             onFocusEnter: { withAnimation { proxy.scrollTo(Self.topID, anchor: .top) } },
-                            isPaused: selectedVideo != nil)
+                            isPaused: player?.video != nil)
                     }
                     ForEach(vm.feed.rows) { row in
                         if row.kind == .recommended {
                             TVHomeGridLines(
                                 row: row,
                                 age: Bindable(store).settings.tvRecommendedAge,
-                                onSelectVideo: { video, list in play(video, from: list) },
+                                onSelectVideo: { play($0) },
                                 onNearEnd: { vm.loadMoreRecommended() })
                         } else {
                             TVHomeRowView(
-                                row: row,
-                                onSelectVideo: { video, list in play(video, from: list) },
-                                onSelectPlaylist: { selectedPlaylist = $0 },
-                                onSeeAll: seeAllAction(for: row))
+                                row: row, thumbnails: thumbnails,
+                                onSelectVideo: { play($0) },
+                                onSelectPlaylist: { navigate?(.playlist(id: $0.id, title: $0.title)) },
+                                onSeeAll: seeAllAction(for: row)
+                            )
+                            .equatable()
                         }
                     }
                 }
@@ -105,35 +98,21 @@ struct TVHomeView: View {
                 withAnimation { isManualRefresh = false }
             }
         }
-        .tvPlayerCover(item: $selectedVideo, api: api)
-        .navigationDestination(item: $selectedPlaylist) { playlist in
-            PlaylistView(playlistId: playlist.id, playlistTitle: playlist.title, api: api)
-        }
-        .navigationDestination(item: $channelDestination) { destination in
-            ChannelView(channelId: destination.channelId, api: api)
-        }
-        .navigationDestination(item: $seeAll) { rowID in
-            TVHomeSeeAllView(vm: vm, rowID: rowID) { video, list in play(video, from: list) }
-                .opensChannels($channelDestination)
-        }
         .sheet(isPresented: $showSignIn) { SignInView() }
-        .opensChannels($channelDestination)
         .task(id: auth.accessToken) {
             vm.enabledRows = store.settings.tvHomeRows
-            vm.hideShorts = store.settings.hideShorts
-            vm.blockedChannelIDs = Set(store.settings.blockedChannels.keys)
+            apply(FeedFilter(store.settings, for: .home))
             vm.recommendedAge = store.settings.tvRecommendedAge
             await vm.updateAuthToken(auth.accessToken)
         }
         // Back from the player or another tab: the app can stay in the foreground for days.
         .onAppear { vm.refreshIfStale() }
         // Back from the player: the video just watched belongs in Continue Watching.
-        .onChange(of: selectedVideo) { old, new in
+        .onChange(of: player?.video) { old, new in
             if old != nil, new == nil { vm.refreshContinueWatching() }
         }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
-        .onChange(of: store.settings.hideShorts) { _, hide in vm.hideShorts = hide }
-        .onChange(of: store.settings.blockedChannels) { _, blocked in vm.blockedChannelIDs = Set(blocked.keys) }
+        .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { vm.refreshIfStale() }
@@ -202,7 +181,7 @@ struct TVHomeView: View {
         case .continueWatching: return { showLibrary(.history) }
         case .subscriptions: return { showLibrary(.subscriptions) }
         case .playlists: return { showLibrary(.playlists) }
-        case .shorts, .recommended: return { seeAll = row.id }
+        case .shorts, .recommended: return { navigate?(.homeSeeAll(rowID: row.id)) }
         }
     }
 
@@ -211,21 +190,33 @@ struct TVHomeView: View {
             name: .tvShowLibrarySection, object: nil, userInfo: ["section": section.rawValue])
     }
 
-    private func play(_ video: Video, from list: [Video]) {
+    /// Home leaves out what the filter does row by row (the Shorts row goes with Hide Shorts).
+    private func apply(_ filter: FeedFilter) {
+        vm.hideShorts = filter.hidesShorts
+        vm.blockedChannelIDs = filter.blockedChannelIDs
+    }
+
+    private func play(_ video: Video) {
+        TVHomeView.open(video, player: player, navigate: navigate)
+    }
+
+    /// A playlist's card (in Recommended) opens the playlist; a video plays.
+    static func open(_ video: Video, player: VideoPlayerPresenter?, navigate: NavigateAction?) {
         if video.playlistId == video.id, let playlistId = video.playlistId {
-            selectedPlaylist = PlaylistInfo(id: playlistId, title: video.title)
+            navigate?(.playlist(id: playlistId, title: video.title))
         } else {
-            selectedVideo = video
+            player?.play(video)
         }
     }
 }
 
 // MARK: - See All (Shorts, Recommended)
 
-private struct TVHomeSeeAllView: View {
-    let vm: TVHomeFeedViewModel
+struct TVHomeSeeAllView: View {
     let rowID: String
-    let onSelect: (Video, [Video]) -> Void
+    @Environment(TVHomeFeedViewModel.self) private var vm
+    @Environment(\.videoPlayer) private var player
+    @Environment(\.navigate) private var navigate
 
     var body: some View {
         let row = vm.feed.rows.first { $0.id == rowID }
@@ -234,34 +225,12 @@ private struct TVHomeSeeAllView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text(row?.title ?? "")
                     .font(.title2.weight(.bold))
-                if row?.kind == .shorts {
-                    shortsGrid(videos)
-                } else {
-                    VideoGridSection(
-                        videos: videos, onSelect: { onSelect($0, videos) },
-                        loadMore: row?.kind == .recommended ? { vm.loadMoreRecommended() } : nil)
-                }
+                VideoGrid(
+                    videos: videos, kind: row?.kind == .shorts ? .shorts : .video(),
+                    onSelect: { TVHomeView.open($0, player: player, navigate: navigate) },
+                    onNearEnd: row?.kind == .recommended ? { vm.loadMoreRecommended() } : nil)
             }
             .padding(.horizontal, TVHomeRowView.horizontalInset)
         }
     }
-
-    /// Shorts stay portrait, as in their Home row: lines of `shortsColumns`.
-    private func shortsGrid(_ videos: [Video]) -> some View {
-        LazyVStack(alignment: .leading, spacing: TVHomeRowView.cardSpacing) {
-            ForEach(Array(stride(from: 0, to: videos.count, by: Self.shortsColumns)), id: \.self) { start in
-                HStack(spacing: TVHomeRowView.cardSpacing) {
-                    ForEach(videos[start..<min(start + Self.shortsColumns, videos.count)]) { video in
-                        ShortsCardView(video: video, onTap: { onSelect(video, videos) })
-                            .frame(width: TVHomeRowView.shortsCardWidth, height: TVHomeRowView.shortsCardWidth * 16 / 9)
-                            .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
-                    }
-                }
-                .focusSection()
-            }
-        }
-        .padding(.vertical, 20)
-    }
-
-    private static let shortsColumns = 7
 }

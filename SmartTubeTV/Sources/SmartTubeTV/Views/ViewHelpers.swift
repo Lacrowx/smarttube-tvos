@@ -140,21 +140,38 @@ enum AppSymbol {
     static let subscribed = "person.crop.circle.badge.checkmark"
     static let audioOnly = "waveform.circle"
     static let blockChannel = "person.slash"
+    static let moveToPlaylist = "arrow.right.circle"
+    static let addToQueue = "text.badge.plus"
+    static let playNext = "text.insert"
+    static let notInterested = "hand.raised"
+    static let follow = "bell"
+    static let unfollow = "bell.slash"
 
     // MARK: - Status / info
     static let warning = "exclamationmark.triangle.fill"
     static let clock = "clock"
+    /// A card's badge: saved to Watch Later in this app.
+    static let savedToWatchLater = "bookmark.fill"
     static let views = "eye"
     static let published = "calendar"
     static let qrcode = "qrcode"
+    static let warningOutline = "exclamationmark.triangle"
+    static let sourceCode = "chevron.left.forwardslash.chevron.right"
+    static let deleteBackward = "delete.left"
+    static let playlistEmpty = "list.bullet.rectangle"
 
     // MARK: - People / account
     static let personCircle = "person.crop.circle"
     static let personRectangle = "person.crop.rectangle"
     static let personCircleQuestion = "person.crop.circle.badge.questionmark"
+    static let personFill = "person.fill"
 
     // MARK: - Content
     static let stackLayers = "square.stack"
+    static let queue = "list.number"
+    static let watchLaterPlaylist = "clock.fill"
+    static let likedPlaylist = "hand.thumbsup.fill"
+    static let followChannels = "person.badge.plus"
     static let trash = "trash"
     static let tvMediabox = "tv.and.mediabox"
     static let tvPlay = "play.tv"

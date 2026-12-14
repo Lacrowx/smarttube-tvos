@@ -36,7 +36,7 @@ public final class SearchViewModel {
         "documentary", "gaming highlights",
     ]
 
-    public init(api: any InnerTubeAPIProtocol = InnerTubeAPI(), historyStore: SearchHistoryStore = .shared) {
+    public init(api: any InnerTubeAPIProtocol, historyStore: SearchHistoryStore = .shared) {
         self.api = api
         self.historyStore = historyStore
         suggestions = Self.recommendedTerms
@@ -115,11 +115,8 @@ public final class SearchViewModel {
                 try await api.search(query: query, continuationToken: continuationToken, filter: filter)
             }
             guard generation == searchGeneration else { return }
-            if continuationToken == nil {
-                results = group.videos
-            } else {
-                results.append(contentsOf: group.videos)
-            }
+            if continuationToken == nil { results = [] }
+            results.appendNew(group.videos)
             nextPageToken = group.nextPageToken
         } catch {
             if !Task.isCancelled, generation == searchGeneration { self.error = error }
@@ -158,98 +155,6 @@ public final class SearchViewModel {
             observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
                 guard let channelId = note.userInfo?["channelId"] as? String else { return }
                 owner.results.removeAll { $0.channelId == channelId }
-            })
-    }
-}
-
-// MARK: - ChannelViewModel
-
-@MainActor
-@Observable
-public final class ChannelViewModel {
-
-    public private(set) var channel: Channel?
-    /// The channel's Videos tab, newest first. This is the only list that pages.
-    public private(set) var videos: [Video] = []
-    /// Shorts from the channel's Home tab. The Videos tab does not list Shorts, so they come
-    /// from the Home shelf and are not paged.
-    public private(set) var shorts: [Video] = []
-    public private(set) var isLoading: Bool = false
-    public var error: Error?
-
-    private let api: any InnerTubeAPIProtocol
-    private var nextPageToken: String?
-    private var hideObserverTasks: [Task<Void, Never>] = []
-
-    public init(api: any InnerTubeAPIProtocol = InnerTubeAPI()) {
-        self.api = api
-        observeFeedHideNotifications()
-    }
-
-    public func load(channelId: String) {
-        Task { await loadAsync(channelId: channelId) }
-    }
-
-    func loadAsync(channelId: String) async {
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            let (ch, home) = try await api.fetchChannel(channelId: channelId)
-            channel = ch
-            // The Home tab's continuation tokens are per shelf and return no videos, so paging
-            // them stopped the list after the first page (#138). Page the Videos tab instead,
-            // and keep Home for the header and the Shorts shelf.
-            let grid = try? await retryWithBackoff(label: "ChannelVM") {
-                try await api.fetchChannelVideos(channelId: ch.id, continuationToken: nil)
-            }
-            if let grid, !grid.videos.isEmpty {
-                videos = grid.videos
-                nextPageToken = grid.nextPageToken
-            } else {
-                // No Videos tab (or the request failed): show what Home has, as before.
-                videos = home.videos
-                nextPageToken = home.nextPageToken
-            }
-            var seen = Set<String>()
-            shorts = (home.videos + videos).filter { $0.isShort && seen.insert($0.id).inserted }
-        } catch {
-            self.error = error
-        }
-    }
-
-    public func loadMore() {
-        Task { await loadMoreAsync() }
-    }
-
-    func loadMoreAsync() async {
-        guard let id = channel?.id, let token = nextPageToken, !isLoading else { return }
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            let group = try await retryWithBackoff(label: "ChannelVM") {
-                try await api.fetchChannelVideos(channelId: id, continuationToken: token)
-            }
-            videos.append(contentsOf: group.videos)
-            nextPageToken = group.nextPageToken
-        } catch {
-            self.error = error
-        }
-    }
-
-    // MARK: - Feed hide handling
-
-    private func observeFeedHideNotifications() {
-        hideObserverTasks.append(
-            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
-                guard let videoId = note.userInfo?["videoId"] as? String else { return }
-                owner.videos.removeAll { $0.id == videoId }
-                owner.shorts.removeAll { $0.id == videoId }
-            })
-        hideObserverTasks.append(
-            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
-                guard let channelId = note.userInfo?["channelId"] as? String else { return }
-                owner.videos.removeAll { $0.channelId == channelId }
-                owner.shorts.removeAll { $0.channelId == channelId }
             })
     }
 }
