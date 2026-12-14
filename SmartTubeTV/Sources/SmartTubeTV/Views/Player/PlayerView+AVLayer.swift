@@ -14,11 +14,7 @@ private let displayLog = Logger(subsystem: appSubsystem, category: "Player")
 
 // MARK: - AVPlayerLayerView
 
-/// Lightweight UIViewRepresentable wrapping an `AVPlayerLayer` directly.
-/// Unlike `VideoPlayer` / `AVPlayerViewController`, it does not interfere
-/// with the UIKit accessibility tree so SwiftUI overlays remain reachable.
-/// Named `PlayerAVLayerView` to avoid a module-level name clash with
-/// `ShortsPlayerView`, which uses this type via `videoGravity: .resizeAspectFill`.
+/// A bare AVPlayerLayer: unlike AVPlayerViewController it leaves the SwiftUI overlays reachable.
 struct PlayerAVLayerView: UIViewRepresentable {
     let player: AVPlayer?
     var videoGravity: AVLayerVideoGravity = .resizeAspect

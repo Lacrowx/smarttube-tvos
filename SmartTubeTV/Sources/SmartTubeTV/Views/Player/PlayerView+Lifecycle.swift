@@ -41,9 +41,7 @@ extension PlayerView {
 
     // MARK: - Full player body with lifecycle modifiers
     //
-    // Extracted from body so the compiled symbol for `body` shrinks from ~16 KB to ~100 bytes.
-    // All lifecycle wiring (onAppear, onChange, navigation, alerts) lives here
-    // as its own compiled function, keeping the type tree out of PlayerView.body.
+    // Lifecycle wiring (onAppear, onChange, navigation, alerts) lives here rather than in `body`.
     var bodyWithLifecycleModifiers: some View {
         Group {
             nativePlayer

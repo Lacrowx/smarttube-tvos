@@ -7,7 +7,6 @@ import SwiftUI
 // Mirrors the colour values used in Android's SponsorBlockData.
 
 extension SponsorSegment.Category {
-    /// The representative SwiftUI Color for this category.
     var color: Color {
         switch self {
         case .sponsor: return Color(red: 0.00, green: 0.83, blue: 0.00)  // #00d400

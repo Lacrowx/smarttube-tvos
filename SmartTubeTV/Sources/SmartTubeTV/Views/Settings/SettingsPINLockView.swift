@@ -3,11 +3,7 @@ import SwiftUI
 
 // MARK: - SettingsPINLockView (#126)
 //
-// Shown by SettingsView in place of the settings Form whenever a PIN is configured and
-// the current visit hasn't been unlocked yet (see SettingsView.body's overlay logic).
-// Verifies the entered digits against `AppSettings.settingsPINHash` and calls
-// `onUnlock()` on a match; on a mismatch it shows an error and clears the pad so the
-// user can retry, without ever getting access to the settings underneath.
+// Shown in place of the settings Form while a PIN is set and this visit isn't unlocked.
 
 struct SettingsPINLockView: View {
     let expectedHash: String

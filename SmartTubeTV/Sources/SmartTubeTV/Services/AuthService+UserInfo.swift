@@ -9,9 +9,7 @@ extension AuthService {
         authLog.notice("fetchUserInfo() — calling validAccessToken()")
         let token = try await validAccessToken()
         authLog.notice("fetchUserInfo() — token len=\(token.count), calling InnerTube accounts_list API")
-        // Android methodology: POST to www.youtube.com/youtubei/v1/account/accounts_list
-        // with TV client context + accountReadMask. Mirrors AuthApi.java @POST accounts_list
-        // and AuthApiHelper.getAccountsListQuery() which uses PostDataHelper.createQueryTV().
+        // Same request as Android's accounts_list: TV client context plus accountReadMask.
         var req = URLRequest(url: Self.accountsListURL)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -68,9 +66,8 @@ extension AuthService {
         saveToKeychain()
     }
 
-    /// Walk Android's AccountsList JSON path:
-    /// contents[0].accountSectionListRenderer.contents[0].accountItemSectionRenderer.contents[].accountItem
-    /// Returns the first account with isSelected==true, or the first available account.
+    /// JSON path: contents[0].accountSectionListRenderer.contents[0].accountItemSectionRenderer.contents[].accountItem
+    /// Returns the first account with isSelected==true, else the first one.
     func extractAccountItem(from json: [String: Any]) -> [String: Any]? {
         guard let contents = json["contents"] as? [[String: Any]],
             let firstSection = contents.first,

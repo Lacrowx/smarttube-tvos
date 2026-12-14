@@ -13,8 +13,7 @@ struct TVSearchView: View {
     @Environment(\.videoPlayer) private var player
     @State private var showFilterSheet = false
 
-    /// Pause after the last keystroke before searching.
-    private static let liveSearchDelay: Duration = .milliseconds(600)
+    private static let keystrokeDebounce: Duration = .milliseconds(600)
     private static let historySuggestionCount = 5
 
     var body: some View {
@@ -38,7 +37,7 @@ struct TVSearchView: View {
         .task(id: vm.query) {
             await vm.updateSuggestions(for: vm.query)
             guard !vm.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-            try? await Task.sleep(for: Self.liveSearchDelay)
+            try? await Task.sleep(for: Self.keystrokeDebounce)
             guard !Task.isCancelled else { return }
             vm.search(recordHistory: false)
         }

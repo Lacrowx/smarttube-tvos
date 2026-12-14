@@ -6,7 +6,6 @@ import SwiftUI
 // the left, current value on the right) that opens its options full screen. The system picker
 // can't be used there: its options page, pushed onto the Settings stack, comes up blank on an
 // Apple TV, and the menu style draws its own pill inside the row and drops the name.
-// Elsewhere it is a plain `Picker`.
 
 struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>: View {
     @Binding private var selection: SelectionValue

@@ -1,10 +1,6 @@
 import SwiftUI
 
 // MARK: - CaptionCueView
-//
-// Renders the active caption cue over the video.
-// Positioned at the bottom of the player just above the progress bar.
-// YouTube-style: semi-transparent black pill background, white semibold text.
 
 public struct CaptionCueView: View {
     public let text: String

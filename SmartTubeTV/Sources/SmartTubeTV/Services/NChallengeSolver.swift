@@ -87,8 +87,7 @@ actor NChallengeSolver {
 
     /// Fetches the current player script and preprocesses it, so the first video that needs
     /// its `n` solved doesn't wait for that (a script download and ~1.5 s of parsing). A no-op
-    /// while the prepared script is less than an hour old. As SmartTube for Android warms up
-    /// its JS challenge runtime.
+    /// while the prepared script is less than an hour old.
     func warmUp() async {
         let started = Date()
         do {
@@ -102,7 +101,6 @@ actor NChallengeSolver {
         }
     }
 
-    /// Returns `challenge → solution` for each `n` challenge.
     /// Solves `n` challenges (`kind` "n") or scrambled signatures (`kind` "sig") for `player`.
     func solve(_ challenges: [String], kind: String = "n", player: YouTubePlayerScript) throws -> [String: String] {
         let context = try loadedContext()

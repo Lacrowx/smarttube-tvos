@@ -2,9 +2,7 @@ import SwiftUI
 
 // MARK: - ToastModifier
 //
-// A lightweight, self-dismissing message pill that floats near the bottom of
-// any view.  Designed to be applied once at an appropriate ancestor — the
-// modifier owns the show/hide lifecycle so callers only need to write a value.
+// Apply once at an ancestor; the modifier owns show/hide so callers only set a value.
 //
 // Usage:
 //   .toast(message: $someStringBinding)
@@ -49,8 +47,6 @@ private struct ToastModifier: ViewModifier {
 }
 
 extension View {
-    /// Displays a self-dismissing toast pill when `message` is non-nil.
-    /// The binding is automatically cleared after `duration` (2 seconds by default).
     func toast(message: Binding<String?>, duration: Duration = .seconds(2)) -> some View {
         modifier(ToastModifier(message: message, duration: duration))
     }

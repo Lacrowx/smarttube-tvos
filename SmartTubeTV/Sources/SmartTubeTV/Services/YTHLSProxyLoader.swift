@@ -1,4 +1,3 @@
-/// YTHLSProxyLoader.swift
 /// Serves the HLS playlists of the native HLS path through URLSession so they are fetched
 /// with the playback User-Agent and the youtube.com origin, which
 /// AVURLAssetHTTPHeaderFieldsKey does not reliably pass through CoreMedia's HLS stack.
@@ -17,13 +16,11 @@ private let proxyLog = Logger(subsystem: appSubsystem, category: "HLSProxy")
 // MARK: - URL scheme helpers
 
 extension URL {
-    /// Converts an https:// URL to ytwebhls:// for routing through the proxy.
     var proxyURL: URL? {
         guard var c = URLComponents(url: self, resolvingAgainstBaseURL: false) else { return nil }
         c.scheme = proxyScheme
         return c.url
     }
-    /// Converts a ytwebhls:// URL back to https:// for the actual network request.
     var realURL: URL? {
         guard scheme == proxyScheme,
             var c = URLComponents(url: self, resolvingAgainstBaseURL: false)
@@ -120,12 +117,8 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             // as a playlist; the body is logged to diagnose CDN rejections (n-challenge, auth, etc.)
             if Self.finishedWithUpstreamError(loadingRequest, response: httpResp, body: data) { return }
 
-            // Determine whether this resource is an HLS playlist.
-            // IMPORTANT: YouTube segment URLs embed "/playlist/index.m3u8/" in their path
-            // (e.g. ".../playlist/index.m3u8/govp/.../file/seg.ts"), so a simple path.contains
-            // check erroneously treats segments as playlists — corrupting binary TS data.
-            // We use the MIME type first, then fall back to whether the path *ends* with m3u8
-            // (last path component), which correctly excludes segment URLs.
+            // Segment URLs embed "/playlist/index.m3u8/", so test the MIME type first, then whether
+            // the last path component ends in m3u8.
             let mimeTypeLower = (httpResp.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
             let isPlaylist =
                 mimeTypeLower.contains("mpegurl")
@@ -135,7 +128,6 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                 "[HLSProxy] Content-Type=\(httpResp.value(forHTTPHeaderField: "Content-Type") ?? "nil") isPlaylist=\(isPlaylist)"
             )
 
-            // For HLS playlists, rewrite segment/sub-playlist URIs to our proxy scheme.
             var responseData = data
             if isPlaylist {
                 if let text = String(data: data, encoding: .utf8) {
@@ -144,10 +136,8 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                 }
             }
 
-            // Populate content information AFTER computing responseData so contentLength is accurate.
-            // AVAssetResourceLoadingContentInformationRequest.contentType requires a UTI string
-            // (Uniform Type Identifier), NOT a raw MIME type. Supplying a MIME type causes
-            // AVFoundation to misidentify the resource and fail with CoreMediaErrorDomain -12881.
+            // Set after computing responseData so contentLength is accurate.
+            // contentType must be a UTI, not a MIME type (else -12881).
             if let infoReq = loadingRequest.contentInformationRequest {
                 let uti: String
                 if isPlaylist {
@@ -203,15 +193,8 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     func rewritePlaylist(_ m3u8: String, baseURL: URL) -> String {
         var text = m3u8
 
-        // Step 1.5: Synthesize missing #EXTINF tags for YouTube's non-standard per-quality
-        // playlists. YouTube sometimes returns a playlist that starts with #EXTM3U followed
-        // directly by segment URLs (no #EXTINF duration tags). AVPlayer rejects such playlists
-        // with CoreMediaErrorDomain -12881. We reconstruct a conformant HLS playlist by
-        // extracting the segment duration from the /len/{ms}/ path component of each URL.
-        //
-        // Guard: master manifests also lack #EXTINF — they use #EXT-X-STREAM-INF instead.
-        // Applying this synthesis to a master manifest converts variant/audio-group URLs into
-        // fake segments → CoreMediaErrorDomain -12642. Skip synthesis for any master manifest.
+        // Per-quality playlists sometimes lack #EXTINF (AVPlayer: -12881): rebuild durations from /len/{ms}/.
+        // Not for masters, which also lack #EXTINF: their URLs would become fake segments (-12642).
         let isMasterManifest = text.contains("#EXT-X-STREAM-INF") || text.contains("#EXT-X-MEDIA:")
         if isMasterManifest, let allowedVideoCodecs {
             text = filterHLSMasterManifest(
@@ -238,8 +221,6 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                 let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
                 if trimmed == "#EXTM3U" {
                     fixedLines.append(rawLine)
-                    // Inject required header tags immediately after #EXTM3U.
-                    // We'll fill in EXT-X-TARGETDURATION after the first pass.
                     fixedLines.append("__TARGETDURATION_PLACEHOLDER__")
                     fixedLines.append("#EXT-X-VERSION:3")
                     fixedLines.append("#EXT-X-MEDIA-SEQUENCE:0")
@@ -248,7 +229,6 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                     if trimmed == "#EXT-X-ENDLIST" { hasEndlist = true }
                     fixedLines.append(rawLine)
                 } else {
-                    // URL line — extract segment duration from /len/{ms}/ path component.
                     var durationSecs: Double = 4.0
                     if let lenStart = trimmed.range(of: "/len/") {
                         let after = trimmed[lenStart.upperBound...]
@@ -281,20 +261,13 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             )
         }
 
-        // Step 2: For master manifests, rewrite #EXT-X-MEDIA URI attributes so that audio
-        // rendition playlists are fetched through this proxy with the correct desktop-Safari
-        // User-Agent. Without proxying, AVPlayer fetches them natively with an iOS UA, which
-        // manifest.googlevideo.com rejects → loadMediaSelectionGroup returns nil/empty →
-        // availableAudioTracks stays empty → audio language selector never appears.
-        //
-        // Only #EXT-X-MEDIA playlist URIs are rewritten normally. Segment URLs inside rendition
-        // playlists remain https:// and are served natively by AVPlayer (binary media data
-        // cannot be routed through AVAssetResourceLoaderDelegate without -12881).
-        // fix22: #EXT-X-STREAM-INF variant URIs are now ALWAYS rewritten to the proxy scheme
-        // so that AVFoundation fetches variant playlists via the proxy with desktop-Safari UA.
+        // Master manifests: audio rendition and variant playlists must go through this proxy, which sends the
+        // desktop-Safari User-Agent. AVFoundation's own User-Agent is rejected by manifest.googlevideo.com,
+        // which leaves loadMediaSelectionGroup empty and the audio language selector missing.
+        // Segment URLs inside rendition playlists stay https:// and are served natively by AVPlayer
+        // (binary media data can't be routed through AVAssetResourceLoaderDelegate without -12881).
         if isMasterManifest {
             let lines = text.components(separatedBy: "\n")
-            // Diagnostic: log first #EXT-X-MEDIA:TYPE=AUDIO line to verify URI quote format.
             if let sample = lines.first(where: { $0.hasPrefix("#EXT-X-MEDIA:") && $0.contains("TYPE=AUDIO") }) {
                 proxyLog.notice("[HLSProxy] first AUDIO EXT-X-MEDIA sample: \(sample.prefix(300))")
             }
@@ -302,7 +275,6 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             var variantCount = 0
             let rewrittenLines: [String] = lines.map { line in
                 guard line.hasPrefix("#EXT-X-MEDIA:") || !line.hasPrefix("#") else { return line }
-                // Rewrite #EXT-X-MEDIA playlist URIs to proxy scheme (audio renditions).
                 if line.hasPrefix("#EXT-X-MEDIA:") {
                     if line.contains("URI=\"https://") {
                         audioGroupCount += 1
@@ -313,10 +285,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                     }
                     return line
                 }
-                // fix22: Always rewrite #EXT-X-STREAM-INF variant URLs to proxy scheme so that
-                // AVFoundation fetches variant playlists via the proxy with desktop-Safari UA.
-                // Without this, AVFoundation uses iOS UA and manifest.googlevideo.com rejects
-                // the request with 403.
+                // Variant playlists go through the proxy for the desktop-Safari UA; the native UA gets 403.
                 let trimmed = line.trimmingCharacters(in: .whitespaces)
                 if !trimmed.isEmpty && trimmed.hasPrefix("https://") {
                     variantCount += 1
@@ -356,7 +325,6 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                         pendingKeep = !trimmed.contains("YT-EXT-AUDIO-CONTENT-ID=")
                         if pendingKeep == true { filteredLines.append(line) }
                     } else if let keep = pendingKeep, !trimmed.isEmpty, !trimmed.hasPrefix("#") {
-                        // URL line immediately following a #EXT-X-STREAM-INF
                         if keep {
                             filteredLines.append(line)
                             keptVariantCount += 1

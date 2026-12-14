@@ -3,7 +3,6 @@ import SwiftUI
 
 // MARK: - PlaylistView
 //
-// Shows the videos inside a user playlist.
 // Mirrors the Android `PlaylistFragment`.
 
 public struct PlaylistView: View {

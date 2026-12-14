@@ -14,9 +14,6 @@ extension Notification.Name {
 }
 
 // MARK: - VideoCardView
-//
-// A card showing a video thumbnail, title, channel and metadata.
-// Adapts its layout for list (compact) and grid (default) modes.
 
 public struct VideoCardView: View {
     public let video: Video
@@ -25,7 +22,6 @@ public struct VideoCardView: View {
     /// Pass `"WL"` when inside the Watch Later playlist so the context menu shows
     /// "Remove from Watch Later" instead of "Save to Watch Later".
     public var currentPlaylistId: String?
-    /// Called when the user selects the card (the action of the card's Button).
     public var onSelect: (() -> Void)?
     /// The settings the thumbnail and title follow, as plain values: a card doesn't observe
     /// every setting.
@@ -38,10 +34,7 @@ public struct VideoCardView: View {
         video.resolvedWatchProgress(local: localProgress)
     }
 
-    /// #125: falls back to `video.playlistId` when the caller doesn't explicitly pass
-    /// `currentPlaylistId` (e.g. a grid that has no per-card playlist context of its
-    /// own) — lets
-    /// Remove/Move-to-Playlist actions work there too, not just from PlaylistView.
+    /// Falls back to `video.playlistId` so Remove/Move work in grids without playlist context.
     private var effectivePlaylistId: String? {
         currentPlaylistId ?? video.playlistId
     }
@@ -58,8 +51,7 @@ public struct VideoCardView: View {
     }
 
     // MARK: - Shared card content (tasks + context menu)
-    // Split so the tvOS body can wrap the layout in a Button (which handles the
-    // Select button press natively) while iOS continues using the bare view.
+    // Split so the body can wrap the layout in a Button, which handles Select natively.
 
     @ViewBuilder private var layout: some View {
         if compact {
@@ -69,7 +61,7 @@ public struct VideoCardView: View {
         }
     }
 
-    /// The saved progress and the context menu, shared by the iOS card and the tvOS card button.
+    /// The saved progress and the context menu.
     private func cardBehaviour(_ content: some View) -> some View {
         Group {
             content
@@ -220,7 +212,6 @@ public struct VideoCardView: View {
 
     // MARK: Shared
 
-    /// Returns the DeArrow thumbnail URL if the feature is enabled and a timestamp is available.
     private var deArrowThumbnailURL: URL? {
         guard thumbnails.deArrow,
             let ts = video.deArrowThumbnailTimestamp
@@ -239,17 +230,8 @@ public struct VideoCardView: View {
         if video.thumbnailURL == nil, video.id == "WL" || video.id == "LL" {
             systemPlaylistThumbnail
         } else {
-            // Tried in order until one loads:
-            //   deArrowThumbnailURL (community thumbnail), else maxresdefault.jpg when
-            //        High Resolution is on, else thumbnailURL (API-provided)
-            //    (High Resolution only: hq720.jpg, then the standard chain below)
-            //   sddefault.jpg  (640×480, available for most videos)
-            //   hqdefault.jpg  (480×360, always available)
-            //   mqdefault.jpg  (320×180, always available — last resort)
-            // High-res URLs are built from `/vi/<id>/`, so they only make sense for real
-            // videos: playlist placeholder cards (Playlists section: id == playlistId) would
-            // walk the whole chain against a playlist ID and end on a grey placeholder, and
-            // Shorts would swap their portrait thumbnail for a landscape one.
+            // Playlist placeholders and Shorts must not get /vi/<id>/ URLs: the chain would end on a grey
+            // placeholder or swap portrait for landscape.
             let highRes = thumbnails.highResolution && video.playlistId != video.id && !video.isShort
             let fallbacks = highRes ? video.highResThumbnailFallbackURLs : video.thumbnailFallbackURLs
             let primary = deArrowThumbnailURL ?? (highRes ? video.maxResThumbnailURL : video.thumbnailURL)

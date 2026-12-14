@@ -2,11 +2,7 @@ import SwiftUI
 
 // MARK: - PINKeypadView (#126)
 //
-// Reusable 4-digit PIN entry: dot progress indicator + on-screen numeric keypad.
-// Used both by SettingsPINLockView (verifying an existing PIN to unlock Settings) and
-// ParentalControlsSheet (setting/changing/removing the PIN) — built as on-screen buttons
-// rather than a TextField/keyboard (a tvOS on-screen keyboard for a numeric PIN is a
-// poor, slow experience with the focus engine; this reads like every other tvOS PIN pad).
+// On-screen buttons, not a TextField: tvOS's keyboard is slow for a numeric PIN.
 
 struct PINKeypadView: View {
     let title: String
@@ -57,12 +53,14 @@ struct PINKeypadView: View {
         }
     }
 
+    private static let deleteKey = -1
+
     private var keypad: some View {
         let rows: [[Int?]] = [
             [1, 2, 3],
             [4, 5, 6],
             [7, 8, 9],
-            [nil, 0, -1],  // -1 == delete
+            [nil, 0, Self.deleteKey],
         ]
         return VStack(spacing: 16) {
             ForEach(rows.indices, id: \.self) { rowIndex in
@@ -80,7 +78,7 @@ struct PINKeypadView: View {
         switch value {
         case nil:
             Color.clear.frame(width: 64, height: 64)
-        case -1:
+        case Self.deleteKey:
             Button {
                 guard !digits.isEmpty else { return }
                 digits.removeLast()

@@ -5,8 +5,6 @@ import SwiftUI
 import UIKit
 
 // MARK: - Self-contained auxiliary views used by PlayerView
-//
-// Extracted from PlayerView.swift to keep that file under 1 000 lines.
 
 // MARK: - StatsForNerdsOverlay
 
@@ -78,8 +76,7 @@ struct StatsForNerdsOverlay: View {
         .font(.system(.caption2, design: .monospaced))
     }
 
-    /// Like `row` but applies an accessibility identifier to the value text,
-    /// allowing XCUITest to locate it directly by identifier.
+    /// Like `row`, plus an accessibility identifier so XCUITest can find the value.
     private func identifiedRow(_ key: String, _ value: String, valueId: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(key)

@@ -7,9 +7,7 @@ extension ShortsPlayerView {
 
     // MARK: - Navigation
 
-    /// Animates the current content off-screen in `direction` (-1 = up, +1 = down),
-    /// runs `action` to switch to the new video, then slides the new content in
-    /// from the opposite side.
+    /// `direction`: -1 = up, +1 = down.
     func performVerticalTransition(direction: CGFloat, action: @escaping () -> Void) {
         isTransitioning = true
         withAnimation(.easeIn(duration: 0.2)) {
@@ -18,9 +16,9 @@ extension ShortsPlayerView {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(220))
             action()  // switch video, clears AVPlayer
-            slideOffset = -direction * screenHeight  // snap to opposite side (off-screen)
+            slideOffset = -direction * screenHeight
             withAnimation(.easeOut(duration: 0.25)) {
-                slideOffset = 0  // slide new content in
+                slideOffset = 0
             }
             try? await Task.sleep(for: .milliseconds(270))
             isTransitioning = false
@@ -41,11 +39,9 @@ extension ShortsPlayerView {
         currentIndex = index
         loadVideo(at: index)
 
-        // Pre-fetch more Shorts when within 2 of the end.
         if index >= videos.count - 2 {
             loadMoreIfNeeded()
         }
-        // Pre-fetch the next 2 shorts so swiping is instant.
         let lookahead = videos[(index + 1)..<min(index + 3, videos.count)].map(\.id)
         if !lookahead.isEmpty {
             let token = authService.accessToken
@@ -65,7 +61,6 @@ extension ShortsPlayerView {
         }
     }
 
-    /// Fetches an additional batch of Shorts and appends them, deduplicating by id.
     func loadMoreIfNeeded() {
         guard !isUITestRun else { return }
         guard !isFetchingMore else { return }

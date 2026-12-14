@@ -21,7 +21,6 @@ public struct SignInView: View {
         tvBody
     }
 
-    /// Full-screen tvOS sign-in layout — two-column, 10-foot-UI friendly.
     private var tvBody: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.opacity(0.85).ignoresSafeArea()
@@ -72,7 +71,6 @@ public struct SignInView: View {
 
     private func tvActivationView(info: AuthService.ActivationInfo) -> some View {
         HStack(alignment: .center, spacing: 80) {
-            // Left column: instructions + code + countdown
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: AppSymbol.tvMediabox)
@@ -120,7 +118,6 @@ public struct SignInView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Right column: QR code
             VStack(spacing: 16) {
                 QRCodeView(content: activationQRURL(info: info))
                     .frame(width: 280, height: 280)
@@ -139,8 +136,7 @@ public struct SignInView: View {
 
     // MARK: - Activation code screen
 
-    /// Builds the URL that Google accepts to auto-fill the user code:
-    /// https://www.google.com/device?user_code=XXXX-XXXX
+    /// Google's verification URL that pre-fills the code: https://www.google.com/device?user_code=XXXX-XXXX
     private func activationQRURL(info: AuthService.ActivationInfo) -> String {
         guard var components = URLComponents(url: info.verificationURL, resolvingAgainstBaseURL: false) else {
             return info.verificationURL.absoluteString

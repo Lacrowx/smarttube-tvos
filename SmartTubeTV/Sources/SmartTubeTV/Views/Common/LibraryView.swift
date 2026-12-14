@@ -3,9 +3,7 @@ import SwiftUI
 
 // MARK: - LibraryView
 //
-// Shows subscriptions, playlists, watch history and liked videos for the
-// signed-in account.  Mirrors the Android launcher activities for
-// Subscriptions, Playlists, History and Channels.
+// Mirrors the Android launcher activities.
 
 public struct LibraryView: View {
     @Environment(AuthService.self) private var auth
@@ -49,7 +47,7 @@ public struct LibraryView: View {
         }
     }
 
-    /// tvOS: a chip another screen asked to show (Home's See All). Cleared once applied.
+    /// A chip another screen asked to show (Home's See All). Cleared once applied.
     private var requestedSection: Binding<LibrarySection?>?
 
     public init() {}
@@ -122,8 +120,7 @@ public struct LibraryView: View {
                 } else {
                     let videos = vm.displayedVideos
                     ScrollView {
-                        // KVO reader — always present; writes to ScrollOffsetStore
-                        // without triggering SwiftUI re-renders on every scroll tick.
+                        // Writes to ScrollOffsetStore without re-rendering on every scroll tick.
                         ScrollOffsetReader(store: scrollStore)
                             .frame(width: 0, height: 0)
 
@@ -144,7 +141,6 @@ public struct LibraryView: View {
                             },
                             onNearEnd: { vm.loadMore() }
                         )
-                        // Offset restorer — always present; no-op when restoreOffset is nil.
                         ScrollOffsetRestorer(targetOffset: restoreOffset) {
                             restoreOffset = nil
                         }
@@ -171,7 +167,6 @@ public struct LibraryView: View {
             await vm.updateAuthToken(auth.accessToken)
             vm.loadIfNeeded()
         }
-        // Save the offset when a player opens; restore it when the player closes.
         .onChange(of: player?.video) { old, new in
             if old == nil, new != nil {
                 savedScrollOffset = scrollStore.scrollView?.contentOffset.y ?? 0
@@ -181,16 +176,12 @@ public struct LibraryView: View {
             }
         }
         .onDisappear {
-            // Snapshot scroll position whenever the Library view leaves the screen
-            // (player opening, tab switch, navigation push). At onDisappear time the
-            // UIScrollView is still in memory and contentOffset is accurate.
+            // Snapshot while the UIScrollView is still alive and contentOffset accurate.
             if let offset = scrollStore.scrollView?.contentOffset.y, offset > 0 {
                 savedScrollOffset = offset
             }
         }
         .onAppear {
-            // Restore scroll position when returning from the player, another tab,
-            // or any navigation that caused onDisappear to fire.
             if let saved = savedScrollOffset {
                 restoreOffset = saved
                 savedScrollOffset = nil

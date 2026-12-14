@@ -30,7 +30,6 @@ public struct AppLogger: Sendable {
         logger.debug("\(msg, privacy: .public)")
     }
 
-    /// Logs an error (e.g. a player error) with its key-value context.
     func logError(_ error: Error, context: [String: String] = [:]) {
         let nsError = error as NSError
         let details = context.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")

@@ -120,7 +120,7 @@ public struct SettingsView: View {
             ) { speed in
                 Text(speed == 1.0 ? "Normal" : "\(speed, specifier: "%.2g")×")
             }
-            // A speed picked in the player is kept for the video's channel (tvOS player only).
+            // A speed picked in the player is kept for the video's channel.
             Toggle("Remember Speed per Channel", isOn: $store.settings.rememberSpeedPerChannel)
                 .accessibilityIdentifier(AccessibilityID.settingsRememberSpeedPerChannel)
 
@@ -240,7 +240,6 @@ public struct SettingsView: View {
         )
     }
 
-    /// Theme, accent colour, thumbnails.
     @ViewBuilder var appearanceRows: some View {
         @Bindable var store = store
         SettingsPicker(
@@ -265,7 +264,6 @@ public struct SettingsView: View {
         .accessibilityIdentifier("settings.thumbnailStylePicker")
     }
 
-    /// What the feeds leave out.
     @ViewBuilder var feedRows: some View {
         @Bindable var store = store
         Toggle("Hide Shorts", isOn: $store.settings.hideShorts)
@@ -319,7 +317,6 @@ public struct SettingsView: View {
                     .accessibilityIdentifier("settings.sponsorBlock.\(cat.rawValue)")
                 }
 
-                // Minimum segment duration
                 SettingsPicker(
                     "Min. Segment Length", selection: $store.settings.sponsorBlockMinSegmentDuration,
                     options: [0.0, 1.0, 2.0, 5.0, 10.0]
@@ -327,7 +324,6 @@ public struct SettingsView: View {
                     if seconds == 0 { Text("Off") } else { Text("\(Int(seconds))s") }
                 }
 
-                // Excluded channels
                 NavigationLink("Excluded Channels (\(store.settings.sponsorBlockExcludedChannels.count))") {
                     ChannelListSettingsView(
                         title: "Excluded Channels", emptyTitle: "No Excluded Channels",

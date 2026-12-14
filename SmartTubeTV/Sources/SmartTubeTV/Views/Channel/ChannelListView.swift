@@ -3,8 +3,7 @@ import SwiftUI
 
 // MARK: - ChannelListView
 //
-// Displays the list of channels the authenticated user subscribes to.
-// Shown when the "Channels" chip is selected in the Home chip bar.
+// Shown under the Channels chip in Library.
 // Mirrors the Android ChannelsBrowseFragment channel row layout.
 
 struct ChannelListView: View {

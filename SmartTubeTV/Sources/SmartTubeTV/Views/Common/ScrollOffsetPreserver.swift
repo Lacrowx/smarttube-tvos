@@ -10,10 +10,8 @@ final class ScrollOffsetStore: @unchecked Sendable {
 
 // MARK: - ScrollOffsetReader
 
-/// A zero-size `UIViewRepresentable` that finds the nearest ancestor `UIScrollView`
-/// and stores a weak reference in a `ScrollOffsetStore`, deferred to the next
-/// run-loop tick so the UIView is fully inserted into the hierarchy before the
-/// walk-up starts.
+/// Stores a weak reference to the nearest ancestor `UIScrollView` in a `ScrollOffsetStore`.
+/// Defers one run-loop tick so the view is in the hierarchy before the walk-up.
 ///
 /// Place unconditionally inside the `ScrollView` content.
 ///
@@ -37,10 +35,7 @@ struct ScrollOffsetReader: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
-        // Short-circuit if we already have a live reference.
         guard store.scrollView == nil else { return }
-        // Defer to the next run-loop tick so the UIView has been inserted into its
-        // parent hierarchy before we try to walk up to the UIScrollView.
         DispatchQueue.main.async { [weak uiView] in
             guard let uiView, store.scrollView == nil else { return }
             var cursor: UIView? = uiView.superview
@@ -75,7 +70,7 @@ struct ScrollOffsetRestorer: UIViewRepresentable {
     let onComplete: () -> Void
 
     func makeUIView(context: Context) -> UIView {
-        UIView()  // zero-size, hidden
+        UIView()
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {

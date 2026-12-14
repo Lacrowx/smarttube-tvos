@@ -8,7 +8,6 @@ private let readinessLog = Logger(subsystem: appSubsystem, category: "CDNReadine
 /// `/player` response the CDN still answers 403 for about 1.5 s, then 200.
 enum CDNReadiness {
 
-    /// The user agent the checks are sent with.
     private static let userAgent = InnerTubeClients.WebSafari.userAgent
 
     private static let session = URLSession(configuration: .ephemeral)

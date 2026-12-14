@@ -2,10 +2,6 @@ import SmartTubeCore
 import SwiftUI
 
 // MARK: - ShortsCardView
-//
-// Portrait (9:16) card for a single YouTube Short.
-// Shows the thumbnail cropped to portrait with a dark gradient overlay
-// and the title text at the bottom.  Used in the Home rows.
 
 struct ShortsCardView: View {
     let video: Video
@@ -43,7 +39,6 @@ struct ShortsCardView: View {
                     .overlay { if !failed { ProgressView().tint(.white) } }
             }
 
-            // Dark gradient + title overlay at the bottom.
             LinearGradient(
                 colors: [.clear, .black.opacity(0.75)],
                 startPoint: .center,

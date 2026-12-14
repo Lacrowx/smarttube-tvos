@@ -1,4 +1,3 @@
-/// InMemoryPlaylistLoader.swift
 /// Serves app-generated HLS playlists (see `DASHToHLS`) to AVFoundation. Only playlists go
 /// through here; the media segments they list stay https:// byte ranges that AVPlayer
 /// fetches natively (AVAssetResourceLoader cannot serve HLS segment data).
@@ -9,7 +8,7 @@ import Foundation
 final class InMemoryPlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     static let scheme = "ytlocalhls"
 
-    /// Playlist name → contents, e.g. `"master.m3u8"`. Immutable after init.
+    /// Immutable after init.
     private let playlists: [String: Data]
 
     init(playlists: [String: String]) {

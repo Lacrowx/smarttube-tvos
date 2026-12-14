@@ -24,7 +24,7 @@ public struct ShortsPlayerView: View {
     @State var isTransitioning = false
     @State var isFetchingMore = false
     /// True while the app is backgrounded — guards onDisappear from calling stop()
-    /// when iOS fires it as a side-effect of backgrounding rather than navigation.
+    /// when the system fires it as a side-effect of backgrounding.
     @State var isInBackground = false
     let api: InnerTubeAPI
 
@@ -51,11 +51,7 @@ public struct ShortsPlayerView: View {
                 if isUITestRun {
                     Color.black.ignoresSafeArea()
                 } else {
-                    // PlayerAVLayerView instead of VideoPlayer/AVPlayerViewController.
-                    // Using AVPlayerViewController (VideoPlayer) causes it to dominate
-                    // the entire UIKit accessibility tree, hiding all overlaid SwiftUI
-                    // elements (index badge, controls). A bare AVPlayerLayer renders
-                    // video without any UIKit accessibility interference.
+                    // A bare AVPlayerLayer: AVPlayerViewController would hide the SwiftUI overlays from accessibility.
                     PlayerAVLayerView(player: vm.player, videoGravity: .resizeAspectFill)
                         .ignoresSafeArea()
                         .accessibilityHidden(true)
@@ -79,7 +75,6 @@ public struct ShortsPlayerView: View {
                     .animation(.easeInOut(duration: 0.2), value: vm.isLoading)
                 }
 
-                // Stats for Nerds overlay (toggled in the player's More menu)
                 if vm.statsForNerdsVisible {
                     StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
                         .transition(.opacity)
@@ -93,7 +88,6 @@ public struct ShortsPlayerView: View {
             }
             .offset(y: slideOffset)
             .background(Color.black.ignoresSafeArea())
-            // Siri Remote D-pad: up/down navigate prev/next short.
             .onMoveCommand { direction in
                 guard !isTransitioning else { return }
                 switch direction {
@@ -176,7 +170,7 @@ public struct ShortsPlayerView: View {
                     break
                 }
             }
-        }  // NavigationStack
+        }
     }
 
     private var shouldShowControlsOverlay: Bool {

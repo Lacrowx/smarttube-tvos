@@ -39,8 +39,4 @@ public struct PlayerView: View {
         bodyWithLifecycleModifiers
             .blockedNetworkRouteToast(vm.blockedNetworkRoute)
     }
-
-    // MARK: - Lifecycle + full player body
-    // bodyWithLifecycleModifiers → PlayerView+Lifecycle.swift
-    // Apple's player, its menus and tabs → TVNativePlayerView.swift
 }

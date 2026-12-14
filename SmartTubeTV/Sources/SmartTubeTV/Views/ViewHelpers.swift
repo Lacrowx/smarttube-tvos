@@ -3,8 +3,7 @@ import SwiftUI
 
 // MARK: - ShortsPresentation
 //
-// Identifiable wrapper ChannelView uses to present
-// ShortsPlayerView via .fullScreenCover(item:).
+// Identifiable item for presenting ShortsPlayerView with fullScreenCover.
 
 struct ShortsPresentation: Identifiable {
     let id = UUID()
@@ -30,8 +29,7 @@ let videoGridRowSpacing: CGFloat = 40
 
 extension View {
     /// tvOS: a focused List or Form row grows past the list's edges, and a list that clips its
-    /// content cuts the row's rounded ends off square. Use on every List and Form tvOS shows;
-    /// elsewhere it changes nothing.
+    /// content cuts the row's rounded ends off square. Use on every List and Form tvOS shows.
     func unclippedFocusedRows() -> some View {
         scrollClipDisabled()
     }

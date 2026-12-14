@@ -3,7 +3,6 @@ import SwiftUI
 
 // MARK: - ChannelView
 //
-// Displays channel info, subscriber count and a grid of recent uploads.
 // Mirrors the Android `ChannelFragment`.
 
 // MARK: - ChannelFilter
@@ -92,7 +91,6 @@ private struct ChannelPage: View {
     private var content: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                // Channel header
                 if let channel = vm.channel {
                     if let banner = channel.bannerURL {
                         channelBanner(banner)
@@ -100,7 +98,6 @@ private struct ChannelPage: View {
                     channelHeader(channel)
                 }
 
-                // All / Shorts filter
                 // The same glass chips as Library.
                 GlassEffectContainer(spacing: 8) {
                     HStack(spacing: 8) {
@@ -183,7 +180,6 @@ private struct ChannelPage: View {
                 }
             }
             Spacer()
-            // iOS has this in the navigation bar.
             let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
             Button {
                 toggleSponsorBlockExclusion(for: channel)

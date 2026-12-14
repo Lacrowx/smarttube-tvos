@@ -6,9 +6,6 @@ import SmartTubeCore
 private let settingsLog = Logger(subsystem: appSubsystem, category: "Settings")
 
 // MARK: - SettingsStore
-//
-// Persists `AppSettings` in `UserDefaults` and notifies observers via
-// `@Observable`.  Used as an `@Environment` value throughout the app.
 
 @MainActor
 @Observable

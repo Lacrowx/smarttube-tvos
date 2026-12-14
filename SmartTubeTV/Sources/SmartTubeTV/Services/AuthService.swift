@@ -9,17 +9,8 @@ let authLog = AppLogger(category: "Auth")
 //
 // Google OAuth 2.0 **Device Authorization Grant** flow (RFC 8628).
 //
-// Mirrors exactly how the Android SmartTube app authenticates:
-//  1. Fetch client_id / client_secret by scraping YouTube's own base.js
-//     (see YouTubeClientCredentialsFetcher in SmartTubeCore).
-//  2. POST to https://oauth2.googleapis.com/device/code → get user_code +
-//     verification_url (youtube.com/activate).
-//  3. Show the user_code on-screen so the user can enter it at
-//     https://youtube.com/activate on any device.
-//  4. Poll https://oauth2.googleapis.com/token every `interval` seconds until
-//     the user approves or cancels.
-//
-// No redirect URI, no registered client ID, no ASWebAuthenticationSession.
+// Same client credentials as Android SmartTube, scraped from YouTube's base.js
+// (see YouTubeClientCredentialsFetcher in SmartTubeCore). No redirect URI.
 
 @MainActor
 @Observable
@@ -107,8 +98,7 @@ public final class AuthService {
         self.tokenManager = tokenManager
         self.notificationCenter = notificationCenter
         loadFromKeychain()
-        // If already signed in but no account info (e.g. stored before the
-        // fetchUserInfo fix), refresh it silently in the background.
+        // Signed in without account info (stored by an older version): refresh it silently.
         if isSignedIn && accountName == nil {
             Task {
                 do { try await fetchUserInfo() } catch {
@@ -120,8 +110,7 @@ public final class AuthService {
 
     // MARK: - Public API
 
-    /// Step 1 – request a device code and expose the user_code for display.
-    /// Call this when the user taps "Sign in".
+    /// Requests a device code and exposes the user_code.
     public func beginSignIn() async {
         guard !isSigningIn else {
             authLog.notice("beginSignIn() — already in progress, ignoring duplicate call")
@@ -154,7 +143,6 @@ public final class AuthService {
                 expiresAt: expiresAt
             )
 
-            // Step 2 – start polling in the background
             let interval = max(TimeInterval(deviceResponse.interval), 5)
             currentDeviceCode = deviceResponse.deviceCode
             currentInterval = interval
@@ -171,7 +159,6 @@ public final class AuthService {
         }
     }
 
-    /// Cancel an in-progress activation.
     public func cancelSignIn() {
         pollTask?.cancel()
         pollTask = nil
@@ -229,7 +216,6 @@ public final class AuthService {
         clearKeychain()
     }
 
-    /// Returns a valid access token, refreshing if necessary.
     public func validAccessToken() async throws -> String {
         if let t = accessToken, let exp = tokenExpiry, exp > Date() { return t }
         return try await sharedRefresh(maxAttempts: 2)
