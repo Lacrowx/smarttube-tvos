@@ -20,6 +20,13 @@ disabled_rules:            # owned by swift-format
   - trailing_comma
   - statement_position
   - todo                   # replaced by the custom rule below
+  # Size rules: their messages carry counts, so baseline entries broke on every
+  # edit of a long file, and `strict` can't keep them as warnings. File growth
+  # is capped by scripts/check-size-caps.sh (`just size-caps`) instead.
+  - file_length
+  - type_body_length
+  - function_body_length
+  - cyclomatic_complexity
 opt_in_rules:
   - force_unwrapping
   - empty_count
@@ -39,20 +46,6 @@ opt_in_rules:
   - explicit_init
   - redundant_type_annotation
 analyzer_rules: []
-file_length:
-  warning: 600
-  error: 1200
-  ignore_comment_only_lines: true
-type_body_length:
-  warning: 400
-  error: 600
-function_body_length:
-  warning: 80
-  error: 150
-cyclomatic_complexity:
-  warning: 15
-  error: 30
-  ignores_case_statements: true
 identifier_name:
   min_length: 1            # short loop/closure names (i, v, e) are fine
 nesting:

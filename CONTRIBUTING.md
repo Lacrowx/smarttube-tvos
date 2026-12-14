@@ -30,7 +30,7 @@ to list the commands.
    project in Xcode).
 3. Add or update tests. Unit tests use Swift Testing with no live network
    ([docs/how-to/run-tests.md](docs/how-to/run-tests.md)).
-4. Run `just ci` (secrets check, format check, lint, unit tests) and `just build-tvos`.
+4. Run `just ci` (secrets check, format check, size caps, lint, unit tests) and `just build-tvos`.
 5. Write commits in [Conventional Commits](https://www.conventionalcommits.org) style, for example
    `fix(player): keep the selected caption track (#42)`.
 6. Open a pull request and fill in the template.

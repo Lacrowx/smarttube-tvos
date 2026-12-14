@@ -10,12 +10,14 @@ Glossary: CONTEXT.md · Docs index: docs/README.md. Design docs, plans, specs an
 (gitignored): never commit them or link to them from tracked files.
 
 ## Commands (always via `just`; run `just` to list)
-- `just ci` — secrets check + doc links + format check + lint + unit tests. Run before every commit.
+- `just ci` — secrets check + doc links + format check + size caps + lint + unit tests. Run before every commit.
 - `just build-tvos` — simulator build, no signing needed.
 - `just test-unit` — all unit tests (Swift Testing): `just test-core` (SmartTubeCore, `swift test` on the Mac)
   then `just test-tv` (SmartTubeTV, tvOS Simulator). Filters: `just test-unit-filter <Name>` (Core), `just test-tv-filter <Name>` (TV).
 - `just test-ui` / `just test-ui-one <id>` — tvOS UI tests (live ones need a signed-in simulator; 3 workers max, see docs/how-to/run-tests.md).
-- `just format` — swift-format in place. `just lint` — SwiftLint against the committed baseline.
+- `just format` — swift-format in place. `just lint` — SwiftLint against the committed baseline
+  (`just lint-baseline` rewrites it and refuses to let it grow). `just size-caps` — Swift files max 600 lines
+  unless `.size-caps` gives a file its own cap; raise a cap only with a reason in the commit message.
 
 ## Rules that differ from defaults
 - Swift 6 strict concurrency everywhere. View models are `@MainActor @Observable`. No `ObservableObject`, `@Published`, Combine, `DispatchQueue`, completion handlers in new code.
