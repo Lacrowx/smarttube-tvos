@@ -44,6 +44,8 @@ public final class AppServices {
     func accountChanged() async {
         let token = auth.accessToken
         await api.setAuthToken(token)
+        SubscriptionStateStore.shared.reset()
+        WatchLaterMembershipStore.shared.reset()
         NotificationCenter.default.post(name: .accountDidChange, object: nil, userInfo: ["signedIn": token != nil])
     }
 }

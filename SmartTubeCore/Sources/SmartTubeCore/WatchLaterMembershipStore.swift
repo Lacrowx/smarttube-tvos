@@ -64,6 +64,14 @@ public final class WatchLaterMembershipStore {
         persist()
     }
 
+    /// Forgets everything: what it knew belongs to the account that was signed in.
+    public func reset() {
+        videoIds = []
+        savedVideos = [:]
+        spentEntryTokens = []
+        persist()
+    }
+
     /// The playlist-entry token YouTube returned when this video was saved this session.
     public func setVideoId(for videoId: String) -> String? {
         savedVideos[videoId]?.setVideoId

@@ -116,8 +116,6 @@ public final class LibraryViewModel {
     public func updateAuthToken(_ token: String?) async {
         let wasSignedIn = hasAuthToken
         hasAuthToken = token != nil
-        // Another account (or none): what it subscribes to is unknown again.
-        if wasSignedIn != hasAuthToken { subscriptionState.reset() }
         await api.setAuthToken(token)
         if hasAuthToken, !wasSignedIn {
             reload()
@@ -311,7 +309,6 @@ public final class LibraryViewModel {
     /// change, and a new token alone looks like a refresh.
     func reloadForAccountChange(signedIn: Bool) {
         hasAuthToken = signedIn
-        subscriptionState.reset()
         reload()
     }
 

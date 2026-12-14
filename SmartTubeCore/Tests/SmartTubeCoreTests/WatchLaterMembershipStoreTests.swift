@@ -33,6 +33,16 @@ struct WatchLaterMembershipStoreTests {
         #expect(!store.contains("VID_REMOVE_TEST"))
     }
 
+    @Test("reset forgets the saved videos, also on disk")
+    func resetForgetsEverything() {
+        let (store, defaults) = freshStore()
+        store.markSaved(Video(id: "VID_RESET_TEST", title: "", channelTitle: ""), setVideoId: "entry")
+        store.reset()
+        #expect(!store.contains("VID_RESET_TEST"))
+        #expect(store.setVideoId(for: "VID_RESET_TEST") == nil)
+        #expect(WatchLaterMembershipStore(defaults: defaults).videoIds.isEmpty)
+    }
+
     @Test("markSaved writes the id to the exact UserDefaults key the store reads on init")
     func markSavedWritesToPersistenceKey() {
         let (store, defaults) = freshStore()
