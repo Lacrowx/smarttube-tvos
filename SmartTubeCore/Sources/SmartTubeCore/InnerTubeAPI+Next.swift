@@ -39,7 +39,16 @@ extension InnerTubeAPI {
         if authToken != nil {
             async let signedIn = fetchSignedInNextParts(videoId: videoId)
             async let web = fetchWebNextParts(videoId: videoId)
-            let (account, parts) = try await (signedIn, web)
+            // The WEB half carries what the player needs (related videos, chapters, comments);
+            // without the TV half only the account's like and subscription are unknown.
+            let account: SignedInNextParts
+            do {
+                account = try await signedIn
+            } catch {
+                tubeLog.error("fetchNextInfo: TV /next failed (\(error.localizedDescription, privacy: .public))")
+                account = SignedInNextParts(likeStatus: .none, isSubscribed: nil, likeCount: nil)
+            }
+            let parts = try await web
             let subscribedText = account.isSubscribed.map { $0 ? "yes" : "no" } ?? "unknown"
             tubeLog.notice(
                 "fetchNextInfo (auth) → related=\(parts.relatedVideos.count, privacy: .public) chapters=\(parts.chapters.count, privacy: .public) subscribed=\(subscribedText, privacy: .public)"

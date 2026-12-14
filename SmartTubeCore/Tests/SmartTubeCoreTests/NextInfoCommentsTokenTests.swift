@@ -11,8 +11,15 @@ import Testing
 private final class NextStubURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var sent: [String] = []
+    /// When set, the TV `/next` answers HTTP 503.
+    nonisolated(unsafe) static var failsTV = false
 
-    static func reset() { lock.withLock { sent = [] } }
+    static func reset() {
+        lock.withLock {
+            sent = []
+            failsTV = false
+        }
+    }
     /// "<client> <continuation or videoId>" per request, in order.
     static func requests() -> [String] { lock.withLock { sent } }
 
@@ -24,7 +31,11 @@ private final class NextStubURLProtocol: URLProtocol, @unchecked Sendable {
         let body = Self.jsonBody(of: request)
         let clientName = ((body["context"] as? [String: Any])?["client"] as? [String: Any])?["clientName"] as? String
         let subject = body["continuation"] as? String ?? body["videoId"] as? String ?? ""
-        Self.lock.withLock { Self.sent.append("\(clientName ?? "?") \(subject)") }
+        let failsTV = Self.lock.withLock {
+            Self.sent.append("\(clientName ?? "?") \(subject)")
+            return Self.failsTV
+        }
+        let status = failsTV && clientName == "TVHTML5" ? 503 : 200
         let response: [String: Any]
         if body["continuation"] != nil {
             response = [:]
@@ -47,7 +58,7 @@ private final class NextStubURLProtocol: URLProtocol, @unchecked Sendable {
             response = ["likeStatus": "LIKE"]
         }
         guard
-            let http = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil),
+            let http = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil),
             let data = try? JSONSerialization.data(withJSONObject: response)
         else { return }
         client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
@@ -93,6 +104,16 @@ struct NextInfoCommentsTokenTests {
 
         _ = try await api.fetchComments(videoId: "vid")
         #expect(NextStubURLProtocol.requests().dropFirst(2) == ["WEB comments-token"])
+    }
+
+    @Test("signed in: a failed TV /next keeps the WEB half")
+    func failedTVNextKeepsWebParts() async throws {
+        let api = makeAPI(token: "tv-token")
+        NextStubURLProtocol.failsTV = true
+        let info = try await api.fetchNextInfo(videoId: "vid")
+        #expect(info.commentsContinuation == "comments-token")
+        #expect(info.likeStatus == .none)
+        #expect(info.isSubscribed == nil)
     }
 
     @Test("without an earlier /next, comments still fetch it first")
