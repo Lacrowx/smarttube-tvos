@@ -5,19 +5,7 @@ import Testing
 
 // MARK: - AuthenticatedTrackingURLsTests
 //
-// #51/#78 (and comment #4917617951) watch-history regression series.
-//
-// Three prior fixes all failed to credit the view to the user's history:
-//   1. Auth propagation (commit 20a2b9f) — pings now carry the Bearer token.
-//   2. Duration fix (commit f34477b) — checkpoint no longer skipped with dur=0.
-//   3. Body shape (commit 8a28f97) — buildTrackingURLsBody mirrored
-//      fetchPlayerInfoAuthenticated. Author flagged this fix as unverified live.
-//
-// Live retest by user Aiddog10 (GitHub comment 4917617951, 2026-07-08): still
-// `usedFallback=true` and `no tracking data in TV player response` for every
-// video. The body-shape hypothesis was a red herring.
-//
-// Root causes:
+// Watch-history pings must credit the view to the signed-in user's history. Root causes:
 //
 // A. The tracking params (ei/vm/of) must come from a SIGNED-IN player response. The
 //    www.youtube.com WEB request (postWebSafari) rejects the TV sign-in with HTTP 400 on
@@ -25,8 +13,7 @@ import Testing
 //    which YouTube answers with 200 but never credits. Measured on the Apple TV on
 //    2026-12-14: pings with the params of a signed-in TV-client /player response
 //    (youtubei.googleapis.com, Bearer) reached the account's history within 15 s; pings
-//    with signed-out params did not. (An older note here said googleapis.com returns no
-//    `playbackTracking`; it does now.)
+//    with signed-out params did not.
 //
 // B. The stats pings reused the server-supplied `baseUrl`, which frequently
 //    points at `s.youtube.com`. Android rebuilds every ping against
@@ -39,14 +26,9 @@ import Testing
 
 private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responses: [String: (statusCode: Int, body: Data)] = [:]
-    /// Captured request bodies keyed by URL substring match — lets tests inspect
-    /// what was actually sent without crossing the actor boundary with a raw
-    /// [String: Any] (which isn't Sendable).
+    /// Keyed by URL substring so tests avoid sending a non-Sendable [String: Any] across the actor.
     nonisolated(unsafe) static var capturedBodies: [String: Data] = [:]
-    /// Captured request URLs keyed by URL substring match — primary key for
-    /// the "endpoint goes to www.youtube.com" assertions.
     nonisolated(unsafe) static var capturedURLs: [String: URL] = [:]
-    /// Captured request headers keyed by URL substring match.
     nonisolated(unsafe) static var capturedHeaders: [String: [String: String]] = [:]
 
     override class func canInit(with request: URLRequest) -> Bool { true }

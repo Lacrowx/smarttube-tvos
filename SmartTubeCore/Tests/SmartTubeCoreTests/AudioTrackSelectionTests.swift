@@ -32,8 +32,7 @@ struct AudioTrackSelectionTests {
         #expect(selected?.languageCode == "en")
     }
 
-    /// When no HLS DEFAULT=YES exists, English is chosen over other languages as
-    /// the safer fallback (most YouTube originals are English).
+    /// English is chosen when no track is DEFAULT=YES: most YouTube originals are English.
     @Test func englishFallbackWhenNoDefaultTrack() {
         let tracks = [
             track("ar", isOriginal: false),  // AI-dubbed Arabic — first in list, no DEFAULT
@@ -53,10 +52,8 @@ struct AudioTrackSelectionTests {
         #expect(selected?.languageCode == "en")
     }
 
-    /// isOriginal is NOT set for index-0 when there is no HLS DEFAULT=YES.
-    /// This prevents AI-dubbed tracks from being mislabelled as "original".
+    /// Index 0 is not original without DEFAULT=YES: AI dubs would be mislabelled.
     @Test func isOriginalNotSetWhenNoHLSDefault() {
-        // Simulates manifest with no DEFAULT=YES: all isOriginal == false
         let tracks = [
             track("ar", isOriginal: false),
             track("en", isOriginal: false),
@@ -113,7 +110,6 @@ struct AudioTrackSelectionTests {
             track("en", isOriginal: true),
             track("de", isOriginal: false),
         ]
-        // "ja" not in list → fall back to original
         let selected = autoSelect(tracks: tracks, preferred: "ja")
         #expect(selected?.languageCode == "en")
     }
@@ -124,25 +120,20 @@ struct AudioTrackSelectionTests {
             track("de", isOriginal: false),
             track("en", isOriginal: true),
         ]
-        // No Settings language → the original
         let selected = autoSelect(tracks: tracks, preferred: nil)
         #expect(selected?.languageCode == "en")
     }
 
     // MARK: - Device language
 
-    // The device language is no longer part of the rule (task #54 is reversed): on a German
-    // Apple TV it picked German AI dubs over the original. Trade-off: when YouTube marks a dub
-    // DEFAULT=YES (issue #24) and nothing better identifies the original, that dub plays.
+    // The device language is no longer part of the rule: on a German Apple TV it picked German AI dubs over the
+    // original. Trade-off: when YouTube marks a dub DEFAULT=YES (issue #24) and nothing better identifies the
+    // original, that dub plays.
 
     // MARK: - isMainProgramContent / Bug B regression tests
 
-    /// Documents the post-fix behaviour: when `isOriginal` is correctly set on the
-    /// creator's Korean track (not the AI-dubbed English), `preferred = "original"` picks Korean.
+    /// A dub marked DEFAULT=YES must not win when the creator's track is isMainProgramContent.
     @Test func originalSentinel_picksCreatorTrack_whenDubbedTrackIsDefault() {
-        // Simulates AudioTrackManager post-fix:
-        // - English AI-dubbed track had HLS DEFAULT=YES → old code set isOriginal=true on it
-        // - Korean original has isMainProgramContent → new code correctly sets isOriginal=true
         let tracks = [
             track("en", isOriginal: false),  // AI-dubbed English — must NOT be selected
             track("ko", isOriginal: true),  // Korean creator original
@@ -165,9 +156,7 @@ struct AudioTrackSelectionTests {
 
     // MARK: - Fix #126: single-track HLS variant playlists (quality-switch regression)
 
-    /// When a quality change loads a new HLS variant with only one audio rendition,
-    /// the old guard (`count > 1`) would exit early leaving no audio selected.
-    /// Fix: guard changed to `!isEmpty` so single-track manifests still get audio applied.
+    /// A single-rendition variant after a quality switch must still get its audio applied.
 
     @Test("Fix #126: single-track manifest — autoSelect returns the track")
     func singleTrackManifestReturnsTrack() {
@@ -181,7 +170,6 @@ struct AudioTrackSelectionTests {
     @Test("Fix #126: single-track manifest with saved preference — track is selected")
     func singleTrackManifestWithSavedPreferenceReturnsTrack() {
         let tracks = [track("ja", isOriginal: true)]
-        // Even with a preference for a language not in the list, should fall back to the only track
         let selected = autoSelect(tracks: tracks, preferred: "en")
         #expect(
             selected?.languageCode == "ja",
@@ -262,16 +250,8 @@ struct AudioTrackSelectionTests {
 
     // MARK: - Fix #130: only one track must be marked isOriginal
 
-    /// Task #130: when Phase 2 fallback is used (no isMainProgramContent characteristic),
-    /// only the single DEFAULT=YES track must be marked isOriginal.
-    /// The bug was using == (value equality) instead of === (identity) on AVMediaSelectionOption,
-    /// which incorrectly returned true for all options, causing every track to show "Original".
-    ///
-    /// This test mirrors the intent: given a set of tracks where isOriginal is set by the
-    /// identity-correct Phase 2 logic, exactly one track should be marked original.
+    /// Identity (===) on AVMediaSelectionOption, not ==, so only the DEFAULT=YES track is original.
     @Test func fix130_exactlyOneTrackIsOriginal_whenUsingPhase2Fallback() {
-        // Simulate correctly constructed tracks after the === fix:
-        // Only the HLS DEFAULT=YES track (en) gets isOriginal = true.
         let tracks = [
             track("en", isOriginal: true),  // DEFAULT=YES — the only original
             track("es", isOriginal: false),  // dubbed Spanish
@@ -283,16 +263,13 @@ struct AudioTrackSelectionTests {
             "Fix #130: exactly one track must be marked isOriginal (was: all tracks marked original due to == bug)")
     }
 
-    /// Task #130: when all tracks were incorrectly marked isOriginal (the bug),
-    /// auto-selection would always resolve to the first track (correct by accident).
-    /// After the fix, auto-selection must still resolve to the correct original track.
+    /// Auto-selection must resolve to the isOriginal track, not the first one.
     @Test func fix130_autoSelectStillPicksOriginalAfterFix() {
         let tracks = [
             track("es", isOriginal: false),  // Spanish AI dub — first in list
             track("en", isOriginal: true),  // English original — DEFAULT=YES
             track("fr", isOriginal: false),  // French AI dub
         ]
-        // Without a saved preference, the original track must be selected (not the first)
         let selected = autoSelect(tracks: tracks, preferred: nil)
         #expect(
             selected?.languageCode == "en",
@@ -300,8 +277,7 @@ struct AudioTrackSelectionTests {
         #expect(selected?.isOriginal == true)
     }
 
-    /// Task #130: when no track has isOriginal = true (no DEFAULT=YES in manifest),
-    /// no track should be labelled "Original" in the UI.
+    /// No track is labelled "Original" when none has isOriginal (no DEFAULT=YES in the manifest).
     @Test func fix130_noTrackMarkedOriginal_whenNoDefault() {
         let tracks = [
             track("en", isOriginal: false),
@@ -314,14 +290,7 @@ struct AudioTrackSelectionTests {
 
     // MARK: - Phase 1 / Phase 2 detection logic (mirrors AudioTrackManager)
 
-    /// Mirrors the `isOriginal` detection in AudioTrackManager.loadAudioTracks,
-    /// replacing AVMediaSelectionOption with Bool flags to allow pure unit-testing.
-    ///
-    /// Parameters mirror the per-track state inside the for loop:
-    ///   mainContentCount  — number of tracks in the group that have isMainProgramContent
-    ///   totalCount        — total tracks in the group
-    ///   hasMainContent    — whether THIS option has isMainProgramContent
-    ///   isDefault         — whether THIS option is group.defaultOption (identity)
+    /// Mirrors the isOriginal detection in AudioTrackManager.loadAudioTracks without AVMediaSelectionOption.
     private func isOriginalMirror(
         mainContentCount: Int,
         totalCount: Int,
@@ -353,7 +322,6 @@ struct AudioTrackSelectionTests {
     /// Well-behaved manifest: exactly one track has isMainProgramContent (the creator's
     /// original). Phase 1 fires and only that track is "Original".
     @Test func fix130_oneTrackHasMainContent_phase1Fires() {
-        // Track 1 is original (has isMainProgramContent), tracks 2-5 are dubbed.
         let total = 5
         let results = (0..<total).map { i in
             isOriginalMirror(

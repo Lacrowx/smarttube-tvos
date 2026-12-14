@@ -5,10 +5,7 @@ import Testing
 
 // MARK: - QPB Phase 3 Regression Tests
 //
-// Each test that covers an open bug is marked `withKnownIssue` — it documents a confirmed bug.
-// When the fix lands, remove the `withKnownIssue` wrapper and the test becomes a permanent guard.
-//
-// BUG IDs correspond to quality/BUGS.md entries.
+// Regression tests for parser and cache bugs; each test names its bug.
 
 // MARK: - Helpers
 

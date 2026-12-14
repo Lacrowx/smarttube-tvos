@@ -6,7 +6,6 @@ import Testing
 // MARK: - CurrentQueueStoreTests
 //
 // Uses an isolated UserDefaults suite per test to avoid cross-test pollution.
-// Mirrors VideoStateStoreTests patterns exactly.
 
 @Suite("Current Queue Store")
 struct CurrentQueueStoreTests {
@@ -331,14 +330,12 @@ struct CurrentQueueStoreTests {
             makeVideo(id: "bbb22222222"),
             makeVideo(id: "ccc33333333"),
         ]
-        // Simulate picking a search result: replaceAll with visible results, play index 1
         await store.replaceAll(with: videos)
         let startIdx = videos.firstIndex(where: { $0.id == "bbb22222222" }) ?? 0
         let toPlay = await store.videoAt(index: startIdx)
         #expect(toPlay?.id == "bbb22222222")
         #expect(toPlay?.playlistId == CurrentQueueStore.playlistID)
         #expect(toPlay?.playlistIndex == 1)
-        // Simulate handlePlaybackEnd: next video is index + 1
         let next = await store.videoAt(index: (toPlay?.playlistIndex ?? 0) + 1)
         #expect(next?.id == "ccc33333333")
         #expect(next?.playlistIndex == 2)

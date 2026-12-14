@@ -42,7 +42,7 @@ struct HLSManifestParserTests {
             https://cdn.example.com/720p.m3u8
             """
         let result = parseHLSMasterManifest(manifest, baseURL: base)
-        // Only the 720p entry has a URI immediately following; 1080p has another tag → skipped
+        // Only the 720p entry has a URI right after its tag; 1080p is followed by another tag.
         #expect(result[720] != nil)
         #expect(result[1080] == nil)
     }

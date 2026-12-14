@@ -20,7 +20,6 @@ struct VideoStateStoreConformanceTests {
         let suite = scratchSuiteName("test-vss")
         let store = VideoStateStore(suiteName: suite)
         await store.save(videoId: "abc", position: 42, duration: 300)
-        // loadFrom uses the same suite → should recover the state
         let loaded = VideoStateStore.loadFrom(UserDefaults(suiteName: suite) ?? .standard)
         #expect(loaded?["abc"]?.position == 42)
     }

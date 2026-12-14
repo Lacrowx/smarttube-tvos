@@ -138,9 +138,7 @@ struct YouTubeRSSParserTests {
     @Test("Malformed XML returns partial or empty results without crashing")
     func malformedXMLDoesNotCrash() {
         let data = Self.malformedFeed.data(using: .utf8)!
-        // Should not crash — may return partial or empty
-        let result = parseYouTubeRSS(data, channelId: "UCbad")
-        #expect(result.videos.count >= 0)  // any count is acceptable
+        _ = parseYouTubeRSS(data, channelId: "UCbad")
     }
 
     // MARK: - YouTubeRSS URL helpers

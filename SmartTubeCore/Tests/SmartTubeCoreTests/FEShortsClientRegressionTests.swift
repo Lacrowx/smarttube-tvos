@@ -5,9 +5,8 @@ import Testing
 
 // MARK: - FEShortsClientRegressionTests
 //
-// Regression tests for task #96: the device-code OAuth token is bound to TVHTML5, and
-// YouTube answers HTTP 400 when it comes with a WEB client body. fetchShorts now uses the
-// signed-out WEB "#shorts" search, so it must never send the TV token.
+// The device-code OAuth token is bound to TVHTML5, and YouTube answers HTTP 400 when it comes with a WEB
+// client body. fetchShorts uses the signed-out WEB "#shorts" search, so it must never send the TV token.
 //
 // These tests intercept the outgoing URLRequest via URLProtocol.
 
@@ -29,9 +28,7 @@ private final class BodyCapturingURLProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         // URLSession converts httpBody to httpBodyStream before handing the request
         // to URLProtocol; httpBody is always nil here.
-        // Only capture the FIRST request — fetchShorts falls back to a second search
-        // request when the primary browse fails, and we must not let it overwrite
-        // the FEshorts browse body we already captured.
+        // Only the first request is captured; later ones must not overwrite it.
         if BodyCapturingURLProtocol.capturedBody == nil {
             BodyCapturingURLProtocol.capturedAuthorization = request.value(forHTTPHeaderField: "Authorization")
             if let stream = request.httpBodyStream {
@@ -102,7 +99,7 @@ struct FEShortsClientRegressionTests {
         BodyCapturingURLProtocol.capturedAuthorization = nil
         let api = makeTestAPI(authToken: "fake-tv-oauth-token")
 
-        // The call will throw (HTTP 400 from BodyCapturingURLProtocol), which is expected.
+        // Throws on the stubbed HTTP 400; only the captured request matters.
         _ = try? await api.fetchShorts()
 
         let bodyData = try #require(

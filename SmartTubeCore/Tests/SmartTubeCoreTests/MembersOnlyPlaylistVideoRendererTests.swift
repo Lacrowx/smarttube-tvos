@@ -5,13 +5,10 @@ import Testing
 
 // MARK: - MembersOnlyPlaylistVideoRendererTests (#63)
 //
-// Extends task #227's members-only filtering (originally parseTileRenderer only) to
-// parsePlaylistVideoRenderer, which serves the same Home/Subscriptions/History feeds
-// for videos that arrive in the WEB-shaped renderer instead of the TV tile shape. Two
-// of the three original signals (thumbnailOverlayMembershipBadgeRenderer,
-// metadataBadgeRenderer) are shared via isMembersOnlyVideo(overlays:badges:) — see
-// MembersOnlyHomeFeedFilterTests for the parseTileRenderer-side coverage of those same
-// signals, and InnerTubeAPI+VideoRenderers.swift's doc comment on isMembersOnlyVideo.
+// Members-only filtering in parsePlaylistVideoRenderer, which serves the same Home/Subscriptions/History feeds
+// for videos that arrive in the WEB-shaped renderer instead of the TV tile shape. Two of the three signals
+// (thumbnailOverlayMembershipBadgeRenderer, metadataBadgeRenderer) are shared via
+// isMembersOnlyVideo(overlays:badges:); MembersOnlyHomeFeedFilterTests covers the tile side.
 
 @Suite("Members-only filter in parsePlaylistVideoRenderer (#63)")
 struct MembersOnlyPlaylistVideoRendererTests {

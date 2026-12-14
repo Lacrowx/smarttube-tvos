@@ -153,7 +153,6 @@ struct IPBlockDetectionTests {
             }
             return true
         }
-        // -1200 = SSL handshake failed — a real error that should be recorded
         let sslError = NSError(
             domain: NSURLErrorDomain, code: -1200,
             userInfo: [NSLocalizedDescriptionKey: "SSL handshake failed"])
@@ -166,7 +165,6 @@ struct IPBlockDetectionTests {
 
     @Test("NW-6: ipBlocked error is not logged as an error")
     func ipBlockedSuppressesErrorLogging() {
-        // Mirrors the transient-suppression check in PlaybackViewModel.error.didSet.
         func shouldRecord(_ error: Error) -> Bool {
             if let apiError = error as? APIError {
                 if case .unavailable = apiError { return false }

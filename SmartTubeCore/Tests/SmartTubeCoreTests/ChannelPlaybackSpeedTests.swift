@@ -58,7 +58,6 @@ struct ChannelPlaybackSpeedTests {
     @Test func pickingTheGlobalSpeedRemovesTheEntry() {
         let result = ChannelPlaybackSpeed.remembering(1.0, for: "UCpodcast", in: speeds, globalSpeed: 1.0)
         #expect(result.isEmpty)
-        // Float-rounded rates count as the same speed.
         let rounded = ChannelPlaybackSpeed.remembering(
             Double(Float(1.35)), for: "UCpodcast", in: speeds, globalSpeed: 1.35)
         #expect(rounded.isEmpty)
@@ -73,7 +72,6 @@ struct ChannelPlaybackSpeedTests {
 
     @Test func speedMenuPickIsDetected() {
         #expect(ChannelPlaybackSpeed.userPick(rate: 1.5, defaultRate: 1.5, appliedDefaultRate: 1.0) == 1.5)
-        // Rounded to the menu's two decimals.
         #expect(ChannelPlaybackSpeed.userPick(rate: 1.35, defaultRate: 1.35, appliedDefaultRate: 1.0) == 1.35)
     }
 

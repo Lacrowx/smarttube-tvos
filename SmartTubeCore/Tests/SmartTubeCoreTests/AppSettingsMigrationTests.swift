@@ -5,26 +5,17 @@ import Testing
 
 // MARK: - AppSettingsMigrationTests
 //
-// Regression tests for task #181: user settings (quality, theme, SponsorBlock, etc.)
-// were silently reset to defaults on every app update that added or renamed a property
-// in AppSettings.
-//
-// Root cause: the synthesized Codable init(from:) requires ALL non-Optional properties
-// to be present in the JSON. A single missing property (added in a new version) causes
-// JSONDecoder to throw, which SettingsStore catches via `try?` and falls back to a fresh
-// AppSettings() — wiping all user preferences.
-//
-// Fix: custom init(from:) using decodeIfPresent with per-field defaults so that missing
-// keys always receive their intended default rather than causing a total settings reset.
+// User settings must survive an app update that adds or renames an AppSettings property.
+// The synthesized Codable init(from:) throws on any missing non-Optional key, and SettingsStore's `try?` then
+// falls back to a fresh AppSettings(), wiping every preference. The custom init(from:) uses decodeIfPresent
+// with per-field defaults instead.
 
 @Suite("AppSettings forward-compatible decoding (#181)")
 struct AppSettingsMigrationTests {
 
     // MARK: - Missing new field → default, other fields preserved
 
-    /// Simulates loading settings stored by an old app version that doesn't have
-    /// a field that was added in a later version (e.g. `tvRecommendedAge`).
-    /// The decode must succeed and return the stored values, not fall back to defaults.
+    /// Stored by an old version that lacks a field added later (e.g. `tvRecommendedAge`).
     @Test("Old JSON missing new field decodes successfully with stored values preserved")
     func oldJSONMissingNewFieldDecodeSucceeds() throws {
         // JSON without `tvRecommendedAge` (a field added in a later version), with keys of
@@ -65,7 +56,6 @@ struct AppSettingsMigrationTests {
 
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
 
-        // Stored values must survive
         #expect(settings.preferredQuality == .q1080)
         #expect(settings.playbackSpeed == 1.5)
         #expect(settings.autoplayEnabled == false)
@@ -81,7 +71,6 @@ struct AppSettingsMigrationTests {
         // The removed "Prefer H.264" toggle becomes the H.264 codec choice
         #expect(settings.tvVideoCodec == .h264)
 
-        // Missing field gets its default
         #expect(settings.tvRecommendedAge == .anyTime)
     }
 
@@ -128,20 +117,16 @@ struct AppSettingsMigrationTests {
 
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
 
-        // Type-mismatched field falls to default (4 seconds)
         #expect(
             settings.controlsHideTimeout == 4,
             "Type-mismatched field must fall to its default, not crash/reset all settings")
 
-        // All other stored values must survive
         #expect(settings.preferredQuality == .q720)
         #expect(settings.playbackSpeed == 2.0)
     }
 
     // MARK: - Round-trip: encode then decode preserves all values
 
-    /// Verifies that a full encode → decode cycle preserves every field. This confirms the custom init(from:) and synthesized encode(to:)
-    /// are consistent with each other.
     @Test("Full encode/decode round-trip preserves all settings")
     func roundTripPreservesAllSettings() throws {
         var original = AppSettings()

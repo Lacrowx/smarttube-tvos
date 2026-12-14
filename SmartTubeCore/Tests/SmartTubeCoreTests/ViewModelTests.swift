@@ -256,7 +256,6 @@ struct SearchViewModelTests {
         vm.search()
         await vm.searchTask?.value
 
-        // Now set up page 2 and trigger loadMore
         mock.searchResult = page2
         vm.loadMore()
         await vm.searchTask?.value
@@ -346,7 +345,6 @@ struct PlaylistViewModelTests {
         vm.load(playlistId: "PLtest1234567")
         await waitForTasks(until: { vm.videos.first?.id == "vid_AAAAAAA" })
 
-        // Refresh — should clear and re-fetch
         mock.playlistVideosResult = VideoGroup(title: "PL", videos: [makeVideo("vid_BBBBBBB")])
         vm.load(playlistId: "PLtest1234567", refresh: true)
         await waitForTasks(until: { vm.videos.first?.id == "vid_BBBBBBB" })
@@ -367,7 +365,6 @@ struct PlaylistViewModelTests {
         vm.load(playlistId: "PLtest1234567")
         await waitForTasks(until: { vm.videos.count == 1 })
 
-        // Set up page 2
         mock.playlistVideosResult = VideoGroup(title: "PL", videos: [makeVideo("page2_BBBBB")])
         vm.loadMoreIfNeeded(lastVideo: page1Video)
         await waitForTasks(until: { vm.videos.count == 2 })

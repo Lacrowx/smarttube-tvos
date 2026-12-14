@@ -81,7 +81,6 @@ struct SABRDetectionTests {
     }
 
     @Test func containsSabrFormats_nilURL_returnsFalse() {
-        // Formats with no URL are excluded from adaptive check
         let formats = [
             makeFormat(mimeType: "video/mp4; codecs=\"avc1.640028\"", urlString: nil)
         ]

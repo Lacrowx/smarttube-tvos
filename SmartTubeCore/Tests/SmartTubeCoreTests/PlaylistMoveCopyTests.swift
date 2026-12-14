@@ -5,10 +5,8 @@ import Testing
 
 // MARK: - PlaylistMoveCopyTests (#8)
 //
-// There was previously no way to add a video to (or move it between) arbitrary user
-// playlists — only the Watch Later-specific add/remove existed. addToPlaylist/
-// removeFromPlaylist generalize that same browse/edit_playlist mechanism to any
-// playlistId (from fetchUserPlaylists()), which the new PlaylistPickerSheet UI drives.
+// addToPlaylist/removeFromPlaylist generalize the Watch Later browse/edit_playlist mechanism to any
+// playlistId from fetchUserPlaylists().
 
 private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responses: [String: (statusCode: Int, body: Data)] = [:]

@@ -5,16 +5,9 @@ import Testing
 
 // MARK: - WatchLaterRemovalTests (#122)
 //
-// removeFromWatchLater currently sends `{"action": "ACTION_REMOVE_VIDEO", "removedVideoId": videoId}`
-// to browse/edit_playlist. InnerTube's ACTION_REMOVE_VIDEO requires `setVideoId` — a per-playlist-item
-// token distinct from the raw video ID (a playlist can hold the same video more than once, so removal
-// is keyed by playlist entry, not by video). Sending `removedVideoId` there is rejected/ignored by the
-// API, which is exactly the reported "can't remove from Watch Later" symptom.
-//
-// The `setVideoId` token is only obtainable from a playlistVideoRenderer's own JSON when *listing*
-// the playlist — it is not derivable from the video ID alone. So this fix has two parts:
-//   1. Video model gains `setVideoId`, and parsePlaylistVideoRenderer extracts it.
-//   2. removeFromWatchLater takes that setVideoId (not the raw videoId) and sends it correctly.
+// InnerTube's ACTION_REMOVE_VIDEO is keyed by `setVideoId`, a per-playlist-entry token that is not the video ID
+// (a playlist can hold the same video twice). It is only available when listing the playlist, so
+// parsePlaylistVideoRenderer extracts it into Video.setVideoId and removeFromWatchLater takes it.
 
 private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responses: [String: (statusCode: Int, body: Data)] = [:]

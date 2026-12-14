@@ -98,7 +98,6 @@ struct DeArrowDisplayTests {
         var video = Video(id: "v1", title: "Clickbait!! You won't believe...", channelTitle: "C")
         video.deArrowTitle = "Honest Video Title"
 
-        // Simulate VideoCardView.displayTitle with deArrow enabled
         let deArrowEnabled = true
         let displayTitle = deArrowEnabled ? (video.deArrowTitle ?? video.title) : video.title
 

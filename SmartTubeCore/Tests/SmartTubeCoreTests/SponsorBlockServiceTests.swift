@@ -5,10 +5,8 @@ import Testing
 
 // MARK: - SponsorBlockServiceTests (#67)
 //
-// Covers the two pieces #67 needed: fetchSegments parsing the API's own segment
-// "UUID" (previously discarded — SponsorSegment.id was always a fresh local UUID(),
-// never usable to vote on a segment), and reportIncorrect building the correct
-// voteOnSponsorTime request.
+// fetchSegments keeps the API's own segment "UUID" as SponsorSegment.id (needed to vote on a segment), and
+// reportIncorrect builds the voteOnSponsorTime request.
 
 private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responses: [String: (statusCode: Int, body: Data)] = [:]

@@ -9,8 +9,6 @@ import Testing
 @MainActor
 struct SubscriptionsSortTests {
 
-    /// Subscriptions videos must be sorted newest-first by publishedAt.
-    /// Verifies the sort that fetchSubscriptions() applies after parseVideoGroup().
     @Test func subscriptionVideosSortedNewestFirst() {
         let older = Video(
             id: "old", title: "Older", channelTitle: "Ch",
@@ -83,7 +81,6 @@ struct SubscriptionsSortTests {
             id: "1d", title: "1 day", channelTitle: "Ch",
             publishedAt: now.addingTimeInterval(-1 * 86_400))
 
-        // Page 1: today and 4 days ago (sorted newest-first as API returns them)
         let mock = MockInnerTubeAPI()
         mock.subscriptionsResult = VideoGroup(
             title: "Subs",

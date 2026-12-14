@@ -110,7 +110,6 @@ struct RetryWithBackoffTests {
             }
         }
 
-        // Must stop after exactly 1 attempt — no retry for non-transient codes.
         #expect(callCount == 1)
     }
 

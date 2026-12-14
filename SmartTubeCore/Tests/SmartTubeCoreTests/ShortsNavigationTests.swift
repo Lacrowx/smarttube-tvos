@@ -6,7 +6,7 @@ import Testing
 // MARK: - ShortsNavigationTests
 //
 // Unit tests for ShortsNavigation.targetIndex — the pure function that drives
-// Up / Down navigation in ShortsPlayerView. The test names still speak of swipes.
+// Up / Down navigation in ShortsPlayerView.
 //
 // Each test fixes one observed failure scenario so regressions are caught
 // before the gesture hits the SwiftUI layer.
@@ -17,7 +17,7 @@ struct ShortsNavigationTests {
     // MARK: - Swipe up → next short
 
     @Test("Swipe up from middle advances to next index")
-    func swipeUpAdvances() {
+    func advances() {
         let result = ShortsNavigation.targetIndex(
             vertical: -80, horizontal: 5, current: 1, count: 3
         )
@@ -25,7 +25,7 @@ struct ShortsNavigationTests {
     }
 
     @Test("Swipe up from first index advances to second")
-    func swipeUpFromFirst() {
+    func advancesFromFirst() {
         let result = ShortsNavigation.targetIndex(
             vertical: -80, horizontal: 5, current: 0, count: 3
         )
@@ -33,7 +33,7 @@ struct ShortsNavigationTests {
     }
 
     @Test("Swipe up at last index returns nil — no overflow")
-    func swipeUpAtLastReturnsNil() {
+    func advancesAtLastReturnsNil() {
         let result = ShortsNavigation.targetIndex(
             vertical: -80, horizontal: 5, current: 2, count: 3
         )
@@ -43,7 +43,7 @@ struct ShortsNavigationTests {
     // MARK: - Swipe down → previous short
 
     @Test("Swipe down from middle goes to previous index")
-    func swipeDownGoesToPrevious() {
+    func goesToPrevious() {
         let result = ShortsNavigation.targetIndex(
             vertical: 80, horizontal: 5, current: 1, count: 3
         )
@@ -51,7 +51,7 @@ struct ShortsNavigationTests {
     }
 
     @Test("Swipe down from last index goes to second-to-last")
-    func swipeDownFromLast() {
+    func goesToPreviousFromLast() {
         let result = ShortsNavigation.targetIndex(
             vertical: 80, horizontal: 5, current: 2, count: 3
         )
@@ -59,7 +59,7 @@ struct ShortsNavigationTests {
     }
 
     @Test("Swipe down at first index returns nil — no underflow")
-    func swipeDownAtFirstReturnsNil() {
+    func goesToPreviousAtFirstReturnsNil() {
         let result = ShortsNavigation.targetIndex(
             vertical: 80, horizontal: 5, current: 0, count: 3
         )

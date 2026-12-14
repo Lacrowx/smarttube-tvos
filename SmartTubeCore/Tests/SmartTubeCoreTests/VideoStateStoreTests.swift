@@ -92,7 +92,6 @@ struct VideoStateStoreTests {
     func clearUnknownVideoIDNoCrash() async {
         let store = makeStore()
         await store.clear(videoId: "unknownvideo1")
-        // No assertion needed — test passes if no crash
     }
 
     // MARK: - Edge cases

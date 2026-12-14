@@ -61,7 +61,6 @@ struct LocalSubscriptionStoreTests {
     @Test("Unfollow on non-existent channel is a no-op")
     func unfollowNonExistent() async {
         let store = makeStore()
-        // Should not crash
         await store.unfollow(channelId: "UCdoesnotexist")
         let all = await store.allChannels()
         #expect(all.isEmpty)
@@ -115,7 +114,6 @@ struct LocalSubscriptionStoreTests {
     @Test("updateMetadata is a no-op for non-followed channel")
     func updateMetadataNoOpForNonFollowed() async {
         let store = makeStore()
-        // Should not crash and should not create an entry
         await store.updateMetadata(channelId: "UCnotfollowed", title: "Ghost", thumbnailURL: nil)
         let all = await store.allChannels()
         #expect(all.isEmpty)
@@ -156,7 +154,6 @@ struct LocalSubscriptionStoreTests {
         let channel = makeChannel(id: "UCpersist", title: "Persistent Channel")
         await store1.follow(channel)
 
-        // Create a new store instance backed by the same UserDefaults suite
         let store2 = LocalSubscriptionStore(suiteName: suiteName)
         let following = await store2.isFollowing("UCpersist")
         #expect(following == true)

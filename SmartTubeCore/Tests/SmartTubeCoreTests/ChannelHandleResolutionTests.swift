@@ -5,21 +5,11 @@ import Testing
 
 // MARK: - ChannelHandleResolutionTests
 //
-// Regression tests for task #185: subscribed channels stored with @handle format
-// fail to open because navigation/resolve_url does not always return a browseId
-// in the expected key path.
+// Channels stored in @handle form must open even when navigation/resolve_url returns no browseId.
+// resolveChannelHandle then searches for the handle and, as a last resort, passes it to /browse as a
+// browseId; parseChannel takes the canonical UC… id from channelMetadataRenderer.externalId.
 //
-// Fix: resolveChannelHandle now catches unexpected responses and falls through to
-// passing the handle directly as a browseId to /browse. parseChannel then extracts
-// the canonical UC… channelId from channelMetadataRenderer.externalId.
-//
-// These tests inject a URLProtocol that returns:
-//  - For navigation/resolve_url: an empty/unexpected JSON body (simulating the failure)
-//  - For browse: a valid channel browse response with channelMetadataRenderer.externalId
-//
-// Verified behaviour:
-//  1. fetchChannel(@handle) succeeds despite resolve_url returning no browseId.
-//  2. The returned channel.id is the UC… ID from externalId, not the @handle string.
+// These tests inject a URLProtocol that serves per-endpoint JSON.
 
 // MARK: - URLProtocol for multi-endpoint response injection
 
@@ -97,10 +87,9 @@ struct ChannelHandleResolutionTests {
 
     // MARK: - resolve_url failure → browse fallback → correct channel.id
 
-    /// When navigation/resolve_url does not return a browseId (unexpected response format,
-    /// consent wall, HTTP error), fetchChannel must still succeed by falling back to
-    /// passing the @handle directly as browseId and extracting externalId from the
-    /// browse response. The returned Channel.id must be the UC… ID, not the handle.
+    /// When navigation/resolve_url returns no browseId (unexpected response, consent wall, HTTP error) and the
+    /// search finds nothing, fetchChannel must still succeed by passing the @handle to /browse as a browseId.
+    /// The returned Channel.id must be the UC… ID from externalId, not the handle.
     @Test("fetchChannel(@handle) succeeds when resolve_url returns no browseId")
     func fetchChannelWithHandleFallsBackToBrowse() async throws {
         MultiEndpointURLProtocol.responses = [
@@ -234,7 +223,6 @@ struct ChannelHandleResolutionTests {
         ]
         let api = makeAPI()
 
-        // Should succeed without calling resolve_url.
         let (channel, _) = try await api.fetchChannel(channelId: Self.canonicalChannelId)
 
         #expect(channel.id == Self.canonicalChannelId)

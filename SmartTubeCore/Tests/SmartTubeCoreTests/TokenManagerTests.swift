@@ -4,12 +4,6 @@ import Testing
 @testable import SmartTubeCore
 
 // MARK: - TokenManager unit tests
-//
-// Tests verify the four guarantees in task #62:
-//   1. Keychain roundtrip: setToken data survives a fresh instance
-//   2. clearToken removes all Keychain entries
-//   3. updates stream emits .refreshed on setToken
-//   4. updates stream emits .signedOut on clearToken
 
 @Suite("TokenManager")
 struct TokenManagerTests {
@@ -30,7 +24,6 @@ struct TokenManagerTests {
             avatarURL: URL(string: "https://example.com/avatar.jpg")
         )
 
-        // New instance reads from the same Keychain service
         let tm2 = TokenManager(keychainService: service)
         #expect(tm2.initialSnapshot.accessToken == "access-abc")
         #expect(tm2.initialSnapshot.refreshToken == "refresh-xyz")
@@ -40,7 +33,6 @@ struct TokenManagerTests {
         let loadedExpiry = try #require(tm2.initialSnapshot.tokenExpiry)
         #expect(abs(loadedExpiry.timeIntervalSince(expiry)) < 1)
 
-        // Cleanup
         await tm.clearToken()
     }
 
@@ -96,7 +88,6 @@ struct TokenManagerTests {
             Issue.record("Expected .refreshed, got \(String(describing: update))")
         }
 
-        // Cleanup
         await tm.clearToken()
     }
 
@@ -117,10 +108,9 @@ struct TokenManagerTests {
         await tm.clearToken()
         let update = await task.value
 
-        if case .signedOut = update {
-            // pass
-        } else {
+        guard case .signedOut = update else {
             Issue.record("Expected .signedOut, got \(String(describing: update))")
+            return
         }
     }
 

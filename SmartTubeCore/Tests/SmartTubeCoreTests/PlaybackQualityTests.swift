@@ -27,14 +27,10 @@ struct PlaybackQualityTests {
         #expect(variants[1080] == URL(string: "https://example.com/1080p.m3u8"))
     }
 
-    /// Task #161: VideoQuality.from(height:) returns nil for non-standard heights so that
-    /// selectFormat and the quality picker can detect and log/assert the unexpected case.
     @Test func videoQuality_fromHeight_returnsNilForNonStandardHeight() {
-        // Standard heights must resolve correctly
         #expect(AppSettings.VideoQuality.from(height: 1080) == .q1080)
         #expect(AppSettings.VideoQuality.from(height: 720) == .q720)
         #expect(AppSettings.VideoQuality.from(height: 144) == .q144)
-        // Non-standard heights must return nil so call sites can log/assert
         #expect(
             AppSettings.VideoQuality.from(height: 1088) == nil,
             "1088p is non-standard — must return nil, not silently map to a quality")
@@ -45,7 +41,6 @@ struct PlaybackQualityTests {
     // MARK: - Empty manifest (#137)
 
     @Test func fetchHLSVariantURLs_emptyResponseBody_returnsEmpty() {
-        // Guard: empty body decoded as UTF-8 is an empty string → parseHLSMasterManifest returns [:]
         let emptyBody = Data()
         let text = String(data: emptyBody, encoding: .utf8) ?? ""
         let result = parseHLSMasterManifest(text, baseURL: URL(string: "https://example.com/")!)
@@ -117,7 +112,6 @@ struct PlaybackQualityTests {
 
     // MARK: - HLS manifest cache (#163)
 
-    /// Task #163: cached variants are returned for the same videoId within the TTL window.
     @Test func hlsManifestCache_returnsStoredVariantsWithinTTL() {
         var cache = HLSManifestCache()
         let videoId = "test-video-abc"
@@ -132,14 +126,12 @@ struct PlaybackQualityTests {
         #expect(result?[720] == variants[720], "720p URL must be preserved in cache")
     }
 
-    /// Task #163: a different videoId must not be served from the cache.
     @Test func hlsManifestCache_missForUnknownVideoId() {
         var cache = HLSManifestCache()
         let result = cache.variants(for: "video-that-was-never-cached-xyz", source: "iOS")
         #expect(result == nil, "Unknown videoId must return nil — no cross-contamination between videos")
     }
 
-    /// Task #163: invalidating a videoId removes it from the cache.
     @Test func hlsManifestCache_invalidateRemovesEntry() {
         var cache = HLSManifestCache()
         let videoId = "video-to-invalidate"
@@ -148,9 +140,6 @@ struct PlaybackQualityTests {
         #expect(cache.variants(for: videoId, source: "iOS") == nil, "Invalidated entry must not be returned")
     }
 
-    /// Task #164: after a 403 error the cached variant URLs (which may contain expired CDN
-    /// tokens) must be evicted so the next retry fetches fresh signed URLs. This verifies the
-    /// `invalidate(for:)` call that was added to the `.retry403Recovery` path.
     @Test func hlsManifestCache_403Recovery_clearsStaleVariants() {
         var cache = HLSManifestCache()
         let videoId = "video-with-expired-cdn-token"
@@ -158,7 +147,6 @@ struct PlaybackQualityTests {
             1080: URL(string: "https://r3---sn-ab5l6nld.googlevideo.com/videoplayback?expire=1716235200&id=stale")!
         ]
         cache.store(staleVariants, for: videoId, source: "iOS")
-        // 403 recovery: invalidate so retry gets fresh CDN-signed URLs
         cache.invalidate(for: videoId)
         #expect(
             cache.variants(for: videoId, source: "iOS") == nil,

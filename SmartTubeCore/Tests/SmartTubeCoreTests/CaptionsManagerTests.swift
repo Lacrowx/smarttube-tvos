@@ -4,12 +4,6 @@ import Testing
 @testable import SmartTubeCore
 
 // MARK: - CaptionsManager unit tests
-//
-// Tests verify the four key behaviours from task #63:
-//   1. updateCaptionCue finds the active cue for a given time
-//   2. updateCaptionCue returns nil when no cue spans the time
-//   3. reset() clears all caption state and cancels any running fetch
-//   4. selectCaption(nil) clears selection immediately
 
 @Suite("CaptionsManager")
 struct CaptionsManagerTests {

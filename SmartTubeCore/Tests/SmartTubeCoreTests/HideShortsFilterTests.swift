@@ -96,7 +96,6 @@ struct HideShortsFilterTests {
             makeVideo(id: "v2", isShort: false),
             makeVideo(id: "s2", isShort: true),
         ]
-        // displayVideos computed property: filter { !hideShorts || !$0.isShort }
         let result = apply(hideShorts: false, to: videos)
         #expect(result.count == 4, "All 4 videos must appear when hideShorts is off")
     }
@@ -116,8 +115,6 @@ struct HideShortsFilterTests {
 
     // MARK: - Task #55: parseLockupViewModel sets isShort correctly
 
-    /// Builds a minimal lockupViewModel JSON blob with a reelWatchEndpoint and confirms
-    /// the parser marks the resulting Video as isShort == true.
     @Test("lockupViewModel with reelWatchEndpoint is parsed as a Short")
     func lockupViewModelReelEndpoint_isShortTrue() throws {
         let lockupVM: [String: Any] = [
@@ -141,8 +138,6 @@ struct HideShortsFilterTests {
         #expect(group.videos.first?.isShort == true, "Video from reelWatchEndpoint must have isShort == true")
     }
 
-    /// Builds a minimal lockupViewModel JSON blob with a watchEndpoint and confirms
-    /// the parser marks the resulting Video as isShort == false.
     @Test("lockupViewModel with watchEndpoint is parsed as a regular video")
     func lockupViewModelWatchEndpoint_isShortFalse() throws {
         let lockupVM: [String: Any] = [
@@ -166,7 +161,6 @@ struct HideShortsFilterTests {
         #expect(group.videos.first?.isShort == false, "Video from watchEndpoint must have isShort == false")
     }
 
-    /// Confirms that a lockupViewModel Short is filtered out when hideShorts is true.
     @Test("lockupViewModel Short is hidden when hideShorts is enabled")
     func lockupViewModelShort_hiddenWhenHideShortsEnabled() throws {
         let shortVM: [String: Any] = [
@@ -209,8 +203,7 @@ struct HideShortsFilterTests {
 
 extension HideShortsFilterTests {
 
-    /// Mirrors the `applyHideShorts = hideShorts && selectedSection != .history` guard
-    /// added to LibraryView.
+    /// The Library History section is exempt from Hide Shorts.
     private func applyWithHistoryGuard(hideShorts: Bool, isHistory: Bool, to videos: [Video]) -> [Video] {
         let applyHideShorts = hideShorts && !isHistory
         return videos.filter { !applyHideShorts || !$0.isShort }
@@ -318,7 +311,6 @@ extension HideShortsFilterTests {
 
     @Test("playlistVideoRenderer with reelWatchEndpoint but long duration is NOT a Short")
     func playlistVideoRendererReelEndpointLongDuration_isShortFalse() throws {
-        // Duration guard: 3 min 01 sec > 180 s → should NOT be classified as Short
         let json: [String: Any] = [
             "items": [
                 playlistVideoRendererJSON(

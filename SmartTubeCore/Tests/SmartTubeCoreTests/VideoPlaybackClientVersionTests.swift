@@ -8,9 +8,7 @@ import Testing
 @Suite("iOS InnerTube Client Version")
 struct VideoPlaybackClientVersionTests {
 
-    /// The iOS client User-Agent must reflect the actual running OS version, not a
-    /// hardcoded "18_3_2" string. This ensures YouTube does not reject stream requests
-    /// from devices running iOS 18.7.2, iOS 19, or any future version.
+    /// Must follow the running OS version, not a hardcoded string, or YouTube rejects newer devices.
     @Test func iosClientUserAgentReflectsActualOSVersion() {
         let ua = InnerTubeClients.iOS.userAgent
         let v = ProcessInfo.processInfo.operatingSystemVersion
@@ -20,7 +18,6 @@ struct VideoPlaybackClientVersionTests {
             "User-Agent '\(ua)' should contain OS version '\(expectedVersionFragment)'")
     }
 
-    /// The hardcoded iOS 18.3.2 version string must no longer appear in the User-Agent.
     @Test func iosClientUserAgentDoesNotContainHardcoded18_3_2() {
         let ua = InnerTubeClients.iOS.userAgent
         #expect(
@@ -28,7 +25,6 @@ struct VideoPlaybackClientVersionTests {
             "User-Agent must not contain hardcoded '18_3_2'; found: \(ua)")
     }
 
-    /// The dynamic OS version string is correctly formatted (underscores, no spaces).
     @Test func iosClientOSVersionStringIsCorrectlyFormatted() {
         let versionString = InnerTubeClients.iOS.currentOSVersionString
         #expect(!versionString.contains("."), "Version string must use underscores, not dots")

@@ -5,14 +5,10 @@ import Testing
 
 // MARK: - TileRendererSetVideoIdTests (#157)
 //
-// The Watch Later playlist, fetched signed in, comes through the TV client, whose videos
-// arrive as `tileRenderer` — a
-// different shape from WEB's `playlistVideoRenderer` (see MembersOnlyPlaylistVideoRendererTests
-// for that side). `parsePlaylistVideoRenderer` already populated `Video.setVideoId` from a
-// top-level `setVideoId` field; `parseTileRenderer` didn't populate it at all, so removing a
-// video from an authenticated Watch Later fetch always hit VideoCardView's "Missing playlist
-// entry information" error. This tests that `parseTileRenderer` now extracts the equivalent
-// token from `watchEndpoint.playlistSetVideoId`.
+// The Watch Later playlist, fetched signed in, comes through the TV client, whose videos arrive as
+// `tileRenderer` (WEB's `playlistVideoRenderer` is covered by MembersOnlyPlaylistVideoRendererTests).
+// `parseTileRenderer` must fill `Video.setVideoId` from `watchEndpoint.playlistSetVideoId`, or removing a
+// video from Watch Later has no playlist entry to name.
 
 private func makeTileRendererResponse(_ tile: [String: Any]) -> [String: Any] {
     [

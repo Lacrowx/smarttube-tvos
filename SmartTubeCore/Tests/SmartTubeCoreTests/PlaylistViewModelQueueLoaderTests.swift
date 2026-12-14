@@ -5,7 +5,7 @@ import Testing
 
 // MARK: - PlaylistViewModelQueueLoaderTests
 //
-// Verifies the QueuedPlaylistLoader seam introduced in task #60 (Finding 2).
+// Verifies the QueuedPlaylistLoader seam.
 // Uses a mock loader so PlaylistViewModel's queue path can be exercised
 // without depending on CurrentQueueStore or any network calls.
 

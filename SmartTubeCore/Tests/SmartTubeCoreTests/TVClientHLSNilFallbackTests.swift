@@ -141,10 +141,6 @@ struct TVClientHLSNilFallbackTests {
     @Test("Adaptive-only response: fallback condition does NOT fire")
     func adaptiveResponseFallbackConditionDoesNotFire() {
         let info = makeAdaptivePlayerInfo()
-        // hlsURL is nil BUT both adaptive streams are present — only one nil needed
-        // for the condition to fire, so we also need hlsURL == nil to be true here.
-        // The full condition is: hlsURL==nil AND (adaptiveVideo==nil OR adaptiveAudio==nil)
-        // With adaptive streams present both are non-nil, so the AND's RHS is false.
         let shouldFallback =
             info.hlsURL == nil && (info.bestAdaptiveVideoURL == nil || info.bestAdaptiveAudioURL == nil)
         #expect(

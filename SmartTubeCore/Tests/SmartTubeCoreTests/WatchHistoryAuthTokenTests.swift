@@ -5,16 +5,9 @@ import Testing
 
 // MARK: - WatchHistoryAuthTokenTests
 //
-// Regression test for GitHub issue #51: watch history not updating for
-// signed-in users because PlaybackViewModel+Auth.swift was not calling
-// api.setAuthToken() on the PlaybackViewModel's own API instance.
-//
-// These tests verify the InnerTubeAPI layer behaviour that the fix depends on:
-//   1. setAuthToken stores the token so subsequent network requests are
-//      authenticated (WatchtimeTracker pings carry the auth token).
-//   2. setAuthToken(nil) clears the stored token (sign-out path).
-//   3. setAuthToken is idempotent for the same token value.
-//   4. setAuthToken replaces a previously stored token (refresh path).
+// PlaybackViewModel must call api.setAuthToken() on its own API instance, or the WatchtimeTracker pings go
+// out unauthenticated. These tests cover the InnerTubeAPI side: the token is stored, cleared by nil, idempotent
+// and replaced by a newer one.
 
 @Suite("Watch history auth token propagation (issue #51 regression)")
 struct WatchHistoryAuthTokenTests {

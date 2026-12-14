@@ -5,8 +5,7 @@ import Testing
 
 // MARK: - TTLCacheTests
 //
-// Covers the generic TTL/eviction logic shared by HLSManifestCache and
-// LocalSubscriptionFeedCache — see arch-plan-3-generic-ttl-cache.md.
+// Covers the generic TTL/eviction logic shared by HLSManifestCache and LocalSubscriptionFeedCache.
 
 @Suite("TTLCache")
 struct TTLCacheTests {

@@ -27,8 +27,7 @@ struct VideoPreloadCacheTTLTests {
     }
 
     @Test("Entry stored 1 s past TTL is expired")
-    func entryAtExactTTLBoundaryIsExpired() {
-        // Production code: elapsed > ttl. One second past TTL → definitely expired.
+    func entryOneSecondPastTTLIsExpired() {
         let oneSecondPast = Date(timeIntervalSinceNow: -3601)
         let entry = VideoPreloadCache.CacheEntry(value: 1, storedAt: oneSecondPast, ttl: 3600)
         #expect(entry.isExpired)
@@ -36,7 +35,6 @@ struct VideoPreloadCacheTTLTests {
 
     @Test("Entry stored just under the TTL is not expired")
     func entryJustUnderTTLIsNotExpired() {
-        // 1 second less than the TTL — should still be fresh
         let nearlyExpired = Date(timeIntervalSinceNow: -3599)
         let entry = VideoPreloadCache.CacheEntry(value: 1, storedAt: nearlyExpired, ttl: 3600)
         #expect(!entry.isExpired)
@@ -86,7 +84,6 @@ struct VideoPreloadCacheTTLTests {
         await cache.store(playerInfo: info, for: videoId)
         await cache.store(nextInfo: nextInfo, for: videoId)
         let cached = await cache.consume(videoId: videoId)
-        // Both entries were just stored — nothing should be stale
         #expect(cached.staleFields.isEmpty)
         #expect(cached.playerInfo != nil)
         #expect(cached.nextInfo != nil)

@@ -4,14 +4,8 @@ import Testing
 
 // MARK: - NextVideoPrefetchTests
 //
-// Verifies the priority ordering and queue-store navigation logic that
-// `prefetchQueueVideo(at:)` relies on (task #218).
-//
-// The actual `VideoPreloadCache.prefetch()` network calls cannot be tested in
-// isolation, but the contract they depend on is fully testable:
-//  - `.immediate` priority is higher than `.speculative` (next video jumps the queue)
-//  - `CurrentQueueStore.videoAt(index:)` returns the right video for a given index
-//  - Queue exhaustion returns nil cleanly
+// Covers the ordering and queue lookup that `prefetchQueueVideo(at:)` relies on. The network calls in
+// `VideoPreloadCache.prefetch()` cannot be tested in isolation.
 
 extension CurrentQueueStoreSharedSuites {
     @Suite("Next-video prefetch — task #218", .serialized)
@@ -72,7 +66,6 @@ extension CurrentQueueStoreSharedSuites {
 
             await CurrentQueueStore.shared.replaceAll(with: [a, b, c])
 
-            // When current is index 0, prefetchQueueVideo(at: 2) should warm up C.
             let afterNext = await CurrentQueueStore.shared.videoAt(index: 2)
             #expect(afterNext?.id == "cccccccccc3", "videoAt(2) should return Video C")
 

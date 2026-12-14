@@ -5,10 +5,9 @@ import Testing
 
 // MARK: - WatchtimeTrackerOverlapTests
 //
-// Checkpoints overlap in practice: the TOS player ticks every 250 ms, and pause() is
-// followed by saveProgress() on close. WatchtimeTracker used to update its segment state
-// only after the network awaits, so overlapping calls re-sent the same watched interval
-// and, near the end, the final ping more than once.
+// Checkpoints overlap in practice: the players' time observers, and pause() followed by saveProgress() on close.
+// The segment state must update before the network awaits, or overlapping calls re-send the same watched
+// interval and, near the end, the final ping more than once.
 
 private final class StatsCountingURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()

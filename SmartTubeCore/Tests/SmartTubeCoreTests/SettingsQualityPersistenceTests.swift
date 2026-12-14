@@ -5,9 +5,7 @@ import Testing
 
 // MARK: - SettingsQualityPersistenceTests
 //
-// Regression tests for #151: SettingsStore previously forced preferredQuality
-// back to .auto on every app launch, discarding any user-selected quality.
-// These tests verify the codec round-trip preserves the chosen quality value.
+// SettingsStore must not reset preferredQuality to .auto at launch: the codec round-trip keeps the chosen quality.
 
 @Suite("Settings Quality Persistence")
 struct SettingsQualityPersistenceTests {

@@ -5,10 +5,8 @@ import Testing
 
 // MARK: - MembersOnlyHomeFeedFilterTests
 //
-// Regression tests for task #227: members-only videos must be dropped from the
-// home/subs/history feed by the `parseTileRenderer` function before they reach
-// the UI. Without the fix, users would see a "Join this channel" error when
-// tapping a video that should never have appeared in the feed.
+// Members-only videos must be dropped from the home/subs/history feeds by `parseTileRenderer` before they
+// reach the UI: tapping one shows a "Join this channel" error.
 //
 // `parseTileRenderer` is private, so these tests validate the three detection
 // signals via the public `parseVideoGroup` entry point, using minimal synthetic

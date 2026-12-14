@@ -5,12 +5,9 @@ import Testing
 
 // MARK: - Shorts Vertical Thumbnail Misclassification Tests
 //
-// Regression tests for task #201: regular videos with portrait-oriented thumbnails
-// were incorrectly classified as Shorts because the vertical-thumbnail detection
-// signal in parseVideoRenderer and parseTileRenderer had no duration guard.
-//
-// Fix: added `&& (duration.map { $0 <= 180 } ?? true)` to the vertical-thumbnail
-// signal in both parsers, matching the guard already applied to the other three signals.
+// Regular videos with portrait thumbnails were classified as Shorts because the vertical-thumbnail signal
+// in parseVideoRenderer and parseTileRenderer had no duration guard. Like the other signals, it needs a
+// duration that fits ShortsLength.
 
 // MARK: - Helpers (same shape as QPBPhase3RegressionTests.swift)
 
@@ -54,7 +51,6 @@ struct ShortsVerticalThumbnailTests {
     // MARK: - parseVideoRenderer
 
     /// A long-form video (>3 min) with a portrait thumbnail must NOT be classified as Short.
-    /// Before the fix, this returned isShort = true.
     @Test("videoRenderer: portrait thumbnail + long duration → isShort = false")
     func videoRendererPortraitThumbnailLongDuration() throws {
         let renderer: [String: Any] = [

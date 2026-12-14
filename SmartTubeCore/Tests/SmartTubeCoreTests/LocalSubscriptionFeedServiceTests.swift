@@ -59,16 +59,13 @@ struct LocalSubscriptionFeedServiceTests {
         let channel = makeChannel(id: "UCcache1")
         await store.follow(channel)
 
-        // Pre-populate cache
         let cachedVideo = Video(id: "vid-cached", title: "Cached Video", channelTitle: "Channel")
         await cache.store(videos: [cachedVideo], for: "UCcache1")
 
         let service = LocalSubscriptionFeedService()
         let videos = await service.fetchFeed(store: store, cache: cache, api: api)
 
-        // Should return the cached video
         #expect(videos.map(\.id).contains("vid-cached"))
-        // InnerTube should NOT have been called for channel videos
         let channelVideoCalls = api.calls.filter { $0.method == "fetchChannelVideos" }
         #expect(channelVideoCalls.isEmpty)
     }
@@ -81,14 +78,12 @@ struct LocalSubscriptionFeedServiceTests {
         let cache = makeCache()
         let api = MockInnerTubeAPI()
 
-        // Configure mock to return a video for channel videos
         let mockVideo = Video(id: "vid-innertube", title: "InnerTube Video", channelTitle: "Channel")
         api.channelVideosResult = VideoGroup(title: "ChVideos", videos: [mockVideo])
 
         let channel = makeChannel(id: "UCfallback")
         await store.follow(channel)
 
-        // Use a service with a session that will fail all RSS requests
         let session = URLSession(
             configuration: {
                 let config = URLSessionConfiguration.ephemeral
@@ -98,7 +93,6 @@ struct LocalSubscriptionFeedServiceTests {
         let service = LocalSubscriptionFeedService(session: session)
         let videos = await service.fetchFeed(store: store, cache: cache, api: api)
 
-        // InnerTube fallback should have provided the video
         #expect(videos.map(\.id).contains("vid-innertube"))
     }
 
@@ -157,7 +151,6 @@ struct LocalSubscriptionFeedServiceTests {
         let cache = makeCache()
         let api = MockInnerTubeAPI()
 
-        // Two channels, both with the same video in cache
         await store.follow(makeChannel(id: "UC1"))
         await store.follow(makeChannel(id: "UC2"))
 
@@ -194,8 +187,6 @@ struct LocalSubscriptionFeedServiceTests {
         let service = LocalSubscriptionFeedService()
         let videos = await service.fetchFeed(store: store, cache: cache, api: api)
 
-        // Arrival order is preserved: older appears before newer because that's
-        // how they were stored in the cache (RSS/InnerTube fetch order).
         #expect(videos.first?.id == "vid-old")
         #expect(videos.last?.id == "vid-new")
     }

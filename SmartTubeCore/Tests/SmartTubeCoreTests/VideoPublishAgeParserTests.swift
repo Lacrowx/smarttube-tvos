@@ -5,11 +5,8 @@ import Testing
 
 // MARK: - VideoPublishAgeParserTests
 //
-// Tests for task #97: video publish age (publishedAt) extraction in parser functions.
-//
-// Root cause: parseVideoRenderer and parseLockupViewModel hardcoded publishedAt: nil.
-// parseTileRenderer already extracted it correctly (TV client). These tests verify the
-// fix extracts the relative-date string from the JSON and populates Video.publishedAt.
+// Video.publishedAt is filled from the relative-date string in parseVideoRenderer, parseLockupViewModel and
+// parseTileRenderer.
 //
 // All assertions are pure value transforms — no SwiftUI, no network.
 
@@ -161,7 +158,6 @@ struct LockupViewModelPublishAgeTests {
     @Test("parseLockupViewModel extracts publishedAt from second metadataRow")
     func lockupViewModel_secondRow_populatesPublishedAt() throws {
         let rows: [[String: Any]] = [
-            // Row 0: channel name
             ["metadataParts": [["text": ["content": "Channel Name"]]]],
             // Row 1: view count + published date (both in same row — mirrors real YouTube layout)
             [
@@ -210,7 +206,6 @@ struct LockupViewModelPublishAgeTests {
         let rows: [[String: Any]] = [
             ["metadataParts": [["text": ["content": "Channel Name"]]]],
             ["metadataParts": [["text": ["content": "1.2M views"]]]],
-            // No relative date in any row
         ]
         let response = makeLockupViewModelAgeResponse(makeLockup(metadataRows: rows))
         let api = InnerTubeAPI()

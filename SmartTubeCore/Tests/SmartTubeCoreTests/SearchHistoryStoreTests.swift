@@ -6,7 +6,6 @@ import Testing
 // MARK: - SearchHistoryStoreTests
 //
 // Uses an isolated UserDefaults suite per test to avoid cross-test pollution.
-// Mirrors CurrentQueueStoreTests / VideoStateStoreTests patterns.
 
 @Suite("Search History Store")
 struct SearchHistoryStoreTests {
@@ -66,9 +65,7 @@ struct SearchHistoryStoreTests {
         }
         let entries = await store.all
         #expect(entries.count == 50)
-        // "query 1" was the oldest and should be gone
         #expect(!entries.contains { $0.query == "query 1" })
-        // "query 51" is the newest and should be first
         #expect(entries[0].query == "query 51")
     }
 
