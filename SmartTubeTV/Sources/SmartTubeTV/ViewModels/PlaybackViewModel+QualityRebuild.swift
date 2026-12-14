@@ -101,9 +101,10 @@ extension PlaybackViewModel {
             isSwappingItem = false
             itemObserverTask?.cancel()
 
-            for await status in compositeItem.statusStream {
+            for await status in compositeItem.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
                 switch status {
                 case .readyToPlay:
+                    guard isCurrentLoad(video) else { return }
                     let size = compositeItem.presentationSize
                     let benchVid = self.currentVideo?.id ?? "nil"
                     let benchTitle = self.currentVideo?.title ?? "nil"
@@ -134,6 +135,10 @@ extension PlaybackViewModel {
                     continue
                 }
             }
+            // Neither ready nor failed by the deadline: the switch failed.
+            guard isCurrentLoad(video) else { return }
+            playerLog.error("❌ [quality/DASH] item not ready after \(PlaybackTuning.itemStatusTimeout) — 403 recovery")
+            await failQualityRebuild(video: video, error: AVPlayerItem.statusTimeoutError)
         } catch {
             playerLog.error("❌ [quality/DASH] composition build error: \(error) — triggering 403 recovery retry")
             guard isCurrentLoad(video) else { return }

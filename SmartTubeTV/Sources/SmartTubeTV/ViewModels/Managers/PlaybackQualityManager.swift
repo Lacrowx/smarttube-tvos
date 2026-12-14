@@ -93,6 +93,9 @@ final class PlaybackQualityManager {
     var hasAppliedH264Cap: Bool = false
     @ObservationIgnored var qualityTask: Task<Void, Never>?
     @ObservationIgnored private var itemObserverTask: Task<Void, Never>?
+    /// How long a quality switch's new item may stay neither ready nor failed before the switch
+    /// counts as failed. Shorter in tests only.
+    @ObservationIgnored var itemReadyDeadline = PlaybackTuning.itemStatusTimeout
 
     // MARK: - Cross-load HLS manifest cache
     //
@@ -232,8 +235,8 @@ final class PlaybackQualityManager {
             hlsPlaybackMaximumHeight.map { min(requestedCap ?? $0, $0) }
             ?? requestedCap
         applyABRHints(to: item, cap: effectiveCap)
-        itemObserverTask = Task { [weak self] in
-            for await status in item.statusStream {
+        itemObserverTask = Task { [weak self, deadline = itemReadyDeadline] in
+            for await status in item.statusStream(timeout: deadline) {
                 guard let self, !Task.isCancelled else { return }
                 switch status {
                 case .readyToPlay:
@@ -255,6 +258,7 @@ final class PlaybackQualityManager {
                     break
                 }
             }
+            await self?.failSwitchIfNotReady(item, quality: quality)
         }
         delegate?.isQualityChangePending = true
         delegate?.isSwappingItem = true
@@ -445,114 +449,6 @@ final class PlaybackQualityManager {
         return variants
     }
 
-    /// Returns all playable video-only formats for the quality picker, sorted for display.
-    ///
-    /// Only `video/mp4` formats are included. WebM/VP9 is excluded because:
-    /// - AVFoundation does not play VP9/WebM DASH files (VP9 plays through HLS or the WebM remux).
-    /// - YouTube's VP9 DASH streams (itag 278/598) return HTTP 403 to these clients, causing
-    ///   quality switches to silently hang in `.unknown` status forever.
-    ///
-    /// Multiple formats at the same height (e.g. H.264 and AV1 at 1080p) are each shown
-    /// as separate picker entries — the picker label includes the codec ("1080p H.264",
-    /// "1080p AV1"). Selecting a specific entry uses that format's URL directly, so the
-    /// user gets exactly the codec they tapped.
-    /// Quality options for an HLS stream once its manifest's variant heights are known:
-    /// normally the playable formats the manifest also offers. When the response's video
-    /// formats carry no URLs (SABR-only) they say nothing about
-    /// the stream, so the options are the manifest's own heights, highest first, labelled
-    /// with YouTube's tier (a 2:1 video's 1920×960 variant is "1080p").
-    nonisolated static func hlsQualityOptions(
-        playable: [VideoFormat], response: [VideoFormat], variants: [Int: URL]
-    ) -> [VideoFormat] {
-        let sabrOnly = response.contains { $0.mimeType.hasPrefix("video/") && $0.url == nil }
-        guard sabrOnly else { return playable.filter { variants.keys.contains($0.height) } }
-        let tiers = AppSettings.VideoQuality.allCases.compactMap(\.maxHeight)
-        return variants.keys.sorted(by: >).map { height in
-            let tier = tiers.filter { $0 >= height }.min() ?? height
-            return VideoFormat(
-                label: "\(tier)p", width: 0, height: height, fps: 30, mimeType: "video/mp4",
-                url: variants[height])
-        }
-    }
-
-    nonisolated static func deduplicatedVideoFormats(_ formats: [VideoFormat]) -> [VideoFormat] {
-        let candidates = formats.filter {
-            $0.url != nil && $0.height > 0 && $0.mimeType.hasPrefix("video/mp4")
-        }
-        // Sort: height desc → fps desc → H.264 (avc1) first → bitrate desc.
-        return candidates.sorted(by: {
-            if $0.height != $1.height { return $0.height > $1.height }
-            if $0.fps != $1.fps { return $0.fps > $1.fps }
-            let lhsH264 = $0.mimeType.contains("avc1")
-            let rhsH264 = $1.mimeType.contains("avc1")
-            if lhsH264 != rhsH264 { return lhsH264 }
-            return ($0.bitrate ?? 0) > ($1.bitrate ?? 0)
-        })
-    }
-
-    /// Returns the best video-only MP4 format for adaptive composition.
-    ///
-    /// Shared by `qualityCapVideoURL(from:)` in `PlaybackViewModel+Fallback` and any other
-    /// caller that needs to pick the best adaptive MP4 stream with an optional resolution cap.
-    ///
-    /// - Parameters:
-    ///   - formats: The full candidate list (all mimeTypes accepted; non-mp4 are filtered out).
-    ///   - preferredMaxHeight: Height cap in pixels, or `nil` for Auto (best available).
-    ///   - preferH264: When `true` (default), sorts H.264 (`avc1`) variants before AV1/other
-    ///     codecs to avoid the Android-client `pot` token requirement that causes HTTP 403.
-    /// - Returns: The best matching `VideoFormat`, or `nil` if no suitable format is found.
-    static func selectBestVideoFormat(
-        from formats: [VideoFormat],
-        preferredMaxHeight: Int?,
-        preferH264: Bool = true
-    ) -> VideoFormat? {
-        let videoOnly = formats.filter {
-            $0.mimeType.hasPrefix("video/mp4") && !$0.mimeType.contains(", ") && $0.url != nil
-        }
-        func sortKey(_ lhs: VideoFormat, _ rhs: VideoFormat) -> Bool {
-            if preferH264 {
-                let lH264 = lhs.mimeType.contains("avc1")
-                let rH264 = rhs.mimeType.contains("avc1")
-                if lH264 != rH264 { return lH264 }
-            }
-            if lhs.height != rhs.height { return lhs.height > rhs.height }
-            return (lhs.bitrate ?? 0) > (rhs.bitrate ?? 0)
-        }
-        guard let maxH = preferredMaxHeight else {
-            return videoOnly.sorted(by: sortKey).first
-        }
-        let capped = videoOnly.filter { $0.height <= maxH }
-        return capped.sorted(by: sortKey).first
-            ?? videoOnly.sorted(by: sortKey).first
-    }
-
-    /// Returns `true` when `url` contains `rqh=1`, indicating YouTube CDN Proof-of-Origin
-    /// enforcement. Without a PO token, the CDN holds the TCP connection open indefinitely
-    /// instead of rejecting the request — `AVURLAsset.loadTracks` hangs forever on these.
-    static func urlHasRqhEnforcement(_ url: URL) -> Bool {
-        guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else {
-            return false
-        }
-        let hasRqh = items.contains(where: { $0.name == "rqh" && $0.value == "1" })
-        return hasRqh
-    }
-
-    static let bitRateCaps: [Int: Double] = [
-        2160: 45_000_000,
-        1440: 20_000_000,
-        1080: 15_000_000,
-        720: 8_000_000,
-        480: 4_000_000,
-        360: 1_500_000,
-    ]
-
-    func peakBitRate(for height: Int) -> Double {
-        if let exact = Self.bitRateCaps[height] { return exact }
-        let sortedKeys = Self.bitRateCaps.keys.sorted()
-        let lower = sortedKeys.last(where: { $0 <= height }) ?? sortedKeys.first ?? 480
-        return Self.bitRateCaps[lower] ?? 4_000_000
-    }
-
     /// Caps an HLS item's ABR at `cap` lines, or removes every constraint for Auto (`nil`).
     private func applyABRHints(to item: AVPlayerItem, cap: Int?) {
         if let cap {
@@ -587,8 +483,8 @@ final class PlaybackQualityManager {
         item.preferredMaximumResolution = CGSize(width: 1920, height: 1080)
         item.preferredPeakBitRate = peakBitRate(for: 1080)
         itemObserverTask?.cancel()
-        itemObserverTask = Task { [weak self] in
-            for await status in item.statusStream {
+        itemObserverTask = Task { [weak self, deadline = itemReadyDeadline] in
+            for await status in item.statusStream(timeout: deadline) {
                 guard let self, !Task.isCancelled else { return }
                 switch status {
                 case .readyToPlay:
@@ -608,10 +504,21 @@ final class PlaybackQualityManager {
                     break
                 }
             }
+            await self?.failSwitchIfNotReady(item, quality: .auto)
         }
         delegate?.isSwappingItem = true
         player.replaceCurrentItem(with: item)
         delegate?.isSwappingItem = false
     }
 
+    /// A switch whose item stayed neither ready nor failed past `itemReadyDeadline` fails like a
+    /// refused one: fresh stream URLs and a reload where it stopped (`.retry403Recovery`).
+    private func failSwitchIfNotReady(_ item: AVPlayerItem, quality: AppSettings.VideoQuality) async {
+        guard !Task.isCancelled, item.status == .unknown else { return }
+        playerLog.error("❌ Quality-switch item not ready after \(itemReadyDeadline) — re-fetching player info")
+        let timedOut = NSError(
+            domain: NSURLErrorDomain, code: NSURLErrorNoPermissionsToReadFile,
+            userInfo: [NSLocalizedDescriptionKey: "Quality switch timed out — re-fetching player info"])
+        await delegate?.qualityItemDidFail(error: timedOut, quality: quality, hasAppliedH264Cap: hasAppliedH264Cap)
+    }
 }

@@ -95,7 +95,7 @@ extension PlaybackViewModel {
         player.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
         itemObserverTask = Task { [weak self] in
-            for await status in item.statusStream {
+            for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
                 guard let self, !Task.isCancelled else { return }
                 switch status {
                 case .readyToPlay:
@@ -112,25 +112,35 @@ extension PlaybackViewModel {
                 case .failed:
                     let err = item.error?.logDescription ?? "nil"
                     audioOnlyLog.error("❌ Audio-only AVPlayerItem failed: \(err)")
-                    self.audioOnlyItemActive = false
-                    // BUG-008 fix: only reset isAudioOnlyMode when this is NOT a live toggle.
-                    // On liveToggle, the overlay stays visible with HLS audio underneath.
-                    if !liveToggle {
-                        self.isAudioOnlyMode = false
-                    }
-                    // The audio item replaced the video's: reload that where audio stopped, as
-                    // turning audio-only off does.
-                    await self.reloadHLSItem(seekTo: self.currentTime, quality: self.settings.preferredQuality)
+                    await self.audioOnlyItemFailed(liveToggle: liveToggle)
                 case .unknown:
                     audioOnlyLog.notice("Audio-only: AVPlayerItem status unknown (loading)")
                 @unknown default:
                     break
                 }
             }
+            // Neither ready nor failed by the deadline: handled as a failure.
+            guard let self, !Task.isCancelled, item.status == .unknown, item === self.player.currentItem
+            else { return }
+            audioOnlyLog.error("❌ Audio-only AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout)")
+            await self.audioOnlyItemFailed(liveToggle: liveToggle)
         }
 
         audioOnlyLog.notice("Audio-only: loaded \(url.logDescription)")
         return true
+    }
+
+    /// The audio-only item failed: back to the video's stream where audio stopped.
+    private func audioOnlyItemFailed(liveToggle: Bool) async {
+        audioOnlyItemActive = false
+        // BUG-008 fix: only reset isAudioOnlyMode when this is NOT a live toggle.
+        // On liveToggle, the overlay stays visible with HLS audio underneath.
+        if !liveToggle {
+            isAudioOnlyMode = false
+        }
+        // The audio item replaced the video's: reload that where audio stopped, as
+        // turning audio-only off does.
+        await reloadHLSItem(seekTo: currentTime, quality: settings.preferredQuality)
     }
 
     /// Fetches player info with the android_vr client and retries loading the audio URL.

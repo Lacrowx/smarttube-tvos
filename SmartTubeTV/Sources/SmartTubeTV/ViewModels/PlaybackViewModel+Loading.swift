@@ -177,98 +177,6 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Call when the app returns to the foreground and this PlayerView is the visible one.
-    /// Reactivates the AVAudioSession and resumes the player if it was playing
-    /// before the interruption/background transition.
-    public func handleForeground() {
-        guard player.currentItem != nil else { return }
-        do {
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch {
-            playerLog.error("AVAudioSession reactivation failed: \(error.localizedDescription)")
-        }
-        // Resume only if we consider ourselves to be in playing state.
-        // isPlaying is kept in sync with player.rate via KVO, so this only fires
-        // when the player was paused while still intending to play (e.g. background transition).
-        if isPlaying && player.rate == 0 {
-            player.rate = Float(effectivePlaybackSpeed)
-            playerLog.notice("[handleForeground] resumed player after foreground transition")
-        }
-    }
-
-    /// Call when the app enters the background. Pauses playback: the app has no background
-    /// audio mode.
-    public func handleBackground() {
-        guard isPlaying else { return }
-        player.pause()
-        // isPlaying is synced to false by the rate KVO observer.
-        playerLog.notice("[handleBackground] paused")
-    }
-
-    /// Pauses playback and saves the watch position without tearing down the AVPlayerItem.
-    /// Called when the PlayerView temporarily disappears (e.g. a sheet slides over it).
-    /// Use `resume()` to restart playback, or `load(video:)` to switch videos.
-    public func suspend() {
-        playerLog.notice(
-            "[suspend] suspend() called — currentVideo=\(self.currentVideo?.id ?? "nil") currentTime=\(Int(self.currentTime))s"
-        )
-        if settings.historyState == .enabled, duration > 0 {
-            let pos = self.currentTime
-            let dur = self.duration
-            Task {
-                await self.tracker.checkpoint(position: pos, duration: dur)
-                playerLog.notice("Saved position \(Int(pos))s for suspend")
-            }
-        }
-        wasPlayingBeforeSuspend = isPlaying
-        player.pause()
-        isPlaying = false
-        controlsTimer?.cancel()
-        // Cancel in-flight load tasks so their @Observable state mutations do not
-        // fire after the PlayerView has been removed from the SwiftUI hierarchy.
-        // Without this, exhaustiveRetry callbacks crash with "No Observable object of
-        // type SettingsStore found" (EXC_BREAKPOINT in EnvironmentValues.subscript.getter)
-        // when a sub-view rebuilds after dismiss.
-        loadTask?.cancel()
-        loadTask = nil
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = nil
-        // rateObserver's KVO closure can independently start a new exhaustiveRetryTask
-        // (its "item failed" recovery) — it was never invalidated outside deinit, so it
-        // kept firing after suspend() and undoing the cancellation above, recreating the
-        // same crash task-190 was supposed to have fixed. Re-established in resume().
-        rateObserver?.invalidate()
-        rateObserver = nil
-        // The failure observer can start a retry too.
-        stopPlaybackFailureObservers()
-        isLoading = false
-        updateNowPlayingPlayback()
-        // Deregister from the global command center so a suspended VM never
-        // handles the remote's Play while another VM is the active player.
-        removeOwnRemoteCommandTargets()
-    }
-
-    /// Resumes playback after a `suspend()`. If the player has no current item
-    /// (e.g. `stop()` was called), this is a no-op — use `load(video:)` instead.
-    public func resume() {
-        guard player.currentItem != nil else {
-            playerLog.notice("[resume] no item — skipping resume")
-            return
-        }
-        playerLog.notice("[resume] resume() called — currentVideo=\(self.currentVideo?.id ?? "nil")")
-        wasPlayingBeforeSuspend = false
-        // Re-register the remote commands (removed in suspend()).
-        setupRemoteCommandCenter()
-        // Re-establish the rate KVO observer (invalidated in suspend()) so isPlaying
-        // stays in sync with the player again for this resumed session.
-        setupRateObserver()
-        setupPlaybackFailureObservers()
-        player.rate = Float(effectivePlaybackSpeed)
-        isPlaying = true
-        showControls()
-        updateNowPlayingPlayback()
-    }
-
     func loadAsync(video: Video) async {
         // Defensive re-establish: guarantees rateObserver is live for every load,
         // even if this view model instance went through suspend() (which
@@ -595,7 +503,7 @@ extension PlaybackViewModel {
             duration = info.video.duration ?? 0
             itemObserverTask?.cancel()
             itemObserverTask = Task { [weak self] in
-                for await status in item.statusStream {
+                for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
                     guard let self, !Task.isCancelled else { return }
                     switch status {
                     case .readyToPlay:
@@ -654,20 +562,19 @@ extension PlaybackViewModel {
                     case .failed:
                         let err = item.error?.logDescription ?? "nil"
                         playerLog.error("❌ AVPlayerItem failed: \(err)")
-                        if let video = self.currentVideo {
-                            self.exhaustiveRetryTask?.cancel()
-                            self.exhaustiveRetryTask = self.loadBoundTask {
-                                await self.reloadInPlace(video: video, originalError: item.error)
-                            }
-                        } else {
-                            self.error = item.error
-                        }
+                        self.reloadAfterPrimaryFailure(error: item.error)
                     case .unknown:
                         playerLog.notice("AVPlayerItem status: unknown (loading)")
                     @unknown default:
                         break
                     }
                 }
+                // The stream ended without ready or failed: the deadline passed. A route that
+                // replaced the item meanwhile has its own handling.
+                guard let self, !Task.isCancelled, item.status == .unknown, item === self.player.currentItem
+                else { return }
+                playerLog.error("❌ AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout) — reloading")
+                self.reloadAfterPrimaryFailure(error: AVPlayerItem.statusTimeoutError)
             }
 
             // Re-register the remote commands before starting playback.
@@ -732,6 +639,17 @@ extension PlaybackViewModel {
                 self.error = error
             }
         }
+    }
+
+    /// The regular path's item failed or never became ready: reload the video with fresh
+    /// URLs where it stopped.
+    private func reloadAfterPrimaryFailure(error: Error?) {
+        guard let video = currentVideo else {
+            self.error = error
+            return
+        }
+        exhaustiveRetryTask?.cancel()
+        exhaustiveRetryTask = loadBoundTask { await self.reloadInPlace(video: video, originalError: error) }
     }
 
     // MARK: - Cleanup
