@@ -17,11 +17,11 @@ extension InnerTubeAPI {
         } else {
             resolvedId = channelId
         }
-        var body = makeBody(client: webClientContext)
+        var body = makeBody(client: .web)
         body["browseId"] = resolvedId
         tubeLog.notice("fetchChannel browseId=\(resolvedId, privacy: .public)")
-        let data = try await post(endpoint: "browse", body: body)
-        return try parseChannel(from: data, channelId: resolvedId)
+        let data = try await send(profile: .web, endpoint: "browse", body: body)
+        return try await parsed(data) { try self.parseChannel(from: $0, channelId: resolvedId) }
     }
 
     /// Lightweight channel thumbnail fetch.
@@ -36,16 +36,16 @@ extension InnerTubeAPI {
         } else {
             resolvedId = channelId
         }
-        var body = makeBody(client: webClientContext)
+        var body = makeBody(client: .web)
         body["browseId"] = resolvedId
         body["params"] = "EgVhYm91dA=="  // About tab — header only, no video grid
-        let data = try await post(endpoint: "browse", body: body)
+        let data = try await send(profile: .web, endpoint: "browse", body: body)
         let (channel, _) = try parseChannel(from: data, channelId: resolvedId)
         return channel.thumbnailURL
     }
 
     public func fetchChannelVideos(channelId: String, continuationToken: String? = nil) async throws -> VideoGroup {
-        var body = makeBody(client: webClientContext, continuationToken: continuationToken)
+        var body = makeBody(client: .web, continuationToken: continuationToken)
         if continuationToken == nil {
             body["browseId"] = channelId
             body["params"] = "EgZ2aWRlb3PyBgQKAjoA"  // "Videos" tab parameter
@@ -54,8 +54,8 @@ extension InnerTubeAPI {
         tubeLog.notice(
             "fetchChannelVideos browseId=\(channelId, privacy: .public) hasContinuation=\(continuationToken != nil, privacy: .public) params=\(videosParams, privacy: .public)"
         )
-        let data = try await post(endpoint: "browse", body: body)
-        return try parseVideoGroup(from: data, title: nil)
+        let data = try await send(profile: .web, endpoint: "browse", body: body)
+        return try await parsed(data) { try self.parseVideoGroup(from: $0, title: nil) }
     }
 
     // MARK: - Private channel helpers
@@ -77,11 +77,11 @@ extension InnerTubeAPI {
     /// (`UCExcZNwh_3Mwm4fF4VSiu2w` for `@nieuwsuur`) was found and verified live.
     private func resolveChannelHandle(_ handle: String) async throws -> String {
         let handleURL = "https://www.youtube.com/\(handle)"
-        var body = makeBody(client: webClientContext)
+        var body = makeBody(client: .web)
         body["url"] = handleURL
         tubeLog.notice("resolveChannelHandle url=\(handleURL, privacy: .public)")
         do {
-            let data = try await post(endpoint: "navigation/resolve_url", body: body)
+            let data = try await send(profile: .web, endpoint: "navigation/resolve_url", body: body)
             // Standard shape: { "endpoint": { "browseEndpoint": { "browseId": "UCxxx" } } }
             let endpoint = data["endpoint"] as? [String: Any]
             if let browseId = (endpoint?["browseEndpoint"] as? [String: Any])?["browseId"] as? String,
@@ -117,10 +117,10 @@ extension InnerTubeAPI {
     /// of the first `channelRenderer` result whose `canonicalBaseUrl` matches it.
     private func searchForChannelHandle(_ handle: String) async throws -> String? {
         let query = handle.hasPrefix("@") ? String(handle.dropFirst()) : handle
-        var body = makeBody(client: webClientContext)
+        var body = makeBody(client: .web)
         body["query"] = query
         body["params"] = "EgIQAg%3D%3D"  // search filter: channels only
-        let data = try await post(endpoint: "search", body: body)
+        let data = try await send(profile: .web, endpoint: "search", body: body)
         let targetPath = "/" + handle.lowercased()
 
         var found: String?
@@ -149,7 +149,7 @@ extension InnerTubeAPI {
         return found
     }
 
-    private func parseChannel(from json: [String: Any], channelId: String) throws -> (Channel, VideoGroup) {
+    nonisolated private func parseChannel(from json: [String: Any], channelId: String) throws -> (Channel, VideoGroup) {
         let headerDict = json["header"] as? [String: Any]
         tubeLog.notice(
             "parseChannel header keys=[\((headerDict?.keys.joined(separator: ",")) ?? "nil", privacy: .public)]")
@@ -262,7 +262,7 @@ extension InnerTubeAPI {
     //   navigationEndpoint.browseEndpoint.browseId  → channel ID
     //   formattedTitle / title                       → channel name
     //   thumbnail.thumbnails                         → avatar URL
-    func parseGuideChannels(from json: [String: Any]) -> [Channel] {
+    nonisolated func parseGuideChannels(from json: [String: Any]) -> [Channel] {
         var channels: [Channel] = []
         var seen = Set<String>()
         var firstEntryDumped = false
@@ -359,7 +359,7 @@ extension InnerTubeAPI {
     // Extracts unique Channel objects from a TVHTML5 FEsubscriptions response.
     // Each video tileRenderer carries the channelId and channel name in its metadata;
     // thumbnail URLs and subscriber counts are not present and remain nil.
-    func parseSubscribedChannels(from json: [String: Any]) -> [Channel] {
+    nonisolated func parseSubscribedChannels(from json: [String: Any]) -> [Channel] {
         var channels: [Channel] = []
         var seen = Set<String>()
 

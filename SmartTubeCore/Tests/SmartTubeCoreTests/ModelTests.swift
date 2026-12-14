@@ -159,7 +159,7 @@ struct SubscriptionParsingTests {
 
     /// Minimal mock of the `onResponseReceivedActions` structure returned
     /// by a successfully authenticated `POST /browse?browseId=FEsubscriptions` call.
-    @Test func gridVideoRendererParsed() async throws {
+    @Test func gridVideoRendererParsed() throws {
         let mockSubscriptionsResponse: [String: Any] = [
             "responseContext": ["visitorData": "abc"],
             "trackingParams": "xyz",
@@ -210,7 +210,7 @@ struct SubscriptionParsingTests {
         ]
 
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockSubscriptionsResponse, title: "Subscriptions")
+        let group = try api.parseVideoGroupForTesting(mockSubscriptionsResponse, title: "Subscriptions")
 
         #expect(group.videos.count == 1, "Should parse one gridVideoRenderer item")
         let video = try #require(group.videos.first)
@@ -221,7 +221,7 @@ struct SubscriptionParsingTests {
         #expect(video.duration == 213)  // 3m 33s
     }
 
-    @Test func videoRendererStillParsed() async throws {
+    @Test func videoRendererStillParsed() throws {
         let mockHomeResponse: [String: Any] = [
             "contents": [
                 "twoColumnBrowseResultsRenderer": [
@@ -262,7 +262,7 @@ struct SubscriptionParsingTests {
         ]
 
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockHomeResponse, title: "Home")
+        let group = try api.parseVideoGroupForTesting(mockHomeResponse, title: "Home")
         #expect(group.videos.count == 1, "richItemRenderer->videoRenderer should still parse")
         let video = try #require(group.videos.first)
         #expect(video.id == "abc123")
@@ -277,7 +277,7 @@ struct SubscriptionParsingTests {
     ///     .tabRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents[]
     ///       .shelfRenderer.content.horizontalListRenderer.items[].tileRenderer
     /// Reaching the tileRenderer requires more recursion depth than the simpler structures.
-    @Test func tvHTML5SubscriptionsTabWrapperParsed() async throws {
+    @Test func tvHTML5SubscriptionsTabWrapperParsed() throws {
         let mockSubscriptionsResponse: [String: Any] = [
             "contents": [
                 "tvBrowseRenderer": [
@@ -418,7 +418,7 @@ struct SubscriptionParsingTests {
         ]
 
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockSubscriptionsResponse, title: "Subscriptions")
+        let group = try api.parseVideoGroupForTesting(mockSubscriptionsResponse, title: "Subscriptions")
 
         #expect(group.videos.count == 1, "Should reach tileRenderer through the real FEsubscriptions tab wrapper chain")
         let video = try #require(group.videos.first)
@@ -444,10 +444,10 @@ struct HistoryParsingTests {
 
     // Mock that mirrors the classic TVHTML5 tileRenderer path
     // (onSelectCommand → watchEndpoint → videoId).
-    @Test func tileRendererClassicPath() async throws {
+    @Test func tileRendererClassicPath() throws {
         let mockResponse = makeTileResponse(videoId: "classic1", useInnertubeWrapper: false, useNavigation: false)
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "History")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "History")
         #expect(group.videos.count == 1, "Classic onSelectCommand.watchEndpoint path should parse")
         let video = try #require(group.videos.first)
         #expect(video.id == "classic1")
@@ -456,10 +456,10 @@ struct HistoryParsingTests {
 
     // Mock that mirrors the newer TVHTML5 variant where watchEndpoint is nested
     // under onSelectCommand → innertubeCommand → watchEndpoint → videoId.
-    @Test func tileRendererInnertubeCommandPath() async throws {
+    @Test func tileRendererInnertubeCommandPath() throws {
         let mockResponse = makeTileResponse(videoId: "inner1", useInnertubeWrapper: true, useNavigation: false)
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "History")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "History")
         #expect(group.videos.count == 1, "innertubeCommand-wrapped watchEndpoint path should parse")
         let video = try #require(group.videos.first)
         #expect(video.id == "inner1")
@@ -467,10 +467,10 @@ struct HistoryParsingTests {
     }
 
     // Mock that mirrors the TVHTML5 variant using navigationEndpoint instead of onSelectCommand.
-    @Test func tileRendererNavigationEndpointPath() async throws {
+    @Test func tileRendererNavigationEndpointPath() throws {
         let mockResponse = makeTileResponse(videoId: "nav1", useInnertubeWrapper: false, useNavigation: true)
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "History")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "History")
         #expect(group.videos.count == 1, "navigationEndpoint.watchEndpoint path should parse")
         let video = try #require(group.videos.first)
         #expect(video.id == "nav1")
@@ -479,7 +479,7 @@ struct HistoryParsingTests {
 
     // Shorts in TVHTML5 history come back as reelItemRenderer — verify they still parse
     // and are correctly tagged isShort = true.
-    @Test func reelItemRendererParsedAsShort() async throws {
+    @Test func reelItemRendererParsedAsShort() throws {
         let mockResponse: [String: Any] = [
             "contents": [
                 "reelShelfRenderer": [
@@ -495,7 +495,7 @@ struct HistoryParsingTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "History")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "History")
         #expect(group.videos.count == 1)
         let video = try #require(group.videos.first)
         #expect(video.id == "reel1")
@@ -504,7 +504,7 @@ struct HistoryParsingTests {
 
     // Mixed response: one regular tileRenderer (via innertubeCommand path) + one reelItemRenderer.
     // Before the fix history would only return 1 video (the Short); after the fix it returns 2.
-    @Test func mixedHistoryBothRegularAndShort() async throws {
+    @Test func mixedHistoryBothRegularAndShort() throws {
         let reelItem: [String: Any] = [
             "reelItemRenderer": [
                 "videoId": "short1",
@@ -537,7 +537,7 @@ struct HistoryParsingTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "History")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "History")
         #expect(group.videos.count == 2, "Both regular tile and Short should appear in history")
         let ids = Set(group.videos.map { $0.id })
         #expect(ids.contains("regular1"))
@@ -551,7 +551,7 @@ struct HistoryParsingTests {
     // Reproduces the confirmed live-API path: tileRenderer carries videoId in tile.contentId
     // and onSelectCommand uses commandExecutorCommand (no watchEndpoint anywhere).
     // Shape confirmed by live fetchHistory log on 2026-04-03.
-    @Test func tileRendererContentIdPath() async throws {
+    @Test func tileRendererContentIdPath() throws {
         let tileRenderer: [String: Any] = [
             "contentType": "TILE_CONTENT_TYPE_VIDEO",
             "contentId": "RoLKhzJG3nc",
@@ -582,7 +582,7 @@ struct HistoryParsingTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "History")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "History")
         #expect(group.videos.count == 1, "tileRenderer.contentId path should parse")
         let video = try #require(group.videos.first)
         #expect(video.id == "RoLKhzJG3nc")
@@ -597,7 +597,7 @@ struct HomeRowParsingTests {
 
     // reelShelfRenderer at the top level of the home feed response should produce
     // a VideoGroup containing isShort == true videos.
-    @Test func reelShelfRendererProducesShorts() async {
+    @Test func reelShelfRendererProducesShorts() {
         let mockResponse: [String: Any] = [
             "contents": [
                 "twoColumnBrowseResultsRenderer": [
@@ -634,7 +634,7 @@ struct HomeRowParsingTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let rows = await api.parseVideoGroupRowsForTesting(mockResponse)
+        let rows = api.parseVideoGroupRowsForTesting(mockResponse)
         let shortsRow = rows.first { $0.videos.contains { $0.id == "short1" } }
         #expect(shortsRow != nil, "reelShelfRenderer should produce a row with shorts")
         #expect(shortsRow?.videos.first?.isShort == true)
@@ -642,7 +642,7 @@ struct HomeRowParsingTests {
 
     // richShelfRenderer containing richItemRenderer wrapping a reelItemRenderer
     // (Shorts embedded inside a regular topic shelf) should surface the short.
-    @Test func richShelfRendererWithEmbeddedReelItem() async {
+    @Test func richShelfRendererWithEmbeddedReelItem() {
         let mockResponse: [String: Any] = [
             "contents": [
                 "twoColumnBrowseResultsRenderer": [
@@ -679,7 +679,7 @@ struct HomeRowParsingTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let rows = await api.parseVideoGroupRowsForTesting(mockResponse)
+        let rows = api.parseVideoGroupRowsForTesting(mockResponse)
         let row = rows.first { $0.videos.contains { $0.id == "embeddedShort1" } }
         #expect(row != nil, "richShelfRenderer with embedded reelItemRenderer should produce a row")
         #expect(row?.videos.first?.isShort == true)
@@ -783,7 +783,7 @@ struct InnerTubeAPIParsingGapsTests {
     // MARK: - Shorts tagging
 
     @Test("tileRenderer with TILE_STYLE_YTLR_SHORTS style is tagged isShort = true")
-    func tileRendererShortsTagged() async throws {
+    func tileRendererShortsTagged() throws {
         let mockResponse: [String: Any] = [
             "contents": [
                 "sectionListRenderer": [
@@ -814,13 +814,13 @@ struct InnerTubeAPIParsingGapsTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "History")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "History")
         let video = try #require(group.videos.first)
         #expect(video.isShort, "TILE_STYLE_YTLR_SHORTS tile must be tagged isShort = true")
     }
 
     @Test("tileRenderer with reelWatchEndpoint on onSelectCommand is tagged isShort = true")
-    func tileRendererReelWatchEndpointTaggedShort() async throws {
+    func tileRendererReelWatchEndpointTaggedShort() throws {
         // TVHTML5 subscriptions feed: Shorts tiles carry reelWatchEndpoint instead of
         // TILE_STYLE_YTLR_SHORTS style or overlay SHORTS style.
         let mockResponse: [String: Any] = [
@@ -852,7 +852,7 @@ struct InnerTubeAPIParsingGapsTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "Subscriptions")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "Subscriptions")
         let video = try #require(group.videos.first)
         #expect(video.id == "reelShort1234")
         #expect(video.isShort, "tileRenderer with reelWatchEndpoint must be tagged isShort = true")
@@ -860,7 +860,7 @@ struct InnerTubeAPIParsingGapsTests {
 
     @Test(
         "tileRenderer with reelWatchEndpoint nested under navigationEndpoint.innertubeCommand is tagged isShort = true")
-    func tileRendererNavEndpointInnertubeCommandReelEndpointTaggedShort() async throws {
+    func tileRendererNavEndpointInnertubeCommandReelEndpointTaggedShort() throws {
         // Some TV-client subs tiles carry the reelWatchEndpoint inside
         // navigationEndpoint.innertubeCommand rather than directly on navigationEndpoint.
         let mockResponse: [String: Any] = [
@@ -894,7 +894,7 @@ struct InnerTubeAPIParsingGapsTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "Subscriptions")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "Subscriptions")
         let video = try #require(group.videos.first)
         #expect(video.id == "navInnerShort1")
         #expect(
@@ -903,7 +903,7 @@ struct InnerTubeAPIParsingGapsTests {
     }
 
     @Test("videoRenderer with reelWatchEndpoint is tagged isShort = true")
-    func videoRendererReelEndpointTaggedShort() async throws {
+    func videoRendererReelEndpointTaggedShort() throws {
         let mockResponse: [String: Any] = [
             "contents": [
                 "twoColumnBrowseResultsRenderer": [
@@ -945,13 +945,13 @@ struct InnerTubeAPIParsingGapsTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "Home")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "Home")
         let video = try #require(group.videos.first)
         #expect(video.isShort, "videoRenderer with reelWatchEndpoint must be tagged isShort = true")
     }
 
     @Test("videoRenderer with thumbnailOverlayTimeStatusRenderer SHORTS style is tagged isShort = true")
-    func videoRendererShortsOverlayStyleTaggedShort() async throws {
+    func videoRendererShortsOverlayStyleTaggedShort() throws {
         // Subscriptions feed omits reelWatchEndpoint; uses thumbnailOverlayTimeStatusRenderer.style == "SHORTS"
         let mockResponse: [String: Any] = [
             "contents": [
@@ -1004,7 +1004,7 @@ struct InnerTubeAPIParsingGapsTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "Subscriptions")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "Subscriptions")
         let video = try #require(group.videos.first)
         #expect(video.id == "subsShort123")
         #expect(
@@ -1014,7 +1014,7 @@ struct InnerTubeAPIParsingGapsTests {
     }
 
     @Test("videoRenderer with SHORTS overlay but duration > 180 s is NOT tagged isShort")
-    func videoRendererShortsOverlayLongDurationNotShort() async throws {
+    func videoRendererShortsOverlayLongDurationNotShort() throws {
         // Regression for vkUokV3Xwp8: a regular video in a Shorts-adjacent shelf carries the
         // SHORTS overlay style but has a duration > 180 s — must NOT be classified as a Short.
         let mockResponse: [String: Any] = [
@@ -1071,7 +1071,7 @@ struct InnerTubeAPIParsingGapsTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "Feed")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "Feed")
         let video = try #require(group.videos.first)
         #expect(video.id == "longVideoFalseShort")
         #expect(
@@ -1080,7 +1080,7 @@ struct InnerTubeAPIParsingGapsTests {
     }
 
     @Test("videoRenderer with SHORTS overlay at exactly 180 s boundary is tagged isShort")
-    func videoRendererShortsOverlayBoundaryDurationIsShort() async throws {
+    func videoRendererShortsOverlayBoundaryDurationIsShort() throws {
         // Boundary: exactly 180 s with SHORTS overlay → must be classified as a Short.
         let mockResponse: [String: Any] = [
             "contents": [
@@ -1134,7 +1134,7 @@ struct InnerTubeAPIParsingGapsTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "Feed")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "Feed")
         let video = try #require(group.videos.first)
         #expect(video.id == "boundaryShort180")
         #expect(
@@ -1143,16 +1143,16 @@ struct InnerTubeAPIParsingGapsTests {
     }
 
     @Test("Empty JSON response produces an empty VideoGroup")
-    func emptyContentsReturnsEmptyGroup() async throws {
+    func emptyContentsReturnsEmptyGroup() throws {
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting([:], title: nil)
+        let group = try api.parseVideoGroupForTesting([:], title: nil)
         #expect(group.videos.isEmpty)
     }
 
     // MARK: - Multiple items
 
     @Test("Three richItemRenderer entries all produce three Videos")
-    func multipleRichItemRenderersAllParsed() async throws {
+    func multipleRichItemRenderersAllParsed() throws {
         func makeItem(_ videoId: String) -> [String: Any] {
             [
                 "richItemRenderer": [
@@ -1194,7 +1194,7 @@ struct InnerTubeAPIParsingGapsTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "Home")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "Home")
         #expect(group.videos.count == 3, "All three richItemRenderer items should be parsed")
         let ids = Set(group.videos.map { $0.id })
         #expect(ids.contains("video1_AAAAA"))
@@ -1203,7 +1203,7 @@ struct InnerTubeAPIParsingGapsTests {
     }
 
     @Test("richItemRenderer wrapping reelItemRenderer is tagged isShort = true")
-    func richItemRendererWithReelEndpointIsShort() async throws {
+    func richItemRendererWithReelEndpointIsShort() throws {
         let mockResponse: [String: Any] = [
             "contents": [
                 "twoColumnBrowseResultsRenderer": [
@@ -1233,7 +1233,7 @@ struct InnerTubeAPIParsingGapsTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "Home")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "Home")
         let video = try #require(group.videos.first)
         #expect(video.id == "reel1234567")
         #expect(video.isShort, "richItemRenderer wrapping reelItemRenderer must be isShort = true")
@@ -1242,7 +1242,7 @@ struct InnerTubeAPIParsingGapsTests {
     // MARK: - Continuation / nextPageToken
 
     @Test("continuationItemRenderer token is extracted as nextPageToken")
-    func nextPageTokenExtracted() async throws {
+    func nextPageTokenExtracted() throws {
         let mockResponse: [String: Any] = [
             "contents": [
                 "twoColumnBrowseResultsRenderer": [
@@ -1293,7 +1293,7 @@ struct InnerTubeAPIParsingGapsTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(mockResponse, title: "Home")
+        let group = try api.parseVideoGroupForTesting(mockResponse, title: "Home")
         #expect(group.nextPageToken == "CONTINUATION_TOKEN_XYZ")
     }
 }

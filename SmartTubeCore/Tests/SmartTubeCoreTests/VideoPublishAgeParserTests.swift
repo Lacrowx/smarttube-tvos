@@ -81,13 +81,13 @@ struct VideoRendererPublishAgeTests {
     }
 
     @Test("parseVideoRenderer with simpleText publishedTimeText populates publishedAt")
-    func videoRenderer_simpleText_populatesPublishedAt() async throws {
+    func videoRenderer_simpleText_populatesPublishedAt() throws {
         let response = makeVideoRendererAgeResponse(
             makeRenderer(
                 publishedTimeText: ["simpleText": "2 years ago"]
             ))
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first, "Expected at least one video from response")
         let publishedAt = try #require(video.publishedAt, "publishedAt should be non-nil for '2 years ago'")
         let expectedDate = approximateDate(yearsAgo: 2)
@@ -98,13 +98,13 @@ struct VideoRendererPublishAgeTests {
     }
 
     @Test("parseVideoRenderer with runs publishedTimeText populates publishedAt")
-    func videoRenderer_runsText_populatesPublishedAt() async throws {
+    func videoRenderer_runsText_populatesPublishedAt() throws {
         let response = makeVideoRendererAgeResponse(
             makeRenderer(
                 publishedTimeText: ["runs": [["text": "3 months ago"]]]
             ))
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first, "Expected at least one video from response")
         #expect(
             video.publishedAt != nil,
@@ -112,10 +112,10 @@ struct VideoRendererPublishAgeTests {
     }
 
     @Test("parseVideoRenderer without publishedTimeText leaves publishedAt nil")
-    func videoRenderer_noPublishedTimeText_publishedAtIsNil() async throws {
+    func videoRenderer_noPublishedTimeText_publishedAtIsNil() throws {
         let response = makeVideoRendererAgeResponse(makeRenderer(publishedTimeText: nil))
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first, "Expected at least one video from response")
         #expect(
             video.publishedAt == nil,
@@ -159,7 +159,7 @@ struct LockupViewModelPublishAgeTests {
     }
 
     @Test("parseLockupViewModel extracts publishedAt from second metadataRow")
-    func lockupViewModel_secondRow_populatesPublishedAt() async throws {
+    func lockupViewModel_secondRow_populatesPublishedAt() throws {
         let rows: [[String: Any]] = [
             // Row 0: channel name
             ["metadataParts": [["text": ["content": "Channel Name"]]]],
@@ -173,7 +173,7 @@ struct LockupViewModelPublishAgeTests {
         ]
         let response = makeLockupViewModelAgeResponse(makeLockup(metadataRows: rows))
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first, "Expected at least one video from lockupViewModel response")
         let publishedAt = try #require(
             video.publishedAt, "publishedAt should be non-nil when metadataRows contain '2 years ago'")
@@ -191,13 +191,13 @@ struct LockupViewModelPublishAgeTests {
             ("2w ago", "2 weeks ago", 14), ("11mo ago", "11 months ago", 330), ("16y ago", "16 years ago", 5840),
             ("Streamed 2w ago", "Streamed 2 weeks ago", 14), ("2 years ago", "2 years ago", 730),
         ] as [(String, String, Double)])
-    func lockupViewModel_abbreviatedDate(text: String, spelledOut: String, days: Double) async throws {
+    func lockupViewModel_abbreviatedDate(text: String, spelledOut: String, days: Double) throws {
         let rows: [[String: Any]] = [
             ["metadataParts": [["text": ["content": "Channel Name"]]]],
             ["metadataParts": [["text": ["content": "1.9M"]], ["text": ["content": text]]]],
         ]
         let response = makeLockupViewModelAgeResponse(makeLockup(metadataRows: rows))
-        let group = try await InnerTubeAPI().parseVideoGroupForTesting(response, title: nil)
+        let group = try InnerTubeAPI().parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first)
         let publishedAt = try #require(video.publishedAt)
         #expect(abs(-publishedAt.timeIntervalSinceNow - days * 86_400) < 60)
@@ -206,7 +206,7 @@ struct LockupViewModelPublishAgeTests {
     }
 
     @Test("parseLockupViewModel with no relative-date text leaves publishedAt nil")
-    func lockupViewModel_noRelativeDate_publishedAtIsNil() async throws {
+    func lockupViewModel_noRelativeDate_publishedAtIsNil() throws {
         let rows: [[String: Any]] = [
             ["metadataParts": [["text": ["content": "Channel Name"]]]],
             ["metadataParts": [["text": ["content": "1.2M views"]]]],
@@ -214,7 +214,7 @@ struct LockupViewModelPublishAgeTests {
         ]
         let response = makeLockupViewModelAgeResponse(makeLockup(metadataRows: rows))
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first, "Expected at least one video from lockupViewModel response")
         #expect(
             video.publishedAt == nil,

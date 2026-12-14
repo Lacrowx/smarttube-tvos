@@ -73,14 +73,9 @@ public struct LocalSubscriptionFeedService: Sendable {
             }
         }
 
-        // Persist any updated channel names / thumbnails from RSS
-        for update in metadataUpdates {
-            await store.updateMetadata(
-                channelId: update.channelId,
-                title: update.name,
-                thumbnailURL: update.thumb
-            )
-        }
+        // Persist any updated channel names / thumbnails from RSS, in one save.
+        await store.updateMetadata(
+            metadataUpdates.map { .init(channelId: $0.channelId, title: $0.name, thumbnailURL: $0.thumb) })
 
         // Deduplicate by videoId — preserve the RSS/InnerTube arrival order rather
         // than sorting by date so both the pinned shorts row and the regular video

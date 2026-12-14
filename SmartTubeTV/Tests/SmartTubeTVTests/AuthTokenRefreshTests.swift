@@ -11,8 +11,13 @@ import Testing
 
 private final class GatedTokenURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var pending = AsyncStream<GatedTokenURLProtocol>.makeStream()
+    /// Requests started since `reset()`.
+    nonisolated(unsafe) static var requestCount = 0
 
-    static func reset() { pending = AsyncStream<GatedTokenURLProtocol>.makeStream() }
+    static func reset() {
+        pending = AsyncStream<GatedTokenURLProtocol>.makeStream()
+        requestCount = 0
+    }
 
     override static func canInit(with request: URLRequest) -> Bool { true }
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -35,6 +40,7 @@ private final class GatedTokenURLProtocol: URLProtocol, @unchecked Sendable {
     }
 
     override func startLoading() {
+        Self.requestCount += 1
         nonisolated(unsafe) let held = self
         Self.pending.continuation.yield(held)
     }
@@ -106,6 +112,37 @@ struct AuthTokenRefreshTests {
         second.respond(status: 200, json: freshToken)
         await retryTask?.value
         #expect(auth.accessToken == "fresh-token")
+    }
+
+    @Test("every refresh path shares the one refresh in flight")
+    func refreshesAreCoalesced() async throws {
+        let auth = signedInAuth(expiresIn: 0)
+        let unauthorized = Task { await auth.refreshAfterUnauthorized() }
+        let request = try await nextRequest()
+        // Queued on the main actor ahead of the response, so they join the running refresh.
+        let valid = Task { try await auth.validAccessToken() }
+        let ifNeeded = Task { await auth.refreshIfNeeded() }
+        request.respond(status: 200, json: freshToken)
+
+        #expect(await unauthorized.value == "fresh-token")
+        #expect(try await valid.value == "fresh-token")
+        await ifNeeded.value
+        #expect(GatedTokenURLProtocol.requestCount == 1)
+        auth.signOut()
+    }
+
+    @Test("the proactive refresh does not cancel itself when it reschedules")
+    func proactiveRefreshDoesNotCancelItself() async throws {
+        let auth = signedInAuth(expiresIn: 0)
+        auth.scheduleProactiveRefresh()
+        let proactive = auth.tokenRefreshTask
+        try await nextRequest().respond(status: 200, json: freshToken)
+        await proactive?.value
+
+        #expect(auth.accessToken == "fresh-token")
+        #expect(proactive?.isCancelled == false)
+        #expect(auth.tokenRefreshTask != nil && auth.tokenRefreshTask != proactive)
+        auth.signOut()
     }
 
     @Test("a refresh that completes after sign-out does not sign back in")

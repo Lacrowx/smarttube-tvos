@@ -99,7 +99,7 @@ struct WatchLaterRemovalTests {
     }
 
     @Test("parsePlaylistVideoRenderer extracts setVideoId from the playlist listing response")
-    func parsePlaylistVideoRendererExtractsSetVideoId() async throws {
+    func parsePlaylistVideoRendererExtractsSetVideoId() throws {
         let json: [String: Any] = [
             "items": [
                 [
@@ -116,7 +116,7 @@ struct WatchLaterRemovalTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         #expect(group.videos.count == 1)
         #expect(
             group.videos.first?.setVideoId == "PL_SET_VIDEO_TOKEN_2",

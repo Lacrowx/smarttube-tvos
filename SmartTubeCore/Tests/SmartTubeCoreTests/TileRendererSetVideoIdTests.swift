@@ -34,7 +34,7 @@ private func makeTileRendererResponse(_ tile: [String: Any]) -> [String: Any] {
 struct TileRendererSetVideoIdTests {
 
     @Test("extracts setVideoId from watchEndpoint.playlistSetVideoId")
-    func extractsFromWatchEndpoint() async throws {
+    func extractsFromWatchEndpoint() throws {
         let tile: [String: Any] = [
             "contentType": "TILE_CONTENT_TYPE_VIDEO",
             "onSelectCommand": [
@@ -50,13 +50,13 @@ struct TileRendererSetVideoIdTests {
         ]
         let response = makeTileRendererResponse(tile)
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first)
         #expect(video.setVideoId == "TOKEN123")
     }
 
     @Test("extracts setVideoId from reelWatchEndpoint.playlistSetVideoId for Shorts tiles")
-    func extractsFromReelWatchEndpoint() async throws {
+    func extractsFromReelWatchEndpoint() throws {
         let tile: [String: Any] = [
             "contentType": "TILE_CONTENT_TYPE_REEL",
             "onSelectCommand": [
@@ -71,13 +71,13 @@ struct TileRendererSetVideoIdTests {
         ]
         let response = makeTileRendererResponse(tile)
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first)
         #expect(video.setVideoId == "TOKEN456")
     }
 
     @Test("nil when the watch endpoint has no playlistSetVideoId (regular feeds, not a playlist)")
-    func nilWhenNoPlaylistContext() async throws {
+    func nilWhenNoPlaylistContext() throws {
         let tile: [String: Any] = [
             "contentType": "TILE_CONTENT_TYPE_VIDEO",
             "onSelectCommand": ["watchEndpoint": ["videoId": "tilevidid"]],
@@ -87,13 +87,13 @@ struct TileRendererSetVideoIdTests {
         ]
         let response = makeTileRendererResponse(tile)
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first)
         #expect(video.setVideoId == nil)
     }
 
     @Test("falls back to a menu item's playlistEditEndpoint setVideoId")
-    func extractsFromMenuPlaylistEditEndpoint() async throws {
+    func extractsFromMenuPlaylistEditEndpoint() throws {
         let tile: [String: Any] = [
             "contentType": "TILE_CONTENT_TYPE_VIDEO",
             "onSelectCommand": ["watchEndpoint": ["videoId": "tilevidid", "playlistId": "WL"]],
@@ -119,7 +119,7 @@ struct TileRendererSetVideoIdTests {
         ]
         let response = makeTileRendererResponse(tile)
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first)
         #expect(video.setVideoId == "MENUTOKEN")
     }

@@ -24,26 +24,29 @@ public actor SponsorBlockService {
         self.session = session
     }
 
-    /// Fetches sponsor segments for `videoId`.  Returns an empty array if the
-    /// video has no segments or the request fails.
+    /// Fetches sponsor segments for `videoId`. Returns an empty array when SponsorBlock has
+    /// no segments for the video (a 200 without it, or a 404), and `nil` when the lookup
+    /// failed (network error, 429, 5xx, undecodable answer) so callers don't cache the miss.
     ///
     /// Uses SponsorBlock's privacy lookup: the request carries only the first 4 hex
     /// characters of the video ID's SHA-256, so the server never learns which video is
     /// playing. It answers with every video sharing that prefix; ours is picked locally.
-    public func fetchSegments(videoId: String, categories: Set<SponsorSegment.Category>) async -> [SponsorSegment] {
+    public func fetchSegments(videoId: String, categories: Set<SponsorSegment.Category>) async -> [SponsorSegment]? {
         guard !categories.isEmpty else { return [] }
         let cats = categories.map { "\"\($0.rawValue)\"" }.joined(separator: ",")
         let urlStr = "\(baseURL)/skipSegments/\(Self.hashPrefix(of: videoId))?categories=[\(cats)]"
         guard let url = URL(string: urlStr.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? urlStr)
-        else { return [] }
+        else { return nil }
 
-        do {
-            let (data, _) = try await session.data(from: url)
-            let videos = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? []
+        switch await sponsorAPIData(session: session, url: url) {
+        case .noData:
+            return []
+        case .failed:
+            return nil
+        case .data(let data):
+            guard let videos = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return nil }
             let raw = videos.first { $0["videoID"] as? String == videoId }?["segments"] as? [[String: Any]] ?? []
             return raw.compactMap { parse($0) }
-        } catch {
-            return []
         }
     }
 
@@ -88,29 +91,34 @@ public actor DeArrowService {
         self.session = URLSession(configuration: config)
     }
 
+    /// Test-only hook for injecting a stubbed `URLSession`.
+    init(session: URLSession) {
+        self.session = session
+    }
+
     public struct BrandingInfo: Sendable, Codable {
         public let title: String?
         public let thumbnailTimestamp: Double?
     }
 
-    public func fetchBranding(videoId: String) async -> BrandingInfo {
-        guard let url = URL(string: "\(baseURL)?videoID=\(videoId)") else {
-            return BrandingInfo(title: nil, thumbnailTimestamp: nil)
-        }
-        do {
-            let (data, _) = try await session.data(from: url)
-            return Self.parseBranding(data)
-        } catch {
-            return BrandingInfo(title: nil, thumbnailTimestamp: nil)
+    /// Community branding for `videoId`. An empty `BrandingInfo` when DeArrow has nothing for
+    /// the video (including a 404), and `nil` when the lookup failed (network error, 429,
+    /// 5xx, undecodable answer) so callers don't cache the miss.
+    public func fetchBranding(videoId: String) async -> BrandingInfo? {
+        guard let url = URL(string: "\(baseURL)?videoID=\(videoId)") else { return nil }
+        switch await sponsorAPIData(session: session, url: url) {
+        case .noData: return BrandingInfo(title: nil, thumbnailTimestamp: nil)
+        case .failed: return nil
+        case .data(let data): return Self.parseBranding(data)
         }
     }
 
     /// Picks the community title and thumbnail from a `/api/branding` response. The API
     /// sorts submissions best first; the first one that is locked or not downvoted wins.
     /// A winner marked `original` means the community keeps YouTube's own title or
-    /// thumbnail, so there is nothing to replace.
-    static func parseBranding(_ data: Data) -> BrandingInfo {
-        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    /// thumbnail, so there is nothing to replace. `nil` when the answer is not a JSON object.
+    static func parseBranding(_ data: Data) -> BrandingInfo? {
+        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
         func best(_ key: String) -> [String: Any]? {
             let winner = (json[key] as? [[String: Any]])?.first {
                 ($0["locked"] as? Bool ?? false) || ($0["votes"] as? Int ?? 0) >= 0
@@ -132,5 +140,29 @@ public actor DeArrowService {
             URLQueryItem(name: "time", value: String(timestamp)),
         ]
         return comps?.url
+    }
+}
+
+// MARK: - SponsorBlock API response
+
+/// What a SponsorBlock-server lookup (segments or DeArrow branding) came back with.
+enum SponsorAPIResponse: Sendable {
+    /// A 2xx answer to decode.
+    case data(Data)
+    /// 404: the server has nothing for this video. Safe to cache as "nothing".
+    case noData
+    /// Network error, 429, 5xx or any other status. Not to be cached.
+    case failed
+}
+
+/// GETs `url` and sorts the answer into data, "nothing for this video" and failure.
+func sponsorAPIData(session: URLSession, url: URL) async -> SponsorAPIResponse {
+    guard let (data, response) = try? await session.data(from: url),
+        let status = (response as? HTTPURLResponse)?.statusCode
+    else { return .failed }
+    switch status {
+    case 200..<300: return .data(data)
+    case 404: return .noData
+    default: return .failed
     }
 }

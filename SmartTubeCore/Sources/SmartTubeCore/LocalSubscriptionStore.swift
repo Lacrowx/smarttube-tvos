@@ -7,7 +7,7 @@ import Foundation
 // Thread-safe: implemented as a Swift actor.
 //
 // Subscriptions are stored as a [channelId: LocalChannel] dictionary.
-// On each RSS refresh, metadata (title, thumbnail) is updated via updateMetadata().
+// On each RSS refresh, metadata (title, thumbnail) is updated via updateMetadata(_:), in one save.
 
 public actor LocalSubscriptionStore: UserDefaultsBackedStore {
 
@@ -71,18 +71,40 @@ public actor LocalSubscriptionStore: UserDefaultsBackedStore {
         persist()
     }
 
+    /// A channel's name and thumbnail as an RSS refresh found them.
+    public struct MetadataUpdate: Sendable {
+        public let channelId: String
+        public let title: String?
+        public let thumbnailURL: URL?
+
+        public init(channelId: String, title: String?, thumbnailURL: URL?) {
+            self.channelId = channelId
+            self.title = title
+            self.thumbnailURL = thumbnailURL
+        }
+    }
+
     /// Updates the stored name and/or thumbnail for an already-followed channel.
-    /// Called after an RSS refresh to keep metadata fresh without a separate API call.
     /// No-op if the channel is not currently followed.
     public func updateMetadata(channelId: String, title: String?, thumbnailURL: URL?) {
-        guard channels[channelId] != nil else { return }
-        if let title, !title.isEmpty {
-            channels[channelId]?.title = title
+        updateMetadata([MetadataUpdate(channelId: channelId, title: title, thumbnailURL: thumbnailURL)])
+    }
+
+    /// Updates the stored names and thumbnails of followed channels after an RSS refresh, so
+    /// metadata stays fresh without a separate API call. Saves once, and not at all when
+    /// nothing changed; channels not followed are skipped.
+    public func updateMetadata(_ updates: [MetadataUpdate]) {
+        var changed = false
+        for update in updates {
+            guard var channel = channels[update.channelId] else { continue }
+            if let title = update.title, !title.isEmpty { channel.title = title }
+            if let thumbnailURL = update.thumbnailURL { channel.thumbnailURL = thumbnailURL }
+            if channel != channels[update.channelId] {
+                channels[update.channelId] = channel
+                changed = true
+            }
         }
-        if let thumbnailURL {
-            channels[channelId]?.thumbnailURL = thumbnailURL
-        }
-        persist()
+        if changed { persist() }
     }
 
     // MARK: - UserDefaultsBackedStore

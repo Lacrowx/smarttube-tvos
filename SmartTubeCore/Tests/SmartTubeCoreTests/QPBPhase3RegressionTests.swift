@@ -64,7 +64,7 @@ private func makeReelItemResponse(_ reel: [String: Any]) -> [String: Any] {
 struct BUG001ExtractNumberKSuffixTests {
 
     @Test("BUG-001 1.5K views → 1500")
-    func extractNumber_1500K_returns1500() async throws {
+    func extractNumber_1500K_returns1500() throws {
         let response = makeVideoRendererResponse([
             "videoId": "testid",
             "title": ["simpleText": "Test Title"],
@@ -75,13 +75,13 @@ struct BUG001ExtractNumberKSuffixTests {
             "thumbnail": ["thumbnails": [["url": "https://i.ytimg.com/vi/testid/hqdefault.jpg"]]],
         ])
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first)
         #expect(video.viewCount == 1500, "1.5K views should parse to 1500")
     }
 
     @Test("BUG-001 2.3M views → 2300000")
-    func extractNumber_2300000M_returns2300000() async throws {
+    func extractNumber_2300000M_returns2300000() throws {
         let response = makeVideoRendererResponse([
             "videoId": "testid2",
             "title": ["simpleText": "Test Title"],
@@ -92,13 +92,13 @@ struct BUG001ExtractNumberKSuffixTests {
             "thumbnail": ["thumbnails": [["url": "https://i.ytimg.com/vi/testid2/hqdefault.jpg"]]],
         ])
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first)
         #expect(video.viewCount == 2_300_000, "2.3M views should parse to 2300000")
     }
 
     @Test("BUG-001 plain integers still work after fix")
-    func extractNumber_plainInt_returnsCorrectly() async throws {
+    func extractNumber_plainInt_returnsCorrectly() throws {
         let response = makeVideoRendererResponse([
             "videoId": "testid3",
             "title": ["simpleText": "Test Title"],
@@ -109,7 +109,7 @@ struct BUG001ExtractNumberKSuffixTests {
             "thumbnail": ["thumbnails": [["url": "https://i.ytimg.com/vi/testid3/hqdefault.jpg"]]],
         ])
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = try #require(group.videos.first)
         #expect(video.viewCount == 1234)
     }
@@ -121,7 +121,7 @@ struct BUG001ExtractNumberKSuffixTests {
 struct BUG011ViewCountParserTests {
 
     @Test("BUG-011 parseTileRenderer extracts viewCount from metadata lines")
-    func parseTileRenderer_viewCountInMetadataLines_extractsViewCount() async throws {
+    func parseTileRenderer_viewCountInMetadataLines_extractsViewCount() throws {
         // tileRenderer: viewCount is embedded in the second metadata line
         let tile: [String: Any] = [
             "contentType": "TILE_CONTENT_TYPE_VIDEO",
@@ -143,14 +143,14 @@ struct BUG011ViewCountParserTests {
         ]
         let response = makeTileRendererResponse(tile)
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = group.videos.first
         #expect(video?.viewCount != nil, "tileRenderer should extract viewCount from metadata lines")
         #expect(video?.viewCount == 1200)
     }
 
     @Test("BUG-011 parseReelItemRenderer extracts viewCount from viewCountText")
-    func parseReelItemRenderer_viewCountTextPresent_extractsViewCount() async throws {
+    func parseReelItemRenderer_viewCountTextPresent_extractsViewCount() throws {
         let reel: [String: Any] = [
             "videoId": "shortsvid",
             "headline": ["simpleText": "Shorts Title"],
@@ -160,7 +160,7 @@ struct BUG011ViewCountParserTests {
         ]
         let response = makeReelItemResponse(reel)
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = group.videos.first
         #expect(video?.viewCount != nil, "reelItemRenderer should extract viewCount from viewCountText")
         #expect(video?.viewCount == 1500)
@@ -173,7 +173,7 @@ struct BUG011ViewCountParserTests {
 struct BUG014ShortViewCountTextTests {
 
     @Test("BUG-014 parseVideoRenderer falls back to shortViewCountText when viewCountText absent")
-    func parseVideoRenderer_shortViewCountTextFallback_extractsViewCount() async throws {
+    func parseVideoRenderer_shortViewCountTextFallback_extractsViewCount() throws {
         // Renderer with shortViewCountText but no viewCountText
         let response = makeVideoRendererResponse([
             "videoId": "vidshort",
@@ -186,7 +186,7 @@ struct BUG014ShortViewCountTextTests {
             "thumbnail": ["thumbnails": [["url": "https://i.ytimg.com/vi/vidshort/hqdefault.jpg"]]],
         ])
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(response, title: nil)
+        let group = try api.parseVideoGroupForTesting(response, title: nil)
         let video = group.videos.first
         #expect(video?.viewCount != nil, "Should fall back to shortViewCountText when viewCountText absent")
         #expect(video?.viewCount == 1200)

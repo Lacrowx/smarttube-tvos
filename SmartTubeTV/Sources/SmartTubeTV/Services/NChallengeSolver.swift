@@ -17,37 +17,22 @@ struct YouTubePlayerScript: Sendable {
     let signatureTimestamp: Int
     let source: String
 
-    /// Mobile Safari, so youtube.com serves its regular page with the player script's path.
-    private static let userAgent =
-        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 "
-        + "(KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
-
-    /// Fetches the player version currently served on youtube.com and its script.
-    static func fetchCurrent(session: URLSession = .shared) async throws -> YouTubePlayerScript {
-        guard let home = URL(string: "https://www.youtube.com/") else { throw URLError(.badURL) }
-        var request = URLRequest(url: home)
-        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-        let (homeData, _) = try await session.data(for: request)
-        let html = String(bytes: homeData, encoding: .utf8) ?? ""
-        guard let version = firstMatch(#"/s/player/([a-f0-9]{8})/"#, in: html),
+    /// Fetches the player version currently served on youtube.com (`YouTubeHomepage`, shared
+    /// with the InnerTube player requests) and its script.
+    static func fetchCurrent(
+        homepage: YouTubeHomepage = .shared, session: URLSession = .shared
+    ) async throws -> YouTubePlayerScript {
+        guard let version = try await homepage.playerFacts().version,
             let scriptURL = URL(
                 string: "https://www.youtube.com/s/player/\(version)/player_es6.vflset/en_US/base.js")
         else { throw URLError(.cannotParseResponse) }
         let (scriptData, _) = try await session.data(from: scriptURL)
         guard let source = String(bytes: scriptData, encoding: .utf8) else { throw URLError(.cannotDecodeContentData) }
-        guard let sts = firstMatch(#"signatureTimestamp:(\d+)"#, in: source).flatMap(Int.init) else {
+        guard let sts = source.firstMatch(of: /signatureTimestamp:(\d+)/).flatMap({ Int($0.1) }) else {
             throw URLError(.cannotParseResponse)
         }
         solverLog.notice("player \(version, privacy: .public) sts=\(sts) (\(scriptData.count) bytes)")
         return YouTubePlayerScript(version: version, signatureTimestamp: sts, source: source)
-    }
-
-    private static func firstMatch(_ pattern: String, in text: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern),
-            let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-            let range = Range(match.range(at: 1), in: text)
-        else { return nil }
-        return String(text[range])
     }
 }
 

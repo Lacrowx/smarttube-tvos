@@ -52,15 +52,16 @@ public actor VideoPreloadCache {
 
     public static let shared = VideoPreloadCache()
 
-    // MARK: - Owned service instances
+    // MARK: - Service instances
     //
-    // The cache owns lightweight service instances so callers (e.g. VideoCardView)
-    // only need to supply `videoId`, `isAuthenticated`, and `sponsorCategories` —
-    // no service references need to flow through the view hierarchy.
-    // Auth token is kept in sync via `setAuthToken(_:)`.
-    // Services are injected via init so tests can substitute pre-configured instances.
+    // Callers only supply `videoId`, the auth token and `sponsorCategories`; no service
+    // references flow through the view hierarchy. The app hands over its own InnerTubeAPI
+    // with `configure(api:)` (its token, 401 refresher and visitorData); until then the
+    // cache uses its own, kept signed in via `setAuthToken(_:)`. Tests inject via init.
 
-    private let api: InnerTubeAPI
+    private var api: InnerTubeAPI
+    /// Set by `configure(api:)`: the app keeps that API's token current itself.
+    private var usesAppAPI = false
     private let sponsorBlock: SponsorBlockService
     private let deArrow: DeArrowService
 
@@ -134,21 +135,27 @@ public actor VideoPreloadCache {
 
     // MARK: - Disk cache (Phase J)
 
-    private let disk = VideoDiskCache()
+    private let disk: VideoDiskCache
 
     // MARK: - Network-aware throttling (Phase K)
 
     nonisolated private let pathMonitor = NWPathMonitor()
     private var currentPath: NWPath?
 
-    private init(
+    /// `shared` uses the defaults; tests pass stubbed services, their own disk directory and
+    /// `monitorsNetworkPath: false` (no path update, so the Wi-Fi worker cap applies).
+    init(
         api: InnerTubeAPI = InnerTubeAPI(),
         sponsorBlock: SponsorBlockService = SponsorBlockService(),
-        deArrow: DeArrowService = DeArrowService()
+        deArrow: DeArrowService = DeArrowService(),
+        disk: VideoDiskCache = VideoDiskCache(),
+        monitorsNetworkPath: Bool = true
     ) {
         self.api = api
         self.sponsorBlock = sponsorBlock
         self.deArrow = deArrow
+        self.disk = disk
+        guard monitorsNetworkPath else { return }
         pathMonitor.pathUpdateHandler = { [weak self] path in
             Task { await self?.updatePath(path) }
         }
@@ -157,9 +164,17 @@ public actor VideoPreloadCache {
 
     // MARK: - Public: auth token
 
+    /// Makes prefetches use the app's InnerTubeAPI, so they send its token and a 401 gets its
+    /// token refresh. Call once at startup, before the first prefetch.
+    public func configure(api: InnerTubeAPI) {
+        self.api = api
+        usesAppAPI = true
+    }
+
     /// Forward the current auth token so prefetch requests can make authenticated calls.
-    /// Call this from PlaybackViewModel.updateAuthToken and at app launch.
+    /// Does nothing after `configure(api:)`: the app's API gets its token from the app.
     public func setAuthToken(_ token: String?) async {
+        guard !usesAppAPI else { return }
         cacheLog.notice("[auth] setAuthToken: \(token != nil ? "present" : "nil", privacy: .public)")
         await api.setAuthToken(token)
     }
@@ -330,6 +345,9 @@ public actor VideoPreloadCache {
         return task
     }
 
+    /// The running prefetch for `videoId`, so tests can wait for it.
+    func prefetchTask(for videoId: String) -> Task<Void, Never>? { prefetchTasks[videoId] }
+
     /// Returns the in-flight player fetch task for `videoId`, or `nil` if none is running.
     /// Used by `loadAsync` to coalesce with a concurrent prefetch without losing error context.
     public func inFlightPlayerFetch(videoId: String) -> Task<PlayerInfo?, Never>? {
@@ -417,7 +435,9 @@ public actor VideoPreloadCache {
         touch(videoId)
     }
 
-    public func store(sponsorSegments: [SponsorSegment], for videoId: String) {
+    /// `nil` is a failed SponsorBlock lookup and is not stored, so the next load asks again.
+    public func store(sponsorSegments: [SponsorSegment]?, for videoId: String) {
+        guard let sponsorSegments else { return }
         cacheLog.debug(
             "[store] sponsorSegments \(videoId, privacy: .public) count=\(sponsorSegments.count, privacy: .public)")
         sponsorCache[videoId] = CacheEntry(value: sponsorSegments, storedAt: .init(), ttl: Self.sponsorTTL)
@@ -492,7 +512,7 @@ public actor VideoPreloadCache {
         let playerFetchTask = getOrFetchPlayerInfo(videoId: videoId)
         // Gate optional fetches on the current network path (Phase K).
         async let nextResult = allowed.contains("nextInfo") ? (try? await api.fetchNextInfo(videoId: videoId)) : nil
-        async let sponsorResult = await sponsorBlock.fetchSegments(videoId: videoId, categories: sponsorCategories)
+        async let sponsorResult = sponsorBlock.fetchSegments(videoId: videoId, categories: sponsorCategories)
         async let deArrowResult =
             allowed.contains("deArrowBranding") ? await deArrow.fetchBranding(videoId: videoId) : nil
 
@@ -513,11 +533,11 @@ public actor VideoPreloadCache {
         let tracking = Self.prefetchedTrackingURLs(from: player, signedIn: authToken != nil)
         store(trackingURLs: tracking, for: videoId)
         if let next { store(nextInfo: next, for: videoId) }
-        store(sponsorSegments: sponsor, for: videoId)
+        store(sponsorSegments: sponsor, for: videoId)  // a failed lookup (nil) is not stored
         if let dearrow { store(deArrowBranding: dearrow, for: videoId) }
 
         cacheLog.notice(
-            "[prefetch] DONE \(videoId, privacy: .public) elapsed=\(elapsed, privacy: .public) playerInfo=\(player != nil, privacy: .public) tracking=\(tracking != nil, privacy: .public) next=\(next != nil, privacy: .public) sponsor=\(sponsor.count, privacy: .public) deArrow=\(dearrow != nil, privacy: .public)"
+            "[prefetch] DONE \(videoId, privacy: .public) elapsed=\(elapsed, privacy: .public) playerInfo=\(player != nil, privacy: .public) tracking=\(tracking != nil, privacy: .public) next=\(next != nil, privacy: .public) sponsor=\(sponsor.map { String($0.count) } ?? "failed", privacy: .public) deArrow=\(dearrow != nil, privacy: .public)"
         )
         prefetchTasks.removeValue(forKey: videoId)
     }
@@ -558,53 +578,5 @@ public actor VideoPreloadCache {
         guard let entry else { return nil }
         if entry.isExpired { staleFields.insert(dataType) }
         return entry.value
-    }
-}
-
-// MARK: - CachedVideoData
-
-/// A snapshot of whatever pre-fetched data is available for a video.
-/// Fields that are `nil` were not cached or have expired — callers must fetch those live.
-/// Fields in `staleFields` have data but are past their TTL — callers can use the stale
-/// value immediately and revalidate in the background (stale-while-revalidate pattern).
-public struct CachedVideoData: Sendable {
-
-    /// SWR-eligible data types. `playerInfo` and `trackingURLs` are NOT SWR-eligible
-    /// (CDN/token-bound — stale stream URLs cause 403; stale tokens cause auth failures).
-    public enum DataType: CaseIterable, Sendable {
-        case nextInfo, endCards, sponsorSegments, deArrowBranding
-    }
-
-    public let playerInfo: PlayerInfo?
-    public let trackingURLs: PlaybackTrackingURLs??  // outer nil = not cached, inner nil = cached as "no URLs"
-    public let nextInfo: NextInfo?
-    public let endCards: [EndCard]?
-    public let sponsorSegments: [SponsorSegment]?
-    public let deArrowBranding: DeArrowService.BrandingInfo?
-    /// Data types that are present but past their TTL. Non-empty means the value was
-    /// returned stale and a background revalidation fetch should be scheduled.
-    public var staleFields: Set<DataType>
-
-    /// True when every field that is required for instant playback start is fresh.
-    public var isComplete: Bool {
-        playerInfo != nil && nextInfo != nil && sponsorSegments != nil
-    }
-
-    public init(
-        playerInfo: PlayerInfo?,
-        trackingURLs: PlaybackTrackingURLs??,
-        nextInfo: NextInfo?,
-        endCards: [EndCard]?,
-        sponsorSegments: [SponsorSegment]?,
-        deArrowBranding: DeArrowService.BrandingInfo?,
-        staleFields: Set<DataType>
-    ) {
-        self.playerInfo = playerInfo
-        self.trackingURLs = trackingURLs
-        self.nextInfo = nextInfo
-        self.endCards = endCards
-        self.sponsorSegments = sponsorSegments
-        self.deArrowBranding = deArrowBranding
-        self.staleFields = staleFields
     }
 }

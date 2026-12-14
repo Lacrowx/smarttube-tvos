@@ -38,8 +38,8 @@ struct ViewCountFallbackTests {
         ]
     }
 
-    private func viewCount(_ lines: [String]) async throws -> Int? {
-        let group = try await InnerTubeAPI().parseVideoGroupForTesting(lockupResponse(metadataLines: lines), title: nil)
+    private func viewCount(_ lines: [String]) throws -> Int? {
+        let group = try InnerTubeAPI().parseVideoGroupForTesting(lockupResponse(metadataLines: lines), title: nil)
         return try #require(group.videos.first).viewCount
     }
 

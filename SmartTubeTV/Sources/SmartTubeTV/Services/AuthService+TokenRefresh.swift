@@ -100,29 +100,39 @@ extension AuthService {
     /// expiry says, and returns the new token (nil when signed out or the refresh failed).
     /// Requests that hit a 401 while a refresh runs share it.
     public func refreshAfterUnauthorized() async -> String? {
-        if let unauthorizedRefresh { return await unauthorizedRefresh.value }
-        guard isSignedIn, let refresh = refreshToken else { return nil }
-        let task = Task<String?, Never> { [self] in
-            let creds = await refreshCredentials()
-            do {
-                try await refreshAccessToken(refreshToken: refresh, creds: creds)
-                return accessToken
-            } catch {
-                authLog.error("refreshAfterUnauthorized() failed: \(String(describing: error))")
-                return nil
-            }
+        guard refreshInFlight != nil || isSignedIn else { return nil }
+        do {
+            return try await sharedRefresh(maxAttempts: 1)
+        } catch {
+            authLog.error("refreshAfterUnauthorized() failed: \(String(describing: error))")
+            return nil
         }
-        unauthorizedRefresh = task
-        let token = await task.value
-        unauthorizedRefresh = nil
-        return token
+    }
+
+    /// Refreshes the access token and returns it, or joins the refresh already running: every
+    /// refresh path goes through here, so only one token request is in flight at a time.
+    /// `maxAttempts` (network errors retried with backoff) applies when this call starts it.
+    func sharedRefresh(maxAttempts: Int) async throws -> String {
+        if let refreshInFlight { return try await refreshInFlight.value }
+        guard let refresh = refreshToken else { throw AuthError.notSignedIn }
+        let task = Task<String, any Error> { [self] in
+            let creds = await refreshCredentials()
+            try await retryWithBackoff(maxAttempts: maxAttempts, initialDelay: refreshRetryDelay) { [self] in
+                try await refreshAccessToken(refreshToken: refresh, creds: creds)
+            }
+            guard let token = accessToken else { throw AuthError.notSignedIn }
+            return token
+        }
+        refreshInFlight = task
+        defer { if refreshInFlight == task { refreshInFlight = nil } }
+        return try await task.value
     }
 
     /// Ends the current session for any refresh still in flight.
     func endSession() {
         sessionGeneration += 1
-        unauthorizedRefresh?.cancel()
-        unauthorizedRefresh = nil
+        refreshInFlight?.cancel()
+        refreshInFlight = nil
         tokenCredentials = nil
     }
 

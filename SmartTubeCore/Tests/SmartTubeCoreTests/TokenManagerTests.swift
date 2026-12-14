@@ -44,6 +44,21 @@ struct TokenManagerTests {
         await tm.clearToken()
     }
 
+    @Test("a second setToken replaces the stored values; a nil value removes its key")
+    func setTokenUpdatesInPlace() async {
+        let service = "test-tm-update-\(UUID().uuidString)"
+        let tm = TokenManager(keychainService: service)
+
+        await tm.setToken(access: "access-1", refresh: "refresh-1", expiry: nil, accountName: "Al", avatarURL: nil)
+        await tm.setToken(access: "access-2", refresh: "refresh-1", expiry: nil, accountName: nil, avatarURL: nil)
+
+        let snapshot = TokenManager(keychainService: service).initialSnapshot
+        #expect(snapshot.accessToken == "access-2")
+        #expect(snapshot.refreshToken == "refresh-1")
+        #expect(snapshot.accountName == nil)
+        await tm.clearToken()
+    }
+
     // MARK: - 2. clearToken removes entries
 
     @Test("clearToken removes all Keychain entries")

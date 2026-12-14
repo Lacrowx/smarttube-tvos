@@ -123,7 +123,7 @@ struct HideShortsFilterTests {
     /// Builds a minimal lockupViewModel JSON blob with a reelWatchEndpoint and confirms
     /// the parser marks the resulting Video as isShort == true.
     @Test("lockupViewModel with reelWatchEndpoint is parsed as a Short")
-    func lockupViewModelReelEndpoint_isShortTrue() async throws {
+    func lockupViewModelReelEndpoint_isShortTrue() throws {
         let lockupVM: [String: Any] = [
             "rendererContext": [
                 "commandContext": [
@@ -139,7 +139,7 @@ struct HideShortsFilterTests {
             "items": [["lockupViewModel": lockupVM]]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         #expect(group.videos.count == 1, "Short should be parsed from reelWatchEndpoint")
         #expect(group.videos.first?.id == "SHORT_ID_1")
         #expect(group.videos.first?.isShort == true, "Video from reelWatchEndpoint must have isShort == true")
@@ -148,7 +148,7 @@ struct HideShortsFilterTests {
     /// Builds a minimal lockupViewModel JSON blob with a watchEndpoint and confirms
     /// the parser marks the resulting Video as isShort == false.
     @Test("lockupViewModel with watchEndpoint is parsed as a regular video")
-    func lockupViewModelWatchEndpoint_isShortFalse() async throws {
+    func lockupViewModelWatchEndpoint_isShortFalse() throws {
         let lockupVM: [String: Any] = [
             "rendererContext": [
                 "commandContext": [
@@ -164,7 +164,7 @@ struct HideShortsFilterTests {
             "items": [["lockupViewModel": lockupVM]]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         #expect(group.videos.count == 1, "Regular video should be parsed from watchEndpoint")
         #expect(group.videos.first?.id == "VIDEO_ID_1")
         #expect(group.videos.first?.isShort == false, "Video from watchEndpoint must have isShort == false")
@@ -172,7 +172,7 @@ struct HideShortsFilterTests {
 
     /// Confirms that a lockupViewModel Short is filtered out when hideShorts is true.
     @Test("lockupViewModel Short is hidden when hideShorts is enabled")
-    func lockupViewModelShort_hiddenWhenHideShortsEnabled() async throws {
+    func lockupViewModelShort_hiddenWhenHideShortsEnabled() throws {
         let shortVM: [String: Any] = [
             "rendererContext": [
                 "commandContext": [
@@ -202,7 +202,7 @@ struct HideShortsFilterTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         let visible = apply(hideShorts: true, to: group.videos)
         #expect(visible.count == 1)
         #expect(visible.first?.id == "VIDEO_ID_2", "Only the regular video should survive the filter")
@@ -258,7 +258,7 @@ extension HideShortsFilterTests {
     }
 
     @Test("playlistVideoRenderer with reelWatchEndpoint is parsed as a Short")
-    func playlistVideoRendererReelEndpoint_isShortTrue() async throws {
+    func playlistVideoRendererReelEndpoint_isShortTrue() throws {
         let json: [String: Any] = [
             "items": [
                 playlistVideoRendererJSON(
@@ -270,14 +270,14 @@ extension HideShortsFilterTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         #expect(group.videos.count == 1)
         #expect(group.videos.first?.id == "SHORT_PV_1")
         #expect(group.videos.first?.isShort == true, "playlistVideoRenderer with reelWatchEndpoint must be isShort")
     }
 
     @Test("playlistVideoRenderer with watchEndpoint is parsed as a regular video")
-    func playlistVideoRendererWatchEndpoint_isShortFalse() async throws {
+    func playlistVideoRendererWatchEndpoint_isShortFalse() throws {
         let json: [String: Any] = [
             "items": [
                 playlistVideoRendererJSON(
@@ -289,14 +289,14 @@ extension HideShortsFilterTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         #expect(group.videos.count == 1)
         #expect(group.videos.first?.id == "VIDEO_PV_1")
         #expect(group.videos.first?.isShort == false, "playlistVideoRenderer with watchEndpoint must not be isShort")
     }
 
     @Test("playlistVideoRenderer Short is hidden when hideShorts is enabled")
-    func playlistVideoRendererShort_hiddenWhenHideShortsEnabled() async throws {
+    func playlistVideoRendererShort_hiddenWhenHideShortsEnabled() throws {
         let json: [String: Any] = [
             "items": [
                 playlistVideoRendererJSON(
@@ -314,14 +314,14 @@ extension HideShortsFilterTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         let visible = apply(hideShorts: true, to: group.videos)
         #expect(visible.count == 1)
         #expect(visible.first?.id == "VIDEO_PV_2", "Only regular video should survive the filter")
     }
 
     @Test("playlistVideoRenderer with reelWatchEndpoint but long duration is NOT a Short")
-    func playlistVideoRendererReelEndpointLongDuration_isShortFalse() async throws {
+    func playlistVideoRendererReelEndpointLongDuration_isShortFalse() throws {
         // Duration guard: 3 min 01 sec > 180 s → should NOT be classified as Short
         let json: [String: Any] = [
             "items": [
@@ -334,7 +334,7 @@ extension HideShortsFilterTests {
             ]
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(json, title: nil)
+        let group = try api.parseVideoGroupForTesting(json, title: nil)
         #expect(group.videos.count == 1)
         #expect(
             group.videos.first?.isShort == false, "Video > 180s with reelWatchEndpoint must not be classified as Short")

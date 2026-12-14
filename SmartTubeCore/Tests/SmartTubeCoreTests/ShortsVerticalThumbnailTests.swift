@@ -56,7 +56,7 @@ struct ShortsVerticalThumbnailTests {
     /// A long-form video (>3 min) with a portrait thumbnail must NOT be classified as Short.
     /// Before the fix, this returned isShort = true.
     @Test("videoRenderer: portrait thumbnail + long duration → isShort = false")
-    func videoRendererPortraitThumbnailLongDuration() async throws {
+    func videoRendererPortraitThumbnailLongDuration() throws {
         let renderer: [String: Any] = [
             "videoId": "longFormPortrait",
             "title": ["runs": [["text": "Long Movie Trailer"]]],
@@ -72,7 +72,7 @@ struct ShortsVerticalThumbnailTests {
             ],
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(
+        let group = try api.parseVideoGroupForTesting(
             makeVideoRendererResponse(renderer), title: "Search"
         )
         let video = try #require(group.videos.first)
@@ -87,7 +87,7 @@ struct ShortsVerticalThumbnailTests {
 
     /// A genuine Short (≤60s) with a portrait thumbnail must still be classified as Short.
     @Test("videoRenderer: portrait thumbnail + short duration → isShort = true")
-    func videoRendererPortraitThumbnailShortDuration() async throws {
+    func videoRendererPortraitThumbnailShortDuration() throws {
         let renderer: [String: Any] = [
             "videoId": "genuineShort",
             "title": ["runs": [["text": "A Genuine Short"]]],
@@ -103,7 +103,7 @@ struct ShortsVerticalThumbnailTests {
             ],
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(
+        let group = try api.parseVideoGroupForTesting(
             makeVideoRendererResponse(renderer), title: "Search"
         )
         let video = try #require(group.videos.first)
@@ -116,7 +116,7 @@ struct ShortsVerticalThumbnailTests {
     /// When duration is unknown (no lengthText), a portrait thumbnail should conservatively
     /// still trigger the Short classification (mirrors all other signal guards' default).
     @Test("videoRenderer: portrait thumbnail + unknown duration → isShort = true (conservative)")
-    func videoRendererPortraitThumbnailNoDuration() async throws {
+    func videoRendererPortraitThumbnailNoDuration() throws {
         let renderer: [String: Any] = [
             "videoId": "unknownDuration",
             "title": ["runs": [["text": "Upcoming Live"]]],
@@ -132,7 +132,7 @@ struct ShortsVerticalThumbnailTests {
             ],
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(
+        let group = try api.parseVideoGroupForTesting(
             makeVideoRendererResponse(renderer), title: "Search"
         )
         let video = try #require(group.videos.first)
@@ -146,7 +146,7 @@ struct ShortsVerticalThumbnailTests {
 
     /// A long-form video tile (TVHTML5) with a portrait thumbnail must NOT be classified as Short.
     @Test("tileRenderer: portrait thumbnail + long duration → isShort = false")
-    func tileRendererPortraitThumbnailLongDuration() async throws {
+    func tileRendererPortraitThumbnailLongDuration() throws {
         let tile: [String: Any] = [
             "contentType": "TILE_CONTENT_TYPE_VIDEO",
             "contentId": "tileLong",
@@ -169,7 +169,7 @@ struct ShortsVerticalThumbnailTests {
             ],
         ]
         let api = InnerTubeAPI()
-        let group = try await api.parseVideoGroupForTesting(
+        let group = try api.parseVideoGroupForTesting(
             makeTileRendererResponse(tile), title: "History"
         )
         let video = try #require(group.videos.first)

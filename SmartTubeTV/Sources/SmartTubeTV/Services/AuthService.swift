@@ -69,13 +69,15 @@ public final class AuthService {
         "openid http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content https://www.googleapis.com/auth/youtube"
     /// The proactive refresh; internal so tests can await it.
     var tokenRefreshTask: Task<Void, Never>?
+    /// True while the proactive task refreshes: a reschedule then must not cancel it.
+    var proactiveRefreshRunning = false
     /// The OAuth client that issued the refresh token. Nil for sign-ins stored before it was
     /// kept; those refresh with whatever `credentialsFetcher` returns.
     var tokenCredentials: YouTubeClientCredentials?
     /// Bumped by sign-out, so a refresh that finishes afterwards does not sign back in.
     var sessionGeneration = 0
-    /// The refresh started by a 401, shared by every request that hits one meanwhile.
-    var unauthorizedRefresh: Task<String?, Never>?
+    /// The refresh in flight, shared by every path that refreshes (`sharedRefresh`).
+    var refreshInFlight: Task<String, any Error>?
     /// Session for the OAuth token endpoint; tests pass a stubbed one.
     var tokenSession = URLSession.shared
     /// First wait before a failed refresh is tried again; doubles per failure.
@@ -200,13 +202,10 @@ public final class AuthService {
     public func refreshIfNeeded() async {
         guard isSignedIn, let expiry = tokenExpiry else { return }
         guard expiry.timeIntervalSinceNow < 5 * 60 else { return }
-        guard let refresh = refreshToken else { return }
+        guard refreshToken != nil else { return }
         authLog.notice("refreshIfNeeded() — token expires soon, refreshing")
-        let creds = await refreshCredentials()
         do {
-            try await retryWithBackoff(initialDelay: refreshRetryDelay) { [self] in
-                try await refreshAccessToken(refreshToken: refresh, creds: creds)
-            }
+            _ = try await sharedRefresh(maxAttempts: 3)
         } catch {
             authLog.error("refreshIfNeeded() failed: \(String(describing: error))")
             if isSignedIn { scheduleProactiveRefresh(failures: 1) }
@@ -233,13 +232,7 @@ public final class AuthService {
     /// Returns a valid access token, refreshing if necessary.
     public func validAccessToken() async throws -> String {
         if let t = accessToken, let exp = tokenExpiry, exp > Date() { return t }
-        guard let refresh = refreshToken else { throw AuthError.notSignedIn }
-        let creds = await refreshCredentials()
-        try await retryWithBackoff(maxAttempts: 2) { [self] in
-            try await refreshAccessToken(refreshToken: refresh, creds: creds)
-        }
-        guard let t = accessToken else { throw AuthError.notSignedIn }
-        return t
+        return try await sharedRefresh(maxAttempts: 2)
     }
 
     // MARK: - Proactive token refresh
@@ -247,7 +240,7 @@ public final class AuthService {
     /// Schedules a background Task that sleeps until 5 minutes before expiry, then refreshes.
     /// After `failures` failed attempts it waits `refreshRetryDelay` doubled per failure instead.
     func scheduleProactiveRefresh(failures: Int = 0) {
-        tokenRefreshTask?.cancel()
+        if !proactiveRefreshRunning { tokenRefreshTask?.cancel() }
         guard let expiry = tokenExpiry, refreshToken != nil else { return }
         let delay =
             failures > 0
@@ -257,12 +250,13 @@ public final class AuthService {
         tokenRefreshTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
-            guard self.isSignedIn, let refresh = self.refreshToken else { return }
-            let creds = await self.refreshCredentials()
+            guard self.isSignedIn, self.refreshToken != nil else { return }
+            self.proactiveRefreshRunning = true
+            defer { self.proactiveRefreshRunning = false }
             do {
-                try await self.refreshAccessToken(refreshToken: refresh, creds: creds)
+                // A successful refresh schedules the next one (`refreshAccessToken`).
+                _ = try await self.sharedRefresh(maxAttempts: 1)
                 authLog.notice("scheduleProactiveRefresh() — token refreshed ✅")
-                self.scheduleProactiveRefresh()
             } catch {
                 authLog.error("scheduleProactiveRefresh() failed: \(String(describing: error))")
                 guard !Task.isCancelled, self.isSignedIn else { return }

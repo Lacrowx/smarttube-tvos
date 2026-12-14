@@ -29,17 +29,20 @@ public actor InnerTubeAPI {
     /// Selected Brand Account, sent as `X-Goog-Pageid` on authenticated requests.
     let activeChannel: ActiveChannel
 
-    // MARK: - signatureTimestamp (STS) cache
+    // MARK: - signatureTimestamp (STS)
     //
     // Player requests send `signatureTimestamp` inside
     // `playbackContext.contentPlaybackContext` to validate the current player JS
     // version. Without it, YouTube returns "The page needs to be reloaded" for
     // sign-in-required or age-restricted content even with a valid Bearer token.
-    // The value is fetched lazily from YouTube's homepage and cached for 1 hour.
-    var signatureTimestamp: Int?
-    var signatureTimestampFetchedAt: Date?
+    // The value comes from YouTube's homepage (`homepage`, cached for 1 hour).
+    let homepage: YouTubeHomepage
     /// When the last homepage download for the STS failed; it is not retried for a while.
     var signatureTimestampFailedAt: Date?
+
+    /// The comments continuation token of the latest `/next` responses, by video
+    /// (`fetchComments` uses it instead of fetching `/next` again).
+    var commentsTokens: [String: (token: String, fetchedAt: Date)] = [:]
 
     /// The current visitor data identifier (from the most recent InnerTube response). Tests read it.
     func currentVisitorData() -> String? { visitorData }
@@ -52,108 +55,6 @@ public actor InnerTubeAPI {
     // caused by session/IP mismatch after a network transition.
     nonisolated private let pathMonitor = NWPathMonitor()
     private var lastPathStatus: NWPath.Status?
-
-    /// The web client context used to fetch home/search/channel feeds.
-    let webClientContext: [String: Any] = [
-        "client": [
-            "hl": "en",
-            "gl": "US",
-            "clientName": InnerTubeClients.Web.name,
-            "clientVersion": InnerTubeClients.Web.version,
-        ]
-    ]
-
-    /// The iOS client context used for stream URL retrieval.
-    /// Returns c=iOS URLs and an HLS manifest, both playable natively by AVPlayer.
-    /// `osVersion` is derived at runtime from ProcessInfo so requests reflect the
-    /// actual device OS and are not rejected by YouTube's version validation.
-    var iosClientContext: [String: Any] {
-        let osVer = InnerTubeClients.iOS.currentOSVersionString.replacingOccurrences(of: "_", with: ".")
-        return [
-            "client": [
-                "hl": "en",
-                "gl": "US",
-                "clientName": InnerTubeClients.iOS.name,
-                "clientVersion": InnerTubeClients.iOS.version,
-                "deviceMake": "Apple",
-                "deviceModel": "iPhone16,2",
-                "osName": "iPhone",
-                "osVersion": osVer,
-                "clientScreen": "WATCH",
-            ]
-        ]
-    }
-    let iosUserAgent = InnerTubeClients.iOS.userAgent
-
-    /// The Android client context for the playback fallback.
-    /// Exact params match yt-dlp's android client to avoid HTTP 400.
-    let androidClientContext: [String: Any] = [
-        "client": [
-            "hl": "en",
-            "gl": "US",
-            "clientName": InnerTubeClients.Android.name,
-            "clientVersion": InnerTubeClients.Android.version,
-            "androidSdkVersion": InnerTubeClients.Android.androidSdkVersion,
-            "osName": "Android",
-            "osVersion": "11",
-        ]
-    ]
-
-    /// The TVHTML5 client context required for all authenticated InnerTube requests
-    /// (subscriptions, history, playlists, personalised home).
-    /// The OAuth token issued by the TV device-code flow is bound to this client.
-    /// The WEB client on www.youtube.com rejects Bearer tokens and returns 400.
-    let tvClientContext: [String: Any] = [
-        "client": [
-            "hl": "en",
-            "gl": "US",
-            "clientName": InnerTubeClients.TV.name,
-            "clientVersion": InnerTubeClients.TV.version,
-        ]
-    ]
-
-    /// The Android VR (Oculus Quest) client context used for audio-only fallback.
-    /// Per yt-dlp research (May 2026), this client does not require a PO token for
-    /// adaptive audio streams. Used exclusively by `fetchPlayerInfoAndroidVR`.
-    ///
-    /// IMPORTANT: must match yt-dlp's `android_vr` INNERTUBE_CONTEXT exactly:
-    ///  - `userAgent` belongs INSIDE the client body (not just as a request header)
-    ///  - NO hl, gl, utcOffsetMinutes, userInterfaceTheme — yt-dlp omits all of these
-    ///  - Using clientVersion > 1.65 returns SABR-only streams (yt-dlp comment)
-    let androidVRClientContext: [String: Any] = [
-        "client": [
-            "clientName": InnerTubeClients.AndroidVR.name,
-            "clientVersion": InnerTubeClients.AndroidVR.version,
-            "deviceMake": "Oculus",
-            "deviceModel": "Quest 3",
-            "androidSdkVersion": 32,
-            "userAgent": InnerTubeClients.AndroidVR.userAgent,
-            "osName": "Android",
-            "osVersion": "12L",
-        ]
-    ]
-
-    /// visionOS context mirrored from current yt-dlp. Kept separate from the
-    /// running platform intentionally: this is an InnerTube client identity.
-    let visionOSClientContext: [String: Any] = [
-        "client": [
-            "clientName": InnerTubeClients.VisionOS.name,
-            "clientVersion": InnerTubeClients.VisionOS.version,
-            "deviceMake": "Apple",
-            "deviceModel": "RealityDevice17,1",
-            "userAgent": InnerTubeClients.VisionOS.userAgent,
-            "osName": "visionOS",
-            "osVersion": "26.5.23O471",
-        ]
-    ]
-
-    let baseURL = URL(string: "https://www.youtube.com/youtubei/v1")!
-    let playerBaseURL = URL(string: "https://youtubei.googleapis.com/youtubei/v1")!
-    // Public InnerTube API key embedded in YouTube's own web client JS — not a developer secret.
-    // nosec: false positive — this key is published by Google in youtube.com/s/player JS.
-    // Used only for unauthenticated requests (aligned to Android RetrofitOkHttpHelper pattern).
-    let apiKey = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"  // gitleaks:allow
-    // Note: TV key (AIzaSyDCU8...) is defined in Android as API_KEY_OLD and never used.
 
     /// Request timeout for all InnerTube API calls (NW-4-FIX).
     /// Set to 30 s to fail fast on slow/throttled youtubei.googleapis.com requests.
@@ -174,6 +75,7 @@ public actor InnerTubeAPI {
         // Offline: fail at once with an error instead of waiting out the resource timeout.
         config.waitsForConnectivity = false
         self.session = URLSession(configuration: config)
+        self.homepage = .shared
         self.authToken = authToken
         self.activeChannel = activeChannel
         // Start observing network path changes so visitorData is cleared on network transitions.
@@ -188,6 +90,7 @@ public actor InnerTubeAPI {
     /// Accepts a custom `URLSession` so tests can inject a mock via `URLProtocol`.
     init(authToken: String?, session: URLSession, activeChannel: ActiveChannel = ActiveChannel()) {
         self.session = session
+        self.homepage = YouTubeHomepage(session: session)
         self.authToken = authToken
         self.activeChannel = activeChannel
     }

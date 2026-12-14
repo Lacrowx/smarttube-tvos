@@ -99,7 +99,8 @@ struct VisionOSSessionReuseTests {
         let api = makeStubbedAPI()
         _ = try await api.fetchPlayerInfoVisionOS(videoId: "video-a")
 
-        await api.updateVisitorData(from: ["responseContext": ["visitorData": "from-browse"]])
+        await api.updateVisitorData(
+            InnerTubeAPI.responseVisitorData(["responseContext": ["visitorData": "from-browse"]]))
         _ = try await api.fetchPlayerInfoVisionOS(videoId: "video-b")
 
         #expect(VisionOSStubURLProtocol.watchPageLoads == 2)

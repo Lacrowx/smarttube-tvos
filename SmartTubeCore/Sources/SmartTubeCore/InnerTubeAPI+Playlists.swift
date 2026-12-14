@@ -10,21 +10,21 @@ extension InnerTubeAPI {
     // MARK: - Testing hook
 
     /// Internal accessor so unit tests can exercise the playlist parser without a live network.
-    func parsePlaylistsForTesting(_ json: [String: Any]) throws -> [PlaylistInfo] {
+    nonisolated func parsePlaylistsForTesting(_ json: [String: Any]) throws -> [PlaylistInfo] {
         try parsePlaylists(from: json)
     }
 
     // MARK: - Public endpoints
 
     public func fetchUserPlaylists() async throws -> [PlaylistInfo] {
-        var body = makeBody(client: tvClientContext)
+        var body = makeBody(client: .tv)
         body["browseId"] = "FElibrary"
-        let data = try await postTV(endpoint: "browse", body: body)
+        let data = try await send(profile: .tv, endpoint: "browse", body: body)
         // Log the second-level structure so it's easy to diagnose mismatches
         // if the live response shape differs from the mock.
         let contentsKeys = (data["contents"] as? [String: Any])?.keys.map { $0 } ?? []
         tubeLog.notice("fetchUserPlaylists FElibrary contents keys: \(contentsKeys, privacy: .public)")
-        var playlists = try parsePlaylists(from: data)
+        var playlists = try await parsed(data) { try self.parsePlaylists(from: $0) }
         // Watch Later (id "WL") is a special system playlist. On the TVHTML5 FElibrary
         // response it appears as a specialCollectionRenderer / video-item shelf rather
         // than a gridPlaylistRenderer, so parsePlaylists never picks it up. Prepend it
@@ -39,21 +39,21 @@ extension InnerTubeAPI {
     public func fetchPlaylistVideos(playlistId: String, continuationToken: String? = nil) async throws -> VideoGroup {
         let isAuth = authToken != nil
         var body = makeBody(
-            client: isAuth ? tvClientContext : webClientContext,
+            client: isAuth ? .tv : .web,
             continuationToken: continuationToken)
         if continuationToken == nil {
             body["browseId"] = "VL\(playlistId)"
         }
         let data =
             isAuth
-            ? try await postTV(endpoint: "browse", body: body)
-            : try await post(endpoint: "browse", body: body)
-        return try parseVideoGroup(from: data, title: nil)
+            ? try await send(profile: .tv, endpoint: "browse", body: body)
+            : try await send(profile: .web, endpoint: "browse", body: body)
+        return try await parsed(data) { try self.parseVideoGroup(from: $0, title: nil) }
     }
 
     // MARK: - Private playlist parser
 
-    private func parsePlaylists(from json: [String: Any]) throws -> [PlaylistInfo] {
+    nonisolated private func parsePlaylists(from json: [String: Any]) throws -> [PlaylistInfo] {
         var playlists: [PlaylistInfo] = []
 
         // Extracts a PlaylistInfo from a renderer dict, handling both

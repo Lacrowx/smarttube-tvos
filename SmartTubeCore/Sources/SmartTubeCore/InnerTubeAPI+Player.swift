@@ -10,12 +10,9 @@ extension InnerTubeAPI {
     // MARK: - Player stream URLs
 
     public func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo {
-        var body = makeBody(client: iosClientContext)
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        let data = try await postPlayer(body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
+        let body = playerBody(.iOS, videoId: videoId)
+        let data = try await send(profile: .iOS, endpoint: "player", body: body)
+        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
     }
 
     /// The iOS client's answer, or VisionOS's when YouTube gives the iOS client formats without
@@ -42,41 +39,26 @@ extension InnerTubeAPI {
     /// are signed with `c=ANDROID` and load with a standard Android UA; unlike
     /// TVHTML5-signed URLs, they do not require session cookies.
     public func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo {
-        var body = makeBody(client: androidClientContext)
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        let data = try await postAndroid(endpoint: "player", body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
+        let body = playerBody(.android, videoId: videoId)
+        let data = try await send(profile: .android, endpoint: "player", body: body)
+        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
     }
 
     /// Fetches player info using the Android VR (Oculus) client.
-    /// Uses the correct Android VR transport (nameID=28, Oculus UA on googleapis.com)
+    /// Uses the Android VR transport (nameID=28, Oculus UA, www.youtube.com)
     /// so YouTube identifies the request as an Oculus Quest client — not a Web client.
     /// Per yt-dlp (May 2026): android_vr returns `hlsManifestUrl` (no rqh=1 required)
     /// when the request includes `html5Preference: HTML5_PREF_WANTS` — yt-dlp injects
     /// this via `_generate_player_context` for ALL clients. Without it, YouTube returns
     /// `serverAbrStreamingUrl` (SABR only, not AVPlayer-compatible).
     public func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo {
-        // Mirror yt-dlp's _generate_player_context: send html5Preference for all clients.
-        // Also inject visitorData so YouTube session resolution works (matches yt-dlp's
-        // X-Goog-Visitor-Id header → client visitorData field).
-        var clientFields = (androidVRClientContext["client"] as? [String: Any]) ?? [:]
-        if let vd = visitorData { clientFields["visitorData"] = vd }
-
-        // android_vr has REQUIRE_JS_PLAYER=False → sts may be nil; that is fine.
-        // yt-dlp still passes sts when available, so we do the same.
+        // As yt-dlp's _generate_player_context: html5Preference, visitorData in the client too,
+        // and the sts when known (android_vr has REQUIRE_JS_PLAYER=False, so nil is fine).
         let sts = await fetchSignatureTimestampIfNeeded()
-        var cpbc: [String: Any] = ["html5Preference": "HTML5_PREF_WANTS"]
-        if let sts { cpbc["signatureTimestamp"] = sts }
-
-        var body = makeBody(client: ["client": clientFields])
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        body["playbackContext"] = ["contentPlaybackContext": cpbc]
-        let data = try await postAndroidVR(body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
+        let body = playerBody(
+            .androidVR, videoId: videoId, visitorDataInClient: true, wantsHTML5: true, signatureTimestamp: sts)
+        let data = try await send(profile: .androidVR, endpoint: "player", body: body)
+        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
     }
 
     /// Fetches player data using current yt-dlp's primary JS-less visionOS client.
@@ -97,17 +79,9 @@ extension InnerTubeAPI {
     }
 
     private func requestPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo {
-        var clientFields = (visionOSClientContext["client"] as? [String: Any]) ?? [:]
-        if let vd = visitorData { clientFields["visitorData"] = vd }
-        var body = makeBody(client: ["client": clientFields])
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        body["playbackContext"] = [
-            "contentPlaybackContext": ["html5Preference": "HTML5_PREF_WANTS"]
-        ]
-        let data = try await postVisionOS(body: body)
-        return try parsePlayerInfo(from: data, videoId: videoId)
+        let body = playerBody(.visionOS, videoId: videoId, visitorDataInClient: true, wantsHTML5: true)
+        let data = try await send(profile: .visionOS, endpoint: "player", body: body)
+        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
     }
 
     /// The Samsung TV client with the TV sign-in (device-code OAuth token). On a network YouTube
@@ -115,43 +89,22 @@ extension InnerTubeAPI {
     /// VP9); their `n` must be solved for the player script whose `signatureTimestamp` is sent
     /// here. Throws `notAuthenticated` without a TV sign-in.
     public func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
-        guard let authToken else { throw APIError.notAuthenticated }
-        return try await fetchPlayerInfoTVSamsung(
-            videoId: videoId, signatureTimestamp: signatureTimestamp, bearerToken: authToken)
-    }
-
-    private func fetchPlayerInfoTVSamsung(
-        videoId: String, signatureTimestamp: Int, bearerToken: String
-    ) async throws -> PlayerInfo {
-        typealias Client = InnerTubeClients.TVSamsung
-        var body = makeBody(client: [
-            "client": [
-                "hl": "en", "gl": "US", "clientName": Client.name, "clientVersion": Client.version,
-                "deviceMake": Client.deviceMake, "deviceModel": Client.deviceModel, "osName": Client.osName,
-                "osVersion": Client.osVersion, "userAgent": Client.userAgent,
-            ]
-        ])
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        body["playbackContext"] = [
-            "contentPlaybackContext": ["html5Preference": "HTML5_PREF_WANTS", "signatureTimestamp": signatureTimestamp]
-        ]
-        let data = try await postTVSamsung(body: body, bearerToken: bearerToken)
+        let body = playerBody(
+            .tvSamsung, videoId: videoId, wantsHTML5: true, signatureTimestamp: signatureTimestamp)
+        let data = try await send(profile: .tvSamsung, endpoint: "player", body: body)
         // Some videos come back with scrambled URLs; the caller solves them with the player
         // script whose signatureTimestamp is sent here.
-        return try parsePlayerInfo(from: data, videoId: videoId, acceptsSignatureCipher: true)
+        return try await parsed(data) {
+            try self.parsePlayerInfo(from: $0, videoId: videoId, acceptsSignatureCipher: true)
+        }
     }
 
     /// Fetches end-screen cards for a video using the Web client.
     /// The iOS player client typically omits `endscreen` data; the Web client reliably includes it.
     /// Returns an empty array if no end cards are available or the request fails.
     public func fetchEndCards(videoId: String) async throws -> [EndCard] {
-        var body = makeBody(client: webClientContext)
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        let data = try await post(endpoint: "player", body: body)
+        let body = playerBody(.web, videoId: videoId)
+        let data = try await send(profile: .web, endpoint: "player", body: body)
         let cards = parseEndCards(from: data)
         tubeLog.notice("fetchEndCards id=\(videoId, privacy: .public) → \(cards.count, privacy: .public) cards")
         return cards
@@ -260,11 +213,13 @@ extension InnerTubeAPI {
             return nil
         }
         do {
-            let body = await buildTrackingURLsBody(videoId: videoId)
+            let sts = await fetchSignatureTimestampIfNeeded()
+            let body = playerBody(
+                .tv, videoId: videoId, visitorDataInClient: true, wantsHTML5: true, signatureTimestamp: sts)
             // The caller cancels this when the player request finds the network blocked;
             // don't send the /player request after that.
             try Task.checkCancellation()
-            let data = try await postTV(endpoint: "player", body: body)
+            let data = try await send(profile: .tv, endpoint: "player", body: body)
             guard
                 let tracking = data["playbackTracking"] as? [String: Any],
                 let pbStr = (tracking["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String,
@@ -285,24 +240,6 @@ extension InnerTubeAPI {
                 "fetchAuthenticatedTrackingURLs failed for \(videoId, privacy: .public): \(error, privacy: .public)")
             return nil
         }
-    }
-
-    /// The TV-client `/player` body for the tracking-URLs request: the TV client context
-    /// (with `visitorData`), the video, and `playbackContext.contentPlaybackContext` with the
-    /// player's `signatureTimestamp` when known.
-    private func buildTrackingURLsBody(videoId: String) async -> [String: Any] {
-        var clientFields = (tvClientContext["client"] as? [String: Any]) ?? [:]
-        if let vd = visitorData { clientFields["visitorData"] = vd }
-        let sts = await fetchSignatureTimestampIfNeeded()
-        var cpbc: [String: Any] = ["html5Preference": "HTML5_PREF_WANTS"]
-        if let sts { cpbc["signatureTimestamp"] = sts }
-
-        var body = makeBody(client: ["client": clientFields])
-        body["videoId"] = videoId
-        body["racyCheckOk"] = true
-        body["contentCheckOk"] = true
-        body["playbackContext"] = ["contentPlaybackContext": cpbc]
-        return body
     }
 
     // MARK: - Private player helpers
@@ -334,7 +271,7 @@ extension InnerTubeAPI {
         return .unavailable(reason)
     }
 
-    private func parsePlayerInfo(
+    nonisolated private func parsePlayerInfo(
         from json: [String: Any], videoId: String, acceptsSignatureCipher: Bool = false
     ) throws -> PlayerInfo {
         let videoDetails = json["videoDetails"] as? [String: Any]
@@ -519,7 +456,7 @@ extension InnerTubeAPI {
 
     // MARK: – End cards parser
 
-    private func parseEndCards(from json: [String: Any]) -> [EndCard] {
+    nonisolated private func parseEndCards(from json: [String: Any]) -> [EndCard] {
         guard let endscreen = (json["endscreen"] as? [String: Any])?["endscreenRenderer"] as? [String: Any],
             let elements = endscreen["elements"] as? [[String: Any]]
         else {
@@ -665,7 +602,7 @@ extension InnerTubeAPI {
         }
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        request.setValue(iosUserAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(InnerTubeClients.iOS.userAgent, forHTTPHeaderField: "User-Agent")
         // The same auth as the tracking-URL request.
         if let token = authToken {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
