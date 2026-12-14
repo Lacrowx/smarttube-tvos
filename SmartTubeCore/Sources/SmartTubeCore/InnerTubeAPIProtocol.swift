@@ -33,6 +33,10 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
 
     // MARK: Library
     func fetchUserPlaylists() async throws -> [PlaylistInfo]
+    /// Adds a video to one of the signed-in account's playlists.
+    func addToPlaylist(playlistId: String, videoId: String) async throws
+    /// Removes a playlist entry (`setVideoId` names the entry, not the video).
+    func removeFromPlaylist(playlistId: String, setVideoId: String) async throws
     func fetchSubscribedChannels() async throws -> [Channel]
     /// Subscribes the signed-in account to a channel (`UC…` ID).
     func subscribe(channelId: String) async throws
