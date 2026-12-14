@@ -93,7 +93,7 @@ extension PlaybackViewModel {
             playerLog.notice("✅ [quality/DASH] composition built — swapping item")
             // The track loads above may outlast this video's load.
             guard isCurrentLoad(video) else { return }
-            lastAttemptedStreamURL = videoURL
+            session.lastAttemptedStreamURL = videoURL
             let compositeItem = AVPlayerItem(asset: composition)
             isQualityChangePending = true
             isSwappingItem = true

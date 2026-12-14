@@ -120,7 +120,7 @@ extension PlaybackViewModel {
         var pass = 1
         while true {
             guard isCurrentLoad(video) else { return }
-            retryAttempts = pass
+            session.retryAttempts = pass
             isLoading = true
             retryStatusMessage = FallbackCascade.statusMessage(pass: pass)
             playerLog.notice("Fallback pass \(pass)/\(FallbackCascade.maxPasses) for \(video.id)")
@@ -208,14 +208,14 @@ extension PlaybackViewModel {
             let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
             guard isCurrentLoad(video) else { return }
             let vrPos = currentTime
-            if vrPos > 0.5 { savedPositionToRestore = vrPos }
+            if vrPos > 0.5 { session.savedPositionToRestore = vrPos }
             if await tryAllStreams(
                 video: video, info: vrInfo, attempt: StreamAttempt(.androidVR, .upgrade), skipMuxed: true)
             {
                 playerLog.notice("[upgrade] ✅ quality upgrade via AndroidVR adaptive complete")
                 return
             }
-            savedPositionToRestore = nil
+            session.savedPositionToRestore = nil
             // Upgrade failed: availableFormats now has AndroidVR's list (set by attemptComposition)
             // which is correct — user can see quality options and tap to trigger a retry.
             playerLog.notice(
@@ -237,9 +237,9 @@ extension PlaybackViewModel {
         // new item starts from t=0 — causing the position-preservation assertion to fail.
         let pos = currentTime
         if pos > 0 {
-            savedPositionToRestore = pos
+            session.savedPositionToRestore = pos
         }
-        retryAttempts = 0
+        session.retryAttempts = 0
         // The VisionOS answer's URLs may be what failed.
         forgetVisionOSAnswer()
         await exhaustiveRetry(video: video, originalError: originalError)
@@ -467,7 +467,7 @@ extension PlaybackViewModel {
             playerLog.notice("[\(label)] non-HLS URL — no EXT-X-MEDIA, audio tracks will be unavailable")
         }
 
-        lastAttemptedStreamURL = effectiveURL
+        session.lastAttemptedStreamURL = effectiveURL
         // HLS playlists come from manifest.googlevideo.com; the user agent comes from the
         // client's HLS policy (`hlsPolicy.userAgent`), and every HLS request gets Origin +
         // Referer (browser-style headers).
@@ -526,11 +526,11 @@ extension PlaybackViewModel {
                 playerLog.notice("[benchmark] readyToPlay — \(label) — videoId=\(video.id) title=\(video.title)")
                 playerLog.notice("✅ [\(label)] readyToPlay")
                 itemBecameReady(item)
-                timeToPlayMs = Int(Date().timeIntervalSince(videoLoadStartedAt) * 1000)
-                if timeToPlayMs > 4_000 {
+                session.timeToPlayMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
+                if session.timeToPlayMs > 4_000 {
                     AppLogger.logSlowVideoLoad(
                         videoId: video.id,
-                        elapsedMs: timeToPlayMs,
+                        elapsedMs: session.timeToPlayMs,
                         streamType: label,
                         hasError: false
                     )
@@ -695,7 +695,7 @@ extension PlaybackViewModel {
             // Written only now: the probe and track loads above may outlast this video's load.
             guard isCurrentLoad(video) else { return false }
             adoptCompositionInfo(info, label: label)
-            lastAttemptedStreamURL = videoURL
+            session.lastAttemptedStreamURL = videoURL
             let compositeItem = AVPlayerItem(asset: composition)
             return await playPreparedItem(
                 compositeItem, for: video, info: info, route: PlaybackRoute(.attempt(attempt)))
@@ -762,11 +762,11 @@ extension PlaybackViewModel {
                     "[benchmark] readyToPlay — \(label)/adaptive — videoId=\(video.id) title=\(video.title)")
                 playerLog.notice("✅ [\(label)/adaptive] readyToPlay")
                 itemBecameReady(compositeItem)
-                timeToPlayMs = Int(Date().timeIntervalSince(videoLoadStartedAt) * 1000)
-                if timeToPlayMs > 4_000 {
+                session.timeToPlayMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
+                if session.timeToPlayMs > 4_000 {
                     AppLogger.logSlowVideoLoad(
                         videoId: video.id,
-                        elapsedMs: timeToPlayMs,
+                        elapsedMs: session.timeToPlayMs,
                         streamType: "\(label)/adaptive",
                         hasError: false
                     )

@@ -49,9 +49,9 @@ extension PlaybackViewModel {
     /// where it stopped instead of from the top (as SmartTube for Android reloads in place).
     func reloadInPlace(video: Video, originalError: Error?) async {
         let isLive = playerInfo?.video.isLive ?? video.isLive
-        savedPositionToRestore = ReloadPosition.resume(
-            current: currentTime, pending: savedPositionToRestore, isLive: isLive)
-        if let position = savedPositionToRestore {
+        session.savedPositionToRestore = ReloadPosition.resume(
+            current: currentTime, pending: session.savedPositionToRestore, isLive: isLive)
+        if let position = session.savedPositionToRestore {
             playerLog.notice("[recovery] reload resumes at \(Int(position))s for \(video.id)")
         }
         // The failed or stalling stream URLs are likely throttled or expired, so the retry
@@ -126,14 +126,14 @@ extension PlaybackViewModel {
                 if self.rateDropIsUnexpected(newRate: newRate) {
                     self.isPlaying = false
                     playerLog.notice("[rateObserver] player.rate→0 while isPlaying=true — syncing isPlaying=false")
-                    self.stallCount += 1
+                    self.session.stallCount += 1
                     let t = Int(self.currentTime)
                     let stallError = NSError(
                         domain: "SmartTube.PlaybackStall",
                         code: 1,
                         userInfo: [
                             NSLocalizedDescriptionKey:
-                                "player.rate→0 while isPlaying=true at t=\(t)s (stall #\(self.stallCount))"
+                                "player.rate→0 while isPlaying=true at t=\(t)s (stall #\(self.session.stallCount))"
                         ]
                     )
                     playerLog.logError(
@@ -141,7 +141,7 @@ extension PlaybackViewModel {
                         context: [
                             "video_id": self.currentVideo?.id ?? "unknown",
                             "stall_at_time": String(t),
-                            "stall_count": String(self.stallCount),
+                            "stall_count": String(self.session.stallCount),
                             "video_duration": String(Int(self.duration)),
                             "stall_trigger": "rateObserver",
                         ])
@@ -153,7 +153,7 @@ extension PlaybackViewModel {
                     // !isPlaying (already set above) rather than isPlaying, and also on
                     // !isSwappingItem to avoid interfering with intentional item swaps.
                     // Capped at 3 attempts per item, same as the notification-based path.
-                    let recoveryCount = self.stallCount
+                    let recoveryCount = self.session.stallCount
                     if recoveryCount <= 3 {
                         Task { @MainActor [weak self] in
                             try? await Task.sleep(for: PlaybackTuning.stallSelfHealWait)

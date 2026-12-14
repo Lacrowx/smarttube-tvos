@@ -81,7 +81,7 @@ extension PlaybackViewModel {
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
         let hold = beginPositionHold()
-        videoLoadStartedAt = Date()
+        session.videoLoadStartedAt = Date()
         session.exhaustiveRetryTask?.cancel()
         session.exhaustiveRetryTask = loadBoundTask { [weak self] in
             guard let self else { return }
@@ -94,8 +94,8 @@ extension PlaybackViewModel {
         // The failed URLs may stay refused, so every path below must fetch new ones.
         await invalidateStreamCaches(for: video.id)
         let isLive = playerInfo?.video.isLive ?? video.isLive
-        savedPositionToRestore = ReloadPosition.resume(
-            current: currentTime, pending: savedPositionToRestore, isLive: isLive)
+        session.savedPositionToRestore = ReloadPosition.resume(
+            current: currentTime, pending: session.savedPositionToRestore, isLive: isLive)
         // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality.
         if await tryTVPreferredCodecPlayback(video: video) { return }
         guard !Task.isCancelled else { return }

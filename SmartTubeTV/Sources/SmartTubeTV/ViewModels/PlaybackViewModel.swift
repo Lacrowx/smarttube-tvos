@@ -42,8 +42,6 @@ public final class PlaybackViewModel {
     /// enters the multi-phase stream-negotiation fallback chain. `nil` while the
     /// fast path is still in-flight or after loading completes.
     public internal(set) var retryStatusMessage: String?
-    /// Timestamp set at the start of `load(video:)` — used to log total video-start latency.
-    var videoLoadStartedAt: Date = .distantPast
     /// Video ID (and title) that `load(video:)` was last called with. Compared against
     /// `currentVideo.id` when `isPlaying` fires for the first time in each load cycle
     /// to detect a wrong-video outcome (fix236).
@@ -116,9 +114,6 @@ public final class PlaybackViewModel {
     public internal(set) var chapters: [Chapter] = []
     public internal(set) var hasPrevious: Bool = false
     public internal(set) var hasNext: Bool = false
-    /// The last stream URL handed to AVPlayer (primary or fallback). Added to logged
-    /// player errors so the exact URL that failed is visible.
-    var lastAttemptedStreamURL: URL?
     public var error: Error? {
         didSet {
             guard let error else { return }
@@ -151,11 +146,11 @@ public final class PlaybackViewModel {
                 context: [
                     "video_id": currentVideo?.id ?? "unknown",
                     "video_title": currentVideo?.title ?? "unknown",
-                    "stream_url": lastAttemptedStreamURL?.logDescription ?? "none",
+                    "stream_url": session.lastAttemptedStreamURL?.logDescription ?? "none",
                     "error_message": error.localizedDescription,
                     "error_domain": nsError.domain,
                     "error_code": "\(nsError.code)",
-                    "retry_attempts": "\(retryAttempts)",
+                    "retry_attempts": "\(session.retryAttempts)",
                     "current_time": "\(Int(currentTime))s",
                 ])
         }
@@ -235,15 +230,6 @@ public final class PlaybackViewModel {
     /// The route playing the current video after a bot check; nil when the stream came the
     /// normal way.
     var blockedNetworkRoute: BlockedNetworkRoute? { route?.blockedNetworkRoute }
-    /// Counts exhaustive retry cycles (0 = no retry yet). Set by exhaustiveRetry(video:originalError:).
-    var retryAttempts: Int = 0
-    /// Elapsed ms from `load()` to the first `readyToPlay` (low-quality fast-start frame). 0 = not yet measured.
-    var timeToPlayMs: Int = 0
-    /// Elapsed ms from `load()` to the quality-ramp task firing (readyToPlay +
-    /// `PlaybackTuning.fastStartRampDelay`). 0 = not yet measured.
-    var timeToHighQualityMs: Int = 0
-    /// Cache hit/miss summary set at load time (e.g. "pi:HIT").
-    var cacheStatusSummary: String = ""
     var itemObserverTask: Task<Void, Never>?
     var endObserverTask: Task<Void, Never>?
     /// Picks and loads what plays after the current video ended (see `handlePlaybackEnd()`).
@@ -252,8 +238,6 @@ public final class PlaybackViewModel {
     /// Observes `AVPlayerItem.duration` via KVO after `.readyToPlay` for HLS streams
     /// where the duration is `.invalid` at ready-time and arrives later. Cancelled in `stop()`.
     var durationObserverTask: Task<Void, Never>?
-    /// Number of `AVPlayerItemPlaybackStalled` (or rateObserver rate→0) events in this session.
-    var stallCount: Int = 0
     /// True while `replaceCurrentItem` is executing; guards the rate observer from
     /// treating the transient rate-drop as an unexpected external pause.
     var isSwappingItem: Bool = false
@@ -310,8 +294,6 @@ public final class PlaybackViewModel {
     }
     /// Available sleep timer durations in minutes.
     public static let sleepTimerOptions: [Int] = [15, 30, 45, 60]
-    /// Position to seek to once the AVPlayerItem is ready.
-    var savedPositionToRestore: TimeInterval?
     /// Manages watch-history state: position saving, playback-started ping,
     /// and watchtime segment reporting. See WatchtimeTracker.
     var tracker: WatchtimeTracker

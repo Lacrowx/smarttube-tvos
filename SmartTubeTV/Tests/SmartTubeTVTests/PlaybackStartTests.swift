@@ -88,14 +88,14 @@ extension CurrentQueueStoreSharedSuites {
             let video = PlaybackFixtures.video("v")
             let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
             vm.currentVideo = video
-            vm.stallCount = 4
+            vm.session.stallCount = 4
             let item = Self.installedItem(in: vm)
 
             await vm.didStartPlayback(item, video: video, info: info, route: Self.fallbackRoute)
-            #expect(vm.stallCount == 0)
+            #expect(vm.session.stallCount == 0)
 
             NotificationCenter.default.post(name: AVPlayerItem.playbackStalledNotification, object: item)
-            await waitUntil { vm.stallCount == 1 }
+            await waitUntil { vm.session.stallCount == 1 }
         }
 
         @Test("A start records its route, and the next load clears it")

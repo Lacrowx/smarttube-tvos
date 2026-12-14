@@ -105,7 +105,7 @@ extension CurrentQueueStoreSharedSuites {
 
             let expected = ["iOS \(videoId)"] + FallbackCascade.sources.map(request)
             #expect(await api.requests == expected)
-            #expect(vm.retryAttempts == 1)
+            #expect(vm.session.retryAttempts == 1)
             guard case .unavailable = vm.error as? APIError else {
                 Issue.record("expected the unplayable error, got \(String(describing: vm.error))")
                 return

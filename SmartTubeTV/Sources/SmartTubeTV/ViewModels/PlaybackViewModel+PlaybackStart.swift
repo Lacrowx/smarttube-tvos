@@ -35,7 +35,7 @@ extension PlaybackViewModel {
     /// when the player is still silent after `PlaybackTuning.stallSelfHealWait`, nudges it with
     /// a seek to the current position, up to three times per item.
     func observeStalls(of item: AVPlayerItem) {
-        stallCount = 0
+        session.stallCount = 0
         stallObserverTask?.cancel()
         // Registered now, so a stall right after the start isn't missed.
         let stalls = NotificationCenter.default.notifications(
@@ -43,9 +43,9 @@ extension PlaybackViewModel {
         stallObserverTask = Task { [weak self, weak item] in
             for await _ in stalls {
                 guard let self, let item, !Task.isCancelled, item === self.player.currentItem else { return }
-                self.stallCount += 1
+                self.session.stallCount += 1
                 self.logStall()
-                let recovery = self.stallCount
+                let recovery = self.session.stallCount
                 guard recovery <= 3 else { continue }
                 Task { [weak self] in await self?.nudgeAfterStall(item, recovery: recovery) }
             }
@@ -55,16 +55,19 @@ extension PlaybackViewModel {
     private func logStall() {
         let t = Int(currentTime)
         playerLog.notice(
-            "[stall] AVPlayerItemPlaybackStalled at t=\(t)s stall#\(stallCount) video=\(currentVideo?.id ?? "unknown")")
+            "[stall] AVPlayerItemPlaybackStalled at t=\(t)s stall#\(session.stallCount) video=\(currentVideo?.id ?? "unknown")"
+        )
         let stallError = NSError(
             domain: "SmartTube.PlaybackStall", code: 0,
-            userInfo: [NSLocalizedDescriptionKey: "AVPlayerItemPlaybackStalled at t=\(t)s (stall #\(stallCount))"])
+            userInfo: [
+                NSLocalizedDescriptionKey: "AVPlayerItemPlaybackStalled at t=\(t)s (stall #\(session.stallCount))"
+            ])
         playerLog.logError(
             stallError,
             context: [
                 "video_id": currentVideo?.id ?? "unknown",
                 "stall_at_time": String(t),
-                "stall_count": String(stallCount),
+                "stall_count": String(session.stallCount),
                 "video_duration": String(Int(duration)),
                 "stall_trigger": "AVPlayerItemPlaybackStalled",
             ])

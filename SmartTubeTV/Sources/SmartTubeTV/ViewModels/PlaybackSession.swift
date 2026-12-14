@@ -14,6 +14,28 @@ final class PlaybackSession {
     /// What plays the video (`PlaybackRoute`); nil until a route's item starts.
     var route: PlaybackRoute?
 
+    // MARK: Progress
+
+    /// When `load()` started this load (or re-opened the parked item): the start latency's origin.
+    @ObservationIgnored var videoLoadStartedAt = Date()
+    /// Elapsed ms from `load()` to the first `readyToPlay` (low-quality fast-start frame);
+    /// 0 = not yet measured.
+    @ObservationIgnored var timeToPlayMs = 0
+    /// Elapsed ms from `load()` to the quality-ramp task firing (readyToPlay +
+    /// `PlaybackTuning.fastStartRampDelay`); 0 = not yet measured.
+    @ObservationIgnored var timeToHighQualityMs = 0
+    /// Cache hit/miss summary set at load time (e.g. "pi:HIT").
+    @ObservationIgnored var cacheStatusSummary = ""
+    /// Fallback passes run (0 = no retry yet), set by `exhaustiveRetry`.
+    @ObservationIgnored var retryAttempts = 0
+    /// The last stream URL handed to AVPlayer (primary or fallback), added to logged player
+    /// errors so the exact URL that failed is visible.
+    @ObservationIgnored var lastAttemptedStreamURL: URL?
+    /// Position to seek to once the next item is ready.
+    @ObservationIgnored var savedPositionToRestore: TimeInterval?
+    /// `AVPlayerItemPlaybackStalled` (or rate→0) events of the playing item.
+    var stallCount = 0
+
     // MARK: Answers
 
     /// The VisionOS player request for the tvOS VP9/AV1 path, started at the top of
@@ -49,6 +71,14 @@ final class PlaybackSession {
 
     init(generation: Int = 0) {
         self.generation = generation
+    }
+
+    /// The parked item is re-opened: the start latency is measured again from now.
+    func restartClock() {
+        videoLoadStartedAt = Date()
+        timeToPlayMs = 0
+        timeToHighQualityMs = 0
+        cacheStatusSummary = ""
     }
 
     /// Cancels every task this load started.

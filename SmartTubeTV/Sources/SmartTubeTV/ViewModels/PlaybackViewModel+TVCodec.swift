@@ -193,7 +193,7 @@ extension PlaybackViewModel {
         playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)
-        lastAttemptedStreamURL = ladder.first?.url
+        session.lastAttemptedStreamURL = ladder.first?.url
         // The loader is kept only once its item is the player's: a swap that aborts must leave
         // the current item with its own loader.
         let item = AVPlayerItem(asset: asset)

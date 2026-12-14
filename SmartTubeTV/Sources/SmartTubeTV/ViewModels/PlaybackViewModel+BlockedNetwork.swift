@@ -161,7 +161,7 @@ extension PlaybackViewModel {
         guard
             let server = await WebMRemuxServer.prepare(
                 ladder: ladder, hdr: hdr, audio: audio, userAgent: InnerTubeClients.MWEB.userAgent),
-            let playlistURL = await server.start(atSeconds: savedPositionToRestore)
+            let playlistURL = await server.start(atSeconds: session.savedPositionToRestore)
         else {
             blockedLog.error("[\(label, privacy: .public)] server could not start")
             return false
@@ -174,10 +174,10 @@ extension PlaybackViewModel {
         playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)
-        lastAttemptedStreamURL = ladder.first?.url
+        session.lastAttemptedStreamURL = ladder.first?.url
         // The playlist already starts at the resume position (EXT-X-START); no seek afterwards.
-        let resumePosition = savedPositionToRestore
-        savedPositionToRestore = nil
+        let resumePosition = session.savedPositionToRestore
+        session.savedPositionToRestore = nil
         let item = AVPlayerItem(url: playlistURL)
         // The server is kept only once its item is the player's: a swap that aborts must leave
         // the current item with its own server.
@@ -192,7 +192,7 @@ extension PlaybackViewModel {
             webMRemuxServer?.stop()
             webMRemuxServer = nil
         }
-        savedPositionToRestore = resumePosition
+        session.savedPositionToRestore = resumePosition
         blockedLog.notice("[\(label, privacy: .public)] failed")
         return false
     }

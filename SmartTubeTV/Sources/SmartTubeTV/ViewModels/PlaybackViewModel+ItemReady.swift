@@ -13,8 +13,8 @@ extension PlaybackViewModel {
         releaseRouteHelpers(notServing: item)
         isQualityChangePending = false
         adoptDuration(of: item)
-        if let pos = savedPositionToRestore, pos > 0 {
-            savedPositionToRestore = nil
+        if let pos = session.savedPositionToRestore, pos > 0 {
+            session.savedPositionToRestore = nil
             seek(to: pos)
         }
         loadAudioTracks(from: item)

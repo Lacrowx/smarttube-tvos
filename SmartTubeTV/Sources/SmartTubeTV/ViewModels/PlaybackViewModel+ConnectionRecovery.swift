@@ -81,8 +81,8 @@ extension PlaybackViewModel {
         guard !Task.isCancelled, isPlaying, player.currentItem === item else { return }
         recoveryLog.notice("[recovery] \(host) → \(mirror.host() ?? "?") at \(Int(speed / 1000)) kbit/s")
         StreamHosts.shared.markSlow(host)
-        savedPositionToRestore = currentTime
-        videoLoadStartedAt = Date()
+        session.savedPositionToRestore = currentTime
+        session.videoLoadStartedAt = Date()
         // Keeps the position while the new item isn't ready.
         let hold = beginPositionHold()
         defer { endPositionHold(hold) }
@@ -93,7 +93,7 @@ extension PlaybackViewModel {
 
     /// A media file of the stream playing now, on the server it comes from.
     private func currentStreamFileURL() async -> URL? {
-        if route?.isAV1 == true { return lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
+        if route?.isAV1 == true { return session.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
         guard let variant = hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
         var request = URLRequest(url: variant, timeoutInterval: 8)
         request.setValue(InnerTubeClients.VisionOS.userAgent, forHTTPHeaderField: "User-Agent")

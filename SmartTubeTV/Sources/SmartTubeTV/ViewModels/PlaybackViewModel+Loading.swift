@@ -13,10 +13,6 @@ extension PlaybackViewModel {
             "[load] load() called — id=\(video.id) currentVideo=\(self.currentVideo?.id ?? "nil") isLoading=\(self.isLoading) player.item=\(self.player.currentItem != nil)"
         )
         playerLog.notice("[benchmark] load started — videoId=\(video.id) title=\(video.title)")
-        videoLoadStartedAt = Date()
-        timeToPlayMs = 0
-        timeToHighQualityMs = 0
-        cacheStatusSummary = ""
         if currentVideo?.id == video.id, !isLoading {
             playerLog.notice("[load] re-opening same video \(video.id) — stop() may have deactivated AVAudioSession")
         } else if let prev = currentVideo, prev.id != video.id, !isLoading {
@@ -48,6 +44,7 @@ extension PlaybackViewModel {
             // The parked item plays on, so its session (route, answers) stays, under a new
             // generation: tasks still running for the last load must not write this one's state.
             session.generation &+= 1
+            session.restartClock()
             parkedVideoId = nil
             currentVideo = video
             isLoading = false
@@ -124,8 +121,6 @@ extension PlaybackViewModel {
         relatedVideos = []
         hasNext = false
         sponsorSegments = []
-        savedPositionToRestore = nil
-        lastAttemptedStreamURL = nil
         captionsManager.reset()
         audioManager.reset()
         endCards = []
@@ -141,7 +136,6 @@ extension PlaybackViewModel {
         intendedVideoTitle = video.title
         pendingWrongVideoCheck = true
         hasPrevious = !history.isEmpty
-        retryAttempts = 0
         qualityManager.reset()
         isQualityChangePending = false
         av1PlaylistLoader = nil
@@ -179,7 +173,6 @@ extension PlaybackViewModel {
         setupRateObserver()
         setupPlaybackFailureObservers()
         isLoading = true
-        stallCount = 0
         // Note: isLoading = false is set in the AVPlayerItem .readyToPlay observer so the
         // spinner stays visible until the first frame is actually ready. It was previously
         // cleared after player.rate was set, which dismissed the spinner before buffering
@@ -220,7 +213,7 @@ extension PlaybackViewModel {
             } else {
                 playerLog.notice("PREFETCH_MISS: \(video.id) — \(cacheVerdict)")
             }
-            self.cacheStatusSummary = "pi:\(cached.playerInfo != nil ? "HIT" : "MISS")"
+            self.session.cacheStatusSummary = "pi:\(cached.playerInfo != nil ? "HIT" : "MISS")"
 
             // Apply cached DeArrow overrides (community title / thumbnail timestamp).
             // Done immediately after consume() so VideoCardView can show the override
@@ -358,7 +351,7 @@ extension PlaybackViewModel {
                 await VideoStateStore.shared.clear(videoId: video.id)
                 playerLog.notice("Not restoring position for \(video.id): finished on another device")
             } else if let pos = savedState?.position, pos > 5 {
-                savedPositionToRestore = pos
+                session.savedPositionToRestore = pos
                 playerLog.notice("Restoring position \(Int(pos))s for \(video.id)")
             }
             // Filter the quality picker to only heights that the HLS manifest actually
@@ -444,7 +437,7 @@ extension PlaybackViewModel {
                 playerLog.notice("Initial quality Auto — unconstrained (no resolution/bitrate cap)")
             }
             playerLog.notice("Starting AVPlayer with: \(initialStreamURL.logDescription)")
-            lastAttemptedStreamURL = initialStreamURL
+            session.lastAttemptedStreamURL = initialStreamURL
             // HLS manifests get the browser UA plus Origin + Referer, which unlocks the
             // higher-quality variants. Muxed/adaptive direct URLs are signed for the iOS
             // client — use the iOS UA.
@@ -496,8 +489,8 @@ extension PlaybackViewModel {
                     guard let self, !Task.isCancelled else { return }
                     switch status {
                     case .readyToPlay:
-                        let elapsedMs = Int(Date().timeIntervalSince(self.videoLoadStartedAt) * 1000)
-                        self.timeToPlayMs = elapsedMs
+                        let elapsedMs = Int(Date().timeIntervalSince(self.session.videoLoadStartedAt) * 1000)
+                        self.session.timeToPlayMs = elapsedMs
                         playerLog.notice(
                             "✅ AVPlayerItem readyToPlay — video=\(self.currentVideo?.id ?? "nil") rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue) isAudioOnlyMode=\(self.isAudioOnlyMode)"
                         )
@@ -526,7 +519,8 @@ extension PlaybackViewModel {
                             Task { [weak self, weak readyItem = item] in
                                 try? await Task.sleep(for: PlaybackTuning.fastStartRampDelay)
                                 guard let self, !Task.isCancelled else { return }
-                                self.timeToHighQualityMs = Int(Date().timeIntervalSince(self.videoLoadStartedAt) * 1000)
+                                self.session.timeToHighQualityMs = Int(
+                                    Date().timeIntervalSince(self.session.videoLoadStartedAt) * 1000)
                                 // Reset to system default so scrubbing has a comfortable
                                 // forward buffer after the first frame is on screen.
                                 readyItem?.preferredForwardBufferDuration = 0

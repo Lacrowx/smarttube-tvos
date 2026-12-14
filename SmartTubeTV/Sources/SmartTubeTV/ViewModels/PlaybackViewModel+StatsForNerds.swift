@@ -110,10 +110,10 @@ extension PlaybackViewModel {
             droppedFrames: droppedFrames,
             stalls: stalls,
             pendingQualityLabel: qualityManager.pendingQualityLabel,
-            timeToPlayMs: timeToPlayMs,
-            timeToHighQualityMs: timeToHighQualityMs,
-            cacheStatus: cacheStatusSummary,
-            streamURL: lastAttemptedStreamURL.map {
+            timeToPlayMs: session.timeToPlayMs,
+            timeToHighQualityMs: session.timeToHighQualityMs,
+            cacheStatus: session.cacheStatusSummary,
+            streamURL: session.lastAttemptedStreamURL.map {
                 let host = $0.host ?? ""
                 let components = $0.pathComponents.filter { $0 != "/" }.prefix(3)
                 let path = components.isEmpty ? "" : "/" + components.joined(separator: "/")
