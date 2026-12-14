@@ -104,7 +104,7 @@ public struct LibraryView: View {
 
             Group {
                 if selectedSection == .channels {
-                    if vm.channels.isEmpty && vm.isLoading {
+                    if vm.channels.isEmpty && vm.isAwaitingContent {
                         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if vm.channels.isEmpty {
                         emptyLibraryView
@@ -115,9 +115,9 @@ public struct LibraryView: View {
                     }
                 } else if !auth.isSignedIn && selectedSection != .subscriptions {
                     segmentSignInPrompt
-                } else if vm.isLoading && vm.displayedVideos.isEmpty {
+                } else if vm.isAwaitingContent && vm.displayedVideos.isEmpty {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if vm.displayedVideos.isEmpty && !vm.isLoading {
+                } else if vm.displayedVideos.isEmpty {
                     emptyLibraryView
                 } else {
                     let videos = vm.displayedVideos

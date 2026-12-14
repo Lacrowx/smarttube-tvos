@@ -42,6 +42,9 @@ public final class LibraryViewModel {
     /// When the section last finished loading; nil while it loads or before.
     public private(set) var loadedAt: Date?
     public var error: Error?
+    /// Loading, or not loaded yet (the first load starts when the tab shows): a spinner, not
+    /// the empty state.
+    public var isAwaitingContent: Bool { isLoading || (loadedAt == nil && error == nil) }
     /// What Settings leave out (`FeedFilter`): `displayedVideos` doesn't show it.
     public var filter = FeedFilter()
 

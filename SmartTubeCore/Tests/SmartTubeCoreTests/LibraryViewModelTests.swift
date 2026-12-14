@@ -149,6 +149,19 @@ struct LibraryViewModelTests {
         #expect(mock.calls.isEmpty)
     }
 
+    @Test("before its first load and while loading the section awaits content; a failure ends it")
+    func awaitingContent() async {
+        struct Failure: Error {}
+        let mock = MockInnerTubeAPI()
+        mock.errorToThrow = Failure()
+        let vm = LibraryViewModel(api: mock, section: .playlists)
+        #expect(vm.isAwaitingContent)
+
+        vm.loadIfNeeded()
+        await waitForTasks(until: { vm.error != nil })
+        #expect(!vm.isAwaitingContent)
+    }
+
     // MARK: Paging
 
     @Test("a reload while a page is queued leaves paging usable")
