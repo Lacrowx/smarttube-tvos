@@ -48,7 +48,7 @@ extension CurrentQueueStoreSharedSuites {
         func blockedSignedInUsesTVSignIn() async {
             let api = FakePlaybackAPI()
             let cache = FakePreloadCache()
-            await api.answer(.iOS, with: .failure(APIError.ipBlocked("bot check")))
+            await api.answer(.iOS, with: .failure(APIError.ipBlocked("blocked")))
             await api.answer(.tvSignIn, with: .success(PlaybackFixtures.streamlessInfo(videoId, from: "TVSignIn")))
             let vm = PlaybackFixtures.player(api: api, cache: cache)
             vm.hasAuthToken = true
@@ -71,7 +71,7 @@ extension CurrentQueueStoreSharedSuites {
         func blockedSignedOutReportsBlock() async {
             let api = FakePlaybackAPI()
             let cache = FakePreloadCache()
-            await api.answer(.iOS, with: .failure(APIError.ipBlocked("bot check")))
+            await api.answer(.iOS, with: .failure(APIError.ipBlocked("blocked")))
             let vm = PlaybackFixtures.player(api: api, cache: cache)
 
             vm.load(video: PlaybackFixtures.video(videoId))
