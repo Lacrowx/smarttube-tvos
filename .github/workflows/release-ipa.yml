@@ -1,5 +1,7 @@
 # Attaches an unsigned SmartTube-<version>.ipa to every published release, for sideloading tools
 # that sign the app themselves (e.g. atvloadly). Based on lupomancer's build-ipa workflow.
+# A beta is a pre-release tagged v<version>-beta.<n>, e.g. v6.1-beta.2; it is built as <version>
+# without a version bump on the branch.
 name: Release IPA
 on:
   release:
@@ -7,8 +9,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build and attach the IPA to (e.g. v5.7)"
+        description: "Release tag to build and attach the IPA to (e.g. v5.7 or v6.1-beta.2)"
         required: true
+  # The Beta workflow publishes with the workflow token, which starts no `release` workflows.
+  workflow_call:
+    inputs:
+      tag: { type: string, required: true }
 permissions:
   contents: write
 concurrency: { group: "release-ipa-${{ inputs.tag || github.event.release.tag_name }}" }
@@ -21,6 +27,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { ref: "refs/tags/${{ env.TAG }}" }
+      # The app updates to the latest release on Stable, so a beta must never be one.
+      - name: Check the tag and the release's kind
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+(\.[0-9]+){0,2}(-beta\.[0-9]+)?$ ]]; then
+            echo "::error::Tag $TAG is neither vX.Y[.Z] nor vX.Y[.Z]-beta.N"; exit 1
+          fi
+          PRERELEASE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease -q .isPrerelease)
+          if [[ "$TAG" == *-beta.* ]]; then
+            [ "$PRERELEASE" = true ] || { echo "::error::Beta $TAG must be published as a pre-release"; exit 1; }
+            BASE=${TAG%%-beta.*}
+            echo "BETA_OF=${BASE#v}" >> "$GITHUB_ENV"
+          else
+            [ "$PRERELEASE" = false ] || { echo "::error::Release $TAG must not be a pre-release"; exit 1; }
+          fi
       - name: Select newest Xcode
         run: |
           XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
@@ -31,13 +53,19 @@ jobs:
           xcodebuild archive -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS" \
             -configuration Release -destination "generic/platform=tvOS" \
             -archivePath build/SmartTube.xcarchive -derivedDataPath build/derived \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" -quiet
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            ${BETA_OF:+MARKETING_VERSION="$BETA_OF"} -quiet
       - name: Package IPA
         run: |
           APP="build/SmartTube.xcarchive/Products/Applications/SmartTube tvOS.app"
           VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
-          if [ "v$VERSION" != "$TAG" ]; then
+          if [ "v$VERSION" != "${TAG%%-beta.*}" ]; then
             echo "::error::App version $VERSION does not match tag $TAG"; exit 1
+          fi
+          # The app's version can only be numbers; this tells a beta which beta it is.
+          if [[ "$TAG" == *-beta.* ]]; then
+            VERSION=${TAG#v}
+            /usr/libexec/PlistBuddy -c "Add :SmartTubeReleaseVersion string $VERSION" "$APP/Info.plist"
           fi
           mkdir -p build/ipa/Payload
           cp -R "$APP" build/ipa/Payload/SmartTube.app

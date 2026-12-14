@@ -1,0 +1,66 @@
+# Publishes a beta of the branch it runs on (normally dev): tags the commit v<version>-beta.<n>,
+# publishes a pre-release with notes from its commits since the last tag (scripts/next-beta.sh),
+# then builds and attaches the IPA.
+name: Beta
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release the beta leads to, e.g. 6.1 (empty: the minor version after the latest release)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Only work out the tag and notes; publish nothing"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  actions: read
+concurrency: { group: beta }
+# With pipefail, which the default shell lacks: a failing script before `| tee` fails the step.
+defaults:
+  run: { shell: bash }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.next.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Work out the tag and notes
+        id: next
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/next-beta.sh "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+      # A beta reaches testers' Apple TVs on its own, so it gets only commits that passed CI.
+      - name: Check CI passed on this commit
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow CI --commit "$GITHUB_SHA" --event push \
+            --json conclusion -q '.[0].conclusion')
+          if [ "$status" != success ]; then
+            echo "::error::CI hasn't passed on $GITHUB_SHA (${status:-no run, or still running}). Wait for it or fix it, then run Beta again."
+            exit 1
+          fi
+      - name: Publish the pre-release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.next.outputs.tag }}
+          TITLE: ${{ steps.next.outputs.title }}
+          NOTES: ${{ steps.next.outputs.notes_file }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "$TITLE" --notes-file "$NOTES"
+  ipa:
+    needs: publish
+    if: ${{ !inputs.dry_run }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-ipa.yml
+    with:
+      tag: ${{ needs.publish.outputs.tag }}
