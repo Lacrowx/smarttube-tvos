@@ -210,9 +210,9 @@ extension InnerTubeAPI {
         tubeLog.notice(
             "fetchShorts search → \(searchGroup.videos.count, privacy: .public) total, \(shorts.count, privacy: .public) kept as shorts (\(dropped.count, privacy: .public) dropped), token=\(searchGroup.nextPageToken.map { String($0.prefix(16)) + "\u{2026}" } ?? "nil", privacy: .public)"
         )
-        // Tag token with "srch:" so fetchShortsMore() uses only the search continuation path.
         return VideoGroup(
-            title: "Shorts", videos: shorts, nextPageToken: searchGroup.nextPageToken.map { "srch:" + $0 })
+            title: "Shorts", videos: shorts,
+            nextPageToken: searchGroup.nextPageToken.map { Self.shortsSearchTokenPrefix + $0 })
     }
 
     /// Splits "#shorts" search results into Shorts and the rest. Videos the parser flagged
@@ -234,133 +234,23 @@ extension InnerTubeAPI {
         return (shorts, dropped)
     }
 
+    /// The next page of `fetchShorts`: its tokens are "#shorts" search continuations tagged
+    /// with `shortsSearchTokenPrefix`. A token without the tag is sent to search as it is.
     public func fetchShortsMore(continuationToken: String) async throws -> VideoGroup {
-        // InnerTube continuation tokens are client-specific: a token issued by one
-        // client (e.g. postTV) returns HTTP 400 when sent to a different client
-        // (e.g. WEB). fetchShorts() embeds a source prefix in every token it returns
-        // so we can route the continuation to the correct client without retrying all.
-        //
-        // Prefix  Client         Auth needed
-        // "stv:"  postTV         yes (Bearer)
-        // "stvc:" postTVCategory no
-        // "web:"  WEB browse     no
-        // "srch:" search         no
-        // ""      legacy         try-all (backward compat)
-        let (source, rawToken): (String, String) = {
-            let tagged: [(String, String)] = [
-                ("stv:", "stv"), ("stvc:", "stvc"), ("web:", "web"), ("srch:", "srch"),
-            ]
-            for (prefix, tag) in tagged where continuationToken.hasPrefix(prefix) {
-                return (tag, String(continuationToken.dropFirst(prefix.count)))
-            }
-            return ("", continuationToken)
-        }()
+        let prefix = Self.shortsSearchTokenPrefix
+        let rawToken =
+            continuationToken.hasPrefix(prefix) ? String(continuationToken.dropFirst(prefix.count)) : continuationToken
+        tubeLog.notice("fetchShortsMore token=\(rawToken.prefix(16), privacy: .public)…")
+        let group = try await search(query: "#shorts", continuationToken: rawToken)
+        let (shorts, dropped) = Self.shortsFromSearch(group.videos, label: "fetchShortsMore")
         tubeLog.notice(
-            "fetchShortsMore source=\(source.isEmpty ? "legacy" : source, privacy: .public) token=\(rawToken.prefix(16), privacy: .public)…"
+            "fetchShortsMore search → \(group.videos.count, privacy: .public) total, \(shorts.count, privacy: .public) kept (\(dropped.count, privacy: .public) dropped), nextToken=\(group.nextPageToken != nil ? "yes" : "no", privacy: .public)"
         )
-        let isAuth = authToken != nil
-
-        switch source {
-        case "stv":
-            let body = makeBody(client: .tv, continuationToken: rawToken)
-            let data = try await send(profile: .tv, endpoint: "browse", body: body)
-            let group = try parseVideoGroup(from: data, title: "Shorts")
-            let shorts = group.videos.filter { $0.isShort }
-            tubeLog.notice(
-                "fetchShortsMore postTV → \(group.videos.count, privacy: .public) videos, \(shorts.count, privacy: .public) shorts"
-            )
-            return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken.map { "stv:" + $0 })
-
-        case "stvc":
-            let body = makeBody(client: .tv, continuationToken: rawToken)
-            let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
-            let group = try parseVideoGroup(from: data, title: "Shorts")
-            let shorts = group.videos.filter { $0.isShort }
-            tubeLog.notice(
-                "fetchShortsMore postTVCategory → \(group.videos.count, privacy: .public) videos, \(shorts.count, privacy: .public) shorts"
-            )
-            return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken.map { "stvc:" + $0 })
-
-        case "web":
-            let body = makeBody(client: .web, continuationToken: rawToken)
-            let data = try await send(profile: .web, endpoint: "browse", body: body)
-            let group = try parseVideoGroup(from: data, title: "Shorts")
-            let shorts = group.videos.filter { $0.isShort }
-            tubeLog.notice(
-                "fetchShortsMore WEB → \(group.videos.count, privacy: .public) videos, \(shorts.count, privacy: .public) shorts"
-            )
-            return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken.map { "web:" + $0 })
-
-        case "srch":
-            let group = try await search(query: "#shorts", continuationToken: rawToken)
-            let (shorts, dropped) = Self.shortsFromSearch(group.videos, label: "fetchShortsMore")
-            tubeLog.notice(
-                "fetchShortsMore search → \(group.videos.count, privacy: .public) total, \(shorts.count, privacy: .public) kept (\(dropped.count, privacy: .public) dropped), nextToken=\(group.nextPageToken != nil ? "yes" : "no", privacy: .public)"
-            )
-            return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken.map { "srch:" + $0 })
-
-        default:
-            // Legacy un-prefixed token (from older app versions): try all clients as before.
-            if isAuth {
-                do {
-                    let body = makeBody(client: .tv, continuationToken: rawToken)
-                    let data = try await send(profile: .tv, endpoint: "browse", body: body)
-                    let group = try parseVideoGroup(from: data, title: "Shorts")
-                    let shorts = group.videos.filter { $0.isShort }
-                    let token = group.nextPageToken.map { String($0.prefix(16)) + "…" } ?? "nil"
-                    tubeLog.notice(
-                        "fetchShortsMore postTV → \(group.videos.count, privacy: .public) videos, \(shorts.count, privacy: .public) shorts, token=\(token, privacy: .public)"
-                    )
-                    if !group.videos.isEmpty {
-                        return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken)
-                    }
-                } catch {
-                    tubeLog.notice("fetchShortsMore postTV failed (\(error, privacy: .public)) — trying postTVCategory")
-                }
-            }
-
-            do {
-                let body = makeBody(client: .tv, continuationToken: rawToken)
-                let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
-                let group = try parseVideoGroup(from: data, title: "Shorts")
-                let shorts = group.videos.filter { $0.isShort }
-                let token = group.nextPageToken.map { String($0.prefix(16)) + "…" } ?? "nil"
-                tubeLog.notice(
-                    "fetchShortsMore postTVCategory → \(group.videos.count, privacy: .public) videos, \(shorts.count, privacy: .public) shorts, token=\(token, privacy: .public)"
-                )
-                if !group.videos.isEmpty {
-                    return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken)
-                }
-            } catch {
-                tubeLog.notice("fetchShortsMore postTVCategory failed (\(error, privacy: .public)) — trying WEB")
-            }
-
-            do {
-                let body = makeBody(client: .web, continuationToken: rawToken)
-                let data = try await send(profile: .web, endpoint: "browse", body: body)
-                let group = try parseVideoGroup(from: data, title: "Shorts")
-                let shorts = group.videos.filter { $0.isShort }
-                let token = group.nextPageToken.map { String($0.prefix(16)) + "\u{2026}" } ?? "nil"
-                tubeLog.notice(
-                    "fetchShortsMore WEB → \(group.videos.count, privacy: .public) videos, \(shorts.count, privacy: .public) shorts, token=\(token, privacy: .public)"
-                )
-                if !group.videos.isEmpty {
-                    return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken)
-                }
-            } catch {
-                tubeLog.notice("fetchShortsMore WEB failed (\(error, privacy: .public)) — trying search continuation")
-            }
-
-            // Last resort: search continuation token.
-            let searchGroup = try await search(query: "#shorts", continuationToken: rawToken)
-            let searchShorts = searchGroup.videos.filter { $0.isShort }
-            let searchToken = searchGroup.nextPageToken.map { String($0.prefix(16)) + "\u{2026}" } ?? "nil"
-            tubeLog.notice(
-                "fetchShortsMore search → \(searchGroup.videos.count, privacy: .public) total, \(searchShorts.count, privacy: .public) shorts, token=\(searchToken, privacy: .public)"
-            )
-            return VideoGroup(title: "Shorts", videos: searchShorts, nextPageToken: searchGroup.nextPageToken)
-        }
+        return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken.map { prefix + $0 })
     }
+
+    /// Tags the Shorts feed's search continuations.
+    static let shortsSearchTokenPrefix = "srch:"
 
     // MARK: - Category sections
 

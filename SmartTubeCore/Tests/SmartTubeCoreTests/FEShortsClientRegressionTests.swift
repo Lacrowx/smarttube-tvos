@@ -5,18 +5,12 @@ import Testing
 
 // MARK: - FEShortsClientRegressionTests
 //
-// Regression tests for task #96: fetchShorts and fetchShortsMore must use the
-// TVHTML5 client context, not the WEB client context, when making authenticated
-// InnerTube browse requests.
+// Regression tests for task #96: the device-code OAuth token is bound to TVHTML5, and
+// YouTube answers HTTP 400 when it comes with a WEB client body. fetchShorts and
+// fetchShortsMore now page through the signed-out WEB "#shorts" search, so they must never
+// send the TV token.
 //
-// Root cause: the device-code OAuth token is bound to TVHTML5. When the WEB
-// client body is sent with this token, YouTube returns HTTP 400. All other auth
-// endpoints correctly use tvClientContext; fetchShorts and fetchShortsMore had
-// a regression that switched them to webClientContext, causing Shorts to show
-// no videos on cold launch.
-//
-// These tests intercept the outgoing URLRequest via URLProtocol and verify the
-// TV token is only ever sent with a `"clientName": "TVHTML5"` body.
+// These tests intercept the outgoing URLRequest via URLProtocol.
 
 // MARK: - URLProtocol helper
 
@@ -136,39 +130,21 @@ struct FEShortsClientRegressionTests {
 
     // MARK: - fetchShortsMore
 
-    /// Verifies that fetchShortsMore sends `clientName: "TVHTML5"`.
-    ///
-    /// Continuation tokens are client-scoped: a token from a TVHTML5 FEshorts
-    /// response must be submitted with TVHTML5 context to work correctly.
-    @Test("fetchShortsMore sends TVHTML5 clientName")
-    func fetchShortsMoreSendsTVClient() async throws {
+    /// `fetchShorts` pages through a "#shorts" search, so its tokens go back to the
+    /// signed-out WEB search, untagged, and never with the TV token.
+    @Test("fetchShortsMore continues the #shorts search without the TV token")
+    func fetchShortsMoreContinuesSearch() async throws {
         BodyCapturingURLProtocol.capturedBody = nil
+        BodyCapturingURLProtocol.capturedAuthorization = nil
         let api = makeTestAPI(authToken: "fake-tv-oauth-token")
 
-        _ = try? await api.fetchShortsMore(continuationToken: "test-continuation-token-12345")
+        _ = try? await api.fetchShortsMore(continuationToken: "srch:test-continuation-token-12345")
 
-        let bodyData = try #require(
-            BodyCapturingURLProtocol.capturedBody,
-            "URLProtocol should have captured the POST body"
-        )
-        let json = try #require(
-            try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
-            "Request body must be valid JSON"
-        )
-
-        let context = json["context"] as? [String: Any]
-        let clientDict = context?["client"] as? [String: Any]
-
-        #expect(
-            clientDict?["clientName"] as? String == "TVHTML5",
-            """
-            fetchShortsMore must use TVHTML5 client.
-            Found clientName=\(String(describing: clientDict?["clientName"]))
-            """
-        )
-        #expect(
-            json["continuation"] as? String == "test-continuation-token-12345",
-            "fetchShortsMore must forward the continuation token in the body"
-        )
+        let bodyData = try #require(BodyCapturingURLProtocol.capturedBody)
+        let json = try #require(try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any])
+        let client = (json["context"] as? [String: Any])?["client"] as? [String: Any]
+        #expect(client?["clientName"] as? String == "WEB")
+        #expect(json["continuation"] as? String == "test-continuation-token-12345")
+        #expect(BodyCapturingURLProtocol.capturedAuthorization == nil)
     }
 }
