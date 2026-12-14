@@ -9,11 +9,13 @@ import SwiftUI
 
 public struct LibraryView: View {
     @Environment(AuthService.self) private var auth
-    @Environment(BrowseViewModel.self) private var browseVM
+    @Environment(\.innerTubeAPI) private var api
     @Environment(\.videoPlayer) private var player
     @Environment(\.navigate) private var navigate
     @Environment(SettingsStore.self) private var store
     @State private var selectedSection: LibrarySection = .subscriptions
+    @State private var model = LazyModel<LibraryViewModel>()
+    private var vm: LibraryViewModel { model { LibraryViewModel(api: api, section: selectedSection.model) } }
     @State private var scrollStore = ScrollOffsetStore()
     @State private var savedScrollOffset: CGFloat?
     @State private var restoreOffset: CGFloat?
@@ -37,7 +39,7 @@ public struct LibraryView: View {
             case .playlists, .channels: return .playlists
             }
         }
-        var browseSectionType: BrowseSection.SectionType {
+        var model: LibraryViewModel.Section {
             switch self {
             case .subscriptions: return .subscriptions
             case .history: return .history
@@ -102,31 +104,30 @@ public struct LibraryView: View {
 
             Group {
                 if selectedSection == .channels {
-                    if browseVM.subscribedChannels.isEmpty && browseVM.isLoading {
+                    if vm.channels.isEmpty && vm.isLoading {
                         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else if browseVM.subscribedChannels.isEmpty {
+                    } else if vm.channels.isEmpty {
                         emptyLibraryView
                     } else {
-                        ChannelListView(channels: browseVM.subscribedChannels) { channel in
+                        ChannelListView(channels: vm.channels) { channel in
                             navigate?(.channel(id: channel.id))
                         }
                     }
                 } else if !auth.isSignedIn && selectedSection != .subscriptions {
                     segmentSignInPrompt
-                } else if browseVM.isLoading && browseVM.videoGroups.flatMap({ $0.videos }).isEmpty {
+                } else if vm.isLoading && vm.displayedVideos.isEmpty {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if browseVM.videoGroups.flatMap({ $0.videos }).isEmpty && !browseVM.isLoading {
+                } else if vm.displayedVideos.isEmpty && !vm.isLoading {
                     emptyLibraryView
                 } else {
-                    let videos = FeedFilter(store.settings, for: selectedSection.feed)
-                        .apply(browseVM.videoGroups.flatMap { $0.videos })
+                    let videos = vm.displayedVideos
                     ScrollView {
                         // KVO reader — always present; writes to ScrollOffsetStore
                         // without triggering SwiftUI re-renders on every scroll tick.
                         ScrollOffsetReader(store: scrollStore)
                             .frame(width: 0, height: 0)
 
-                        if browseVM.isLoading && videos.isEmpty {
+                        if vm.isLoading && videos.isEmpty {
                             ProgressView().frame(maxWidth: .infinity).padding()
                         }
                         if selectedSection == .playlists, queueVideosCount > 0 {
@@ -141,11 +142,7 @@ public struct LibraryView: View {
                                     player?.play(video)
                                 }
                             },
-                            onNearEnd: {
-                                if let last = videos.last {
-                                    browseVM.loadMoreIfNeeded(lastVideo: last)
-                                }
-                            }
+                            onNearEnd: { vm.loadMore() }
                         )
                         // Offset restorer — always present; no-op when restoreOffset is nil.
                         ScrollOffsetRestorer(targetOffset: restoreOffset) {
@@ -153,7 +150,7 @@ public struct LibraryView: View {
                         }
                         .frame(width: 0, height: 0)
 
-                        if browseVM.isLoading && !videos.isEmpty {
+                        if vm.isLoading && !videos.isEmpty {
                             ProgressView().frame(maxWidth: .infinity).padding()
                         }
                     }
@@ -162,13 +159,17 @@ public struct LibraryView: View {
             // Fill the space below the chips, so a short empty state doesn't pull them down.
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .onChange(of: selectedSection) { _, section in
-            browseVM.select(
-                section: BrowseSection(
-                    id: section.id,
-                    title: section.rawValue,
-                    type: section.browseSectionType
-                ))
+        .onChange(of: selectedSection) { _, section in vm.select(section.model) }
+        .onChange(of: FeedFilter(store.settings, for: selectedSection.feed), initial: true) { _, filter in
+            vm.filter = filter
+        }
+        .onChange(of: store.settings.historyState, initial: true) { _, state in
+            vm.updateHistoryEnabled(state == .enabled)
+        }
+        // Signing in or out reloads; the first time, this is the first load.
+        .task(id: auth.accessToken) {
+            await vm.updateAuthToken(auth.accessToken)
+            vm.loadIfNeeded()
         }
         // Save the offset when a player opens; restore it when the player closes.
         .onChange(of: player?.video) { old, new in
@@ -188,12 +189,6 @@ public struct LibraryView: View {
             }
         }
         .onAppear {
-            browseVM.select(
-                section: BrowseSection(
-                    id: selectedSection.id,
-                    title: selectedSection.rawValue,
-                    type: selectedSection.browseSectionType
-                ))
             // Restore scroll position when returning from the player, another tab,
             // or any navigation that caused onDisappear to fire.
             if let saved = savedScrollOffset {
@@ -241,14 +236,7 @@ public struct LibraryView: View {
     }
 
     private func reloadSection() {
-        browseVM.loadContent(
-            for: BrowseSection(
-                id: selectedSection.id,
-                title: selectedSection.rawValue,
-                type: selectedSection.browseSectionType
-            ),
-            refresh: true
-        )
+        vm.reload()
     }
 
     @ViewBuilder private var emptyLibraryView: some View {

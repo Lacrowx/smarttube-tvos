@@ -26,7 +26,7 @@ public struct LocalChannel: Codable, Hashable, Sendable, Identifiable {
 // MARK: - Channel conversion
 
 extension LocalChannel {
-    /// Converts to the shared Channel model used across views and BrowseViewModel.
+    /// Converts to the shared Channel model used across views and LibraryViewModel.
     public func toChannel() -> Channel {
         Channel(id: id, title: title, thumbnailURL: thumbnailURL, isSubscribed: true)
     }

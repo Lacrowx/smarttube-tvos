@@ -6,7 +6,8 @@ import SwiftUI
 //
 // The composition root: the app's shared InnerTubeAPI, its stores and the view models that live
 // as long as the app. Built once by the app entry and handed to the views through the
-// environment (`appServices(_:)`), so no screen builds its own client or long-lived model.
+// environment (`appServices(_:)`), so no screen builds its own client. A screen's own view
+// model (Library, Channel, Playlist) is built once by the screen, from this `api`.
 
 @MainActor
 @Observable
@@ -17,7 +18,6 @@ public final class AppServices {
     public let settings: SettingsStore
     public let search: SearchViewModel
     public let home: TVHomeFeedViewModel
-    public let browse: BrowseViewModel
 
     public init() {
         let settings = SettingsStore()
@@ -32,13 +32,11 @@ public final class AppServices {
         self.settings = settings
         search = SearchViewModel(api: api)
         home = TVHomeFeedViewModel(api: api)
-        browse = BrowseViewModel(api: api)
     }
 
     /// The signed-in account changed (or its token was refreshed).
     func authTokenChanged(_ token: String?) async {
         await api.setAuthToken(token)
-        await browse.updateAuthToken(token)
     }
 }
 
@@ -50,13 +48,9 @@ extension View {
             .environment(services.settings)
             .environment(services.search)
             .environment(services.home)
-            .environment(services.browse)
             .environment(\.innerTubeAPI, services.api)
             .onChange(of: services.auth.accessToken, initial: true) { _, token in
                 Task { await services.authTokenChanged(token) }
-            }
-            .onChange(of: services.settings.settings.historyState, initial: true) { _, state in
-                services.browse.updateHistoryEnabled(state == .enabled)
             }
     }
 }

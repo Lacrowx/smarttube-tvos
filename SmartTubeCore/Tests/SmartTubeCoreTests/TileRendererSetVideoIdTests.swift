@@ -5,8 +5,8 @@ import Testing
 
 // MARK: - TileRendererSetVideoIdTests (#157)
 //
-// The Home page's Watch Later section (BrowseViewModel's `.watchLater` case) fetches an
-// authenticated playlist via the TV client, whose videos arrive as `tileRenderer` — a
+// The Watch Later playlist, fetched signed in, comes through the TV client, whose videos
+// arrive as `tileRenderer` — a
 // different shape from WEB's `playlistVideoRenderer` (see MembersOnlyPlaylistVideoRendererTests
 // for that side). `parsePlaylistVideoRenderer` already populated `Video.setVideoId` from a
 // top-level `setVideoId` field; `parseTileRenderer` didn't populate it at all, so removing a

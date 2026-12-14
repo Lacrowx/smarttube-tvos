@@ -91,13 +91,11 @@ struct SubscriptionsSortTests {
             nextPageToken: "page2token"
         )
 
-        let section = BrowseSection(id: "subscriptions", title: "Subscriptions", type: .subscriptions)
-        let vm = BrowseViewModel(api: mock, initialSection: section)
+        let vm = LibraryViewModel(api: mock)
         await vm.updateAuthToken("fake-token")
-        vm.loadContent(for: section, refresh: true, source: "test")
-        await waitForTasks(until: { vm.videoGroups.first?.videos.count == 2 })
+        await waitForTasks(until: { vm.videos.count == 2 })
 
-        try #require(vm.videoGroups.first?.videos.count == 2, "page 1 should load 2 videos")
+        try #require(vm.videos.count == 2, "page 1 should load 2 videos")
 
         // Page 2: 2 days ago and 1 day ago — newer than "4d" but must still be appended
         // after it, not interleaved between "today" and "4d".
@@ -107,12 +105,10 @@ struct SubscriptionsSortTests {
             nextPageToken: nil
         )
 
-        // Trigger pagination using the last (oldest) video from page 1.
-        let lastOfPage1 = vm.videoGroups[0].videos.last!
-        vm.loadMoreIfNeeded(lastVideo: lastOfPage1)
-        await waitForTasks(until: { vm.videoGroups.first?.videos.count == 4 })
+        vm.loadMore()
+        await waitForTasks(until: { vm.videos.count == 4 })
 
-        let merged = vm.videoGroups[0].videos
+        let merged = vm.videos
         try #require(merged.count == 4, "all 4 videos should be present after merge")
         // Page 1's order is preserved, page 2's videos are appended at the bottom
         // in the order the API returned them.

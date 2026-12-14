@@ -326,18 +326,17 @@ struct SubscriptionChangeFeedTests {
         let mock = MockInnerTubeAPI()
         mock.channelsResult = [Channel(id: "UCa", title: "A"), Channel(id: "UCb", title: "B")]
         let store = SubscriptionStateStore(notificationCenter: NotificationCenter())
-        let section = BrowseSection(id: "channels", title: "Channels", type: .channels)
-        let vm = BrowseViewModel(api: mock, initialSection: section, subscriptionState: store)
+        let vm = LibraryViewModel(api: mock, section: .channels, subscriptionState: store)
         await vm.updateAuthToken("fake-token")
-        await settle(until: { vm.subscribedChannels.count == 2 })
+        await settle(until: { vm.channels.count == 2 })
         // The Channels tab's list also answers the store.
         #expect(store.isSubscribed(to: "UCb") == true)
 
         vm.applySubscriptionChange(channelId: "UCa", subscribed: false, channel: nil)
-        #expect(vm.subscribedChannels.map(\.id) == ["UCb"])
+        #expect(vm.channels.map(\.id) == ["UCb"])
         vm.applySubscriptionChange(channelId: "UCc", subscribed: true, channel: Channel(id: "UCc", title: "C"))
-        #expect(vm.subscribedChannels.map(\.id) == ["UCc", "UCb"])
-        #expect(vm.subscribedChannels.first?.isSubscribed == true)
+        #expect(vm.channels.map(\.id) == ["UCc", "UCb"])
+        #expect(vm.channels.first?.isSubscribed == true)
     }
 
     @Test("Subscriptions feed: an unsubscribed channel's videos leave")
@@ -345,21 +344,19 @@ struct SubscriptionChangeFeedTests {
         let mock = MockInnerTubeAPI()
         mock.subscriptionsResult = VideoGroup(
             title: "Subs", videos: [video("v1", channel: "UCa"), video("v2", channel: "UCb")])
-        let section = BrowseSection(id: "subscriptions", title: "Subscriptions", type: .subscriptions)
-        let vm = BrowseViewModel(
-            api: mock, initialSection: section,
-            subscriptionState: SubscriptionStateStore(notificationCenter: NotificationCenter()))
+        let vm = LibraryViewModel(
+            api: mock, subscriptionState: SubscriptionStateStore(notificationCenter: NotificationCenter()))
         await vm.updateAuthToken("fake-token")
-        await settle(until: { vm.videoGroups.first?.videos.count == 2 })
+        await settle(until: { vm.videos.count == 2 })
 
         vm.applySubscriptionChange(channelId: "UCa", subscribed: false, channel: nil)
-        #expect(vm.videoGroups.first?.videos.map(\.id) == ["v2"])
+        #expect(vm.videos.map(\.id) == ["v2"])
     }
 
     @Test("Signing out forgets what the account subscribes to")
     func signOutResets() async {
         let store = SubscriptionStateStore(notificationCenter: NotificationCenter())
-        let vm = BrowseViewModel(api: MockInnerTubeAPI(), subscriptionState: store)
+        let vm = LibraryViewModel(api: MockInnerTubeAPI(), subscriptionState: store)
         await vm.updateAuthToken("fake-token")
         store.updateList(channelIds: ["UCa"])
         await vm.updateAuthToken(nil)
