@@ -3,9 +3,7 @@ import SmartTubeCore
 
 // MARK: - Comments
 //
-// Shared between PlaybackViewModel (standard player) and TOSPlayerViewModel
-// (TOS player). `videoId` is supplied per call so each adapter can keep its own
-// video-id resolution (`(vm.playerInfo?.video ?? video).id` vs. `self.videoId`).
+// Used by PlaybackViewModel; `videoId` is passed per call.
 
 /// Fetches and caches the top-level comments of one video, page by page.
 @MainActor

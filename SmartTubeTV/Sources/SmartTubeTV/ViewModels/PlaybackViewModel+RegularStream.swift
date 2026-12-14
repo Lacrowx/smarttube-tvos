@@ -20,9 +20,6 @@ extension PlaybackViewModel {
         // Quality is steered via AVPlayerItem hints (preferredMaximumResolution /
         // preferredPeakBitRate) which AVPlayer honours during ABR adaptation.
         let initialStreamURL = streamURL
-        // Compute effective quality cap: explicit setting only.
-        // Auto quality leaves hints unconstrained (zero) so AVPlayer's ABR can freely
-        // select the highest variant the network supports.
         let initialMaxH: Int
         if settings.preferredQuality != .auto, let h = settings.preferredQuality.maxHeight {
             initialMaxH = h
@@ -35,9 +32,7 @@ extension PlaybackViewModel {
         }
         playerLog.notice("Starting AVPlayer with: \(initialStreamURL.logDescription)")
         session.lastAttemptedStreamURL = initialStreamURL
-        // HLS manifests get the browser UA plus Origin + Referer, which unlocks the
-        // higher-quality variants. Muxed/adaptive direct URLs are signed for the iOS
-        // client — use the iOS UA.
+        // Browser UA plus Origin and Referer unlock the higher variants; direct files are signed for iOS.
         let isHLS = (info.hlsURL != nil && initialStreamURL == info.hlsURL)
         let initialUA = isHLS ? InnerTubeClients.Web.userAgent : InnerTubeClients.iOS.userAgent
         var initialHeaders: [String: String] = ["User-Agent": initialUA]
@@ -59,12 +54,6 @@ extension PlaybackViewModel {
         // single CDN segment. The forward buffer is reset to system default (0) in
         // the quality ramp task after readyToPlay so scrubbing has enough lookahead.
         item.preferredForwardBufferDuration = 0.5
-        // Apply quality hints when a non-auto preference is set. These steer AVPlayer's
-        // ABR algorithm toward the user's preferred resolution without bypassing audio
-        // metadata (which variant URLs would lose). Hints are applied unconditionally
-        // to the master URL for all HLS streams.
-        // Apply ABR hints so AVPlayer selects the right variant immediately.
-        // Consistent with the quality-switch path in PlaybackQualityManager.
         if info.hlsURL != nil {
             // Fast-start: cap initial ABR at 360p so AVPlayer picks a low-bitrate
             // variant for the first segment → first frame on screen as quickly as
@@ -75,9 +64,7 @@ extension PlaybackViewModel {
             let target = initialMaxH > 0 ? "\(initialMaxH)p" : "Auto"
             playerLog.notice("[fast-start] initial ABR hint → 360p (preferred target: \(target))")
         }
-        // BUG-009 fix: replaceCurrentItem BEFORE wiring the observer to avoid a race
-        // where statusStream fires with stale state before the item is installed.
-        // This matches the already-correct ordering in all fallback/audio-only paths.
+        // Install the item before wiring the observer, or statusStream may fire with stale state.
         player.replaceCurrentItem(with: item)
         duration = info.video.duration ?? 0
         itemObserverTask?.cancel()
@@ -107,10 +94,7 @@ extension PlaybackViewModel {
                     // that the first frame is ready, not after player.rate is set, which
                     // dismissed it before buffering completed on slow networks (#53).
                     self.itemBecameReady(item)
-                    // Fast-start quality ramp: first frame is visible now. Upgrade
-                    // ABR hints to the user's preferred quality so AVPlayer switches
-                    // to a higher-quality variant during continued playback. This is
-                    // a hint update only — no item replacement, no stutter.
+                    // Upgrade the ABR hints after the first frame; a hint update, no item replacement.
                     if info.hlsURL != nil {
                         let targetMaxH = self.settings.preferredQuality.maxHeight
                         Task { [weak self, weak readyItem = item] in
@@ -152,9 +136,7 @@ extension PlaybackViewModel {
             self.reloadAfterPrimaryFailure(error: AVPlayerItem.statusTimeoutError)
         }
 
-        // Re-register the remote commands before starting playback.
-        // Commands are removed in suspend()/stop(); re-registering here
-        // ensures they work when load() is called after a stop().
+        // Commands are removed in suspend()/stop().
         setupRemoteCommandCenter()
         // Re-activate the audio session. stop() calls setActive(false) to release
         // the session to other apps; without this call on the next load() the player

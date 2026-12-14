@@ -5,7 +5,6 @@ import os
 private let statusLog = Logger(subsystem: appSubsystem, category: "Player")
 
 extension AVPlayerItem {
-    /// An `AsyncStream` that emits the item's `status` on each KVO change.
     var statusStream: AsyncStream<AVPlayerItem.Status> {
         AsyncStream { continuation in
             let observer = observe(\.status, options: [.initial, .new]) { item, _ in

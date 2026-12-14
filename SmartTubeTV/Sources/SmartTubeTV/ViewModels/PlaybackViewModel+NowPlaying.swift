@@ -145,7 +145,7 @@ extension PlaybackViewModel {
         // Artwork — capture the current image by value so the MPMediaItemArtwork closure
         // never captures self. MediaPlayer calls the closure on its private serial queue;
         // capturing self (a @MainActor-isolated type) causes Swift 6 to assert actor
-        // isolation via dispatch_assert_queue and throw EXC_BREAKPOINT (fix238).
+        // isolation via dispatch_assert_queue and throw EXC_BREAKPOINT.
         if let thumbURL = video.thumbnailURL {
             let snapshot: UIImage = cachedArtwork ?? UIImage()
             let artwork = MPMediaItemArtwork(
@@ -164,10 +164,6 @@ extension PlaybackViewModel {
                     await MainActor.run { [weak self] in
                         guard let self, self.cachedArtworkVideoID == videoID else { return }
                         self.cachedArtwork = image
-                        // Update the artwork key in the cache with the real image. Use the
-                        // nonisolated factory so MediaPlayer can call the closure from its
-                        // internal background queue without hitting the Swift 6 actor-isolation
-                        // assertion (same fix as the initial artwork registration above).
                         self.nowPlayingInfoCache[MPMediaItemPropertyArtwork] =
                             MPMediaItemArtwork(
                                 boundsSize: image.size,
@@ -178,7 +174,6 @@ extension PlaybackViewModel {
             }
         }
 
-        // Update next/previous button enabled state.
         let center = MPRemoteCommandCenter.shared()
         center.nextTrackCommand.isEnabled = hasNext
         center.previousTrackCommand.isEnabled = hasPrevious
@@ -200,12 +195,7 @@ extension PlaybackViewModel {
         setNowPlayingInfo(nil)
     }
 
-    /// Writes to `MPNowPlayingInfoCenter` directly on `@MainActor` (= main thread).
-    /// Do NOT use DispatchQueue.main.async here — dispatching async from @MainActor
-    /// creates a new GCD block that may lack the proper queue-specific context that
-    /// MediaPlayer's internal accessQueue asserts, causing EXC_BREAKPOINT.
-    /// Since every caller is already @MainActor-isolated this call is always
-    /// synchronous on the main thread.
+    /// Direct write: async dispatch breaks MediaPlayer's queue assertion (EXC_BREAKPOINT).
     private func setNowPlayingInfo(_ info: [String: Any]?) {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }

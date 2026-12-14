@@ -20,14 +20,10 @@ extension PlaybackViewModel {
         // rather than reload (a reload only accepts MP4 or YouTube's HLS).
         let inPlaceItem = route?.capsQualityInPlace == true ? player.currentItem : nil
         qualityManager.selectFormat(format, inPlace: inPlaceItem)
-        // Refresh Stats for Nerds immediately so the overlay shows the new quality
-        // without waiting for the next periodic-observer tick (which may not fire
-        // while the player is loading the replacement item).
+        // The periodic tick may not fire while the replacement item loads.
         if statsForNerdsVisible { updateStatsSnapshot() }
     }
 
-    /// Quality cap for recovery/stream-selection paths: the per-video pick when
-    /// one exists, otherwise the persisted default (`settings.preferredQuality`).
     var effectiveQuality: AppSettings.VideoQuality {
         qualityManager.effectiveQuality
     }

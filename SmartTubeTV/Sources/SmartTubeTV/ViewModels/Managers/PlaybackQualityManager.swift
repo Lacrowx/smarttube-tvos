@@ -6,9 +6,7 @@ private let playerLog = AppLogger(category: "Player")
 
 // MARK: - Player Abstraction
 
-/// Abstracts `AVPlayer.replaceCurrentItem(with:)` so `PlaybackQualityManager` can be
-/// tested without real network or playback. `AVPlayer` satisfies this via the extension
-/// below; tests supply a `MockPlayer`.
+/// Lets tests replace items without real playback.
 protocol PlayerItemSwappable: AnyObject {
     func replaceCurrentItem(with item: AVPlayerItem?)
 }
@@ -17,7 +15,7 @@ extension AVPlayer: PlayerItemSwappable {}
 // MARK: - QualityContext
 
 /// Read-only (and narrowly write-accessible) context that `PlaybackQualityManager` pulls
-/// from its coordinator (`PlaybackViewModel`). ISP-1: separates state reads from callbacks.
+/// from its coordinator (`PlaybackViewModel`).
 @MainActor
 protocol QualityContext: AnyObject {
     var playerInfo: PlayerInfo? { get }
@@ -29,7 +27,6 @@ protocol QualityContext: AnyObject {
 
 /// Callbacks fired by `PlaybackQualityManager` when a player-item state change requires
 /// coordinator-level action (seek, audio-track load, error recovery).
-/// ISP-1: separates lifecycle callbacks from the context reads above.
 @MainActor
 protocol QualityEventHandler: AnyObject {
     /// Called when a quality-switch `AVPlayerItem` becomes `.readyToPlay`.
@@ -51,11 +48,7 @@ protocol QualityEventHandler: AnyObject {
     /// Written by `reloadHLSItem` around `player.replaceCurrentItem` to suppress
     /// rate-observer false positives during the item swap.
     var isSwappingItem: Bool { get set }
-    /// True from the moment `replaceCurrentItem` is called for a quality switch until
-    /// `qualityItemDidBecomeReady` handles the new item. The periodic time observer
-    /// suspends `currentTime` updates while this is true, preserving the last known
-    /// position so that a user seek during the transition is not overwritten by a
-    /// stale `player.currentTime()` from the not-yet-ready new item.
+    /// Holds currentTime during the switch so a user seek isn't overwritten.
     var isQualityChangePending: Bool { get set }
 }
 
@@ -64,8 +57,7 @@ typealias QualityDelegate = QualityContext & QualityEventHandler
 
 // MARK: - PlaybackQualityManager
 
-/// Owns `selectedFormat`, `availableFormats`, `hlsVariantURLs`, `qualityTask`, and
-/// `hasAppliedH264Cap`. Logic migrated from PlaybackViewModel+Quality.swift.
+/// Owns the quality state.
 @MainActor
 @Observable
 final class PlaybackQualityManager {
@@ -175,7 +167,6 @@ final class PlaybackQualityManager {
         } else {
             quality = .auto
         }
-        // Per-video intent: overrides the persisted default for this video only.
         perVideoQuality = quality
         qualityTask?.cancel()
         qualityTask = nil
@@ -198,7 +189,6 @@ final class PlaybackQualityManager {
         }
     }
 
-    /// Rebuilds the HLS player item from the stored `playerInfo`.
     func reloadHLSItem(seekTo time: TimeInterval, quality: AppSettings.VideoQuality) async {
         guard let hlsURL = delegate?.playerInfo?.hlsURL else {
             playerLog.error(
@@ -309,16 +299,10 @@ final class PlaybackQualityManager {
 
         let label = format.map { "\($0.height)p" } ?? "Auto"
 
-        // Always resolve the video URL from playerInfo.formats (the client that
-        // successfully played) rather than using availableFormats' URL directly.
-        // Reason: availableFormats may retain URLs from a different client than
-        // playerInfo due to the max-count policy (e.g. TVAuth has 113 entries vs
-        // AndroidVR's 23, so TVAuth formats are preserved for picker display but
-        // their URLs return SABR binary data → AVFoundationErrorDomain -11828).
-        // Using playerInfo.formats guarantees the URL comes from the working client.
+        // availableFormats may hold another client's URLs (SABR, -11828); playerInfo.formats comes from the client
+        // that plays.
         let videoURL: URL?
         if let fmt = format {
-            // Diagnostic: log all video/mp4 heights available in playerInfo for this switch.
             let infoMp4Heights = info.formats
                 .filter { $0.mimeType.hasPrefix("video/mp4") && !$0.mimeType.contains(", ") && $0.url != nil }
                 .map { "\($0.height)p" }
@@ -362,9 +346,7 @@ final class PlaybackQualityManager {
         }
 
         guard let videoURL else {
-            // No adaptive video in playerInfo — likely playing on muxed 360p fallback.
-            // Trigger a fresh exhaustive retry (iOS auth client should return adaptive
-            // streams without rqh=1 for logged-in users) rather than silently giving up.
+            // Muxed 360p fallback: retry exhaustively for adaptive streams.
             playerLog.error(
                 "[quality] reloadDASHItem: no video URL for quality=\(label) — triggering 403 recovery retry")
             selectedFormat = nil
@@ -375,8 +357,7 @@ final class PlaybackQualityManager {
             return
         }
         guard let audioURL = info.bestAdaptiveAudioURL else {
-            // No adaptive audio in playerInfo — likely playing on muxed 360p fallback.
-            // Trigger a fresh exhaustive retry so iOS auth client can provide rqh=1-free streams.
+            // Muxed 360p fallback: retry exhaustively for adaptive streams.
             playerLog.error("[quality] reloadDASHItem: no adaptive audio URL — triggering 403 recovery retry")
             selectedFormat = nil
             let retryErr = NSError(
@@ -386,9 +367,7 @@ final class PlaybackQualityManager {
             return
         }
 
-        // Fix 1B / 3B: detect rqh=1 CDN enforcement before attempting composition.
-        // These URLs hold TCP connections indefinitely — AVURLAsset.loadTracks never returns.
-        // Skip the doomed rebuild immediately and revert to Auto instead of hanging for 10s.
+        // rqh=1 URLs hang loadTracks: skip the rebuild and revert to Auto.
         if Self.urlHasRqhEnforcement(videoURL) || Self.urlHasRqhEnforcement(audioURL) {
             playerLog.notice("[quality] rqh=1 detected in DASH URL — skipping doomed rebuild, reverting to Auto")
             selectedFormat = nil
@@ -427,12 +406,7 @@ final class PlaybackQualityManager {
         userAgent: String = InnerTubeClients.Web.userAgent
     ) async -> [Int: URL] {
         var request = URLRequest(url: url)
-        // Use the web browser (Chrome) UA to fetch HLS master manifests.
-        // YouTube's manifest CDN (manifest.googlevideo.com) serves the full quality tier
-        // (360p / 720p / 1080p) for browser UAs, but may return a mobile-optimised 360p-only
-        // manifest when it detects an iOS YouTube app UA (com.google.ios.youtube/…).
-        // This matches the UA that AVPlayer uses in loadAsync for HLS initial load
-        // (InnerTubeClients.Web.userAgent), a static Chrome string.
+        // Browser UA by default: the manifest CDN may serve only 360p to iOS-app UAs.
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         // Browser context headers (youtube.com origin), as the HLS proxy sends them.
         request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
@@ -460,7 +434,6 @@ final class PlaybackQualityManager {
                 "Quality → \(cap)p via HLS master + ABR hints (maxRes=\(Int(h * 4))x\(cap) peakBR=\(Int(peakBR / 1_000_000))Mbps)"
             )
         } else {
-            // Auto: remove all constraints so AVPlayer's ABR runs unconstrained.
             item.preferredMaximumResolution = .zero
             item.preferredPeakBitRate = 0
             playerLog.notice("Quality → Auto via HLS master (ABR unconstrained: .zero / 0)")

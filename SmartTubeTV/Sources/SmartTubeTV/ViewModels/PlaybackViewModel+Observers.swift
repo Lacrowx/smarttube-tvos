@@ -90,27 +90,13 @@ extension PlaybackViewModel {
     /// Whether the rate dropping to `newRate` is the player going silent on its own (a stall or
     /// an outside pause) while the app believes it plays.
     func rateDropIsUnexpected(newRate: Float) -> Bool {
-        // Ignore rate changes that we ourselves triggered (load/pause/resume/stop)
-        // by only acting when the player goes silent unexpectedly while we
-        // believed it was playing.
-        //
-        // Also ignore rate→0 when currentTime is within 1 s of the total
-        // duration: that's the video naturally reaching its end, not a stall.
-        // In that case AVFoundation will post didPlayToEndTimeNotification
-        // immediately after, which calls handlePlaybackEnd() correctly.
-        // Without this guard the recovery logic seeks back by ~1 s and fights
-        // the natural ending, causing repeated spurious stall reports and
-        // blocking the end-of-video / autoplay-next flow (seen in the logs:
-        // stall #1–4 at t=15s for a 15.3 s video).
+        // Ignore rate to 0 within 1 s of the duration: the natural end posts didPlayToEnd, and recovery would fight it.
         let nearEnd = duration > 0 && currentTime >= duration - 1.0
         return newRate == 0 && isPlaying && !isSwappingItem && !isHandlingAudioInterruption && !nearEnd
     }
 
     func setupRateObserver() {
-        // KVO on player.rate so isPlaying stays in sync when the system externally
-        // pauses the player (e.g. headphones removed, audio session interruption ends
-        // without shouldResume). Without this, isPlaying stays true while the player
-        // is actually silent, causing handleForeground() to re-start a ghost session.
+        // Without this isPlaying stays true after a system pause and handleForeground() restarts a ghost session.
         rateObserver = player.observe(\.rate, options: [.new]) { [weak self] _, change in
             guard let self, let newRate = change.newValue else { return }
             Task { @MainActor [weak self] in
@@ -146,13 +132,7 @@ extension PlaybackViewModel {
                             "stall_trigger": "rateObserver",
                         ])
                     self.updateNowPlayingPlayback()
-                    // Stall recovery: mirror the AVPlayerItemPlaybackStalled path (#193).
-                    // Wait (`PlaybackTuning.stallSelfHealWait`) for the system to self-heal
-                    // (audio route change, interruption resume, etc.), then nudge the
-                    // pipeline if still stalled. Guard on
-                    // !isPlaying (already set above) rather than isPlaying, and also on
-                    // !isSwappingItem to avoid interfering with intentional item swaps.
-                    // Capped at 3 attempts per item, same as the notification-based path.
+                    // Mirrors the AVPlayerItemPlaybackStalled path (#193); max 3 attempts per item.
                     let recoveryCount = self.session.stallCount
                     if recoveryCount <= 3 {
                         Task { @MainActor [weak self] in

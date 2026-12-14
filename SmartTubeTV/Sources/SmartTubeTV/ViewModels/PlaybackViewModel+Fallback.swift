@@ -16,11 +16,7 @@ extension PlaybackViewModel {
     /// Main retry entry point: the fallback after the primary routes, and the target of the
     /// recovery reloads.
     ///
-    /// One pass asks the fallback clients in `FallbackCascade.sources` order: VisionOS,
-    /// AndroidVR, iOS, then the Android progressive file as the last resort. The first stream that plays ends the cascade.
-    /// A second pass runs only when the first one saw a network error, never for "no playable
-    /// stream". A blocked-network answer from any client stops the cascade at once and is
-    /// shown to the user.
+    /// One pass asks the clients in `FallbackCascade.sources` order; the first stream that plays ends the cascade.
     ///
     /// The first pass reuses the VisionOS answer this load already has (the stand-in for an
     /// iOS answer without URLs, or the VP9/AV1 path's); a later pass asks again for fresh URLs.
@@ -99,7 +95,6 @@ extension PlaybackViewModel {
     func backgroundQualityUpgrade(video: Video) async {
         // Stabilisation delay — let readyToPlay fire and playback begin before replacing the item.
         try? await Task.sleep(for: PlaybackTuning.progressiveUpgradeDelay)
-        // Bail if the user navigated to a different video while we were waiting.
         guard isCurrentLoad(video) else {
             playerLog.notice("[VR→HLS/upgrade] video changed — cancelling quality upgrade")
             return
@@ -108,10 +103,6 @@ extension PlaybackViewModel {
         // Try AndroidVR adaptive (CDN-exempt rqh=1, no HLS needed).
         // Useful when muxed (360p) is playing and AndroidVR can deliver 1080p+ via adaptive
         // composition. The 2s loadTracks timeout applies — if CDN stalls we bail quickly.
-        // Position is saved so the upgraded stream resumes from current playback point.
-        //
-        // On failure: keep availableFormats = AndroidVR's format list (so the quality picker
-        // shows e.g. 1080p/720p options).
         do {
             let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
             guard isCurrentLoad(video) else { return }
@@ -124,8 +115,7 @@ extension PlaybackViewModel {
                 return
             }
             session.savedPositionToRestore = nil
-            // Upgrade failed: availableFormats now has AndroidVR's list (set by attemptComposition)
-            // which is correct — user can see quality options and tap to trigger a retry.
+            // The picker keeps AndroidVR's list so a quality tap can retry.
             playerLog.notice(
                 "[upgrade] AndroidVR adaptive failed — \(availableFormats.count) formats visible in picker"
             )
@@ -140,9 +130,7 @@ extension PlaybackViewModel {
     /// Quality-switch 403 errors start a fresh fallback cascade.
     func retryWith403Recovery(video: Video, originalError: Error?) async {
         playerLog.notice("403 recovery (quality switch) — exhaustive retry for \(video.id)")
-        // Capture the current playback position so the new stream resumes from here.
-        // Without this, attemptComposition / attemptURL have no seekTo target and the
-        // new item starts from t=0 — causing the position-preservation assertion to fail.
+        // Without a seek target the new item would start at t=0.
         let pos = currentTime
         if pos > 0 {
             session.savedPositionToRestore = pos
@@ -155,10 +143,7 @@ extension PlaybackViewModel {
 
     // MARK: - Stream Exhaustion
 
-    /// Tries HLS → adaptive composition → (optionally) muxed direct from one PlayerInfo.
-    /// Returns true if any stream starts playing successfully.
-    /// - Parameter skipMuxed: When `true`, the muxed direct-MP4 fallback is skipped so that
-    ///   the caller can try higher-priority clients before accepting the 360p muxed last-resort.
+    /// Returns true if a stream plays. `skipMuxed` lets the caller try better clients before the 360p last resort.
     func tryAllStreams(
         video: Video, info: PlayerInfo, attempt: StreamAttempt,
         skipMuxed: Bool = false
@@ -178,14 +163,13 @@ extension PlaybackViewModel {
             "[\(label)] streams: HLS=\(hasHLS) DASH=\(hasDASH) adaptiveVideo=\(hasAdaptiveVideo) adaptiveAudio=\(hasAdaptiveAudio) muxed=\(hasMuxed) skipMuxed=\(skipMuxed) firstAdaptiveURL=\(firstAdaptiveURL)"
         )
 
-        // 1. HLS manifest — best quality, native AVPlayer ABR, alternate audio renditions
         if let hlsURL = info.hlsURL {
             playerLog.notice("[\(label)] Trying HLS")
             if await attemptURL(hlsURL, for: video, info: info, attempt: attempt.using(.hls)) { return true }
             playerLog.notice("[\(label)] HLS failed — trying adaptive composition")
         }
 
-        // 2. Adaptive composition — video-only + audio-only; avoids muxed CDN pot restrictions
+        // Composition avoids muxed CDN pot restrictions.
         if let videoURL = qualityCapVideoURL(from: info.formats),
             let audioURL = info.bestAdaptiveAudioURL
         {
@@ -243,7 +227,6 @@ extension PlaybackViewModel {
             }
         }
 
-        // 3. Muxed direct MP4 (itag=18, 360p — last resort, skipped when skipMuxed=true)
         if !skipMuxed, let muxedURL = info.bestMuxedDownloadURL {
             // Guard: TVHTML5 SABR-protocol URLs serve binary data, not a standard MP4 container.
             // AVPlayer returns -11828 (AVFoundationErrorDomain "Cannot Open") for these.
@@ -271,24 +254,12 @@ extension PlaybackViewModel {
 
     // MARK: - Helpers
 
-    /// Returns the best adaptive video-only MP4 URL, respecting the user's quality preference.
-    /// When `preferredQuality != .auto`, filters to formats at or below `maxHeight`, sorts
-    /// by height descending then bitrate descending. Falls back to highest bitrate when no
-    /// format meets the height cap.
-    /// When `preferredQuality == .auto`, caps at the display's native resolution so the
-    /// player never fetches a resolution higher than the screen can render.
-    ///
-    /// H.264 (avc1) is preferred over AV1 (av01) at any given resolution because Android-client
-    /// AV1 streams require a proof-of-origin token (pot) that the app does not supply, causing
-    /// systematic HTTP 403 errors on adaptive composition. H.264 streams are served without
-    /// that restriction and are well-supported by AVFoundation.
+    /// Auto caps at the display height; H.264 is preferred because Android-client AV1 needs a pot token (HTTP 403).
     private func qualityCapVideoURL(from formats: [VideoFormat]) -> URL? {
         let maxH: Int
         if settings.preferredQuality != .auto, let h = settings.preferredQuality.maxHeight {
             maxH = h
         } else {
-            // Auto: cap at the display's native resolution — no benefit loading higher
-            // than what the screen can actually render.
             maxH = Self.displayMaxVideoHeight()
         }
         return PlaybackQualityManager.selectBestVideoFormat(
@@ -298,12 +269,7 @@ extension PlaybackViewModel {
         )?.url
     }
 
-    /// Returns the maximum video height (pixels) that this display can render for
-    /// landscape 16:9 content. Used to cap quality in Auto mode.
-    ///
-    /// The shorter native-pixel dimension equals the landscape height — the maximum
-    /// video height the screen can actually show for standard 16:9 YouTube content.
-    /// The screen is the app's window scene's (tvOS has one); with no scene, 2160.
+    /// The shorter native dimension is the height of 16:9 content; 2160 with no scene.
     static func displayMaxVideoHeight() -> Int {
         let screen = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen }.first
         guard let bounds = screen?.nativeBounds else { return 2160 }

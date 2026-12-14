@@ -2,15 +2,7 @@ import AVFoundation
 
 // MARK: - AVAssetTrackCache
 //
-// In-memory cache for AVAssetTrack arrays loaded from CDN URLs.
-// AVAssetTrack is not Sendable, so this is a final class with NSLock rather
-// than an actor — same @unchecked Sendable pattern as LoadedTracks.
-//
-// Populated by:
-//   • rebuildCompositionForQuality — caches tracks after a successful CDN load
-//   • prefetchPreferredQualityTracks — warms the cache in background after initial play
-//
-// Cleared via clear() whenever a new video is loaded (PlaybackViewModel.load).
+// AVAssetTrack is not Sendable: final class + NSLock, @unchecked Sendable like LoadedTracks.
 
 final class AVAssetTrackCache: @unchecked Sendable {
     static let shared = AVAssetTrackCache()

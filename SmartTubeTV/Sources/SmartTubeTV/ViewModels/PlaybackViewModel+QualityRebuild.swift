@@ -7,9 +7,7 @@ private let playerLog = AppLogger(category: "Player")
 // MARK: - Quality switch for DASH/MP4-only videos
 
 extension PlaybackViewModel {
-    /// Rebuilds the `AVMutableComposition` during a quality switch for DASH/MP4-only videos
-    /// (where `hlsURL == nil`). Mirrors `attemptComposition` but does not reset `playerInfo`
-    /// or `availableFormats` and does not call `launchPhase2` — this is a mid-playback swap.
+    /// Like `attemptComposition` but a mid-playback swap: leaves playerInfo/availableFormats alone, no launchPhase2.
     func rebuildCompositionForQuality(videoURL: URL, audioURL: URL, seekTo: TimeInterval) async {
         guard let video = currentVideo else { return }
         let videoItag =
@@ -18,10 +16,7 @@ extension PlaybackViewModel {
         let audioItag =
             URLComponents(url: audioURL, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
-        // Always use the iOS UA regardless of URL signing (c=ANDROID or c=IOS).
-        // The initial attemptComposition path uses iOS UA for all URLs including
-        // Android-client-signed ones, and it succeeds. Using Android UA for c=ANDROID
-        // URLs was an incorrect assumption — it caused HTTP 403 instead of preventing it.
+        // The iOS UA works for Android-signed URLs too; the Android UA caused HTTP 403.
         let ua = InnerTubeClients.iOS.userAgent
         playerLog.notice("[quality/DASH] rebuilding composition — videoItag=\(videoItag) audioItag=\(audioItag) ua=iOS")
 
@@ -29,11 +24,8 @@ extension PlaybackViewModel {
         let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
 
         do {
-            // ── loadTracks with 60-second timeout ────────────────────────────────────
-            // Without a timeout, rqh=1 CDN URLs hold the TCP connection open indefinitely,
-            // causing quality-switch composition to hang forever (player stays at 360p).
-            // The AsyncStream + Task.detached pattern mirrors attemptComposition to avoid
-            // @MainActor scheduling pressure on withThrowingTaskGroup child tasks.
+            // Without a timeout rqh=1 CDN URLs hang the switch forever; same detached-task pattern as
+            // attemptComposition.
             let vTracks: [AVAssetTrack]
             let aTracks: [AVAssetTrack]
             let cachedV = AVAssetTrackCache.shared.videoTracks(for: videoURL)
@@ -58,8 +50,7 @@ extension PlaybackViewModel {
                         return
                     }
                 }
-            }  // end cache-miss else
-            // ─────────────────────────────────────────────────────────────────────────
+            }
 
             guard let sourceVideoTrack = vTracks.first,
                 let sourceAudioTrack = aTracks.first

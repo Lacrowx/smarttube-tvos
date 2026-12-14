@@ -13,8 +13,7 @@ protocol AudioTrackDelegate: AnyObject {
 
 // MARK: - AudioTrackManager
 
-/// Owns `availableAudioTracks`, `selectedAudioTrack`, `audioSelectionGroup`,
-/// and `audioOptionsByID`. Logic migrated from PlaybackViewModel+AudioTracks.swift.
+/// Owns the audio track state of the current item.
 @MainActor
 @Observable
 final class AudioTrackManager {
@@ -69,7 +68,6 @@ final class AudioTrackManager {
                 item.selectMediaOptionAutomatically(in: group)
             }
         } else if let onChange = onHLSLanguageChange {
-            // YT-EXT-AUDIO-CONTENT-ID path: reload AVPlayerItem filtered for selected language
             onChange(track)
         }
         playerLog.notice("Audio → \(track?.name ?? "Auto (preference cleared)")")
@@ -81,10 +79,7 @@ final class AudioTrackManager {
         Task { [weak self] in
             guard let self else { return }
             let asset = item.asset
-            // Fix #126: HLS variant playlists (loaded when quality changes) expose only
-            // one audio rendition. The previous guard `count > 1` silently exited,
-            // leaving no audio option selected → silent video after a quality switch.
-            // Use `!isEmpty` so a single-track manifest still gets its track applied.
+            // A single-track variant manifest still needs its track applied: !isEmpty, not count > 1.
             let group = try? await asset.loadMediaSelectionGroup(for: .audible)
             let groupDesc = group.map { "\($0.options.count) option(s)" } ?? "nil"
             playerLog.notice("AudioTrackManager: loadMediaSelectionGroup=\(groupDesc)")
@@ -92,8 +87,6 @@ final class AudioTrackManager {
             var tracks: [AudioTrack] = []
             var optionMap: [String: AVMediaSelectionOption] = [:]
 
-            // Pre-compute which options carry isMainProgramContent so we can decide
-            // whether Phase 1 is discriminating before iterating.
             let mainContentOptions = group.options.filter {
                 $0.hasMediaCharacteristic(.isMainProgramContent)
             }
@@ -141,9 +134,6 @@ final class AudioTrackManager {
                             || (def.locale != nil && def.locale == option.locale)
                             || (def.extendedLanguageTag != nil && def.extendedLanguageTag == option.extendedLanguageTag)
                     } ?? false
-                // Phase 1: use AVFoundation's authoritative "main program content" characteristic,
-                // but ONLY when it discriminates (not all tracks carry it).
-                // Phase 2: fall back to HLS DEFAULT=YES identity check.
                 let isOriginal: Bool = phase1Discriminates ? isMainContent : isDefault
                 playerLog.notice(
                     "  AudioOption: locale=\(locale) isMainContent=\(isMainContent) isAuxiliary=\(isAuxiliary) isDefault=\(isDefault) isOriginal=\(isOriginal) displayName=\(displayName)"
@@ -200,11 +190,7 @@ final class AudioTrackManager {
             self.audioSelectionGroup = group
             self.audioOptionsByID = optionMap
 
-            // Fix #124: When a quality switch loads a variant playlist with fewer
-            // audio renditions than the original HLS master (e.g., a variant URL that
-            // lacks EXT-X-MEDIA entries for alternate languages), preserve the existing
-            // track list so the picker button stays visible. Re-apply the current
-            // selection to the new item so audio continues correctly.
+            // Variant playlists have fewer renditions: keep the track list so the picker stays visible.
             if !self.availableAudioTracks.isEmpty, tracks.count < self.availableAudioTracks.count {
                 let selectedID = self.selectedAudioTrack?.id
                 if let selectedID, let option = optionMap[selectedID] {

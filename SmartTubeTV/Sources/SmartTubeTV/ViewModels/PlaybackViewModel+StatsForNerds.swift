@@ -31,11 +31,7 @@ extension PlaybackViewModel {
         let logEvent = item.accessLog()?.events.last
         let videoId = playerInfo?.video.id ?? currentVideo?.id ?? ""
 
-        // Resolution — always derived from AVPlayer's presentationSize (the actual decoded
-        // video dimensions). This is the ground truth: if a quality switch is in flight the
-        // old resolution is shown until the new composition becomes readyToPlay, which is
-        // honest. Showing selectedFormat metadata here caused stats to report 256×144 while
-        // the player was actually decoding 640×360 (the VP9 WebM quality-switch failure).
+        // presentationSize is ground truth; selectedFormat showed 256x144 while 640x360 decoded.
         let presentationSize = item.presentationSize
         let res: String
         if presentationSize.width > 0 && presentationSize.height > 0 {
@@ -46,8 +42,7 @@ extension PlaybackViewModel {
 
         let fps = selectedFormat?.fps ?? 0
 
-        // Codec: reflect the stream type in the stats overlay.
-        // All quality is delivered via HLS; use the selected format's mimeType when available.
+        // Prefer the selected format's codec; else HLS, DASH, first format.
         let codec: String
         if let fmt = selectedFormat {
             codec = Self.extractCodec(from: fmt.mimeType)

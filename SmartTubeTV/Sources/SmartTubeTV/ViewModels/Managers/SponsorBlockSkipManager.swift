@@ -19,9 +19,7 @@ public protocol SponsorBlockDelegate: AnyObject {
 
 // MARK: - SponsorBlockSkipManager
 
-/// Owns `sponsorSegments`, `currentToastSegment`, and `isSkippingSegment`.
-/// Called from the PlaybackViewModel time observer; all logic migrated from
-/// PlaybackViewModel+SponsorBlock.swift.
+/// Owns the segment state; called from the time observer.
 @MainActor
 @Observable
 public final class SponsorBlockSkipManager {
@@ -48,10 +46,7 @@ public final class SponsorBlockSkipManager {
 
     // MARK: - Interface
 
-    /// Called from the time observer. Handles per-category actions:
-    ///   `.skip`      → seeks past the segment automatically.
-    ///   `.showToast` → surfaces `currentToastSegment` for the skip button.
-    ///   `.nothing`   → no-op.
+    /// Returns true if an auto-seek was triggered.
     /// Returns true if an auto-seek was triggered.
     @discardableResult
     public func checkSponsorSkip(at time: TimeInterval) -> Bool {
@@ -102,7 +97,6 @@ public final class SponsorBlockSkipManager {
         }
     }
 
-    /// Manually skip the segment shown in `currentToastSegment` (called by skip button).
     public func skipToastSegment() {
         guard let seg = currentToastSegment else { return }
         currentToastSegment = nil

@@ -46,8 +46,7 @@ final class LikeDislikeController {
         fetchedCounts = youTubeLikes.map { VideoVoteCounts(likes: $0) }
     }
 
-    /// Toggles the like state for `videoId` (optimistic update; rolls back on failure).
-    /// No-op if `videoId` is nil.
+    /// Optimistic update; rolls back on failure.
     func like(videoId: String?) {
         guard let videoId else { return }
         let prev = likeStatus
@@ -66,8 +65,7 @@ final class LikeDislikeController {
         }
     }
 
-    /// Toggles the dislike state for `videoId` (optimistic update; rolls back on failure).
-    /// No-op if `videoId` is nil.
+    /// Optimistic update; rolls back on failure.
     func dislike(videoId: String?) {
         guard let videoId else { return }
         let prev = likeStatus

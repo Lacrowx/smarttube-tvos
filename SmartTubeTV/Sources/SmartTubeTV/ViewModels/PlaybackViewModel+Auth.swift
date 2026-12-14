@@ -6,23 +6,19 @@ import os
 
 extension PlaybackViewModel {
 
-    /// Updates the local auth flag used for LOGIN_REQUIRED retry logic.
-    /// The shared InnerTubeAPI instance already carries the updated token.
+    /// Tracks the signed-in flag for LOGIN_REQUIRED retry logic.
     public func updateAuthToken(_ token: String?) {
         let wasAuthenticated = hasAuthToken
         hasAuthToken = token != nil
         currentAuthToken = token
-        // Propagate the token to the PlaybackViewModel's own API instance so that
-        // WatchtimeTracker sends authenticated watch-time pings (fixes watch history
-        // not being recorded for signed-in users — GitHub issue #51).
+        // Watch-time pings need the token on this API instance (#51).
         Task { await api.setAuthToken(token) }
         if wasAuthenticated, token == nil {
             // Signed out: evict account-bound cache data
             Task { [preloadCache] in await preloadCache.evictAuthSensitiveData() }
         } else if wasAuthenticated, token != nil {
             // Token refreshed: tracking URLs bound to the old token are stale.
-            // BUG-016 fix: also clear WatchtimeTracker so any in-flight checkpoint between
-            // the token refresh and the next video load uses nil URLs rather than stale ones.
+            // Also clear the tracker so in-flight checkpoints don't use stale URLs.
             tracker.setTrackingURLs(nil)
             Task { [preloadCache] in await preloadCache.evictTrackingURLs() }
         }

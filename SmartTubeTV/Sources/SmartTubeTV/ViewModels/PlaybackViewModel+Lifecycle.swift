@@ -30,8 +30,7 @@ extension PlaybackViewModel {
     }
 
     /// Call when the app returns to the foreground and this PlayerView is the visible one.
-    /// Reactivates the AVAudioSession and resumes the player if it was playing
-    /// before the interruption/background transition.
+    /// Resumes only if it was playing before the background transition.
     public func handleForeground() {
         guard player.currentItem != nil else { return }
         do {
@@ -39,9 +38,7 @@ extension PlaybackViewModel {
         } catch {
             playerLog.error("AVAudioSession reactivation failed: \(error.localizedDescription)")
         }
-        // Resume only if we consider ourselves to be in playing state.
-        // isPlaying is kept in sync with player.rate via KVO, so this only fires
-        // when the player was paused while still intending to play (e.g. background transition).
+        // isPlaying follows player.rate via KVO, so this fires only after a background pause.
         if isPlaying && player.rate == 0 {
             player.rate = Float(effectivePlaybackSpeed)
             playerLog.notice("[handleForeground] resumed player after foreground transition")
@@ -76,19 +73,12 @@ extension PlaybackViewModel {
         player.pause()
         isPlaying = false
         controlsTimer?.cancel()
-        // Cancel in-flight load tasks so their @Observable state mutations do not
-        // fire after the PlayerView has been removed from the SwiftUI hierarchy.
-        // Without this, exhaustiveRetry callbacks crash with "No Observable object of
-        // type SettingsStore found" (EXC_BREAKPOINT in EnvironmentValues.subscript.getter)
-        // when a sub-view rebuilds after dismiss.
+        // Late @Observable writes crash ("No Observable object of type SettingsStore found") after dismiss.
         session.loadTask?.cancel()
         session.loadTask = nil
         session.exhaustiveRetryTask?.cancel()
         session.exhaustiveRetryTask = nil
-        // rateObserver's KVO closure can independently start a new exhaustiveRetryTask
-        // (its "item failed" recovery) — it was never invalidated outside deinit, so it
-        // kept firing after suspend() and undoing the cancellation above, recreating the
-        // same crash task-190 was supposed to have fixed. Re-established in resume().
+        // The rate observer's recovery can restart a retry after suspend(); re-established in resume().
         rateObserver?.invalidate()
         rateObserver = nil
         // The failure observer can start a retry too.
@@ -109,7 +99,6 @@ extension PlaybackViewModel {
         }
         playerLog.notice("[resume] resume() called — currentVideo=\(self.currentVideo?.id ?? "nil")")
         wasPlayingBeforeSuspend = false
-        // Re-register the remote commands (removed in suspend()).
         setupRemoteCommandCenter()
         // Re-establish the rate KVO observer (invalidated in suspend()) so isPlaying
         // stays in sync with the player again for this resumed session.

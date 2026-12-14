@@ -44,7 +44,7 @@ public final class PlaybackViewModel {
     public internal(set) var retryStatusMessage: String?
     /// Video ID (and title) that `load(video:)` was last called with. Compared against
     /// `currentVideo.id` when `isPlaying` fires for the first time in each load cycle
-    /// to detect a wrong-video outcome (fix236).
+    /// to detect a wrong-video outcome.
     var intendedVideoId: String?
     var intendedVideoTitle: String?
     /// Set to `true` at the start of each `load()` and cleared on the first
@@ -54,7 +54,7 @@ public final class PlaybackViewModel {
         didSet {
             guard isPlaying, !oldValue else { return }
             #if DEBUG
-            // fix13: Cross-process Darwin notification for UI-test timing.
+            // Cross-process Darwin notification for UI-test timing.
             // XCTDarwinNotificationExpectation in TVVideoPlaybackBenchmarkUITests receives
             // this within ~1 ms when playback starts, bypassing XCTest's ~1.2 s
             // accessibility-settle delay. Debug builds only: nothing else listens.
@@ -180,16 +180,14 @@ public final class PlaybackViewModel {
     /// sheet dismissal — prevents overriding an intentional user pause.
     public internal(set) var wasPlayingBeforeSuspend: Bool = false
 
-    /// True when there is a chapter ahead of the current playhead position.
     public var hasNextChapter: Bool {
         chapters.contains { $0.startTime > currentTime }
     }
 
     // MARK: - History
 
-    /// Videos played before the current one (oldest first).
+    /// Oldest first.
     var history: [Video] = []
-    /// The video currently loaded (nil before first load).
     var currentVideo: Video?
     /// When "Keep up with live" last jumped to the live edge.
     @ObservationIgnored var lastLiveCatchUp: Date?
@@ -294,17 +292,11 @@ public final class PlaybackViewModel {
     }
     /// Available sleep timer durations in minutes.
     public static let sleepTimerOptions: [Int] = [15, 30, 45, 60]
-    /// Manages watch-history state: position saving, playback-started ping,
-    /// and watchtime segment reporting. See WatchtimeTracker.
+    /// See WatchtimeTracker.
     var tracker: WatchtimeTracker
 
-    // AVMediaSelectionGroup (forwarded to AudioTrackManager)
-
-    // Caption cues (forwarded to CaptionsManager)
-    // fix12: videoId of the item stop() left alive in player.currentItem (parked).
-    // When load() is called for the same id and the item is still .readyToPlay, the
-    // entire exhaustiveRetry race (~1.27s) is skipped — audio session re-activated and
-    // playback resumes in <0.1s. Cleared when a different video is requested.
+    // videoId of the item stop() left alive in player.currentItem. load() reuses it for the same id while it is
+    // still .readyToPlay; cleared when a different video is requested.
     var parkedVideoId: String?
 
     // MARK: - Now Playing cache
@@ -312,7 +304,6 @@ public final class PlaybackViewModel {
     // read-modify-write while MediaPlayer is processing on its accessQueue
     // causes EXC_BREAKPOINT. Mirror the dict locally instead.
     @ObservationIgnored var nowPlayingInfoCache: [String: Any] = [:]
-    // Cached thumbnail for MPMediaItemArtwork.
     var cachedArtwork: UIImage?
     @ObservationIgnored var cachedArtworkVideoID: String?
 
@@ -359,7 +350,7 @@ public final class PlaybackViewModel {
         player.allowsExternalPlayback = true
         do {
             // Only configure the audio category at init time. setActive(true) is
-            // deliberately deferred to loadAsync (PlaybackViewModel+Loading.swift ~line 494)
+            // deliberately deferred to loadAsync
             // so that cold-launching the app does not interrupt background audio from
             // other apps before the user starts a video (GitHub issue #54).
             // setCategory alone does not interrupt other apps per AVAudioSession docs.
@@ -396,9 +387,7 @@ public final class PlaybackViewModel {
 
     // MARK: - Load video
 
-    /// The ID of the video currently loaded (or being loaded). Exposed so PlayerView
-    /// can detect spurious onAppear/onDisappear cycles (e.g. when a ShareLink sheet
-    /// temporarily covers the player) and skip unnecessary reloads.
+    /// Lets PlayerView ignore spurious onAppear/onDisappear cycles (e.g. a ShareLink sheet) without reloading.
     public var currentVideoId: String? { currentVideo?.id }
 
     public func updateSettings(_ newSettings: AppSettings) {
@@ -423,12 +412,7 @@ extension PlaybackViewModel: QualityEventHandler {
     func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo time: TimeInterval) {
         // Clear the quality-change freeze so the time observer resumes.
         isQualityChangePending = false
-        // currentTime was preserved during the transition (time observer suspended).
-        // If the user seeked while the new item was loading, currentTime reflects
-        // their intent (set in seek(to:) completion handler); otherwise it holds
-        // the position captured at quality-change start.
-        // Either way, currentTime is the authoritative target; `time` is the fallback
-        // when currentTime is 0 (e.g. video is at the very start).
+        // currentTime holds the preserved position or the user's seek during the load; `time` is the fallback
         let seekTarget = currentTime > 0 ? currentTime : time
         playerLog.notice(
             "[quality] readyToPlay — seekTarget=\(seekTarget)s (currentTime=\(currentTime)s savedTime=\(time)s)")
@@ -471,11 +455,9 @@ extension PlaybackViewModel: QualityEventHandler {
         await rebuildCompositionForQuality(videoURL: videoURL, audioURL: audioURL, seekTo: seekTo)
     }
 
-    // MARK: - Wrong-video detection (fix236)
+    // MARK: - Wrong-video detection
 
-    /// Fires once per `load()` cycle when `isPlaying` transitions to `true`.
-    /// Compares `currentVideo.id` against `intendedVideoId` set at `load()` time.
-    /// On mismatch: logs both videos as an error.
+    /// Fires once per load() when isPlaying first turns true; logs a mismatch with intendedVideoId.
     private func checkWrongVideoOnFirstPlay() {
         guard pendingWrongVideoCheck else { return }
         pendingWrongVideoCheck = false

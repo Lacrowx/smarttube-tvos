@@ -9,9 +9,6 @@ private let playerLog = AppLogger(category: "Player")
 extension PlaybackViewModel {
     /// Background pre-warming after a cascade start, alongside the second loading phase.
     func startQualityPrefetch(video: Video, info: PlayerInfo) {
-        // Background pre-warming runs alongside phase2:
-        //  • muxed fallback → fetch AndroidVR playerInfo so quality-tap skips 403 recovery
-        //  • adaptive playing → pre-warm tracks for the user's preferred quality tier
         session.prefetchTask?.cancel()
         if info.bestAdaptiveAudioURL == nil {
             session.prefetchTask = Task(priority: .utility) { [weak self] in
@@ -24,10 +21,7 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Called from `startQualityPrefetch` when muxed 360p is the only available stream
-    /// (`info.bestAdaptiveAudioURL == nil`).  Fetches AndroidVR player info in the
-    /// background and upgrades `self.playerInfo` so that the first quality-tap skips
-    /// the 17-second 403-recovery cycle.
+    /// Fetches AndroidVR info so the first quality tap skips the 403 recovery cycle.
     private func fetchAndCacheAdaptivePlayerInfo(video: Video, muxedInfo: PlayerInfo) async {
         playerLog.notice("[prefetch] muxed fallback — fetching AndroidVR playerInfo in background")
         do {
@@ -64,9 +58,7 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Pre-loads `AVAssetTrack` arrays for `settings.preferredQuality` into
-    /// `AVAssetTrackCache` so that the first quality-tap after initial playback
-    /// is a cache hit rather than a CDN round-trip.
+    /// A cache hit saves the CDN round-trip on the first quality tap.
     private func prefetchPreferredQualityTracks(info: PlayerInfo) async {
         guard settings.preferredQuality != .auto,
             let maxH = settings.preferredQuality.maxHeight

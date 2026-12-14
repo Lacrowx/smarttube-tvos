@@ -10,10 +10,7 @@ extension PlaybackViewModel {
 
     // MARK: - Next-video prefetch
 
-    /// Prefetches the queue video at `index` in the background so its PlayerInfo
-    /// is warm in `VideoPreloadCache` before `load(video:)` is called for it.
-    /// Uses `.immediate` priority so it jumps ahead of speculative prefetches.
-    /// Safe to call multiple times for the same video — the cache deduplicates.
+    /// `.immediate` priority jumps ahead of speculative prefetches; the cache deduplicates repeats.
     func prefetchQueueVideo(at index: Int) {
         let sponsorCats = settings.activeSponsorCategories
         let token = currentAuthToken
@@ -79,9 +76,7 @@ extension PlaybackViewModel {
         load(video: next)
     }
 
-    /// Play the most recently played video from the history stack.
-    /// Pops the last entry from history; load() will push the current video back so
-    /// the user can navigate forward again with playNext() or via suggestions.
+    /// load() pushes the current video back so playNext() can return.
     public func playPrevious() {
         guard !history.isEmpty else { return }
         let prev = history.removeLast()
@@ -91,7 +86,6 @@ extension PlaybackViewModel {
         load(video: prev)
     }
 
-    /// Seek to the start of the next chapter.
     public func skipToNextChapter() {
         guard let next = chapters.first(where: { $0.startTime > currentTime }) else { return }
         seek(to: next.startTime)

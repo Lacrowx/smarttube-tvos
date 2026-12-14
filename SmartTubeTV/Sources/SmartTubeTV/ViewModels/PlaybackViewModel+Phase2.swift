@@ -6,11 +6,8 @@ private let playerLog = AppLogger(category: "Player")
 extension PlaybackViewModel {
     // MARK: - Phase 2: Background enrichment
 
-    /// Runs concurrently with playback after Phase 1 completes.
-    /// Fetches data that is not needed to start AVPlayer: related videos, end cards,
-    /// SponsorBlock segments (cache miss only), tracking URLs, and the prefetch of the video
-    /// autoplay will play next.
-    /// All property assignments happen on @MainActor because PlaybackViewModel is @MainActor.
+    /// Fetches what AVPlayer doesn't need to start: related videos, end cards, SponsorBlock (on miss),
+    /// tracking URLs, next-video prefetch.
     func loadAsyncPhase2(
         video: Video,
         cached: CachedVideoData,
@@ -20,7 +17,6 @@ extension PlaybackViewModel {
     ) async {
         guard !Task.isCancelled else { return }
 
-        // --- SponsorBlock cache miss or stale ---
         if !sponsorCached, settings.sponsorBlockEnabled {
             let channelIsExcluded =
                 video.channelId.map {
@@ -31,7 +27,7 @@ extension PlaybackViewModel {
                 let cats = settings.activeSponsorCategories
                 let minDur = settings.sponsorBlockMinSegmentDuration
                 if cached.staleFields.contains(.sponsorSegments) {
-                    // Stale data was already applied in Phase 1 — revalidate silently.
+                    // Stale data was already applied by loadAsync — revalidate silently.
                     Task(priority: .background) { [weak self] in
                         guard let self else { return }
                         let segments = await self.sponsorBlock.fetchSegments(videoId: videoId, categories: cats)
@@ -51,10 +47,7 @@ extension PlaybackViewModel {
 
         guard !Task.isCancelled else { return }
 
-        // --- Related videos + like status ---
-        // Fresh cache hit: use immediately (no network).
-        // Stale cache hit: stale data was already returned by consume() — revalidate silently in background.
-        // Full miss: live blocking fetch so relatedVideos is populated before the panel opens.
+        // Full miss blocks so relatedVideos is filled before the panel opens.
         let nextInfo: NextInfo?
         if let cachedNext = cached.nextInfo, !cached.staleFields.contains(.nextInfo) {
             playerLog.notice("cache HIT: nextInfo chapters=\(cachedNext.chapters.count) (skipping network)")
@@ -128,7 +121,6 @@ extension PlaybackViewModel {
 
         guard !Task.isCancelled else { return }
 
-        // --- End cards ---
         if let cachedCards = cached.endCards, !cached.staleFields.contains(.endCards) {
             playerLog.notice("cache HIT: endCards (skipping network)")
             endCards = cachedCards
@@ -160,7 +152,6 @@ extension PlaybackViewModel {
 
         guard !Task.isCancelled else { return }
 
-        // --- Tracking URLs ---
         let resolvedTrackingURLs = await trackingURLs(
             cached: tracking?.cached, accountBound: tracking?.accountBound, signedOut: info.trackingURLs,
             videoId: video.id)

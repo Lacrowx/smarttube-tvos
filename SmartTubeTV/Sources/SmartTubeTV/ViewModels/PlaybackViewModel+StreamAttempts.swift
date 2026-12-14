@@ -13,7 +13,6 @@ private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackViewModel {
 
-    /// Tries a single URL in AVPlayer. Returns true if `.readyToPlay` is received.
     /// `statusStream` finishes after `.readyToPlay`, `.failed` or `PlaybackTuning.itemStatusTimeout`.
     func attemptURL(_ url: URL, for video: Video, info: PlayerInfo, attempt: StreamAttempt) async -> Bool {
         let label = attempt.description
@@ -32,7 +31,7 @@ extension PlaybackViewModel {
         if let hlsURL = info.hlsURL, url == hlsURL {
             fetchedVariants = await hlsVariantURLs(for: hlsURL, videoId: video.id, attempt: attempt, policy: hlsPolicy)
         }
-        // fix235: a stale exhaustiveRetry (cancelled by load() or stop()) must not swap the
+        // A stale exhaustiveRetry (cancelled by load() or stop()) must not swap the
         // AVPlayerItem under a correctly-playing video. No await from here to the swap.
         guard isCurrentLoad(video) else {
             playerLog.notice(
@@ -80,11 +79,8 @@ extension PlaybackViewModel {
                 hlsVariantURLs = variantURLs
                 let playableFormats = availableFormats.filter { variantURLs.keys.contains($0.height) }
                 availableFormats = playableFormats
-                // Use a variant playlist URL directly rather than the master manifest URL.
-                // The master manifest (hls_variant) stalls AVPlayer on manifest.googlevideo.com
-                // because it requires session-level auth that AVPlayer's isolated network stack
-                // cannot provide. Variant playlist URLs (hls_playlist) are directly downloadable
-                // — yt-dlp confirms 720p in 13 s, 1080p in 29 s for the same video.
+                // Variant playlists play where the master stalls on manifest.googlevideo.com (needs session auth
+                // AVPlayer lacks); filtered or cached ones use the master.
                 // Per-video pick (when set) takes precedence over the persisted default —
                 // a mid-playback 403 recovery must not silently revert the user's choice.
                 let preferredMaxH = hlsPolicy.cappedHeight(requested: effectiveQuality.maxHeight)
@@ -118,9 +114,7 @@ extension PlaybackViewModel {
         }
 
         session.lastAttemptedStreamURL = effectiveURL
-        // HLS playlists come from manifest.googlevideo.com; the user agent comes from the
-        // client's HLS policy (`hlsPolicy.userAgent`), and every HLS request gets Origin +
-        // Referer (browser-style headers).
+        // HLS requests carry Origin and Referer (browser-style headers).
         let hlsUA = hlsPolicy.userAgent
         var hlsHeaders: [String: String] = ["User-Agent": hlsUA]
         if isHLSManifest {
@@ -130,11 +124,7 @@ extension PlaybackViewModel {
 
         let item: AVPlayerItem
         if applyHLSHints {
-            // Use AVURLAsset with custom UA headers for HLS — AVFoundation handles
-            // HLS natively and sends our YouTube UA for ALL requests (manifest +
-            // segments). AetherEngine cannot be used here because FFmpegBuild has
-            // no HTTP protocol handler, so segment sub-requests inside HLS always
-            // fail regardless of the io_open callback approach.
+            // AVFoundation's native HLS sends our UA on manifest and segment requests.
             let uaOpts: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": hlsHeaders]
             let asset = qualityManager.makeHLSAsset(url: effectiveURL, options: uaOpts)
             playerLog.notice("[\(label)] HLS via AVURLAsset (native stack) url=\(effectiveURL.lastPathComponent)")
@@ -145,8 +135,7 @@ extension PlaybackViewModel {
             item = AVPlayerItem(asset: AVURLAsset(url: effectiveURL, options: uaOpts))
         }
         item.audioTimePitchAlgorithm = .spectral
-        // Reduce startup latency: begin playback after 0.5 s of buffered content
-        // (matches the primary HLS path). Reset to system default after readyToPlay.
+        // Short startup buffer; reset to system default after readyToPlay.
         item.preferredForwardBufferDuration = 0.5
         Task { [weak item] in
             try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
@@ -207,8 +196,6 @@ extension PlaybackViewModel {
         return false
     }
 
-    /// Composes a video-only + audio-only adaptive stream pair via `AVMutableComposition`.
-    /// Returns true on successful `.readyToPlay`.
     func attemptComposition(
         videoURL: URL, audioURL: URL,
         for video: Video, info: PlayerInfo, attempt: StreamAttempt
@@ -237,20 +224,8 @@ extension PlaybackViewModel {
 
         let assetHeaders: [String: String] = ["User-Agent": ua]
 
-        // CDN probe for Android VR rqh=1 — avoids loadTracks timeout when CDN enforces
-        // SABR at the content level. URLSession.data(for:) accumulates the full response
-        // body before returning; if the CDN stalls mid-body the 1.5s timeout fires → nil.
-        //
-        // Range must cover the moov atom. The CDN returns HTTP 206 for small byte ranges
-        // (including bytes=0-0 and bytes=0-1023) even for SABR-enforced videos — it
-        // serves the initial container bytes (ftyp box, partial moov header) freely —
-        // but then stalls larger sequential reads that AVURLAsset.loadTracks needs to
-        // parse track metadata. The moov atom for a typical YouTube 720p video is
-        // 20–200 KB; using bytes=0-131071 (128 KB) ensures we cover it. A stalling CDN
-        // delivers a few KB then hangs; URLSession.data(for:) won't return until the
-        // complete 128 KB body arrives, so the 1.5s timeout fires and we bail early.
-        //
-        // Timing: 128 KB at 148 Mbps ≈ 7 ms; at 10 Mbps ≈ 100 ms; stall → 1.5s.
+        // Range 0-131071 covers the moov atom: the CDN serves small ranges (206) for SABR videos but stalls larger
+        // reads; a stall times out at rqhProbeTimeout.
         if videoRqh && profile.exemptFromRqh {
             var probeReq = URLRequest(url: videoURL)
             probeReq.setValue(ua, forHTTPHeaderField: "User-Agent")
@@ -269,8 +244,7 @@ extension PlaybackViewModel {
                     "[\(label)/adaptive] rqh=1 probe: HTTP \(http.statusCode) 128KB delivered — moov atom accessible, proceeding"
                 )
             } else {
-                // CDN stalled before delivering 128 KB. This predicts loadTracks failure
-                // (moov atom not accessible), so bail immediately rather than waiting 2s.
+                // A stall predicts a loadTracks failure (moov atom not accessible): bail now.
                 playerLog.notice(
                     "⚠️ [\(label)/adaptive] rqh=1 probe: timeout after 1.5s (128KB stall) — CDN enforcing SABR, skipping composition"
                 )
@@ -283,25 +257,12 @@ extension PlaybackViewModel {
 
         do {
             // loadTracks can stall indefinitely when rqh=1 CDN URLs don't fail fast.
-            // @MainActor task-group child tasks are subject to main-actor scheduling
-            // pressure (XCTest accessibility callbacks), so withThrowingTaskGroup is
-            // unreliable here even with Task.detached wrappers.
-            //
-            // Solution: use AsyncStream as a cross-thread coordination channel.
-            // Both the loadTracks work AND the 8-second timeout run in fully-detached
-            // tasks (thread pool, no actor isolation). Whichever finishes first yields
-            // to the stream. The main-actor consumer resumes when either signal arrives,
-            // regardless of main-actor scheduling pressure.
+            // Detached tasks avoid main-actor scheduling pressure that made withThrowingTaskGroup unreliable.
             let vTracks: [AVAssetTrack]
             let aTracks: [AVAssetTrack]
             do {
-                // Timeout — prevents indefinite CDN hang for rqh=1 Bearer experiments.
-                // AndroidVR gets 2s — the firstByte probe (Range: bytes=0-0) is a
-                // false positive for rqh=1 CDN enforcement: the CDN serves the first byte (206)
-                // but stalls actual AVURLAsset segment requests. fast non-rqh videos complete
-                // loadTracks in ~0.4s, so 2s is a safe margin.
-                // fix1/tvOS: 2s validated correct. fix_task240: apply same 2s cap to iOS — log
-                // shows 8s × 2 (race + serial) = 16s wasted on `cnsKl2JouOc` class of video.
+                // Exempt clients get a shorter timeout: their bytes=0-0 probe passes but loadTracks stalls;
+                // fast files load in ~0.4 s.
                 let timeout =
                     profile.exemptFromRqh
                     ? PlaybackTuning.rqhExemptTrackLoadTimeout : PlaybackTuning.compositionTrackLoadTimeout
@@ -384,17 +345,13 @@ extension PlaybackViewModel {
     ) async -> Bool {
         let label = route.description
         compositeItem.audioTimePitchAlgorithm = .spectral
-        // fix11: Fast-start — fire readyToPlay after 0.5 s of buffered content.
-        // Without this, AVMutableComposition items use the system default heuristic
-        // (effectively unconstrained), which adds 0.3–0.5 s to initial buffering.
-        // Reset to system default (0) in a ramp Task so downstream buffering is
-        // not constrained after startup (same pattern as HLS paths).
+        // Short startup buffer (0.5 s), reset after startup, as in the HLS paths.
         compositeItem.preferredForwardBufferDuration = 0.5
         Task { [weak compositeItem] in
             try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
             compositeItem?.preferredForwardBufferDuration = 0
         }
-        // fix235: Guard cancellation and video identity before touching the player.
+        // Guard cancellation and video identity before touching the player.
         guard isCurrentLoad(video) else {
             playerLog.notice(
                 "⚠️ [\(label)/adaptive] fix235: task cancelled or video changed (current=\(currentVideo?.id ?? "nil") expected=\(video.id)) — aborting replaceCurrentItem"

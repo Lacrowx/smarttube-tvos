@@ -90,7 +90,7 @@ extension PlaybackViewModel {
         // Set up an item observer before replacing the current item, matching the
         // pattern used by every other load path. Without this the audio item's
         // .failed status is never observed, causing silent playback stalls.
-        // BUG-009 fix: replace the current item BEFORE setting up the observer.
+        // Replace the current item BEFORE setting up the observer.
         route?.audioOnly = true
         player.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
@@ -133,7 +133,7 @@ extension PlaybackViewModel {
     /// The audio-only item failed: back to the video's stream where audio stopped.
     private func audioOnlyItemFailed(liveToggle: Bool) async {
         route?.audioOnly = false
-        // BUG-008 fix: only reset isAudioOnlyMode when this is NOT a live toggle.
+        // Only reset isAudioOnlyMode when this is NOT a live toggle.
         // On liveToggle, the overlay stays visible with HLS audio underneath.
         if !liveToggle {
             isAudioOnlyMode = false

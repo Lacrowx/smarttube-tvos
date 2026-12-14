@@ -12,10 +12,7 @@ final class SleepTimerController {
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    /// Activates (or cancels) the sleep timer.
-    /// - Parameters:
-    ///   - minutes: Nil cancels any running timer; a positive value starts a new countdown.
-    ///   - onFire: Called when the countdown elapses (e.g. pause playback).
+    /// nil cancels; a positive value restarts the countdown.
     func setSleepTimer(minutes: Int?, onFire: @escaping () -> Void) {
         task?.cancel()
         task = nil
