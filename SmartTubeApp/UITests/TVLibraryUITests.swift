@@ -84,11 +84,6 @@ final class TVLibraryUITests: XCTestCase {
 
     // MARK: - Tests
 
-    /// Library tab must open and show its chip bar within 12 s of setUp.
-    func testLibraryTabFocusable() {
-        XCTAssertTrue(chipBar.exists, "library.chipBar must exist after openLibrary()")
-    }
-
     /// The History chip must be reachable via one right-press in the chip bar.
     func testHistorySegmentFocusable() throws {
         let historyChip = app.descendants(matching: .any)

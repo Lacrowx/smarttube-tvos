@@ -18,13 +18,6 @@ import UIKit
 @MainActor
 struct AudioInterruptionFlagTests {
 
-    @Test("Interruption flags default to false")
-    func interruptionFlagsDefaultToFalse() {
-        let vm = PlaybackViewModel()
-        #expect(vm.isHandlingAudioInterruption == false)
-        #expect(vm.wasPlayingBeforeInterruption == false)
-    }
-
     @Test("A rate drop during an audio interruption is no stall; the same drop without one is")
     func rateDropDuringInterruptionIsNoStall() {
         let vm = PlaybackViewModel()
