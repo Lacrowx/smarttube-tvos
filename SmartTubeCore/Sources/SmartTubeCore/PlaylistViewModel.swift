@@ -41,6 +41,11 @@ public final class PlaylistViewModel {
     public private(set) var videos: [Video] = []
     public private(set) var isLoading = false
     public var error: Error?
+    /// Settings → Hide Shorts: `displayedVideos` leaves Shorts out.
+    public var hideShorts = false
+
+    /// `videos` as the page shows them.
+    public var displayedVideos: [Video] { hideShorts ? videos.filter { !$0.isShort } : videos }
 
     private var playlistId: String = ""
     private var nextPageToken: String?
@@ -94,8 +99,10 @@ public final class PlaylistViewModel {
         fetchTask = Task { await fetch() }
     }
 
+    /// Called as a card appears: the last card shown asks for the next page. With Hide Shorts
+    /// on, that need not be the last video fetched.
     public func loadMoreIfNeeded(lastVideo: Video) {
-        guard let last = videos.last, last.id == lastVideo.id,
+        guard let last = displayedVideos.last, last.id == lastVideo.id,
             nextPageToken != nil, !isLoading
         else { return }
         fetchTask = Task { await fetch() }
@@ -125,46 +132,58 @@ public final class PlaylistViewModel {
         }
     }
 
+    /// Fetches the next page, and the one after while a page adds no shown video (no card
+    /// would appear to ask for more).
     private func fetch() async {
         isLoading = true
         defer { isLoading = false }
         do {
-            var group = try await fetchPage(nextPageToken)
-            if Self.showsNewestFirst(playlistId) {
-                var seenTokens = Set<String>()
-                while let token = group.nextPageToken, !Task.isCancelled {
-                    // A token that comes round again, or far too many pages: YouTube is looping.
-                    guard seenTokens.insert(token).inserted, seenTokens.count < Self.wholeListPageLimit else {
-                        playlistLog.error("fetchPlaylistVideos: stopped at \(seenTokens.count) pages, list may be cut")
-                        break
-                    }
-                    let next = try await fetchPage(token)
-                    group.videos += next.videos
-                    group.nextPageToken = next.nextPageToken
-                }
-                group.videos.reverse()
-                group.nextPageToken = nil
-            }
-            if !Task.isCancelled {
-                // Tag each video with the playlistId and its position so the player
-                // can navigate next/prev in the correct order. The offset accounts for
-                // previously-loaded pages so indices are monotonically increasing.
-                let offset = videos.count
-                let tagged = group.videos.enumerated().map { (idx, v) -> Video in
-                    var copy = v
-                    copy.playlistId = playlistId
-                    copy.playlistIndex = offset + idx
-                    return copy
-                }
-                videos.append(contentsOf: tagged)
-                nextPageToken = group.nextPageToken
-                playlistLog.notice("fetchPlaylistVideos → \(tagged.count) videos (total \(self.videos.count))")
-            }
+            var hiddenPages = 0
+            repeat {
+                let shownBefore = displayedVideos.count
+                try await fetchNextPage()
+                guard !Task.isCancelled, displayedVideos.count == shownBefore else { return }
+                hiddenPages += 1
+            } while nextPageToken != nil && hiddenPages < VideoPaging.maxHiddenPagesInARow
         } catch {
             if !Task.isCancelled {
                 playlistLog.error("fetchPlaylistVideos error: \(String(describing: error))")
                 self.error = error
             }
+        }
+    }
+
+    private func fetchNextPage() async throws {
+        var group = try await fetchPage(nextPageToken)
+        if Self.showsNewestFirst(playlistId) {
+            var seenTokens = Set<String>()
+            while let token = group.nextPageToken, !Task.isCancelled {
+                // A token that comes round again, or far too many pages: YouTube is looping.
+                guard seenTokens.insert(token).inserted, seenTokens.count < Self.wholeListPageLimit else {
+                    playlistLog.error("fetchPlaylistVideos: stopped at \(seenTokens.count) pages, list may be cut")
+                    break
+                }
+                let next = try await fetchPage(token)
+                group.videos += next.videos
+                group.nextPageToken = next.nextPageToken
+            }
+            group.videos.reverse()
+            group.nextPageToken = nil
+        }
+        if !Task.isCancelled {
+            // Tag each video with the playlistId and its position so the player
+            // can navigate next/prev in the correct order. The offset accounts for
+            // previously-loaded pages so indices are monotonically increasing.
+            let offset = videos.count
+            let tagged = group.videos.enumerated().map { (idx, v) -> Video in
+                var copy = v
+                copy.playlistId = playlistId
+                copy.playlistIndex = offset + idx
+                return copy
+            }
+            videos.append(contentsOf: tagged)
+            nextPageToken = group.nextPageToken
+            playlistLog.notice("fetchPlaylistVideos → \(tagged.count) videos (total \(self.videos.count))")
         }
     }
 

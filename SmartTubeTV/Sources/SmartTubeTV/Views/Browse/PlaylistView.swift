@@ -42,6 +42,7 @@ public struct PlaylistView: View {
         .onAppear {
             vm.load(playlistId: playlistId)
         }
+        .onChange(of: store.settings.hideShorts, initial: true) { _, hide in vm.hideShorts = hide }
         .onDisappear { vm.cancelLoading() }
         .tvPlayerCover(item: $selectedVideo, api: api)
         .navigationDestination(item: $channelDestination) { dest in
@@ -172,9 +173,7 @@ public struct PlaylistView: View {
         .accessibilityIdentifier("playlistView.feed")
     }
 
-    private var displayVideos: [Video] {
-        vm.videos.filter { !store.settings.hideShorts || !$0.isShort }
-    }
+    private var displayVideos: [Video] { vm.displayedVideos }
 
     private var emptyState: some View {
         VStack(spacing: 16) {

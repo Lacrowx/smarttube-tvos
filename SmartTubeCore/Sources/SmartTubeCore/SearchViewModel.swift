@@ -176,6 +176,11 @@ public final class ChannelViewModel {
     public private(set) var shorts: [Video] = []
     public private(set) var isLoading: Bool = false
     public var error: Error?
+    /// Settings → Hide Shorts: `displayedVideos` leaves Shorts out.
+    public var hideShorts = false
+
+    /// `videos` as the Videos tab shows them.
+    public var displayedVideos: [Video] { hideShorts ? videos.filter { !$0.isShort } : videos }
 
     private let api: any InnerTubeAPIProtocol
     private var nextPageToken: String?
@@ -205,6 +210,8 @@ public final class ChannelViewModel {
             if let grid, !grid.videos.isEmpty {
                 videos = grid.videos
                 nextPageToken = grid.nextPageToken
+                // No card shows, so none would ask for the next page.
+                if displayedVideos.isEmpty { try await fetchNextPages(channelId: ch.id) }
             } else {
                 // No Videos tab (or the request failed): show what Home has, as before.
                 videos = home.videos
@@ -221,18 +228,37 @@ public final class ChannelViewModel {
         Task { await loadMoreAsync() }
     }
 
+    /// Called as a card appears: the last card shown asks for the next page. With Hide Shorts
+    /// on, that need not be the last video fetched.
+    public func loadMoreIfNeeded(lastVideo: Video) {
+        guard lastVideo.id == displayedVideos.last?.id else { return }
+        loadMore()
+    }
+
     func loadMoreAsync() async {
-        guard let id = channel?.id, let token = nextPageToken, !isLoading else { return }
+        guard let id = channel?.id, nextPageToken != nil, !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         do {
-            let group = try await retryWithBackoff(label: "ChannelVM") {
-                try await api.fetchChannelVideos(channelId: id, continuationToken: token)
-            }
-            videos.append(contentsOf: group.videos)
-            nextPageToken = group.nextPageToken
+            try await fetchNextPages(channelId: id)
         } catch {
             self.error = error
+        }
+    }
+
+    /// Fetches the next page, and the one after while a page adds no shown video.
+    private func fetchNextPages(channelId: String) async throws {
+        var hiddenPages = 0
+        while let token = nextPageToken {
+            let group = try await retryWithBackoff(label: "ChannelVM") {
+                try await api.fetchChannelVideos(channelId: channelId, continuationToken: token)
+            }
+            let shownBefore = displayedVideos.count
+            videos.append(contentsOf: group.videos)
+            nextPageToken = group.nextPageToken
+            guard displayedVideos.count == shownBefore else { return }
+            hiddenPages += 1
+            if hiddenPages >= VideoPaging.maxHiddenPagesInARow { return }
         }
     }
 

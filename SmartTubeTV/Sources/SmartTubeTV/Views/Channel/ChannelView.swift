@@ -46,6 +46,7 @@ public struct ChannelView: View {
         // Only the first time: coming back from the player must keep the loaded videos (and
         // with them focus and scroll position).
         .onAppear { if vm.channel == nil, !vm.isLoading { vm.load(channelId: channelId) } }
+        .onChange(of: store.settings.hideShorts, initial: true) { _, hide in vm.hideShorts = hide }
         .task(id: vm.channel?.id) {
             guard let id = vm.channel?.id else { return }
             isFollowedLocally = await LocalSubscriptionStore.shared.isFollowing(id)
@@ -128,7 +129,7 @@ public struct ChannelView: View {
 
     private var filteredVideos: [Video] {
         switch filter {
-        case .all: return vm.videos.filter { !store.settings.hideShorts || !$0.isShort }
+        case .all: return vm.displayedVideos
         case .shorts: return vm.shorts
         }
     }
@@ -145,9 +146,7 @@ public struct ChannelView: View {
                             .padding(.horizontal)
                             .padding(.vertical, 6)
                             .accessibilityIdentifier("video.card.\(video.id)")
-                            .onAppear {
-                                if video.id == vm.videos.last?.id { vm.loadMore() }
-                            }
+                            .onAppear { vm.loadMoreIfNeeded(lastVideo: video) }
                         Divider().padding(.horizontal)
                     }
                 }
@@ -170,7 +169,7 @@ public struct ChannelView: View {
                             }
                         }
                         .onAppear {
-                            if rowVideos.last?.id == vm.videos.last?.id { vm.loadMore() }
+                            if let last = rowVideos.last { vm.loadMoreIfNeeded(lastVideo: last) }
                         }
                     }
                 }
