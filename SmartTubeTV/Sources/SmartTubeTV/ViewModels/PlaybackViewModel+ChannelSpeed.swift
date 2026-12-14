@@ -14,9 +14,10 @@ private let speedLog = Logger(subsystem: appSubsystem, category: "ChannelSpeed")
 extension PlaybackViewModel {
 
     /// The speed the playing video should run at. With Remember Speed per Channel off this is
-    /// `settings.playbackSpeed`, as before.
+    /// the speed picked in Apple's speed menu, else `settings.playbackSpeed`.
     var effectivePlaybackSpeed: Double {
-        ChannelPlaybackSpeed.effective(
+        if !settings.rememberSpeedPerChannel, let speedMenuPick { return speedMenuPick }
+        return ChannelPlaybackSpeed.effective(
             globalSpeed: settings.playbackSpeed,
             channelSpeeds: settings.channelPlaybackSpeeds,
             channelId: currentChannelId,
@@ -47,7 +48,11 @@ extension PlaybackViewModel {
     /// menu for the playing video's channel. Pauses (rate 0) and the app's own rate changes
     /// (load, stall recovery, reloads, quality switches) are never a pick.
     func rememberSpeedPickIfNeeded(rate: Float) {
-        guard settings.rememberSpeedPerChannel, transportIsSystemOwned, currentVideo != nil else { return }
+        guard transportIsSystemOwned, currentVideo != nil else { return }
+        guard settings.rememberSpeedPerChannel else {
+            rememberSpeedMenuPick(rate: rate)
+            return
+        }
         let previousKey = defaultRateSyncKey
         syncDefaultRateWithEffectiveSpeed()
         // A new video (or channel): the menu's speed is the app's, not a pick.
@@ -70,5 +75,18 @@ extension PlaybackViewModel {
         let outcome = speeds[channelId] != nil ? "remembered" : "back to default"
         speedLog.notice(
             "[speed] \(picked, privacy: .public)× for \(channelId, privacy: .public): \(outcome, privacy: .public)")
+    }
+
+    /// With the setting off: keeps a speed-menu pick for this player, so the app's own rate
+    /// changes (a quality switch, a reload, the next video) don't drop it while the menu still
+    /// shows it. The app never sets `defaultRate` then, so one other than the last pick (or
+    /// AVPlayer's own 1×) is the menu's.
+    private func rememberSpeedMenuPick(rate: Float) {
+        guard !isSwappingItem, !isQualityChangePending,
+            let picked = ChannelPlaybackSpeed.userPick(
+                rate: rate, defaultRate: player.defaultRate, appliedDefaultRate: Float(speedMenuPick ?? 1))
+        else { return }
+        speedMenuPick = picked
+        speedLog.notice("[speed] picked \(picked, privacy: .public)× — kept for this player")
     }
 }

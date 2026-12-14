@@ -279,6 +279,8 @@ public final class PlaybackViewModel {
     @ObservationIgnored var appliedDefaultRate: Float = 0
     /// What `appliedDefaultRate` was set for (video, channel, effective speed); a change resyncs it.
     @ObservationIgnored var defaultRateSyncKey: String?
+    /// With Remember Speed per Channel off: the speed last picked in Apple's speed menu.
+    @ObservationIgnored var speedMenuPick: Double?
     /// Saves the per-channel speeds after the user picks a speed (the settings store's copy;
     /// `settings` here is the view model's own).
     @ObservationIgnored var saveChannelPlaybackSpeeds: (@MainActor ([String: Double]) -> Void)?

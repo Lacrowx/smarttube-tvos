@@ -97,8 +97,23 @@ struct ChannelSpeedPlaybackTests {
         vm.player.defaultRate = 1.75
         vm.rememberSpeedPickIfNeeded(rate: 1.75)
         #expect(vm.settings.channelPlaybackSpeeds == ["UCpodcast": 1.5])
-        #expect(vm.effectivePlaybackSpeed == 1.0)
         #expect(vm.player.defaultRate == 1.75)
+    }
+
+    @Test func settingOffKeepsTheMenuPickForTheAppsRateChanges() {
+        let vm = makePlayer(remember: false)
+        #expect(vm.effectivePlaybackSpeed == 1.0)
+        vm.player.defaultRate = 1.5  // what AVKit's speed menu sets
+        vm.rememberSpeedPickIfNeeded(rate: 1.5)
+        #expect(vm.effectivePlaybackSpeed == 1.5)
+        // The app's own rate changes and pauses are no pick.
+        vm.rememberSpeedPickIfNeeded(rate: 0)
+        vm.rememberSpeedPickIfNeeded(rate: 1.0)
+        #expect(vm.effectivePlaybackSpeed == 1.5)
+        vm.player.defaultRate = 1.0
+        vm.rememberSpeedPickIfNeeded(rate: 1.0)
+        #expect(vm.effectivePlaybackSpeed == 1.0)
+        #expect(vm.settings.channelPlaybackSpeeds.isEmpty)
     }
 
     @Test func nextVideoStartsAtItsOwnChannelsSpeed() {
