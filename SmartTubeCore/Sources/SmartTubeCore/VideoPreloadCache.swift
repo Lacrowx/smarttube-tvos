@@ -30,7 +30,6 @@ private let cacheLog = Logger(subsystem: appSubsystem, category: "PreloadCache")
 public enum PrefetchPriority: Int, Comparable, CaseIterable, Sendable {
     case speculative = 0  // likely next video: autoplay's next, upcoming Shorts
     case immediate = 1  // the next queue video
-    case userFocused = 2  // reserved for user-initiated loads
 
     public static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 }

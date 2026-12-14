@@ -80,16 +80,10 @@ public enum InnerTubeClients {
             "Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1,gzip(gfe)"
     }
 
-    /// WEB client with macOS Safari UA — mirrors yt-dlp's `web_safari` client config
-    /// (commit 48a61d0f). YouTube returns `hlsManifestUrl` for this client even for
-    /// non-embeddable videos, while returning only `serverAbrStreamingUrl` (SABR) for
-    /// the Chrome-UA WEB client. HLS manifest CDN URLs (manifest.googlevideo.com) do
-    /// not require a pot= token. The Safari UA is the key differentiator — the same
-    /// client nameID=1 with Chrome UA does not get `hlsManifestUrl`.
+    /// The macOS Safari user agent of yt-dlp's `web_safari` client. Only the user agent is
+    /// still used: for the watch page that seeds the VisionOS session and for the CDN
+    /// readiness checks.
     public enum WebSafari {
-        public static let name = "WEB"
-        public static let nameID = "1"
-        public static let version = "2.20260708.00.00"
         public static let userAgent =
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)"
     }
@@ -101,8 +95,6 @@ public enum InnerTubeClients {
         // Tested yt-dlp tv_downgraded 5.20260114 for player: returns HLS=false (same as 7.x),
         // and 5.x breaks the /browse home-feed endpoint (HTTP 400). No benefit to 5.x here.
         public static let version = "7.20260707.07.00"
-        public static let userAgent =
-            "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/25.lts.30.1034943-gold (unlike Gecko), Unknown_TV_Unknown_0/Unknown (Unknown, Unknown)"
     }
 
     /// TVHTML5 with a Samsung TV identity — mirrors yt-dlp's `tv_samsung` client. With the web

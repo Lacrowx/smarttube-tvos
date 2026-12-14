@@ -45,37 +45,13 @@ struct WatchLaterMembershipStoreTests {
         #expect(WatchLaterMembershipStore(defaults: defaults).contains("VID_PERSIST_TEST"))
     }
 
-    @Test("recentlySaved only includes saves inside the window, and removal clears it (#157)")
-    func recentlySavedWindow() {
-        let store = WatchLaterMembershipStore(defaults: scratchDefaults("wl"))
-        let now = Date()
-        store.markSaved("RECENT", at: now.addingTimeInterval(-30))
-        store.markSaved("OLD", at: now.addingTimeInterval(-600))
-        #expect(store.recentlySaved(within: 120, now: now) == ["RECENT"])
-        store.markRemoved("RECENT")
-        #expect(store.recentlySaved(within: 120, now: now).isEmpty)
-    }
-
-    @Test("re-saving an already-saved video refreshes its recency (#157)")
-    func resaveRefreshesRecency() {
-        let store = WatchLaterMembershipStore(defaults: scratchDefaults("wl"))
-        let now = Date()
-        store.markSaved("V", at: now.addingTimeInterval(-600))
-        store.markSaved("V", at: now)
-        #expect(store.recentlySaved(within: 120, now: now) == ["V"])
-    }
-
-    @Test("markSaved(video:) keeps the video with its token; markRemoved forgets it (#157)")
+    @Test("markSaved(video:) keeps the video's token; markRemoved forgets it (#157)")
     func savedVideoKeepsToken() {
         let (store, _) = freshStore()
         store.markSaved(Video(id: "VID_A", title: "A", channelTitle: "C"), setVideoId: "TOKEN_A")
-        store.markSaved(
-            Video(id: "VID_B", title: "B", channelTitle: "C"), setVideoId: nil, at: Date(timeIntervalSinceNow: 1))
         #expect(store.setVideoId(for: "VID_A") == "TOKEN_A")
-        #expect(store.savedVideo("VID_A")?.playlistId == "WL")
-        #expect(store.recentlySavedVideos(within: 60).map(\.id) == ["VID_B", "VID_A"])
+        #expect(store.contains("VID_A"))
         store.markRemoved("VID_A")
-        #expect(store.savedVideo("VID_A") == nil)
         #expect(store.setVideoId(for: "VID_A") == nil)
     }
 }
