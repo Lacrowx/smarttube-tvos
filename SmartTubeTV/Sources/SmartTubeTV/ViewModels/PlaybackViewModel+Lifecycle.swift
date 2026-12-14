@@ -78,11 +78,21 @@ extension PlaybackViewModel {
         controlsTimer?.cancel()
         // The recommendation would start playing under the page.
         cancelUpNext()
+        // What is stopped here before its item played never finishes: returning starts it again.
+        session.stoppedBySuspend = isLoading || isQualityChangePending
         // Late @Observable writes crash ("No Observable object of type SettingsStore found") after dismiss.
         session.loadTask?.cancel()
         session.loadTask = nil
         session.exhaustiveRetryTask?.cancel()
         session.exhaustiveRetryTask = nil
+        // Each of these can start playback under the page: the upgrade and a quality switch
+        // replace the item, the item's own handlers start a reload.
+        session.backgroundUpgradeTask?.cancel()
+        session.prefetchTask?.cancel()
+        itemObserverTask?.cancel()
+        itemObserverTask = nil
+        qualityManager.cancel()
+        isQualityChangePending = false
         // The rate observer's recovery can restart a retry after suspend(); re-established in resume().
         rateObserver?.invalidate()
         rateObserver = nil
@@ -93,6 +103,16 @@ extension PlaybackViewModel {
         // Deregister from the global command center so a suspended VM never
         // handles the remote's Play while another VM is the active player.
         removeOwnRemoteCommandTargets()
+    }
+
+    /// Back on the player after `suspend()` stopped a load, a reload or a quality change before
+    /// its item played: loads the video again, where it was. False when nothing was stopped.
+    public func restartLoadStoppedBySuspend() -> Bool {
+        guard session.stoppedBySuspend, let video = currentVideo else { return false }
+        let position = currentTime
+        load(video: video)
+        if position > 0 { session.savedPositionToRestore = position }
+        return true
     }
 
     /// Resumes playback after a `suspend()`. If the player has no current item

@@ -139,11 +139,17 @@ extension PlaybackViewModel {
                     self.updateNowPlayingPlayback()
                     // Mirrors the AVPlayerItemPlaybackStalled path (#193); max 3 attempts per item.
                     let recoveryCount = self.session.stallCount
+                    // The player set aside meanwhile (stop, suspend: a new observer or none), another
+                    // load or item: its pause is no stall to recover from.
+                    let observer = self.rateObserver
+                    let item = self.player.currentItem
+                    let generation = self.session.generation
                     if recoveryCount <= 3 {
                         Task { @MainActor [weak self] in
                             try? await Task.sleep(for: PlaybackTuning.stallSelfHealWait)
                             guard let self, !self.isPlaying, self.player.rate == 0,
-                                !self.isQualityChangePending, !self.isSwappingItem
+                                !self.isQualityChangePending, !self.isSwappingItem, self.rateObserver === observer,
+                                self.player.currentItem === item, self.session.generation == generation
                             else { return }
                             let seekT = self.currentTime
                             playerLog.notice(
@@ -154,7 +160,9 @@ extension PlaybackViewModel {
                                 toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)
                             ) { [weak self] _ in
                                 Task { @MainActor [weak self] in
-                                    guard let self, !self.isPlaying, self.player.rate == 0 else { return }
+                                    guard let self, !self.isPlaying, self.player.rate == 0,
+                                        self.rateObserver === observer
+                                    else { return }
                                     self.player.rate = Float(self.effectivePlaybackSpeed)
                                     self.isPlaying = true
                                     playerLog.notice(

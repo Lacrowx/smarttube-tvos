@@ -54,6 +54,8 @@ final class PlaybackSession {
     @ObservationIgnored var trackingInputs: TrackingInputs?
     /// The load (generation and video) Phase 2 was last started for: once per load.
     @ObservationIgnored var phase2Load: (generation: Int, videoId: String)?
+    /// `suspend()` stopped this load, a reload or a quality change before its item played.
+    @ObservationIgnored var stoppedBySuspend = false
 
     // MARK: Tasks
 

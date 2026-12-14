@@ -126,6 +126,7 @@ extension PlayerView {
     /// Keeps the video autoplay or Next moved on to, and resumes only if it was playing, so an
     /// intentional pause is not overridden.
     private func returnFromPage() {
+        if vm.restartLoadStoppedBySuspend() { return }
         guard let current = vm.currentVideo, vm.player.currentItem != nil else { return }
         swipeLog.notice("[PlayerView] back on \(current.id)")
         if vm.wasPlayingBeforeSuspend {

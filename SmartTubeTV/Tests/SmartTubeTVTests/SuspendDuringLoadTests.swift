@@ -1,0 +1,66 @@
+import Foundation
+import Testing
+
+@testable import SmartTubeCore
+@testable import SmartTubeTV
+
+// A page over the player (Go to Channel) suspends it. load() writes the shared queue store's
+// playing index.
+extension CurrentQueueStoreSharedSuites {
+    @Suite("Suspending the player")
+    @MainActor
+    struct SuspendDuringLoadTests {
+        @Test("A load stopped by a page over the player starts again on the way back")
+        func loadStoppedBySuspendRestarts() async {
+            let api = FakePlaybackAPI()
+            let video = PlaybackFixtures.video("v")
+            await api.answer(.iOS, with: .success(PlaybackFixtures.streamlessInfo(video.id, from: "iOS")))
+            await api.hold("iOS \(video.id)")
+            let vm = PlaybackFixtures.player(api: api)
+            vm.load(video: video)
+            let stoppedLoad = vm.session.loadTask
+            await api.requestArrived("iOS \(video.id)")
+
+            vm.suspend()
+            await api.release("iOS \(video.id)")
+            await stoppedLoad?.value
+            #expect(vm.playerInfo == nil)
+
+            #expect(vm.restartLoadStoppedBySuspend())
+            await vm.session.loadTask?.value
+
+            #expect(await api.requests.filter { $0 == "iOS \(video.id)" }.count == 2)
+            #expect(vm.playerInfo?.video.title == "iOS")
+            #expect(!vm.restartLoadStoppedBySuspend())
+        }
+
+        @Test("Suspending a playing video restarts nothing on the way back")
+        func playingVideoIsNotRestarted() {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            vm.currentVideo = PlaybackFixtures.video("v")
+
+            vm.suspend()
+
+            #expect(!vm.restartLoadStoppedBySuspend())
+        }
+
+        @Test("Suspending stops the upgrade, the item's handlers and a quality switch")
+        func suspendStopsWorkThatStartsPlayback() {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let (gate, opener) = AsyncStream.makeStream(of: Void.self)
+            defer { opener.finish() }
+            let upgrade = Task<Void, Never> { for await _ in gate {} }
+            let itemObserver = Task<Void, Never> { for await _ in gate {} }
+            let qualitySwitch = Task<Void, Never> { for await _ in gate {} }
+            vm.session.backgroundUpgradeTask = upgrade
+            vm.itemObserverTask = itemObserver
+            vm.qualityManager.qualityTask = qualitySwitch
+
+            vm.suspend()
+
+            #expect(upgrade.isCancelled)
+            #expect(itemObserver.isCancelled)
+            #expect(qualitySwitch.isCancelled)
+        }
+    }
+}
