@@ -4,6 +4,95 @@ All notable changes to SmartTube for Apple TV are documented here.
 
 ---
 
+## [6.0.1] – 2026-12-14
+
+### Fixed
+- Watch history reaches your YouTube account: videos you watch in the app show up in your
+  history on other devices
+  ([6c5e9dd](https://github.com/Lacrowx/smarttube-tvos/commit/6c5e9dd),
+   [b5dea4d](https://github.com/Lacrowx/smarttube-tvos/commit/b5dea4d))
+- Play Next on a video started from Home or Subscriptions plays that pick next instead of the
+  first related video
+  ([d25d8df](https://github.com/Lacrowx/smarttube-tvos/commit/d25d8df))
+- Audio-only mode starts within seconds on long videos instead of taking a minute or more, and
+  continues where the video was instead of starting over
+  ([98dca19](https://github.com/Lacrowx/smarttube-tvos/commit/98dca19),
+   [55004b5](https://github.com/Lacrowx/smarttube-tvos/commit/55004b5))
+- Audio-only mode and stall recovery work on every playback route, not only the main one
+  ([aa110ba](https://github.com/Lacrowx/smarttube-tvos/commit/aa110ba))
+- A video that never finishes loading no longer leaves the spinner or a quality change hanging:
+  after 30 seconds the player reloads or goes back to what was playing
+  ([7896d6f](https://github.com/Lacrowx/smarttube-tvos/commit/7896d6f))
+- Switching videos quickly no longer carries over the last video's quality, captions, related
+  videos or Next
+  ([6f67d8f](https://github.com/Lacrowx/smarttube-tvos/commit/6f67d8f),
+   [820d84b](https://github.com/Lacrowx/smarttube-tvos/commit/820d84b))
+- The sign-in is kept when saving a refreshed token fails, and waking the TV sends one token
+  refresh instead of several
+  ([5266893](https://github.com/Lacrowx/smarttube-tvos/commit/5266893),
+   [53cd712](https://github.com/Lacrowx/smarttube-tvos/commit/53cd712),
+   [cbbff3d](https://github.com/Lacrowx/smarttube-tvos/commit/cbbff3d))
+- Search uses your account when you are signed in
+  ([8cf53c8](https://github.com/Lacrowx/smarttube-tvos/commit/8cf53c8))
+- Signed-out Home shows its own videos as well as the shelves, and a reload or account switch
+  no longer mixes in videos from the earlier feed
+  ([7ce312a](https://github.com/Lacrowx/smarttube-tvos/commit/7ce312a),
+   [d22993d](https://github.com/Lacrowx/smarttube-tvos/commit/d22993d))
+- Mixes and playlists no longer appear as single videos in Related and Search
+  ([0665560](https://github.com/Lacrowx/smarttube-tvos/commit/0665560))
+- Channels and playlists keep loading more videos with Hide Shorts on, and Search, channels and
+  playlists no longer show the same video twice
+  ([e7d2fdb](https://github.com/Lacrowx/smarttube-tvos/commit/e7d2fdb),
+   [1bb9df6](https://github.com/Lacrowx/smarttube-tvos/commit/1bb9df6))
+- A failed SponsorBlock or DeArrow lookup no longer turns segment skipping off for that video
+  for hours
+  ([10c186c](https://github.com/Lacrowx/smarttube-tvos/commit/10c186c))
+- The device log no longer contains stream addresses, which held your IP address
+  ([f0dc0ca](https://github.com/Lacrowx/smarttube-tvos/commit/f0dc0ca))
+- The update screen on the TV leaves out the changelog's links, the Library shows a spinner
+  instead of "nothing here" while it first loads, and the remote's play and pause keep working
+  when a second player closes
+  ([7f3b148](https://github.com/Lacrowx/smarttube-tvos/commit/7f3b148),
+   [3217ba1](https://github.com/Lacrowx/smarttube-tvos/commit/3217ba1),
+   [37b476f](https://github.com/Lacrowx/smarttube-tvos/commit/37b476f))
+
+### Changed
+- Home scrolls and loads faster: thumbnails are decoded at the size they are shown and shared
+  between cards, and only rows that changed are redrawn
+  ([3505011](https://github.com/Lacrowx/smarttube-tvos/commit/3505011),
+   [6746d2c](https://github.com/Lacrowx/smarttube-tvos/commit/6746d2c),
+   [3a6b686](https://github.com/Lacrowx/smarttube-tvos/commit/3a6b686))
+- Videos and comments open with fewer requests, and AV1 videos start without stalling the
+  interface
+  ([c8a362d](https://github.com/Lacrowx/smarttube-tvos/commit/c8a362d),
+   [b3fdc1b](https://github.com/Lacrowx/smarttube-tvos/commit/b3fdc1b),
+   [f56d7ec](https://github.com/Lacrowx/smarttube-tvos/commit/f56d7ec),
+   [68523bc](https://github.com/Lacrowx/smarttube-tvos/commit/68523bc))
+
+### Under the hood
+- The player keeps each video's load in one PlaybackSession and records what plays it as one
+  PlaybackRoute, so a slow load can no longer write over the next one
+  ([a6545bf](https://github.com/Lacrowx/smarttube-tvos/commit/a6545bf),
+   [8cd86e4](https://github.com/Lacrowx/smarttube-tvos/commit/8cd86e4),
+   [0e75384](https://github.com/Lacrowx/smarttube-tvos/commit/0e75384),
+   [edcdfa8](https://github.com/Lacrowx/smarttube-tvos/commit/edcdfa8))
+- Every feed uses one video grid, one filter and one long-press menu; navigation and the player
+  go through one route and presenter; every YouTube client sends through one request path
+  ([afd1d96](https://github.com/Lacrowx/smarttube-tvos/commit/afd1d96),
+   [04332fc](https://github.com/Lacrowx/smarttube-tvos/commit/04332fc),
+   [babf0c3](https://github.com/Lacrowx/smarttube-tvos/commit/babf0c3),
+   [c49c4da](https://github.com/Lacrowx/smarttube-tvos/commit/c49c4da),
+   [b53f9f1](https://github.com/Lacrowx/smarttube-tvos/commit/b53f9f1),
+   [dbe6f7b](https://github.com/Lacrowx/smarttube-tvos/commit/dbe6f7b))
+- Tests wait for what they check instead of sleeping, and CI builds pushes to dev and a Release
+  build with warnings as errors
+  ([56ddaf5](https://github.com/Lacrowx/smarttube-tvos/commit/56ddaf5),
+   [a536c14](https://github.com/Lacrowx/smarttube-tvos/commit/a536c14),
+   [9377ecc](https://github.com/Lacrowx/smarttube-tvos/commit/9377ecc),
+   [7ab495d](https://github.com/Lacrowx/smarttube-tvos/commit/7ab495d))
+
+---
+
 ## [6.0] – 2026-12-13
 
 ### Added
