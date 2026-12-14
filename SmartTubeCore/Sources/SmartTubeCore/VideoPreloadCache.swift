@@ -52,15 +52,16 @@ public actor VideoPreloadCache {
 
     public static let shared = VideoPreloadCache()
 
-    // MARK: - Owned service instances
+    // MARK: - Service instances
     //
-    // The cache owns lightweight service instances so callers (e.g. VideoCardView)
-    // only need to supply `videoId`, `isAuthenticated`, and `sponsorCategories` —
-    // no service references need to flow through the view hierarchy.
-    // Auth token is kept in sync via `setAuthToken(_:)`.
-    // Services are injected via init so tests can substitute pre-configured instances.
+    // Callers only supply `videoId`, the auth token and `sponsorCategories`; no service
+    // references flow through the view hierarchy. The app hands over its own InnerTubeAPI
+    // with `configure(api:)` (its token, 401 refresher and visitorData); until then the
+    // cache uses its own, kept signed in via `setAuthToken(_:)`. Tests inject via init.
 
-    private let api: InnerTubeAPI
+    private var api: InnerTubeAPI
+    /// Set by `configure(api:)`: the app keeps that API's token current itself.
+    private var usesAppAPI = false
     private let sponsorBlock: SponsorBlockService
     private let deArrow: DeArrowService
 
@@ -163,9 +164,17 @@ public actor VideoPreloadCache {
 
     // MARK: - Public: auth token
 
+    /// Makes prefetches use the app's InnerTubeAPI, so they send its token and a 401 gets its
+    /// token refresh. Call once at startup, before the first prefetch.
+    public func configure(api: InnerTubeAPI) {
+        self.api = api
+        usesAppAPI = true
+    }
+
     /// Forward the current auth token so prefetch requests can make authenticated calls.
-    /// Call this from PlaybackViewModel.updateAuthToken and at app launch.
+    /// Does nothing after `configure(api:)`: the app's API gets its token from the app.
     public func setAuthToken(_ token: String?) async {
+        guard !usesAppAPI else { return }
         cacheLog.notice("[auth] setAuthToken: \(token != nil ? "present" : "nil", privacy: .public)")
         await api.setAuthToken(token)
     }

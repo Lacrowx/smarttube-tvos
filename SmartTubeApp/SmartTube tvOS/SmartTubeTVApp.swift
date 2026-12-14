@@ -21,6 +21,7 @@ struct SmartTubeTVApp: App {
         let authService = AuthService()
         // A signed-in request that comes back 401 gets one refresh and one retry.
         Task { await api.setTokenRefresher { await authService.refreshAfterUnauthorized() } }
+        Task { await VideoPreloadCache.shared.configure(api: api) }
         _authService = State(initialValue: authService)
         _browseViewModel = State(initialValue: BrowseViewModel(api: api))
         _settingsStore = State(initialValue: settingsStore)
