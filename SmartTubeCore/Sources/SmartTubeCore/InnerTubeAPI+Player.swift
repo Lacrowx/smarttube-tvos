@@ -15,26 +15,6 @@ extension InnerTubeAPI {
         return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
     }
 
-    /// The iOS client's answer, or VisionOS's when YouTube gives the iOS client formats without
-    /// any URL. `visionOS` is only called in that case.
-    /// Throws VisionOS's `ipBlocked`, so the caller takes its route for a blocked network.
-    public func fetchPlayerInfo(
-        videoId: String, withoutURLs visionOS: @Sendable () async -> Result<PlayerInfo, any Error>
-    ) async throws -> (info: PlayerInfo, isVisionOS: Bool) {
-        do {
-            return (try await fetchPlayerInfo(videoId: videoId), false)
-        } catch let error as APIError where error.isMissingStreamURLs {
-            tubeLog.notice("iOS answer has no URLs for \(videoId, privacy: .public) — using VisionOS")
-            switch await visionOS() {
-            case .success(let info): return (info, true)
-            case .failure(let blocked as APIError):
-                if case .ipBlocked = blocked { throw blocked }
-                throw error
-            case .failure: throw error
-            }
-        }
-    }
-
     /// Fetches player info using the Android client (a playback fallback). Its CDN URLs
     /// are signed with `c=ANDROID` and load with a standard Android UA; unlike
     /// TVHTML5-signed URLs, they do not require session cookies.

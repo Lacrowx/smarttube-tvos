@@ -42,8 +42,6 @@ public final class PlaybackViewModel {
     /// enters the multi-phase stream-negotiation fallback chain. `nil` while the
     /// fast path is still in-flight or after loading completes.
     public internal(set) var retryStatusMessage: String?
-    /// Timestamp set at the start of `load(video:)` — used to log total video-start latency.
-    var videoLoadStartedAt: Date = .distantPast
     /// Video ID (and title) that `load(video:)` was last called with. Compared against
     /// `currentVideo.id` when `isPlaying` fires for the first time in each load cycle
     /// to detect a wrong-video outcome (fix236).
@@ -116,9 +114,6 @@ public final class PlaybackViewModel {
     public internal(set) var chapters: [Chapter] = []
     public internal(set) var hasPrevious: Bool = false
     public internal(set) var hasNext: Bool = false
-    /// The last stream URL handed to AVPlayer (primary or fallback). Added to logged
-    /// player errors so the exact URL that failed is visible.
-    var lastAttemptedStreamURL: URL?
     public var error: Error? {
         didSet {
             guard let error else { return }
@@ -151,11 +146,11 @@ public final class PlaybackViewModel {
                 context: [
                     "video_id": currentVideo?.id ?? "unknown",
                     "video_title": currentVideo?.title ?? "unknown",
-                    "stream_url": lastAttemptedStreamURL?.absoluteString ?? "none",
+                    "stream_url": session.lastAttemptedStreamURL?.logDescription ?? "none",
                     "error_message": error.localizedDescription,
                     "error_domain": nsError.domain,
                     "error_code": "\(nsError.code)",
-                    "retry_attempts": "\(retryAttempts)",
+                    "retry_attempts": "\(session.retryAttempts)",
                     "current_time": "\(Int(currentTime))s",
                 ])
         }
@@ -177,9 +172,6 @@ public final class PlaybackViewModel {
     /// When `true`, the player loads only the audio-only adaptive stream and displays
     /// the video thumbnail in place of the player layer. Updated from `AppSettings.audioOnlyMode`.
     public var isAudioOnlyMode: Bool = false
-    /// `true` when an actual audio-only AVPlayerItem (not HLS) is the current item.
-    /// Used by `toggleAudioOnlyLive` to decide whether to reload HLS on turn-off.
-    var audioOnlyItemActive: Bool = false
 
     // MARK: - Audio tracks (forwarded to AudioTrackManager)
 
@@ -222,52 +214,30 @@ public final class PlaybackViewModel {
     /// The last item seen playing, so a mid-play failure is told apart from a stream that
     /// never started (whose failure the loading code handles).
     @ObservationIgnored weak var playingItem: AVPlayerItem?
-    /// The VisionOS player request for the tvOS VP9/AV1 path, started at the top of
-    /// `loadAsync` so it runs alongside the regular request. Shared by the AV1 and VP9 attempts.
-    @ObservationIgnored var tvCodecInfoFetch: (videoId: String, task: Task<Result<PlayerInfo, any Error>, Never>)?
-    /// The TV sign-in's Samsung TV formats for one video after a network block (nil inside: the
-    /// request failed), so the AV1 and VP9 paths share one request; reset on every load.
-    @ObservationIgnored var tvSignInAdaptive: (videoId: String, info: PlayerInfo?)?
-    /// After a network block the current video came through the TV sign-in's Samsung TV request,
-    /// which has no HLS stream: only the AV1 byte-range and VP9 WebM paths can play it, at any
-    /// height. Reset on every load.
-    @ObservationIgnored var blockedWithoutHLS = false
+    /// Tests only: stands in for the TV sign-in's prepared formats, which in the app need YouTube's
+    /// player script (to solve `n`) and the CDN. Nil in the app.
+    @ObservationIgnored var tvSignInFormatsForTesting: ((String) async -> PlayerInfo?)?
     /// Serves the current video's VP9 WebM files as HLS when they came through the TV sign-in
     /// after a network block (`PlaybackViewModel+BlockedNetwork.swift`); stopped on every load.
     @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
+    /// The state of the current load (`PlaybackSession`), replaced by every `load()`.
+    var session = PlaybackSession()
+    /// What plays the current video (`PlaybackRoute`); nil until a route's item starts.
+    var route: PlaybackRoute? {
+        get { session.route }
+        set { session.route = newValue }
+    }
     /// The route playing the current video after a bot check; nil when the stream came the
-    /// normal way. Set once the route is ready to play; reset on every load.
-    var blockedNetworkRoute: BlockedNetworkRoute?
-    /// Counts exhaustive retry cycles (0 = no retry yet). Set by exhaustiveRetry(video:originalError:).
-    var retryAttempts: Int = 0
-    /// The stream type that produced the current AVPlayerItem, set by each successful load path.
-    /// Used by the slow-load log line to identify which fallback path was used.
-    var lastSuccessfulStreamType: String = "unknown"
-    /// Elapsed ms from `load()` to the first `readyToPlay` (low-quality fast-start frame). 0 = not yet measured.
-    var timeToPlayMs: Int = 0
-    /// Elapsed ms from `load()` to the quality-ramp task firing (~readyToPlay + 800 ms). 0 = not yet measured.
-    var timeToHighQualityMs: Int = 0
-    /// Cache hit/miss summary set at load time (e.g. "pi:HIT").
-    var cacheStatusSummary: String = ""
-    /// Task running the exhaustive retry loop; cancelled on new load or retryLoad.
-    var exhaustiveRetryTask: Task<Void, Never>?
+    /// normal way.
+    var blockedNetworkRoute: BlockedNetworkRoute? { route?.blockedNetworkRoute }
     var itemObserverTask: Task<Void, Never>?
     var endObserverTask: Task<Void, Never>?
-    /// The tracking URLs of the video loading now (cached, or the account-bound request), kept
-    /// for the stream routes that start the second loading phase themselves.
-    var trackingInputs: TrackingInputs?
     /// Picks and loads what plays after the current video ended (see `handlePlaybackEnd()`).
     var playbackEndTask: Task<Void, Never>?
     var stallObserverTask: Task<Void, Never>?
     /// Observes `AVPlayerItem.duration` via KVO after `.readyToPlay` for HLS streams
     /// where the duration is `.invalid` at ready-time and arrives later. Cancelled in `stop()`.
     var durationObserverTask: Task<Void, Never>?
-    /// Number of `AVPlayerItemPlaybackStalled` (or rateObserver rate→0) events in this session.
-    var stallCount: Int = 0
-    /// Wall-clock time of the first stall in the current sequence. Used by rateObserver to
-    /// detect a rapid-repeat stall loop (≥3 stalls in <30s) where seeks re-stall immediately
-    /// because the CDN URL is expired/rate-limited. Reset to nil alongside stallCount in load().
-    var firstRapidStallTime: Date?
     /// True while `replaceCurrentItem` is executing; guards the rate observer from
     /// treating the transient rate-drop as an unexpected external pause.
     var isSwappingItem: Bool = false
@@ -296,8 +266,12 @@ public final class PlaybackViewModel {
     var isQualityChangePending: Bool = false {
         didSet {
             if isQualityChangePending, !oldValue { playsAfterQualityChange = player.rate != 0 }
+            if isQualityChangePending { positionHoldTicket &+= 1 }
         }
     }
+    /// Changes whenever `isQualityChangePending` is set, so a reload ends only its own hold
+    /// (`endPositionHold`).
+    @ObservationIgnored var positionHoldTicket = 0
     /// Whether the video was playing when the current quality change began: a paused video
     /// stays paused when the new item is ready.
     @ObservationIgnored var playsAfterQualityChange = true
@@ -320,8 +294,6 @@ public final class PlaybackViewModel {
     }
     /// Available sleep timer durations in minutes.
     public static let sleepTimerOptions: [Int] = [15, 30, 45, 60]
-    /// Position to seek to once the AVPlayerItem is ready.
-    var savedPositionToRestore: TimeInterval?
     /// Manages watch-history state: position saving, playback-started ping,
     /// and watchtime segment reporting. See WatchtimeTracker.
     var tracker: WatchtimeTracker
@@ -329,15 +301,6 @@ public final class PlaybackViewModel {
     // AVMediaSelectionGroup (forwarded to AudioTrackManager)
 
     // Caption cues (forwarded to CaptionsManager)
-    /// Tracks the in-flight loadAsync so it can be cancelled if load() is called again.
-    var loadTask: Task<Void, Never>?
-    /// Phase 2 background work: nextInfo, endCards, trackingURLs, neighbour prefetch.
-    /// Cancelled at the start of every new load() and in stop().
-    var phase2Task: Task<Void, Never>?
-    /// Background prefetch task: either fetches AndroidVR playerInfo (muxed fallback)
-    /// or pre-warms AVAssetTrack arrays for the user's preferred quality tier.
-    /// Cancelled on every new video load.
-    var prefetchTask: Task<Void, Never>?
     // fix12: videoId of the item stop() left alive in player.currentItem (parked).
     // When load() is called for the same id and the item is still .readyToPlay, the
     // entire exhaustiveRetry race (~1.27s) is skipped — audio session re-activated and
@@ -355,7 +318,9 @@ public final class PlaybackViewModel {
 
     // MARK: - Dependencies
 
-    let api: InnerTubeAPI
+    let api: any InnerTubeAPIProtocol
+    /// Prefetched player data (`VideoPreloadCache.shared` in the app).
+    let preloadCache: any PlaybackPreloadCache
     let sponsorBlock: SponsorBlockService
     public var settings: AppSettings
     /// Saves a caption language pick to the app's settings (the view wires it to the store);
@@ -365,11 +330,13 @@ public final class PlaybackViewModel {
     var currentAuthToken: String?
 
     public init(
-        api: InnerTubeAPI = InnerTubeAPI(),
+        api: any InnerTubeAPIProtocol = InnerTubeAPI(),
+        preloadCache: any PlaybackPreloadCache = VideoPreloadCache.shared,
         sponsorBlock: SponsorBlockService = SponsorBlockService(),
         settings: AppSettings = AppSettings()
     ) {
         self.api = api
+        self.preloadCache = preloadCache
         self.tracker = WatchtimeTracker(api: api)
         self.sponsorBlock = sponsorBlock
         self.settings = settings
@@ -419,10 +386,8 @@ public final class PlaybackViewModel {
         playbackFailureObserverTask?.cancel()
         errorLogObserverTask?.cancel()
         itemStatusObserver?.invalidate()
-        for task in [loadTask, exhaustiveRetryTask, itemObserverTask, endObserverTask, stallObserverTask] {
-            task?.cancel()
-        }
-        for task in [durationObserverTask, phase2Task, prefetchTask] { task?.cancel() }
+        session.cancelTasks()
+        for task in [itemObserverTask, endObserverTask, stallObserverTask, durationObserverTask] { task?.cancel() }
         webMRemuxServer?.stop()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
         // Only its own: another player may be the active one by now.

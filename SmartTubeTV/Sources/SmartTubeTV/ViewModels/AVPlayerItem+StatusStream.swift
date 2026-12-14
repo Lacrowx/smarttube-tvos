@@ -18,6 +18,14 @@ extension AVPlayerItem {
         }
     }
 
+    /// The error a route reports for an item that stayed neither ready nor failed past its
+    /// deadline (`statusStream(timeout:)`).
+    static var statusTimeoutError: NSError {
+        NSError(
+            domain: NSURLErrorDomain, code: NSURLErrorTimedOut,
+            userInfo: [NSLocalizedDescriptionKey: "The player item was not ready in time."])
+    }
+
     /// `statusStream` that also finishes after `timeout` when the item is by then neither ready
     /// nor failed, so a route waiting on it gives up instead of waiting forever.
     func statusStream(timeout: Duration) -> AsyncStream<AVPlayerItem.Status> {

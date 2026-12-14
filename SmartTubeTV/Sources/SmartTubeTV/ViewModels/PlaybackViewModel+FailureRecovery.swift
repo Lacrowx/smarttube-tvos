@@ -80,13 +80,13 @@ extension PlaybackViewModel {
         playerLog.notice("\(failure) reloading where it stopped")
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
-        isQualityChangePending = true
-        videoLoadStartedAt = Date()
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = Task { [weak self] in
+        let hold = beginPositionHold()
+        session.videoLoadStartedAt = Date()
+        session.exhaustiveRetryTask?.cancel()
+        session.exhaustiveRetryTask = loadBoundTask { [weak self] in
             guard let self else { return }
-            defer { self.isQualityChangePending = false }
             await self.reloadAfterFailure(video: video, error: error)
+            self.endPositionHold(hold)
         }
     }
 
@@ -94,8 +94,8 @@ extension PlaybackViewModel {
         // The failed URLs may stay refused, so every path below must fetch new ones.
         await invalidateStreamCaches(for: video.id)
         let isLive = playerInfo?.video.isLive ?? video.isLive
-        savedPositionToRestore = ReloadPosition.resume(
-            current: currentTime, pending: savedPositionToRestore, isLive: isLive)
+        session.savedPositionToRestore = ReloadPosition.resume(
+            current: currentTime, pending: session.savedPositionToRestore, isLive: isLive)
         // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality.
         if await tryTVPreferredCodecPlayback(video: video) { return }
         guard !Task.isCancelled else { return }
@@ -104,11 +104,7 @@ extension PlaybackViewModel {
 
     /// One error-log entry for the device log: status, domain, comment, server and itag.
     private static func summary(of event: AVPlayerItemErrorLogEvent) -> String {
-        let url = event.uri.flatMap { URL(string: $0) }
-        var source = url?.host() ?? "?"
-        if let parts = url?.pathComponents, let index = parts.firstIndex(of: "itag"), index + 1 < parts.count {
-            source += " itag=\(parts[index + 1])"
-        }
+        let source = event.uri.flatMap { URL(string: $0) }?.logDescription ?? "?"
         return "status=\(event.errorStatusCode) \(event.errorDomain) \(event.errorComment ?? "") from \(source)"
     }
 }

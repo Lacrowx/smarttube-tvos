@@ -34,3 +34,70 @@ struct FallbackCascadeTests {
         #expect(FallbackCascade.statusMessage(pass: 2) == "Retrying (2/2)\u{2026}")
     }
 }
+
+@Suite("Fallback source profiles and attempt labels")
+struct FallbackSourceProfileTests {
+
+    @Test("every source has a complete profile, with its own name", arguments: FallbackSource.allCases)
+    func completeProfile(source: FallbackSource) {
+        let profile = source.profile
+        #expect(!profile.name.isEmpty)
+        #expect(!profile.userAgent.isEmpty)
+        switch profile.hls {
+        case .asServed(let userAgent): #expect(!userAgent.isEmpty)
+        case .codecFiltered(let userAgent, let maximumH264Height):
+            #expect(!userAgent.isEmpty)
+            #expect(maximumH264Height > 0)
+        }
+        let others = FallbackSource.allCases.filter { $0 != source }
+        #expect(!others.map(\.profile.name).contains(profile.name))
+    }
+
+    @Test("every cascade client is a source, and only the last plays the progressive file")
+    func cascadeCoversTheSources() {
+        #expect(Set(FallbackCascade.sources.map(\.profile.name)) == Set(FallbackSource.allCases.map(\.profile.name)))
+        #expect(FallbackCascade.sources.last?.profile.playsProgressiveFile == true)
+        #expect(FallbackCascade.sources.dropLast().allSatisfy { !$0.profile.playsProgressiveFile })
+    }
+
+    @Test(
+        "attempt labels match the device log's",
+        arguments: [
+            (StreamAttempt(.visionOS, .cascade(pass: 1)), "VisionOS[1]"),
+            (StreamAttempt(.iOS, .cascade(pass: 2), .hls), "iOS[2]/HLS"),
+            (StreamAttempt(.iOS, .cascade(pass: 1), .lateHLS), "iOS[1]/HLS-late"),
+            (StreamAttempt(.androidVR, .cascade(pass: 1), .composition), "AndroidVR[1]"),
+            (StreamAttempt(.androidProgressive, .cascade(pass: 1), .muxed), "Android[1]/muxed/muxed"),
+            (StreamAttempt(.androidVR, .upgrade, .hls), "muxed→upgrade/AndroidVR/HLS"),
+            (StreamAttempt(.iOS, .firstChoice), "iOS"),
+            (StreamAttempt(.visionOS, .firstChoice, .av1), "VisionOS/AV1"),
+        ])
+    func labels(attempt: StreamAttempt, label: String) {
+        #expect(attempt.description == label)
+    }
+
+    @Test("one client's attempts share its HLS variant cache entry, whatever the pass or method")
+    func manifestCacheSource() {
+        #expect(StreamAttempt(.iOS, .cascade(pass: 2), .hls).manifestCacheSource == "iOS")
+        #expect(StreamAttempt(.iOS, .firstChoice, .lateHLS).manifestCacheSource == "iOS")
+        #expect(StreamAttempt(.androidVR, .upgrade, .hls).manifestCacheSource == "AndroidVR")
+        #expect(StreamAttempt(.visionOS, .cascade(pass: 1), .hls).manifestCacheSource != "iOS")
+    }
+
+    @Test("only AndroidVR is exempt from rqh=1, and only iOS answers are cached")
+    func perClientFacts() {
+        #expect(FallbackSource.allCases.filter(\.profile.exemptFromRqh) == [.androidVR])
+        #expect(FallbackSource.allCases.filter(\.profile.cacheable) == [.iOS])
+        #expect(FallbackSource.allCases.filter(\.profile.reusesLoadAnswer) == [.visionOS])
+    }
+
+    @Test("a late HLS playlist from the cache plays as iOS's, not as the asking client's")
+    func lateHLSUsesTheIOSProfile() {
+        let late = StreamAttempt(.visionOS, .cascade(pass: 1)).lateHLS
+        #expect(late.source == .iOS)
+        #expect(late.description == "iOS[1]/HLS-late")
+        let policy = HLSPlaybackPolicy.resolve(source: late.source, isHLS: late.isHLS)
+        #expect(policy.userAgent == InnerTubeClients.iOS.userAgent)
+        #expect(!policy.filtersMasterManifest)
+    }
+}

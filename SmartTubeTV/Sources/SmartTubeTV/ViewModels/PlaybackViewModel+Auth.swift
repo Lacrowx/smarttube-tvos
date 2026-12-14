@@ -18,16 +18,16 @@ extension PlaybackViewModel {
         Task { await api.setAuthToken(token) }
         // Keep the cache's InnerTubeAPI instance in sync so prefetch requests
         // can make authenticated calls (e.g. fetchAuthenticatedTrackingURLs).
-        Task { await VideoPreloadCache.shared.setAuthToken(token) }
+        Task { [preloadCache] in await preloadCache.setAuthToken(token) }
         if wasAuthenticated, token == nil {
             // Signed out: evict account-bound cache data
-            Task { await VideoPreloadCache.shared.evictAuthSensitiveData() }
+            Task { [preloadCache] in await preloadCache.evictAuthSensitiveData() }
         } else if wasAuthenticated, token != nil {
             // Token refreshed: tracking URLs bound to the old token are stale.
             // BUG-016 fix: also clear WatchtimeTracker so any in-flight checkpoint between
             // the token refresh and the next video load uses nil URLs rather than stale ones.
             tracker.setTrackingURLs(nil)
-            Task { await VideoPreloadCache.shared.evictTrackingURLs() }
+            Task { [preloadCache] in await preloadCache.evictTrackingURLs() }
         }
     }
 

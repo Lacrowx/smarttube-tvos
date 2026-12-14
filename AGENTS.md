@@ -33,7 +33,7 @@ Glossary: CONTEXT.md · Docs index: docs/README.md. Design docs, plans, specs an
 - The Simulator cannot decode VP9/AV1; assert stream *selection* in tests, not decoding.
 - Authenticated InnerTube calls use the TVHTML5 client on youtubei.googleapis.com with a Bearer token and no API key; the WEB client rejects Bearer tokens. Never call `/oauth2/v3/userinfo` for account info (the TV OAuth client isn't Data-API-v3-enabled) — use `account/accounts_list` with the TVHTML5 context instead.
 - More than 3 parallel simulator clones stall a 16 GB Mac; `just` hardcodes 3.
-- The playback fallback clients and their order live in `FallbackCascade`. Add a client as a `FallbackSource` case there, not as a new branch in `PlaybackViewModel+Fallback.swift`.
+- The playback fallback clients and their order live in `FallbackCascade`. Add a client as a `FallbackSource` case with its `profile` there, not as a new branch in `PlaybackViewModel+Fallback.swift`.
 
 ## Where things are
 - Tests how-to: docs/how-to/run-tests.md · Device logs: docs/how-to/device-logs.md

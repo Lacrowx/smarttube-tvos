@@ -1,0 +1,186 @@
+import Foundation
+
+@testable import SmartTubeCore
+@testable import SmartTubeTV
+
+// MARK: - Fakes for loading videos in PlaybackViewModel without a network
+
+/// Answers the player's requests from canned results and records each one as
+/// "<request> <video id or query>" (e.g. "iOS v1", "VisionOS v1", "search Title").
+/// A request can be held until the test releases it, to look at the player mid-load.
+actor FakePlaybackAPI: InnerTubeAPIProtocol {
+    enum Client: String {
+        case iOS, visionOS = "VisionOS", androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
+    }
+
+    private(set) var requests: [String] = []
+    private var answers: [String: Result<PlayerInfo, any Error>] = [:]
+    private var searchVideos: [Video] = []
+    private var heldKeys: Set<String> = []
+    private var held: [String: CheckedContinuation<Void, Never>] = [:]
+    private var arrivalWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
+
+    /// What `client` answers, for one video or (without `videoId`) for every video.
+    func answer(_ client: Client, for videoId: String? = nil, with result: Result<PlayerInfo, any Error>) {
+        answers[[client.rawValue, videoId].compactMap { $0 }.joined(separator: " ")] = result
+    }
+
+    func answerSearch(with videos: [Video]) { searchVideos = videos }
+
+    /// The request recorded as `key` waits for `release(key)`.
+    func hold(_ key: String) { heldKeys.insert(key) }
+
+    func release(_ key: String) {
+        heldKeys.remove(key)
+        held.removeValue(forKey: key)?.resume()
+    }
+
+    /// Returns once the request recorded as `key` has arrived.
+    func requestArrived(_ key: String) async {
+        guard !requests.contains(key) else { return }
+        await withCheckedContinuation { arrivalWaiters[key, default: []].append($0) }
+    }
+
+    private func record(_ key: String) async {
+        requests.append(key)
+        for waiter in arrivalWaiters.removeValue(forKey: key) ?? [] { waiter.resume() }
+        if heldKeys.contains(key) { await withCheckedContinuation { held[key] = $0 } }
+    }
+
+    private func respond(_ client: Client, _ videoId: String) async throws -> PlayerInfo {
+        await record("\(client.rawValue) \(videoId)")
+        guard let result = answers["\(client.rawValue) \(videoId)"] ?? answers[client.rawValue] else {
+            throw APIError.unavailable("no answer from \(client.rawValue)")
+        }
+        return try result.get()
+    }
+
+    // MARK: Playback
+
+    func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo { try await respond(.iOS, videoId) }
+    func fetchPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo { try await respond(.visionOS, videoId) }
+    func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo {
+        try await respond(.androidVR, videoId)
+    }
+    func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo { try await respond(.android, videoId) }
+    func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
+        try await respond(.tvSignIn, videoId)
+    }
+    func fetchNextInfo(videoId: String) async throws -> NextInfo {
+        await record("next \(videoId)")
+        throw APIError.unavailable("no /next")
+    }
+    func search(query: String, continuationToken: String?, filter: SearchFilter) async throws -> VideoGroup {
+        await record("search \(query)")
+        return VideoGroup(title: query, videos: searchVideos)
+    }
+    func fetchEndCards(videoId: String) throws -> [EndCard] { [] }
+    func fetchAuthenticatedTrackingURLs(videoId: String) -> PlaybackTrackingURLs? { nil }
+    // swiftlint:disable:next function_parameter_count
+    func reportPlaybackStarted(
+        videoId: String, cpn: String, trackingURLs: PlaybackTrackingURLs?, lengthSeconds: TimeInterval,
+        startPosition: TimeInterval, final: Bool
+    ) {}
+    // swiftlint:disable:next function_parameter_count
+    func reportWatchtime(
+        videoId: String, cpn: String, trackingURLs: PlaybackTrackingURLs?, lengthSeconds: TimeInterval,
+        segmentStart: TimeInterval, segmentEnd: TimeInterval, final: Bool
+    ) {}
+    func like(videoId: String) {}
+    func dislike(videoId: String) {}
+    func removeLike(videoId: String) {}
+    func fetchComments(videoId: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
+    func fetchMoreComments(continuation: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
+
+    // MARK: Feeds (unused by the player)
+
+    func setAuthToken(_ token: String?) {}
+    func fetchHome(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchHomeRows(continuationToken: String?) -> [VideoGroup] { [] }
+    func fetchSubscriptions(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchHistory(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchShorts() throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchShortsMore(continuationToken: String) throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchMusic() throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchGaming() throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchNews() throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchLive() throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchSports() throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchUserPlaylists() -> [PlaylistInfo] { [] }
+    func addToPlaylist(playlistId: String, videoId: String) {}
+    func removeFromPlaylist(playlistId: String, setVideoId: String) {}
+    func fetchSubscribedChannels() -> [Channel] { [] }
+    func subscribe(channelId: String) {}
+    func unsubscribe(channelId: String) {}
+    func fetchChannelThumbnailURL(channelId: String) -> URL? { nil }
+    func fetchChannel(channelId: String) throws -> (channel: Channel, videos: VideoGroup) {
+        throw APIError.unavailable("feed")
+    }
+    func fetchChannelVideos(channelId: String, continuationToken: String?) throws -> VideoGroup {
+        throw APIError.unavailable("feed")
+    }
+    func fetchSearchSuggestions(query: String) -> [String] { [] }
+    func fetchPlaylistVideos(playlistId: String, continuationToken: String?) throws -> VideoGroup {
+        throw APIError.unavailable("feed")
+    }
+    func addToWatchLater(videoId: String) -> String? { nil }
+    func removeFromWatchLater(setVideoId: String) {}
+}
+
+/// An empty preload cache that records what the player stores in it.
+actor FakePreloadCache: PlaybackPreloadCache {
+    private(set) var storedPlayerInfoIds: [String] = []
+    private(set) var pausedForNetworkBlock = false
+    private var prefetched: [String: CachedVideoData] = [:]
+
+    /// What `consume(videoId:)` hands out for `videoId` (once, as the real cache does).
+    func preload(_ data: CachedVideoData, for videoId: String) { prefetched[videoId] = data }
+
+    func consume(videoId: String) -> CachedVideoData {
+        prefetched.removeValue(forKey: videoId)
+            ?? CachedVideoData(
+                playerInfo: nil, trackingURLs: nil, nextInfo: nil, endCards: nil, sponsorSegments: nil,
+                deArrowBranding: nil, staleFields: [])
+    }
+    func inFlightPlayerFetch(videoId: String) -> Task<PlayerInfo?, Never>? { nil }
+    func store(playerInfo: PlayerInfo, for videoId: String) { storedPlayerInfoIds.append(videoId) }
+    func store(trackingURLs: PlaybackTrackingURLs?, for videoId: String) {}
+    func store(nextInfo: NextInfo, for videoId: String) {}
+    func store(endCards: [EndCard], for videoId: String) {}
+    func store(sponsorSegments: [SponsorSegment]?, for videoId: String) {}
+    func invalidatePlayerInfo(for videoId: String) {}
+    var isPausedForNetworkBlock: Bool { pausedForNetworkBlock }
+    func pauseForNetworkBlock() { pausedForNetworkBlock = true }
+    func prefetch(
+        videoId: String, sponsorCategories: Set<SponsorSegment.Category>, authToken: String?,
+        deArrowEnabled: Bool, priority: PrefetchPriority
+    ) {}
+    func setAuthToken(_ token: String?) {}
+    func evictAuthSensitiveData() {}
+    func evictTrackingURLs() {}
+}
+
+// MARK: - Builders
+
+@MainActor
+enum PlaybackFixtures {
+    /// A player on the fakes, with nothing that writes device state (history, SponsorBlock)
+    /// and the H.264 codec setting, so no VP9/AV1 path runs.
+    static func player(api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache()) -> PlaybackViewModel {
+        var settings = AppSettings()
+        settings.historyState = .disabled
+        settings.sponsorBlockEnabled = false
+        settings.tvVideoCodec = .h264
+        return PlaybackViewModel(api: api, preloadCache: cache, settings: settings)
+    }
+
+    static func video(_ id: String) -> Video { Video(id: id, title: "Title \(id)", channelTitle: "Channel") }
+
+    /// A player answer from `client` for `videoId`, with no stream the player can try: the
+    /// cascade passes over it, so a test can see which answer the player took.
+    static func streamlessInfo(_ videoId: String, from client: String) -> PlayerInfo {
+        PlayerInfo(
+            video: Video(id: videoId, title: client, channelTitle: "Channel"), formats: [], hlsURL: nil,
+            dashURL: nil, captionTracks: [], trackingURLs: nil, endCards: [])
+    }
+}

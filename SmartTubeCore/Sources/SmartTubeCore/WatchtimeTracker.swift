@@ -38,7 +38,7 @@ public final class WatchtimeTracker {
 
     // MARK: - Private state
 
-    private let api: InnerTubeAPI
+    private let api: any InnerTubeAPIProtocol
 
     private var videoId: String = ""
     private var cpn: String = ""
@@ -55,7 +55,7 @@ public final class WatchtimeTracker {
 
     // MARK: - Init
 
-    public init(api: InnerTubeAPI) {
+    public init(api: any InnerTubeAPIProtocol) {
         self.api = api
     }
 

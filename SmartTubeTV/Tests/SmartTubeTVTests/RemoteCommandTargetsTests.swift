@@ -20,6 +20,23 @@ struct RemoteCommandTargetsTests {
         #expect(vm.remoteCommandTargets.isEmpty)
     }
 
+    @Test("Suspending or stopping a player drops only the targets it added")
+    func suspendAndStopDropOwnTargets() {
+        let other = PlaybackViewModel()
+        other.setupRemoteCommandCenter()
+        let vm = PlaybackViewModel()
+
+        vm.setupRemoteCommandCenter()
+        vm.suspend()
+        #expect(vm.remoteCommandTargets.isEmpty)
+
+        vm.setupRemoteCommandCenter()
+        vm.stop()
+        #expect(vm.remoteCommandTargets.isEmpty)
+        #expect(other.remoteCommandTargets.count == 8)
+        other.removeOwnRemoteCommandTargets()
+    }
+
     @Test("A player view model is built once, however often its view is re-created")
     func holderBuildsOnce() {
         let holder = PlaybackViewModelHolder()

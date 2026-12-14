@@ -24,7 +24,7 @@ struct PlaylistPickerSheet: View {
     /// destination list (copying/moving a video into the playlist it's already in is a no-op),
     /// and required (along with `video.setVideoId`) for `.move` to know what to remove from.
     let sourcePlaylistId: String?
-    let api: InnerTubeAPI
+    let api: any InnerTubeAPIProtocol
     let onFinished: (Result<PlaylistInfo, Error>) -> Void
     /// Closes the picker when it isn't a SwiftUI sheet (the player presents it from UIKit,
     /// where `dismiss` can't reach it). Back closes it too.

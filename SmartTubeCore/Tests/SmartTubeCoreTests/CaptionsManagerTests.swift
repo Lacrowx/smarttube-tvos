@@ -43,7 +43,7 @@ struct CaptionsManagerTests {
 
     // MARK: - 3. reset() clears all state
 
-    @Test("reset() clears availableCaptions, selectedCaption, cues, and cancels task")
+    @Test("reset() clears availableCaptions, selectedCaption, cues, and cancels task", .timeLimit(.minutes(1)))
     @MainActor func resetClearsAllState() async {
         let manager = CaptionsManager()
         let track = CaptionTrack(
@@ -60,6 +60,7 @@ struct CaptionsManagerTests {
         manager.captionFetchTask = fetch
 
         manager.reset()
+        await fetch.value
 
         #expect(manager.availableCaptions.isEmpty)
         #expect(manager.selectedCaption == nil)

@@ -8,4 +8,21 @@ enum PlaybackTuning {
     static let remuxFetchDeadline: Duration = .seconds(20)
     /// How long a new item may stay neither ready nor failed before its route gives up.
     static let itemStatusTimeout: Duration = .seconds(30)
+    /// How long a stalled player gets to recover on its own before a seek nudges it.
+    static let stallSelfHealWait: Duration = .seconds(2)
+    /// How long a new item keeps its short startup forward buffer before the system default
+    /// returns, so scrubbing has lookahead again.
+    static let startupBufferResetDelay: Duration = .seconds(5)
+    /// After the regular path's first frame, how long its 360p fast-start cap stays before the
+    /// preferred quality's hints apply.
+    static let fastStartRampDelay: Duration = .milliseconds(800)
+    /// How long the progressive file plays before the background AndroidVR upgrade is tried.
+    static let progressiveUpgradeDelay: Duration = .milliseconds(700)
+    /// How long a composition's video and audio files may take to load their tracks.
+    static let compositionTrackLoadTimeout: Duration = .seconds(3)
+    /// The same for a client exempt from `rqh=1`, whose stalls are more likely and whose fast
+    /// files load in ~0.4 s.
+    static let rqhExemptTrackLoadTimeout: Duration = .seconds(2)
+    /// How long the 128 KB probe of an `rqh=1` file may take before the CDN counts as stalling.
+    static let rqhProbeTimeout: Duration = .milliseconds(1500)
 }

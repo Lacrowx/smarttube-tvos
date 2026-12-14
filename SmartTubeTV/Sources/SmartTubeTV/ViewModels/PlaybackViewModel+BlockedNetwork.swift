@@ -17,14 +17,19 @@ extension PlaybackViewModel {
     /// solved, for the tvOS UHD paths. Nil when signed out, when no request gets formats or when
     /// the files can't be prepared.
     func adaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
-        if let cached = tvSignInAdaptive, cached.videoId == videoId { return cached.info }
-        let info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: videoId)
-        tvSignInAdaptive = (videoId, info)
+        if let cached = session.tvSignInAdaptive, cached.videoId == videoId { return cached.info }
+        guard hasAuthToken else { return nil }
+        let info: PlayerInfo?
+        if let prepare = tvSignInFormatsForTesting {
+            info = await prepare(videoId)
+        } else {
+            info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: videoId)
+        }
+        session.tvSignInAdaptive = (videoId, info)
         return info
     }
 
     private func fetchAdaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
-        guard hasAuthToken else { return nil }
         let api = self.api
         // A second request: some videos' files are all refused for a while, and fresh URLs
         // are sometimes served where the first ones weren't.
@@ -134,18 +139,21 @@ extension PlaybackViewModel {
         let cap = effectiveQuality.maxHeight
         let hdrLadder = info.vp9VideoLadder(hdr: true, maximumHeight: cap)
         let wantsHDR =
-            AVPlayer.eligibleForHDRPlayback && hdrLadder.contains { blockedWithoutHLS || $0.nominalHeight > 1080 }
+            AVPlayer.eligibleForHDRPlayback
+            && hdrLadder.contains { session.blockedWithoutHLS || $0.nominalHeight > 1080 }
         if wantsHDR, await playWebM(video: video, info: info, ladder: hdrLadder, hdr: true) { return true }
         return await playWebM(
             video: video, info: info, ladder: info.vp9VideoLadder(hdr: false, maximumHeight: cap), hdr: false)
     }
 
     private func playWebM(video: Video, info: PlayerInfo, ladder: [VideoFormat], hdr: Bool) async -> Bool {
-        let label = hdr ? "TVSignIn/VP9 HDR" : "TVSignIn/VP9"
+        let route = PlaybackRoute(.webM(hdr: hdr))
+        let label = route.description
         // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only),
         // the original-language track first, as on the other routes.
         let audio = info.bestAdaptiveAudioFormat
-        guard blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty, let audio
+        guard session.blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
+            let audio
         else {
             blockedLog.notice("[\(label, privacy: .public)] no VP9 above 1080p or no MP4 audio")
             return false
@@ -153,26 +161,30 @@ extension PlaybackViewModel {
         guard
             let server = await WebMRemuxServer.prepare(
                 ladder: ladder, hdr: hdr, audio: audio, userAgent: InnerTubeClients.MWEB.userAgent),
-            let playlistURL = await server.start(atSeconds: savedPositionToRestore)
+            let playlistURL = await server.start(atSeconds: session.savedPositionToRestore)
         else {
             blockedLog.error("[\(label, privacy: .public)] server could not start")
+            return false
+        }
+        // Preparing the server may outlast this video's load.
+        guard isCurrentLoad(video) else {
+            server.stop()
             return false
         }
         playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)
-        lastAttemptedStreamURL = ladder.first?.url
+        session.lastAttemptedStreamURL = ladder.first?.url
         // The playlist already starts at the resume position (EXT-X-START); no seek afterwards.
-        let resumePosition = savedPositionToRestore
-        savedPositionToRestore = nil
+        let resumePosition = session.savedPositionToRestore
+        session.savedPositionToRestore = nil
         let item = AVPlayerItem(url: playlistURL)
         // The server is kept only once its item is the player's: a swap that aborts must leave
         // the current item with its own server.
-        if await playPreparedItem(item, for: video, info: info, label: label) {
+        if await playPreparedItem(item, for: video, info: info, route: route) {
             webMRemuxServer = server
             availableFormats = ladder.filter { format in server.variants.contains { $0.format.height == format.height }
             }
-            blockedNetworkRoute = .vp9(hdr: hdr)
             return true
         }
         server.stop()
@@ -180,7 +192,7 @@ extension PlaybackViewModel {
             webMRemuxServer?.stop()
             webMRemuxServer = nil
         }
-        savedPositionToRestore = resumePosition
+        session.savedPositionToRestore = resumePosition
         blockedLog.notice("[\(label, privacy: .public)] failed")
         return false
     }

@@ -110,16 +110,16 @@ extension PlaybackViewModel {
             droppedFrames: droppedFrames,
             stalls: stalls,
             pendingQualityLabel: qualityManager.pendingQualityLabel,
-            timeToPlayMs: timeToPlayMs,
-            timeToHighQualityMs: timeToHighQualityMs,
-            cacheStatus: cacheStatusSummary,
-            streamURL: lastAttemptedStreamURL.map {
+            timeToPlayMs: session.timeToPlayMs,
+            timeToHighQualityMs: session.timeToHighQualityMs,
+            cacheStatus: session.cacheStatusSummary,
+            streamURL: session.lastAttemptedStreamURL.map {
                 let host = $0.host ?? ""
                 let components = $0.pathComponents.filter { $0 != "/" }.prefix(3)
                 let path = components.isEmpty ? "" : "/" + components.joined(separator: "/")
                 return host + path
             } ?? "—",
-            streamType: lastSuccessfulStreamType,
+            streamType: route?.description ?? "unknown",
             blockedNetworkRoute: blockedNetworkRoute?.label ?? ""
         )
     }
@@ -168,7 +168,8 @@ public struct StatsForNerdsSnapshot: Sendable {
     public var pendingQualityLabel: String
     /// Elapsed ms from `load()` to the first `readyToPlay` (low-quality fast-start frame). 0 = not yet measured.
     public var timeToPlayMs: Int
-    /// Elapsed ms from `load()` to the quality-ramp task firing (~readyToPlay + 800 ms). 0 = not yet measured.
+    /// Elapsed ms from `load()` to the quality-ramp task firing (readyToPlay +
+    /// `PlaybackTuning.fastStartRampDelay`). 0 = not yet measured.
     public var timeToHighQualityMs: Int
     /// Cache hit/miss summary at load time (e.g. "pi:HIT").
     public var cacheStatus: String

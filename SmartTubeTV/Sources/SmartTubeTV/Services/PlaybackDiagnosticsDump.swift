@@ -24,29 +24,24 @@ enum PlaybackDiagnosticsDump {
             var lines = ["playback dump — \(Date())"]
             lines.append("video=\(vm.currentVideo?.id ?? "nil") route=\(String(describing: vm.blockedNetworkRoute))")
             lines.append("formats=\(vm.availableFormats.map(\.qualityLabel))")
-            lines.append("error=\(vm.error.map { String(describing: $0) } ?? "nil")")
+            lines.append("error=\(vm.error?.logDescription ?? "nil")")
             let player = vm.player
             lines.append(
                 "rate=\(player.rate) timeControl=\(player.timeControlStatus.rawValue) waiting=\(player.reasonForWaitingToPlay?.rawValue ?? "nil") time=\(player.currentTime().seconds)"
             )
             if let item = player.currentItem {
                 lines.append(
-                    "item status=\(item.status.rawValue) error=\(item.error.map { String(describing: $0) } ?? "nil")")
-                lines.append("item asset=\((item.asset as? AVURLAsset)?.url.absoluteString.prefix(80) ?? "?")")
+                    "item status=\(item.status.rawValue) error=\(item.error?.logDescription ?? "nil")")
+                lines.append("item asset=\((item.asset as? AVURLAsset)?.url.logDescription ?? "?")")
                 for event in item.errorLog()?.events ?? [] {
-                    let uri =
-                        event.uri.map { u -> String in
-                            let comps = URLComponents(string: u)
-                            let itag = comps?.queryItems?.first { $0.name == "itag" }?.value ?? "-"
-                            return "\(comps?.host ?? "?")\(comps?.path.prefix(40) ?? "") itag=\(itag)"
-                        } ?? "nil"
+                    let uri = event.uri.flatMap { URL(string: $0) }?.logDescription ?? "nil"
                     lines.append(
                         "errorLog: status=\(event.errorStatusCode) domain=\(event.errorDomain) comment=\(event.errorComment ?? "") uri=\(uri)"
                     )
                 }
                 for event in item.accessLog()?.events ?? [] {
                     lines.append(
-                        "accessLog: indicated=\(Int(event.indicatedBitrate)) observed=\(Int(event.observedBitrate)) segments=\(event.numberOfMediaRequests) stalls=\(event.numberOfStalls) bytes=\(event.numberOfBytesTransferred) uri=\(event.uri?.prefix(60) ?? "nil")"
+                        "accessLog: indicated=\(Int(event.indicatedBitrate)) observed=\(Int(event.observedBitrate)) segments=\(event.numberOfMediaRequests) stalls=\(event.numberOfStalls) bytes=\(event.numberOfBytesTransferred) uri=\(event.uri.flatMap { URL(string: $0) }?.logDescription ?? "nil")"
                     )
                 }
             } else {

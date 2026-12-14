@@ -25,10 +25,10 @@ final class CommentsController {
     /// a view is built.
     @ObservationIgnored private var repliesByComment: [Comment.ID: CommentRepliesController] = [:]
 
-    private let api: InnerTubeAPI
+    private let api: any InnerTubeAPIProtocol
     private let logError: (String) -> Void
 
-    init(api: InnerTubeAPI, logError: @escaping (String) -> Void = { _ in }) {
+    init(api: any InnerTubeAPIProtocol, logError: @escaping (String) -> Void = { _ in }) {
         self.api = api
         self.logError = logError
     }
@@ -107,11 +107,11 @@ final class CommentRepliesController {
     /// The next page; first the comment's `repliesContinuation`.
     private var continuation: String?
 
-    private let api: InnerTubeAPI
+    private let api: any InnerTubeAPIProtocol
     private let logError: (String) -> Void
 
     /// Nil when `comment` has no replies.
-    init?(comment: Comment, api: InnerTubeAPI, logError: @escaping (String) -> Void) {
+    init?(comment: Comment, api: any InnerTubeAPIProtocol, logError: @escaping (String) -> Void) {
         guard let token = comment.repliesContinuation else { return nil }
         self.comment = comment
         continuation = token

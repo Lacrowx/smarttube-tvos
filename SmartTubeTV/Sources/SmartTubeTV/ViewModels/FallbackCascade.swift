@@ -1,13 +1,85 @@
 import Foundation
 import SmartTubeCore
 
-/// One fallback client that `exhaustiveRetry` asks for a playable stream.
-enum FallbackSource: Equatable, Sendable {
+/// One fallback client that `exhaustiveRetry` asks for a playable stream. Everything the player
+/// needs to know about the client is in its `profile`: adding a client is a new case here plus
+/// its profile.
+enum FallbackSource: Equatable, Sendable, CaseIterable {
     case visionOS
     case androidVR
     case iOS
     /// The Android client's progressive (muxed) file: the last resort.
     case androidProgressive
+
+    /// How the player asks this client and plays its answer.
+    struct Profile: Sendable {
+        /// The client's name in log labels and the HLS variant cache: "VisionOS", "AndroidVR", …
+        let name: String
+        /// The player request.
+        let fetch: @Sendable (_ api: any InnerTubeAPIProtocol, _ videoId: String) async throws -> PlayerInfo
+        /// Whether the cascade's first pass takes the answer the load already asked for
+        /// (`PlaybackViewModel.visionOSInfo(videoId:)`) instead of sending `fetch` again.
+        let reusesLoadAnswer: Bool
+        /// The user agent its adaptive files are fetched with: they are signed for this client.
+        let userAgent: String
+        /// How its HLS stream is played.
+        let hls: HLSHandling
+        /// Whether its adaptive files play although the CDN marks them `rqh=1` (no proof-of-origin
+        /// policy is defined for the client).
+        let exemptFromRqh: Bool
+        /// Whether its answer may go into the preload cache, which is played as an iOS answer.
+        let cacheable: Bool
+        /// Whether the cascade plays only its progressive (muxed) file, then tries to upgrade.
+        let playsProgressiveFile: Bool
+    }
+
+    /// How a client's HLS stream is played.
+    enum HLSHandling: Equatable, Sendable {
+        /// The master playlist as served, fetched with `userAgent`.
+        case asServed(userAgent: String)
+        /// The master playlist filtered to H.264 (plus VP9 where the device decodes it) and,
+        /// for H.264 only, capped at `maximumH264Height`.
+        case codecFiltered(userAgent: String, maximumH264Height: Int)
+    }
+
+    var profile: Profile {
+        switch self {
+        case .visionOS:
+            Profile(
+                name: "VisionOS",
+                fetch: { api, videoId in try await api.fetchPlayerInfoVisionOS(videoId: videoId) },
+                reusesLoadAnswer: true,
+                userAgent: InnerTubeClients.VisionOS.userAgent,
+                hls: .codecFiltered(
+                    userAgent: InnerTubeClients.VisionOS.userAgent,
+                    maximumH264Height: InnerTubeClients.VisionOS.maximumHLSHeight),
+                exemptFromRqh: false, cacheable: false, playsProgressiveFile: false)
+        case .androidVR:
+            Profile(
+                name: "AndroidVR",
+                fetch: { api, videoId in try await api.fetchPlayerInfoAndroidVR(videoId: videoId) },
+                reusesLoadAnswer: false,
+                userAgent: InnerTubeClients.AndroidVR.userAgent,
+                hls: .asServed(userAgent: InnerTubeClients.iOS.userAgent),
+                exemptFromRqh: true, cacheable: false, playsProgressiveFile: false)
+        case .iOS:
+            Profile(
+                name: "iOS",
+                fetch: { api, videoId in try await api.fetchPlayerInfo(videoId: videoId) },
+                reusesLoadAnswer: false,
+                userAgent: InnerTubeClients.iOS.userAgent,
+                hls: .asServed(userAgent: InnerTubeClients.iOS.userAgent),
+                exemptFromRqh: false, cacheable: true, playsProgressiveFile: false)
+        case .androidProgressive:
+            Profile(
+                name: "Android",
+                fetch: { api, videoId in try await api.fetchPlayerInfoAndroid(videoId: videoId) },
+                reusesLoadAnswer: false,
+                userAgent: InnerTubeClients.Android.userAgent,
+                hls: .asServed(userAgent: InnerTubeClients.iOS.userAgent),
+                exemptFromRqh: false, cacheable: false, playsProgressiveFile: true)
+        }
+    }
 }
 
 /// The order and the stop rules of the playback fallback clients.

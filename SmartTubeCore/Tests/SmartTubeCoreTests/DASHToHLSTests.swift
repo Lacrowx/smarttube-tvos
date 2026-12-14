@@ -120,6 +120,13 @@ struct DASHToHLSTests {
         #expect(text.hasSuffix("#EXT-X-ENDLIST\n"))
     }
 
+    @Test("segment durations are written as String(format: \"%.5f\") writes them")
+    func fixedPoint5MatchesFormat() {
+        for value in [0, 0.000004, 0.000005, 1.5, 4.99999, 4.999996, 5, 5.005, 10.123456, 123.45678] {
+            #expect(DASHToHLS.fixedPoint5(value) == String(format: "%.5f", value), "\(value)")
+        }
+    }
+
     @Test("master playlist lists variants tallest first with combined bandwidth and audio group")
     func multivariantPlaylist() throws {
         let variants = [

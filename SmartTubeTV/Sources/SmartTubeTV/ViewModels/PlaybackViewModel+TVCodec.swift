@@ -19,26 +19,34 @@ extension PlaybackViewModel {
     /// Starts the VisionOS player request for `tryTVPreferredCodecPlayback`, so it runs
     /// alongside the regular request instead of after it. Does nothing when only H.264 applies.
     func startTVCodecInfoFetch(videoId: String) {
-        tvCodecInfoFetch?.task.cancel()
-        tvCodecInfoFetch = nil
+        session.tvCodecInfoFetch?.task.cancel()
+        session.tvCodecInfoFetch = nil
         guard !tvCodecPlaybackOrder.isEmpty else { return }
         let api = self.api
-        tvCodecInfoFetch = (videoId, Task { await Self.visionOSInfo(api: api, videoId: videoId) })
+        session.tvCodecInfoFetch = (videoId, Task { await Self.visionOSInfo(api: api, videoId: videoId) })
     }
 
     /// The VisionOS answer for `videoId`: the request already running for it, else a new one
     /// that `tryTVPreferredCodecPlayback` then reuses.
     func visionOSInfo(videoId: String) async -> Result<PlayerInfo, any Error> {
-        if let fetch = tvCodecInfoFetch, fetch.videoId == videoId { return await fetch.task.value }
+        if let fetch = session.tvCodecInfoFetch, fetch.videoId == videoId { return await fetch.task.value }
         let api = self.api
         let task = Task { await Self.visionOSInfo(api: api, videoId: videoId) }
-        tvCodecInfoFetch = (videoId, task)
+        session.tvCodecInfoFetch = (videoId, task)
         return await task.value
+    }
+
+    /// Drops the VisionOS answer (or request) kept for this video, so the next use asks again.
+    func forgetVisionOSAnswer() {
+        session.tvCodecInfoFetch?.task.cancel()
+        session.tvCodecInfoFetch = nil
     }
 
     /// The VisionOS player request, keeping its error: a bot check sends the UHD paths through
     /// the TV sign-in.
-    private static func visionOSInfo(api: InnerTubeAPI, videoId: String) async -> Result<PlayerInfo, any Error> {
+    private static func visionOSInfo(
+        api: any InnerTubeAPIProtocol, videoId: String
+    ) async -> Result<PlayerInfo, any Error> {
         do {
             return .success(try await api.fetchPlayerInfoVisionOS(videoId: videoId))
         } catch {
@@ -54,7 +62,7 @@ extension PlaybackViewModel {
         // Through the TV sign-in there is no H.264 HLS stream to fall back to, so AV1 / VP9 are
         // used even when the Video Codec setting is H.264.
         let order =
-            blockedWithoutHLS && tvCodecPlaybackOrder.isEmpty
+            session.blockedWithoutHLS && tvCodecPlaybackOrder.isEmpty
             ? AppSettings.TVVideoCodec.av1.playbackOrder(
                 vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
                 av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
@@ -65,7 +73,7 @@ extension PlaybackViewModel {
         }
         guard !order.isEmpty else { return false }
         // The regular request was already refused; don't send the VisionOS one too.
-        if blockedWithoutHLS { return await tryUHDWithTVSignIn(video: video, order: order) }
+        if session.blockedWithoutHLS { return await tryUHDWithTVSignIn(video: video, order: order) }
         // One VisionOS request serves both AV1 and VP9; reuse the one loadAsync started.
         let result: Result<PlayerInfo, any Error>
         if Self.forcesBotCheck {
@@ -118,7 +126,11 @@ extension PlaybackViewModel {
     /// VP9: YouTube's VisionOS HLS stream; attemptURL's HLS policy keeps its VP9 variants
     /// whenever the Video Codec choice is not H.264 and the VP9 decoder is available.
     private func tryVP9UHDPlayback(video: Video, info: PlayerInfo) async -> Bool {
-        if await tryAllStreams(video: video, info: info, label: "VisionOS", skipMuxed: true) { return true }
+        if await tryAllStreams(
+            video: video, info: info, attempt: StreamAttempt(.visionOS, .firstChoice), skipMuxed: true)
+        {
+            return true
+        }
         playerLog.notice("[VisionOS/VP9] failed — falling back")
         return false
     }
@@ -135,7 +147,7 @@ extension PlaybackViewModel {
         // HDR videos only have 10-bit PQ AV1; keep those only when the display can show HDR.
         let hdrOK = AVPlayer.eligibleForHDRPlayback
         let ladder = info.av1VideoLadder(maximumHeight: cap, allowsHDR: hdrOK)
-        guard blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
+        guard session.blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
             let audioURL = info.bestAdaptiveAudioURL,
             let audio = info.formats.first(where: { $0.url == audioURL }),
             let audioCodec = DASHToHLS.codecs(fromMimeType: audio.mimeType)
@@ -158,6 +170,54 @@ extension PlaybackViewModel {
             playerLog.notice("[VisionOS/AV1] audio index unavailable — falling back")
             return false
         }
+        var (playlists, variants) = await Self.av1MediaPlaylists(
+            ladder: ladder, audioURL: audioURL, audioIndex: audioIndex, indexes: indexes)
+        let indexedUHD = ladder.contains { format in
+            (session.blockedWithoutHLS || format.nominalHeight > 1080) && format.url.map { indexes[$0] != nil } == true
+        }
+        guard indexedUHD else {
+            playerLog.notice("[VisionOS/AV1] UHD index unavailable — falling back")
+            return false
+        }
+        playlists["master.m3u8"] = DASHToHLS.multivariantPlaylist(
+            variants: variants, audioURI: "audio.m3u8", audioCodec: audioCodec,
+            audioPeakBitrate: audioIndex.peakBitrate, audioAverageBitrate: audioIndex.averageBitrate)
+        playerLog.notice(
+            "[VisionOS/AV1] DASH→HLS variants=\(variants.map { "\($0.height)p \($0.videoRange)" }) hdrDisplay=\(hdrOK) audio=\(audio.mimeType)"
+        )
+
+        let loader = InMemoryPlaylistLoader(playlists: playlists)
+        guard let asset = loader.makeAsset(multivariantName: "master.m3u8") else { return false }
+        // The index fetches above may outlast this video's load.
+        guard isCurrentLoad(video) else { return false }
+        playerInfo = info
+        availableCaptions = info.captionTracks
+        autoApplyCaptionPreference(tracks: info.captionTracks)
+        session.lastAttemptedStreamURL = ladder.first?.url
+        // The loader is kept only once its item is the player's: a swap that aborts must leave
+        // the current item with its own loader.
+        let item = AVPlayerItem(asset: asset)
+        if await playPreparedItem(
+            item, for: video, info: info, route: PlaybackRoute(.av1(blocked: whileBlocked)))
+        {
+            av1PlaylistLoader = loader
+            // Quality menu = the AV1 variants in the playlist; picking one caps this item's
+            // ABR in place (`PlaybackQualityManager.selectFormat(_:inPlace:)`).
+            availableFormats = ladder.filter { format in variants.contains { $0.height == format.height } }
+            return true
+        }
+        if player.currentItem === item { av1PlaylistLoader = nil }
+        playerLog.notice("[VisionOS/AV1] failed — falling back")
+        return false
+    }
+
+    /// The media playlists over the byte ranges of the audio file (`audio.m3u8`) and of each
+    /// indexed AV1 file (`video<height>.m3u8`), with the variant entry of each AV1 one. Built
+    /// off the main actor: every file has a line per fragment, each with its long signed URL.
+    @concurrent
+    nonisolated private static func av1MediaPlaylists(
+        ladder: [VideoFormat], audioURL: URL, audioIndex: DASHSegmentIndex, indexes: [URL: DASHSegmentIndex]
+    ) async -> (playlists: [String: String], variants: [DASHToHLS.Variant]) {
         var playlists = [
             "audio.m3u8": DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(audioURL), index: audioIndex)
         ]
@@ -174,40 +234,7 @@ extension PlaybackViewModel {
                     width: format.width > 0 ? format.width : format.height * 16 / 9, height: format.height,
                     frameRate: format.fps, peakBitrate: index.peakBitrate, averageBitrate: index.averageBitrate))
         }
-        let indexedUHD = ladder.contains { format in
-            (blockedWithoutHLS || format.nominalHeight > 1080) && format.url.map { indexes[$0] != nil } == true
-        }
-        guard indexedUHD else {
-            playerLog.notice("[VisionOS/AV1] UHD index unavailable — falling back")
-            return false
-        }
-        playlists["master.m3u8"] = DASHToHLS.multivariantPlaylist(
-            variants: variants, audioURI: "audio.m3u8", audioCodec: audioCodec,
-            audioPeakBitrate: audioIndex.peakBitrate, audioAverageBitrate: audioIndex.averageBitrate)
-        playerLog.notice(
-            "[VisionOS/AV1] DASH→HLS variants=\(variants.map { "\($0.height)p \($0.videoRange)" }) hdrDisplay=\(hdrOK) audio=\(audio.mimeType)"
-        )
-
-        let loader = InMemoryPlaylistLoader(playlists: playlists)
-        guard let asset = loader.makeAsset(multivariantName: "master.m3u8") else { return false }
-        playerInfo = info
-        availableCaptions = info.captionTracks
-        autoApplyCaptionPreference(tracks: info.captionTracks)
-        lastAttemptedStreamURL = ladder.first?.url
-        // The loader is kept only once its item is the player's: a swap that aborts must leave
-        // the current item with its own loader.
-        let item = AVPlayerItem(asset: asset)
-        if await playPreparedItem(item, for: video, info: info, label: "VisionOS/AV1") {
-            av1PlaylistLoader = loader
-            // Quality menu = the AV1 variants in the playlist; picking one caps this item's
-            // ABR in place (`PlaybackQualityManager.selectFormat(_:inPlace:)`).
-            availableFormats = ladder.filter { format in variants.contains { $0.height == format.height } }
-            if whileBlocked { blockedNetworkRoute = .av1 }
-            return true
-        }
-        if player.currentItem === item { av1PlaylistLoader = nil }
-        playerLog.notice("[VisionOS/AV1] failed — falling back")
-        return false
+        return (playlists, variants)
     }
 
     /// Reads the init section and `sidx` index from the start of a DASH file.
