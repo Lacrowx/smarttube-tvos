@@ -59,7 +59,7 @@ custom_rules:
   raw_accessibility_identifier:
     name: "Raw accessibility identifier"
     regex: 'accessibilityIdentifier\("'
-    message: "Use AccessibilityID constants (WS3-T3.3)"
+    message: "Use AccessibilityID constants"
     severity: warning
   print_in_sources:
     name: "print() in production code"
