@@ -46,6 +46,8 @@ public final class AppServices {
         await api.setAuthToken(token)
         SubscriptionStateStore.shared.reset()
         WatchLaterMembershipStore.shared.reset()
+        // Cached like status and tracking URLs belong to the previous account.
+        await VideoPreloadCache.shared.evictAuthSensitiveData()
         NotificationCenter.default.post(name: .accountDidChange, object: nil, userInfo: ["signedIn": token != nil])
     }
 }

@@ -106,6 +106,8 @@ public actor VideoPreloadCache {
     // share a single network request rather than duplicating it.
 
     private var inFlightPlayerFetches: [String: Task<PlayerInfo?, Never>] = [:]
+    /// Bumped by `evictAuthSensitiveData`: fetches begun for the previous account drop their answer.
+    private var authGeneration = 0
 
     // MARK: - Priority queue + worker pool
     //
@@ -301,6 +303,7 @@ public actor VideoPreloadCache {
             return existing
         }
         cacheLog.notice("[coalesce] creating new in-flight task for \(videoId, privacy: .public)")
+        let generation = authGeneration
         let task = Task<PlayerInfo?, Never>(priority: .userInitiated) {
             let result: PlayerInfo?
             do {
@@ -311,7 +314,7 @@ public actor VideoPreloadCache {
             } catch {
                 result = nil
             }
-            self.inFlightPlayerFetches.removeValue(forKey: videoId)
+            if generation == self.authGeneration { self.inFlightPlayerFetches.removeValue(forKey: videoId) }
             return result
         }
         inFlightPlayerFetches[videoId] = task
@@ -438,6 +441,11 @@ public actor VideoPreloadCache {
         playerInfoCache.removeAll()
         // Also purge disk so nextInfo (likeStatus) cannot be read back after sign-out.
         disk.removeAll()
+        authGeneration += 1
+        prefetchQueue.removeAll()
+        prefetchTasks.values.forEach { $0.cancel() }
+        prefetchTasks.removeAll()
+        inFlightPlayerFetches.removeAll()
     }
 
     /// Call after a token refresh: tracking URLs bound to the old token are stale.
@@ -472,6 +480,7 @@ public actor VideoPreloadCache {
         deArrowEnabled: Bool
     ) async {
         guard !Task.isCancelled else { return }
+        let generation = authGeneration
         let startedAt = Date()
         let allowed = prefetchDataTypes(deArrowEnabled: deArrowEnabled)
         cacheLog.notice(
@@ -491,7 +500,7 @@ public actor VideoPreloadCache {
         let (next, sponsor, dearrow) = await (nextResult, sponsorResult, deArrowResult)
         let player = await playerFetchTask.value
 
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, generation == authGeneration else { return }
 
         let elapsed = String(format: "%.2fs", Date().timeIntervalSince(startedAt))
 
