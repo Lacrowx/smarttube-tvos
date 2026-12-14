@@ -43,13 +43,13 @@ struct PlaylistPickerSheet: View {
                 } else if let loadErrorMessage {
                     ContentUnavailableView(
                         String(localized: "Could Not Load Playlists", bundle: .module),
-                        systemImage: "exclamationmark.triangle",
+                        systemImage: AppSymbol.warningOutline,
                         description: Text(loadErrorMessage)
                     )
                 } else if playlists.isEmpty {
                     ContentUnavailableView(
                         String(localized: "No Playlists", bundle: .module),
-                        systemImage: "list.bullet.rectangle"
+                        systemImage: AppSymbol.playlistEmpty
                     )
                 } else {
                     List(playlists) { playlist in

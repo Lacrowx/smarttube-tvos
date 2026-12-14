@@ -16,7 +16,7 @@ struct GitHubQRView: View {
 
             VStack(spacing: 32) {
                 VStack(spacing: 12) {
-                    Image(systemName: "chevron.left.forwardslash.chevron.right")
+                    Image(systemName: AppSymbol.sourceCode)
                         .font(.system(size: 56))
                         .foregroundStyle(.white)
 
@@ -45,7 +45,7 @@ struct GitHubQRView: View {
             Button {
                 dismiss()
             } label: {
-                Label("Close", systemImage: "xmark")
+                Label("Close", systemImage: AppSymbol.xmark)
                     .font(.headline)
             }
             .padding(40)

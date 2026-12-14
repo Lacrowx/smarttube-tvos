@@ -23,10 +23,7 @@ struct TVFeaturedView: View {
     private static let tabBarClearance: CGFloat = 160
     private static let autoAdvanceInterval: Duration = .seconds(10)
 
-    @Environment(AuthService.self) private var auth
-    @Environment(\.innerTubeAPI) private var api
     @State private var index = 0
-    @State private var alert: DownloadAlertItem?
     @FocusState private var isFocused: Bool
 
     private var current: FeaturedVideo? {
@@ -74,11 +71,7 @@ struct TVFeaturedView: View {
         }
         .buttonStyle(TVFeaturedCardStyle())
         .focused($isFocused)
-        .contextMenu {
-            TVFeaturedMenuItems(
-                video: current.video, isSignedIn: auth.isSignedIn,
-                onWatchLater: { saveToWatchLater(current.video) })
-        }
+        .contextMenu { VideoActionsMenu(video: current.video, context: .featured) }
         .onMoveCommand { direction in
             switch direction {
             case .right: step(by: 1)
@@ -102,9 +95,6 @@ struct TVFeaturedView: View {
             }
         }
         .onChange(of: items.map(\.video.id)) { _, _ in index = 0 }
-        .alert(item: $alert) { item in
-            Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
-        }
     }
 
     // MARK: - Artwork (content: no glass)
@@ -197,21 +187,6 @@ struct TVFeaturedView: View {
         }
     }
 
-    private func saveToWatchLater(_ video: Video) {
-        Task {
-            do {
-                try await WatchLaterMembershipStore.shared.save(video, api: api)
-                alert = DownloadAlertItem(
-                    title: String(localized: "Saved to Watch Later", bundle: .module),
-                    message: String(
-                        localized: "\"\(video.title)\" was added to your Watch Later playlist.", bundle: .module))
-            } catch {
-                alert = DownloadAlertItem(
-                    title: String(localized: "Could Not Save", bundle: .module), message: error.localizedDescription)
-            }
-        }
-    }
-
     // MARK: - Text
 
     private func label(for item: FeaturedVideo) -> String {
@@ -230,48 +205,6 @@ struct TVFeaturedView: View {
         ]
         .filter { !$0.isEmpty }
         .joined(separator: " · ")
-    }
-}
-
-// MARK: - Long-press menu
-
-/// The featured video's long-press menu: the common card actions.
-private struct TVFeaturedMenuItems: View {
-    let video: Video
-    let isSignedIn: Bool
-    let onWatchLater: () -> Void
-    @Environment(\.innerTubeAPI) private var api
-    @Environment(\.openChannel) private var openChannel
-
-    var body: some View {
-        if isSignedIn {
-            Button(action: onWatchLater) {
-                Label("Save to Watch Later", systemImage: AppSymbol.watchLater)
-            }
-        }
-        if let channelId = video.channelId, !channelId.isEmpty, let openChannel {
-            Button {
-                openChannel(channelId)
-            } label: {
-                Label("Open Channel", systemImage: AppSymbol.personRectangle)
-            }
-        }
-        Button {
-            Task { await CurrentQueueStore.shared.append(video) }
-        } label: {
-            Label("Add to Queue", systemImage: "text.badge.plus")
-        }
-        if isSignedIn {
-            Button(role: .destructive) {
-                Task {
-                    try? await api.sendFeedback(for: video, iconType: "NOT_INTERESTED")
-                    NotificationCenter.default.post(
-                        name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": video.id])
-                }
-            } label: {
-                Label("Not Interested", systemImage: "hand.raised")
-            }
-        }
     }
 }
 

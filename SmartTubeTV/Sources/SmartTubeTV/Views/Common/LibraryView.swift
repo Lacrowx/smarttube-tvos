@@ -228,7 +228,7 @@ public struct LibraryView: View {
             )
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "list.number")
+                Image(systemName: AppSymbol.queue)
                     .font(.title2)
                     .frame(width: 44, height: 44)
                     .foregroundStyle(Color.accentColor)
@@ -242,7 +242,7 @@ public struct LibraryView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(systemName: "chevron.right")
+                Image(systemName: AppSymbol.chevronRight)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -268,7 +268,7 @@ public struct LibraryView: View {
 
     @ViewBuilder private var emptyLibraryView: some View {
         if !auth.isSignedIn && selectedSection == .subscriptions {
-            EmptyStateView(symbol: "person.badge.plus", title: "Follow channels to see their latest videos here") {
+            EmptyStateView(symbol: AppSymbol.followChannels, title: "Follow channels to see their latest videos here") {
                 Button("Search") {
                     NotificationCenter.default.post(name: .navigateToSearch, object: nil)
                 }

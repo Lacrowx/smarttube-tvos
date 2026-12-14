@@ -85,7 +85,7 @@ struct PINKeypadView: View {
                 guard !digits.isEmpty else { return }
                 digits.removeLast()
             } label: {
-                Image(systemName: "delete.left")
+                Image(systemName: AppSymbol.deleteBackward)
                     .font(.title2)
                     .frame(width: 64, height: 64)
             }

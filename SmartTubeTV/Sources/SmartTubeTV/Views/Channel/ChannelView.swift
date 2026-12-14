@@ -197,7 +197,7 @@ public struct ChannelView: View {
                 } label: {
                     Label(
                         isFollowedLocally ? "Unfollow" : "Follow",
-                        systemImage: isFollowedLocally ? "bell.slash" : "bell"
+                        systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
                     )
                 }
                 .secondaryActionButtonStyle()
