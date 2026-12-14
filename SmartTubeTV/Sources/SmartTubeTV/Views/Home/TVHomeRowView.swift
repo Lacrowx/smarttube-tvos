@@ -10,7 +10,7 @@ import SwiftUI
 
 struct TVHomeRowView: View {
     let row: HomeRow
-    let onSelectVideo: (Video, [Video]) -> Void
+    let onSelectVideo: (Video) -> Void
     let onSelectPlaylist: (PlaylistInfo) -> Void
     var onSeeAll: (() -> Void)?
 
@@ -58,7 +58,7 @@ struct TVHomeRowView: View {
             }
         case .shorts:
             ForEach(row.videos) { video in
-                ShortsCardView(video: video, onTap: { onSelectVideo(video, row.videos) })
+                ShortsCardView(video: video, onTap: { onSelectVideo(video) })
                     .frame(width: Self.shortsCardWidth, height: Self.shortsCardWidth * 16 / 9)
                     .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
             }
@@ -71,7 +71,7 @@ struct TVHomeRowView: View {
     }
 
     private func videoCard(_ video: Video) -> some View {
-        VideoCardView(video: video, onSelect: { onSelectVideo(video, row.videos) })
+        VideoCardView(video: video, onSelect: { onSelectVideo(video) })
             .accessibilityIdentifier(AccessibilityID.videoCard(video.id))
     }
 }
@@ -99,7 +99,7 @@ struct TVHomeRowHeader: View {
 struct TVHomeGridLines: View {
     let row: HomeRow
     @Binding var age: RecommendedAge
-    let onSelectVideo: (Video, [Video]) -> Void
+    let onSelectVideo: (Video) -> Void
     var onNearEnd: (() -> Void)?
 
     var body: some View {
@@ -118,7 +118,7 @@ struct TVHomeGridLines: View {
         }
         VideoGridLines(
             videos: row.videos, lineSpacing: 0, horizontalPadding: TVHomeRowView.horizontalInset,
-            onSelect: { [videos = row.videos, onSelectVideo] video in onSelectVideo(video, videos) },
+            onSelect: onSelectVideo,
             onNearEnd: onNearEnd)
     }
 

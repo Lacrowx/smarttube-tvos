@@ -15,26 +15,37 @@ private enum ChannelFilter: String, CaseIterable {
 
 public struct ChannelView: View {
     public let channelId: String
-    private let pageAPI: InnerTubeAPI
-    @State private var model = LazyModel<ChannelViewModel>()
-    private var vm: ChannelViewModel { model { ChannelViewModel(api: pageAPI) } }
-    @State private var selectedVideo: Video?
-    @State private var shortsPresentation: ShortsPresentation?
-    @State private var channelDestination: ChannelDestination?
-    @State private var filter: ChannelFilter = .all
-    @State private var isFollowedLocally = false
-    @Environment(SettingsStore.self) private var store
-    @Environment(AuthService.self) private var auth
-    @Environment(\.innerTubeAPI) private var api
+    private let api: InnerTubeAPI
 
     /// `api` is the app's shared client: a client of its own per page would open a new
     /// session for every channel shown.
     public init(channelId: String, api: InnerTubeAPI) {
         self.channelId = channelId
-        pageAPI = api
+        self.api = api
     }
 
     public var body: some View {
+        // In the app this is the app's presenter; on a channel page opened from the player, the
+        // page's own, so a video plays over the player as before.
+        ChannelPage(channelId: channelId, pageAPI: api)
+            .presentsVideoPlayer()
+    }
+}
+
+private struct ChannelPage: View {
+    let channelId: String
+    let pageAPI: InnerTubeAPI
+    @State private var model = LazyModel<ChannelViewModel>()
+    private var vm: ChannelViewModel { model { ChannelViewModel(api: pageAPI) } }
+    @State private var shortsPresentation: ShortsPresentation?
+    @State private var filter: ChannelFilter = .all
+    @State private var isFollowedLocally = false
+    @Environment(SettingsStore.self) private var store
+    @Environment(AuthService.self) private var auth
+    @Environment(\.innerTubeAPI) private var api
+    @Environment(\.videoPlayer) private var player
+
+    var body: some View {
         Group {
             if vm.isLoading && vm.channel == nil {
                 ProgressView("Loading channel…")
@@ -57,11 +68,7 @@ public struct ChannelView: View {
             // The channel's own response is anonymous: the account's list says whether it subscribes.
             if auth.isSignedIn { await subscriptions.loadListIfNeeded(api: api) }
         }
-        .tvPlayerCover(item: $selectedVideo, api: api)
-        .navigationDestination(item: $channelDestination) { dest in
-            ChannelView(channelId: dest.channelId, api: api)
-        }
-        .opensChannels($channelDestination, except: channelId)
+        .opensChannels(except: channelId)
         .fullScreenCover(item: $shortsPresentation) { target in
             ShortsPlayerView(videos: target.videos, startIndex: target.startIndex, api: api)
         }
@@ -124,7 +131,7 @@ public struct ChannelView: View {
                     let compact = store.settings.compactThumbnails
                     VideoGridLines(
                         videos: vm.displayedVideos, compact: compact, horizontalPadding: compact ? 0 : nil,
-                        onSelect: { selectedVideo = $0 }, onNearEnd: { vm.loadMore() })
+                        onSelect: { player?.play($0) }, onNearEnd: { vm.loadMore() })
                 }
 
                 if vm.isLoading {

@@ -63,14 +63,23 @@ struct MainTVTabView: View {
     /// Changes when the Settings tab is left, so coming back starts at its top level instead
     /// of inside the category page that was open.
     @State private var settingsStackID = UUID()
-    @Environment(\.innerTubeAPI) private var api
+    /// What each tab's stack has pushed.
+    @State private var paths: [AppSection: [AppRoute]] = [:]
+    /// The one player presenter, for every tab.
+    @State private var player = VideoPlayerPresenter()
 
     var body: some View {
         TabView(selection: $selectedTab) {
             ForEach(AppSection.allCases) { section in
                 Tab(value: section, role: section == .search ? .search : nil) {
-                    NavigationStack { destination(for: section) }
-                        .id(section == .settings ? settingsStackID.uuidString : section.rawValue)
+                    if section == .settings {
+                        NavigationStack { SettingsView() }
+                            .id(settingsStackID)
+                    } else {
+                        NavigationStack(path: path(for: section)) {
+                            destination(for: section).appRoutes(path(for: section))
+                        }
+                    }
                 } label: {
                     Label(section.rawValue, systemImage: section.icon)
                 }
@@ -105,13 +114,16 @@ struct MainTVTabView: View {
         .onAppear {
             let args = ProcessInfo.processInfo.arguments
             if let arg = args.first(where: { $0.hasPrefix("--uitesting-deeplink-video=") }) {
-                videoForTesting = Video(
-                    id: String(arg.dropFirst("--uitesting-deeplink-video=".count)), title: "", channelTitle: "")
+                player.play(
+                    Video(id: String(arg.dropFirst("--uitesting-deeplink-video=".count)), title: "", channelTitle: ""))
             }
         }
-        // Presented the way the feed presents it, so UI tests see the same player.
-        .tvPlayerCover(item: $videoForTesting, api: api)
         #endif
+        .presentsVideoPlayer(player)
+    }
+
+    private func path(for section: AppSection) -> Binding<[AppRoute]> {
+        Binding(get: { paths[section] ?? [] }, set: { paths[section] = $0 })
     }
 
     @ViewBuilder private func destination(for section: AppSection) -> some View {
@@ -122,8 +134,4 @@ struct MainTVTabView: View {
         case .settings: SettingsView()
         }
     }
-
-    #if DEBUG
-    @State private var videoForTesting: Video?
-    #endif
 }

@@ -10,12 +10,10 @@ import SwiftUI
 public struct LibraryView: View {
     @Environment(AuthService.self) private var auth
     @Environment(BrowseViewModel.self) private var browseVM
-    @Environment(\.innerTubeAPI) private var api
+    @Environment(\.videoPlayer) private var player
+    @Environment(\.navigate) private var navigate
     @Environment(SettingsStore.self) private var store
     @State private var selectedSection: LibrarySection = .subscriptions
-    @State private var selectedVideo: Video?
-    @State private var selectedPlaylist: Video?
-    @State private var channelDestination: ChannelDestination?
     @State private var scrollStore = ScrollOffsetStore()
     @State private var savedScrollOffset: CGFloat?
     @State private var restoreOffset: CGFloat?
@@ -63,14 +61,6 @@ public struct LibraryView: View {
             libraryContent
         }
         .toolbar(.hidden, for: .navigationBar)
-        .tvPlayerCover(item: $selectedVideo, api: api)
-        .navigationDestination(item: $selectedPlaylist) { stub in
-            PlaylistView(playlistId: stub.id, playlistTitle: stub.title)
-        }
-        .navigationDestination(item: $channelDestination) { dest in
-            ChannelView(channelId: dest.channelId, api: api)
-        }
-        .opensChannels($channelDestination)
     }
 
     private var libraryContent: some View {
@@ -118,7 +108,7 @@ public struct LibraryView: View {
                         emptyLibraryView
                     } else {
                         ChannelListView(channels: browseVM.subscribedChannels) { channel in
-                            channelDestination = ChannelDestination(channelId: channel.id)
+                            navigate?(.channel(id: channel.id))
                         }
                     }
                 } else if !auth.isSignedIn && selectedSection != .subscriptions {
@@ -146,9 +136,9 @@ public struct LibraryView: View {
                             videos: videos,
                             onSelect: { video in
                                 if video.playlistId == video.id {
-                                    selectedPlaylist = video
+                                    navigate?(.playlist(id: video.id, title: video.title))
                                 } else {
-                                    selectedVideo = video
+                                    player?.play(video)
                                 }
                             },
                             onNearEnd: {
@@ -180,9 +170,8 @@ public struct LibraryView: View {
                     type: section.browseSectionType
                 ))
         }
-        // tvOS: player is opened via navigationDestination(item: $selectedVideo).
-        // Save offset when selectedVideo is set; restore when it clears.
-        .onChange(of: selectedVideo) { old, new in
+        // Save the offset when a player opens; restore it when the player closes.
+        .onChange(of: player?.video) { old, new in
             if old == nil, new != nil {
                 savedScrollOffset = scrollStore.scrollView?.contentOffset.y ?? 0
             } else if old != nil, new == nil, let saved = savedScrollOffset {
@@ -221,11 +210,7 @@ public struct LibraryView: View {
     // A Button, not a tap gesture: tvOS can only focus (and select) buttons.
     @ViewBuilder private var currentQueueRow: some View {
         Button {
-            selectedPlaylist = Video(
-                id: CurrentQueueStore.playlistID,
-                title: "Current Queue",
-                channelTitle: ""
-            )
+            navigate?(.playlist(id: CurrentQueueStore.playlistID, title: "Current Queue"))
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: AppSymbol.queue)

@@ -12,11 +12,10 @@ public struct PlaylistView: View {
 
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
+    @Environment(\.videoPlayer) private var player
     @Environment(\.dismiss) private var dismiss
     @State private var model = LazyModel<PlaylistViewModel>()
     private var vm: PlaylistViewModel { model { PlaylistViewModel(api: api) } }
-    @State private var selectedVideo: Video?
-    @State private var channelDestination: ChannelDestination?
     @State private var confirmsClearQueue = false
 
     public init(playlistId: String, playlistTitle: String) {
@@ -46,11 +45,6 @@ public struct PlaylistView: View {
             vm.filter = feedFilter
         }
         .onDisappear { vm.cancelLoading() }
-        .tvPlayerCover(item: $selectedVideo, api: api)
-        .navigationDestination(item: $channelDestination) { dest in
-            ChannelView(channelId: dest.channelId, api: api)
-        }
-        .opensChannels($channelDestination)
         .alert("Error", isPresented: hasError, presenting: vm.error) { _ in
             Button("Retry") { vm.retry(playlistId: playlistId) }
             Button("Dismiss", role: .cancel) { vm.error = nil }
@@ -120,12 +114,8 @@ public struct PlaylistView: View {
 
     /// Plays from `video` on, the page's videos becoming the queue.
     private func play(_ video: Video) {
-        Task { @MainActor in
-            let captured = displayVideos
-            await CurrentQueueStore.shared.replaceAll(with: captured)
-            let startIdx = captured.firstIndex { $0.gridID == video.gridID } ?? 0
-            selectedVideo = await CurrentQueueStore.shared.videoAt(index: startIdx) ?? video
-        }
+        let videos = displayVideos
+        player?.play(video, queue: videos, at: videos.firstIndex { $0.gridID == video.gridID } ?? 0)
     }
 
     private var emptyState: some View {
