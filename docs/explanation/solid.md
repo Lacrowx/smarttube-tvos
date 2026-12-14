@@ -134,8 +134,8 @@ This makes `SearchViewModel` testable with a mock `SearchService` and decoupled 
 | Principle | Practical benefit here |
 |-----------|----------------------|
 | SRP | Keeps `SmartTubeCore` (Foundation-only) cleanly separated from the SwiftUI layer |
-| OCP | New InnerTube client contexts (e.g. WEB, TVHTML5) add without editing existing request logic |
-| LSP | Protocol-based networking (`InnerTubeClient`) allows safe substitution in tests |
+| OCP | A new InnerTube client is a new `ClientProfile`; the one request path stays unchanged |
+| LSP | Protocol-based networking (`InnerTubeAPIProtocol`) allows safe substitution in tests |
 | ISP | View-specific data protocols prevent SwiftUI views from importing unnecessary heavy types |
 | DIP | `AuthService`, `PlayerService`, etc. are injected — making unit testing straightforward |
 

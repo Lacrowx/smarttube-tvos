@@ -12,16 +12,30 @@ Naming a new module after a concept not listed here requires adding the term in 
 - **Feed / Feed row / Continuation** — a screen section (Home, Subscriptions, Search results, …)
   is a *feed*; a horizontal group within it is a *row*; the pagination token to fetch more of a
   feed is a *continuation*.
+- **Feed filter** — which videos a feed leaves out (`FeedFilter`), from Settings › Home & Feeds;
+  every feed filters through it.
 - **Stream source / Stream method** — one way of resolving a playable stream for a video: an HLS
   manifest, a DASH composition of separate video and audio streams, or a progressive (muxed) file.
   *Rejected*: "playback method", "fallback path" — both blur the distinction between a method and
   the cascade that orders them.
-- **Client profile** — an InnerTube client context (`InnerTubeClients`): WEB, iOS, TVHTML5,
-  Android, AndroidVR, VisionOS, WebSafari. Each has its own auth rules, API key, and available
-  fields. Playback starts with iOS and falls back through VisionOS, AndroidVR, iOS and the Android
-  progressive file (`FallbackCascade`); WebSafari only fetches watch-history tracking URLs.
+- **Client profile** — one InnerTube client identity (`InnerTubeClients`, sent as a
+  `ClientProfile`), each with its own host, API key, headers and sign-in rule: WEB (signed-out
+  feeds, search, channels), TVHTML5 (every signed-in request), iOS, VisionOS, AndroidVR and
+  Android (stream requests), and TVHTML5 with a Samsung TV identity (the signed-in stream
+  request used after a network block). A load asks iOS first; an iOS answer without stream URLs
+  goes to VisionOS at once. When the answer doesn't play, the fallback cascade
+  (`FallbackCascade.sources`) asks VisionOS, AndroidVR, iOS, then Android's progressive file.
+  MWEB and WebSafari only lend their browser user agents: MWEB's for the WebM route's file
+  requests, WebSafari's for the watch page that sets up the VisionOS session and for the CDN
+  readiness checks.
 - **AVPlayer path** — how every video plays: resolve a raw stream URL and hand it to AVPlayer,
   shown in AVKit's native tvOS player.
+- **Playback session** — the state of one load of a video (`PlaybackSession`): its generation,
+  route, tasks, answers, timings and position. The next load replaces it whole.
+- **Playback route** — what plays the current video (`PlaybackRoute`): the load's own answer, a
+  stream attempt, or a route used after a network block. Set when its item starts.
+- **Stream attempt** — one try at playing a client's answer (`StreamAttempt`): the client, why it
+  was asked and the stream method; its label is what the device log shows.
 - **Queue** — the ordered list of upcoming videos (`CurrentQueueStore`), independent of any one
   feed.
 - **Watch state / Watch history / Watchtime reporting** — *watch state* is per-video playback
@@ -39,7 +53,9 @@ Naming a new module after a concept not listed here requires adding the term in 
   is a hard ceiling (e.g. "never above 1080p"); an *override* is a per-video manual quality pin.
 - **Audio track / Caption track** — a selectable dubbed-audio or subtitle track on a video.
 - **Live suite / Smoke suite** — a *Live* UI-test suite hits real YouTube over the network; a
-  *Smoke* suite (WS3-T3.4, not yet implemented) is hermetic and stubbed, safe to run on every PR.
+  *Smoke* suite (not yet implemented) is hermetic and stubbed, safe to run on every PR.
+- **App services** — the composition root (`AppServices`): the app's one InnerTubeAPI, auth,
+  settings and app-long view models, built once and handed to views through the environment.
 
 ## Architecture vocabulary
 
