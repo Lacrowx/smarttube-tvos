@@ -48,6 +48,13 @@ struct ViewCountFallbackTests {
         #expect(try await viewCount(["3 days ago"]) == nil)
     }
 
+    @Test("a short age (\"5m ago\") is not a count in millions")
+    func shortAgeIsNotAViewCount() async throws {
+        #expect(try await viewCount(["5m ago"]) == nil)
+        #expect(try await viewCount(["No views", "5m ago"]) == nil)
+        #expect(try await viewCount(["1.2M", "5m ago"]) == 1_200_000)
+    }
+
     @Test("the views line still gives the count, before or after the age")
     func viewsLineCounts() async throws {
         #expect(try await viewCount(["3 days ago", "1,234 views"]) == 1234)

@@ -169,10 +169,12 @@ extension InnerTubeAPI {
 
     /// A view count from a metadata line that may also be the age or something else:
     /// "1.2K views" and "829 watching" count, "3 days ago" does not. A compact count
-    /// ("1.2K") counts on its own; a plain number only next to "view" or "watching".
+    /// ("1.2K") counts on its own, unless it is a short age ("5m ago"); a plain number only
+    /// next to "view" or "watching".
     nonisolated func extractViewCount(_ text: String) -> Int? {
         let lower = text.lowercased()
         if lower.contains("view") || lower.contains("watching") { return extractNumber(text) }
+        guard parseRelativeDate(text) == nil else { return nil }
         return extractCompactNumber(text)
     }
 
