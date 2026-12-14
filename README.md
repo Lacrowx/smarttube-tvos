@@ -160,7 +160,7 @@ That's all: SmartTube finds atvloadly by itself. You can also check for updates 
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and use
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first, and use
 [Discussions](https://github.com/Lacrowx/smarttube-tvos/discussions) for questions and ideas.
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
