@@ -63,6 +63,7 @@ extension PlaybackViewModel {
         guard let next = await CurrentQueueStore.shared.takeUpNext(excluding: currentVideo?.id) else {
             return false
         }
+        guard !Task.isCancelled else { return true }
         playerLog.notice("Play Next pick: id=\(next.id)")
         AppLogger.logIntendedVideo(id: next.id, title: next.title)
         load(video: next)
@@ -98,7 +99,20 @@ extension PlaybackViewModel {
             player.rate = Float(effectivePlaybackSpeed)
             return
         }
-        playbackEndTask = Task { await advanceAfterPlaybackEnd() }
+        // A skipped outro ends the video before its real end does: one countdown.
+        guard upNext == nil else { return }
+        playbackEndTask?.cancel()
+        playbackEndTask = loadBoundTask { await self.advanceAfterPlaybackEnd() }
+    }
+
+    /// SponsorBlock skips the rest of the video: it stops where it is and ends as if it had
+    /// played out, so the outro doesn't play on under the Up Next card.
+    public func skipToPlaybackEnd() {
+        if !settings.loopEnabled {
+            player.pause()
+            isPlaying = false
+        }
+        handlePlaybackEnd()
     }
 
     /// What plays when the current video ends (not looping): the next queue video, else the
@@ -109,6 +123,8 @@ extension PlaybackViewModel {
         {
             if settings.queueShuffleEnabled {
                 let remaining = await CurrentQueueStore.shared.remainingVideos(after: idx)
+                // Another video or the channel page took over while the queue answered.
+                guard !Task.isCancelled else { return }
                 if let pick = remaining.randomElement() {
                     playerLog.notice("Autoplay (queue, shuffle): random id=\(pick.id)")
                     AppLogger.logIntendedVideo(id: pick.id, title: pick.title)
@@ -119,7 +135,9 @@ extension PlaybackViewModel {
                     await autoplayFromRecommendations()
                 }
             } else {
-                if let next = await CurrentQueueStore.shared.videoAt(index: idx + 1) {
+                let next = await CurrentQueueStore.shared.videoAt(index: idx + 1)
+                guard !Task.isCancelled else { return }
+                if let next {
                     playerLog.notice("Autoplay (queue): index=\(idx + 1) id=\(next.id)")
                     prefetchQueueVideo(at: idx + 2)
                     AppLogger.logIntendedVideo(id: next.id, title: next.title)
@@ -141,6 +159,7 @@ extension PlaybackViewModel {
     /// is enabled, otherwise autoplays the first related video after the Up Next
     /// countdown if autoplay is enabled, otherwise marks the video as ended.
     private func autoplayFromRecommendations() async {
+        guard !Task.isCancelled else { return }
         if settings.shuffleEnabled, !relatedVideos.isEmpty {
             let pick = relatedVideos[Int.random(in: 0..<relatedVideos.count)]
             playerLog.notice("Shuffle: loading id=\(pick.id)")

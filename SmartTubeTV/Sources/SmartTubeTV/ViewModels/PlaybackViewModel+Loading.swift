@@ -28,6 +28,8 @@ extension PlaybackViewModel {
         }
         playerLog.notice("[load] active video \(video.id) (\(video.title.prefix(120)))")
         isClosed = false
+        // A pick (a related video, Previous) replaces the countdown to the recommendation.
+        cancelUpNext()
         loadOriginalTitle(of: video.id)
         // Cancel the previous load's tasks so we never have two concurrent API fetches for
         // the same (or different) video running at the same time.

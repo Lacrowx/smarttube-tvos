@@ -10,7 +10,8 @@ public protocol SponsorBlockDelegate: AnyObject {
     var settings: AppSettings { get }
     var duration: Double { get }
     func seek(to seconds: Double)
-    func handlePlaybackEnd()
+    /// Skips the rest of the video: it ends here.
+    func skipToPlaybackEnd()
     func showControls()
     /// Snaps the observable `currentTime` to `seconds` after a seek completes,
     /// so the UI does not flash the pre-seek position while AVPlayer settles.
@@ -81,7 +82,7 @@ public final class SponsorBlockSkipManager {
             currentToastSegment = nil
             guard !hasEndedPlayback else { return true }
             hasEndedPlayback = true
-            delegate.handlePlaybackEnd()
+            delegate.skipToPlaybackEnd()
             return true
         case .skip(let target, _):
             currentToastSegment = nil
@@ -110,7 +111,7 @@ public final class SponsorBlockSkipManager {
         currentToastSegment = nil
         let duration = effectiveDuration(fallback: delegate?.duration ?? 0)
         if duration > 0 && seg.end >= duration - 2.0 {
-            delegate?.handlePlaybackEnd()
+            delegate?.skipToPlaybackEnd()
             return
         }
         delegate?.seek(to: seg.end)

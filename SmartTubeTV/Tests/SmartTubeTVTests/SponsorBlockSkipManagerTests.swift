@@ -25,7 +25,7 @@ private final class SpyDelegate: SponsorBlockDelegate {
     }
 
     func seek(to seconds: Double) { seekCalled = seconds }
-    func handlePlaybackEnd() {
+    func skipToPlaybackEnd() {
         playbackEndCalled = true
         playbackEndCount += 1
     }
@@ -106,9 +106,9 @@ struct SponsorBlockSkipManagerTests {
         #expect(delegate.seekCalled == nil)
     }
 
-    // MARK: - 4. Near-end segment calls handlePlaybackEnd
+    // MARK: - 4. Near-end segment skips to the end
 
-    @Test("segment ending within 2s of duration calls handlePlaybackEnd")
+    @Test("segment ending within 2s of duration skips to the end of playback")
     @MainActor func nearEndSegmentEndsPlayback() async {
         let manager = SponsorBlockSkipManager()
         let delegate = SpyDelegate()

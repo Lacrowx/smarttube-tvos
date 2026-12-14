@@ -49,6 +49,8 @@ extension PlaybackViewModel {
     /// Call when the app enters the background. Pauses playback: the app has no background
     /// audio mode.
     public func handleBackground() {
+        // Nothing may start playing in the background.
+        cancelUpNext()
         guard isPlaying else { return }
         player.pause()
         // isPlaying is synced to false by the rate KVO observer.
@@ -74,6 +76,8 @@ extension PlaybackViewModel {
         player.pause()
         isPlaying = false
         controlsTimer?.cancel()
+        // The recommendation would start playing under the page.
+        cancelUpNext()
         // Late @Observable writes crash ("No Observable object of type SettingsStore found") after dismiss.
         session.loadTask?.cancel()
         session.loadTask = nil
