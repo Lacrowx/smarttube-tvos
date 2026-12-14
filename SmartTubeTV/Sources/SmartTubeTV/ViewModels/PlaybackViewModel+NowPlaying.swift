@@ -69,18 +69,10 @@ extension PlaybackViewModel {
 
     func setupRemoteCommandCenter() {
         let center = MPRemoteCommandCenter.shared()
-        // Remove any existing targets first so this function is safe to call
+        // Remove this player's targets first so this function is safe to call
         // multiple times (e.g. early in loadAsync AND at readyToPlay) without
         // accumulating duplicate handlers.
-        center.playCommand.removeTarget(nil)
-        center.pauseCommand.removeTarget(nil)
-        center.togglePlayPauseCommand.removeTarget(nil)
-        center.skipForwardCommand.removeTarget(nil)
-        center.skipBackwardCommand.removeTarget(nil)
-        center.changePlaybackPositionCommand.removeTarget(nil)
-        center.nextTrackCommand.removeTarget(nil)
-        center.previousTrackCommand.removeTarget(nil)
-        remoteCommandTargets = []
+        removeOwnRemoteCommandTargets()
 
         addRemoteCommandTarget(center.playCommand) { [weak self] _ in
             Task { @MainActor [weak self] in

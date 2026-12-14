@@ -1,5 +1,4 @@
 import AVFoundation
-import MediaPlayer
 import SmartTubeCore
 import os
 
@@ -244,15 +243,7 @@ extension PlaybackViewModel {
         updateNowPlayingPlayback()
         // Deregister from the global command center so a suspended VM never
         // handles the remote's Play while another VM is the active player.
-        let center = MPRemoteCommandCenter.shared()
-        center.playCommand.removeTarget(nil)
-        center.pauseCommand.removeTarget(nil)
-        center.togglePlayPauseCommand.removeTarget(nil)
-        center.skipForwardCommand.removeTarget(nil)
-        center.skipBackwardCommand.removeTarget(nil)
-        center.changePlaybackPositionCommand.removeTarget(nil)
-        center.nextTrackCommand.removeTarget(nil)
-        center.previousTrackCommand.removeTarget(nil)
+        removeOwnRemoteCommandTargets()
     }
 
     /// Resumes playback after a `suspend()`. If the player has no current item
@@ -894,15 +885,7 @@ extension PlaybackViewModel {
         rateObserver = nil
         stopPlaybackFailureObservers()
         clearNowPlayingInfo()
-        let center = MPRemoteCommandCenter.shared()
-        center.playCommand.removeTarget(nil)
-        center.pauseCommand.removeTarget(nil)
-        center.togglePlayPauseCommand.removeTarget(nil)
-        center.skipForwardCommand.removeTarget(nil)
-        center.skipBackwardCommand.removeTarget(nil)
-        center.changePlaybackPositionCommand.removeTarget(nil)
-        center.nextTrackCommand.removeTarget(nil)
-        center.previousTrackCommand.removeTarget(nil)
+        removeOwnRemoteCommandTargets()
         if let obs = audioSessionObserver {
             NotificationCenter.default.removeObserver(obs)
             audioSessionObserver = nil
