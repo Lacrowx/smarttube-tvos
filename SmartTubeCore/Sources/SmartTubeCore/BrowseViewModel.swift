@@ -70,7 +70,7 @@ public final class BrowseViewModel {
     private var hideObserverTasks: [Task<Void, Never>] = []
 
     public init(
-        api: any InnerTubeAPIProtocol = InnerTubeAPI(), initialSection: BrowseSection? = nil,
+        api: any InnerTubeAPIProtocol, initialSection: BrowseSection? = nil,
         localHistory: LocalWatchHistoryStore = .shared,
         watchLaterMembership: WatchLaterMembershipStore = .shared,
         subscriptionState: SubscriptionStateStore = .shared

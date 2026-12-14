@@ -36,7 +36,7 @@ public final class SearchViewModel {
         "documentary", "gaming highlights",
     ]
 
-    public init(api: any InnerTubeAPIProtocol = InnerTubeAPI(), historyStore: SearchHistoryStore = .shared) {
+    public init(api: any InnerTubeAPIProtocol, historyStore: SearchHistoryStore = .shared) {
         self.api = api
         self.historyStore = historyStore
         suggestions = Self.recommendedTerms
@@ -181,7 +181,7 @@ public final class ChannelViewModel {
     private var nextPageToken: String?
     private var hideObserverTasks: [Task<Void, Never>] = []
 
-    public init(api: any InnerTubeAPIProtocol = InnerTubeAPI()) {
+    public init(api: any InnerTubeAPIProtocol) {
         self.api = api
         observeFeedHideNotifications()
     }

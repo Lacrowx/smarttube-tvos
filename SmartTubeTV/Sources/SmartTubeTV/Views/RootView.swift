@@ -57,7 +57,6 @@ enum AppSection: String, CaseIterable, Identifiable {
 // Each tab contains a NavigationStack so drill-down is available within each section.
 
 struct MainTVTabView: View {
-    @State private var searchVM = SearchViewModel()
     @State private var selectedTab: AppSection = .home
     /// Set by Home's See All to open a Library chip.
     @State private var requestedLibrarySection: LibraryView.LibrarySection?
@@ -77,7 +76,6 @@ struct MainTVTabView: View {
                 }
             }
         }
-        .environment(searchVM)
         .onChange(of: selectedTab) { old, _ in
             if old == .settings { settingsStackID = UUID() }
         }

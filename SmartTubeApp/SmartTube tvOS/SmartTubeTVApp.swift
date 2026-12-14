@@ -10,6 +10,7 @@ struct SmartTubeTVApp: App {
     @State private var api: InnerTubeAPI
     @State private var authService: AuthService
     @State private var browseViewModel: BrowseViewModel
+    @State private var searchViewModel: SearchViewModel
     @State private var settingsStore: SettingsStore
     @Environment(\.scenePhase) private var scenePhase
 
@@ -23,6 +24,7 @@ struct SmartTubeTVApp: App {
         Task { await api.setTokenRefresher { await authService.refreshAfterUnauthorized() } }
         _authService = State(initialValue: authService)
         _browseViewModel = State(initialValue: BrowseViewModel(api: api))
+        _searchViewModel = State(initialValue: SearchViewModel(api: api))
         _settingsStore = State(initialValue: settingsStore)
     }
 
@@ -31,6 +33,7 @@ struct SmartTubeTVApp: App {
             RootView()
                 .environment(authService)
                 .environment(browseViewModel)
+                .environment(searchViewModel)
                 .environment(settingsStore)
                 .environment(\.innerTubeAPI, api)
                 .onChange(of: authService.accessToken, initial: true) { _, newToken in

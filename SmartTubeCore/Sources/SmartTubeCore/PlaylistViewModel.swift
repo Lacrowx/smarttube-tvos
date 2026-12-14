@@ -50,7 +50,7 @@ public final class PlaylistViewModel {
     private var hideObserverTasks: [Task<Void, Never>] = []
 
     public init(
-        api: any InnerTubeAPIProtocol = InnerTubeAPI(),
+        api: any InnerTubeAPIProtocol,
         queueLoader: any QueuedPlaylistLoader = CurrentQueuePlaylistLoader()
     ) {
         self.api = api
