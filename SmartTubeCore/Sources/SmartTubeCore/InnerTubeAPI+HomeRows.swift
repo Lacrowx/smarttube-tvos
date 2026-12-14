@@ -148,7 +148,6 @@ extension InnerTubeAPI {
         walk(json)
 
         if rows.isEmpty {
-            // No shelves found — fall back to flat parse
             if let flat = try? parseVideoGroup(from: json, title: Self.homeFeedTitle) {
                 return [flat]
             }

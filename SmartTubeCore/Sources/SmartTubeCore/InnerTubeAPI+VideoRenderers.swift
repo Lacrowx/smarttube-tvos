@@ -43,10 +43,8 @@ extension InnerTubeAPI {
         var rendererHits: [String: Int] = [:]
         var rendererMisses: [String: Int] = [:]
 
-        // Walk the renderer tree to find videoRenderers and continuationItemRenderers.
-        // Handles WEB (videoRenderer, richItemRenderer, compactVideoRenderer),
-        // WEB grid (gridVideoRenderer), and TVHTML5 tileRenderer (subs/history/home on TV client).
-        // Matches Android MediaServiceCore ItemWrapper renderer dispatch order.
+        // Renderers handled: WEB (videoRenderer, richItemRenderer, compactVideoRenderer), WEB grid
+        // (gridVideoRenderer) and TVHTML5 tileRenderer (subs/history/home on the TV client).
         func walk(_ obj: Any, depth: Int = 0) {
             // Limit recursion depth to guard against unbounded/cyclic structures, while still
             // covering all known YouTube structures: WEB client reaches depth ~6, TVHTML5
@@ -98,7 +96,6 @@ extension InnerTubeAPI {
                     return
                 }
                 if let r = dict["sectionListRenderer"] as? [String: Any] {
-                    // Check for TV-style continuation token here too.
                     if let continuations = r["continuations"] as? [[String: Any]],
                         let token = continuations.first
                             .flatMap({ $0["nextContinuationData"] as? [String: Any] })
@@ -157,7 +154,6 @@ extension InnerTubeAPI {
 
                 if let (key, video) = videoItem(in: dict) {
                     if var video {
-                        // History groups items under a dated section header.
                         if video.publishedAt == nil { video.publishedAt = currentSectionDate }
                         videos.append(video)
                         rendererHits[key, default: 0] += 1
@@ -244,16 +240,10 @@ extension InnerTubeAPI {
         return nil
     }
 
-    // MARK: - Shared members-only detection (#63, originally #227 for parseTileRenderer only)
+    // MARK: - Shared members-only detection
     //
-    // Two of the three signals task #227 implemented for parseTileRenderer are generic
-    // InnerTube renderer shapes (`thumbnailOverlayMembershipBadgeRenderer`,
-    // `metadataBadgeRenderer`) shared across renderer types, not TV-tile-specific — shared
-    // here so parsePlaylistVideoRenderer (used for the same Home/Subscriptions/History
-    // feeds, just for videos that arrive in the WEB-shaped renderer instead) can drop
-    // members-only videos too, instead of only tileRenderer-shaped ones. The third signal
-    // (secondary tileMetadata line text) is TV-tile-specific layout and stays inline in
-    // parseTileRenderer since other renderers don't share that structure.
+    // Shared by parseTileRenderer and parsePlaylistVideoRenderer so members-only videos are dropped from both
+    // renderer shapes.
     nonisolated private func isMembersOnlyVideo(overlays: [[String: Any]]?, badges: [[String: Any]]?) -> Bool {
         if overlays?.contains(where: { $0["thumbnailOverlayMembershipBadgeRenderer"] != nil }) == true {
             return true
@@ -272,13 +262,8 @@ extension InnerTubeAPI {
     // MARK: – TVHTML5 tileRenderer parser (Android TileItem methodology)
     // Mirrors: TileItem.getVideoId(), getTitle(), getThumbnails(), getBadgeText(), getChannelId()
     nonisolated private func parseTileRenderer(_ tile: [String: Any]) -> Video? {
-        // Only parse video tiles — require the content type to be explicitly set.
-        // Tiles with nil or non-video contentType (e.g. ads with customData/onFirstVisibleCommand)
-        // are silently dropped. Android: TILE_CONTENT_TYPE_VIDEO
-        // Also accept TILE_CONTENT_TYPE_REEL: FEshorts TVHTML5 response uses this type for
-        // Short videos. Silently dropping all REEL tiles is why the Shorts row shows 0 results
-        // from the dedicated FEshorts browse (only subs tiles, which are TILE_CONTENT_TYPE_VIDEO,
-        // survive). Log unrecognised types so future renderer changes can be diagnosed.
+        // Ads and other tile types (nil or non-video contentType) are dropped and logged.
+        // TILE_CONTENT_TYPE_REEL is accepted too: TV tiles for Shorts use it.
         let contentType = tile["contentType"] as? String
         switch contentType {
         case "TILE_CONTENT_TYPE_VIDEO", "TILE_CONTENT_TYPE_REEL":
@@ -337,17 +322,8 @@ extension InnerTubeAPI {
             return nil
         }
 
-        // #157: the playlist-entry token InnerTube uses to identify *this occurrence* of the
-        // video within a playlist (distinct from the video ID itself — a playlist can hold the
-        // same video more than once). WEB's playlistVideoRenderer exposes it as a top-level
-        // `setVideoId` (see parsePlaylistVideoRenderer below); the TV client's tileRenderer only
-        // has it nested inside the watch endpoint as `playlistSetVideoId`. Without this, removal
-        // from an authenticated playlist fetch (e.g. the Home page's Watch Later section, which
-        // goes through the TV client) always fails with "Missing playlist entry information",
-        // since VideoCardView's remove action requires `Video.setVideoId`.
-        // Its place in TV responses is unverified, so every tile falls back to a bounded search of
-        // the tile — e.g. a "Remove from Watch later" menu item's playlistEditEndpoint action. Not
-        // limited to tiles whose watch endpoint names a playlist: Watch Later tiles may not.
+        // setVideoId: the playlist-entry token (not the video ID); removal from Watch Later needs it. TV tiles
+        // only nest it as `playlistSetVideoId`, else search the tile (Watch Later tiles may not name a playlist).
         let setVideoId =
             watchEndpoint?["playlistSetVideoId"] as? String
             ?? reelWatchEndpoint?["playlistSetVideoId"] as? String
@@ -545,8 +521,7 @@ extension InnerTubeAPI {
             thumbnailURL: thumbURL,
             duration: duration,
             viewCount: {
-                // BUG-011 fix: extract viewCount from tileMetadata lines instead of hardcoding nil.
-                // The second line (index 1) typically contains "N views" or compact "1.2K views".
+                // Row 1 typically holds "N views" or compact "1.2K views".
                 guard let lines = tileMetadata?["lines"] as? [[String: Any]] else { return nil }
                 for line in lines.dropFirst() {
                     guard let items = (line["lineRenderer"] as? [String: Any])?["items"] as? [[String: Any]] else {
@@ -636,7 +611,6 @@ extension InnerTubeAPI {
             id: videoId, title: title, channelTitle: channelTitle, channelId: channelId,
             thumbnailURL: thumbURL, duration: nil,
             viewCount: {
-                // BUG-011 fix: extract viewCount from viewCountText (runs or simpleText).
                 let vcText = (r["viewCountText"] as? [String: Any]).flatMap { extractText($0) }
                 return vcText.flatMap { extractNumber($0) }
             }(),
@@ -680,7 +654,7 @@ extension InnerTubeAPI {
 
         let viewCountText =
             (r["viewCountText"] as? [String: Any]).flatMap { extractText($0) }
-            // BUG-014 fix: fall back to shortViewCountText when viewCountText is absent (some locales/auth configs).
+            // shortViewCountText when viewCountText is absent (some locales/auth configs).
             ?? (r["shortViewCountText"] as? [String: Any]).flatMap { extractText($0) }
         let viewCount =
             viewCountText.flatMap { extractNumber($0) }
@@ -770,11 +744,7 @@ extension InnerTubeAPI {
     // ownerText/viewCountText which parseVideoRenderer expects.
     nonisolated private func parsePlaylistVideoRenderer(_ r: [String: Any]) -> Video? {
         guard let videoId = r["videoId"] as? String else { return nil }
-        // #63: drop members-only videos here too — this renderer serves the same
-        // Home/Subscriptions/History feeds parseTileRenderer does (see this function's
-        // own BUG-012 doc comment above), just for videos that arrive in the WEB-shaped
-        // renderer instead of the TV tile shape. Without this, a members-only video could
-        // still leak through whichever of the two shapes YouTube happened to use for it.
+        // Drop members-only videos here too: this renderer serves the same feeds as parseTileRenderer.
         if isMembersOnlyVideo(
             overlays: r["thumbnailOverlays"] as? [[String: Any]], badges: r["badges"] as? [[String: Any]]
         ) {
@@ -786,7 +756,6 @@ extension InnerTubeAPI {
         let setVideoId = r["setVideoId"] as? String
         let title = (r["title"] as? [String: Any]).flatMap { extractText($0) } ?? ""
 
-        // channelTitle: shortBylineText preferred; ownerText as fallback
         let channelTitle =
             (r["shortBylineText"] as? [String: Any]).flatMap { extractText($0) }
             ?? (r["ownerText"] as? [String: Any]).flatMap { extractText($0) }
@@ -809,7 +778,6 @@ extension InnerTubeAPI {
         let lengthText = (r["lengthText"] as? [String: Any]).flatMap { extractText($0) }
         let duration = lengthText.flatMap { parseDuration($0) }
 
-        // viewCount: shortViewCountText preferred; viewCountText as fallback; direct int last
         let viewCountText =
             (r["shortViewCountText"] as? [String: Any]).flatMap { extractText($0) }
             ?? (r["viewCountText"] as? [String: Any]).flatMap { extractText($0) }
@@ -903,7 +871,6 @@ extension InnerTubeAPI {
             !videoId.isEmpty
         else { return nil }
 
-        // title — overlayMetadata.primaryText.content
         let title: String = {
             guard let overlay = r["overlayMetadata"] as? [String: Any],
                 let primary = overlay["primaryText"] as? [String: Any],
@@ -912,7 +879,6 @@ extension InnerTubeAPI {
             return content
         }()
 
-        // viewCount — overlayMetadata.secondaryText.content ("3.3K views", "829K views", etc.)
         let viewCount: Int? = {
             guard let overlay = r["overlayMetadata"] as? [String: Any],
                 let secondary = overlay["secondaryText"] as? [String: Any],
@@ -921,7 +887,6 @@ extension InnerTubeAPI {
             return extractNumber(content)
         }()
 
-        // thumbnail — reelWatchEndpoint.thumbnail.thumbnails[-1] preferred; thumbnailViewModel fallback
         let thumbURL: URL? = {
             if let thumbDict = reelEp["thumbnail"] as? [String: Any],
                 let thumbs = thumbDict["thumbnails"] as? [[String: Any]],

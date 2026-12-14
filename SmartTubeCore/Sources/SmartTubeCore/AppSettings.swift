@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - AppSettings
 
-/// Persisted app-wide preferences (mirrors Android `PlayerData`, `MainUIData`, `GeneralData`, etc.).
+/// Persisted app-wide preferences.
 public struct AppSettings: Codable, Equatable {
     // MARK: Player
     public var preferredQuality: VideoQuality
@@ -92,7 +92,6 @@ public struct AppSettings: Codable, Equatable {
         return Set(sponsorBlockActions.compactMap { $0.value != .nothing ? $0.key : nil })
     }
 
-    /// Returns the action for a given category (`.nothing` if not configured).
     public func sponsorAction(for category: SponsorSegment.Category) -> SponsorBlockAction {
         sponsorBlockActions[category] ?? .nothing
     }
@@ -232,8 +231,7 @@ public struct AppSettings: Codable, Equatable {
         case q240 = "240p"
         case q144 = "144p"
 
-        /// The maximum pixel height corresponding to this quality level.
-        /// Returns `nil` for `.auto` (no cap).
+        /// `nil` for `.auto` (no cap).
         public var maxHeight: Int? {
             switch self {
             case .auto: return nil
@@ -248,7 +246,6 @@ public struct AppSettings: Codable, Equatable {
             }
         }
 
-        /// Returns the `VideoQuality` matching an exact pixel height, or `nil` if none matches.
         public static func from(height: Int) -> VideoQuality? {
             allCases.first { $0.maxHeight == height }
         }
@@ -284,8 +281,7 @@ public struct AppSettings: Codable, Equatable {
         accentColor = .system
         historyState = .enabled
         sponsorBlockEnabled = true
-        // Default actions mirror Android's SponsorBlockData defaults:
-        //   sponsor / selfPromo → auto-skip; interaction / intro / preview / musicOfftopic → show toast; others → nothing
+        // Defaults mirror Android's SponsorBlockData.
         sponsorBlockActions = [
             .sponsor: .skip,
             .selfPromo: .skip,
@@ -374,58 +370,64 @@ extension AppSettings {
     }
 
     public init(from decoder: Decoder) throws {
-        let d = AppSettings()  // defaults for any missing/mismatched field
+        let defaults = AppSettings()
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        preferredQuality = c.safeDecode(VideoQuality.self, forKey: .preferredQuality, default: d.preferredQuality)
-        playbackSpeed = c.safeDecode(Double.self, forKey: .playbackSpeed, default: d.playbackSpeed)
+        preferredQuality = c.safeDecode(
+            VideoQuality.self, forKey: .preferredQuality, default: defaults.preferredQuality)
+        playbackSpeed = c.safeDecode(Double.self, forKey: .playbackSpeed, default: defaults.playbackSpeed)
         rememberSpeedPerChannel = c.safeDecode(
-            Bool.self, forKey: .rememberSpeedPerChannel, default: d.rememberSpeedPerChannel)
+            Bool.self, forKey: .rememberSpeedPerChannel, default: defaults.rememberSpeedPerChannel)
         channelPlaybackSpeeds = c.safeDecode(
-            [String: Double].self, forKey: .channelPlaybackSpeeds, default: d.channelPlaybackSpeeds)
-        autoplayEnabled = c.safeDecode(Bool.self, forKey: .autoplayEnabled, default: d.autoplayEnabled)
-        controlsHideTimeout = c.safeDecode(Int.self, forKey: .controlsHideTimeout, default: d.controlsHideTimeout)
-        loopEnabled = c.safeDecode(Bool.self, forKey: .loopEnabled, default: d.loopEnabled)
-        keepUpWithLive = c.safeDecode(Bool.self, forKey: .keepUpWithLive, default: d.keepUpWithLive)
+            [String: Double].self, forKey: .channelPlaybackSpeeds, default: defaults.channelPlaybackSpeeds)
+        autoplayEnabled = c.safeDecode(Bool.self, forKey: .autoplayEnabled, default: defaults.autoplayEnabled)
+        controlsHideTimeout = c.safeDecode(
+            Int.self, forKey: .controlsHideTimeout, default: defaults.controlsHideTimeout)
+        loopEnabled = c.safeDecode(Bool.self, forKey: .loopEnabled, default: defaults.loopEnabled)
+        keepUpWithLive = c.safeDecode(Bool.self, forKey: .keepUpWithLive, default: defaults.keepUpWithLive)
         upSkipsToNextChapter = c.safeDecode(
-            Bool.self, forKey: .upSkipsToNextChapter, default: d.upSkipsToNextChapter)
-        shuffleEnabled = c.safeDecode(Bool.self, forKey: .shuffleEnabled, default: d.shuffleEnabled)
-        queueShuffleEnabled = c.safeDecode(Bool.self, forKey: .queueShuffleEnabled, default: d.queueShuffleEnabled)
-        compactThumbnails = c.safeDecode(Bool.self, forKey: .compactThumbnails, default: d.compactThumbnails)
-        highResThumbnails = c.safeDecode(Bool.self, forKey: .highResThumbnails, default: d.highResThumbnails)
-        settingsPINHash = c.safeDecode(String?.self, forKey: .settingsPINHash, default: d.settingsPINHash)
-        hideShorts = c.safeDecode(Bool.self, forKey: .hideShorts, default: d.hideShorts)
-        hideLiveShorts = c.safeDecode(Bool.self, forKey: .hideLiveShorts, default: d.hideLiveShorts)
-        hideVideoPremieres = c.safeDecode(Bool.self, forKey: .hideVideoPremieres, default: d.hideVideoPremieres)
-        themeName = c.safeDecode(ThemeName.self, forKey: .themeName, default: d.themeName)
-        accentColor = c.safeDecode(AccentColorChoice.self, forKey: .accentColor, default: d.accentColor)
-        historyState = c.safeDecode(HistoryState.self, forKey: .historyState, default: d.historyState)
-        sponsorBlockEnabled = c.safeDecode(Bool.self, forKey: .sponsorBlockEnabled, default: d.sponsorBlockEnabled)
+            Bool.self, forKey: .upSkipsToNextChapter, default: defaults.upSkipsToNextChapter)
+        shuffleEnabled = c.safeDecode(Bool.self, forKey: .shuffleEnabled, default: defaults.shuffleEnabled)
+        queueShuffleEnabled = c.safeDecode(
+            Bool.self, forKey: .queueShuffleEnabled, default: defaults.queueShuffleEnabled)
+        compactThumbnails = c.safeDecode(Bool.self, forKey: .compactThumbnails, default: defaults.compactThumbnails)
+        highResThumbnails = c.safeDecode(Bool.self, forKey: .highResThumbnails, default: defaults.highResThumbnails)
+        settingsPINHash = c.safeDecode(String?.self, forKey: .settingsPINHash, default: defaults.settingsPINHash)
+        hideShorts = c.safeDecode(Bool.self, forKey: .hideShorts, default: defaults.hideShorts)
+        hideLiveShorts = c.safeDecode(Bool.self, forKey: .hideLiveShorts, default: defaults.hideLiveShorts)
+        hideVideoPremieres = c.safeDecode(Bool.self, forKey: .hideVideoPremieres, default: defaults.hideVideoPremieres)
+        themeName = c.safeDecode(ThemeName.self, forKey: .themeName, default: defaults.themeName)
+        accentColor = c.safeDecode(AccentColorChoice.self, forKey: .accentColor, default: defaults.accentColor)
+        historyState = c.safeDecode(HistoryState.self, forKey: .historyState, default: defaults.historyState)
+        sponsorBlockEnabled = c.safeDecode(
+            Bool.self, forKey: .sponsorBlockEnabled, default: defaults.sponsorBlockEnabled)
         sponsorBlockActions = c.safeDecode(
             [SponsorSegment.Category: SponsorBlockAction].self, forKey: .sponsorBlockActions,
-            default: d.sponsorBlockActions)
+            default: defaults.sponsorBlockActions)
         sponsorBlockMinSegmentDuration = c.safeDecode(
-            Double.self, forKey: .sponsorBlockMinSegmentDuration, default: d.sponsorBlockMinSegmentDuration)
+            Double.self, forKey: .sponsorBlockMinSegmentDuration, default: defaults.sponsorBlockMinSegmentDuration)
         sponsorBlockExcludedChannels = c.safeDecode(
-            [String: String].self, forKey: .sponsorBlockExcludedChannels, default: d.sponsorBlockExcludedChannels)
-        blockedChannels = c.safeDecode([String: String].self, forKey: .blockedChannels, default: d.blockedChannels)
+            [String: String].self, forKey: .sponsorBlockExcludedChannels,
+            default: defaults.sponsorBlockExcludedChannels)
+        blockedChannels = c.safeDecode(
+            [String: String].self, forKey: .blockedChannels, default: defaults.blockedChannels)
         preferredAudioLanguage = c.safeDecode(
-            String?.self, forKey: .preferredAudioLanguage, default: d.preferredAudioLanguage)
+            String?.self, forKey: .preferredAudioLanguage, default: defaults.preferredAudioLanguage)
         preferredCaptionLanguage = c.safeDecode(
-            String?.self, forKey: .preferredCaptionLanguage, default: d.preferredCaptionLanguage)
-        deArrowEnabled = c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: d.deArrowEnabled)
-        audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: d.audioOnlyMode)
+            String?.self, forKey: .preferredCaptionLanguage, default: defaults.preferredCaptionLanguage)
+        deArrowEnabled = c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: defaults.deArrowEnabled)
+        audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: defaults.audioOnlyMode)
         // Settings saved before the Video Codec picker existed: "Prefer H.264 Codec" on means H.264.
         let preferH264 =
             (try? decoder.container(keyedBy: LegacyCodingKeys.self))?
             .safeDecode(Bool.self, forKey: .preferH264, default: false) ?? false
         tvVideoCodec = c.safeDecode(
-            TVVideoCodec.self, forKey: .tvVideoCodec, default: preferH264 ? .h264 : d.tvVideoCodec)
-        tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: d.tvDisplayMode)
+            TVVideoCodec.self, forKey: .tvVideoCodec, default: preferH264 ? .h264 : defaults.tvVideoCodec)
+        tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: defaults.tvDisplayMode)
         // By name: settings saved before a row was removed still list it.
         tvHomeRows = Set(
-            c.safeDecode([String].self, forKey: .tvHomeRows, default: d.tvHomeRows.map(\.rawValue))
+            c.safeDecode([String].self, forKey: .tvHomeRows, default: defaults.tvHomeRows.map(\.rawValue))
                 .compactMap(HomeRowKind.init))
         tvRecommendedAge = c.safeDecode(
-            RecommendedAge.self, forKey: .tvRecommendedAge, default: d.tvRecommendedAge)
+            RecommendedAge.self, forKey: .tvRecommendedAge, default: defaults.tvRecommendedAge)
     }
 }

@@ -3,9 +3,7 @@ import Foundation
 
 // MARK: - SponsorBlockService
 //
-// Queries the SponsorBlock API (https://sponsor.ajay.app) to retrieve
-// ad-skip segments for a given video, mirroring the Android
-// SponsorBlockController functionality.
+// Queries the SponsorBlock API (https://sponsor.ajay.app) for segments of a video.
 
 public actor SponsorBlockService {
 
@@ -78,8 +76,7 @@ public actor SponsorBlockService {
 
 // MARK: - DeArrowService
 //
-// Queries the DeArrow API to retrieve community-provided titles and
-// thumbnails, mirroring the Android DeArrowController functionality.
+// Queries the DeArrow API for community titles and thumbnails.
 
 public actor DeArrowService {
 

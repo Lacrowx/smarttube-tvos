@@ -2,11 +2,7 @@ import Foundation
 
 // MARK: - CurrentQueueStore
 //
-// Ordered list of videos the user has queued to play one after another.
-// Surfaced in the Library as a synthetic "Current Queue" playlist.
-//
-// Thread-safe: implemented as a Swift actor — mirrors VideoStateStore and
-// LocalSubscriptionStore.
+// Ordered list of videos queued to play one after another; shown in Library as "Current Queue".
 
 public actor CurrentQueueStore: UserDefaultsBackedStore {
 
@@ -41,9 +37,7 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
         if let loaded = Self.loadFrom(.standard) { videos = loaded }
     }
 
-    /// Designated initializer for unit tests.
-    /// Pass a unique `suiteName` to get a fully isolated store with no shared
-    /// UserDefaults state — mirrors VideoStateStore(suiteName:).
+    /// Test-only: a unique `suiteName` isolates the store from shared UserDefaults.
     init(suiteName: String) {
         self.defaults = UserDefaults(suiteName: suiteName) ?? .standard
         if let loaded = Self.loadFrom(self.defaults) { videos = loaded }
@@ -100,7 +94,6 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
         }
     }
 
-    /// Empties the queue and removes the UserDefaults entry.
     public func clear() {
         videos = []
         playingIndex = nil

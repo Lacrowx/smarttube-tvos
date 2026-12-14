@@ -8,26 +8,17 @@ private let storeLog = Logger(subsystem: appSubsystem, category: "UserDefaultsBa
 // Protocol shared by all actor-based stores that persist a single Codable value
 // to UserDefaults as JSON.
 //
-// Conforming types provide:
-//   - defaultsKey  — the UserDefaults key
-//   - defaults     — the UserDefaults instance (standard or test-suite-isolated)
-//   - encodedValue() — the current in-memory value to encode
-//   - decodeValue(_:) — assigns a decoded value back to internal storage
-//
-// In return they receive default implementations of persist() and load().
+// Conforming stores get default implementations of persist() and load().
 
 protocol UserDefaultsBackedStore: Actor {
-    /// The type stored in UserDefaults. Must be Codable and Sendable.
     associatedtype Value: Codable & Sendable
 
-    /// The UserDefaults key for this store's data.
     static var defaultsKey: String { get }
 
     /// The UserDefaults instance this store reads from and writes to.
     /// Use `.standard` in production and a suite-isolated instance in tests.
     var defaults: UserDefaults { get }
 
-    /// Returns the current in-memory value to encode and persist.
     func encodedValue() -> Value
 }
 

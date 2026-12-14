@@ -13,21 +13,7 @@ public struct RSSParseResult: Sendable {
 
 /// Parses YouTube's public Atom/RSS feed into Video objects.
 ///
-/// Uses Foundation's `XMLParser` (SAX), so it stays Foundation-only.
-/// Tolerates partial results: returns whatever was successfully parsed before
-/// any error rather than throwing.
-///
-/// Fields extracted per `<entry>`:
-///   - `<yt:videoId>` → `Video.id`
-///   - `<title>`      → `Video.title`
-///   - `<published>`  → `Video.publishedAt`
-///   - `<media:thumbnail url="">` → `Video.thumbnailURL`
-///   - `<media:statistics views="">` → `Video.viewCount`
-///   - `<author><name>` → `Video.channelTitle`
-///
-/// Fields not present in RSS (left nil/default):
-///   - `duration` / `lengthSeconds` — not available; left nil
-///   - `isShort` — not detectable; left false
+/// Tolerates partial results: returns what parsed before any error. RSS carries no duration or isShort.
 public func parseYouTubeRSS(_ data: Data, channelId: String) -> RSSParseResult {
     let delegate = RSSParserDelegate(channelId: channelId)
     let parser = XMLParser(data: data)
@@ -44,7 +30,6 @@ private final class RSSParserDelegate: NSObject, XMLParserDelegate, @unchecked S
     private(set) var channelName: String?
     private(set) var videos: [Video] = []
 
-    // Per-entry accumulator
     private var inEntry = false
     private var inAuthor = false
     private var currentText = ""

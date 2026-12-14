@@ -2,8 +2,7 @@ import Foundation
 
 // MARK: - VideoDiskCache
 //
-// Serial-queue-backed disk cache for Phase J.
-// Non-actor — accessed only from VideoPreloadCache actor methods, which provide isolation.
+// Serial-queue disk cache, accessed only from VideoPreloadCache methods, which provide isolation.
 //
 // What is stored: nextInfo, endCards, sponsorSegments, deArrowBranding.
 // What is NOT stored: playerInfo (CDN URLs are IP-bound) or trackingURLs (auth-sensitive).
@@ -20,16 +19,8 @@ final class VideoDiskCache: @unchecked Sendable {
     let cacheDir: URL  // internal for tests
 
     // MARK: - In-memory byte estimate
-    //
-    // evictIfNeeded() used to run a full FileManager.contentsOfDirectory scan on every
-    // write, showing up in Apple's energy report as a top CPU hot-spot (5+ event points
-    // for VideoDiskCache.evictIfNeeded across 4.8 sessions). The scan is O(n files) and
-    // is unnecessary when the cache is well below 20 MB.
-    //
-    // Fix: track a running estimate here. Store() adds the written size; removeAll()
-    // resets it to 0. evictIfNeeded() skips the full scan unless the estimate exceeds
-    // the threshold — only a scan-and-evict is needed when the cache is actually full.
-    // After eviction, the exact count is known from the scan, so the estimate is corrected.
+    // Running size estimate: a full directory scan per write was a CPU hot-spot; scan and evict only when it
+    // nears the cap.
     private var estimatedBytes: Int = 0
 
     // MARK: - Init
@@ -96,8 +87,8 @@ final class VideoDiskCache: @unchecked Sendable {
         var totalSize = files.compactMap {
             (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
         }.reduce(0, +)
-        estimatedBytes = totalSize  // correct the estimate with the real count
-        defer { estimatedBytes = totalSize }  // and with what eviction leaves
+        estimatedBytes = totalSize
+        defer { estimatedBytes = totalSize }
         guard totalSize > Self.maxBytes else { return }
         let sorted = files.sorted {
             let d1 =
@@ -119,11 +110,7 @@ final class VideoDiskCache: @unchecked Sendable {
 
     // MARK: - Auth eviction (BUG-013 fix)
 
-    /// Removes all cached files from disk. Called by VideoPreloadCache.evictAuthSensitiveData()
-    /// on sign-out so nextInfo (which contains likeStatus) cannot be read back after the cache
-    /// is cleared in memory.
-    /// Uses queue.sync to ensure deletion completes before the caller returns, making this
-    /// safe to call synchronously from actor methods that need immediate consistency.
+    /// Called on sign-out so cached nextInfo (likeStatus) is gone; `queue.sync` finishes deletion before returning.
     func removeAll() {
         queue.sync {
             let fm = FileManager.default

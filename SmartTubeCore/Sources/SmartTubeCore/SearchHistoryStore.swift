@@ -5,9 +5,6 @@ import Foundation
 // Persists the user's local search query history across sessions.
 // Stores up to `maxEntries` entries, newest-first. Re-submitting an existing
 // query moves it to the top rather than creating a duplicate.
-//
-// Thread-safe: implemented as a Swift actor, mirroring VideoStateStore,
-// LocalSubscriptionStore, and CurrentQueueStore.
 
 public actor SearchHistoryStore: UserDefaultsBackedStore {
 

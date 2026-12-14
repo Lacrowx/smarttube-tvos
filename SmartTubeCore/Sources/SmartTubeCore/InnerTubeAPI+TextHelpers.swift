@@ -46,7 +46,6 @@ extension InnerTubeAPI {
         }
     }
 
-    /// Extracts the display title from an itemSectionRenderer header dict.
     nonisolated func extractSectionTitle(from header: [String: Any]) -> String? {
         let rendererKeys = [
             "tileGroupHeaderRenderer",
@@ -112,7 +111,7 @@ extension InnerTubeAPI {
     /// Returns the scheduled future date, or nil if the format is not recognised.
     nonisolated func parseScheduledDate(_ text: String) -> Date? {
         let prefix = "Scheduled for"
-        guard text.hasPrefix(prefix) else { return nil }  // no "Scheduled for" prefix → bail early
+        guard text.hasPrefix(prefix) else { return nil }
         let stripped = text.dropFirst(prefix.count).trimmingCharacters(in: .whitespacesAndNewlines)
         if let date = TextFormats.scheduledDate.date(from: stripped) {
             tubeLog.debug("parseScheduledDate '\(text, privacy: .public)' → \(date.ISO8601Format(), privacy: .public)")
@@ -184,14 +183,12 @@ extension InnerTubeAPI {
 
     nonisolated func extractNumber(_ text: String) -> Int? {
         if let compact = extractCompactNumber(text) { return compact }
-        // Plain path: strip non-digits (handles commas in "1,234 views")
         let digits = text.replacingOccurrences(of: ",", with: "")
             .components(separatedBy: CharacterSet.decimalDigits.inverted).joined()
         return digits.isEmpty ? nil : Int(digits)
     }
 
     nonisolated private func extractCompactNumber(_ text: String) -> Int? {
-        // Suffix path: extract leading decimal + K/M/B multiplier (e.g. "1.5K" → 1500)
         if let match = TextFormats.compactNumber.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
             let numRange = Range(match.range(at: 1), in: text),
             let suffixRange = Range(match.range(at: 2), in: text)

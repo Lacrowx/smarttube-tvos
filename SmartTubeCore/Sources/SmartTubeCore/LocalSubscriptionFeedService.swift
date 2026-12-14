@@ -36,8 +36,6 @@ public struct LocalSubscriptionFeedService: Sendable {
     /// Updates channel name / thumbnail metadata as a side effect.
     ///
     /// - Parameters:
-    ///   - store: Where followed channels are persisted. Defaults to `.shared`.
-    ///   - cache: Per-channel TTL cache. Defaults to `.shared`.
     ///   - api: InnerTube API instance used as RSS fallback (no auth required for channel videos).
     public func fetchFeed(
         store: LocalSubscriptionStore = .shared,
@@ -73,7 +71,6 @@ public struct LocalSubscriptionFeedService: Sendable {
             }
         }
 
-        // Persist any updated channel names / thumbnails from RSS, in one save.
         await store.updateMetadata(
             metadataUpdates.map { .init(channelId: $0.channelId, title: $0.name, thumbnailURL: $0.thumb) })
 
@@ -121,12 +118,10 @@ public struct LocalSubscriptionFeedService: Sendable {
         api: any InnerTubeAPIProtocol,
         session: URLSession
     ) async -> ([Video], String?, URL?) {
-        // Try RSS first (no rate limiting, no auth)
         if let result = await fetchViaRSS(channel: channel, session: session) {
             return (result.videos, result.channelName, nil)
         }
 
-        // RSS failed — fall back to InnerTube channel videos (no auth required)
         if !forceRSS, let videos = await fetchViaInnerTube(channel: channel, api: api) {
             return (videos, nil, nil)
         }
@@ -148,11 +143,9 @@ public struct LocalSubscriptionFeedService: Sendable {
             channelId: channel.id,
             session: session)
 
-        // Await both concurrent fetches before any serial work.
         let primaryResult = await uploadsPrimary
         let shortsFetchResult = await shortsFetch
 
-        // Resolve uploads: primary first, then fallback if needed.
         let uploads: RSSParseResult
         if let result = primaryResult {
             uploads = result

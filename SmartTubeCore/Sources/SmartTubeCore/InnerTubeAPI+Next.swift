@@ -33,7 +33,6 @@ extension InnerTubeAPI {
     /// account's like status and subscription, and the anonymous WEB `/next` — sent at the same
     /// time — the related videos, chapters and comments token the TV response omits.
     /// Without auth, only the WEB client is asked (like status will be .none).
-    /// Mirrors Android's SuggestionsController + LikeDislikePresenter.
     public func fetchNextInfo(videoId: String) async throws -> NextInfo {
         if authToken != nil {
             async let signedIn = fetchSignedInNextParts(videoId: videoId)

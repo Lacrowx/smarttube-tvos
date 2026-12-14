@@ -2,9 +2,8 @@ import Foundation
 
 // MARK: - Video
 
-/// Mirrors the Android `Video` data model.
 public struct Video: Identifiable, Hashable, Codable, Sendable {
-    public let id: String  // videoId
+    public let id: String
     public var title: String
     public var channelTitle: String
     public var channelId: String?
@@ -107,7 +106,6 @@ public struct Video: Identifiable, Hashable, Codable, Sendable {
 // MARK: - Chapter
 
 /// A named time-range bookmark within a video.
-/// Mirrors Android's Chapter data class in YouTubeMediaItem.
 public struct Chapter: Identifiable, Hashable, Sendable, Codable {
     public let id: UUID
     public let title: String

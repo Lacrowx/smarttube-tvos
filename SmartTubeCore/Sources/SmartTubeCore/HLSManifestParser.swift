@@ -3,16 +3,9 @@ import Foundation
 // MARK: - HLS Master Manifest Parser
 //
 // Parses an HLS master playlist (M3U8) and returns a map of stream height → variant URL.
-// Extracted from PlaybackQualityManager.fetchHLSVariantURLs (task #133, SRP-1).
 // When several variants share a height, the first one listed is kept.
 
-/// Parses `manifestText` as an HLS master playlist and returns a map of
-/// stream height (e.g. 1080) → absolute variant playlist URL.
-///
-/// - Parameters:
-///   - manifestText: The raw text content of the `.m3u8` master playlist.
-///   - baseURL: Base URL used to resolve relative URIs in the manifest.
-/// - Returns: Dictionary mapping height in pixels to the best variant URL for that height.
+/// Maps stream height to the first variant URL listed for it; relative URIs resolve against `baseURL`.
 public func parseHLSMasterManifest(_ manifestText: String, baseURL: URL) -> [Int: URL] {
     var variants: [Int: URL] = [:]
     let lines = manifestText.components(separatedBy: .newlines)

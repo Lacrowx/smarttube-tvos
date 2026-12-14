@@ -3,9 +3,6 @@ import Foundation
 // MARK: - VideoStateStore
 //
 // Persists per-video watch position and progress fraction across sessions.
-// Mirrors Android's VideoStateService + VideoStateController.
-//
-// Thread-safe: implemented as a Swift actor.
 
 public actor VideoStateStore: UserDefaultsBackedStore {
 
@@ -43,10 +40,7 @@ public actor VideoStateStore: UserDefaultsBackedStore {
         if let loaded = Self.loadFrom(.standard) { states = loaded }
     }
 
-    /// Designated initializer for unit testing. Pass a unique `suiteName` string
-    /// (e.g. `"test-\(UUID().uuidString)"`) to get a fully isolated store with
-    /// no shared `UserDefaults` state — `String` is `Sendable` so this crosses
-    /// actor isolation boundaries cleanly in Swift 6 strict concurrency.
+    /// Test-only: a unique `suiteName` isolates the store.
     init(suiteName: String) {
         self.defaults = UserDefaults(suiteName: suiteName) ?? .standard
         if let loaded = Self.loadFrom(self.defaults) { states = loaded }
@@ -54,7 +48,6 @@ public actor VideoStateStore: UserDefaultsBackedStore {
 
     // MARK: - Public API
 
-    /// Returns the saved state for `videoId`, or nil if nothing was saved.
     public func state(for videoId: String) -> State? {
         states[videoId]
     }
@@ -72,7 +65,6 @@ public actor VideoStateStore: UserDefaultsBackedStore {
         persist()
     }
 
-    /// Removes any saved position for `videoId` (e.g. when the user finishes watching).
     public func clear(videoId: String) {
         states.removeValue(forKey: videoId)
         persist()

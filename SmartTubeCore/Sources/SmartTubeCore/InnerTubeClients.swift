@@ -11,7 +11,6 @@ public enum InnerTubeClients {
         public static let name = "WEB"
         public static let nameID = "1"
         public static let version = "2.20260708.00.00"
-        /// Browser UA used by the YouTube web client.
         public static let userAgent =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
@@ -97,9 +96,9 @@ public enum InnerTubeClients {
         public static let version = "7.20260707.07.00"
     }
 
-    /// TVHTML5 with a Samsung TV identity — mirrors yt-dlp's `tv_samsung` client. With the web
-    /// session's auth it still returns adaptive formats with direct URLs up to 2160p on a network
-    /// YouTube bot-checks, and the CDN serves them without a PO token (observed 2026-11-27).
+    /// TVHTML5 with a Samsung TV identity — mirrors yt-dlp's `tv_samsung` client. With the TV sign-in it still
+    /// returns adaptive formats with direct URLs up to 2160p on a network YouTube bot-checks, and the CDN serves
+    /// them without a PO token (observed 2026-11-27).
     /// This device identity gets the regular player script, so the 5-digit `signatureTimestamp`
     /// is accepted; other TVHTML5 identities answer "The page needs to be reloaded".
     public enum TVSamsung {

@@ -16,10 +16,7 @@ public enum SponsorSkipDecision: Equatable {
 }
 
 public enum SponsorBlockDecisionEngine {
-    /// Pure function: given the current time, loaded segments, settings, and
-    /// whether a skip is already in flight, decide what should happen.
-    /// `duration <= 0` disables the end-of-video special case (treated as
-    /// "unknown duration").
+    /// `duration <= 0` means unknown duration and disables the end-of-video case.
     public static func decide(
         at time: Double,
         segments: [SponsorSegment],

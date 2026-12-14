@@ -31,9 +31,6 @@ public struct CurrentQueuePlaylistLoader: QueuedPlaylistLoader {
 }
 
 // MARK: - PlaylistViewModel
-//
-// Fetches and paginates the videos inside a single playlist.
-// Mirrors the Android `PlaylistPresenter`.
 
 @MainActor
 @Observable

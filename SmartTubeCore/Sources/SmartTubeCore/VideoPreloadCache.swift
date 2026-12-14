@@ -6,15 +6,8 @@ private let cacheLog = Logger(subsystem: appSubsystem, category: "PreloadCache")
 
 // MARK: - VideoPreloadCache
 //
-// An in-memory, actor-isolated cache for all per-video API responses that
-// PlaybackViewModel needs before playback can start.
-//
-// Design goals:
-//  - Zero-contention reads/writes via actor isolation (no locks needed)
-//  - TTL-based expiry per data type (stream URLs expire earliest, ~5.5 h)
-//  - LRU eviction: keeps at most `maxVideoEntries` videos worth of data
-//  - Active prefetch tasks are tracked so duplicates are skipped and
-//    tasks can be cancelled when the user navigates away
+// In-memory, actor-isolated cache of the per-video API responses PlaybackViewModel needs before playback can
+// start, with per-type TTLs (stream URLs expire earliest, ~5.5 h) and LRU eviction by `maxVideoEntries`.
 //
 // Usage:
 //  1. Call `prefetch(videoId:...)` for the video that will likely play next (the next
@@ -116,16 +109,14 @@ public actor VideoPreloadCache {
 
     // MARK: - Priority queue + worker pool
     //
-    // Replaces the old activePrefetchCount + silent-drop guard (FM-1).
     // Enqueues requests sorted by priority; drains the queue with a worker pool.
-    // Phase K (task #30) will make the cap network-aware.
 
     private var prefetchQueue: [PrefetchRequest] = []
-    internal static let maxQueueDepth = 20  // internal for tests + Phase K
+    internal static let maxQueueDepth = 20
     // Apple TV shows a whole grid of cards at once; 5 parallel prefetches sent bursts of
     // ~10 /player requests a second. 2 spreads them out.
-    internal static let maxWorkersWiFi = 2  // internal for Phase K override
-    internal static let maxWorkersCellular = 2  // internal for Phase K override
+    internal static let maxWorkersWiFi = 2  // internal for tests
+    internal static let maxWorkersCellular = 2
     private var activeWorkerCount = 0
     /// Network-block pause and failed-video memory (see `PrefetchGate`).
     private var gate = PrefetchGate()
@@ -186,9 +177,7 @@ public actor VideoPreloadCache {
         if isPlaylistId { return }
         // Skip while YouTube is blocking the network, and videos that failed recently.
         guard gate.allows(videoId: videoId, now: .init()) else { return }
-        // Skip if still fresh
         if let entry = playerInfoCache[videoId], !entry.isExpired { return }
-        // Skip if already in-flight
         if prefetchTasks[videoId] != nil { return }
         // If already queued, upgrade priority if higher and re-sort
         if let idx = prefetchQueue.firstIndex(where: { $0.videoId == videoId }) {
@@ -205,11 +194,9 @@ public actor VideoPreloadCache {
             }
             return
         }
-        // Overflow: evict the lowest-priority queued item before inserting
         if prefetchQueue.count >= Self.maxQueueDepth {
             prefetchQueue.removeLast()
         }
-        // Insert maintaining descending-priority sort
         let request = PrefetchRequest(
             videoId: videoId,
             sponsorCategories: sponsorCategories,
@@ -241,7 +228,6 @@ public actor VideoPreloadCache {
 
     // MARK: - Private: worker pool drain
 
-    /// Updates the tracked network path and re-evaluates the worker pool.
     private func updatePath(_ path: NWPath) {
         currentPath = path
         drainQueue()
@@ -350,9 +336,7 @@ public actor VideoPreloadCache {
     /// use the value immediately and revalidate in the background.
     public func consume(videoId: String) -> CachedVideoData {
         touch(videoId)
-        // Disk warm-up (Phase J): populate in-memory cache from disk on cold path.
-        // Disk-loaded entries use storedAt: .distantPast so SWR treats them as stale
-        // and schedules background revalidation via Phase 2.
+        // Warm up from disk. Disk entries use storedAt: .distantPast so SWR treats them as stale and revalidates.
         if nextInfoCache[videoId] == nil,
             let fromDisk = disk.load(NextInfo.self, videoId: videoId, dataType: "nextInfo")
         {
@@ -452,7 +436,7 @@ public actor VideoPreloadCache {
         trackingCache.removeAll()
         nextInfoCache.removeAll()
         playerInfoCache.removeAll()
-        // BUG-013 fix: also purge disk so nextInfo (likeStatus) cannot be read back after sign-out.
+        // Also purge disk so nextInfo (likeStatus) cannot be read back after sign-out.
         disk.removeAll()
     }
 
@@ -497,7 +481,7 @@ public actor VideoPreloadCache {
         // Route through getOrFetchPlayerInfo so a concurrent live-load for the
         // same video reuses this in-flight task instead of issuing a second request.
         let playerFetchTask = getOrFetchPlayerInfo(videoId: videoId)
-        // Gate optional fetches on the current network path (Phase K).
+        // Gate optional fetches on the current network path.
         async let nextResult = allowed.contains("nextInfo") ? (try? await api.fetchNextInfo(videoId: videoId)) : nil
         async let sponsorResult = sponsorBlock.fetchSegments(videoId: videoId, categories: sponsorCategories)
         async let deArrowResult =

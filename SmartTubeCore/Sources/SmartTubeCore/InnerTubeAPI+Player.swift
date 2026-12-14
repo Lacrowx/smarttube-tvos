@@ -79,9 +79,7 @@ extension InnerTubeAPI {
         }
     }
 
-    /// Fetches end-screen cards for a video using the Web client.
-    /// The iOS player client typically omits `endscreen` data; the Web client reliably includes it.
-    /// Returns an empty array if no end cards are available or the request fails.
+    /// The iOS player client omits `endscreen`; the Web client includes it. Empty when none or the request fails.
     public func fetchEndCards(videoId: String) async throws -> [EndCard] {
         let body = playerBody(.web, videoId: videoId)
         let data = try await send(profile: .web, endpoint: "player", body: body)
@@ -103,9 +101,7 @@ extension InnerTubeAPI {
 
     /// Fires `videostatsPlaybackUrl` to record the video start in the user's YouTube watch history.
     /// Must be called once when AVPlayerItem becomes `readyToPlay`.
-    /// Mirrors Android's `TrackingApi.createWatchRecord` in MediaServiceCore.
     /// - Parameters:
-    ///   - videoId: The YouTube video ID being watched.
     ///   - cpn: The Client Playback Nonce for this session (see `generateCPN()`).
     ///   - trackingURLs: Tracking URLs from the player response; the `ei`/`vm`/`of` session
     ///     params are extracted from them. Without those params the ping cannot be credited.
@@ -141,9 +137,7 @@ extension InnerTubeAPI {
 
     /// Fires `videostatsWatchtimeUrl` to record a watched interval in the user's YouTube watch history.
     /// Must be preceded by `reportPlaybackStarted` — YouTube ignores standalone watchtime pings.
-    /// Mirrors Android's `TrackingApi.updateWatchTime` in MediaServiceCore.
     /// - Parameters:
-    ///   - videoId: The YouTube video ID being watched.
     ///   - cpn: The same Client Playback Nonce used in `reportPlaybackStarted`.
     ///   - trackingURLs: Tracking URLs from the player response (source of `ei`/`vm`/`of`).
     ///   - lengthSeconds: Total video duration in seconds (`len`).
@@ -265,7 +259,6 @@ extension InnerTubeAPI {
         let thumbURL = ((videoDetails?["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
             .last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
 
-        // Stream formats
         let streamingData = json["streamingData"] as? [String: Any]
         let playabilityDict = json["playabilityStatus"] as? [String: Any]
         let playabilityStatus = playabilityDict?["status"] as? String ?? "unknown"

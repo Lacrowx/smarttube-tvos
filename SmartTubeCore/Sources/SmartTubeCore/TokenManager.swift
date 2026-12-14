@@ -11,10 +11,7 @@ private let keychainLog = Logger(subsystem: appSubsystem, category: "Keychain")
 // via `initialSnapshot` (nonisolated — safe from synchronous init).
 // Consumers that want to react to future token changes subscribe to `updates`.
 //
-// Conservative scope (task #62): AuthService delegates Keychain I/O here but
-// still maintains its own @Observable stored vars for UI binding. The
-// AsyncStream is available for future consumer migration but not yet consumed
-// by InnerTubeAPI / VideoPreloadCache.
+// AuthService still keeps its own @Observable vars for UI binding; `updates` has no consumer yet.
 
 public actor TokenManager {
 
@@ -54,13 +51,11 @@ public actor TokenManager {
     private var continuation: AsyncStream<Update>.Continuation?
 
     /// Subscribe to receive future token updates without polling AuthService.
-    /// `nonisolated let` — accessible without `await`, safe cross-actor.
     nonisolated public let updates: AsyncStream<Update>
 
     // MARK: - Initial snapshot
 
     /// Snapshot of Keychain values at init time.
-    /// `nonisolated let` — AuthService.init() reads this without `await`.
     nonisolated public let initialSnapshot: Snapshot
 
     // MARK: - Init

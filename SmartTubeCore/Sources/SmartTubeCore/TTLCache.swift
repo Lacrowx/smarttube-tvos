@@ -2,14 +2,10 @@ import Foundation
 
 // MARK: - TTLCache
 //
-// Generic in-memory TTL cache with optional LRU-by-age eviction. Used by
-// HLSManifestCache and LocalSubscriptionFeedCache to share the
-// expiry/eviction logic that was previously duplicated between them
-// — see arch-plan-3-generic-ttl-cache.md.
+// Generic in-memory TTL cache with optional LRU-by-age eviction. Used by HLSManifestCache and
+// LocalSubscriptionFeedCache.
 
-/// Generic in-memory TTL cache with optional LRU-by-age eviction.
-/// Plain value type, not thread-safe by itself — callers provide
-/// whatever isolation they need (see HLSManifestCache / LocalSubscriptionFeedCache).
+/// Not thread-safe by itself: callers provide isolation (see HLSManifestCache / LocalSubscriptionFeedCache).
 public struct TTLCache<Key: Hashable, Value> {
     private struct Entry {
         let value: Value
@@ -58,7 +54,6 @@ public struct TTLCache<Key: Hashable, Value> {
         store.removeValue(forKey: key)
     }
 
-    /// Removes every entry whose key matches `predicate`.
     public mutating func invalidate(where predicate: (Key) -> Bool) {
         store = store.filter { !predicate($0.key) }
     }

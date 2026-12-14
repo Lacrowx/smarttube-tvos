@@ -56,9 +56,7 @@ extension InnerTubeAPI {
 
     // MARK: - Subscriptions
 
-    /// Fetches subscriptions feed (requires auth).
-    /// Uses TVHTML5 client on youtubei.googleapis.com — the only endpoint that accepts
-    /// the OAuth token issued by the TV device-code flow.
+    /// Requires auth. TVHTML5 on youtubei.googleapis.com is the only endpoint that accepts the TV OAuth token.
     public func fetchSubscriptions(continuationToken: String? = nil) async throws -> VideoGroup {
         var body = makeBody(client: .tv, continuationToken: continuationToken)
         if continuationToken == nil {
@@ -72,15 +70,9 @@ extension InnerTubeAPI {
         return group
     }
 
-    /// Fetches the list of channels the authenticated user subscribes to (requires auth).
-    ///
-    /// Strategy:
-    ///  1. `/guide` endpoint with TV client + auth — returns the TV sidebar guide which
-    ///     includes every subscribed channel with avatar thumbnail URLs via guideEntryRenderer.
-    ///  2. If that yields no channels, fall back to parsing unique channels from the
-    ///     TVHTML5 video-tile subscription feed (channel IDs + names, no avatars).
+    /// Requires auth. Uses `/guide` (TV client); falls back to channels parsed from the subscription tiles
+    /// (no avatars).
     public func fetchSubscribedChannels() async throws -> [Channel] {
-        // Primary: TV guide sidebar — includes subscribed channels with avatar thumbnails
         let guideBody = makeBody(client: .tv)
         let guideData = try await send(profile: .tv, endpoint: "guide", body: guideBody)
         let guideKeys = Array(guideData.keys.sorted().prefix(8))
@@ -97,7 +89,6 @@ extension InnerTubeAPI {
         return try await parsed(tvData) { self.parseSubscribedChannels(from: $0) }
     }
 
-    /// Fetches watch history (requires auth).
     public func fetchHistory(continuationToken: String? = nil) async throws -> VideoGroup {
         var body = makeBody(client: .tv, continuationToken: continuationToken)
         if continuationToken == nil {
@@ -174,13 +165,8 @@ extension InnerTubeAPI {
     // MARK: - Shorts
 
     public func fetchShorts() async throws -> VideoGroup {
-        // NOTE (2026-05-24): Strategies 1–3 (FEshorts via postTV, postTVCategory, WEB)
-        // were removed because YouTube deprecated the FEshorts browseId — all three
-        // returned HTTP 400 on every client (TV+auth, TV-category, WEB). Confirmed via
-        // log analysis: the home browse with the same token/version succeeds (200), so
-        // it is specifically FEshorts that YouTube no longer accepts, not a client version
-        // or auth issue. yt-dlp (2026.03.17) does not use FEshorts at all and does not
-        // support the Shorts homepage feed. Search is the only working path right now.
+        // FEshorts was removed: YouTube rejects the browseId (HTTP 400 on every client, 2026-05-24);
+        // search is the only working path.
         // TODO: re-add a FEshorts attempt if YouTube re-enables it, or find a replacement
         // browseId/params that yields a Shorts feed.
 

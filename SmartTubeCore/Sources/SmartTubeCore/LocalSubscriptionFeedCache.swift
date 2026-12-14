@@ -2,10 +2,7 @@ import Foundation
 
 // MARK: - LocalSubscriptionFeedCache
 //
-// Per-channel TTL cache for local subscription feed videos.
-// Prevents redundant RSS fetches when the user navigates away and back.
-// Mirrors VideoPreloadCache's entry / TTL structure.
-// Thread-safe: Swift actor.
+// Per-channel TTL cache; avoids refetching RSS when the user navigates away and back.
 
 public actor LocalSubscriptionFeedCache {
 
@@ -16,7 +13,7 @@ public actor LocalSubscriptionFeedCache {
     // MARK: - TTL
 
     /// Cache lifetime — matches FreeTube's implicit refresh behaviour.
-    static let ttl: TimeInterval = 15 * 60  // 15 minutes
+    static let ttl: TimeInterval = 15 * 60
 
     // MARK: - State
 
@@ -31,7 +28,6 @@ public actor LocalSubscriptionFeedCache {
         cache.get(channelId)
     }
 
-    /// Stores a fetch result for `channelId`, stamped with the current time.
     public func store(videos: [Video], for channelId: String) {
         cache.set(videos, for: channelId)
     }

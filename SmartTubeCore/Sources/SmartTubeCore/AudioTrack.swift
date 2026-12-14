@@ -8,7 +8,6 @@ import Foundation
 public struct AudioTrack: Identifiable, Hashable, Sendable {
     /// BCP 47 language tag from the HLS rendition (e.g. "en", "es-419", "fr").
     public let id: String
-    /// Localised display name (e.g. "English", "Spanish", "French").
     public let name: String
     /// ISO 639-1 / BCP 47 language code — same value as `id` for #EXT-X-MEDIA tracks.
     public let languageCode: String
@@ -37,7 +36,6 @@ public struct AudioTrack: Identifiable, Hashable, Sendable {
         self.isAudioDescription = isAudioDescription
     }
 
-    /// A copy with a different `isOriginal` flag, keeping every other field.
     public func withOriginal(_ isOriginal: Bool) -> AudioTrack {
         AudioTrack(
             id: id, name: name, languageCode: languageCode, isOriginal: isOriginal,

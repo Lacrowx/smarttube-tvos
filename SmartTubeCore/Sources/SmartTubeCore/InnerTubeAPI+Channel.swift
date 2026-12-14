@@ -24,11 +24,7 @@ extension InnerTubeAPI {
         return try await parsed(data) { try self.parseChannel(from: $0, channelId: resolvedId) }
     }
 
-    /// Lightweight channel thumbnail fetch.
-    /// Requests the About tab (params `EgVhYm91dA==`) which returns only channel
-    /// metadata (no video grid), making the response much smaller than a full channel page.
-    /// Used by LibraryViewModel.enrichChannelAvatars() to patch avatar URLs into the
-    /// channel list after the initial fast tile-based load.
+    /// The About tab (params `EgVhYm91dA==`) returns metadata only, so it is much smaller than a channel page.
     public func fetchChannelThumbnailURL(channelId: String) async throws -> URL? {
         let resolvedId: String
         if channelId.hasPrefix("@") {
@@ -60,21 +56,8 @@ extension InnerTubeAPI {
 
     // MARK: - Private channel helpers
 
-    /// Resolves a YouTube `@handle` to the canonical `UC…` channel ID using the
-    /// InnerTube `navigation/resolve_url` endpoint.
-    ///
-    /// Some channels (e.g. ones still on a legacy custom-URL slug rather than a
-    /// true `@handle` — confirmed live for `@nieuwsuur`, which redirects to
-    /// `/Nieuwsuur`) make `resolve_url` return a `urlEndpoint` instead of a
-    /// `browseEndpoint`, with no `browseId` anywhere in the response. The old
-    /// fallback ("pass the handle through unchanged, /browse accepts @handle as
-    /// browseId") does NOT hold for these — confirmed live: `/browse` with
-    /// `browseId: "@nieuwsuur"` returns HTTP 400 — which is GitHub issue #79.
-    ///
-    /// So when `resolve_url` doesn't yield a `browseId`, fall back to searching
-    /// for the handle and matching a `channelRenderer` result's
-    /// `canonicalBaseUrl` against it — this is how the real channel ID
-    /// (`UCExcZNwh_3Mwm4fF4VSiu2w` for `@nieuwsuur`) was found and verified live.
+    /// Some legacy custom-URL channels (GitHub #79, `@nieuwsuur`) make `resolve_url` return a `urlEndpoint`
+    /// with no `browseId`, and `/browse` rejects `@handle` (HTTP 400); fall back to searching for the handle.
     private func resolveChannelHandle(_ handle: String) async throws -> String {
         let handleURL = "https://www.youtube.com/\(handle)"
         var body = makeBody(client: .web)
@@ -300,19 +283,16 @@ extension InnerTubeAPI {
 
                     // Try several known thumbnail paths in the TV guide
                     let thumbURL: URL? = {
-                        // Standard path
                         if let url = ((entry["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
                             .last.flatMap({ $0["url"] as? String }).flatMap({ URL(string: $0) })
                         {
                             return url
                         }
-                        // thumbnailDetails path
                         if let url = ((entry["thumbnailDetails"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
                             .last.flatMap({ $0["url"] as? String }).flatMap({ URL(string: $0) })
                         {
                             return url
                         }
-                        // Icon path
                         if let iconDict = entry["icon"] as? [String: Any],
                             let thumbs = iconDict["thumbnails"] as? [[String: Any]],
                             let urlStr = thumbs.last?["url"] as? String,

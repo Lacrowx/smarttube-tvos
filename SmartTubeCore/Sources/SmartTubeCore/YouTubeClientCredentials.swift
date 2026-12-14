@@ -4,15 +4,8 @@ import os
 private let credLog = Logger(subsystem: appSubsystem, category: "Credentials")
 
 // MARK: - YouTubeClientCredentials
-//
-// Mirrors Android's AppServiceInt / ClientData approach:
-// fetches the YouTube TV base.js file and extracts the OAuth client_id and
-// client_secret with the same regex patterns used in MediaServiceCore.
-//
-// The credentials belong to the "Android TV / TVHTML5" OAuth app that Google
-// ships inside its own YouTube player JS — they are not a user-registered
-// application's credentials.  SmartTube Android has been using this technique
-// since the project began.
+// Scrapes the OAuth client_id/secret from the YouTube TV base.js. They belong to the "Android TV / TVHTML5"
+// OAuth app Google ships in its own player JS, not to a user-registered application.
 
 public struct YouTubeClientCredentials: Sendable, Equatable {
     public let clientId: String
@@ -43,7 +36,6 @@ public actor YouTubeClientCredentialsFetcher {
         self.session = session
     }
 
-    /// Returns credentials, using the cache when available.
     public func credentials() async -> YouTubeClientCredentials {
         if let c = cached {
             credLog.notice("Using cached credentials: \(c.clientId, privacy: .public)")
@@ -62,10 +54,8 @@ public actor YouTubeClientCredentialsFetcher {
     // MARK: - Private
 
     private func fetchFromYouTube() async -> YouTubeClientCredentials? {
-        // Step 1: fetch the YouTube TV homepage to find the base.js URL
         guard let baseJSURL = await fetchBaseJSURL() else { return nil }
 
-        // Step 2: fetch base.js and extract client credentials with regex
         guard let js = await fetchText(from: baseJSURL) else { return nil }
 
         return extractCredentials(from: js)
@@ -94,7 +84,6 @@ public actor YouTubeClientCredentialsFetcher {
             credLog.error("❌ base-js src URL not found in HTML")
             return nil
         }
-        // Extract just the URL value from src="..."
         let srcFragment = String(html[match][srcRange])
         let urlValue =
             srcFragment

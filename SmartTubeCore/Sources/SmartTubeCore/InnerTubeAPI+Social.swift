@@ -9,24 +9,21 @@ extension InnerTubeAPI {
 
     // MARK: - Like / Dislike
 
-    /// Sends a like for the given video (requires authentication).
-    /// Mirrors Android's `LikeDislikePresenter` → `PostVideoAction.LIKE`.
+    /// Requires authentication.
     public func like(videoId: String) async throws {
         var body = makeBody(client: .tv)
         body["target"] = ["videoId": videoId]
         _ = try await send(profile: .tv, endpoint: "like/like", body: body)
     }
 
-    /// Sends a dislike for the given video (requires authentication).
-    /// Mirrors Android's `LikeDislikePresenter` → `PostVideoAction.DISLIKE`.
+    /// Requires authentication.
     public func dislike(videoId: String) async throws {
         var body = makeBody(client: .tv)
         body["target"] = ["videoId": videoId]
         _ = try await send(profile: .tv, endpoint: "like/dislike", body: body)
     }
 
-    /// Removes any existing like or dislike for the given video (requires authentication).
-    /// Mirrors Android's `LikeDislikePresenter` → `PostVideoAction.REMOVE_LIKE`.
+    /// Requires authentication.
     public func removeLike(videoId: String) async throws {
         var body = makeBody(client: .tv)
         body["target"] = ["videoId": videoId]
@@ -34,8 +31,7 @@ extension InnerTubeAPI {
     }
 
     /// Adds a video to the authenticated user's Watch Later playlist (id "WL").
-    /// Uses the TVHTML5 client's `browse_edit_playlist` endpoint with ACTION_ADD_VIDEO,
-    /// mirroring the Android SmartTube `PlaylistPresenter` → `ACTION_ADD_VIDEO` flow.
+    /// Uses the TVHTML5 client's `browse_edit_playlist` endpoint with ACTION_ADD_VIDEO.
     /// Requires authentication.
     ///
     /// Returns the new entry's `setVideoId` when the response carries one
@@ -53,15 +49,8 @@ extension InnerTubeAPI {
         return setVideoId
     }
 
-    /// Removes a video from the authenticated user's Watch Later playlist (id \"WL\").
-    ///
-    /// Unlike `addToWatchLater` (which only needs the video ID), removal is keyed by
-    /// `setVideoId` — the playlist-entry token from that video's `playlistVideoRenderer`
-    /// (see `parsePlaylistVideoRenderer` in InnerTubeAPI+VideoRenderers.swift). A playlist
-    /// can hold the same video more than once, so InnerTube's `ACTION_REMOVE_VIDEO` removes
-    /// a specific *entry*, not "any entry with this video ID" — sending the raw video ID
-    /// under a `removedVideoId` key (the previous behavior, #122) is not a field this action
-    /// recognizes and the removal silently fails.
+    /// Removal is keyed by `setVideoId` (the playlist-entry token), not the video ID: a playlist can hold a
+    /// video twice, and a raw `removedVideoId` is silently ignored (#122).
     /// Requires authentication.
     public func removeFromWatchLater(setVideoId: String) async throws {
         var body = makeBody(client: .tv)
@@ -116,7 +105,6 @@ extension InnerTubeAPI {
     /// via a WEB client `/next` request for the given video, then calls `sendFeedback`.
     ///
     /// - Parameters:
-    ///   - videoId: The YouTube video ID to act on.
     ///   - iconType: The InnerTube icon type string identifying the action:
     ///     `"NOT_INTERESTED"`, `"DISLIKE"`, or `"BLOCK_CHANNEL"`.
     ///

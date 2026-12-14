@@ -9,20 +9,7 @@ private let trackerLog = Logger(subsystem: appSubsystem, category: "WatchtimeTra
 // position saving (VideoStateStore), playback-started ping, and
 // watchtime segment reporting (InnerTubeAPI).
 //
-// Mirrors Android's TrackingService in MediaServiceCore.
-//
-// Lifecycle per video:
-//   transition(to:cpn:flushPosition:flushDuration:)
-//     → called from load() to flush the previous session and begin a new one.
-//       Returns a @Sendable async closure; fire it in a detached Task.
-//
-//   setTrackingURLs(_:)
-//     → called once authenticated tracking URLs resolve in loadAsync.
-//
-//   checkpoint(position:duration:)
-//     → called periodically while playing and from suspend(), stop().
-//       The segment start is recorded lazily on the first call,
-//       which also fires reportPlaybackStarted.
+// The segment start is recorded lazily on the first `checkpoint`, which also fires reportPlaybackStarted.
 
 @MainActor
 public final class WatchtimeTracker {
@@ -69,8 +56,8 @@ public final class WatchtimeTracker {
     /// Task { await flush() }
     /// ```
     ///
-    /// The returned closure owns its own copy of the old session state, so calling
-    /// `begin()` / `setTrackingURLs()` for the new video immediately after is safe.
+    /// The returned closure owns its own copy of the old session state, so calling `setTrackingURLs()` or
+    /// `checkpoint()` for the new video immediately after is safe.
     @discardableResult
     public func transition(
         to newVideoId: String,

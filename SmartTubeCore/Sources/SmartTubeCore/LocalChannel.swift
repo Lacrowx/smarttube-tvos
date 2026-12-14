@@ -2,12 +2,8 @@ import Foundation
 
 // MARK: - LocalChannel
 //
-// Minimal representation of a locally followed channel.
-// No authentication required — just { id, title, thumbnailURL }.
-// Stored by LocalSubscriptionStore as JSON in UserDefaults.
-//
-// Only three fields are kept: a channel subscription is just a record of intent.
-// Metadata (title, thumbnail) is refreshed from RSS on each feed fetch.
+// Stored by LocalSubscriptionStore as JSON in UserDefaults. Only a record of intent; title and thumbnail
+// are refreshed from RSS.
 
 public struct LocalChannel: Codable, Hashable, Sendable, Identifiable {
     public let id: String  // YouTube channel ID, e.g. "UCBcRF18a7Qf58cCRy5xuWwQ"
@@ -26,7 +22,6 @@ public struct LocalChannel: Codable, Hashable, Sendable, Identifiable {
 // MARK: - Channel conversion
 
 extension LocalChannel {
-    /// Converts to the shared Channel model used across views and LibraryViewModel.
     public func toChannel() -> Channel {
         Channel(id: id, title: title, thumbnailURL: thumbnailURL, isSubscribed: true)
     }

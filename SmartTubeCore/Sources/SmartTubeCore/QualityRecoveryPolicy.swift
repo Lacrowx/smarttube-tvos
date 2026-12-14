@@ -2,8 +2,8 @@ import Foundation
 
 // MARK: - Quality Recovery Policy
 //
-// Pure classification logic extracted from PlaybackQualityManager.reloadHLSItem
-// (task #141, SRP-2). No AVFoundation import needed — error domains are string constants.
+// Pure classification of a failed quality-switch reload; error domains are string constants, so no
+// AVFoundation import.
 
 // Known error domain strings. Using literals avoids importing AVFoundation into this
 // Foundation-only core module. Values match the frameworks' public constants.
@@ -23,18 +23,7 @@ public enum QualityRecoveryAction: Sendable {
     case fail(error: Error?)
 }
 
-/// Returns the recovery action for a failed `AVPlayerItem`.
-///
-/// Priority (highest first):
-/// 1. HTTP 403 → `.retry403Recovery`
-/// 2. `quality` is non-auto (a specific quality was requested) → `.revertToAuto`
-/// 3. H.264 decode error on first attempt → `.retryWithH264Cap`
-/// 4. All other cases → `.fail(error:)`
-///
-/// - Parameters:
-///   - error: The `NSError` from `AVPlayerItem.error`.
-///   - quality: The quality in effect when the item failed. `.auto` means no cap was set.
-///   - hasAppliedH264Cap: `true` if the H.264 bitrate cap has already been tried.
+/// Priority: 403, then non-auto quality, then H.264 decode error on the first attempt, else fail.
 public func qualityRecoveryAction(
     for error: NSError,
     quality: AppSettings.VideoQuality,

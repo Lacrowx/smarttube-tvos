@@ -3,7 +3,7 @@ import Foundation
 // MARK: - SearchFilter
 //
 // Mirrors Android SearchPresenter's filter options:
-//   uploadDate | duration | type | features | sorting
+//   uploadDate | duration | type | sorting
 //
 // The `params` field sent to InnerTube search is a base64-encoded
 // protobuf (manually encoded — no proto dependency required).
@@ -123,12 +123,10 @@ public struct SearchFilter: Sendable, Equatable {
     public func encodedParams() -> String? {
         var outer = Data()
 
-        // field 1 — sort order (varint), only when non-default
         if sortOrder != .relevance {
             outer.appendVarintField(fieldNumber: 1, value: sortOrder.rawValue)
         }
 
-        // field 2 — inner filter message (length-delimited)
         var inner = Data()
         if uploadDate != .anytime {
             inner.appendVarintField(fieldNumber: 1, value: uploadDate.rawValue)
@@ -154,13 +152,13 @@ public struct SearchFilter: Sendable, Equatable {
 private extension Data {
     /// Encode a varint tag + varint value: `(fieldNumber << 3) | 0`, then the value.
     mutating func appendVarintField(fieldNumber: Int, value: Int) {
-        appendVarint(UInt64((fieldNumber << 3) | 0))  // wire type 0 = varint
+        appendVarint(UInt64((fieldNumber << 3) | 0))
         appendVarint(UInt64(value))
     }
 
     /// Encode a length-delimited tag + embedded bytes: `(fieldNumber << 3) | 2`, length, bytes.
     mutating func appendLenField(fieldNumber: Int, value: Data) {
-        appendVarint(UInt64((fieldNumber << 3) | 2))  // wire type 2 = length-delimited
+        appendVarint(UInt64((fieldNumber << 3) | 2))
         appendVarint(UInt64(value.count))
         append(value)
     }

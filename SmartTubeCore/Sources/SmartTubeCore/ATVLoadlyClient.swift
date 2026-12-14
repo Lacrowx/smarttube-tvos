@@ -59,7 +59,6 @@ public struct ATVLoadlyClient: UpdateServer {
         case refused(String)
     }
 
-    /// The port atvloadly uses unless told otherwise.
     static let defaultPort = 5533
     /// Selects the .ipa among a release's files.
     static let assetFilter = #"(?i)^SmartTube-[0-9.]+\.ipa$"#

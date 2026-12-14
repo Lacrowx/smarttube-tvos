@@ -2,12 +2,8 @@ import Foundation
 
 // MARK: - LocalSubscriptionStore
 //
-// Persists locally followed channels on-device in UserDefaults as JSON.
-// No authentication required — mirrors the VideoStateStore pattern exactly.
-// Thread-safe: implemented as a Swift actor.
-//
-// Subscriptions are stored as a [channelId: LocalChannel] dictionary.
-// On each RSS refresh, metadata (title, thumbnail) is updated via updateMetadata(_:), in one save.
+// Locally followed channels in UserDefaults as JSON, keyed by channel ID; RSS refreshes update title and
+// thumbnail in one save.
 
 public actor LocalSubscriptionStore: UserDefaultsBackedStore {
 
@@ -31,9 +27,7 @@ public actor LocalSubscriptionStore: UserDefaultsBackedStore {
         if let loaded = Self.loadFrom(.standard) { channels = loaded }
     }
 
-    /// Designated initializer for unit testing.
-    /// Pass a unique `suiteName` string to get a fully isolated store with no
-    /// shared UserDefaults state — mirrors VideoStateStore(suiteName:).
+    /// Test-only: a unique `suiteName` isolates the store.
     init(suiteName: String) {
         self.defaults = UserDefaults(suiteName: suiteName) ?? .standard
         if let loaded = Self.loadFrom(self.defaults) { channels = loaded }
@@ -41,7 +35,6 @@ public actor LocalSubscriptionStore: UserDefaultsBackedStore {
 
     // MARK: - Public API
 
-    /// Returns true if the channel with `channelId` is currently followed.
     public func isFollowing(_ channelId: String) -> Bool {
         channels[channelId] != nil
     }
@@ -53,7 +46,6 @@ public actor LocalSubscriptionStore: UserDefaultsBackedStore {
         }
     }
 
-    /// Returns all followed channels sorted by subscription date, newest-first.
     public func allChannelsSortedBySubscriptionDate() -> [LocalChannel] {
         channels.values.sorted { $0.addedAt > $1.addedAt }
     }

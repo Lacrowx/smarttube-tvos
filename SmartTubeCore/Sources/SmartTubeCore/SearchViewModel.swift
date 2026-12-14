@@ -5,8 +5,6 @@ import os
 private let searchLog = Logger(subsystem: appSubsystem, category: "Search")
 
 // MARK: - SearchViewModel
-//
-// Mirrors the Android `SearchPresenter`.
 
 @MainActor
 @Observable
@@ -78,18 +76,15 @@ public final class SearchViewModel {
 
     // MARK: - History management
 
-    /// Loads history from the store into the published `history` property.
     public func loadHistory() async {
         history = await historyStore.all
     }
 
-    /// Saves `query` to history and refreshes the in-memory list.
     private func recordSearch(_ query: String) async {
         await historyStore.add(query)
         history = await historyStore.all
     }
 
-    /// Apply a new filter and re-run the current search immediately.
     public func applyFilter(_ newFilter: SearchFilter) {
         filter = newFilter
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }

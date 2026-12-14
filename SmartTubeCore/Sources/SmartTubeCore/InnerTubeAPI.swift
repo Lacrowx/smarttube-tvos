@@ -6,11 +6,7 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
 // MARK: - InnerTubeAPI
 //
-// Implements a subset of the unofficial YouTube InnerTube API used by
-// the Android SmartTube client (MediaServiceCore). This layer replaces
-// the Java-based youtubeapi module.
-//
-// References:
+// Subset of YouTube's unofficial InnerTube API. References:
 //   https://github.com/LuanRT/YouTube.js/blob/main/src/core/clients/Web.ts
 //   https://github.com/TeamNewPipe/NewPipeExtractor
 
@@ -56,9 +52,8 @@ public actor InnerTubeAPI {
     nonisolated private let pathMonitor = NWPathMonitor()
     private var lastPathStatus: NWPath.Status?
 
-    /// Request timeout for all InnerTube API calls (NW-4-FIX).
-    /// Set to 30 s to fail fast on slow/throttled youtubei.googleapis.com requests.
-    /// A request once hung for 2m48s when this was left at the OS default.
+    /// Request timeout for all InnerTube API calls: fail fast on slow or throttled youtubei.googleapis.com
+    /// requests, which once hung for 2m48s at the OS default.
     static let requestTimeoutInterval: TimeInterval = 30
 
     public init(
@@ -66,10 +61,6 @@ public actor InnerTubeAPI {
         activeChannel: ActiveChannel = .shared
     ) {
         let config = URLSessionConfiguration.default
-        // NW-4-FIX: 30 s request timeout. Slow/throttled youtubei.googleapis.com requests
-        // previously hung for over 2 minutes because the OS default
-        // (60 s) was too permissive. 30 s is a good balance between fast failure on truly
-        // stuck requests and tolerance for temporarily slow cellular connections.
         config.timeoutIntervalForRequest = Self.requestTimeoutInterval
         config.timeoutIntervalForResource = 60
         // Offline: fail at once with an error instead of waiting out the resource timeout.
@@ -78,7 +69,6 @@ public actor InnerTubeAPI {
         self.homepage = .shared
         self.authToken = authToken
         self.activeChannel = activeChannel
-        // Start observing network path changes so visitorData is cleared on network transitions.
         // Callbacks arrive on pathMonitor's private queue; actor re-entry via Task is safe.
         pathMonitor.pathUpdateHandler = { [weak self] path in
             Task { await self?.handlePathUpdate(path) }

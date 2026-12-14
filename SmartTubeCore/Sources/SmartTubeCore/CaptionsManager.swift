@@ -2,8 +2,7 @@ import Foundation
 
 // MARK: - CaptionsManager
 
-/// Owns caption state: `availableCaptions`, `selectedCaption`, `currentCaptionCue`,
-/// `captionCues`, and `captionFetchTask`. Fully self-contained — no delegate needed.
+/// Owns caption state for the player.
 @MainActor
 @Observable
 public final class CaptionsManager {
@@ -14,7 +13,7 @@ public final class CaptionsManager {
     public var selectedCaption: CaptionTrack?
     public var currentCaptionCue: CaptionCue?
 
-    // Not observed (task handle, not UI state)
+    // Not observed: not UI state.
     @ObservationIgnored public var captionCues: [CaptionCue] = []
     @ObservationIgnored public var captionFetchTask: Task<Void, Never>?
 
@@ -62,7 +61,6 @@ public final class CaptionsManager {
         }
     }
 
-    /// Updates `currentCaptionCue` for the given playback position.
     public func updateCaptionCue(for time: TimeInterval) {
         guard !captionCues.isEmpty else {
             currentCaptionCue = nil

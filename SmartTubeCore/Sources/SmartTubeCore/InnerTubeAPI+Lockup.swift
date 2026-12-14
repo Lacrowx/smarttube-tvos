@@ -88,18 +88,8 @@ extension InnerTubeAPI {
         // thumbnailBottomOverlayViewModel.badges[], each a thumbnailBadgeViewModel whose text
         // is "12:34". Badges like "LIVE" don't parse as a duration and are skipped.
 
-        // isShort: only one signal currently (reelWatchEndpoint) — unlike parseVideoRenderer's
-        // four signals. GitHub #41 ("Hide Shorts" still leaking through in Home/Subscriptions,
-        // confirmed on 4.7) is suspected to be Shorts arriving here via a regular watchEndpoint
-        // instead of reelWatchEndpoint, the same gap task #201/BUG-014 fixed for
-        // parseVideoRenderer — but parseVideoRenderer's extra signals (overlay style,
-        // ustreamerConfig, vertical thumbnail) all need a duration guard to avoid
-        // misclassifying landscape videos with portrait thumbnails (task #201), and
-        // lockupViewModel only has the thumbnail badge's duration, not yet checked against
-        // real Shorts. Rather than ship an unguarded
-        // (and therefore riskier) heuristic without a live sample to verify against, log
-        // the cases that fall through so the next real occurrence gives a concrete renderer
-        // shape to fix precisely.
+        // isShort: only reelWatchEndpoint counts here (parseVideoRenderer has four signals). #41 suspects Shorts
+        // arriving via watchEndpoint; unguarded heuristics need a live sample, so portrait fall-throughs are logged.
         let isShort = reelEndpoint != nil
         if isShort {
             tubeLog.debug("lockupViewModel isShort=true id=\(videoId, privacy: .public) signal=reelWatchEndpoint")
@@ -137,8 +127,7 @@ extension InnerTubeAPI {
             id: videoId, title: title, channelTitle: channelTitle, channelId: channelId,
             thumbnailURL: thumbURL, duration: (thumbVM?["overlays"]).flatMap { lockupBadgeDuration(in: $0) },
             viewCount: {
-                // BUG-011 fix: extract viewCount from contentMetadataViewModel metadataRows.
-                // Row index 1 (second row) often contains "N views" or compact count.
+                // Row 1 often holds "N views" or a compact count.
                 for row in metaRows.dropFirst() {
                     guard let parts = row["metadataParts"] as? [[String: Any]] else { continue }
                     for part in parts {

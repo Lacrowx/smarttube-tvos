@@ -1,6 +1,5 @@
 import Foundation
 
-/// The project's public pages.
 public enum ProjectLinks {
     public static let repository = "Lacrowx/smarttube-tvos"
     public static let page = "https://github.com/\(repository)"
@@ -47,7 +46,6 @@ public struct AppUpdate: Equatable, Sendable, Identifiable {
         self.init(version: version, sections: Self.sections(ofNotes: release.body ?? ""))
     }
 
-    /// Asks GitHub for the latest release.
     public static func fetch(installedVersion: String, session: URLSession = .shared) async throws -> AppUpdate? {
         guard let url = URL(string: ProjectLinks.latestRelease) else { return nil }
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)

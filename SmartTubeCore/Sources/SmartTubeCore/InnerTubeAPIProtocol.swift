@@ -83,12 +83,10 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
 
 public extension InnerTubeAPIProtocol {
 
-    /// Fetches the subscriptions feed from the first page.
     func fetchSubscriptions() async throws -> VideoGroup {
         try await fetchSubscriptions(continuationToken: nil)
     }
 
-    /// Fetches the watch history from the first page.
     func fetchHistory() async throws -> VideoGroup {
         try await fetchHistory(continuationToken: nil)
     }

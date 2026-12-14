@@ -2,7 +2,6 @@ import Foundation
 
 // MARK: - LikeStatus
 
-/// The user's current like state for a video.
 public enum LikeStatus: Sendable, Codable {
     case like
     case dislike
@@ -99,9 +98,7 @@ public struct EndCard: Sendable, Identifiable, Codable {
 
 // MARK: - PlayerInfo
 
-/// Tracking URLs returned by the YouTube `/player` endpoint.
-/// Pinging these records the video in the user's official YouTube watch history.
-/// Mirrors Android's `VideoStatsPlaybackUrl` / `VideoStatsWatchtimeUrl` in MediaServiceCore.
+/// Tracking URLs from `/player`; pinging them records the video in watch history.
 public struct PlaybackTrackingURLs: Sendable {
     /// Fire once (GET) when playback begins — records the view in watch history.
     public let playbackURL: URL
@@ -122,9 +119,7 @@ public struct PlayerInfo: Sendable {
     /// fetch is performed in PlaybackViewModel when this is empty.
     public let endCards: [EndCard]
 
-    /// The best stream URL to hand to AVPlayer.
-    /// Prefers HLS (native in AVPlayer, handles adaptive quality).
-    /// Falls back to combined muxed mp4 for non-HLS responses.
+    /// HLS if present, else a muxed MP4.
     public var preferredStreamURL: URL? {
         // HLS manifest — native AVPlayer ABR, alternate audio renditions, no rqh=1 issues.
         if let hls = hlsURL { return hls }

@@ -2,15 +2,8 @@ import Foundation
 
 // MARK: - YouTubeRSS
 //
-// URL construction helpers for YouTube's public Atom/RSS feeds.
-// No authentication required — the same feeds any RSS reader uses.
-//
-// YouTube exposes a public Atom feed for every channel's uploads playlist:
-//   https://www.youtube.com/feeds/videos.xml?playlist_id={uploadsPlaylistId}
-//
-// The uploads playlist ID is derived from the channel ID by replacing the
-// "UC" prefix with "UU". A fallback URL using channel_id= is provided for
-// channels whose playlist ID doesn't follow the standard UC→UU mapping.
+// Public Atom feeds, no authentication. The uploads playlist ID is the channel ID with "UC" replaced by "UU";
+// a channel_id= URL covers channels that don't follow that mapping.
 
 public enum YouTubeRSS {
 
@@ -51,7 +44,6 @@ public enum YouTubeRSS {
         return "UUSH" + channelId.dropFirst(2)
     }
 
-    /// Shorts playlist RSS feed URL for a channel.
     public static func shortsFeedURL(for channelId: String) -> URL {
         let playlistId = shortsPlaylistId(from: channelId)
         // swiftlint:disable:next force_unwrap

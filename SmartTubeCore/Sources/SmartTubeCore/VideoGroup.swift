@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - VideoGroup
 
-/// A named collection of videos that maps to an Android `VideoGroup`.
+/// A named collection of videos.
 public struct VideoGroup: Identifiable, Sendable {
     public let id: UUID
     public var title: String?
@@ -36,7 +36,7 @@ public struct VideoGroup: Identifiable, Sendable {
 // MARK: - Channel
 
 public struct Channel: Identifiable, Hashable, Codable, Sendable {
-    public let id: String  // channelId
+    public let id: String
     public var title: String
     public var description: String?
     public var thumbnailURL: URL?
@@ -137,7 +137,6 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
 
 // MARK: - SponsorSegment
 
-/// A SponsorBlock segment within a video.
 public struct SponsorSegment: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public var start: TimeInterval

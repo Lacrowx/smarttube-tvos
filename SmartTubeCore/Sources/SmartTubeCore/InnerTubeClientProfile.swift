@@ -8,7 +8,6 @@ import Foundation
 
 struct ClientProfile: Sendable {
 
-    /// How a request is signed in.
     enum Auth: Sendable {
         /// Never carries the TV sign-in.
         case none
@@ -43,10 +42,8 @@ struct ClientProfile: Sendable {
     /// Sends the stored `visitorData` as `X-Goog-Visitor-Id`.
     let sendsVisitorIdHeader: Bool
     let auth: Auth
-    /// The context's `client` object.
     let client: [String: ContextValue]
 
-    /// The request body's `context`.
     var context: [String: Any] { ["client": client.mapValues(\.json)] }
 
     // MARK: - Hosts and keys

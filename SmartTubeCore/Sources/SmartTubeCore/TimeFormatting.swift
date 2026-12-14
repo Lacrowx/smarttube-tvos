@@ -2,8 +2,7 @@ import Foundation
 
 // MARK: - Duration formatting
 //
-// Single source of truth for H:MM:SS / M:SS time formatting used by
-// Video.formattedDuration and PlayerView's progress display.
+// Single source of truth for H:MM:SS / M:SS formatting.
 
 /// Formats a `TimeInterval` as `H:MM:SS` (hours present) or `M:SS`.
 /// Negative values are clamped to zero.

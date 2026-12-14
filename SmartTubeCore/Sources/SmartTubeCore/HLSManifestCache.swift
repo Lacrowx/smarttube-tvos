@@ -10,14 +10,12 @@ import Foundation
 /// navigation (unlike `hlsVariantURLs` on the manager, which is cleared on `reset()`).
 ///
 /// - TTL: 30 minutes — YouTube CDN tokens typically live hours; `invalidate(for:)` handles 403s on retry.
-/// - Capacity: 30 entries — matches `VideoPreloadCache` LRU limit; eviction is
-///   oldest-first by `fetchedAt` date.
+/// - Capacity: 30 entries — matches `VideoPreloadCache` LRU limit; eviction is oldest-first by `storedAt`.
 public struct HLSManifestCache {
 
     // MARK: - Shared instance
 
-    /// The shared singleton. Access is compiler-enforced to `@MainActor` at every call site.
-    /// All callers (`PlaybackQualityManager`, `PlaybackViewModel`) are already `@MainActor`.
+    /// Main-actor only; every caller already is.
     @MainActor public static var shared = HLSManifestCache()
 
     // MARK: - Configuration
