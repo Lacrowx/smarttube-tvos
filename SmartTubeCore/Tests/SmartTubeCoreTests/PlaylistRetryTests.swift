@@ -38,6 +38,23 @@ struct PlaylistRetryTests {
         #expect(vm.videos.map(\.id) == ["a1", "a2", "b1"])
     }
 
+    @Test("Two near-end calls in one turn fetch the next page once")
+    func nearEndTwiceInOneTurn() async {
+        let mock = MockInnerTubeAPI()
+        mock.playlistVideosResult = group(["a1", "a2"], next: "page2")
+        mock.playlistPagesByToken = ["page2": group(["b1"])]
+        let vm = PlaylistViewModel(api: mock)
+        vm.load(playlistId: "PL1")
+        await waitForTasks { !vm.videos.isEmpty && !vm.isLoading }
+
+        vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
+        vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
+        await waitForTasks { !vm.isLoading }
+
+        #expect(mock.calls.filter { $0.args == ["PL1", "page2"] }.count == 1)
+        #expect(vm.videos.map(\.id) == ["a1", "a2", "b1"])
+    }
+
     @Test("Retry after a failed first load loads the playlist")
     func retryFirstLoad() async {
         let mock = MockInnerTubeAPI()

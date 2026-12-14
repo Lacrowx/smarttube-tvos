@@ -97,6 +97,8 @@ public final class SearchViewModel {
 
     public func loadMore() {
         guard let token = nextPageToken, !isLoading else { return }
+        // Set before the task runs: the grid's last two lines can both ask in one layout pass.
+        isLoading = true
         searchTask = Task { await performSearch(query: query, continuationToken: token, filter: filter) }
     }
 
