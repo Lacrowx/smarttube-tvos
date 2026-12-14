@@ -19,149 +19,6 @@ extension InnerTubeAPI {
         parseVideoGroupRows(from: json)
     }
 
-    // MARK: - Multi-shelf home row parser
-
-    /// Walks the JSON looking for `richShelfRenderer` sections (YouTube home feed).
-    /// Each shelf becomes a VideoGroup with layout == .row.
-    /// If no shelves are found, falls back to the flat parser.
-    func parseVideoGroupRows(from json: [String: Any]) -> [VideoGroup] {
-        var rows: [VideoGroup] = []
-        var continuationToken: String?
-
-        // Renderer keys that are known ad/promoted slots — skip silently.
-        let adRendererKeys: Set<String> = [
-            "adSlotRenderer", "adRenderer", "promotedSparklesVideoRenderer",
-            "promotedVideoRenderer", "adBreakServiceRenderer",
-            "movingThumbnailRenderer",
-        ]
-
-        func dumpJSON(_ obj: Any) -> String {
-            guard let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys]),
-                let str = String(data: data, encoding: .utf8)
-            else { return "<unserializable>" }
-            // Truncate to avoid flooding the log
-            return str.count > 2000 ? String(str.prefix(2000)) + "\n...(truncated)" : str
-        }
-
-        func walkShelfContents(_ obj: Any, depth: Int = 0) -> [Video] {
-            guard depth < 50 else {
-                tubeLog.warning("walkShelfContents: depth limit (50) reached — skipping subtree")
-                return []
-            }
-            var videos: [Video] = []
-            if let dict = obj as? [String: Any] {
-                if let vr = dict["videoRenderer"] as? [String: Any], let v = parseVideoRenderer(vr) {
-                    videos.append(v)
-                } else if let ri = dict["richItemRenderer"] as? [String: Any],
-                    let content = ri["content"] as? [String: Any]
-                {
-                    if let vr = content["videoRenderer"] as? [String: Any],
-                        let v = parseVideoRenderer(vr)
-                    {
-                        videos.append(v)
-                    } else if let reel = content["reelItemRenderer"] as? [String: Any],
-                        let v = parseReelItemRenderer(reel)
-                    {
-                        videos.append(v)
-                    } else {
-                        let contentKeys = content.keys.sorted()
-                        let isAd = contentKeys.contains(where: { adRendererKeys.contains($0) })
-                        if isAd {
-                            tubeLog.debug(
-                                "walkShelfContents: skipping ad richItemRenderer keys=\(contentKeys, privacy: .public)")
-                        } else {
-                            tubeLog.notice(
-                                "walkShelfContents: unrecognised richItemRenderer — add key to adRendererKeys if it is an ad\nkeys=\(contentKeys, privacy: .public)\nJSON=\(dumpJSON(content), privacy: .public)"
-                            )
-                            for value in content.values { videos += walkShelfContents(value, depth: depth + 1) }
-                        }
-                    }
-                } else {
-                    let dictKeys = dict.keys.sorted()
-                    let isAd = dictKeys.contains(where: { adRendererKeys.contains($0) })
-                    if isAd {
-                        tubeLog.debug("walkShelfContents: skipping ad renderer keys=\(dictKeys, privacy: .public)")
-                    } else {
-                        for value in dict.values { videos += walkShelfContents(value, depth: depth + 1) }
-                    }
-                }
-            } else if let arr = obj as? [Any] {
-                for item in arr { videos += walkShelfContents(item, depth: depth + 1) }
-            }
-            return videos
-        }
-
-        func walk(_ obj: Any, depth: Int = 0) {
-            guard depth < 50 else {
-                tubeLog.warning("parseHomeSections: walk depth limit (50) reached — skipping subtree")
-                return
-            }
-            if let dict = obj as? [String: Any] {
-                if let shelf = dict["richShelfRenderer"] as? [String: Any] {
-                    let title = (shelf["title"] as? [String: Any]).flatMap { extractText($0) }
-                    let videos = walkShelfContents(shelf["contents"] as Any)
-                    if !videos.isEmpty {
-                        rows.append(VideoGroup(title: title, videos: videos, layout: .row))
-                    }
-                    return
-                }
-                if let shelf = dict["reelShelfRenderer"] as? [String: Any] {
-                    let title = (shelf["title"] as? [String: Any]).flatMap { extractText($0) }
-                    let videos = walkShelfContents(shelf["items"] as Any)
-                    if !videos.isEmpty {
-                        rows.append(VideoGroup(title: title, videos: videos, layout: .row))
-                    }
-                    return
-                }
-                if let contItem = dict["continuationItemRenderer"] as? [String: Any],
-                    let contEndpoint = contItem["continuationEndpoint"] as? [String: Any],
-                    let contCmd = contEndpoint["continuationCommand"] as? [String: Any],
-                    let ct = contCmd["token"] as? String
-                {
-                    continuationToken = ct
-                    return
-                }
-                // Log any richSectionRenderer whose inner content is not a richShelfRenderer
-                // (ads and promos often appear as richSectionRenderer wrapping a non-shelf renderer)
-                if let section = dict["richSectionRenderer"] as? [String: Any],
-                    let content = section["content"] as? [String: Any]
-                {
-                    let contentKeys = content.keys.sorted()
-                    let isAd = contentKeys.contains(where: { adRendererKeys.contains($0) })
-                    if isAd {
-                        tubeLog.debug(
-                            "walk: skipping ad richSectionRenderer content keys=\(contentKeys, privacy: .public)")
-                    } else if !contentKeys.contains("richShelfRenderer") {
-                        tubeLog.notice(
-                            "walk: unrecognised richSectionRenderer — add key to adRendererKeys if it is an ad\nkeys=\(contentKeys, privacy: .public)\nJSON=\(dumpJSON(content), privacy: .public)"
-                        )
-                        for value in dict.values { walk(value, depth: depth + 1) }
-                    } else {
-                        for value in dict.values { walk(value, depth: depth + 1) }
-                    }
-                    return
-                }
-                for value in dict.values { walk(value, depth: depth + 1) }
-            } else if let arr = obj as? [Any] {
-                for item in arr { walk(item, depth: depth + 1) }
-            }
-        }
-
-        walk(json)
-
-        if rows.isEmpty {
-            // No shelves found — fall back to flat parse
-            if let flat = try? parseVideoGroup(from: json, title: BrowseSection.SectionType.home.defaultTitle) {
-                return [flat]
-            }
-        } else if let token = continuationToken {
-            // Attach continuation to the last row so BrowseViewModel can paginate
-            rows[rows.count - 1].nextPageToken = token
-        }
-
-        return rows
-    }
-
     // MARK: - Flat video group parser
 
     func parseVideoGroup(from json: [String: Any], title: String?) throws -> VideoGroup {
@@ -764,7 +621,7 @@ extension InnerTubeAPI {
     }
 
     // MARK: – Shorts reelItemRenderer parser
-    private func parseReelItemRenderer(_ r: [String: Any]) -> Video? {
+    func parseReelItemRenderer(_ r: [String: Any]) -> Video? {
         guard let videoId = r["videoId"] as? String else { return nil }
         let title = (r["headline"] as? [String: Any]).flatMap { extractText($0) } ?? ""
         let thumbnails = (r["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
@@ -1064,7 +921,7 @@ extension InnerTubeAPI {
     //   viewCount: overlayMetadata.secondaryText.content  (e.g. "3.3K views")
     //   thumbnail: onTap.innertubeCommand.reelWatchEndpoint.thumbnail.thumbnails[-1].url
     //              or thumbnailViewModel.image.sources[-1].url as fallback
-    private func parseShortsLockupViewModel(_ r: [String: Any]) -> Video? {
+    func parseShortsLockupViewModel(_ r: [String: Any]) -> Video? {
         // videoId — from reelWatchEndpoint inside onTap.innertubeCommand
         guard let onTap = r["onTap"] as? [String: Any],
             let command = onTap["innertubeCommand"] as? [String: Any],
