@@ -11,13 +11,21 @@ struct ShortsPresentation: Identifiable {
     let startIndex: Int
 }
 
-// MARK: - ChannelDestination
+// MARK: - PlayerPage
 //
-// The channel page the player shows over itself (More › Go to Channel).
+// The page the player shows over itself (More › Go to Channel, or an end card's playlist).
 
-struct ChannelDestination: Identifiable, Hashable {
-    let channelId: String
-    var id: String { channelId }
+/// A page opened over the player: a channel, or a playlist from an end card.
+enum PlayerPage: Identifiable, Hashable {
+    case channel(id: String)
+    case playlist(id: String, title: String)
+
+    var id: String {
+        switch self {
+        case .channel(let id): "channel.\(id)"
+        case .playlist(let id, _): "playlist.\(id)"
+        }
+    }
 }
 
 // MARK: - App language
@@ -197,6 +205,9 @@ enum AppSymbol {
     static let checkPassed = "checkmark.circle.fill"
     static let checkFailed = "xmark.octagon.fill"
     static let checkSkipped = "minus.circle"
+
+    // MARK: - Player end screen
+    static let endScreenChoose = "arrow.left.arrow.right"
 }
 
 // MARK: - AccessibilityID
@@ -238,6 +249,11 @@ enum AccessibilityID {
     static let updateTitle = "update.title"
     static let updateInstall = "update.install"
     static let updateAddress = "update.address"
+
+    // MARK: Player
+    static let playerEndScreen = "player.endScreen"
+    static func playerEndCard(_ cardId: String) -> String { "player.endCard.\(cardId)" }
+    static let settingsEndCards = "settings.endCards"
 
     // MARK: Cards
     static func videoCard(_ videoId: String) -> String { "video.card.\(videoId)" }

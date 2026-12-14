@@ -72,11 +72,11 @@ extension PlayerView {
             guard !isInBackground else { return }
             vm.close()
         }
-        .onChange(of: channelDestination != nil) { _, channelShown in
-            if channelShown {
+        .onChange(of: pageOverPlayer != nil) { _, pageShown in
+            if pageShown {
                 vm.suspend()
             } else {
-                returnFromChannel()
+                returnFromPage()
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -94,9 +94,17 @@ extension PlayerView {
         // A cover of its own, not a page pushed inside the player's cover: there Back closed the
         // player's cover (and the video with it) instead of popping back to the player. The
         // player stays on screen underneath, so it gets no onDisappear or onAppear for it.
-        .fullScreenCover(item: $channelDestination) { dest in
-            ChannelView(channelId: dest.channelId, api: api)
-                .presentationBackground(.background)
+        .fullScreenCover(item: $pageOverPlayer) { page in
+            switch page {
+            case .channel(let channelId):
+                ChannelView(channelId: channelId, api: api)
+                    .presentationBackground(.background)
+            case .playlist(let playlistId, let title):
+                // Its own presenter, like a channel page's: a video plays over the player.
+                PlaylistView(playlistId: playlistId, playlistTitle: title)
+                    .presentsVideoPlayer()
+                    .presentationBackground(.background)
+            }
         }
         // Intercept smarttube://seek/<seconds> links emitted by timestamp spans in
         // descriptions and comments, and forward them to the player seek function.
@@ -115,7 +123,7 @@ extension PlayerView {
 
     /// Keeps the video autoplay or Next moved on to, and resumes only if it was playing, so an
     /// intentional pause is not overridden.
-    private func returnFromChannel() {
+    private func returnFromPage() {
         guard let current = vm.currentVideo, vm.player.currentItem != nil else { return }
         swipeLog.notice("[PlayerView] back on \(current.id)")
         if vm.wasPlayingBeforeSuspend {

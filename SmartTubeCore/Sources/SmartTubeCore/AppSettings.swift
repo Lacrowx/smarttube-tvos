@@ -26,6 +26,9 @@ public struct AppSettings: Codable, Equatable {
     /// When `true`, pressing Up on the remote while the player's controls are hidden jumps to
     /// the next chapter (tvOS player). Off by default, as in SmartTube for Android.
     public var upSkipsToNextChapter: Bool
+    /// When `true` (default), a video's end cards (the creator's end screen) are offered in a
+    /// bubble in a corner. Off skips loading them.
+    public var endCardsEnabled: Bool
     /// When `true`, autoplay picks a random video from the related-videos list.
     public var shuffleEnabled: Bool
     /// When `true`, playing from the Current Queue picks a random remaining video instead of the next sequential one.
@@ -269,6 +272,7 @@ public struct AppSettings: Codable, Equatable {
         loopEnabled = false
         keepUpWithLive = false
         upSkipsToNextChapter = false
+        endCardsEnabled = true
         shuffleEnabled = false
         queueShuffleEnabled = false
         compactThumbnails = false
@@ -338,6 +342,7 @@ extension AppSettings {
         case loopEnabled
         case keepUpWithLive
         case upSkipsToNextChapter
+        case endCardsEnabled
         case shuffleEnabled
         case queueShuffleEnabled
         case compactThumbnails
@@ -386,6 +391,7 @@ extension AppSettings {
         keepUpWithLive = c.safeDecode(Bool.self, forKey: .keepUpWithLive, default: defaults.keepUpWithLive)
         upSkipsToNextChapter = c.safeDecode(
             Bool.self, forKey: .upSkipsToNextChapter, default: defaults.upSkipsToNextChapter)
+        endCardsEnabled = c.safeDecode(Bool.self, forKey: .endCardsEnabled, default: defaults.endCardsEnabled)
         shuffleEnabled = c.safeDecode(Bool.self, forKey: .shuffleEnabled, default: defaults.shuffleEnabled)
         queueShuffleEnabled = c.safeDecode(
             Bool.self, forKey: .queueShuffleEnabled, default: defaults.queueShuffleEnabled)

@@ -72,15 +72,6 @@ extension InnerTubeAPI {
         }
     }
 
-    /// The iOS player client omits `endscreen`; the Web client includes it. Empty when none or the request fails.
-    public func fetchEndCards(videoId: String) async throws -> [EndCard] {
-        let body = playerBody(.web, videoId: videoId)
-        let data = try await send(profile: .web, endpoint: "player", body: body)
-        let cards = parseEndCards(from: data)
-        tubeLog.notice("fetchEndCards id=\(videoId, privacy: .public) → \(cards.count, privacy: .public) cards")
-        return cards
-    }
-
     // MARK: - Playback Tracking (Watch History)
 
     /// Generates a Client Playback Nonce (CPN) — a random 16-character base64url string.
@@ -418,73 +409,6 @@ extension InnerTubeAPI {
         return PlayerInfo(
             video: video, formats: formats, hlsURL: hlsURL, dashURL: dashURL, captionTracks: captionTracks,
             trackingURLs: trackingURLs, endCards: endCards)
-    }
-
-    // MARK: – End cards parser
-
-    nonisolated private func parseEndCards(from json: [String: Any]) -> [EndCard] {
-        guard let endscreen = (json["endscreen"] as? [String: Any])?["endscreenRenderer"] as? [String: Any],
-            let elements = endscreen["elements"] as? [[String: Any]]
-        else {
-            tubeLog.notice("parseEndCards: no endscreen key in response (normal for iOS client)")
-            return []
-        }
-
-        return elements.compactMap { element -> EndCard? in
-            guard let renderer = element["endscreenElementRenderer"] as? [String: Any] else { return nil }
-
-            let styleRaw = renderer["style"] as? String ?? ""
-            let style = EndCard.Style(rawValue: styleRaw) ?? .unknown
-
-            let endpoint = renderer["endpoint"] as? [String: Any]
-            let videoId = (endpoint?["watchEndpoint"] as? [String: Any])?["videoId"] as? String
-
-            let title = (renderer["title"] as? [String: Any]).flatMap { extractText($0) } ?? ""
-
-            let thumbnailURL = ((renderer["image"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
-                .last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
-
-            // NSNumber bridges all JSON numbers (int or float). Use .intValue so both
-            // integer JSON numbers (e.g. 257357) and float ones (257357.0) are handled.
-            // Some API versions return startMs/endMs as quoted strings; fall back to that.
-            func parseInt(_ key: String) -> Int {
-                if let n = renderer[key] as? NSNumber { return n.intValue }
-                if let s = renderer[key] as? String { return Int(s) ?? 0 }
-                return 0
-            }
-
-            // Position fields are always floats from the API (0–100 range).
-            func parseDouble(_ key: String, default def: Double) -> Double {
-                if let n = renderer[key] as? NSNumber { return n.doubleValue }
-                return def
-            }
-
-            let left = parseDouble("left", default: 0)
-            let top = parseDouble("top", default: 0)
-            let width = parseDouble("width", default: 20)
-            let aspectRatio = parseDouble("aspectRatio", default: 1.7778)
-            let startMs = parseInt("startMs")
-            let endMs = parseInt("endMs")
-            let id = renderer["id"] as? String ?? UUID().uuidString
-
-            tubeLog.notice(
-                "endCard id=\(id, privacy: .public) style=\(styleRaw, privacy: .public) videoId=\(videoId ?? "nil", privacy: .public) startMs=\(startMs, privacy: .public) endMs=\(endMs, privacy: .public)"
-            )
-
-            return EndCard(
-                id: id,
-                style: style,
-                videoId: videoId,
-                title: title,
-                thumbnailURL: thumbnailURL,
-                left: left,
-                top: top,
-                width: width,
-                aspectRatio: aspectRatio,
-                startMs: startMs,
-                endMs: endMs
-            )
-        }
     }
 
     // MARK: - Tracking URL helpers

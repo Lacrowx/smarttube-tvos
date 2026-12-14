@@ -13,6 +13,8 @@ final class TVNativeOverlayModel {
     var itemHasSubtitles = false
     /// Apple's controls are on screen: Select belongs to them, so the Skip button hides.
     var transportBarVisible = false
+    /// Something shows over the player (AVKit's info panel, a menu, the comments panel).
+    var panelOverPlayer = false
     /// The transport bar's focused icon button, named above it.
     var focusedControl: TVNativeFocusedControl?
     /// The result of a Watch Later or playlist action, shown as a toast.
@@ -69,14 +71,32 @@ struct TVNativeContentOverlay: View {
                     .glassEffect(.regular, in: Capsule())
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
+            if showsEndScreen {
+                TVEndScreenBubble(vm: vm)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .transition(
+                        .asymmetric(
+                            insertion: .scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity),
+                            removal: .opacity))
+            }
             if vm.statsForNerdsVisible {
                 StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
             }
-            if let upNext = vm.upNext {
+            // Once the video has ended, the end screen's bubble holds the countdown.
+            if let upNext = vm.upNext, !showsEndScreen {
                 upNextCard(upNext)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.spring(duration: 0.5, bounce: 0.25), value: showsEndScreen)
+    }
+
+    // MARK: End screen
+
+    /// Hidden while Apple's controls or panels are up, except once the video has ended: AVKit
+    /// then shows its controls, and the bubble holds the Up Next countdown.
+    private var showsEndScreen: Bool {
+        vm.showsEndScreenBubble && !model.panelOverPlayer && (!model.transportBarVisible || vm.playbackHasEnded)
     }
 
     // MARK: Up Next

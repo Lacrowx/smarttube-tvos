@@ -123,7 +123,9 @@ extension PlaybackViewModel {
 
         guard !Task.isCancelled else { return }
 
-        if let cachedCards = cached.endCards, !cached.staleFields.contains(.endCards) {
+        if !settings.endCardsEnabled {
+            endCards = []
+        } else if let cachedCards = cached.endCards, !cached.staleFields.contains(.endCards) {
             playerLog.notice("cache HIT: endCards (skipping network)")
             endCards = cachedCards
         } else if let staleCards = cached.endCards, cached.staleFields.contains(.endCards) {
@@ -140,15 +142,18 @@ extension PlaybackViewModel {
             playerLog.notice("endCards: \(info.endCards.count) from primary response")
             await preloadCache.store(endCards: info.endCards, for: video.id)
         } else {
-            do {
-                let webCards = try await api.fetchEndCards(videoId: video.id)
-                guard !Task.isCancelled else { return }
-                endCards = webCards
-                playerLog.notice("endCards: \(webCards.count) from web client fallback")
-                await preloadCache.store(endCards: webCards, for: video.id)
-            } catch {
-                playerLog.error("endCards fetch failed: \(error.localizedDescription)")
-                endCards = []
+            // The watch page is large: it loads beside the rest of this phase, not before it.
+            let videoId = video.id
+            Task { [weak self, api = self.api, preloadCache = self.preloadCache] in
+                do {
+                    let webCards = try await api.fetchEndCards(videoId: videoId)
+                    await preloadCache.store(endCards: webCards, for: videoId)
+                    guard let self, self.currentVideo?.id == videoId else { return }
+                    self.endCards = webCards
+                    playerLog.notice("endCards: \(webCards.count) from the watch page")
+                } catch {
+                    playerLog.error("endCards fetch failed: \(error.localizedDescription)")
+                }
             }
         }
 

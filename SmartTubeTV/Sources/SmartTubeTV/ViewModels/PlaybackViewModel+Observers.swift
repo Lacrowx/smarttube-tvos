@@ -23,6 +23,7 @@ extension PlaybackViewModel {
                 // or a stale value. currentTime is restored by qualityItemDidBecomeReady.
                 guard !self.isQualityChangePending else { return }
                 self.currentTime = seconds
+                self.updateEndScreen(at: seconds)
                 self.checkSponsorSkip(at: seconds)
                 self.updateCaptionCue(for: seconds)
                 if self.statsForNerdsVisible { self.updateStatsSnapshot() }

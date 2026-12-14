@@ -144,3 +144,55 @@ final class TVNativePlayerUITests: XCTestCase {
         XCTAssertTrue(channel.waitForExistence(timeout: 15), "The channel page did not open")
     }
 }
+
+// MARK: - TVEndScreenUITests
+//
+// The creator's end cards in their corner bubble. `--uitesting-seek-to-end-screen` jumps to just
+// before the end screen; dQw4w9WgXcQ has two video cards and a playlist card there.
+
+final class TVEndScreenUITests: XCTestCase {
+
+    private var app: XCUIApplication!
+    private let remote = XCUIRemote.shared
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = [
+            "--uitesting-deeplink-video=dQw4w9WgXcQ", "--uitesting-seek-to-end-screen",
+            "--uitesting-disable-sponsorblock",
+        ]
+        app.launch()
+    }
+
+    override func tearDownWithError() throws {
+        app = nil
+    }
+
+    private var cards: XCUIElementQuery {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'player.endCard.'"))
+    }
+
+    /// Right highlights the first card without opening the transport bar, and Select plays it.
+    func testRemoteChoosesAnEndCard() throws {
+        let bubble = app.descendants(matching: .any).matching(identifier: "player.endScreen").firstMatch
+        guard bubble.waitForExistence(timeout: 90) else {
+            try captureAndSkip("The end screen did not show — network unavailable?", in: app)
+        }
+        XCTAssertGreaterThanOrEqual(cards.count, 2, "The bubble has too few cards")
+        let title = app.staticTexts["player.titleLabel"].firstMatch
+        let firstTitle = title.label
+
+        remote.press(.right)
+        let first = cards.element(boundBy: 0)
+        let highlighted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: first)
+        XCTAssertEqual(XCTWaiter().wait(for: [highlighted], timeout: 5), .completed, "Right did not highlight a card")
+        XCTAssertFalse(cards.element(boundBy: 1).isSelected, "More than one card is highlighted")
+
+        remote.press(.select)
+        XCTAssertTrue(bubble.waitForNonExistence(timeout: 10), "The bubble stayed after choosing a card")
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label != '' AND label != %@", firstTitle), object: title)
+        XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 30), .completed, "The card's video did not play")
+    }
+}

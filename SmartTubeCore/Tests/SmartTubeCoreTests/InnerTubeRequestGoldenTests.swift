@@ -276,24 +276,6 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
-    @Test("WEB /player for end cards")
-    func webPlayer() async throws {
-        let api = await makeAPI(token: "tv-token", pageId: "page-1")
-        _ = try? await api.fetchEndCards(videoId: "vid")
-        try expectLines(
-            onlyRequest(),
-            """
-            POST https://www.youtube.com/youtubei/v1/player?key=\(Self.webKey)
-            Content-Type: application/json
-            Origin: https://www.youtube.com
-            X-YouTube-Client-Name: 1
-            X-YouTube-Client-Version: \(InnerTubeClients.Web.version)
-            {"contentCheckOk":true,"context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"US","hl":"en"}},"racyCheckOk":true,"videoId":"vid"}
-            """)
-    }
-
-    // MARK: - Browse clients
-
     @Test("WEB /browse, signed out")
     func webBrowse() async throws {
         let api = await makeAPI()

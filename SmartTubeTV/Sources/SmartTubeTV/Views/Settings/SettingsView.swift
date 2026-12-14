@@ -146,6 +146,9 @@ public struct SettingsView: View {
             Toggle("Shuffle", isOn: $store.settings.shuffleEnabled)
 
             Toggle("Autoplay next video", isOn: $store.settings.autoplayEnabled)
+            // The creator's end screen, in a bubble in a corner.
+            Toggle("End Cards", isOn: $store.settings.endCardsEnabled)
+                .accessibilityIdentifier(AccessibilityID.settingsEndCards)
             SettingsPicker(
                 "Video Codec", selection: $store.settings.tvVideoCodec, options: AppSettings.TVVideoCodec.allCases
             ) { codec in

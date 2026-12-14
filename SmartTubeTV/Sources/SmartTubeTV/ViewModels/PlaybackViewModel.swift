@@ -170,8 +170,20 @@ public final class PlaybackViewModel {
     var reportedSubscription: (videoId: String, subscribed: Bool)?
     public internal(set) var statsForNerdsVisible: Bool = false
     public internal(set) var statsSnapshot: StatsForNerdsSnapshot = .empty
-    /// End-screen cards to overlay during the final seconds of the video.
-    public internal(set) var endCards: [EndCard] = []
+    /// The video's end-screen cards; `endScreenCards` are the ones the player offers now.
+    public internal(set) var endCards: [EndCard] = [] {
+        didSet {
+            updateEndScreen(at: currentTime)
+            #if DEBUG
+            seekToEndScreenIfTesting()
+            #endif
+        }
+    }
+    /// Playback has reached the creator's end screen (kept here so that views showing the cards
+    /// don't redraw on every time tick).
+    var endScreenStarted = false
+    /// The end card the remote has highlighted in the end-screen bubble.
+    var endScreenPick: Int?
     /// When `true`, the player loads only the audio-only adaptive stream and displays
     /// the video thumbnail in place of the player layer. Updated from `AppSettings.audioOnlyMode`.
     public var isAudioOnlyMode: Bool = false

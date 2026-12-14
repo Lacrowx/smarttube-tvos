@@ -98,6 +98,10 @@ public struct EndCard: Sendable, Identifiable, Codable {
     public let startMs: Int
     /// Timestamp (milliseconds from video start) when this card should disappear.
     public let endMs: Int
+    /// The playlist a `.playlist` card opens.
+    public var playlistId: String?
+    /// The line under the title: a video's views, a playlist's owner.
+    public var metadata: String?
 }
 
 // MARK: - PlayerInfo

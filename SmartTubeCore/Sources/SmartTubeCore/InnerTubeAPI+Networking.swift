@@ -38,13 +38,27 @@ extension InnerTubeAPI {
     /// youtube.com cookies and exposes visitorData required to avoid false
     /// `LOGIN_REQUIRED` bot-detection responses on otherwise public videos.
     func seedVisionOSSession(videoId: String) async {
+        guard let html = try? await loadWatchPage(videoId: videoId) else { return }
+
+        if let value = extractYouTubeVisitorData(from: html) {
+            visitorData = value
+            visionOSSeededVisitorData = value
+            tubeLog.notice("VisionOS session seeded (visitorData len=\(value.count, privacy: .public))")
+            return
+        }
+        tubeLog.notice("VisionOS session watch page loaded without visitorData")
+    }
+
+    /// The anonymous watch page for `videoId`. The consent cookie keeps a visitor in the EU from
+    /// getting the consent page instead.
+    func loadWatchPage(videoId: String) async throws -> String {
         var components = URLComponents(string: "https://www.youtube.com/watch")!
         components.queryItems = [
             URLQueryItem(name: "v", value: videoId),
             URLQueryItem(name: "bpctr", value: "9999999999"),
             URLQueryItem(name: "has_verified", value: "1"),
         ]
-        guard let url = components.url else { return }
+        guard let url = components.url else { throw APIError.invalidURL("watch") }
 
         if let consentCookie = HTTPCookie(properties: [
             .domain: ".youtube.com",
@@ -62,19 +76,12 @@ extension InnerTubeAPI {
             timeoutInterval: 15)
         request.setValue(InnerTubeClients.WebSafari.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
-        guard let (data, response) = try? await session.data(for: request),
-            let http = response as? HTTPURLResponse,
-            (200..<300).contains(http.statusCode),
-            let html = String(data: data, encoding: .utf8)
-        else { return }
-
-        if let value = extractYouTubeVisitorData(from: html) {
-            visitorData = value
-            visionOSSeededVisitorData = value
-            tubeLog.notice("VisionOS session seeded (visitorData len=\(value.count, privacy: .public))")
-            return
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status), let html = String(data: data, encoding: .utf8) else {
+            throw APIError.httpError(status)
         }
-        tubeLog.notice("VisionOS session watch page loaded without visitorData")
+        return html
     }
 
     // MARK: - Body builders
