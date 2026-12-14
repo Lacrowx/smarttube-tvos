@@ -31,13 +31,9 @@ extension PlaybackViewModel {
             return
         }
         playerLog.notice("[load] active video \(video.id) (\(video.title.prefix(120)))")
-        // Cancel any previous in-flight load so we never have two concurrent API
-        // fetches for the same (or different) video running at the same time.
-        loadTask?.cancel()
-        // Tasks still running for the last load must not write this one's state.
-        loadGeneration &+= 1
-        backgroundUpgradeTask?.cancel()
-        backgroundUpgradeTask = nil
+        // Cancel the previous load's tasks so we never have two concurrent API fetches for
+        // the same (or different) video running at the same time.
+        session.cancelTasks()
 
         // fix12: Same-video re-open fast path — if stop() parked the AVPlayerItem and it is
         // still .readyToPlay, bypass the entire exhaustiveRetry race (~1.27s saved per hot
@@ -49,6 +45,9 @@ extension PlaybackViewModel {
             parkedItem.status == .readyToPlay
         {
             playerLog.notice("[fix12] same-video re-open — reusing parked AVPlayerItem for \(video.id)")
+            // The parked item plays on, so its session (route, answers) stays, under a new
+            // generation: tasks still running for the last load must not write this one's state.
+            session.generation &+= 1
             parkedVideoId = nil
             currentVideo = video
             isLoading = false
@@ -71,6 +70,7 @@ extension PlaybackViewModel {
             isPlaying = true
             return
         }
+        session = PlaybackSession(generation: session.generation &+ 1)
         // Different video or parked item expired — clear parked state and tear down old item.
         if parkedVideoId != nil {
             player.replaceCurrentItem(with: nil)
@@ -140,20 +140,13 @@ extension PlaybackViewModel {
         pendingWrongVideoCheck = true
         hasPrevious = !history.isEmpty
         retryAttempts = 0
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = nil
         forgetVisionOSAnswer()
         qualityManager.reset()
         isQualityChangePending = false
-        route = nil
         av1PlaylistLoader = nil
         webMRemuxServer?.stop()
         webMRemuxServer = nil
-        phase2Task?.cancel()
-        phase2Task = nil
         prefetched = nil
-        prefetchTask?.cancel()
-        prefetchTask = nil
         AVAssetTrackCache.shared.clear()
 
         // Show the loading spinner synchronously — set before the Task starts so the
@@ -161,7 +154,7 @@ extension PlaybackViewModel {
         // one-frame gap (one run-loop cycle) where the PlayerView renders with isLoading=false,
         // making the spinner invisible until the Task runs and sets it inside loadAsync().
         isLoading = true
-        loadTask = loadBoundTask { await self.loadAsync(video: video) }
+        session.loadTask = loadBoundTask { await self.loadAsync(video: video) }
 
         // Kick off a background prefetch for the next video in the queue
         // so its PlayerInfo is warm in VideoPreloadCache before it is needed.
@@ -624,8 +617,8 @@ extension PlaybackViewModel {
                 playerLog.notice(
                     "⚠️ \(error.localizedDescription) from primary client (signed-in user) — routing to exhaustiveRetry for fallback clients"
                 )
-                exhaustiveRetryTask?.cancel()
-                exhaustiveRetryTask = loadBoundTask { [weak self] in
+                session.exhaustiveRetryTask?.cancel()
+                session.exhaustiveRetryTask = loadBoundTask { [weak self] in
                     await self?.exhaustiveRetry(video: video, originalError: error)
                 }
             } else {
@@ -641,8 +634,8 @@ extension PlaybackViewModel {
             self.error = error
             return
         }
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = loadBoundTask { await self.reloadInPlace(video: video, originalError: error) }
+        session.exhaustiveRetryTask?.cancel()
+        session.exhaustiveRetryTask = loadBoundTask { await self.reloadInPlace(video: video, originalError: error) }
     }
 
     // MARK: - Cleanup
@@ -672,22 +665,12 @@ extension PlaybackViewModel {
         } catch {
             playerLog.error("AVAudioSession deactivation failed: \(error.localizedDescription)")
         }
-        loadTask?.cancel()
-        loadTask = nil
-        // fix235: Cancel any in-flight exhaustiveRetry so it cannot call replaceCurrentItem
-        // with a stale video after stop() returns. stop() does not spawn a new load so
-        // exhaustiveRetryTask is left dangling otherwise.
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = nil
-        backgroundUpgradeTask?.cancel()
-        backgroundUpgradeTask = nil
+        // The load, its retries (fix235: a stale exhaustiveRetry must not call
+        // replaceCurrentItem after stop() returns), the upgrade, Phase 2 and the prefetch.
+        session.cancelTasks()
         // Reset isLoading immediately so a same-video re-open via play() does not hit
         // the early-return guard in load() before the cancelled task cleans up.
         isLoading = false
-        phase2Task?.cancel()
-        phase2Task = nil
-        prefetchTask?.cancel()
-        prefetchTask = nil
         AVAssetTrackCache.shared.clear()
         itemObserverTask?.cancel()
         itemObserverTask = nil

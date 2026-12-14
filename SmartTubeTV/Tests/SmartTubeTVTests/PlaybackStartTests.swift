@@ -56,11 +56,11 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api, cache: cache)
             // No client answers: the load reads the cache and ends with an error.
             vm.load(video: video)
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
 
             let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
             await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
-            await vm.phase2Task?.value
+            await vm.session.phase2Task?.value
 
             #expect(!(await api.requests.contains("next \(video.id)")))
             #expect(vm.relatedVideos.map(\.id) == ["related"])
@@ -75,9 +75,9 @@ extension CurrentQueueStoreSharedSuites {
             vm.currentVideo = video
 
             await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
-            await vm.phase2Task?.value
+            await vm.session.phase2Task?.value
             await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
-            await vm.phase2Task?.value
+            await vm.session.phase2Task?.value
 
             #expect(await api.requests.filter { $0 == "next \(video.id)" }.count == 1)
         }
@@ -111,7 +111,7 @@ extension CurrentQueueStoreSharedSuites {
 
             vm.load(video: PlaybackFixtures.video("next"))
             #expect(vm.route == nil)
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
         }
     }
 }

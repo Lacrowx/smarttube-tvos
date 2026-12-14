@@ -104,8 +104,8 @@ extension PlaybackViewModel {
     /// for `video`, with the data the load found prefetched. Once per load: a reload or a
     /// quality upgrade of the same video keeps what the first start fetched.
     func launchPhase2(video: Video, info: PlayerInfo) {
-        guard phase2Load?.generation != loadGeneration || phase2Load?.videoId != video.id else { return }
-        phase2Load = (loadGeneration, video.id)
+        guard phase2Load?.generation != session.generation || phase2Load?.videoId != video.id else { return }
+        phase2Load = (session.generation, video.id)
         let cached =
             prefetchedData(for: video.id)
             ?? CachedVideoData(
@@ -118,8 +118,8 @@ extension PlaybackViewModel {
         let tracking =
             trackingInputs(for: video.id)
             ?? TrackingInputs(videoId: video.id, cached: cached.trackingURLs ?? nil, accountBound: nil)
-        phase2Task?.cancel()
-        phase2Task = Task(priority: .utility) { [weak self] in
+        session.phase2Task?.cancel()
+        session.phase2Task = Task(priority: .utility) { [weak self] in
             await self?.loadAsyncPhase2(
                 video: video, cached: cached, info: info, tracking: tracking, sponsorCached: sponsorCached)
         }

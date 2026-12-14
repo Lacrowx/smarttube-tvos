@@ -9,6 +9,26 @@ extension CurrentQueueStoreSharedSuites {
     @Suite("Player load resets the last video's state")
     @MainActor
     struct PlaybackLoadResetTests {
+        @Test("A new load starts a new session: the last one's tasks end and its state goes")
+        func loadReplacesTheSession() async {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let last = vm.session
+            let (gate, opener) = AsyncStream.makeStream(of: Void.self)
+            defer { opener.finish() }
+            let retry = Task<Void, Never> { for await _ in gate {} }
+            last.exhaustiveRetryTask = retry
+            last.route = PlaybackRoute(.av1(blocked: true))
+
+            vm.load(video: PlaybackFixtures.video("next"))
+
+            #expect(vm.session !== last)
+            #expect(vm.session.generation == last.generation + 1)
+            #expect(retry.isCancelled)
+            #expect(vm.route == nil)
+            #expect(vm.blockedNetworkRoute == nil)
+            await vm.session.loadTask?.value
+        }
+
         @Test("A new load drops the last video's player answer, related videos and Next")
         func loadClearsRelatedVideos() async {
             let api = FakePlaybackAPI()
@@ -23,7 +43,7 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.playerInfo == nil)
             #expect(vm.relatedVideos.isEmpty)
             #expect(!vm.hasNext)
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
             // The load failed (no client answers): still no list from the last video.
             #expect(vm.relatedVideos.isEmpty)
             #expect(!vm.isLoading)
@@ -37,19 +57,19 @@ extension CurrentQueueStoreSharedSuites {
             await api.hold("search \(first.title)")
             let vm = PlaybackFixtures.player(api: api)
             vm.currentVideo = first
-            vm.phase2Task = Task {
+            vm.session.phase2Task = Task {
                 await vm.loadAsyncPhase2(
                     video: first, cached: await FakePreloadCache().consume(videoId: first.id),
                     info: PlaybackFixtures.streamlessInfo(first.id, from: "iOS"), tracking: nil,
                     sponsorCached: true)
             }
-            let phase2 = vm.phase2Task
+            let phase2 = vm.session.phase2Task
             await api.requestArrived("search \(first.title)")
 
             vm.load(video: PlaybackFixtures.video("second"))
             await api.release("search \(first.title)")
             await phase2?.value
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
 
             #expect(vm.currentVideo?.id == "second")
             #expect(vm.relatedVideos.isEmpty)

@@ -18,7 +18,7 @@ extension PlaybackViewModel {
     /// `video` is still the current one, and no `load()` or `close()` came since its load began.
     func isCurrentLoad(_ video: Video) -> Bool {
         guard !Task.isCancelled, currentVideo?.id == video.id else { return false }
-        return LoadGeneration.current.map { $0 == loadGeneration } ?? true
+        return LoadGeneration.current.map { $0 == session.generation } ?? true
     }
 
     /// A task that works for the current load: `isCurrentLoad` turns false in it once another
@@ -27,7 +27,7 @@ extension PlaybackViewModel {
     func loadBoundTask(
         priority: TaskPriority? = nil, _ operation: @escaping @MainActor () async -> Void
     ) -> Task<Void, Never> {
-        let generation = loadGeneration
+        let generation = session.generation
         return Task(priority: priority) { @MainActor in
             await LoadGeneration.$current.withValue(generation) { await operation() }
         }

@@ -82,8 +82,8 @@ extension PlaybackViewModel {
         // the second signal of this same failure a no-op.
         let hold = beginPositionHold()
         videoLoadStartedAt = Date()
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = loadBoundTask { [weak self] in
+        session.exhaustiveRetryTask?.cancel()
+        session.exhaustiveRetryTask = loadBoundTask { [weak self] in
             guard let self else { return }
             await self.reloadAfterFailure(video: video, error: error)
             self.endPositionHold(hold)

@@ -20,7 +20,7 @@ extension PlaybackViewModel {
     public func close() {
         stop()
         // Nothing started for this player's loads may write state after this.
-        loadGeneration &+= 1
+        session.generation &+= 1
         setSleepTimer(minutes: nil)
         sleepTimerPauseObserver = nil
         webMRemuxServer?.stop()
@@ -81,10 +81,10 @@ extension PlaybackViewModel {
         // Without this, exhaustiveRetry callbacks crash with "No Observable object of
         // type SettingsStore found" (EXC_BREAKPOINT in EnvironmentValues.subscript.getter)
         // when a sub-view rebuilds after dismiss.
-        loadTask?.cancel()
-        loadTask = nil
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = nil
+        session.loadTask?.cancel()
+        session.loadTask = nil
+        session.exhaustiveRetryTask?.cancel()
+        session.exhaustiveRetryTask = nil
         // rateObserver's KVO closure can independently start a new exhaustiveRetryTask
         // (its "item failed" recovery) — it was never invalidated outside deinit, so it
         // kept firing after suspend() and undoing the cancellation above, recreating the

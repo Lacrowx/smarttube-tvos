@@ -44,10 +44,10 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api)
 
             vm.load(video: first)
-            let firstLoad = vm.loadTask
+            let firstLoad = vm.session.loadTask
             await api.requestArrived("VisionOS \(first.id)")
             vm.load(video: second)
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
             await api.release("VisionOS \(first.id)")
             await firstLoad?.value
 
@@ -94,15 +94,15 @@ extension CurrentQueueStoreSharedSuites {
                 secondOpener.finish()
             }
             let first = Task<Void, Never> { for await _ in firstGate {} }
-            vm.backgroundUpgradeTask = first
+            vm.session.backgroundUpgradeTask = first
             vm.load(video: PlaybackFixtures.video("next"))
             #expect(first.isCancelled)
 
             let second = Task<Void, Never> { for await _ in secondGate {} }
-            vm.backgroundUpgradeTask = second
+            vm.session.backgroundUpgradeTask = second
             vm.stop()
             #expect(second.isCancelled)
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
         }
     }
 }

@@ -235,8 +235,13 @@ public final class PlaybackViewModel {
     /// Serves the current video's VP9 WebM files as HLS when they came through the TV sign-in
     /// after a network block (`PlaybackViewModel+BlockedNetwork.swift`); stopped on every load.
     @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
+    /// The state of the current load (`PlaybackSession`), replaced by every `load()`.
+    var session = PlaybackSession()
     /// What plays the current video (`PlaybackRoute`); nil until a route's item starts.
-    var route: PlaybackRoute?
+    var route: PlaybackRoute? {
+        get { session.route }
+        set { session.route = newValue }
+    }
     /// The route playing the current video after a bot check; nil when the stream came the
     /// normal way.
     var blockedNetworkRoute: BlockedNetworkRoute? { route?.blockedNetworkRoute }
@@ -249,8 +254,6 @@ public final class PlaybackViewModel {
     var timeToHighQualityMs: Int = 0
     /// Cache hit/miss summary set at load time (e.g. "pi:HIT").
     var cacheStatusSummary: String = ""
-    /// Task running the exhaustive retry loop; cancelled on new load or retryLoad.
-    var exhaustiveRetryTask: Task<Void, Never>?
     var itemObserverTask: Task<Void, Never>?
     var endObserverTask: Task<Void, Never>?
     /// The tracking URLs of the video loading now (cached, or the account-bound request), kept
@@ -329,24 +332,10 @@ public final class PlaybackViewModel {
     // AVMediaSelectionGroup (forwarded to AudioTrackManager)
 
     // Caption cues (forwarded to CaptionsManager)
-    /// Tracks the in-flight loadAsync so it can be cancelled if load() is called again.
-    var loadTask: Task<Void, Never>?
-    /// Bumped by `load()` and `close()`; see `PlaybackViewModel+LoadGeneration.swift`.
-    @ObservationIgnored var loadGeneration = 0
-    /// The AndroidVR upgrade after the Android progressive file started; cancelled by
-    /// `load()` and `stop()`.
-    @ObservationIgnored var backgroundUpgradeTask: Task<Void, Never>?
-    /// Phase 2 background work: nextInfo, endCards, trackingURLs, neighbour prefetch.
-    /// Cancelled at the start of every new load() and in stop().
-    var phase2Task: Task<Void, Never>?
     /// The load (generation and video) Phase 2 was last started for: once per load.
     @ObservationIgnored var phase2Load: (generation: Int, videoId: String)?
     /// What the preload cache held for the video loading now, for Phase 2 on any route.
     @ObservationIgnored var prefetched: (videoId: String, data: CachedVideoData)?
-    /// Background prefetch task: either fetches AndroidVR playerInfo (muxed fallback)
-    /// or pre-warms AVAssetTrack arrays for the user's preferred quality tier.
-    /// Cancelled on every new video load.
-    var prefetchTask: Task<Void, Never>?
     // fix12: videoId of the item stop() left alive in player.currentItem (parked).
     // When load() is called for the same id and the item is still .readyToPlay, the
     // entire exhaustiveRetry race (~1.27s) is skipped — audio session re-activated and
@@ -432,10 +421,8 @@ public final class PlaybackViewModel {
         playbackFailureObserverTask?.cancel()
         errorLogObserverTask?.cancel()
         itemStatusObserver?.invalidate()
-        for task in [loadTask, exhaustiveRetryTask, itemObserverTask, endObserverTask, stallObserverTask] {
-            task?.cancel()
-        }
-        for task in [durationObserverTask, phase2Task, prefetchTask, backgroundUpgradeTask] { task?.cancel() }
+        session.cancelTasks()
+        for task in [itemObserverTask, endObserverTask, stallObserverTask, durationObserverTask] { task?.cancel() }
         webMRemuxServer?.stop()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
         // Only its own: another player may be the active one by now.

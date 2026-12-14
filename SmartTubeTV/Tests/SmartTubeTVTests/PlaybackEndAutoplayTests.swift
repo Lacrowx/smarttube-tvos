@@ -42,7 +42,7 @@ extension CurrentQueueStoreSharedSuites {
 
             // handlePlaybackEnd() picks what plays next in a task that awaits CurrentQueueStore.
             await vm.playbackEndTask?.value
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
 
             #expect(
                 vm.currentVideo?.id == recommended.id,

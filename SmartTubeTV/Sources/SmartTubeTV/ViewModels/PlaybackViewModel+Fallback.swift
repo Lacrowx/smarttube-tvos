@@ -173,8 +173,10 @@ extension PlaybackViewModel {
         retryStatusMessage = "Using fallback stream\u{2026}"
         guard await tryAllStreams(video: video, info: info, attempt: attempt) else { return false }
         // The progressive file is low quality: try AndroidVR again in the background.
-        backgroundUpgradeTask?.cancel()
-        backgroundUpgradeTask = loadBoundTask { [weak self] in await self?.backgroundQualityUpgrade(video: video) }
+        session.backgroundUpgradeTask?.cancel()
+        session.backgroundUpgradeTask = loadBoundTask { [weak self] in
+            await self?.backgroundQualityUpgrade(video: video)
+        }
         return true
     }
 
@@ -794,13 +796,13 @@ extension PlaybackViewModel {
         // Background pre-warming runs alongside phase2:
         //  • muxed fallback → fetch AndroidVR playerInfo so quality-tap skips 403 recovery
         //  • adaptive playing → pre-warm tracks for the user's preferred quality tier
-        prefetchTask?.cancel()
+        session.prefetchTask?.cancel()
         if info.bestAdaptiveAudioURL == nil {
-            prefetchTask = Task(priority: .utility) { [weak self] in
+            session.prefetchTask = Task(priority: .utility) { [weak self] in
                 await self?.fetchAndCacheAdaptivePlayerInfo(video: video, muxedInfo: info)
             }
         } else if settings.preferredQuality != .auto {
-            prefetchTask = Task(priority: .utility) { [weak self] in
+            session.prefetchTask = Task(priority: .utility) { [weak self] in
                 await self?.prefetchPreferredQualityTracks(info: info)
             }
         }

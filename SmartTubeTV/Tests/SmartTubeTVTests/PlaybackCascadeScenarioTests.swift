@@ -34,7 +34,7 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api, cache: cache)
 
             vm.load(video: PlaybackFixtures.video(videoId))
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
 
             #expect(vm.playerInfo?.video.title == "VisionOS")
             #expect(Array(await api.requests.prefix(2)) == ["iOS \(videoId)", "VisionOS \(videoId)"])
@@ -57,7 +57,7 @@ extension CurrentQueueStoreSharedSuites {
             }
 
             vm.load(video: PlaybackFixtures.video(videoId))
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
 
             #expect(vm.playerInfo?.video.title == "TVSignIn")
             #expect(vm.blockedWithoutHLS)
@@ -75,7 +75,7 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api, cache: cache)
 
             vm.load(video: PlaybackFixtures.video(videoId))
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
 
             guard case .ipBlocked = vm.error as? APIError else {
                 Issue.record("expected the block to be shown, got \(String(describing: vm.error))")
@@ -101,7 +101,7 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api)
 
             vm.load(video: PlaybackFixtures.video(videoId))
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
 
             let expected = ["iOS \(videoId)"] + FallbackCascade.sources.map(request)
             #expect(await api.requests == expected)
@@ -128,10 +128,10 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api)
 
             vm.load(video: first)
-            let firstLoad = vm.loadTask
+            let firstLoad = vm.session.loadTask
             await api.requestArrived("iOS \(first.id)")
             vm.load(video: second)
-            await vm.loadTask?.value
+            await vm.session.loadTask?.value
             let secondError = vm.error.map { String(describing: $0) }
 
             await api.release("iOS \(first.id)")

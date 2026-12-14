@@ -58,8 +58,8 @@ extension PlaybackViewModel {
         connectionWatch.attempts += 1
         connectionWatch.lastAttempt = now
         // Cancelled like any other retry when another video loads or the player closes.
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = loadBoundTask { await self.reloadFromMirror(video: video, item: item) }
+        session.exhaustiveRetryTask?.cancel()
+        session.exhaustiveRetryTask = loadBoundTask { await self.reloadFromMirror(video: video, item: item) }
     }
 
     private func reloadFromMirror(video: Video, item: AVPlayerItem) async {
