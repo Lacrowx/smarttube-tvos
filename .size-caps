@@ -5,7 +5,6 @@
 794 SmartTubeCore/Sources/SmartTubeCore/BrowseViewModel.swift
 746 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Player.swift
 1276 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+VideoRenderers.swift
-610 SmartTubeCore/Sources/SmartTubeCore/VideoPreloadCache.swift
 1341 SmartTubeCore/Tests/SmartTubeCoreTests/ModelTests.swift
 720 SmartTubeCore/Tests/SmartTubeCoreTests/ViewModelTests.swift
 617 SmartTubeTV/Sources/SmartTubeTV/ViewModels/Managers/PlaybackQualityManager.swift
