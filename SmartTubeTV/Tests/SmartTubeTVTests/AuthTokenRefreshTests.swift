@@ -262,6 +262,59 @@ struct AuthTokenRefreshTests {
         auth.signOut()
     }
 
+    // MARK: - Device-code polling
+
+    /// Signed out, waiting for the user to enter a code that expires in `expiresIn` seconds.
+    private func signingInAuth(expiresIn: TimeInterval = 600) -> AuthService {
+        let auth = signedInAuth()
+        auth.signOut()
+        auth.pendingActivation = AuthService.ActivationInfo(
+            userCode: "ABCD-1234", verificationURL: URL(fileURLWithPath: "/activate"),
+            expiresAt: Date().addingTimeInterval(expiresIn))
+        return auth
+    }
+
+    private func poll(_ auth: AuthService, interval: TimeInterval = 0) -> Task<Void, Never> {
+        let creds = YouTubeClientCredentials(clientId: "client", clientSecret: "secret")
+        return Task {
+            await auth.pollForToken(deviceCode: "device-code", interval: interval, creds: creds, pollImmediately: true)
+        }
+    }
+
+    @Test("polling stops once the code has expired", .timeLimit(.minutes(1)))
+    func pollingStopsAfterExpiry() async {
+        let auth = signingInAuth(expiresIn: -1)
+        await poll(auth).value
+        #expect(GatedTokenURLProtocol.requestCount == 0)
+        #expect(auth.pendingActivation == nil)
+        #expect(auth.error as? AuthError == .deviceCodeExpired)
+    }
+
+    @Test("slow_down lengthens the interval for good", .timeLimit(.minutes(1)))
+    func slowDownKeepsTheLongerInterval() async throws {
+        let auth = signingInAuth()
+        let polling = poll(auth, interval: 5)
+        try await nextRequest().respond(status: 400, json: #"{"error":"slow_down"}"#)
+        await waitUntil { auth.currentInterval == 10 }
+        polling.cancel()
+        await polling.value
+        auth.cancelSignIn()
+    }
+
+    @Test("a failed account fetch after the code was approved doesn't poll again", .timeLimit(.minutes(1)))
+    func failedAccountFetchEndsPolling() async throws {
+        let auth = signingInAuth()
+        let polling = poll(auth)
+        try await nextRequest().respond(status: 200, json: #"{"access_token":"new","expires_in":3600}"#)
+        try await nextRequest().fail()  // accounts_list
+        await polling.value
+        #expect(GatedTokenURLProtocol.requestCount == 2)
+        #expect(auth.isSignedIn)
+        #expect(auth.pendingActivation == nil)
+        #expect(auth.pollTask == nil)
+        auth.signOut()
+    }
+
     @Test("form values escape the characters that are separators in a form body")
     func formEncodeEscapesSeparators() throws {
         let auth = AuthService(

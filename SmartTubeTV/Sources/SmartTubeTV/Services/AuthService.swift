@@ -80,7 +80,7 @@ public final class AuthService {
     // State persisted across foreground/background transitions so that the
     // poll loop can be restarted without re-requesting a device code.
     private var currentDeviceCode: String?
-    private var currentInterval: TimeInterval = 5
+    var currentInterval: TimeInterval = 5
     private var currentCreds: YouTubeClientCredentials?
     private var isSigningIn: Bool = false
 

@@ -51,6 +51,7 @@ public struct SignInView: View {
             if hasError == 1 { showError = true }
         }
         .task { await auth.beginSignIn() }
+        .onDisappear { if !auth.isSignedIn { auth.cancelSignIn() } }
         .onChange(of: auth.isSignedIn) { _, signedIn in
             if signedIn { dismiss() }
         }
