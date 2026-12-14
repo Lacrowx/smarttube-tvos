@@ -69,7 +69,7 @@ struct UnauthorizedRefreshTests {
         StatusQueueURLProtocol.reset(statuses: [401, 200])
         let counter = RefreshCounter()
         let api = makeAPI(token: "stale-token")
-        await api.setTokenRefresher { await counter.next() }
+        await api.setTokenRefresher { _ in await counter.next() }
 
         try await api.postBrowseTV()
 
@@ -82,7 +82,7 @@ struct UnauthorizedRefreshTests {
         StatusQueueURLProtocol.reset(statuses: [401, 401, 401])
         let counter = RefreshCounter()
         let api = makeAPI(token: "stale-token")
-        await api.setTokenRefresher { await counter.next() }
+        await api.setTokenRefresher { _ in await counter.next() }
 
         await #expect(throws: APIError.self) {
             try await api.postBrowseTV()
@@ -96,7 +96,7 @@ struct UnauthorizedRefreshTests {
         StatusQueueURLProtocol.reset(statuses: [401])
         let counter = RefreshCounter()
         let api = makeAPI(token: nil)
-        await api.setTokenRefresher { await counter.next() }
+        await api.setTokenRefresher { _ in await counter.next() }
 
         await #expect(throws: APIError.self) {
             try await api.postBrowseTV()
@@ -110,7 +110,7 @@ struct UnauthorizedRefreshTests {
         StatusQueueURLProtocol.reset(statuses: [401, 200])
         let counter = RefreshCounter()
         let api = makeAPI(token: "stale-token")
-        await api.setTokenRefresher { await counter.next() }
+        await api.setTokenRefresher { _ in await counter.next() }
 
         // The stub answers `{}`, which has no streams; only the requests matter here.
         _ = try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: "vid", signatureTimestamp: 20437)

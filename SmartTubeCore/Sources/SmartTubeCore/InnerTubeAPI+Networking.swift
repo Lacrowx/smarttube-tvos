@@ -128,7 +128,7 @@ extension InnerTubeAPI {
         do {
             return try await sendOnce(profile: profile, endpoint: endpoint, body: bodyData, token: token)
         } catch APIError.httpError(401) where token != nil {
-            guard let refresher = tokenRefresher, let fresh = await refresher() else {
+            guard let rejected = token, let refresher = tokenRefresher, let fresh = await refresher(rejected) else {
                 throw APIError.httpError(401)
             }
             tubeLog.notice(

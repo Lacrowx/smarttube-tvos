@@ -121,7 +121,7 @@ struct AuthTokenRefreshTests {
     @Test("every refresh path shares the one refresh in flight")
     func refreshesAreCoalesced() async throws {
         let auth = signedInAuth(expiresIn: 0)
-        let unauthorized = Task { await auth.refreshAfterUnauthorized() }
+        let unauthorized = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         let request = try await nextRequest()
         // Queued on the main actor ahead of the response, so they join the running refresh.
         let valid = Task { try await auth.validAccessToken() }
@@ -152,7 +152,7 @@ struct AuthTokenRefreshTests {
     @Test("a refresh that completes after sign-out does not sign back in")
     func refreshAfterSignOutIsDropped() async throws {
         let auth = signedInAuth()
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         let request = try await nextRequest()
         auth.signOut()
         request.respond(status: 200, json: freshToken)
@@ -164,15 +164,22 @@ struct AuthTokenRefreshTests {
     @Test("a 401 refresh returns the new token")
     func refreshAfterUnauthorizedReturnsToken() async throws {
         let auth = signedInAuth(expiresIn: 3000)
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         try await nextRequest().respond(status: 200, json: freshToken)
         #expect(await refresh.value == "fresh-token")
+    }
+
+    @Test("a 401 for a token that was already replaced returns the new one without refreshing")
+    func unauthorizedWithReplacedToken() async {
+        let auth = signedInAuth(expiresIn: 3000)
+        #expect(await auth.refreshAfterUnauthorized(rejecting: "older-token") == "old-token")
+        #expect(GatedTokenURLProtocol.requestCount == 0)
     }
 
     @Test("refreshes use the OAuth client that issued the token")
     func refreshUsesIssuingClient() async throws {
         let auth = signedInAuth()
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         let request = try await nextRequest()
         let body = request.formBody
         request.respond(status: 200, json: freshToken)
@@ -184,7 +191,7 @@ struct AuthTokenRefreshTests {
     @Test("a client error keeps the user signed in")
     func invalidClientKeepsSignIn() async throws {
         let auth = signedInAuth()
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         try await nextRequest().respond(status: 401, json: #"{"error":"invalid_client"}"#)
         try await nextRequest().respond(status: 404, json: "")  // the current client's page
         try await nextRequest().respond(status: 401, json: #"{"error":"invalid_client"}"#)
@@ -202,7 +209,7 @@ struct AuthTokenRefreshTests {
         // The current client comes from the fetcher; its page fetch fails here, so it falls back
         // to its built-in pair.
         let auth = signedInAuth(tokenManager: tokenManager)
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         try await nextRequest().respond(status: 401, json: #"{"error":"invalid_client"}"#)
         let scrape = try await nextRequest()
         #expect(scrape.request.url?.host() == "www.youtube.com")
@@ -221,7 +228,7 @@ struct AuthTokenRefreshTests {
     @Test("the current client's token replaces the rejected stored client")
     func currentClientSucceedsAfterRejection() async throws {
         let auth = signedInAuth()
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         try await nextRequest().respond(status: 401, json: #"{"error":"unauthorized_client"}"#)
         try await nextRequest().respond(status: 404, json: "")
         try await nextRequest().respond(status: 200, json: freshToken)
@@ -233,7 +240,7 @@ struct AuthTokenRefreshTests {
     @Test("a revoked refresh token signs out")
     func invalidGrantSignsOut() async throws {
         let auth = signedInAuth()
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         try await nextRequest().respond(status: 400, json: #"{"error":"invalid_grant"}"#)
         #expect(await refresh.value == nil)
         #expect(!auth.isSignedIn)

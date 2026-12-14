@@ -24,7 +24,7 @@ public final class AppServices {
         let api = InnerTubeAPI(authToken: nil)
         let auth = AuthService()
         // A signed-in request that comes back 401 gets one refresh and one retry.
-        Task { await api.setTokenRefresher { await auth.refreshAfterUnauthorized() } }
+        Task { await api.setTokenRefresher { await auth.refreshAfterUnauthorized(rejecting: $0) } }
         // Prefetching uses this same client, so its requests are signed in and refreshed too.
         Task { await VideoPreloadCache.shared.configure(api: api) }
         self.api = api
