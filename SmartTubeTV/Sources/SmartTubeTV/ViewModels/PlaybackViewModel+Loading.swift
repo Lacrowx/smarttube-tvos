@@ -408,6 +408,9 @@ extension PlaybackViewModel {
                     shouldRetryWithFallback = hasAuthToken
                 case .httpError(403):
                     shouldRetryWithFallback = hasAuthToken
+                // iOS sent no stream URLs and VisionOS failed as well; the other clients may still play.
+                case .unavailable where apiErr.isMissingStreamURLs:
+                    shouldRetryWithFallback = true
                 default:
                     shouldRetryWithFallback = false
                 }
@@ -416,7 +419,7 @@ extension PlaybackViewModel {
             }
             if shouldRetryWithFallback {
                 playerLog.notice(
-                    "⚠️ \(error.localizedDescription) from primary client (signed-in user) — routing to exhaustiveRetry for fallback clients"
+                    "⚠️ \(error.localizedDescription) from primary client — routing to exhaustiveRetry for fallback clients"
                 )
                 session.exhaustiveRetryTask?.cancel()
                 session.exhaustiveRetryTask = loadBoundTask { [weak self] in

@@ -44,6 +44,23 @@ extension CurrentQueueStoreSharedSuites {
             #expect(await cache.storedPlayerInfoIds.isEmpty)
         }
 
+        @Test("When iOS sends no URLs and VisionOS fails, the cascade asks the other clients instead of failing")
+        func visionOSFailureRunsTheCascade() async {
+            let api = FakePlaybackAPI()
+            await api.answer(.iOS, with: .failure(APIError.missingStreamURLs))
+            await api.answer(.visionOS, with: .failure(APIError.unavailable("refused")))
+            let vm = PlaybackFixtures.player(api: api)
+
+            vm.load(video: PlaybackFixtures.video(videoId))
+            await vm.session.loadTask?.value
+            await vm.session.exhaustiveRetryTask?.value
+
+            // The cascade's VisionOS step reuses the failed answer instead of asking again.
+            let cascade = FallbackCascade.sources.dropFirst().map(request)
+            #expect(await api.requests == ["iOS \(videoId)", "VisionOS \(videoId)"] + cascade)
+            #expect(vm.session.retryAttempts == 1)
+        }
+
         @Test("A blocked network while signed in plays through the TV sign-in and asks no other client")
         func blockedSignedInUsesTVSignIn() async {
             let api = FakePlaybackAPI()

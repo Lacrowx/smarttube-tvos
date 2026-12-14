@@ -265,7 +265,7 @@ public enum APIError: LocalizedError {
     static let missingStreamURLs = APIError.unavailable(missingStreamURLsReason)
     private static let missingStreamURLsReason = "YouTube sent no playable stream for this video. Try again."
 
-    var isMissingStreamURLs: Bool {
+    public var isMissingStreamURLs: Bool {
         if case .unavailable(Self.missingStreamURLsReason) = self { true } else { false }
     }
 }
