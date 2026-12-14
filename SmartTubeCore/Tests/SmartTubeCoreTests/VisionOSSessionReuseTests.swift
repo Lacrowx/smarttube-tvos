@@ -13,11 +13,13 @@ private final class VisionOSStubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var playerRequests = 0
     /// Player requests to answer with LOGIN_REQUIRED before answering normally again.
     nonisolated(unsafe) static var rejectNextPlayerRequests = 0
+    nonisolated(unsafe) static var rejectionReason = "Sign in to confirm"
 
     static func reset() {
         watchPageLoads = 0
         playerRequests = 0
         rejectNextPlayerRequests = 0
+        rejectionReason = "Sign in to confirm"
     }
 
     override static func canInit(with request: URLRequest) -> Bool { true }
@@ -36,7 +38,7 @@ private final class VisionOSStubURLProtocol: URLProtocol, @unchecked Sendable {
             let json: [String: Any]
             if Self.rejectNextPlayerRequests > 0 {
                 Self.rejectNextPlayerRequests -= 1
-                json = ["playabilityStatus": ["status": "LOGIN_REQUIRED", "reason": "Sign in to confirm"]]
+                json = ["playabilityStatus": ["status": "LOGIN_REQUIRED", "reason": Self.rejectionReason]]
             } else {
                 json = [
                     "playabilityStatus": ["status": "OK"],
@@ -91,6 +93,24 @@ struct VisionOSSessionReuseTests {
         #expect(VisionOSStubURLProtocol.watchPageLoads == 2)
         #expect(VisionOSStubURLProtocol.playerRequests == 3)
         #expect(await api.currentVisitorData() == "visitor-2")
+    }
+
+    @Test("doesn't reseed when the network is bot-checked")
+    func keepsSessionWhenNetworkIsBotChecked() async throws {
+        VisionOSStubURLProtocol.reset()
+        let api = makeStubbedAPI()
+        _ = try await api.fetchPlayerInfoVisionOS(videoId: "video-a")
+
+        VisionOSStubURLProtocol.rejectNextPlayerRequests = 2
+        VisionOSStubURLProtocol.rejectionReason = "Sign in to confirm you’re not a bot"
+        let error = await #expect(throws: APIError.self) { try await api.fetchPlayerInfoVisionOS(videoId: "video-b") }
+
+        guard case .ipBlocked = error else {
+            Issue.record("expected ipBlocked, got \(String(describing: error))")
+            return
+        }
+        #expect(VisionOSStubURLProtocol.watchPageLoads == 1)
+        #expect(VisionOSStubURLProtocol.playerRequests == 2)
     }
 
     @Test("reseeds when visitorData has changed since the seed")

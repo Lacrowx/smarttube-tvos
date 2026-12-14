@@ -29,11 +29,15 @@ public actor InnerTubeAPI {
 
     /// Gives the IPv4 session in the app; nil in tests, which set `ipv4Session` instead.
     let ipv4Relay: IPv4Relay?
-    var ipv4Session: URLSession?
+    let ipv4Session: URLSession?
     /// Until then `/player` goes over IPv4 first: IPv6 was bot-checked and IPv4 was not.
     var ipv4PreferredUntil: Date?
+    /// Until then `/player` isn't asked again over IPv4: IPv4 was bot-checked or unreachable too.
+    var ipv4SkippedUntil: Date?
     /// Whether the network has an IPv6 route; without one a request already went over IPv4.
     var pathHasIPv6 = false
+    /// Whether the network has an IPv4 route; without one the IPv4 retry can't connect.
+    var pathHasIPv4 = false
 
     // MARK: - signatureTimestamp (STS)
     //
@@ -77,6 +81,7 @@ public actor InnerTubeAPI {
         config.waitsForConnectivity = false
         self.session = URLSession(configuration: config)
         self.ipv4Relay = IPv4Relay()
+        self.ipv4Session = nil
         self.homepage = .shared
         self.authToken = authToken
         self.activeChannel = activeChannel
@@ -97,6 +102,7 @@ public actor InnerTubeAPI {
         self.ipv4Relay = nil
         self.ipv4Session = ipv4Session
         self.pathHasIPv6 = ipv4Session != nil
+        self.pathHasIPv4 = ipv4Session != nil
         self.homepage = YouTubeHomepage(session: session)
         self.authToken = authToken
         self.activeChannel = activeChannel
@@ -111,9 +117,11 @@ public actor InnerTubeAPI {
         let prev = lastPathStatus
         lastPathStatus = path.status
         pathHasIPv6 = path.supportsIPv6
+        pathHasIPv4 = path.supportsIPv4
         guard path.status == .satisfied, prev == .satisfied else { return }
         visitorData = nil
         ipv4PreferredUntil = nil
+        ipv4SkippedUntil = nil
         tubeLog.notice("visitorData cleared — network path changed (VPN/WiFi transition)")
     }
 

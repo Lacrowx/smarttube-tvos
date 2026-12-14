@@ -6,10 +6,13 @@ import Testing
 // MARK: - Stubs: one per address family
 
 private enum PlayerAnswer {
-    case botCheck, served
+    case botCheck, served, unreachable
 
-    var json: [String: Any] {
+    /// Nil when the connection fails.
+    var json: [String: Any]? {
         switch self {
+        case .unreachable:
+            nil
         case .botCheck:
             ["playabilityStatus": ["status": "LOGIN_REQUIRED", "reason": "Sign in to confirm you’re not a bot"]]
         case .served:
@@ -37,8 +40,12 @@ private class FamilyStubURLProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         Self.record()
+        guard let json = Self.answer.json else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+            return
+        }
         guard let url = request.url,
-            let body = try? JSONSerialization.data(withJSONObject: Self.answer.json),
+            let body = try? JSONSerialization.data(withJSONObject: json),
             let response = HTTPURLResponse(
                 url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])
         else { return }
@@ -69,6 +76,14 @@ extension InnerTubeAPI {
 }
 
 // MARK: - Tests
+
+private func expectBlocked(_ request: () async throws -> PlayerInfo) async {
+    let error = await #expect(throws: APIError.self) { try await request() }
+    guard case .ipBlocked = error else {
+        Issue.record("expected ipBlocked, got \(String(describing: error))")
+        return
+    }
+}
 
 @Suite("Player requests over IPv4 after an IPv6 bot check", .serialized)
 struct IPv4FallbackTests {
@@ -102,20 +117,42 @@ struct IPv4FallbackTests {
         #expect(IPv4StubURLProtocol.requests == 2)
     }
 
-    @Test("Bot-checked over both: the block is reported and IPv6 is asked first again")
+    @Test("Bot-checked over both: the block is reported, and the next request asks IPv6 only")
     func blockedOverBoth() async {
         let api = makeAPI(ipv6: .botCheck, ipv4: .botCheck)
 
-        let error = await #expect(throws: APIError.self) { try await api.fetchPlayerInfo(videoId: "v") }
-        guard case .ipBlocked = error else {
-            Issue.record("expected ipBlocked, got \(String(describing: error))")
-            return
-        }
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v") }
         #expect(IPv6StubURLProtocol.requests == 1)
         #expect(IPv4StubURLProtocol.requests == 1)
 
-        _ = try? await api.fetchPlayerInfo(videoId: "v")
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v") }
         #expect(IPv6StubURLProtocol.requests == 2)
+        #expect(IPv4StubURLProtocol.requests == 1)
+    }
+
+    @Test("Bot-checked over IPv6 and IPv4 unreachable: the block is reported, not the connection error")
+    func ipv4Unreachable() async {
+        let api = makeAPI(ipv6: .botCheck, ipv4: .unreachable)
+
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v") }
+        #expect(IPv4StubURLProtocol.requests == 1)
+
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v") }
+        #expect(IPv6StubURLProtocol.requests == 2)
+        #expect(IPv4StubURLProtocol.requests == 1)
+    }
+
+    @Test("IPv4 first, then IPv4 unreachable: asks IPv6 again and reports its block")
+    func preferredIPv4Unreachable() async throws {
+        let api = makeAPI(ipv6: .botCheck, ipv4: .served)
+        _ = try await api.fetchPlayerInfo(videoId: "v")
+        #expect(await api.playerRequestsUseIPv4())
+
+        IPv4StubURLProtocol.answerValue = .unreachable
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v") }
+        #expect(IPv6StubURLProtocol.requests == 2)
+        #expect(IPv4StubURLProtocol.requests == 3)
+        #expect(await api.playerRequestsUseIPv4() == false)
     }
 
     @Test("Served over IPv6: IPv4 is never asked")

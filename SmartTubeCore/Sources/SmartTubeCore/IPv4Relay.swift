@@ -16,29 +16,66 @@ final class IPv4Relay: @unchecked Sendable {
     private let lock = NSLock()
     private var listener: NWListener?
     private var relaySession: URLSession?
+    /// The running start, so callers that arrive meanwhile share its listener.
+    private var starting: Task<URLSession?, Never>?
 
-    /// A session whose requests go through the relay, started on first use. Nil when the
-    /// relay can't listen.
+    /// A session whose requests go through the relay, started on first use and again after
+    /// the listener died (`reset`). Nil when the relay can't listen.
     func session(configuration: URLSessionConfiguration) async -> URLSession? {
-        if let session = lock.withLock({ relaySession }) { return session }
-        guard let port = await start() else { return nil }
-        let configuration = configuration.copy() as? URLSessionConfiguration ?? configuration
-        configuration.proxyConfigurations = [
-            ProxyConfiguration(httpCONNECTProxy: .hostPort(host: "127.0.0.1", port: port))
-        ]
-        let session = URLSession(configuration: configuration)
-        return lock.withLock {
-            if let relaySession { return relaySession }
-            relaySession = session
-            return session
+        let (session, start): (URLSession?, Task<URLSession?, Never>?) = lock.withLock {
+            if let relaySession { return (relaySession, nil) }
+            if let starting { return (nil, starting) }
+            let task = Task { await self.startSession(configuration: configuration) }
+            starting = task
+            return (nil, task)
         }
+        if let session { return session }
+        return await start?.value
     }
 
-    private func start() async -> NWEndpoint.Port? {
+    /// Stops the listener and its session; the next `session` starts new ones.
+    func reset() {
+        let (listener, session) = lock.withLock {
+            defer {
+                self.listener = nil
+                relaySession = nil
+            }
+            return (self.listener, relaySession)
+        }
+        listener?.cancel()
+        session?.finishTasksAndInvalidate()
+    }
+
+    private func startSession(configuration: URLSessionConfiguration) async -> URLSession? {
+        let listener = await start()
+        let session = listener?.port.map { port in
+            let configuration = configuration.copy() as? URLSessionConfiguration ?? configuration
+            configuration.proxyConfigurations = [
+                ProxyConfiguration(httpCONNECTProxy: .hostPort(host: "127.0.0.1", port: port))
+            ]
+            return URLSession(configuration: configuration)
+        }
+        lock.withLock {
+            self.listener = listener
+            relaySession = session
+            starting = nil
+        }
+        return session
+    }
+
+    private func start() async -> NWListener? {
         let parameters = NWParameters.tcp
         parameters.requiredInterfaceType = .loopback
         guard let listener = try? NWListener(using: parameters, on: .any) else { return nil }
         listener.newConnectionHandler = { connection in Self.accept(connection) }
+        listener.stateUpdateHandler = { [weak self, weak listener] state in
+            relayLog.notice("relay listener: \(String(describing: state), privacy: .public)")
+            guard let listener else { return }
+            switch state {
+            case .failed, .cancelled: self?.forget(listener)
+            default: break
+            }
+        }
         // NWListener requires a dispatch queue.
         listener.start(queue: .global(qos: .userInitiated))
         for _ in 0..<40 where (listener.port?.rawValue ?? 0) == 0 {
@@ -49,9 +86,23 @@ final class IPv4Relay: @unchecked Sendable {
             relayLog.error("relay could not listen")
             return nil
         }
-        lock.withLock { self.listener = listener }
         relayLog.notice("relay listening on \(port.rawValue)")
-        return port
+        return listener
+    }
+
+    /// The listener died (a suspended app's sockets can be reclaimed): drops it and its
+    /// session, so the next `session` starts a new relay.
+    private func forget(_ dead: NWListener) {
+        let session = lock.withLock { () -> URLSession? in
+            guard listener === dead else { return nil }
+            defer {
+                listener = nil
+                relaySession = nil
+            }
+            return relaySession
+        }
+        dead.cancel()
+        session?.finishTasksAndInvalidate()
     }
 
     // MARK: Relaying

@@ -58,6 +58,8 @@ extension InnerTubeAPI {
         do {
             return try await requestPlayerInfoVisionOS(videoId: videoId)
         } catch let error where reusingSession && !Task.isCancelled {
+            // A refused network refuses the new session too: asking again only adds requests.
+            if case APIError.ipBlocked = error { throw error }
             tubeLog.notice("VisionOS reused session failed (\(error.localizedDescription)) — reseeding")
             await seedVisionOSSession(videoId: videoId)
             return try await requestPlayerInfoVisionOS(videoId: videoId)
