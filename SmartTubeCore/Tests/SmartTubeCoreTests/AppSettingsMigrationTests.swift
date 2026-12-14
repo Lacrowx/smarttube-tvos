@@ -177,6 +177,19 @@ struct AppSettingsMigrationTests {
         #expect(older.tvRecommendedAge == .anyTime)
     }
 
+    @Test("SponsorBlock choices are saved, and one a newer release added doesn't reset the others")
+    func sponsorBlockActionsSurviveUnknownCategory() throws {
+        var settings = AppSettings()
+        settings.sponsorBlockActions = [.sponsor: .nothing, .intro: .skip]
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(saved.sponsorBlockActions == [.sponsor: .nothing, .intro: .skip])
+
+        let json = Data(
+            #"{"sponsorBlockActions": ["sponsor", "nothing", "newcategory", "skip", "intro", "mute"]}"#.utf8)
+        let newer = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(newer.sponsorBlockActions == [.sponsor: .nothing])
+    }
+
     // MARK: - Removed settings
 
     @Test("Settings saved with the removed Hide Watched Videos and Background Playback keys still decode")

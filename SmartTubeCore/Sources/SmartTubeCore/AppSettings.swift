@@ -411,9 +411,7 @@ extension AppSettings {
         historyState = c.safeDecode(HistoryState.self, forKey: .historyState, default: defaults.historyState)
         sponsorBlockEnabled = c.safeDecode(
             Bool.self, forKey: .sponsorBlockEnabled, default: defaults.sponsorBlockEnabled)
-        sponsorBlockActions = c.safeDecode(
-            [SponsorSegment.Category: SponsorBlockAction].self, forKey: .sponsorBlockActions,
-            default: defaults.sponsorBlockActions)
+        sponsorBlockActions = Self.sponsorBlockActions(in: c, default: defaults.sponsorBlockActions)
         sponsorBlockMinSegmentDuration = c.safeDecode(
             Double.self, forKey: .sponsorBlockMinSegmentDuration, default: defaults.sponsorBlockMinSegmentDuration)
         sponsorBlockExcludedChannels = c.safeDecode(
@@ -442,5 +440,23 @@ extension AppSettings {
                 .compactMap(HomeRowKind.init))
         tvRecommendedAge = c.safeDecode(
             RecommendedAge.self, forKey: .tvRecommendedAge, default: defaults.tvRecommendedAge)
+    }
+
+    /// Saved as `[category, action, category, action, …]` and read pair by pair: a category or
+    /// action this release doesn't know (saved by a newer beta) drops that pair, not every choice.
+    private static func sponsorBlockActions(
+        in c: KeyedDecodingContainer<CodingKeys>, default defaultValue: [SponsorSegment.Category: SponsorBlockAction]
+    ) -> [SponsorSegment.Category: SponsorBlockAction] {
+        guard let flat = (try? c.decodeIfPresent([String].self, forKey: .sponsorBlockActions)) ?? nil else {
+            return defaultValue
+        }
+        var actions: [SponsorSegment.Category: SponsorBlockAction] = [:]
+        for index in stride(from: 0, to: flat.count - 1, by: 2) {
+            guard let category = SponsorSegment.Category(rawValue: flat[index]),
+                let action = SponsorBlockAction(rawValue: flat[index + 1])
+            else { continue }
+            actions[category] = action
+        }
+        return actions
     }
 }
