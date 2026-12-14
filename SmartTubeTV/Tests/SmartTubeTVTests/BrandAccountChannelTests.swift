@@ -148,7 +148,7 @@ struct BrandAccountRequestHeaderTests {
         channel.set(pageId: "100000000000000000001")
         let api = makeAPI(authToken: nil, activeChannel: channel)
 
-        _ = try? await api.fetchHome()
+        _ = try? await api.fetchHomeRows()
 
         let headers = ChannelStubURLProtocol.capturedHeaders.first
         #expect(headers != nil)

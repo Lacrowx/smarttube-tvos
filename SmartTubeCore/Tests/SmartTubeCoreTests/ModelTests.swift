@@ -52,12 +52,6 @@ struct VideoModelTests {
 @Suite("Video Group")
 struct VideoGroupTests {
 
-    @Test func defaultSections() {
-        let sections = BrowseSection.defaultSections
-        #expect(!sections.isEmpty)
-        #expect(sections.first?.type == .home)
-    }
-
     @Test func videoGroupAppend() {
         var group = VideoGroup(
             title: "Home",

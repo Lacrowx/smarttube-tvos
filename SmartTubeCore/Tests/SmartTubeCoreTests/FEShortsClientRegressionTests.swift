@@ -6,9 +6,8 @@ import Testing
 // MARK: - FEShortsClientRegressionTests
 //
 // Regression tests for task #96: the device-code OAuth token is bound to TVHTML5, and
-// YouTube answers HTTP 400 when it comes with a WEB client body. fetchShorts and
-// fetchShortsMore now page through the signed-out WEB "#shorts" search, so they must never
-// send the TV token.
+// YouTube answers HTTP 400 when it comes with a WEB client body. fetchShorts now uses the
+// signed-out WEB "#shorts" search, so it must never send the TV token.
 //
 // These tests intercept the outgoing URLRequest via URLProtocol.
 
@@ -126,25 +125,5 @@ struct FEShortsClientRegressionTests {
             Only the TVHTML5 client accepts that token; any other client returns HTTP 400.
             """
         )
-    }
-
-    // MARK: - fetchShortsMore
-
-    /// `fetchShorts` pages through a "#shorts" search, so its tokens go back to the
-    /// signed-out WEB search, untagged, and never with the TV token.
-    @Test("fetchShortsMore continues the #shorts search without the TV token")
-    func fetchShortsMoreContinuesSearch() async throws {
-        BodyCapturingURLProtocol.capturedBody = nil
-        BodyCapturingURLProtocol.capturedAuthorization = nil
-        let api = makeTestAPI(authToken: "fake-tv-oauth-token")
-
-        _ = try? await api.fetchShortsMore(continuationToken: "srch:test-continuation-token-12345")
-
-        let bodyData = try #require(BodyCapturingURLProtocol.capturedBody)
-        let json = try #require(try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any])
-        let client = (json["context"] as? [String: Any])?["client"] as? [String: Any]
-        #expect(client?["clientName"] as? String == "WEB")
-        #expect(json["continuation"] as? String == "test-continuation-token-12345")
-        #expect(BodyCapturingURLProtocol.capturedAuthorization == nil)
     }
 }

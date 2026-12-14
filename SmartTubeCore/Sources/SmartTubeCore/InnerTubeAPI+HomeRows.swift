@@ -7,6 +7,9 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
 extension InnerTubeAPI {
 
+    /// Title of the Home feed's grid row and of its flat fallback.
+    static let homeFeedTitle = "Home"
+
     /// Walks the JSON looking for `richShelfRenderer` sections (YouTube home feed).
     /// Each shelf becomes a VideoGroup with layout == .row; the feed's own grid items (signed-out
     /// Home lists them between the shelves) become the first row.
@@ -146,15 +149,14 @@ extension InnerTubeAPI {
 
         if rows.isEmpty {
             // No shelves found — fall back to flat parse
-            if let flat = try? parseVideoGroup(from: json, title: BrowseSection.SectionType.home.defaultTitle) {
+            if let flat = try? parseVideoGroup(from: json, title: Self.homeFeedTitle) {
                 return [flat]
             }
         } else {
             if !gridVideos.isEmpty {
-                let title = BrowseSection.SectionType.home.defaultTitle
-                rows.insert(VideoGroup(title: title, videos: gridVideos, layout: .row), at: 0)
+                rows.insert(VideoGroup(title: Self.homeFeedTitle, videos: gridVideos, layout: .row), at: 0)
             }
-            // Attach continuation to the last row so BrowseViewModel can paginate
+            // Attach continuation to the last row so the Home feed can page
             if let token = feedToken ?? sectionToken { rows[rows.count - 1].nextPageToken = token }
         }
 

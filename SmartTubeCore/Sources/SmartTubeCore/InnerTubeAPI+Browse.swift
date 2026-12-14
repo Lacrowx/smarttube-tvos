@@ -27,28 +27,6 @@ extension InnerTubeAPI {
 
     // MARK: - Home
 
-    /// Fetches the home feed.
-    /// When authenticated, uses TVHTML5 on youtubei.googleapis.com for a personalised feed.
-    /// When unauthenticated, uses the WEB client on www.youtube.com for the default feed.
-    public func fetchHome(continuationToken: String? = nil) async throws -> VideoGroup {
-        let isAuth = authToken != nil
-        var body = makeBody(
-            client: isAuth ? .tv : .web,
-            continuationToken: continuationToken,
-            includeVisitorData: true)
-        if continuationToken == nil {
-            body["browseId"] = "FEwhat_to_watch"
-        }
-        let data =
-            isAuth
-            ? try await send(profile: .tv, endpoint: "browse", body: body)
-            : try await send(profile: .web, endpoint: "browse", body: body)
-        updateVisitorData(Self.responseVisitorData(data))
-        return try await parsed(data) {
-            try self.parseVideoGroup(from: $0, title: BrowseSection.SectionType.home.defaultTitle)
-        }
-    }
-
     /// Fetches the home feed as multiple named shelves (TYPE_ROW in Android).
     /// Returns one VideoGroup per shelf; each has layout == .row.
     /// Falls back to a single flat VideoGroup if no shelves are found.
@@ -218,9 +196,7 @@ extension InnerTubeAPI {
         tubeLog.notice(
             "fetchShorts search → \(searchGroup.videos.count, privacy: .public) total, \(shorts.count, privacy: .public) kept as shorts (\(dropped.count, privacy: .public) dropped), token=\(searchGroup.nextPageToken.map { String($0.prefix(16)) + "\u{2026}" } ?? "nil", privacy: .public)"
         )
-        return VideoGroup(
-            title: "Shorts", videos: shorts,
-            nextPageToken: searchGroup.nextPageToken.map { Self.shortsSearchTokenPrefix + $0 })
+        return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: searchGroup.nextPageToken)
     }
 
     /// Splits "#shorts" search results into Shorts and the rest. Videos the parser flagged
@@ -240,85 +216,5 @@ extension InnerTubeAPI {
             }
         }
         return (shorts, dropped)
-    }
-
-    /// The next page of `fetchShorts`: its tokens are "#shorts" search continuations tagged
-    /// with `shortsSearchTokenPrefix`. A token without the tag is sent to search as it is.
-    public func fetchShortsMore(continuationToken: String) async throws -> VideoGroup {
-        let prefix = Self.shortsSearchTokenPrefix
-        let rawToken =
-            continuationToken.hasPrefix(prefix) ? String(continuationToken.dropFirst(prefix.count)) : continuationToken
-        tubeLog.notice("fetchShortsMore token=\(rawToken.prefix(16), privacy: .public)…")
-        let group = try await search(query: "#shorts", continuationToken: rawToken)
-        let (shorts, dropped) = Self.shortsFromSearch(group.videos, label: "fetchShortsMore")
-        tubeLog.notice(
-            "fetchShortsMore search → \(group.videos.count, privacy: .public) total, \(shorts.count, privacy: .public) kept (\(dropped.count, privacy: .public) dropped), nextToken=\(group.nextPageToken != nil ? "yes" : "no", privacy: .public)"
-        )
-        return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: group.nextPageToken.map { prefix + $0 })
-    }
-
-    /// Tags the Shorts feed's search continuations.
-    static let shortsSearchTokenPrefix = "srch:"
-
-    // MARK: - Category sections
-
-    public func fetchMusic() async throws -> VideoGroup {
-        do {
-            // FEmusic_home is the TVHTML5 browse ID for the music category page.
-            var body = makeBody(client: .tv)
-            body["browseId"] = "FEmusic_home"
-            let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
-            let group = try parseVideoGroup(from: data, title: "Music")
-            if !group.videos.isEmpty { return group }
-        } catch {
-            tubeLog.notice("fetchMusic browse failed, falling back to search: \(error, privacy: .public)")
-        }
-        return try await search(query: "music")
-    }
-
-    public func fetchGaming() async throws -> VideoGroup {
-        do {
-            // FEgaming requires TVHTML5 context on www.youtube.com (not googleapis.com).
-            var body = makeBody(client: .tv)
-            body["browseId"] = "FEgaming"
-            let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
-            let group = try parseVideoGroup(from: data, title: "Gaming")
-            if !group.videos.isEmpty { return group }
-        } catch {
-            tubeLog.notice("fetchGaming browse failed, falling back to search: \(error, privacy: .public)")
-        }
-        return try await search(query: "gaming")
-    }
-
-    public func fetchNews() async throws -> VideoGroup {
-        // FEnews is not a valid InnerTube browse ID — use search directly.
-        return try await search(query: "news today")
-    }
-
-    public func fetchLive() async throws -> VideoGroup {
-        do {
-            var body = makeBody(client: .tv)
-            body["browseId"] = "FElive_home"
-            let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
-            let group = try parseVideoGroup(from: data, title: "Live")
-            if !group.videos.isEmpty { return group }
-        } catch {
-            tubeLog.notice("fetchLive browse failed, falling back to search: \(error, privacy: .public)")
-        }
-        return try await search(query: "live stream")
-    }
-
-    public func fetchSports() async throws -> VideoGroup {
-        do {
-            // FEsportsau is the known TVHTML5 browse ID for the sports category.
-            var body = makeBody(client: .tv)
-            body["browseId"] = "FEsportsau"
-            let data = try await send(profile: .tvCategory, endpoint: "browse", body: body)
-            let group = try parseVideoGroup(from: data, title: "Sports")
-            if !group.videos.isEmpty { return group }
-        } catch {
-            tubeLog.notice("fetchSports browse failed, falling back to search: \(error, privacy: .public)")
-        }
-        return try await search(query: "sports")
     }
 }

@@ -86,15 +86,6 @@ struct ClientProfile: Sendable {
         sendsVisitorIdHeader: false, auth: .optional,
         client: locale(InnerTubeClients.TV.name, InnerTubeClients.TV.version))
 
-    /// TVHTML5 signed out on www.youtube.com: FE* category browse IDs (FEgaming, FEmusic, …)
-    /// answer 400 on youtubei.googleapis.com without a sign-in.
-    static let tvCategory = ClientProfile(
-        label: "TV-category", baseURL: webBaseURL, apiKey: webAPIKey, compactResponse: false,
-        headers: clientHeaders(nameID: InnerTubeClients.TV.nameID, version: InnerTubeClients.TV.version)
-            .merging(["Origin": origin]) { $1 },
-        sendsVisitorIdHeader: false, auth: .none,
-        client: locale(InnerTubeClients.TV.name, InnerTubeClients.TV.version))
-
     /// iOS `/player`: c=iOS stream URLs and an HLS manifest. `osVersion` is the running OS so
     /// YouTube's version check accepts it.
     static var iOS: ClientProfile {

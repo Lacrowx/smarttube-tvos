@@ -22,21 +22,10 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     // MARK: - Configurable return values
 
-    var homeResult = VideoGroup(title: "Home", videos: [])
     var homeRowsResult: [VideoGroup] = []
     var subscriptionsResult = VideoGroup(title: "Subs", videos: [])
     var historyResult = VideoGroup(title: "History", videos: [])
     var shortsResult = VideoGroup(title: "Shorts", videos: [])
-    var shortsMoreResult = VideoGroup(title: "Shorts", videos: [])
-    /// When set, overrides `shortsMoreResult` and is called for each
-    /// `fetchShortsMore` invocation — lets tests vary the response per call
-    /// (e.g. to simulate a multi-page continuation sequence).
-    var shortsMoreHandler: ((String) -> VideoGroup)?
-    var musicResult = VideoGroup(title: "Music", videos: [])
-    var gamingResult = VideoGroup(title: "Gaming", videos: [])
-    var newsResult = VideoGroup(title: "News", videos: [])
-    var liveResult = VideoGroup(title: "Live", videos: [])
-    var sportsResult = VideoGroup(title: "Sports", videos: [])
     var playlistsResult: [PlaylistInfo] = []
     var channelsResult: [Channel] = []
     var channelThumbnailResult: URL?
@@ -76,12 +65,6 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         calls.append(Call(method: "setAuthToken", args: [token ?? "nil"]))
     }
 
-    func fetchHome(continuationToken: String?) async throws -> VideoGroup {
-        calls.append(Call(method: "fetchHome", args: [continuationToken ?? "nil"]))
-        if let e = errorToThrow { throw e }
-        return homeResult
-    }
-
     func fetchHomeRows(continuationToken: String?) async throws -> [VideoGroup] {
         calls.append(Call(method: "fetchHomeRows", args: [continuationToken ?? "nil"]))
         await feedGate?("fetchHomeRows", continuationToken)
@@ -107,43 +90,6 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         calls.append(Call(method: "fetchShorts", args: []))
         if let e = errorToThrow { throw e }
         return shortsResult
-    }
-
-    func fetchShortsMore(continuationToken: String) async throws -> VideoGroup {
-        calls.append(Call(method: "fetchShortsMore", args: [continuationToken]))
-        if let e = errorToThrow { throw e }
-        if let handler = shortsMoreHandler { return handler(continuationToken) }
-        return shortsMoreResult
-    }
-
-    func fetchMusic() async throws -> VideoGroup {
-        calls.append(Call(method: "fetchMusic", args: []))
-        if let e = errorToThrow { throw e }
-        return musicResult
-    }
-
-    func fetchGaming() async throws -> VideoGroup {
-        calls.append(Call(method: "fetchGaming", args: []))
-        if let e = errorToThrow { throw e }
-        return gamingResult
-    }
-
-    func fetchNews() async throws -> VideoGroup {
-        calls.append(Call(method: "fetchNews", args: []))
-        if let e = errorToThrow { throw e }
-        return newsResult
-    }
-
-    func fetchLive() async throws -> VideoGroup {
-        calls.append(Call(method: "fetchLive", args: []))
-        if let e = errorToThrow { throw e }
-        return liveResult
-    }
-
-    func fetchSports() async throws -> VideoGroup {
-        calls.append(Call(method: "fetchSports", args: []))
-        if let e = errorToThrow { throw e }
-        return sportsResult
     }
 
     func fetchUserPlaylists() async throws -> [PlaylistInfo] {

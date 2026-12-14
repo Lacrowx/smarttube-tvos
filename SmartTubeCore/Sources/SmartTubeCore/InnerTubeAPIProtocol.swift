@@ -5,8 +5,8 @@ private let protocolLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
 // MARK: - InnerTubeAPIProtocol
 //
-// The dependency interface for the feed ViewModels (Home, Browse, Search,
-// Playlist) and the player.  Decouples them from the concrete InnerTubeAPI actor
+// The dependency interface for the feed ViewModels (Home, Library, Search,
+// Channel, Playlist) and the player.  Decouples them from the concrete InnerTubeAPI actor
 // so they can be injected with a mock in unit tests.
 //
 // All methods are declared `async` (matching how ViewModels call them).
@@ -19,17 +19,10 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func setAuthToken(_ token: String?) async
 
     // MARK: Home / browse
-    func fetchHome(continuationToken: String?) async throws -> VideoGroup
     func fetchHomeRows(continuationToken: String?) async throws -> [VideoGroup]
     func fetchSubscriptions(continuationToken: String?) async throws -> VideoGroup
     func fetchHistory(continuationToken: String?) async throws -> VideoGroup
     func fetchShorts() async throws -> VideoGroup
-    func fetchShortsMore(continuationToken: String) async throws -> VideoGroup
-    func fetchMusic() async throws -> VideoGroup
-    func fetchGaming() async throws -> VideoGroup
-    func fetchNews() async throws -> VideoGroup
-    func fetchLive() async throws -> VideoGroup
-    func fetchSports() async throws -> VideoGroup
 
     // MARK: Library
     func fetchUserPlaylists() async throws -> [PlaylistInfo]
@@ -89,16 +82,6 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
 // MARK: - Default-parameter convenience wrappers
 
 public extension InnerTubeAPIProtocol {
-
-    /// Fetches the flat recommended home feed from the first page.
-    func fetchHome() async throws -> VideoGroup {
-        try await fetchHome(continuationToken: nil)
-    }
-
-    /// Fetches the home-feed row shelves from the first page.
-    func fetchHomeRows() async throws -> [VideoGroup] {
-        try await fetchHomeRows(continuationToken: nil)
-    }
 
     /// Fetches the subscriptions feed from the first page.
     func fetchSubscriptions() async throws -> VideoGroup {

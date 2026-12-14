@@ -27,7 +27,7 @@ extension InnerTubeAPI {
     /// Lightweight channel thumbnail fetch.
     /// Requests the About tab (params `EgVhYm91dA==`) which returns only channel
     /// metadata (no video grid), making the response much smaller than a full channel page.
-    /// Used by BrowseViewModel.enrichChannelAvatars() to patch avatar URLs into the
+    /// Used by LibraryViewModel.enrichChannelAvatars() to patch avatar URLs into the
     /// channel list after the initial fast tile-based load.
     public func fetchChannelThumbnailURL(channelId: String) async throws -> URL? {
         let resolvedId: String

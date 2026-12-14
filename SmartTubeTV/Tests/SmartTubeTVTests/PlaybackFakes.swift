@@ -95,17 +95,10 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     // MARK: Feeds (unused by the player)
 
     func setAuthToken(_ token: String?) {}
-    func fetchHome(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
     func fetchHomeRows(continuationToken: String?) -> [VideoGroup] { [] }
     func fetchSubscriptions(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
     func fetchHistory(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
     func fetchShorts() throws -> VideoGroup { throw APIError.unavailable("feed") }
-    func fetchShortsMore(continuationToken: String) throws -> VideoGroup { throw APIError.unavailable("feed") }
-    func fetchMusic() throws -> VideoGroup { throw APIError.unavailable("feed") }
-    func fetchGaming() throws -> VideoGroup { throw APIError.unavailable("feed") }
-    func fetchNews() throws -> VideoGroup { throw APIError.unavailable("feed") }
-    func fetchLive() throws -> VideoGroup { throw APIError.unavailable("feed") }
-    func fetchSports() throws -> VideoGroup { throw APIError.unavailable("feed") }
     func fetchUserPlaylists() -> [PlaylistInfo] { [] }
     func addToPlaylist(playlistId: String, videoId: String) {}
     func removeFromPlaylist(playlistId: String, setVideoId: String) {}
