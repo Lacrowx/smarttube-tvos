@@ -80,7 +80,11 @@ extension WebMRemuxServer {
                 }
             }
             var results = [[UInt8]?](repeating: nil, count: parts.count)
-            for await (position, data) in group { results[position] = data }
+            for await (position, data) in group {
+                // One missing part fails the segment: the others' downloads are wasted.
+                if data == nil { group.cancelAll() }
+                results[position] = data
+            }
             return results
         }
         guard results.allSatisfy({ $0 != nil }) else { return nil }

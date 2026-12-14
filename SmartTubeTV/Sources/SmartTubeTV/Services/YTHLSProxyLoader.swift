@@ -93,13 +93,15 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         proxyLog.notice("[HLSProxy] GET \(realURL.logDescription, privacy: .public)")
 
         let key = ObjectIdentifier(loadingRequest)
-        let task = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
-            guard let self else { return }
+        // Holds the loader until the request is answered: a released loader left AVPlayer
+        // waiting for an answer that never came.
+        let task = URLSession.shared.dataTask(with: request) { data, response, error in
             defer {
                 self.lock.lock()
                 self.activeTasks.removeValue(forKey: key)
                 self.lock.unlock()
             }
+            guard !loadingRequest.isCancelled else { return }
 
             if let error {
                 proxyLog.error("[HLSProxy] URLSession error: \(error.localizedDescription)")
@@ -218,7 +220,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             var hasEndlist = false
 
             for rawLine in rawLines {
-                let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+                let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
                 if trimmed == "#EXTM3U" {
                     fixedLines.append(rawLine)
                     fixedLines.append("__TARGETDURATION_PLACEHOLDER__")
