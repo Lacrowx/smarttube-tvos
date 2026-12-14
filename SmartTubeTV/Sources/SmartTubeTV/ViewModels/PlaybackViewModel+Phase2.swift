@@ -100,6 +100,8 @@ extension PlaybackViewModel {
         if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
         likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
         publishedAt = nextInfo?.publishedAt
+        nextTitle = nextInfo?.title
+        nextDescription = nextInfo?.description
         reportedSubscription = nextInfo?.isSubscribed.map { (video.id, $0) }
         if hasAuthToken {
             Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }

@@ -13,12 +13,21 @@ struct ShortsPresentation: Identifiable {
 
 // MARK: - ChannelDestination
 //
-// Identifiable wrapper used to drive navigationDestination(item:) for channel navigation
-// triggered by a card's "Open Channel" (`OpenChannelAction`).
+// The channel page the player shows over itself (More › Go to Channel).
 
 struct ChannelDestination: Identifiable, Hashable {
     let channelId: String
     var id: String { channelId }
+}
+
+// MARK: - App language
+
+extension Locale {
+    /// The language the app's text is shown in, which may not be the device's: numbers next to
+    /// that text are formatted to match it.
+    static var appLanguage: Locale {
+        Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+    }
 }
 
 // MARK: - Shared layout constants
@@ -115,6 +124,7 @@ enum AppSymbol {
     static let nextTrack = "forward.end.fill"
     static let nextChapter = "forward.end.alt.fill"
     static let thumbsUp = "hand.thumbsup"
+    static let thumbsUpFilled = "hand.thumbsup.fill"
     static let thumbsDown = "hand.thumbsdown"
 
     // MARK: - Player menus (tvOS transport bar)

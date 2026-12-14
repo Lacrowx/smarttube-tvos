@@ -45,6 +45,8 @@ final class TVNativePressShortcut: NSObject, UIGestureRecognizerDelegate {
     }
     /// Kept up to date from AVPlayerViewController's delegate.
     var transportBarVisible = false
+    /// Replaces the rule that the press is this shortcut's while the transport bar is hidden.
+    var receivesPress: (() -> Bool)?
 
     private let recognizer = UITapGestureRecognizer()
     private let action: () -> Void
@@ -65,7 +67,7 @@ final class TVNativePressShortcut: NSObject, UIGestureRecognizerDelegate {
 
     /// Decided when the press starts: AVKit shows the transport bar during the press itself.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive press: UIPress) -> Bool {
-        !transportBarVisible
+        receivesPress?() ?? !transportBarVisible
     }
 
     /// AVKit's own handling of the press (it shows the transport bar) waits until the tap fails.

@@ -116,7 +116,7 @@ extension PlaybackViewModel {
                 } else {
                     playerLog.notice("Autoplay (queue, shuffle): exhausted, falling back to recommendations")
                     await CurrentQueueStore.shared.clear()
-                    autoplayFromRecommendations()
+                    await autoplayFromRecommendations()
                 }
             } else {
                 if let next = await CurrentQueueStore.shared.videoAt(index: idx + 1) {
@@ -127,20 +127,20 @@ extension PlaybackViewModel {
                 } else {
                     playerLog.notice("Autoplay (queue): exhausted, falling back to recommendations")
                     await CurrentQueueStore.shared.clear()
-                    autoplayFromRecommendations()
+                    await autoplayFromRecommendations()
                 }
             }
             return
         }
         if await playUpNextPick() { return }
-        autoplayFromRecommendations()
+        await autoplayFromRecommendations()
     }
 
     /// Falls back to a recommended video when there's no active queue (or the
     /// queue has just been exhausted): shuffles from `relatedVideos` if shuffle
-    /// is enabled, otherwise autoplays the first related video if autoplay is
-    /// enabled, otherwise marks the video as ended.
-    private func autoplayFromRecommendations() {
+    /// is enabled, otherwise autoplays the first related video after the Up Next
+    /// countdown if autoplay is enabled, otherwise marks the video as ended.
+    private func autoplayFromRecommendations() async {
         if settings.shuffleEnabled, !relatedVideos.isEmpty {
             let pick = relatedVideos[Int.random(in: 0..<relatedVideos.count)]
             playerLog.notice("Shuffle: loading id=\(pick.id)")
@@ -152,6 +152,7 @@ extension PlaybackViewModel {
             videoEnded = true
             return
         }
+        guard await countDownToUpNext(next) else { return }
         playerLog.notice("Autoplay: loading next video id=\(next.id)")
         AppLogger.logIntendedVideo(id: next.id, title: next.title)
         load(video: next)

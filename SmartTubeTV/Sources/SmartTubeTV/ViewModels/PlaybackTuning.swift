@@ -25,4 +25,6 @@ enum PlaybackTuning {
     static let rqhExemptTrackLoadTimeout: Duration = .seconds(2)
     /// How long the 128 KB probe of an `rqh=1` file may take before the CDN counts as stalling.
     static let rqhProbeTimeout: Duration = .milliseconds(1500)
+    /// How long the Up Next card counts down before autoplay starts the recommendation.
+    static let upNextCountdownSeconds = 8
 }

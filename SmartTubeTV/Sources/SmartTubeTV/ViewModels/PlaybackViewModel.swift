@@ -35,6 +35,9 @@ public final class PlaybackViewModel {
     /// When the playing video was published, from its `/next` response. The `Video` the player
     /// was opened with may not know (opened from the Top Shelf, or a history entry).
     public internal(set) var publishedAt: Date?
+    /// The title and description from the `/next` response, in English like the feeds' titles.
+    var nextTitle: String?
+    var nextDescription: String?
     public internal(set) var isLoading: Bool = false {
         didSet { if !isLoading { retryStatusMessage = nil } }
     }
@@ -189,6 +192,8 @@ public final class PlaybackViewModel {
     /// Oldest first.
     var history: [Video] = []
     var currentVideo: Video?
+    /// The title a video was uploaded with, once `OriginalTitles` has it (see `displayTitle`).
+    var originalTitle: (videoId: String, title: String)?
     /// When "Keep up with live" last jumped to the live edge.
     @ObservationIgnored var lastLiveCatchUp: Date?
 
@@ -232,6 +237,10 @@ public final class PlaybackViewModel {
     var endObserverTask: Task<Void, Never>?
     /// Picks and loads what plays after the current video ended (see `handlePlaybackEnd()`).
     var playbackEndTask: Task<Void, Never>?
+    /// The recommendation the Up Next card counts down to (`countDownToUpNext(_:)`).
+    var upNext: UpNextCountdown?
+    /// Tests set 0: the recommendation then plays at once, with no card.
+    var upNextCountdownSeconds = PlaybackTuning.upNextCountdownSeconds
     var stallObserverTask: Task<Void, Never>?
     /// Observes `AVPlayerItem.duration` via KVO after `.readyToPlay` for HLS streams
     /// where the duration is `.invalid` at ready-time and arrives later. Cancelled in `stop()`.

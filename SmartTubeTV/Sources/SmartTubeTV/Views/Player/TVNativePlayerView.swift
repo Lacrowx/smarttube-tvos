@@ -40,6 +40,8 @@ struct TVNativePlayerState: Equatable {
     var watchLater: TVNativeWatchLaterState?
     /// Settings: Up on the remote jumps to the next chapter while the controls are hidden.
     var upSkipsToNextChapter: Bool
+    /// The recommendation the Up Next card counts down to; Select plays it at once.
+    var upNextVideoId: String?
 
     @MainActor init(vm: PlaybackViewModel, video: Video, settings: AppSettings) {
         formats = vm.availableFormats
@@ -56,7 +58,7 @@ struct TVNativePlayerState: Equatable {
         hasPrevious = vm.hasPrevious
         statsVisible = vm.statsForNerdsVisible
         let current = vm.playerInfo?.video ?? video
-        description = current.description ?? ""
+        description = vm.nextDescription ?? current.description ?? ""
         likeStatus = vm.likeStatus
         voteCounts = vm.voteCounts
         sleepTimerMinutes = vm.sleepTimerMinutes
@@ -66,6 +68,7 @@ struct TVNativePlayerState: Equatable {
         subscribed = vm.subscribedToCurrentChannel
         watchLater = vm.hasAuthToken ? TVNativeWatchLaterState(of: vm.currentVideo ?? video) : nil
         upSkipsToNextChapter = settings.upSkipsToNextChapter
+        upNextVideoId = vm.upNext?.video.id
     }
 }
 
@@ -117,32 +120,41 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         controller.appliesPreferredDisplayCriteriaAutomatically = false
         // The system speed menu offers the app's speeds, including the in-between steps.
         controller.speeds = AppSettings.availableSpeeds.map { speed in
-            AVPlaybackSpeed(rate: Float(speed), localizedName: speed.formatted() + "×")
+            AVPlaybackSpeed(rate: Float(speed), localizedName: speed.formatted(.number.locale(.appLanguage)) + "×")
         }
 
         // Captions, the loading placeholder and stats sit under the transport bar.
-        let overlay = UIHostingController(
-            rootView: TVNativeContentOverlay(vm: vm, model: context.coordinator.overlayModel, video: video))
-        overlay.view.backgroundColor = .clear
-        overlay.view.isUserInteractionEnabled = false
-        overlay.view.translatesAutoresizingMaskIntoConstraints = false
-        if let content = controller.contentOverlayView {
-            controller.addChild(overlay)
-            content.addSubview(overlay.view)
-            NSLayoutConstraint.activate([
-                overlay.view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-                overlay.view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-                overlay.view.topAnchor.constraint(equalTo: content.topAnchor),
-                overlay.view.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-            ])
-            overlay.didMove(toParent: controller)
-        }
+        let model = context.coordinator.overlayModel
+        Self.addOverlay(TVNativeContentOverlay(vm: vm, model: model, video: video), to: controller)
+        Self.addOverlay(
+            TVNativeControlsOverlay(vm: vm, model: model, video: video), to: controller, followsSafeArea: false)
 
         context.coordinator.attach(controller: controller, player: vm.player)
         #if DEBUG
         PlaybackDiagnosticsDump.schedule(vm: vm)
         #endif
         return controller
+    }
+
+    /// Fills the controller's content overlay view with `rootView`, under the transport bar.
+    private static func addOverlay(
+        _ rootView: some View, to controller: AVPlayerViewController, followsSafeArea: Bool = true
+    ) {
+        guard let content = controller.contentOverlayView else { return }
+        let overlay = UIHostingController(rootView: rootView)
+        if !followsSafeArea { overlay.safeAreaRegions = [] }
+        overlay.view.backgroundColor = .clear
+        overlay.view.isUserInteractionEnabled = false
+        overlay.view.translatesAutoresizingMaskIntoConstraints = false
+        controller.addChild(overlay)
+        content.addSubview(overlay.view)
+        NSLayoutConstraint.activate([
+            overlay.view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            overlay.view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            overlay.view.topAnchor.constraint(equalTo: content.topAnchor),
+            overlay.view.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+        ])
+        overlay.didMove(toParent: controller)
     }
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
@@ -173,6 +185,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         private var subtitleCheck: Task<Void, Never>?
         private var chapterShortcut: TVNativePressShortcut?
         private var skipShortcut: TVNativePressShortcut?
+        private var upNextShortcut: TVNativePressShortcut?
+        private var focusObservation: Task<Void, Never>?
 
         func attach(controller: AVPlayerViewController, player: AVPlayer) {
             self.controller = controller
@@ -187,6 +201,18 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             skipShortcut = TVNativePressShortcut(.select, on: controller.view) { [weak self] in
                 self?.vm?.skipToastSegment()
             }
+            upNextShortcut = TVNativePressShortcut(.select, on: controller.view) { [weak self] in
+                self?.vm?.playUpNextNow()
+            }
+            // AVKit shows the transport bar when the video ends, with the scrubber focused; a
+            // focused button, tab or info-panel card keeps Select.
+            upNextShortcut?.receivesPress = { [weak self] in self?.videoOrScrubberFocused ?? false }
+            focusObservation = Task { [weak self] in
+                for await note in NotificationCenter.default.notifications(named: UIFocusSystem.didUpdateNotification) {
+                    let context = note.userInfo?[UIFocusSystem.focusUpdateContextUserInfoKey] as? UIFocusUpdateContext
+                    self?.focusMoved(to: context?.nextFocusedView)
+                }
+            }
             itemObservation = player.observe(\.currentItem, options: [.initial, .new]) { [weak self] _, _ in
                 Task { @MainActor in self?.itemChanged() }
             }
@@ -194,6 +220,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
 
         func detach() {
             itemObservation = nil
+            focusObservation?.cancel()
             subtitleCheck?.cancel()
             if let displayID { PlayerDisplayMatcher.shared.release(displayID) }
         }
@@ -221,6 +248,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             }
             chapterShortcut?.isEnabled = state.upSkipsToNextChapter && !state.chapters.isEmpty
             skipShortcut?.isEnabled = state.skipSegment != nil
+            upNextShortcut?.isEnabled = state.upNextVideoId != nil
             segmentStrip.spans = state.segmentMarkers
             // AVKit may build or rebuild its progress bar at any time; a no-op while attached.
             segmentStrip.attach(in: controller.view)
@@ -233,8 +261,34 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         ) {
             chapterShortcut?.transportBarVisible = visible
             skipShortcut?.transportBarVisible = visible
+            upNextShortcut?.transportBarVisible = visible
             overlayModel.transportBarVisible = visible
         }
+
+        /// AVKit labels none of the transport bar's icon buttons; the overlay shows the focused
+        /// one's name above it. Wider controls (the info panel's tabs, menu rows) show their own.
+        private func focusMoved(to view: UIView?) {
+            guard let view, let controller, view.isDescendant(of: controller.view) else {
+                videoOrScrubberFocused = false
+                overlayModel.focusedControl = nil
+                return
+            }
+            videoOrScrubberFocused = view.bounds.width >= controller.view.bounds.width
+            guard let overlay = controller.contentOverlayView, view.bounds.width <= Self.iconButtonMaxWidth,
+                let label = view.accessibilityLabel, !label.isEmpty
+            else {
+                overlayModel.focusedControl = nil
+                return
+            }
+            overlayModel.focusedControl = TVNativeFocusedControl(
+                label: label, frame: view.convert(view.bounds, to: overlay))
+        }
+
+        private static let iconButtonMaxWidth: CGFloat = 140
+
+        /// AVKit's full-width focus container: the video while the transport bar is hidden, the
+        /// scrubber while it shows.
+        private var videoOrScrubberFocused = false
 
         private func itemChanged() {
             let item = player?.currentItem
@@ -274,30 +328,14 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         private func menuItems(
             for state: TVNativePlayerState, vm: PlaybackViewModel, actions: TVNativePlayerActions
         ) -> [UIMenuElement] {
-            var items: [UIMenuElement] = []
-            if state.hasPrevious {
-                items.append(
-                    UIAction(title: "Previous Video", image: UIImage(systemName: AppSymbol.previousTrack)) { _ in
-                        vm.playPrevious()
-                    })
-            }
-            if state.hasNext {
-                items.append(
-                    UIAction(title: "Next Video", image: UIImage(systemName: AppSymbol.nextTrack)) { _ in
-                        vm.playNext()
-                    })
-            }
-            if !state.chapters.isEmpty {
-                // Jump straight to the next chapter without scrubbing (no-op in the last one).
-                items.append(
-                    UIAction(title: "Next Chapter", image: UIImage(systemName: AppSymbol.nextChapter)) { _ in
-                        vm.skipToNextChapter()
-                    })
-            }
-            items.append(
-                UIAction(title: "Comments", image: UIImage(systemName: AppSymbol.comments)) { [weak self] _ in
-                    self?.presentComments(startingAt: nil)
-                })
+            let liked = state.likeStatus == .like
+            var items: [UIMenuElement] = [
+                UIAction(
+                    title: Self.title(liked ? "Liked" : "Like", count: state.voteCounts?.likes),
+                    image: UIImage(systemName: liked ? AppSymbol.thumbsUpFilled : AppSymbol.thumbsUp),
+                    state: liked ? .on : .off
+                ) { _ in vm.like() }
+            ]
             if let captions = captionsMenu(for: state, vm: vm) { items.append(captions) }
             if let audio = audioLanguageMenu(for: state, vm: vm) { items.append(audio) }
             if let quality = qualityMenu(for: state, vm: vm) { items.append(quality) }
@@ -354,13 +392,9 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         private func moreMenu(
             for state: TVNativePlayerState, vm: PlaybackViewModel, actions: TVNativePlayerActions
         ) -> UIMenu {
-            let likeTitle = state.likeStatus == .like ? "Liked" : "Like"
             let dislikeTitle = state.likeStatus == .dislike ? "Disliked" : "Dislike"
             var children: [UIMenuElement] = [
-                UIAction(
-                    title: Self.title(likeTitle, count: state.voteCounts?.likes),
-                    image: UIImage(systemName: AppSymbol.thumbsUp), state: state.likeStatus == .like ? .on : .off
-                ) { _ in vm.like() },
+                navigationSection(for: state, vm: vm),
                 UIAction(
                     title: dislikeTitle,
                     image: UIImage(systemName: AppSymbol.thumbsDown), state: state.likeStatus == .dislike ? .on : .off
@@ -418,6 +452,35 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             return UIMenu(title: "More", image: UIImage(systemName: AppSymbol.more), children: children)
         }
 
+        /// Previous and Next Video, Next Chapter and Comments, at the top of More.
+        private func navigationSection(for state: TVNativePlayerState, vm: PlaybackViewModel) -> UIMenu {
+            var items: [UIMenuElement] = []
+            if state.hasPrevious {
+                items.append(
+                    UIAction(title: "Previous Video", image: UIImage(systemName: AppSymbol.previousTrack)) { _ in
+                        vm.playPrevious()
+                    })
+            }
+            if state.hasNext {
+                items.append(
+                    UIAction(title: "Next Video", image: UIImage(systemName: AppSymbol.nextTrack)) { _ in
+                        vm.playNext()
+                    })
+            }
+            if !state.chapters.isEmpty {
+                // Jump straight to the next chapter without scrubbing (no-op in the last one).
+                items.append(
+                    UIAction(title: "Next Chapter", image: UIImage(systemName: AppSymbol.nextChapter)) { _ in
+                        vm.skipToNextChapter()
+                    })
+            }
+            items.append(
+                UIAction(title: "Comments", image: UIImage(systemName: AppSymbol.comments)) { [weak self] _ in
+                    self?.presentComments(startingAt: nil)
+                })
+            return UIMenu(options: .displayInline, children: items)
+        }
+
         /// "Like · 12K"; just "Like" when the count isn't known.
         private static func title(_ action: String, count: Int?) -> String {
             guard let count else { return action }
@@ -449,15 +512,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             Task { [weak self] in
                 do {
                     try await WatchLaterMembershipStore.shared.save(video, api: vm.api)
-                    self?.showNotice(
-                        title: String(localized: "Saved to Watch Later", bundle: .module),
-                        message: String(
-                            localized: "\"\(video.title)\" was added to your Watch Later playlist.", bundle: .module))
+                    self?.showNotice(String(localized: "Saved to Watch Later", bundle: .module))
                 } catch {
                     nativeLog.error("[native] save to Watch Later failed: \(error.localizedDescription)")
-                    self?.showNotice(
-                        title: String(localized: "Could Not Save", bundle: .module),
-                        message: error.localizedDescription)
+                    self?.showNotice(String(localized: "Could Not Save", bundle: .module), error: error)
                 }
             }
         }
@@ -467,16 +525,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             Task { [weak self] in
                 do {
                     try await WatchLaterMembershipStore.shared.remove(video, entryToken: entryToken, api: vm.api)
-                    self?.showNotice(
-                        title: String(localized: "Removed from Watch Later", bundle: .module),
-                        message: String(
-                            localized: "\"\(video.title)\" was removed from your Watch Later playlist.",
-                            bundle: .module))
+                    self?.showNotice(String(localized: "Removed from Watch Later", bundle: .module))
                 } catch {
                     nativeLog.error("[native] remove from Watch Later failed: \(error.localizedDescription)")
-                    self?.showNotice(
-                        title: String(localized: "Could Not Remove", bundle: .module),
-                        message: error.localizedDescription)
+                    self?.showNotice(String(localized: "Could Not Remove", bundle: .module), error: error)
                 }
             }
         }
@@ -491,16 +543,12 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 onFinished: { [weak self] result in
                     switch result {
                     case .success(let playlist):
-                        self?.showNotice(
-                            title: String(localized: "Added to Playlist", bundle: .module),
-                            message: String(
-                                localized: "\"\(video.title)\" was added to \"\(playlist.title)\".",
-                                bundle: .module))
+                        let added = String(localized: "Added to Playlist", bundle: .module)
+                        self?.showNotice(added + ": " + playlist.title)
                     case .failure(let error):
                         nativeLog.error("[native] save to playlist failed: \(error.localizedDescription)")
                         self?.showNotice(
-                            title: String(localized: "Could Not Add to Playlist", bundle: .module),
-                            message: error.localizedDescription)
+                            String(localized: "Could Not Add to Playlist", bundle: .module), error: error)
                     }
                 },
                 close: { [weak page] in
@@ -513,11 +561,9 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             presentOverPlayer(page)
         }
 
-        /// The result of a Watch Later or playlist action, as the video card shows it.
-        private func showNotice(title: String, message: String) {
-            let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: String(localized: "OK", bundle: .module), style: .default))
-            presentOverPlayer(alert)
+        /// The result of a Watch Later or playlist action, in a toast over the video.
+        private func showNotice(_ text: String, error: (any Error)? = nil) {
+            overlayModel.notice = [text, error?.localizedDescription].compactMap { $0 }.joined(separator: ": ")
         }
 
         /// Presents `page` from the player once nothing else is: AVKit's info panel (or a closing
@@ -600,184 +646,6 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 nativeLog.notice("[native] comments panel: AVKit presents nothing to close")
                 controller.playbackControlsIncludeInfoViews = false
                 controller.present(page, animated: true)
-            }
-        }
-    }
-}
-
-// MARK: - Content overlay
-
-/// What the content overlay needs from AVKit that the view model doesn't track.
-@MainActor @Observable
-final class TVNativeOverlayModel {
-    /// The player has had an item: the loading placeholder (thumbnail + title) is done.
-    var hadItem = false
-    /// The current item has subtitle renditions, shown by Apple's Subtitles menu instead of
-    /// the app's own captions.
-    var itemHasSubtitles = false
-    /// Apple's controls are on screen: Select belongs to them, so the Skip button hides.
-    var transportBarVisible = false
-}
-
-/// The custom info panel tabs' height (Related, Description).
-enum TVNativeInfoPanel {
-    static let height: CGFloat = 400
-}
-
-/// Drawn in AVPlayerViewController's contentOverlayView: under the transport bar, over the video.
-private struct TVNativeContentOverlay: View {
-    let vm: PlaybackViewModel
-    let model: TVNativeOverlayModel
-    let video: Video
-
-    var body: some View {
-        ZStack {
-            // Until the first item: the video's thumbnail and title. AVKit draws the only spinner
-            // (it shows one even before the player has an item).
-            if !model.hadItem {
-                loadingPlaceholder
-            }
-            if let error = vm.error {
-                // Text over video: the regular glass variant keeps it legible.
-                Text(message(for: error))
-                    .font(.callout)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 1100)
-                    .padding(.horizontal, 32)
-                    .padding(.vertical, 20)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
-            }
-            if let cue = vm.currentCaptionCue, !model.itemHasSubtitles {
-                CaptionCueView(text: cue.text)
-                    .padding(.bottom, 40)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            }
-            // A "show Skip button" segment. Not focusable and not one of AVKit's contextual actions:
-            // those take focus, and with it every press but Select. Select is `skipShortcut`.
-            if vm.currentToastSegment != nil, !model.transportBarVisible {
-                Text("Skip")
-                    .font(.callout.weight(.semibold))
-                    .padding(.horizontal, 56)
-                    .padding(.vertical, 16)
-                    .glassEffect(.regular, in: Capsule())
-                    // In the safe area, which AVKit shrinks to keep clear of its own controls.
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-            }
-            if vm.statsForNerdsVisible {
-                StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
-            }
-            titleBlock
-                .opacity(showsTitle ? 1 : 0)
-                .animation(.easeInOut(duration: 0.35), value: showsTitle)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    // MARK: Title, channel and age
-
-    /// With Apple's controls (the transport bar and its tabs): they fade out as the video plays
-    /// on, and this goes with them.
-    private var showsTitle: Bool { model.transportBarVisible && model.hadItem && vm.error == nil }
-
-    /// The video playing now: this view is built once, with the video the player opened with,
-    /// and autoplay or the queue moves on from it.
-    private var current: Video { vm.currentVideo ?? video }
-
-    private var title: String {
-        vm.playerInfo?.video.title ?? OriginalTitles.shared.cached(current.id) ?? current.title
-    }
-
-    /// "Channel · 3 days ago"; a live or upcoming stream has no age.
-    private var channelAndAge: String {
-        let channel = vm.playerInfo?.video.channelTitle ?? current.channelTitle
-        let isLive = vm.playerInfo?.video.isLive ?? current.isLive
-        let published = isLive || current.isUpcoming ? nil : (current.publishedAt ?? vm.publishedAt)
-        return [channel, published.flatMap { VideoAge.label(publishedAt: $0) }]
-            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    /// Top left, over a shade that keeps white text readable on a bright video.
-    private var titleBlock: some View {
-        ZStack(alignment: .topLeading) {
-            LinearGradient(colors: [.black.opacity(0.65), .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: 320)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title)
-                    .font(.title2.weight(.bold))
-                    .lineLimit(2)
-                if !channelAndAge.isEmpty {
-                    Text(channelAndAge)
-                        .font(.callout.weight(.medium))
-                        .opacity(0.85)
-                        .lineLimit(1)
-                }
-            }
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.6), radius: 6, y: 2)
-            // The safe area's full width; only a title longer than that wraps.
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .allowsHitTesting(false)
-        .accessibilityHidden(!showsTitle)
-    }
-
-    /// A network block says what to do next (sign in, or sign in again).
-    private func message(for error: any Error) -> String {
-        if let apiError = error as? APIError, case .ipBlocked = apiError {
-            return PlaybackBlockGuidance.message(signedIn: vm.hasAuthToken)
-        }
-        return error.localizedDescription
-    }
-
-    private var loadingPlaceholder: some View {
-        ZStack {
-            // The feed's thumbnail is already cached and shows at once; the 1280×720 one
-            // replaces it when it arrives.
-            ZStack {
-                AsyncImage(url: video.thumbnailURL) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.black
-                }
-                TVHighResThumbnail(
-                    urls: [video.maxResThumbnailURL].compactMap { $0 } + video.highResThumbnailFallbackURLs)
-            }
-            .overlay(Color.black.opacity(0.55))
-            .ignoresSafeArea()
-            let title = vm.playerInfo?.video.title ?? OriginalTitles.shared.cached(video.id) ?? video.title
-            if !title.isEmpty {
-                Text(title)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .frame(maxWidth: 1200)
-                    .padding(.top, 220)  // below AVKit's centred spinner
-            }
-        }
-    }
-}
-
-/// Tries `urls` in order (maxresdefault 404s for videos not uploaded in HD) and shows the first
-/// that loads; nothing until then.
-struct TVHighResThumbnail: View {
-    let urls: [URL]
-    @State private var index = 0
-
-    var body: some View {
-        if index < urls.count {
-            AsyncImage(url: urls[index]) { phase in
-                switch phase {
-                case .success(let image):
-                    image.resizable().scaledToFill()
-                case .failure:
-                    Color.clear.onAppear { index += 1 }
-                default:
-                    Color.clear
-                }
             }
         }
     }

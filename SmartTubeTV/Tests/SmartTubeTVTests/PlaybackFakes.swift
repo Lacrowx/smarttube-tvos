@@ -163,7 +163,9 @@ enum PlaybackFixtures {
         settings.historyState = .disabled
         settings.sponsorBlockEnabled = false
         settings.tvVideoCodec = .h264
-        return PlaybackViewModel(api: api, preloadCache: cache, settings: settings)
+        let player = PlaybackViewModel(api: api, preloadCache: cache, settings: settings)
+        player.upNextCountdownSeconds = 0
+        return player
     }
 
     static func video(_ id: String) -> Video { Video(id: id, title: "Title \(id)", channelTitle: "Channel") }

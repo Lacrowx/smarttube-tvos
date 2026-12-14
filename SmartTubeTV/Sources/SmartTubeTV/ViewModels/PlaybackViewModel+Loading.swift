@@ -27,6 +27,7 @@ extension PlaybackViewModel {
             return
         }
         playerLog.notice("[load] active video \(video.id) (\(video.title.prefix(120)))")
+        loadOriginalTitle(of: video.id)
         // Cancel the previous load's tasks so we never have two concurrent API fetches for
         // the same (or different) video running at the same time.
         session.cancelTasks()
@@ -107,6 +108,8 @@ extension PlaybackViewModel {
         error = nil
         playerInfo = nil
         publishedAt = nil
+        nextTitle = nil
+        nextDescription = nil
         // The last video's vote and like count go now, not when this one's arrive.
         likeDislike.setLikeStatus(.none)
         likeDislike.beginCounts(youTubeLikes: nil)
@@ -451,6 +454,7 @@ extension PlaybackViewModel {
         // The load, its retries (a stale exhaustiveRetry must not call replaceCurrentItem after stop() returns),
         // the upgrade, Phase 2 and the prefetch.
         session.cancelTasks()
+        cancelUpNext()
         // Reset isLoading immediately so a same-video re-open via play() does not hit
         // the early-return guard in load() before the cancelled task cleans up.
         isLoading = false
