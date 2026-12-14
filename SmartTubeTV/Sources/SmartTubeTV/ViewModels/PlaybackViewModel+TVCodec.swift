@@ -126,7 +126,11 @@ extension PlaybackViewModel {
     /// VP9: YouTube's VisionOS HLS stream; attemptURL's HLS policy keeps its VP9 variants
     /// whenever the Video Codec choice is not H.264 and the VP9 decoder is available.
     private func tryVP9UHDPlayback(video: Video, info: PlayerInfo) async -> Bool {
-        if await tryAllStreams(video: video, info: info, label: "VisionOS", skipMuxed: true) { return true }
+        if await tryAllStreams(
+            video: video, info: info, attempt: StreamAttempt(.visionOS, .firstChoice), skipMuxed: true)
+        {
+            return true
+        }
         playerLog.notice("[VisionOS/VP9] failed — falling back")
         return false
     }
@@ -193,7 +197,9 @@ extension PlaybackViewModel {
         // The loader is kept only once its item is the player's: a swap that aborts must leave
         // the current item with its own loader.
         let item = AVPlayerItem(asset: asset)
-        if await playPreparedItem(item, for: video, info: info, label: "VisionOS/AV1") {
+        if await playPreparedItem(
+            item, for: video, info: info, label: "\(StreamAttempt(.visionOS, .firstChoice, .av1))")
+        {
             av1PlaylistLoader = loader
             // Quality menu = the AV1 variants in the playlist; picking one caps this item's
             // ABR in place (`PlaybackQualityManager.selectFormat(_:inPlace:)`).

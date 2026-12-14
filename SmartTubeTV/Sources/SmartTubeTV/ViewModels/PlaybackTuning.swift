@@ -18,4 +18,11 @@ enum PlaybackTuning {
     static let fastStartRampDelay: Duration = .milliseconds(800)
     /// How long the progressive file plays before the background AndroidVR upgrade is tried.
     static let progressiveUpgradeDelay: Duration = .milliseconds(700)
+    /// How long a composition's video and audio files may take to load their tracks.
+    static let compositionTrackLoadTimeout: Duration = .seconds(3)
+    /// The same for a client exempt from `rqh=1`, whose stalls are more likely and whose fast
+    /// files load in ~0.4 s.
+    static let rqhExemptTrackLoadTimeout: Duration = .seconds(2)
+    /// How long the 128 KB probe of an `rqh=1` file may take before the CDN counts as stalling.
+    static let rqhProbeTimeout: Duration = .milliseconds(1500)
 }

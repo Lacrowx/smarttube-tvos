@@ -19,7 +19,10 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
     /// - Parameters:
     ///   - allowsVP9: keep SDR VP9 (`vp09.00`) variants and drop the 1080p H.264 cap.
     ///   - allowsHDR: with `allowsVP9`, also keep HDR VP9 (`vp09.02`, PQ) variants.
-    static func resolve(label: String, isHLS: Bool, allowsVP9: Bool = false, allowsHDR: Bool = false) -> Self {
+    static func resolve(
+        source: FallbackSource, isHLS: Bool, allowsVP9: Bool = false, allowsHDR: Bool = false
+    ) -> Self {
+        // Non-HLS files (muxed, DASH) are fetched with the iOS user agent.
         guard isHLS else {
             return Self(
                 userAgent: InnerTubeClients.iOS.userAgent,
@@ -28,29 +31,18 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
                 allowedVideoCodecs: nil
             )
         }
-        if label.localizedCaseInsensitiveContains("visionos") {
+        switch source.profile.hls {
+        case .asServed(let userAgent):
+            return Self(userAgent: userAgent, maximumHeight: nil, filtersMasterManifest: false, allowedVideoCodecs: nil)
+        case .codecFiltered(let userAgent, let maximumH264Height):
             return Self(
-                userAgent: InnerTubeClients.VisionOS.userAgent,
-                maximumHeight: allowsVP9 ? nil : InnerTubeClients.VisionOS.maximumHLSHeight,
+                userAgent: userAgent,
+                maximumHeight: allowsVP9 ? nil : maximumH264Height,
                 filtersMasterManifest: true,
                 allowedVideoCodecs: allowsVP9
                     ? (allowsHDR ? ["avc1", "vp09.00", "vp09.02"] : ["avc1", "vp09.00"]) : ["avc1"]
             )
         }
-        if label.contains("WebSafari") {
-            return Self(
-                userAgent: InnerTubeClients.WebSafari.userAgent,
-                maximumHeight: nil,
-                filtersMasterManifest: false,
-                allowedVideoCodecs: nil
-            )
-        }
-        return Self(
-            userAgent: InnerTubeClients.iOS.userAgent,
-            maximumHeight: nil,
-            filtersMasterManifest: false,
-            allowedVideoCodecs: nil
-        )
     }
 
     /// Opts in to Apple's supplemental VP9 decoder (tvOS 26.2+) on first access and reports
@@ -168,27 +160,22 @@ extension PlaybackViewModel {
     /// Asks one fallback client for the video and tries to play its answer. Returns whether a
     /// stream started; throws the client's request error.
     private func playFallbackSource(_ source: FallbackSource, video: Video, pass: Int) async throws -> Bool {
-        switch source {
-        case .visionOS:
-            let info = try await visionOSInfo(videoId: video.id).get()
-            return await tryAllStreams(video: video, info: info, label: "VisionOS[\(pass)]", skipMuxed: true)
-        case .androidVR:
-            let info = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
-            return await tryAllStreams(video: video, info: info, label: "AndroidVR[\(pass)]", skipMuxed: true)
-        case .iOS:
-            let info = try await api.fetchPlayerInfo(videoId: video.id)
-            await preloadCache.store(playerInfo: info, for: video.id)
-            return await tryAllStreams(video: video, info: info, label: "iOS[\(pass)]", skipMuxed: true)
-        case .androidProgressive:
-            let info = try await api.fetchPlayerInfoAndroid(videoId: video.id)
-            guard info.bestMuxedDownloadURL != nil, isCurrentLoad(video) else { return false }
-            retryStatusMessage = "Using fallback stream\u{2026}"
-            guard await tryAllStreams(video: video, info: info, label: "Android[\(pass)]/muxed") else { return false }
-            // The progressive file is low quality: try AndroidVR again in the background.
-            backgroundUpgradeTask?.cancel()
-            backgroundUpgradeTask = loadBoundTask { [weak self] in await self?.backgroundQualityUpgrade(video: video) }
-            return true
+        let profile = source.profile
+        let info =
+            profile.reusesLoadAnswer
+            ? try await visionOSInfo(videoId: video.id).get() : try await profile.fetch(api, video.id)
+        if profile.cacheable { await preloadCache.store(playerInfo: info, for: video.id) }
+        let attempt = StreamAttempt(source, .cascade(pass: pass))
+        guard profile.playsProgressiveFile else {
+            return await tryAllStreams(video: video, info: info, attempt: attempt, skipMuxed: true)
         }
+        guard info.bestMuxedDownloadURL != nil, isCurrentLoad(video) else { return false }
+        retryStatusMessage = "Using fallback stream\u{2026}"
+        guard await tryAllStreams(video: video, info: info, attempt: attempt) else { return false }
+        // The progressive file is low quality: try AndroidVR again in the background.
+        backgroundUpgradeTask?.cancel()
+        backgroundUpgradeTask = loadBoundTask { [weak self] in await self?.backgroundQualityUpgrade(video: video) }
+        return true
     }
 
     // MARK: - Background upgrade
@@ -221,8 +208,7 @@ extension PlaybackViewModel {
             let vrPos = currentTime
             if vrPos > 0.5 { savedPositionToRestore = vrPos }
             if await tryAllStreams(
-                video: video, info: vrInfo,
-                label: "muxed→upgrade/AndroidVR", skipMuxed: true)
+                video: video, info: vrInfo, attempt: StreamAttempt(.androidVR, .upgrade), skipMuxed: true)
             {
                 playerLog.notice("[upgrade] ✅ quality upgrade via AndroidVR adaptive complete")
                 return
@@ -264,9 +250,10 @@ extension PlaybackViewModel {
     /// - Parameter skipMuxed: When `true`, the muxed direct-MP4 fallback is skipped so that
     ///   the caller can try higher-priority clients before accepting the 360p muxed last-resort.
     func tryAllStreams(
-        video: Video, info: PlayerInfo, label: String,
+        video: Video, info: PlayerInfo, attempt: StreamAttempt,
         skipMuxed: Bool = false
     ) async -> Bool {
+        let label = attempt.description
         let hasHLS = info.hlsURL != nil
         let hasDASH = info.dashURL != nil
         let hasAdaptiveVideo = qualityCapVideoURL(from: info.formats) != nil
@@ -284,7 +271,7 @@ extension PlaybackViewModel {
         // 1. HLS manifest — best quality, native AVPlayer ABR, alternate audio renditions
         if let hlsURL = info.hlsURL {
             playerLog.notice("[\(label)] Trying HLS")
-            if await attemptURL(hlsURL, for: video, info: info, label: "\(label)/HLS") { return true }
+            if await attemptURL(hlsURL, for: video, info: info, attempt: attempt.using(.hls)) { return true }
             playerLog.notice("[\(label)] HLS failed — trying adaptive composition")
         }
 
@@ -304,18 +291,15 @@ extension PlaybackViewModel {
                 // URLSession cannot provide (same class of stall as SABR but shorter timeout).
                 // Skip composition and fall through.
             } else if info.containsRqhAdaptiveFormats {
-                // ANDROID_VR is exempt from CDN rqh=1 enforcement (no GVS_PO_TOKEN_POLICY
-                // defined for android_vr per yt-dlp source). attemptComposition also has
-                // this exemption via isAndroidVR, but it was unreachable from here because
-                // this guard returned early before calling it. Allow VR through directly.
-                let isAndroidVRLabel = label.contains("AndroidVR") || label.contains("ANDROID_VR")
-                if isAndroidVRLabel {
+                // Some clients are exempt from CDN rqh=1 enforcement (ANDROID_VR: no
+                // GVS_PO_TOKEN_POLICY defined for it per yt-dlp source).
+                if attempt.profile.exemptFromRqh {
                     playerLog.notice(
                         "[\(label)] rqh=1 but ANDROID_VR exempt — attempting adaptive composition"
                     )
                     if await attemptComposition(
                         videoURL: videoURL, audioURL: audioURL,
-                        for: video, info: info, label: label)
+                        for: video, info: info, attempt: attempt.using(.composition))
                     {
                         return true
                     }
@@ -328,7 +312,7 @@ extension PlaybackViewModel {
                 playerLog.notice("[\(label)] Trying adaptive composition")
                 if await attemptComposition(
                     videoURL: videoURL, audioURL: audioURL,
-                    for: video, info: info, label: label)
+                    for: video, info: info, attempt: attempt.using(.composition))
                 {
                     return true
                 }
@@ -336,11 +320,11 @@ extension PlaybackViewModel {
                 // was running (confirmed in logs: hls=true stored mid-retry for LSMQ3U1Thzw).
                 // Check before falling through to muxed — HLS gives us multi-audio track support.
                 let freshCachedInfo = await preloadCache.consume(videoId: video.id).playerInfo
-                if let freshHLSURL = freshCachedInfo?.hlsURL, freshHLSURL != info.hlsURL {
+                if let freshCachedInfo, let freshHLSURL = freshCachedInfo.hlsURL, freshHLSURL != info.hlsURL {
                     playerLog.notice("[\(label)] HLS URL appeared in cache after adaptive failed — trying HLS")
                     if await attemptURL(
-                        freshHLSURL, for: video, info: freshCachedInfo!,
-                        label: "\(label)/HLS-late")
+                        freshHLSURL, for: video, info: freshCachedInfo,
+                        attempt: attempt.using(.lateHLS))
                     {
                         return true
                     }
@@ -367,7 +351,7 @@ extension PlaybackViewModel {
                 playerLog.notice(
                     "[\(label)] muxed candidate: itag=\(muxedItag) bitrate=\(muxedBitrate) url=\(muxedURL.logDescription)"
                 )
-                if await attemptURL(muxedURL, for: video, info: info, label: "\(label)/muxed") { return true }
+                if await attemptURL(muxedURL, for: video, info: info, attempt: attempt.using(.muxed)) { return true }
                 playerLog.notice("[\(label)] Muxed failed — no more alternatives for this client")
             }
         }
@@ -379,12 +363,13 @@ extension PlaybackViewModel {
 
     /// Tries a single URL in AVPlayer. Returns true if `.readyToPlay` is received.
     /// `statusStream` finishes after `.readyToPlay`, `.failed` or `PlaybackTuning.itemStatusTimeout`.
-    private func attemptURL(_ url: URL, for video: Video, info: PlayerInfo, label: String) async -> Bool {
+    private func attemptURL(_ url: URL, for video: Video, info: PlayerInfo, attempt: StreamAttempt) async -> Bool {
+        let label = attempt.description
         playerLog.notice("[\(label)]: \(url.logDescription)")
 
-        let isHLSManifest = label.contains("/HLS")
+        let isHLSManifest = attempt.isHLS
         let hlsPolicy = HLSPlaybackPolicy.resolve(
-            label: label, isHLS: isHLSManifest,
+            source: attempt.source, isHLS: isHLSManifest,
             allowsVP9: settings.tvVideoCodec != .h264 && HLSPlaybackPolicy.vp9DecoderAvailable,
             allowsHDR: AVPlayer.eligibleForHDRPlayback
         )
@@ -393,7 +378,7 @@ extension PlaybackViewModel {
         // meanwhile leaves the next video's formats, user agent and quality cap alone.
         var fetchedVariants: (variants: [Int: URL], fromCache: Bool)?
         if let hlsURL = info.hlsURL, url == hlsURL {
-            fetchedVariants = await hlsVariantURLs(for: hlsURL, videoId: video.id, label: label, policy: hlsPolicy)
+            fetchedVariants = await hlsVariantURLs(for: hlsURL, videoId: video.id, attempt: attempt, policy: hlsPolicy)
         }
         // fix235: a stale exhaustiveRetry (cancelled by load() or stop()) must not swap the
         // AVPlayerItem under a correctly-playing video. No await from here to the swap.
@@ -405,14 +390,14 @@ extension PlaybackViewModel {
         }
         playerInfo = info
         // Never reduce quality options for adaptive/HLS streams — preserve the richest set seen.
-        // Exception: muxed fallback (label contains "/muxed") always resets availableFormats to
+        // Exception: the muxed fallback always resets availableFormats to
         // the muxed-only formats. This prevents stale rqh=1-blocked adaptive formats from
         // appearing in the quality picker when they can never actually play.
         // Also reset for the tvOS VP9 stream: an earlier list's AV1 UHD entries would be
         // dropped by its codec filter below and hide the VP9 1440p/2160p entries.
         let maxCurrentHeight = availableFormats.map(\.height).max() ?? 0
         let maxNewHeight = newFormats.map(\.height).max() ?? 0
-        let isMuxedFallback = label.contains("/muxed")
+        let isMuxedFallback = attempt.method == .muxed
         if isMuxedFallback || hlsPolicy.keepsVP9 || newFormats.count > availableFormats.count
             || maxNewHeight > maxCurrentHeight || availableFormats.isEmpty
         {
@@ -557,8 +542,7 @@ extension PlaybackViewModel {
                 let nsErr = item.error as? NSError
                 let failURL = (nsErr?.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.logDescription
                 playerLog.error("❌ [\(label)] AVPlayerItem failed: \(err)")
-                let failedSource = HLSManifestCache.source(forAttemptLabel: label)
-                HLSManifestCache.shared.invalidate(for: video.id, source: failedSource)
+                HLSManifestCache.shared.invalidate(for: video.id, source: attempt.manifestCacheSource)
                 if let failURL {
                     playerLog.error("❌ [\(label)] failing URL: \(failURL)")
                 }
@@ -576,8 +560,9 @@ extension PlaybackViewModel {
     /// Returns true on successful `.readyToPlay`.
     private func attemptComposition(
         videoURL: URL, audioURL: URL,
-        for video: Video, info: PlayerInfo, label: String
+        for video: Video, info: PlayerInfo, attempt: StreamAttempt
     ) async -> Bool {
+        let label = attempt.description
         let videoItag =
             URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
@@ -586,26 +571,15 @@ extension PlaybackViewModel {
             .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
         let videoRqh = videoURL.absoluteString.contains("rqh=1") || videoURL.absoluteString.contains("/rqh/1")
 
-        // Use the client UA that matches the URL's signing client.
-        let clientParam =
-            URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "c" })?.value?.uppercased() ?? ""
+        // The files are signed for the client that answered: fetch them with its user agent.
+        let profile = attempt.profile
+        let clientParam = profile.name
+        let ua = profile.userAgent
 
-        // Skip every rqh=1 stream except AndroidVR's (probed below).
-        let isAndroidVR = clientParam == "ANDROID_VR"
-        if videoRqh && !isAndroidVR {
+        // Skip every rqh=1 stream except an exempt client's (probed below).
+        if videoRqh && !profile.exemptFromRqh {
             playerLog.notice("[\(label)/adaptive] skipping rqh=1 (client=\(clientParam)) — not exempt")
             return false
-        }
-        let ua: String
-        switch clientParam {
-        case "ANDROID_VR": ua = InnerTubeClients.AndroidVR.userAgent
-        case "ANDROID": ua = InnerTubeClients.Android.userAgent
-        case "VISIONOS": ua = InnerTubeClients.VisionOS.userAgent
-        case "TVHTML5": ua = InnerTubeClients.TV.userAgent
-        case "MWEB": ua = InnerTubeClients.MWEB.userAgent
-        case "WEB_CREATOR": ua = InnerTubeClients.Web.userAgent
-        default: ua = InnerTubeClients.iOS.userAgent
         }
 
         playerLog.notice("[\(label)/adaptive] videoItag=\(videoItag) client=\(clientParam) audioItag=\(audioItag)")
@@ -626,11 +600,11 @@ extension PlaybackViewModel {
         // complete 128 KB body arrives, so the 1.5s timeout fires and we bail early.
         //
         // Timing: 128 KB at 148 Mbps ≈ 7 ms; at 10 Mbps ≈ 100 ms; stall → 1.5s.
-        if videoRqh && isAndroidVR {
+        if videoRqh && profile.exemptFromRqh {
             var probeReq = URLRequest(url: videoURL)
             probeReq.setValue(ua, forHTTPHeaderField: "User-Agent")
             probeReq.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
-            probeReq.timeoutInterval = 1.5
+            probeReq.timeoutInterval = PlaybackTuning.rqhProbeTimeout / .seconds(1)
             if let (_, probeResp) = try? await URLSession(configuration: .ephemeral).data(for: probeReq),
                 let http = probeResp as? HTTPURLResponse
             {
@@ -677,14 +651,14 @@ extension PlaybackViewModel {
                 // loadTracks in ~0.4s, so 2s is a safe margin.
                 // fix1/tvOS: 2s validated correct. fix_task240: apply same 2s cap to iOS — log
                 // shows 8s × 2 (race + serial) = 16s wasted on `cnsKl2JouOc` class of video.
-                let isVRAttempt = clientParam == "ANDROID_VR"
-                let timeout: Duration = isVRAttempt ? .seconds(2) : .seconds(3)
+                let timeout =
+                    profile.exemptFromRqh
+                    ? PlaybackTuning.rqhExemptTrackLoadTimeout : PlaybackTuning.compositionTrackLoadTimeout
                 if let box = await LoadedTracks.load(video: videoAsset, audio: audioAsset, timeout: timeout) {
                     vTracks = box.video
                     aTracks = box.audio
                 } else {
-                    let timeoutSec = isVRAttempt ? 2 : 3
-                    let reason = "timed out after \(timeoutSec)s or loadTracks failed"
+                    let reason = "timed out after \(timeout.components.seconds)s or loadTracks failed"
                     playerLog.error("❌ [\(label)/adaptive] loadTracks \(reason) (rqh=\(videoRqh))")
                     return false
                 }

@@ -413,7 +413,8 @@ extension PlaybackViewModel {
                 // in that case (or if AVPlayer 403s) we fall through to exhaustiveRetry.
                 if !info.formats.isEmpty {
                     playerLog.notice("⚠️ adaptive-only iOS response — trying adaptive composition (c=IOS may be rqh=0)")
-                    if await tryAllStreams(video: video, info: info, label: "iOS", skipMuxed: true) { return }
+                    let attempt = StreamAttempt(.iOS, .firstChoice)
+                    if await tryAllStreams(video: video, info: info, attempt: attempt, skipMuxed: true) { return }
                     playerLog.notice("⚠️ iOS adaptive composition failed — retrying exhaustively")
                     await exhaustiveRetry(video: video, originalError: nil)
                     return
@@ -494,8 +495,6 @@ extension PlaybackViewModel {
                 let target = initialMaxH > 0 ? "\(initialMaxH)p" : "Auto"
                 playerLog.notice("[fast-start] initial ABR hint → 360p (preferred target: \(target))")
             }
-            // Observe item status using async/await (withCheckedContinuation is not needed
-            // here since we only need to react to status changes, not await them).
             // BUG-009 fix: replaceCurrentItem BEFORE wiring the observer to avoid a race
             // where statusStream fires with stale state before the item is installed.
             // This matches the already-correct ordering in all fallback/audio-only paths.

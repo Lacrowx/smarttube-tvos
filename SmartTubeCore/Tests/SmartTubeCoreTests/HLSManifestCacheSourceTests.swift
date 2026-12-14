@@ -39,14 +39,4 @@ struct HLSManifestCacheSourceTests {
         #expect(cache.variants(for: "vid", source: "iOS") == nil)
         #expect(cache.variants(for: "other", source: "iOS") == visionOSVariants)
     }
-
-    @Test(arguments: [
-        ("iOS[1]/HLS", "iOS"),
-        ("iOS[2]/HLS-late", "iOS"),
-        ("TVAuth[1]/HLS", "TVAuth"),
-        ("VisionOS", "VisionOS"),
-    ])
-    func sourceComesFromTheAttemptLabel(label: String, source: String) {
-        #expect(HLSManifestCache.source(forAttemptLabel: label) == source)
-    }
 }

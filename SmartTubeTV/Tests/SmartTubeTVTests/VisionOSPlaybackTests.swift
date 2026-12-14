@@ -35,7 +35,7 @@ struct VisionOSPlaybackTests {
 
     @Test("VisionOS HLS uses its matching UA and preserves the master")
     func visionOSHLSClientPolicy() {
-        let policy = HLSPlaybackPolicy.resolve(label: "VisionOS/HLS", isHLS: true)
+        let policy = HLSPlaybackPolicy.resolve(source: .visionOS, isHLS: true)
         #expect(policy.userAgent == InnerTubeClients.VisionOS.userAgent)
         #expect(policy.filtersMasterManifest)
         #expect(policy.allowedVideoCodecs == ["avc1"])
@@ -43,7 +43,7 @@ struct VisionOSPlaybackTests {
 
     @Test("VisionOS with VP9 keeps H.264 + SDR VP9 and drops the 1080p cap")
     func visionOSVP9Policy() {
-        let policy = HLSPlaybackPolicy.resolve(label: "VisionOS/HLS", isHLS: true, allowsVP9: true)
+        let policy = HLSPlaybackPolicy.resolve(source: .visionOS, isHLS: true, allowsVP9: true)
         #expect(policy.filtersMasterManifest)
         #expect(policy.allowedVideoCodecs == ["avc1", "vp09.00"])
         #expect(policy.maximumHeight == nil)
@@ -53,9 +53,9 @@ struct VisionOSPlaybackTests {
 
     @Test("VisionOS with VP9 on an HDR display also keeps HDR VP9.2")
     func visionOSVP9HDRPolicy() {
-        let policy = HLSPlaybackPolicy.resolve(label: "VisionOS/HLS", isHLS: true, allowsVP9: true, allowsHDR: true)
+        let policy = HLSPlaybackPolicy.resolve(source: .visionOS, isHLS: true, allowsVP9: true, allowsHDR: true)
         #expect(policy.allowedVideoCodecs == ["avc1", "vp09.00", "vp09.02"])
-        let noVP9 = HLSPlaybackPolicy.resolve(label: "VisionOS/HLS", isHLS: true, allowsVP9: false, allowsHDR: true)
+        let noVP9 = HLSPlaybackPolicy.resolve(source: .visionOS, isHLS: true, allowsVP9: false, allowsHDR: true)
         #expect(noVP9.allowedVideoCodecs == ["avc1"])
     }
 
@@ -80,7 +80,7 @@ struct VisionOSPlaybackTests {
 
     @Test("VisionOS caps Auto and explicit UHD requests at 1080p")
     func visionOSHeightCap() {
-        let policy = HLSPlaybackPolicy.resolve(label: "VisionOS/HLS", isHLS: true)
+        let policy = HLSPlaybackPolicy.resolve(source: .visionOS, isHLS: true)
         #expect(policy.cappedHeight(requested: nil) == 1080)
         #expect(policy.cappedHeight(requested: 2160) == 1080)
         #expect(policy.cappedHeight(requested: 1440) == 1080)
@@ -89,7 +89,7 @@ struct VisionOSPlaybackTests {
 
     @Test("VisionOS picker exposes only H.264 formats through 1080p")
     func visionOSPickerCompatibility() {
-        let policy = HLSPlaybackPolicy.resolve(label: "VisionOS/HLS", isHLS: true)
+        let policy = HLSPlaybackPolicy.resolve(source: .visionOS, isHLS: true)
         #expect(
             policy.allowsFormat(
                 height: 1080, mimeType: "video/mp4; codecs=\"avc1.64002A\""
@@ -104,10 +104,10 @@ struct VisionOSPlaybackTests {
             ))
     }
 
-    @Test("WebSafari HLS retains its browser UA without a height cap")
-    func webSafariPolicyUnchanged() {
-        let policy = HLSPlaybackPolicy.resolve(label: "WebSafari[1]/HLS", isHLS: true)
-        #expect(policy.userAgent == InnerTubeClients.WebSafari.userAgent)
+    @Test("another client's HLS keeps the iOS UA without a height cap or filter")
+    func asServedPolicy() {
+        let policy = HLSPlaybackPolicy.resolve(source: .iOS, isHLS: true)
+        #expect(policy.userAgent == InnerTubeClients.iOS.userAgent)
         #expect(policy.maximumHeight == nil)
         #expect(!policy.filtersMasterManifest)
     }
@@ -149,19 +149,19 @@ struct VisionOSPlaybackTests {
             fmt(1080, 60, #"video/mp4; codecs="avc1.64002a""#),
             fmt(1080, 60, #"video/webm; codecs="vp9""#),
         ]
-        let vp9 = HLSPlaybackPolicy.resolve(label: "VisionOS/HLS", isHLS: true, allowsVP9: true)
+        let vp9 = HLSPlaybackPolicy.resolve(source: .visionOS, isHLS: true, allowsVP9: true)
         let menu = vp9.menuFormats(from: formats)
         #expect(menu.map(\.height) == [2160, 1440, 1080])
         #expect(menu.map(\.codecShortLabel) == ["VP9", "VP9", "H.264"])
 
-        let h264 = HLSPlaybackPolicy.resolve(label: "VisionOS/HLS", isHLS: true)
+        let h264 = HLSPlaybackPolicy.resolve(source: .visionOS, isHLS: true)
         #expect(!h264.keepsVP9)
         #expect(h264.menuFormats(from: formats).allSatisfy { $0.mimeType.hasPrefix("video/mp4") })
     }
 
     @Test("SDR VP9 WebM formats count as vp09.00 for the codec filter")
     func webmVP9MatchesVP9Filter() {
-        let vp9 = HLSPlaybackPolicy.resolve(label: "VisionOS/HLS", isHLS: true, allowsVP9: true)
+        let vp9 = HLSPlaybackPolicy.resolve(source: .visionOS, isHLS: true, allowsVP9: true)
         #expect(vp9.allowsFormat(height: 2160, mimeType: #"video/webm; codecs="vp9""#))
         #expect(!vp9.allowsFormat(height: 2160, mimeType: #"video/webm; codecs="vp09.02.51.10.01.09.16.09.00""#))
         #expect(!vp9.allowsFormat(height: 2160, mimeType: #"video/mp4; codecs="av01.0.13M.08""#))

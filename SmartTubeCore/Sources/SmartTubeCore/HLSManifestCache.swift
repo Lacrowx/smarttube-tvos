@@ -57,15 +57,4 @@ public struct HLSManifestCache {
     public mutating func invalidate(for videoId: String) {
         cache.invalidate { $0.videoId == videoId }
     }
-
-    /// The stream source of a playback attempt label: the client part without the attempt
-    /// number or the HLS suffix, so `iOS[2]/HLS` and `iOS[1]/HLS-late` share `iOS`.
-    public static func source(forAttemptLabel label: String) -> String {
-        var source = label.replacingOccurrences(of: #"\[\d+\]"#, with: "", options: .regularExpression)
-        for suffix in ["/HLS-late", "/HLS"] where source.hasSuffix(suffix) {
-            source.removeLast(suffix.count)
-            break
-        }
-        return source
-    }
 }
