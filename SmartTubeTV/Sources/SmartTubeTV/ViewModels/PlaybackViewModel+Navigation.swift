@@ -77,14 +77,14 @@ extension PlaybackViewModel {
         load(video: next)
     }
 
-    /// load() pushes the current video back so playNext() can return.
+    /// The video left isn't added to the history, so Previous again goes further back.
     public func playPrevious() {
         guard !history.isEmpty else { return }
         let prev = history.removeLast()
         hasPrevious = !history.isEmpty
         playerLog.notice("playPrevious: id=\(prev.id)")
         AppLogger.logIntendedVideo(id: prev.id, title: prev.title)
-        load(video: prev)
+        load(video: prev, addingCurrentToHistory: false)
     }
 
     public func skipToNextChapter() {

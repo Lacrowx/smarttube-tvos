@@ -8,7 +8,9 @@ private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackViewModel {
 
-    public func load(video: Video) {
+    /// Plays `video`. The video it replaces goes into the history Previous Video goes back
+    /// through, unless `addingCurrentToHistory` is false (Previous Video itself).
+    public func load(video: Video, addingCurrentToHistory: Bool = true) {
         playerLog.notice(
             "[load] load() called — id=\(video.id) currentVideo=\(self.currentVideo?.id ?? "nil") isLoading=\(self.isLoading) player.item=\(self.player.currentItem != nil)"
         )
@@ -133,7 +135,8 @@ extension PlaybackViewModel {
         audioManager.reset()
         endCards = []
 
-        if let prev = currentVideo {
+        // A reload of the same video is no step back.
+        if addingCurrentToHistory, let prev = currentVideo, prev.id != video.id {
             history.append(prev)
         }
         currentVideo = video
