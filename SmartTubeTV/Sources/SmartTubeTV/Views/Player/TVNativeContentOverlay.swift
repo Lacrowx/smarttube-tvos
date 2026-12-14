@@ -62,7 +62,7 @@ struct TVNativeContentOverlay: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
             // A "show Skip button" segment. Not focusable and not one of AVKit's contextual actions:
-            // those take focus, and with it every press but Select. Select is `skipShortcut`.
+            // those take focus, and with it every press but Select. Select is `selectShortcut`.
             if vm.currentToastSegment != nil, !model.transportBarVisible {
                 Text("Skip")
                     .font(.callout.weight(.semibold))
@@ -101,7 +101,7 @@ struct TVNativeContentOverlay: View {
 
     // MARK: Up Next
 
-    /// Select plays the video at once (`upNextShortcut`).
+    /// Select plays the video at once (`selectShortcut`).
     private func upNextCard(_ upNext: UpNextCountdown) -> some View {
         HStack(spacing: 24) {
             ZStack {

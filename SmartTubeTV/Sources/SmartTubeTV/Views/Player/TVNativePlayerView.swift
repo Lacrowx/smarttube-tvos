@@ -205,11 +205,13 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         private var displayID: ObjectIdentifier?
         private var subtitleCheck: Task<Void, Never>?
         private var chapterShortcut: TVNativePressShortcut?
-        private var skipShortcut: TVNativePressShortcut?
-        private var upNextShortcut: TVNativePressShortcut?
+        /// Select for the end screen, the Up Next card and the skip button: one recognizer, as two
+        /// on the same press run in no set order.
+        private var selectShortcut: TVNativePressShortcut?
+        /// What `selectShortcut` does, decided when the press starts (`selectAction`).
+        private var selectTarget: (() -> Void)?
         /// Left and Right (clicks or swipes) highlight an end card; Select opens it.
         private var endScreenShortcuts: [TVNativePressShortcut] = []
-        private var endScreenSelectShortcut: TVNativePressShortcut?
         private var focusObservation: Task<Void, Never>?
 
         func attach(controller: AVPlayerViewController, player: AVPlayer) {
@@ -222,15 +224,14 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 nativeLog.notice("[native] Up → next chapter")
                 vm.skipToNextChapter()
             }
-            skipShortcut = TVNativePressShortcut(.select, on: controller.view) { [weak self] in
-                self?.vm?.skipToastSegment()
+            selectShortcut = TVNativePressShortcut(.select, on: controller.view) { [weak self] in
+                self?.selectTarget?()
             }
-            upNextShortcut = TVNativePressShortcut(.select, on: controller.view) { [weak self] in
-                self?.vm?.playUpNextNow()
+            selectShortcut?.receivesPress = { [weak self] in
+                guard let self else { return false }
+                selectTarget = selectAction()
+                return selectTarget != nil
             }
-            // AVKit shows the transport bar when the video ends, with the scrubber focused; a
-            // focused button, tab or info-panel card keeps Select.
-            upNextShortcut?.receivesPress = { [weak self] in self?.videoOrScrubberFocused ?? false }
             attachEndScreenShortcuts(to: controller.view)
             focusObservation = Task { [weak self] in
                 for await note in NotificationCenter.default.notifications(named: UIFocusSystem.didUpdateNotification) {
@@ -272,10 +273,9 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 TVNativeChapterMarkers.apply(state.chapters, to: player?.currentItem)
             }
             chapterShortcut?.isEnabled = state.upSkipsToNextChapter && !state.chapters.isEmpty
-            skipShortcut?.isEnabled = state.skipSegment != nil
-            upNextShortcut?.isEnabled = state.upNextVideoId != nil && state.endScreenPick == nil
+            selectShortcut?.isEnabled =
+                state.endScreenPick != nil || state.upNextVideoId != nil || state.skipSegment != nil
             for shortcut in endScreenShortcuts { shortcut.isEnabled = state.endScreenPickCount > 0 }
-            endScreenSelectShortcut?.isEnabled = state.endScreenPick != nil
             segmentStrip.spans = state.segmentMarkers
             // AVKit may build or rebuild its progress bar at any time; a no-op while attached.
             segmentStrip.attach(in: controller.view)
@@ -287,8 +287,6 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             with coordinator: any AVPlayerViewControllerAnimationCoordinator
         ) {
             chapterShortcut?.transportBarVisible = visible
-            skipShortcut?.transportBarVisible = visible
-            upNextShortcut?.transportBarVisible = visible
             overlayModel.transportBarVisible = visible
         }
 
@@ -300,12 +298,27 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 endScreenShortcuts.append(
                     TVNativePressShortcut(swipe: step < 0 ? .left : .right, on: view, action: move))
             }
-            endScreenSelectShortcut = TVNativePressShortcut(.select, on: view) { [weak self] in
-                self?.vm?.chooseEndScreenPick { page in self?.actions?.openPage(page) }
-            }
-            for shortcut in endScreenShortcuts + [endScreenSelectShortcut].compactMap({ $0 }) {
+            for shortcut in endScreenShortcuts {
                 shortcut.receivesPress = { [weak self] in self?.endScreenTakesPresses ?? false }
             }
+        }
+
+        /// What Select does now, first match: opens the highlighted end card, plays the Up Next
+        /// video, skips the segment. Nil leaves the press to AVKit.
+        private func selectAction() -> (() -> Void)? {
+            guard let vm, let state = lastState else { return nil }
+            if state.endScreenPick != nil, endScreenTakesPresses {
+                return { [weak self] in vm.chooseEndScreenPick { page in self?.actions?.openPage(page) } }
+            }
+            // AVKit shows the transport bar when the video ends, with the scrubber focused; a
+            // focused button, tab or info-panel card keeps Select.
+            if state.upNextVideoId != nil, state.endScreenPick == nil, videoOrScrubberFocused {
+                return { vm.playUpNextNow() }
+            }
+            if state.skipSegment != nil, !overlayModel.transportBarVisible {
+                return { vm.skipToastSegment() }
+            }
+            return nil
         }
 
         /// The end-screen bubble takes presses while the transport bar is hidden, and once the
