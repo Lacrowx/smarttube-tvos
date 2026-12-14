@@ -53,7 +53,11 @@ struct CaptionsManagerTests {
         manager.selectedCaption = track
         manager.currentCaptionCue = CaptionCue(startTime: 0, endTime: 1, text: "hi")
         manager.captionCues = [CaptionCue(startTime: 0, endTime: 1, text: "hi")]
-        manager.captionFetchTask = Task { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+        // A fetch that only ends when cancelled.
+        let (pending, continuation) = AsyncStream<Void>.makeStream()
+        defer { continuation.finish() }
+        let fetch = Task { for await _ in pending {} }
+        manager.captionFetchTask = fetch
 
         manager.reset()
 
@@ -62,6 +66,7 @@ struct CaptionsManagerTests {
         #expect(manager.currentCaptionCue == nil)
         #expect(manager.captionCues.isEmpty)
         #expect(manager.captionFetchTask == nil)
+        #expect(fetch.isCancelled)
     }
 
     // MARK: - 4. selectCaption(nil) clears selection

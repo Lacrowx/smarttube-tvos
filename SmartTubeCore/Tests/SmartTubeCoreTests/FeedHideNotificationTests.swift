@@ -29,30 +29,25 @@ private func postHideChannel(id: String) {
     )
 }
 
-/// Posts `.hideVideoFromFeed` and waits for the ViewModel's notification
-/// observer task to process it before returning. Pass `until:` when the test
-/// expects a change, so a loaded parallel run polls for it instead of relying
-/// on the fixed delay (only right for "nothing changes" checks).
+/// Posts `.hideVideoFromFeed` until `condition` holds. The ViewModel's observer subscribes
+/// when its task starts, so a single early post could go unseen.
 @MainActor
-private func postHideVideoAndWait(id: String, until condition: (@MainActor () -> Bool)? = nil) async {
-    postHideVideo(id: id)
-    if let condition {
-        await waitForTasks(until: condition)
-    } else {
-        try? await Task.sleep(for: .milliseconds(100))
-    }
+private func postHideVideoAndWait(id: String, until condition: @MainActor () -> Bool) async {
+    await waitForTasks(until: {
+        if condition() { return true }
+        postHideVideo(id: id)
+        return false
+    })
 }
 
-/// Posts `.hideChannelFromFeed` and waits for the ViewModel's notification
-/// observer task to process it before returning. See `postHideVideoAndWait`.
+/// Posts `.hideChannelFromFeed` until `condition` holds. See `postHideVideoAndWait`.
 @MainActor
-private func postHideChannelAndWait(id: String, until condition: (@MainActor () -> Bool)? = nil) async {
-    postHideChannel(id: id)
-    if let condition {
-        await waitForTasks(until: condition)
-    } else {
-        try? await Task.sleep(for: .milliseconds(100))
-    }
+private func postHideChannelAndWait(id: String, until condition: @MainActor () -> Bool) async {
+    await waitForTasks(until: {
+        if condition() { return true }
+        postHideChannel(id: id)
+        return false
+    })
 }
 
 // MARK: - SearchViewModel
@@ -70,14 +65,11 @@ struct SearchViewModelFeedHideTests {
         )
     }
 
-    private func loadedVM(videos: [Video]) async throws -> SearchViewModel {
+    private func loadedVM(videos: [Video]) async -> SearchViewModel {
         let vm = makeVM(videos: videos)
         vm.query = "test query"
         vm.search()
-        let deadline = Date().addingTimeInterval(2)
-        while vm.results.isEmpty && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        await vm.searchTask?.value
         return vm
     }
 
@@ -85,7 +77,7 @@ struct SearchViewModelFeedHideTests {
     func hideVideoRemovesFromResults() async throws {
         let id1 = "search-hide-video-keep-\(UUID().uuidString)"
         let id2 = "search-hide-video-remove-\(UUID().uuidString)"
-        let vm = try await loadedVM(videos: [
+        let vm = await loadedVM(videos: [
             makeVideo(id: id2),
             makeVideo(id: id1),
         ])
@@ -100,18 +92,24 @@ struct SearchViewModelFeedHideTests {
     @Test("hideVideoFromFeed with unknown id does not change results")
     func hideVideoUnknownIdNoChange() async throws {
         let id = "search-no-change-\(UUID().uuidString)"
-        let vm = try await loadedVM(videos: [makeVideo(id: id)])
+        let first = "search-marker1-\(UUID().uuidString)"
+        let second = "search-marker2-\(UUID().uuidString)"
+        let vm = await loadedVM(videos: [makeVideo(id: id), makeVideo(id: first), makeVideo(id: second)])
 
-        await postHideVideoAndWait(id: "search-unknown-\(UUID().uuidString)")
+        // Once `first` is hidden the observer is listening; notifications reach it in order,
+        // so once `second` is hidden the unknown one was handled too.
+        await postHideVideoAndWait(id: first, until: { !vm.results.contains { $0.id == first } })
+        postHideVideo(id: "search-unknown-\(UUID().uuidString)")
+        await postHideVideoAndWait(id: second, until: { !vm.results.contains { $0.id == second } })
 
-        #expect(vm.results.count == 1)
+        #expect(vm.results.map(\.id) == [id])
     }
 
     @Test("hideChannelFromFeed removes all videos from that channel")
     func hideChannelRemovesAllFromChannel() async throws {
         let channel1 = "search-ch-remove-\(UUID().uuidString)"
         let channel2 = "search-ch-keep-\(UUID().uuidString)"
-        let vm = try await loadedVM(videos: [
+        let vm = await loadedVM(videos: [
             makeVideo(id: "va-\(UUID().uuidString)", channelId: channel1),
             makeVideo(id: "vb-\(UUID().uuidString)", channelId: channel1),
             makeVideo(id: "vc-\(UUID().uuidString)", channelId: channel2),
@@ -127,11 +125,21 @@ struct SearchViewModelFeedHideTests {
     @Test("hideChannelFromFeed with unknown channelId does not change results")
     func hideChannelUnknownIdNoChange() async throws {
         let channel = "search-ch-safe-\(UUID().uuidString)"
-        let vm = try await loadedVM(videos: [makeVideo(id: "vd-\(UUID().uuidString)", channelId: channel)])
+        let first = "search-ch-marker1-\(UUID().uuidString)"
+        let second = "search-ch-marker2-\(UUID().uuidString)"
+        let vm = await loadedVM(videos: [
+            makeVideo(id: "vd-\(UUID().uuidString)", channelId: channel),
+            makeVideo(id: "ve-\(UUID().uuidString)", channelId: first),
+            makeVideo(id: "vf-\(UUID().uuidString)", channelId: second),
+        ])
 
-        await postHideChannelAndWait(id: "search-unknown-ch-\(UUID().uuidString)")
+        // Once `first` is hidden the observer is listening; notifications reach it in order,
+        // so once `second` is hidden the unknown one was handled too.
+        await postHideChannelAndWait(id: first, until: { !vm.results.contains { $0.channelId == first } })
+        postHideChannel(id: "search-unknown-ch-\(UUID().uuidString)")
+        await postHideChannelAndWait(id: second, until: { !vm.results.contains { $0.channelId == second } })
 
-        #expect(vm.results.count == 1)
+        #expect(vm.results.map(\.channelId) == [channel])
     }
 }
 
@@ -141,7 +149,7 @@ struct SearchViewModelFeedHideTests {
 @MainActor
 struct ChannelViewModelFeedHideTests {
 
-    private func loadedVM(videos: [Video]) async throws -> ChannelViewModel {
+    private func loadedVM(videos: [Video]) async -> ChannelViewModel {
         let mock = MockInnerTubeAPI()
         mock.channelResult = (
             Channel(id: "ch_root", title: "Root Channel"),
@@ -149,10 +157,7 @@ struct ChannelViewModelFeedHideTests {
         )
         let vm = ChannelViewModel(api: mock)
         vm.load(channelId: "ch_root")
-        let deadline = Date().addingTimeInterval(2)
-        while vm.videos.isEmpty && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        await waitForTasks(until: { vm.videos.count == videos.count })
         return vm
     }
 
@@ -160,7 +165,7 @@ struct ChannelViewModelFeedHideTests {
     func hideVideoRemovesFromChannelVideos() async throws {
         let id1 = "ch-keep-\(UUID().uuidString)"
         let id2 = "ch-remove-\(UUID().uuidString)"
-        let vm = try await loadedVM(videos: [
+        let vm = await loadedVM(videos: [
             makeVideo(id: id2),
             makeVideo(id: id1),
         ])
@@ -176,7 +181,7 @@ struct ChannelViewModelFeedHideTests {
     func hideChannelRemovesAllFromChannelVideos() async throws {
         let ch1 = "chvm-remove-\(UUID().uuidString)"
         let ch2 = "chvm-keep-\(UUID().uuidString)"
-        let vm = try await loadedVM(videos: [
+        let vm = await loadedVM(videos: [
             makeVideo(id: "va-\(UUID().uuidString)", channelId: ch1),
             makeVideo(id: "vb-\(UUID().uuidString)", channelId: ch2),
         ])
@@ -199,15 +204,12 @@ private struct EmptyQueueLoader: QueuedPlaylistLoader {
 @MainActor
 struct PlaylistViewModelFeedHideTests {
 
-    private func loadedVM(videos: [Video]) async throws -> PlaylistViewModel {
+    private func loadedVM(videos: [Video]) async -> PlaylistViewModel {
         let mock = MockInnerTubeAPI()
         mock.playlistVideosResult = VideoGroup(title: "Playlist", videos: videos)
         let vm = PlaylistViewModel(api: mock, queueLoader: EmptyQueueLoader())
         vm.load(playlistId: "pl_test_123")
-        let deadline = Date().addingTimeInterval(2)
-        while vm.videos.isEmpty && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        await waitForTasks(until: { vm.videos.count == videos.count })
         return vm
     }
 
@@ -215,7 +217,7 @@ struct PlaylistViewModelFeedHideTests {
     func hideVideoRemovesFromPlaylist() async throws {
         let id1 = "pl-keep-\(UUID().uuidString)"
         let id2 = "pl-remove-\(UUID().uuidString)"
-        let vm = try await loadedVM(videos: [
+        let vm = await loadedVM(videos: [
             makeVideo(id: id2),
             makeVideo(id: id1),
         ])
@@ -231,7 +233,7 @@ struct PlaylistViewModelFeedHideTests {
     func hideChannelRemovesFromPlaylist() async throws {
         let ch1 = "plch-remove-\(UUID().uuidString)"
         let ch2 = "plch-keep-\(UUID().uuidString)"
-        let vm = try await loadedVM(videos: [
+        let vm = await loadedVM(videos: [
             makeVideo(id: "va-\(UUID().uuidString)", channelId: ch1),
             makeVideo(id: "vb-\(UUID().uuidString)", channelId: ch1),
             makeVideo(id: "vc-\(UUID().uuidString)", channelId: ch2),

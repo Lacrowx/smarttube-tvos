@@ -146,17 +146,17 @@ struct PlaylistsTests {
         let api = InnerTubeAPI()
         let playlists = try await api.parsePlaylistsForTesting(mockLibraryResponse)
 
-        // Give the logging subsystem a moment to flush the entry.
-        try await Task.sleep(for: .milliseconds(200))
-
         let store = try OSLogStore(scope: .currentProcessIdentifier)
         let position = store.position(date: before)
-        let entries = try store.getEntries(at: position)
-            .compactMap { $0 as? OSLogEntryLog }
-            .filter { $0.subsystem == appSubsystem && $0.category == "InnerTube" }
-
         let countMessage = "\(playlists.count) playlists"
-        let matched = entries.contains { $0.composedMessage.contains(countMessage) }
-        #expect(matched, "Expected a log entry containing '\(countMessage)'")
+        // The entry shows up in the store once the logging subsystem has flushed it.
+        await waitForTasks(until: {
+            guard let entries = try? store.getEntries(at: position) else { return false }
+            return entries.contains { entry in
+                guard let log = entry as? OSLogEntryLog else { return false }
+                return log.subsystem == appSubsystem && log.category == "InnerTube"
+                    && log.composedMessage.contains(countMessage)
+            }
+        })
     }
 }

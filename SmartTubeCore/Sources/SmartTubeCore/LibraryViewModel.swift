@@ -59,7 +59,7 @@ public final class LibraryViewModel {
     /// Settings › History off: the History section shows nothing.
     private var historyEnabled = true
     private var generation = 0
-    private var loadTask: Task<Void, Never>?
+    private(set) var loadTask: Task<Void, Never>?  // internal for tests
     private var pageTask: Task<Void, Never>?
     private var enrichTask: Task<Void, Never>?
     private var observerTasks: [Task<Void, Never>] = []

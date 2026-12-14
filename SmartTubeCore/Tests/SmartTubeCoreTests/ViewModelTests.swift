@@ -252,33 +252,6 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
 // MARK: - Helpers
 
-/// Yields control enough times so internal @MainActor Tasks spawned by
-/// the ViewModel can complete against an immediately-returning mock API.
-///
-/// Without `until:`, this is a fixed delay (3 yields + 50ms) — fine when the
-/// global executor is lightly loaded, but flaky under heavy parallel test
-/// contention (confirmed: running the full `swift test` suite reliably
-/// produced failures here that a `--filter ViewModelTests --no-parallel` run
-/// never does — the underlying async work just hadn't completed yet when the
-/// fixed delay elapsed). Pass `until:` for any assertion that depends on a
-/// specific condition to poll for it directly instead of guessing a delay.
-@MainActor
-// 10 s, not 2: the hosted CI runner is slow enough under `swift test --parallel` that loads
-// took longer than 2 s. The poll returns as soon as the condition holds.
-func waitForTasks(timeout: TimeInterval = 10, until condition: (@MainActor () -> Bool)? = nil) async {
-    guard let condition else {
-        for _ in 0..<3 { await Task.yield() }
-        try? await Task.sleep(for: .milliseconds(50))
-        return
-    }
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
-        await Task.yield()
-        if condition() { return }
-        try? await Task.sleep(for: .milliseconds(10))
-    }
-}
-
 private func makeVideo(_ id: String) -> Video {
     Video(id: id, title: "Video \(id)", channelTitle: "Channel")
 }
@@ -305,22 +278,22 @@ struct SearchViewModelTests {
         let vm = makeSearchViewModel(api: mock)
         vm.query = "swift programming"
         vm.search()
-        await waitForTasks()
+        await vm.searchTask?.value
 
         #expect(!vm.results.isEmpty)
         #expect(vm.results[0].id == "result_AAAAA")
     }
 
     @Test("search() with whitespace-only query is a no-op")
-    func searchWithWhitespaceOnlyIsNoOp() async {
+    func searchWithWhitespaceOnlyIsNoOp() {
         let mock = MockInnerTubeAPI()
         mock.searchResult = VideoGroup(title: "Results", videos: [makeVideo("result_AAAAA")])
 
         let vm = makeSearchViewModel(api: mock)
         vm.query = "   "
         vm.search()
-        await waitForTasks()
 
+        #expect(vm.searchTask == nil)
         #expect(vm.results.isEmpty)
         #expect(!mock.calls.contains { $0.method == "search" })
     }
@@ -335,12 +308,12 @@ struct SearchViewModelTests {
         let vm = makeSearchViewModel(api: mock)
         vm.query = "test"
         vm.search()
-        await waitForTasks()
+        await vm.searchTask?.value
 
         // Now set up page 2 and trigger loadMore
         mock.searchResult = page2
         vm.loadMore()
-        await waitForTasks()
+        await vm.searchTask?.value
 
         #expect(vm.results.count == 2)
         let ids = vm.results.map(\.id)
@@ -356,7 +329,7 @@ struct SearchViewModelTests {
         let vm = makeSearchViewModel(api: mock)
         vm.query = "query"
         vm.search()
-        await waitForTasks()
+        await vm.searchTask?.value
 
         #expect(!vm.isLoading)
     }
@@ -369,13 +342,13 @@ struct SearchViewModelTests {
         let vm = makeSearchViewModel(api: mock)
         vm.query = "swift"
         vm.search()
-        await waitForTasks()
+        await vm.searchTask?.value
 
         let beforeCount = mock.calls.filter { $0.method == "search" }.count
         var filter = SearchFilter()
         filter.sortOrder = .viewCount
         vm.applyFilter(filter)
-        await waitForTasks()
+        await vm.searchTask?.value
 
         let afterCount = mock.calls.filter { $0.method == "search" }.count
         #expect(afterCount > beforeCount)
@@ -425,12 +398,12 @@ struct PlaylistViewModelTests {
 
         let vm = PlaylistViewModel(api: mock)
         vm.load(playlistId: "PLtest1234567")
-        await waitForTasks()
+        await waitForTasks(until: { vm.videos.first?.id == "vid_AAAAAAA" })
 
         // Refresh — should clear and re-fetch
         mock.playlistVideosResult = VideoGroup(title: "PL", videos: [makeVideo("vid_BBBBBBB")])
         vm.load(playlistId: "PLtest1234567", refresh: true)
-        await waitForTasks()
+        await waitForTasks(until: { vm.videos.first?.id == "vid_BBBBBBB" })
 
         #expect(vm.videos.count == 1)
         #expect(vm.videos[0].id == "vid_BBBBBBB")
@@ -446,12 +419,12 @@ struct PlaylistViewModelTests {
 
         let vm = PlaylistViewModel(api: mock)
         vm.load(playlistId: "PLtest1234567")
-        await waitForTasks()
+        await waitForTasks(until: { vm.videos.count == 1 })
 
         // Set up page 2
         mock.playlistVideosResult = VideoGroup(title: "PL", videos: [makeVideo("page2_BBBBB")])
         vm.loadMoreIfNeeded(lastVideo: page1Video)
-        await waitForTasks()
+        await waitForTasks(until: { vm.videos.count == 2 })
 
         #expect(vm.videos.count == 2)
     }
