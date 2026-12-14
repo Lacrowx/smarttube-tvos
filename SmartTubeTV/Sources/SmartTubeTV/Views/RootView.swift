@@ -109,6 +109,7 @@ struct MainTVTabView: View {
                 let section = LibraryView.LibrarySection(rawValue: raw)
             else { return }
             requestedLibrarySection = section
+            paths[.library] = []
             selectedTab = .library
         }
         // The empty states' "Search" buttons.
