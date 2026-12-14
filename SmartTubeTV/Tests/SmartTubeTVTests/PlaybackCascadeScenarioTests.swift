@@ -25,7 +25,7 @@ extension CurrentQueueStoreSharedSuites {
             return "\(client.rawValue) \(videoId)"
         }
 
-        @Test("An iOS answer without stream URLs is replaced by VisionOS's, which is not cached")
+        @Test("An iOS answer without stream URLs is replaced by VisionOS's, asked once and not cached")
         func iOSWithoutURLsUsesVisionOS() async {
             let api = FakePlaybackAPI()
             let cache = FakePreloadCache()
@@ -38,6 +38,8 @@ extension CurrentQueueStoreSharedSuites {
 
             #expect(vm.playerInfo?.video.title == "VisionOS")
             #expect(Array(await api.requests.prefix(2)) == ["iOS \(videoId)", "VisionOS \(videoId)"])
+            // The cascade's VisionOS step reuses that answer instead of asking again.
+            #expect(await api.requests.filter { $0.hasPrefix("VisionOS") }.count == 1)
             // A cached answer is played as an iOS one, so VisionOS's must not be stored.
             #expect(await cache.storedPlayerInfoIds.isEmpty)
         }

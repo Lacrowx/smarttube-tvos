@@ -138,15 +138,21 @@ extension PlaybackViewModel {
     private func retryAudioOnlyWithAndroidVR(
         videoId: String, seekTo seekTime: TimeInterval = 0, liveToggle: Bool = false
     ) async {
-        do {
-            let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: videoId)
-            if let url = vrInfo.bestAdaptiveAudioURL {
-                let success = await tryLoadAudioURL(
-                    url, userAgent: InnerTubeClients.AndroidVR.userAgent, seekTo: seekTime, liveToggle: liveToggle)
-                if success { return }
+        // Every extra player request from a blocked network can extend the block.
+        let networkBlocked = await preloadCache.isPausedForNetworkBlock
+        if blockedWithoutHLS || networkBlocked {
+            audioOnlyLog.notice("Audio-only: blocked network — not asking android_vr")
+        } else {
+            do {
+                let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: videoId)
+                if let url = vrInfo.bestAdaptiveAudioURL {
+                    let success = await tryLoadAudioURL(
+                        url, userAgent: InnerTubeClients.AndroidVR.userAgent, seekTo: seekTime, liveToggle: liveToggle)
+                    if success { return }
+                }
+            } catch {
+                audioOnlyLog.error("Audio-only: android_vr fetch failed: \(error)")
             }
-        } catch {
-            audioOnlyLog.error("Audio-only: android_vr fetch failed: \(error)")
         }
 
         // Both attempts failed.

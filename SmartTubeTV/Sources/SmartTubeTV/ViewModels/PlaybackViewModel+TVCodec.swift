@@ -36,6 +36,12 @@ extension PlaybackViewModel {
         return await task.value
     }
 
+    /// Drops the VisionOS answer (or request) kept for this video, so the next use asks again.
+    func forgetVisionOSAnswer() {
+        tvCodecInfoFetch?.task.cancel()
+        tvCodecInfoFetch = nil
+    }
+
     /// The VisionOS player request, keeping its error: a bot check sends the UHD paths through
     /// the TV sign-in.
     private static func visionOSInfo(

@@ -40,8 +40,7 @@ extension PlaybackViewModel {
     func invalidateStreamCaches(for videoId: String) async {
         await preloadCache.invalidatePlayerInfo(for: videoId)
         HLSManifestCache.shared.invalidate(for: videoId)
-        tvCodecInfoFetch?.task.cancel()
-        tvCodecInfoFetch = nil
+        forgetVisionOSAnswer()
         tvSignInAdaptive = nil
         playerLog.notice("[recovery] invalidated cached stream URLs for \(videoId)")
     }
@@ -148,15 +147,16 @@ extension PlaybackViewModel {
                         ])
                     self.updateNowPlayingPlayback()
                     // Stall recovery: mirror the AVPlayerItemPlaybackStalled path (#193).
-                    // Wait 2 s for the system to self-heal (audio route change, interruption
-                    // resume, etc.), then nudge the pipeline if still stalled. Guard on
+                    // Wait (`PlaybackTuning.stallSelfHealWait`) for the system to self-heal
+                    // (audio route change, interruption resume, etc.), then nudge the
+                    // pipeline if still stalled. Guard on
                     // !isPlaying (already set above) rather than isPlaying, and also on
                     // !isSwappingItem to avoid interfering with intentional item swaps.
                     // Capped at 3 attempts per item, same as the notification-based path.
                     let recoveryCount = self.stallCount
                     if recoveryCount <= 3 {
                         Task { @MainActor [weak self] in
-                            try? await Task.sleep(nanoseconds: 2_000_000_000)
+                            try? await Task.sleep(for: PlaybackTuning.stallSelfHealWait)
                             guard let self, !self.isPlaying, self.player.rate == 0,
                                 !self.isQualityChangePending, !self.isSwappingItem
                             else { return }

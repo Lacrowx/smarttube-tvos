@@ -61,17 +61,7 @@ extension PlaybackViewModel {
             // observer on the still-alive item.
             setupRateObserver()
             setupPlaybackFailureObservers()
-            stallObserverTask?.cancel()
-            stallObserverTask = Task { @MainActor [weak self, parkedItem] in
-                let notifications = NotificationCenter.default.notifications(
-                    named: AVPlayerItem.playbackStalledNotification, object: parkedItem
-                )
-                for await _ in notifications {
-                    guard let self, !Task.isCancelled else { return }
-                    self.stallCount += 1
-                    playerLog.notice("[fix12/stall] playbackStalled at t=\(Int(self.currentTime))s #\(self.stallCount)")
-                }
-            }
+            observeStalls(of: parkedItem)
             do {
                 try AVAudioSession.sharedInstance().setActive(true)
             } catch {
@@ -153,8 +143,7 @@ extension PlaybackViewModel {
         retryAttempts = 0
         exhaustiveRetryTask?.cancel()
         exhaustiveRetryTask = nil
-        tvCodecInfoFetch?.task.cancel()
-        tvCodecInfoFetch = nil
+        forgetVisionOSAnswer()
         qualityManager.reset()
         isQualityChangePending = false
         av1PlaylistLoader = nil
@@ -162,6 +151,7 @@ extension PlaybackViewModel {
         webMRemuxServer = nil
         phase2Task?.cancel()
         phase2Task = nil
+        prefetched = nil
         prefetchTask?.cancel()
         prefetchTask = nil
         AVAssetTrackCache.shared.clear()
@@ -320,6 +310,9 @@ extension PlaybackViewModel {
             // Check VideoPreloadCache for all data types. Fresh hits skip the network
             // call entirely; partial hits fill only the missing pieces in parallel.
             let cached = await preloadCache.consume(videoId: video.id)
+            guard isCurrentLoad(video) else { return }
+            // Phase 2 uses it whichever route ends up playing.
+            prefetched = (video.id, cached)
             // Log the full cache verdict as a single line so wrong-video / prefetch-race
             // scenarios are immediately visible in the device log.
             let cacheVerdict =
@@ -437,7 +430,6 @@ extension PlaybackViewModel {
             playerLog.notice(
                 "[sponsorBlock] enabled=\(settings.sponsorBlockEnabled) channelExcluded=\(channelIsExcluded) categories=\(settings.activeSponsorCategories.count)"
             )
-            var sponsorCached = false
             if settings.sponsorBlockEnabled, !channelIsExcluded {
                 if let cachedSegments = cached.sponsorSegments {
                     // Cache hit (fresh or stale) — apply immediately.
@@ -452,15 +444,12 @@ extension PlaybackViewModel {
                     playerLog.notice(
                         "[sponsorBlock] cache \(sbCacheLabel): \(cachedSegments.count) raw -> \(filtered.count) applied"
                     )
-                    // Mark as "not fully cached" only when stale so Phase 2 revalidates.
-                    sponsorCached = !isStaleSponsor
                 } else {
                     playerLog.notice("[sponsorBlock] cache MISS — will fetch in phase2")
                 }
                 // Full miss or stale: Phase 2 will fetch or revalidate.
             } else {
                 playerLog.notice("[sponsorBlock] skipped (disabled or channel excluded)")
-                sponsorCached = true  // disabled/excluded — no fetch needed in Phase 2
             }
 
             // Restore saved watch position (mirrors VideoStateController)
@@ -504,7 +493,7 @@ extension PlaybackViewModel {
             guard isCurrentLoad(video) else { return }
             if isVisionOSInfo {
                 // H.264 setting, or nothing above 1080p: exhaustiveRetry starts with VisionOS's H.264 stream.
-                await exhaustiveRetry(video: video, originalError: nil, playerInfo: info, cached: cached)
+                await exhaustiveRetry(video: video, originalError: nil)
                 return
             }
             // Build player item — preferredStreamURL is guaranteed non-nil here because
@@ -518,7 +507,7 @@ extension PlaybackViewModel {
                     playerLog.notice("⚠️ adaptive-only iOS response — trying adaptive composition (c=IOS may be rqh=0)")
                     if await tryAllStreams(video: video, info: info, label: "iOS", skipMuxed: true) { return }
                     playerLog.notice("⚠️ iOS adaptive composition failed — retrying exhaustively")
-                    await exhaustiveRetry(video: video, originalError: nil, playerInfo: info, cached: cached)
+                    await exhaustiveRetry(video: video, originalError: nil)
                     return
                 }
                 playerLog.error("❌ No stream URL after successful parse (should not happen)")
@@ -532,7 +521,7 @@ extension PlaybackViewModel {
             if info.hlsURL == nil {
                 playerLog.notice(
                     "⚠️ iOS response: no HLS — routing to exhaustiveRetry for adaptive quality before muxed fallback")
-                await exhaustiveRetry(video: video, originalError: nil, playerInfo: info, cached: cached)
+                await exhaustiveRetry(video: video, originalError: nil)
                 return
             }
             // For initial load always use the master HLS manifest so that AVPlayer
@@ -681,70 +670,6 @@ extension PlaybackViewModel {
                 }
             }
 
-            // Observe playback stalls and log them as errors (bug #193).
-            stallObserverTask?.cancel()
-            stallObserverTask = Task { @MainActor [weak self] in
-                let notifications = NotificationCenter.default.notifications(
-                    named: AVPlayerItem.playbackStalledNotification,
-                    object: item
-                )
-                for await _ in notifications {
-                    guard let self, !Task.isCancelled else { return }
-                    self.stallCount += 1
-                    let t = Int(self.currentTime)
-                    playerLog.notice(
-                        "[stall] AVPlayerItemPlaybackStalled at t=\(t)s stall#\(self.stallCount) video=\(self.currentVideo?.id ?? "unknown")"
-                    )
-                    let stallError = NSError(
-                        domain: "SmartTube.PlaybackStall",
-                        code: 0,
-                        userInfo: [
-                            NSLocalizedDescriptionKey:
-                                "AVPlayerItemPlaybackStalled at t=\(t)s (stall #\(self.stallCount))"
-                        ]
-                    )
-                    playerLog.logError(
-                        stallError,
-                        context: [
-                            "video_id": self.currentVideo?.id ?? "unknown",
-                            "stall_at_time": String(t),
-                            "stall_count": String(self.stallCount),
-                            "video_duration": String(Int(self.duration)),
-                            "stall_trigger": "AVPlayerItemPlaybackStalled",
-                        ])
-                    // Stall recovery (#193): wait 2 s for AVPlayer to self-heal;
-                    // if still stalled, nudge the pipeline with a near-zero seek
-                    // + explicit rate restore. Capped at 3 attempts per item.
-                    let recoveryCount = self.stallCount
-                    if recoveryCount <= 3 {
-                        Task { @MainActor [weak self] in
-                            try? await Task.sleep(nanoseconds: 2_000_000_000)
-                            guard let self, self.isPlaying, self.player.rate == 0,
-                                !self.isQualityChangePending
-                            else { return }
-                            let seekT = self.currentTime
-                            playerLog.notice(
-                                "[stall] recovery#\(recoveryCount): seeking to \(seekT)s to flush pipeline")
-                            self.player.seek(
-                                to: CMTime(seconds: seekT, preferredTimescale: 600),
-                                toleranceBefore: .zero,
-                                toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)
-                            ) { [weak self] _ in
-                                Task { @MainActor [weak self] in
-                                    guard let self, self.isPlaying else { return }
-                                    self.player.rate = Float(self.effectivePlaybackSpeed)
-                                    playerLog.notice("[stall] recovery#\(recoveryCount): rate restored")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Audio-only mode: if enabled, replace the HLS item with an audio-only asset.
-            // Falls back to HLS (already in player) on any failure. No-op when disabled.
-            await loadAudioOnlyItemIfEnabled()
-
             // Re-register the remote commands before starting playback.
             // Commands are removed in suspend()/stop(); re-registering here
             // ensures they work when load() is called after a stop().
@@ -758,38 +683,8 @@ extension PlaybackViewModel {
             } catch {
                 playerLog.error("[loadAsync] AVAudioSession setActive(true) failed: \(error.localizedDescription)")
             }
-            syncDefaultRateWithEffectiveSpeed()
-            playerLog.notice(
-                "[loadAsync] setting rate=\(self.effectivePlaybackSpeed) — player.timeControlStatus=\(self.player.timeControlStatus.rawValue) isAudioOnlyMode=\(self.isAudioOnlyMode)"
-            )
-            player.rate = Float(effectivePlaybackSpeed)
-            isPlaying = true
-            playerLog.notice(
-                "[loadAsync] rate set — player.rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue)"
-            )
-            updateNowPlayingInfo()
-            // Only reschedule the auto-hide timer when controls are already visible.
-            // Calling scheduleControlsHide() unconditionally cancels any timer that
-            // was started by a user tap during loading, extending the visible window
-            // unexpectedly and breaking UI tests that wait for the auto-hide.
-            if controlsVisible { scheduleControlsHide() }
-
-            // Phase 2 as a cancellable utility Task. Cancelled on the next load()
-            // or stop() so stale network callbacks never write to a new video's state.
-            let p2Cached = cached
-            let p2Info = info
-            let p2Tracking = trackingInputs(for: video.id)
-            let p2SponsorCached = sponsorCached
-            let p2Video = video
-            phase2Task = Task(priority: .utility) { [weak self] in
-                await self?.loadAsyncPhase2(
-                    video: p2Video,
-                    cached: p2Cached,
-                    info: p2Info,
-                    tracking: p2Tracking,
-                    sponsorCached: p2SponsorCached
-                )
-            }
+            // Audio-only swap, stall watch, rate and Phase 2: the same for every route.
+            await didStartPlayback(item, video: video, info: info)
         } catch {
             // A load replaced or stopped meanwhile leaves the spinner and error to the next one.
             guard isCurrentLoad(video) else { return }

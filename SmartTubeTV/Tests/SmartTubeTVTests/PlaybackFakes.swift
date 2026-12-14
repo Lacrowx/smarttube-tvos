@@ -129,11 +129,16 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
 actor FakePreloadCache: PlaybackPreloadCache {
     private(set) var storedPlayerInfoIds: [String] = []
     private(set) var pausedForNetworkBlock = false
+    private var prefetched: [String: CachedVideoData] = [:]
+
+    /// What `consume(videoId:)` hands out for `videoId` (once, as the real cache does).
+    func preload(_ data: CachedVideoData, for videoId: String) { prefetched[videoId] = data }
 
     func consume(videoId: String) -> CachedVideoData {
-        CachedVideoData(
-            playerInfo: nil, trackingURLs: nil, nextInfo: nil, endCards: nil, sponsorSegments: nil,
-            deArrowBranding: nil, staleFields: [])
+        prefetched.removeValue(forKey: videoId)
+            ?? CachedVideoData(
+                playerInfo: nil, trackingURLs: nil, nextInfo: nil, endCards: nil, sponsorSegments: nil,
+                deArrowBranding: nil, staleFields: [])
     }
     func inFlightPlayerFetch(videoId: String) -> Task<PlayerInfo?, Never>? { nil }
     func store(playerInfo: PlayerInfo, for videoId: String) { storedPlayerInfoIds.append(videoId) }

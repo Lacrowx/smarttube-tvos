@@ -8,4 +8,6 @@ enum PlaybackTuning {
     static let remuxFetchDeadline: Duration = .seconds(20)
     /// How long a new item may stay neither ready nor failed before its route gives up.
     static let itemStatusTimeout: Duration = .seconds(30)
+    /// How long a stalled player gets to recover on its own before a seek nudges it.
+    static let stallSelfHealWait: Duration = .seconds(2)
 }

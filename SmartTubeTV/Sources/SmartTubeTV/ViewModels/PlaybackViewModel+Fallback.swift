@@ -121,9 +121,10 @@ extension PlaybackViewModel {
     /// A second pass runs only when the first one saw a network error, never for "no playable
     /// stream". A blocked-network answer from any client stops the cascade at once and is
     /// shown to the user.
-    func exhaustiveRetry(
-        video: Video, originalError: Error?, playerInfo: PlayerInfo? = nil, cached: CachedVideoData? = nil
-    ) async {
+    ///
+    /// The first pass reuses the VisionOS answer this load already has (the stand-in for an
+    /// iOS answer without URLs, or the VP9/AV1 path's); a later pass asks again for fresh URLs.
+    func exhaustiveRetry(video: Video, originalError: Error?) async {
         var pass = 1
         while true {
             guard isCurrentLoad(video) else { return }
@@ -134,6 +135,7 @@ extension PlaybackViewModel {
 
             // Evict the stale cache entry so each pass gets fresh signed URLs.
             await preloadCache.invalidatePlayerInfo(for: video.id)
+            if pass > 1 { forgetVisionOSAnswer() }
 
             var sawNetworkError = false
             for source in FallbackCascade.sources {
@@ -168,7 +170,7 @@ extension PlaybackViewModel {
     private func playFallbackSource(_ source: FallbackSource, video: Video, pass: Int) async throws -> Bool {
         switch source {
         case .visionOS:
-            let info = try await api.fetchPlayerInfoVisionOS(videoId: video.id)
+            let info = try await visionOSInfo(videoId: video.id).get()
             return await tryAllStreams(video: video, info: info, label: "VisionOS[\(pass)]", skipMuxed: true)
         case .androidVR:
             let info = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
@@ -250,6 +252,8 @@ extension PlaybackViewModel {
             savedPositionToRestore = pos
         }
         retryAttempts = 0
+        // The VisionOS answer's URLs may be what failed.
+        forgetVisionOSAnswer()
         await exhaustiveRetry(video: video, originalError: originalError)
     }
 
@@ -531,6 +535,7 @@ extension PlaybackViewModel {
         for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
             switch status {
             case .readyToPlay:
+                guard isCurrentLoad(video) else { return false }
                 playerLog.notice("[benchmark] readyToPlay — \(label) — videoId=\(video.id) title=\(video.title)")
                 playerLog.notice("✅ [\(label)] readyToPlay")
                 itemBecameReady(item)
@@ -544,9 +549,8 @@ extension PlaybackViewModel {
                         hasError: false
                     )
                 }
-                player.rate = Float(effectivePlaybackSpeed)
-                isPlaying = true
-                launchPhase2(video: video, info: info)
+                await didStartPlayback(item, video: video, info: info)
+                startQualityPrefetch(video: video, info: info)
                 return true
             case .failed:
                 let err = item.error?.logDescription ?? "nil"
@@ -776,6 +780,7 @@ extension PlaybackViewModel {
         for await status in compositeItem.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
             switch status {
             case .readyToPlay:
+                guard isCurrentLoad(video) else { return false }
                 playerLog.notice(
                     "[benchmark] readyToPlay — \(label)/adaptive — videoId=\(video.id) title=\(video.title)")
                 playerLog.notice("✅ [\(label)/adaptive] readyToPlay")
@@ -789,9 +794,8 @@ extension PlaybackViewModel {
                         hasError: false
                     )
                 }
-                player.rate = Float(effectivePlaybackSpeed)
-                isPlaying = true
-                launchPhase2(video: video, info: info)
+                await didStartPlayback(compositeItem, video: video, info: info)
+                startQualityPrefetch(video: video, info: info)
                 return true
             case .failed:
                 let nsErr = compositeItem.error as? NSError
@@ -810,30 +814,8 @@ extension PlaybackViewModel {
         return false
     }
 
-    private func launchPhase2(video: Video, info: PlayerInfo, cached: CachedVideoData? = nil) {
-        phase2Task?.cancel()
-        phase2Task = Task(priority: .utility) { [weak self] in
-            // Use the caller-supplied cached data when available so Phase 2 can use
-            // already-consumed nextInfo/endCards/sponsorSegments instead of re-fetching.
-            // Falls back to empty (full network fetch) when no cached data is passed
-            // (e.g. from the 3-attempt retry loop which doesn't have the original cached struct).
-            let p2Cached =
-                cached
-                ?? CachedVideoData(
-                    playerInfo: nil, trackingURLs: nil, nextInfo: nil,
-                    endCards: nil, sponsorSegments: nil, deArrowBranding: nil,
-                    staleFields: []
-                )
-            // The tracking URLs the load started for this video: without them Phase 2 would
-            // settle for the signed-out response's, which YouTube does not credit.
-            let tracking = self?.trackingInputs(for: video.id)
-            await self?.loadAsyncPhase2(
-                video: video, cached: p2Cached, info: info,
-                tracking: tracking
-                    ?? TrackingInputs(videoId: video.id, cached: cached?.trackingURLs ?? nil, accountBound: nil),
-                sponsorCached: cached?.sponsorSegments != nil
-            )
-        }
+    /// Background pre-warming after a cascade start, alongside the second loading phase.
+    private func startQualityPrefetch(video: Video, info: PlayerInfo) {
         // Background pre-warming runs alongside phase2:
         //  • muxed fallback → fetch AndroidVR playerInfo so quality-tap skips 403 recovery
         //  • adaptive playing → pre-warm tracks for the user's preferred quality tier
@@ -849,7 +831,7 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Called from `launchPhase2` when muxed 360p is the only available stream
+    /// Called from `startQualityPrefetch` when muxed 360p is the only available stream
     /// (`info.bestAdaptiveAudioURL == nil`).  Fetches AndroidVR player info in the
     /// background and upgrades `self.playerInfo` so that the first quality-tap skips
     /// the 17-second 403-recovery cycle.
