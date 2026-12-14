@@ -35,11 +35,6 @@ final class TVHomeFeedUITests: XCTestCase {
             .firstMatch
     }
 
-    private func hasFocus(_ identifier: String) -> Bool {
-        let pred = NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier)
-        return app.descendants(matching: .any).matching(pred).firstMatch.exists
-    }
-
     /// Waits up to `timeout` seconds for at least one element whose identifier starts with `prefix`.
     private func waitForAny(prefix: String, timeout: TimeInterval = 20) -> Bool {
         let predicate = NSPredicate(format: "identifier BEGINSWITH %@", prefix)
@@ -93,30 +88,21 @@ final class TVHomeFeedUITests: XCTestCase {
         }
 
         // Into the rows, then up past the featured video to the tab bar.
-        for _ in 0..<3 {
-            remote.press(.down)
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        for _ in 0..<4 {
-            remote.press(.up)
-            Thread.sleep(forTimeInterval: 0.6)
-        }
+        let contentFocus = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true"))
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'home.' OR identifier BEGINSWITH 'video.card.'"))
+            .firstMatch
+        for _ in 0..<3 { press(.down, in: app) }
+        for _ in 0..<4 where contentFocus.exists { press(.up, in: app) }
         // Stop here if focus is still in the content: Select would play a video.
-        XCTAssertFalse(
-            app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true"))
-                .matching(NSPredicate(format: "identifier BEGINSWITH 'home.' OR identifier BEGINSWITH 'video.card.'"))
-                .firstMatch.exists,
-            "Up from the featured card must reach the tab bar")
+        XCTAssertTrue(contentFocus.waitForNonExistence(timeout: 5), "Up from the featured card must reach the tab bar")
         // Select on the (selected) Home tab: at the top, it reloads.
         remote.press(.select)
         XCTAssertTrue(element("home.featured.play").waitForExistence(timeout: 20), "Home must reload")
-        Thread.sleep(forTimeInterval: 1.5)
-        if !hasFocus("home.featured.play") {
+        if !app.focusedElement("home.featured.play").waitForExistence(timeout: 3) {
             remote.press(.down)
-            Thread.sleep(forTimeInterval: 1.0)
         }
         XCTAssertTrue(
-            hasFocus("home.featured.play"),
+            app.focusedElement("home.featured.play").waitForExistence(timeout: 5),
             "After re-selecting the Home tab, focus must be able to land on the featured card")
     }
 }
