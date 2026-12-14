@@ -121,6 +121,32 @@ struct LocalSubscriptionStoreTests {
         #expect(all.isEmpty)
     }
 
+    @Test("a refresh's metadata is saved once, and not at all when nothing changed")
+    func updateMetadataBatchSavesOnlyChanges() async throws {
+        let suiteName = "test-metadata-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = LocalSubscriptionStore(suiteName: suiteName)
+        await store.follow(makeChannel(id: "UC1", title: "One"))
+        await store.follow(makeChannel(id: "UC2", title: "Two"))
+        defaults.removeObject(forKey: LocalSubscriptionStore.defaultsKey)
+
+        let same = makeChannel().thumbnailURL
+        await store.updateMetadata([
+            .init(channelId: "UC1", title: "One", thumbnailURL: same),
+            .init(channelId: "UC2", title: nil, thumbnailURL: nil),
+        ])
+        #expect(defaults.data(forKey: LocalSubscriptionStore.defaultsKey) == nil)
+
+        await store.updateMetadata([
+            .init(channelId: "UC1", title: "One!", thumbnailURL: nil),
+            .init(channelId: "UC2", title: "Two!", thumbnailURL: nil),
+            .init(channelId: "UCnotfollowed", title: "Ghost", thumbnailURL: nil),
+        ])
+        let reloaded = await LocalSubscriptionStore(suiteName: suiteName).allChannels()
+        #expect(reloaded.map(\.title) == ["One!", "Two!"])
+    }
+
     // MARK: - Persistence round-trip
 
     @Test("Followed channel persists across store instances sharing the same suite")
