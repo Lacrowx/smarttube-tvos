@@ -181,24 +181,42 @@ public enum DASHToHLS {
         return totalSeconds > 0 ? Int(Double(totalBytes) * 8 / totalSeconds) : 0
     }
 
-    /// VOD media playlist for one DASH file.
+    /// VOD media playlist for one DASH file. A long video has thousands of fragments, each
+    /// repeating the (long, signed) URL, so the text is built in one buffer.
     public static func mediaPlaylist(url: URL, index: DASHSegmentIndex) -> String {
         let target = targetDuration(index.segments.map(\.duration))
-        var lines = [
-            "#EXTM3U",
-            "#EXT-X-VERSION:7",
-            "#EXT-X-TARGETDURATION:\(target)",
-            "#EXT-X-PLAYLIST-TYPE:VOD",
-            "#EXT-X-INDEPENDENT-SEGMENTS",
-            "#EXT-X-MAP:URI=\"\(url.absoluteString)\",BYTERANGE=\"\(index.initLength)@0\"",
-        ]
+        let uri = url.absoluteString
+        var text = """
+            #EXTM3U
+            #EXT-X-VERSION:7
+            #EXT-X-TARGETDURATION:\(target)
+            #EXT-X-PLAYLIST-TYPE:VOD
+            #EXT-X-INDEPENDENT-SEGMENTS
+            #EXT-X-MAP:URI="\(uri)",BYTERANGE="\(index.initLength)@0"
+
+            """
+        text.reserveCapacity(text.utf8.count + index.segments.count * (uri.utf8.count + 64) + 16)
         for segment in index.segments {
-            lines.append("#EXTINF:\(String(format: "%.5f", segment.duration)),")
-            lines.append("#EXT-X-BYTERANGE:\(segment.length)@\(segment.offset)")
-            lines.append(url.absoluteString)
+            text += "#EXTINF:"
+            text += fixedPoint5(segment.duration)
+            text += ",\n#EXT-X-BYTERANGE:"
+            text += String(segment.length)
+            text += "@"
+            text += String(segment.offset)
+            text += "\n"
+            text += uri
+            text += "\n"
         }
-        lines.append("#EXT-X-ENDLIST")
-        return lines.joined(separator: "\n") + "\n"
+        text += "#EXT-X-ENDLIST\n"
+        return text
+    }
+
+    /// `value` with five decimals, as `String(format: "%.5f")` writes it for a non-negative
+    /// duration, without the cost of a format string per segment.
+    static func fixedPoint5(_ value: Double) -> String {
+        let scaled = Int64((value * 100_000).rounded())
+        let fraction = String(scaled % 100_000)
+        return String(scaled / 100_000) + "." + String(repeating: "0", count: 5 - fraction.count) + fraction
     }
 
     /// Multivariant (master) playlist: video variants sharing one audio rendition.

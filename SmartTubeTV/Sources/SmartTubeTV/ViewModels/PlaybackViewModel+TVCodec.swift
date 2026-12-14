@@ -166,22 +166,8 @@ extension PlaybackViewModel {
             playerLog.notice("[VisionOS/AV1] audio index unavailable — falling back")
             return false
         }
-        var playlists = [
-            "audio.m3u8": DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(audioURL), index: audioIndex)
-        ]
-        var variants: [DASHToHLS.Variant] = []
-        for format in ladder {
-            guard let url = format.url, let index = indexes[url],
-                let codecs = DASHToHLS.codecs(fromMimeType: format.mimeType)
-            else { continue }
-            let name = "video\(format.height).m3u8"
-            playlists[name] = DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(url), index: index)
-            variants.append(
-                DASHToHLS.Variant(
-                    uri: name, codecs: codecs,
-                    width: format.width > 0 ? format.width : format.height * 16 / 9, height: format.height,
-                    frameRate: format.fps, peakBitrate: index.peakBitrate, averageBitrate: index.averageBitrate))
-        }
+        var (playlists, variants) = await Self.av1MediaPlaylists(
+            ladder: ladder, audioURL: audioURL, audioIndex: audioIndex, indexes: indexes)
         let indexedUHD = ladder.contains { format in
             (blockedWithoutHLS || format.nominalHeight > 1080) && format.url.map { indexes[$0] != nil } == true
         }
@@ -218,6 +204,32 @@ extension PlaybackViewModel {
         if player.currentItem === item { av1PlaylistLoader = nil }
         playerLog.notice("[VisionOS/AV1] failed — falling back")
         return false
+    }
+
+    /// The media playlists over the byte ranges of the audio file (`audio.m3u8`) and of each
+    /// indexed AV1 file (`video<height>.m3u8`), with the variant entry of each AV1 one. Built
+    /// off the main actor: every file has a line per fragment, each with its long signed URL.
+    @concurrent
+    nonisolated private static func av1MediaPlaylists(
+        ladder: [VideoFormat], audioURL: URL, audioIndex: DASHSegmentIndex, indexes: [URL: DASHSegmentIndex]
+    ) async -> (playlists: [String: String], variants: [DASHToHLS.Variant]) {
+        var playlists = [
+            "audio.m3u8": DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(audioURL), index: audioIndex)
+        ]
+        var variants: [DASHToHLS.Variant] = []
+        for format in ladder {
+            guard let url = format.url, let index = indexes[url],
+                let codecs = DASHToHLS.codecs(fromMimeType: format.mimeType)
+            else { continue }
+            let name = "video\(format.height).m3u8"
+            playlists[name] = DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(url), index: index)
+            variants.append(
+                DASHToHLS.Variant(
+                    uri: name, codecs: codecs,
+                    width: format.width > 0 ? format.width : format.height * 16 / 9, height: format.height,
+                    frameRate: format.fps, peakBitrate: index.peakBitrate, averageBitrate: index.averageBitrate))
+        }
+        return (playlists, variants)
     }
 
     /// Reads the init section and `sidx` index from the start of a DASH file.
