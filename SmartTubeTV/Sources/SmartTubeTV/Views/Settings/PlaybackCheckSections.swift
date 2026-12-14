@@ -50,7 +50,7 @@ private struct FindingRow: View {
         Button {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                LabeledContent(finding.title) {
+                LabeledContent(LocalizedStringKey(finding.title)) {
                     HStack(spacing: 12) {
                         Text(finding.value)
                         if let symbol {

@@ -15,6 +15,7 @@ public enum PlaybackCheck {
     }
 
     public struct Finding: Sendable, Equatable, Identifiable {
+        /// English, also the finding's identifier; views look it up in the string catalog.
         public let title: String
         public let value: String
         public let status: Status
@@ -92,20 +93,25 @@ extension PlaybackCheck {
         private var displayDetail: String? {
             displayHeight >= 2160
                 ? nil
-                : "Videos play up to \(displayHeight)p. For a 4K TV, set the Apple TV's Settings → Video and Audio → Format to 4K."
+                : String(
+                    localized:
+                        "Videos play up to \(String(displayHeight))p. For a 4K TV, set the Apple TV's Settings → Video and Audio → Format to 4K."
+                )
         }
 
         private var decodingValue: String {
             switch (av1Decoder, vp9Decoder) {
-            case (true, true): "AV1, VP9 and H.264"
-            case (true, false): "AV1 and H.264"
-            case (false, true): "VP9 and H.264"
+            case (true, true): String(localized: "AV1, VP9 and H.264")
+            case (true, false): String(localized: "AV1 and H.264")
+            case (false, true): String(localized: "VP9 and H.264")
             case (false, false): "H.264"
             }
         }
 
         private var decodingDetail: String? {
-            vp9Decoder ? nil : "YouTube streams above 1080p need VP9 or AV1, so this Apple TV plays up to 1080p."
+            vp9Decoder
+                ? nil
+                : String(localized: "YouTube streams above 1080p need VP9 or AV1, so this Apple TV plays up to 1080p.")
         }
 
         private var bestQuality: Finding {
@@ -114,13 +120,17 @@ extension PlaybackCheck {
                 guard vp9Decoder else { return Finding("Best Quality Here", "\(limit)p SDR", .notice) }
                 return Finding(
                     "Best Quality Here", "\(limit)p SDR", .notice,
-                    detail: "Video Codec is set to H.264. Choose VP9 in Settings → Player for 4K and HDR.")
+                    detail: String(
+                        localized: "Video Codec is set to H.264. Choose VP9 in Settings → Player for 4K and HDR."))
             }
             let height = min(displayHeight, 2160)
             let value = "\(height)p \(hdrDisplay ? "HDR" : "SDR") (\(codec == .av1 ? "AV1" : "VP9"))"
             let detail =
                 av1Decoder && codec != .av1
-                ? "This Apple TV also decodes AV1, which you can choose in Settings → Player → Video Codec." : nil
+                ? String(
+                    localized:
+                        "This Apple TV also decodes AV1, which you can choose in Settings → Player → Video Codec.")
+                : nil
             return Finding("Best Quality Here", value, .ok, detail: detail)
         }
     }

@@ -62,20 +62,22 @@ extension PlaybackCheck {
             }
             if let error = failure as? URLError, Self.offline.contains(error.code) {
                 return [
-                    Finding("Streams", "No connection", .problem, detail: "The Apple TV can't reach YouTube."),
-                    Finding("Backup Streams", "Not checked", .notChecked),
-                    Finding("Sign-In Streams", "Not checked", .notChecked),
-                    Finding("Video Servers", "Not checked", .notChecked),
+                    Finding(
+                        "Streams", String(localized: "No connection"), .problem,
+                        detail: String(localized: "The Apple TV can't reach YouTube.")),
+                    Finding("Backup Streams", String(localized: "Not checked"), .notChecked),
+                    Finding("Sign-In Streams", String(localized: "Not checked"), .notChecked),
+                    Finding("Video Servers", String(localized: "Not checked"), .notChecked),
                 ]
             }
             let streamsFinding = await streamsFinding(info: info, failure: failure)
             let mainWorks = streamsFinding.status != .problem
             let backupsFinding: Finding
             if mainWorks {
-                backupsFinding = Finding("Backup Streams", "Not needed", .notChecked)
+                backupsFinding = Finding("Backup Streams", String(localized: "Not needed"), .notChecked)
             } else if case .ipBlocked? = failure as? APIError {
                 // The backups would be refused too, and each request can extend the refusal.
-                backupsFinding = Finding("Backup Streams", "Not checked", .notChecked)
+                backupsFinding = Finding("Backup Streams", String(localized: "Not checked"), .notChecked)
             } else {
                 backupsFinding = await self.backupsFinding(videoId: videoId)
             }
@@ -90,67 +92,79 @@ extension PlaybackCheck {
         private func streamsFinding(info: PlayerInfo?, failure: (any Error)?) async -> Finding {
             if let info {
                 let height = info.formats.compactMap { $0.url == nil ? nil : $0.nominalHeight }.max()
-                let value = height.map { "Working, up to \($0)p" } ?? "Working"
+                let value =
+                    height.map { String(localized: "Working, up to \(String($0))p") } ?? String(localized: "Working")
                 guard await usesIPv4() else { return Finding("Streams", value, .ok) }
                 return Finding(
                     "Streams", value, .notice,
-                    detail: "YouTube refuses this network's IPv6 address, so the app asks over IPv4.")
+                    detail: String(localized: "YouTube refuses this network's IPv6 address, so the app asks over IPv4.")
+                )
             }
             switch failure as? APIError {
             case .ipBlocked?:
-                return Finding("Streams", "Refused", .problem, detail: "YouTube is limiting this network.")
+                return Finding(
+                    "Streams", String(localized: "Refused"), .problem,
+                    detail: String(localized: "YouTube is limiting this network."))
             case let error? where error.isMissingStreamURLs:
                 return Finding(
-                    "Streams", "No playable streams", .problem,
-                    detail: "YouTube changed how it sends videos. A newer version of the app is probably needed.")
+                    "Streams", String(localized: "No playable streams"), .problem,
+                    detail: String(
+                        localized: "YouTube changed how it sends videos. A newer version of the app is probably needed."
+                    ))
             default:
-                return Finding("Streams", "Not working", .problem, detail: failure?.localizedDescription)
+                return Finding(
+                    "Streams", String(localized: "Not working"), .problem, detail: failure?.localizedDescription)
             }
         }
 
         private func backupsFinding(videoId: String) async -> Finding {
             var working = 0
             for backup in backups where (try? await backup(videoId)) != nil { working += 1 }
-            let value = "\(working) of \(backups.count) working"
+            let value = String(localized: "\(working) of \(backups.count) working")
             return working > 0 ? Finding("Backup Streams", value, .ok) : Finding("Backup Streams", value, .problem)
         }
 
         private func signedInFinding(videoId: String, mainWorks: Bool) async -> Finding {
             guard let signedInStreams else {
                 return Finding(
-                    "Sign-In Streams", "Not signed in", mainWorks ? .notChecked : .notice,
+                    "Sign-In Streams", String(localized: "Signed out"), mainWorks ? .notChecked : .notice,
                     detail:
-                        "Signing in with Google in Settings → Account keeps videos playing when YouTube limits this network."
+                        String(
+                            localized:
+                                "Signing in with Google in Settings → Account keeps videos playing when YouTube limits this network."
+                        )
                 )
             }
             guard await signedInStreams(videoId) else {
                 return Finding(
-                    "Sign-In Streams", "Not working", .problem,
-                    detail: "Sign out and sign in again in Settings → Account.")
+                    "Sign-In Streams", String(localized: "Not working"), .problem,
+                    detail: String(localized: "Sign out and sign in again in Settings → Account."))
             }
-            return Finding("Sign-In Streams", "Working", .ok)
+            return Finding("Sign-In Streams", String(localized: "Working"), .ok)
         }
 
         private func serversFinding(info: PlayerInfo?) async -> Finding {
             let best = info?.formats.filter { $0.url != nil && $0.height > 0 }.max {
                 $0.nominalHeight < $1.nominalHeight
             }
-            guard let url = best?.url else { return Finding("Video Servers", "Not checked", .notChecked) }
+            guard let url = best?.url else {
+                return Finding("Video Servers", String(localized: "Not checked"), .notChecked)
+            }
             switch await download(url) {
             case .bitsPerSecond(let speed):
                 let value = "\(Int((speed / 1_000_000).rounded())) Mbit/s"
                 guard speed >= Self.fourKBitsPerSecond else {
                     return Finding(
                         "Video Servers", value, .notice,
-                        detail: "4K may stop to load at this speed; lower qualities play smoothly.")
+                        detail: String(localized: "4K may stop to load at this speed; lower qualities play smoothly."))
                 }
-                return Finding("Video Servers", value, .ok, detail: "Fast enough for 4K.")
+                return Finding("Video Servers", value, .ok, detail: String(localized: "Fast enough for 4K."))
             case .refused(let status):
                 return Finding(
-                    "Video Servers", "Refused (HTTP \(status))", .problem,
-                    detail: "YouTube's video servers refuse this network.")
+                    "Video Servers", String(localized: "Refused (HTTP \(status))"), .problem,
+                    detail: String(localized: "YouTube's video servers refuse this network."))
             case .failed:
-                return Finding("Video Servers", "Not reachable", .problem)
+                return Finding("Video Servers", String(localized: "Not reachable"), .problem)
             }
         }
 
