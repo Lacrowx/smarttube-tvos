@@ -10,7 +10,8 @@ import Foundation
 /// A request can be held until the test releases it, to look at the player mid-load.
 actor FakePlaybackAPI: InnerTubeAPIProtocol {
     enum Client: String {
-        case iOS, visionOS = "VisionOS", androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
+        case iOS, visionOS = "VisionOS", iOSGoogleApp = "iOSGoogleApp", iOSProducer = "iOSProducer"
+        case androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
     }
 
     private(set) var requests: [String] = []
@@ -59,6 +60,12 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
 
     func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo { try await respond(.iOS, videoId) }
     func fetchPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo { try await respond(.visionOS, videoId) }
+    func fetchPlayerInfoIOSGoogleApp(videoId: String) async throws -> PlayerInfo {
+        try await respond(.iOSGoogleApp, videoId)
+    }
+    func fetchPlayerInfoIOSProducer(videoId: String) async throws -> PlayerInfo {
+        try await respond(.iOSProducer, videoId)
+    }
     func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo {
         try await respond(.androidVR, videoId)
     }

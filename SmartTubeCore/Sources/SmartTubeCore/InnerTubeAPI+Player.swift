@@ -245,7 +245,7 @@ extension InnerTubeAPI {
         return .unavailable(reason)
     }
 
-    nonisolated private func parsePlayerInfo(
+    nonisolated func parsePlayerInfo(
         from json: [String: Any], videoId: String, acceptsSignatureCipher: Bool = false
     ) throws -> PlayerInfo {
         let videoDetails = json["videoDetails"] as? [String: Any]

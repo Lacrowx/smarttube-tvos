@@ -72,6 +72,42 @@ public enum InnerTubeClients {
         public static let maximumHLSHeight = 1080
     }
 
+    /// YouTube Studio for iOS, as yt-dlp's `ios_producer`: no PO token and no player script.
+    /// Its HLS manifest URL asks for the H.264-only codec set (`dover/11`, up to 1080p), but
+    /// `dover` is not one of the URL's signed parameters, and VisionOS's value adds VP9 up to
+    /// 2160p, SDR and HDR (observed 2026-12-14).
+    public enum IOSProducer {
+        public static let name = "IOS_PRODUCER"
+        public static let nameID = "92"
+        public static let version = "0.147.945"
+        public static let osVersion = "18.3.2.22D82"
+        public static let userAgent =
+            "com.google.ios.youtubeproducer/\(version) (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+        /// Its H.264 HLS ladder tops out at 1080p.
+        public static let maximumHLSHeight = 1080
+
+        /// `url` asking for VisionOS's codec set (`dover/13`); nil when it names none.
+        public static func vp9ManifestURL(_ url: URL) -> URL? {
+            let string = url.absoluteString
+            guard let range = string.range(of: #"/dover/\d+/"#, options: .regularExpression) else { return nil }
+            return URL(string: string.replacingCharacters(in: range, with: "/dover/13/"))
+        }
+    }
+
+    /// The YouTube player inside the Google app for iOS. Its HLS manifest has VisionOS's ladder
+    /// (VP9 up to 2160p, SDR and HDR, plus H.264 up to 1080p); it sends no direct adaptive URLs.
+    /// The accepted versions follow the Google app's releases (439.0–457.0 on 2026-12-14).
+    /// YouTube ignores the client-name header, and this client's numeric ID is not known.
+    public enum IOSGoogleApp {
+        public static let name = "IOS_GOOGLE_APP"
+        public static let version = "457.0"
+        public static let osVersion = "18.5"
+        public static let userAgent =
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/\(version) Mobile/15E148 Safari/604.1"
+        /// Its H.264 HLS ladder tops out at 1080p.
+        public static let maximumHLSHeight = 1080
+    }
+
     /// Mobile web client (YouTube m.youtube.com, iPad Safari). Only its browser user agent
     /// is still used.
     public enum MWEB {

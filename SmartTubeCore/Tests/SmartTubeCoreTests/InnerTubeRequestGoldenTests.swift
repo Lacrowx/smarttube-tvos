@@ -182,6 +182,42 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
+    @Test("YouTube Studio for iOS /player")
+    func iOSProducerPlayer() async throws {
+        let api = await makeAPI(token: "tv-token")
+        _ = try? await api.fetchPlayerInfoIOSProducer(videoId: "vid")
+        typealias Client = InnerTubeClients.IOSProducer
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://www.youtube.com/youtubei/v1/player?key=\(Self.webKey)&prettyPrint=false
+            Content-Type: application/json
+            Origin: https://www.youtube.com
+            User-Agent: \(Client.userAgent)
+            X-Goog-Visitor-Id: visitor-1
+            X-YouTube-Client-Name: 92
+            X-YouTube-Client-Version: \(Client.version)
+            {"contentCheckOk":true,"context":{"client":{"clientName":"IOS_PRODUCER","clientVersion":"\(Client.version)","deviceMake":"Apple","deviceModel":"iPhone16,2","osName":"iPhone","osVersion":"\(Client.osVersion)","visitorData":"visitor-1"}},"playbackContext":{"contentPlaybackContext":{"html5Preference":"HTML5_PREF_WANTS"}},"racyCheckOk":true,"videoId":"vid"}
+            """)
+    }
+
+    @Test("Google app for iOS /player")
+    func iOSGoogleAppPlayer() async throws {
+        let api = await makeAPI(token: "tv-token")
+        _ = try? await api.fetchPlayerInfoIOSGoogleApp(videoId: "vid")
+        typealias Client = InnerTubeClients.IOSGoogleApp
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://www.youtube.com/youtubei/v1/player?key=\(Self.webKey)&prettyPrint=false
+            Content-Type: application/json
+            Origin: https://www.youtube.com
+            User-Agent: \(Client.userAgent)
+            X-Goog-Visitor-Id: visitor-1
+            {"contentCheckOk":true,"context":{"client":{"clientName":"IOS_GOOGLE_APP","clientVersion":"\(Client.version)","deviceMake":"Apple","deviceModel":"iPhone16,2","osName":"iPhone","osVersion":"\(Client.osVersion)","visitorData":"visitor-1"}},"playbackContext":{"contentPlaybackContext":{"html5Preference":"HTML5_PREF_WANTS"}},"racyCheckOk":true,"videoId":"vid"}
+            """)
+    }
+
     @Test("Samsung TV /player with the TV sign-in")
     func tvSamsungPlayer() async throws {
         let api = await makeAPI(token: "tv-token", pageId: "page-1")

@@ -59,6 +59,8 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     // MARK: Playback (the player's stream requests, tracking and video actions)
     func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo
     func fetchPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo
+    func fetchPlayerInfoIOSGoogleApp(videoId: String) async throws -> PlayerInfo
+    func fetchPlayerInfoIOSProducer(videoId: String) async throws -> PlayerInfo
     func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo
     func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo
     func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo

@@ -9,6 +9,8 @@ import Foundation
 extension MockInnerTubeAPI {
     func fetchPlayerInfo(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
     func fetchPlayerInfoVisionOS(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
+    func fetchPlayerInfoIOSGoogleApp(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
+    func fetchPlayerInfoIOSProducer(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
     func fetchPlayerInfoAndroidVR(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
     func fetchPlayerInfoAndroid(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
     func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) throws -> PlayerInfo {

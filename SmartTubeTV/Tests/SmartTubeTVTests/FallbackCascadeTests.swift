@@ -7,9 +7,10 @@ import Testing
 @Suite("Fallback cascade")
 struct FallbackCascadeTests {
 
-    @Test("VisionOS, AndroidVR, iOS, then the Android progressive file")
+    @Test("VisionOS, the two clients with its VP9 ladder, AndroidVR, iOS, then the Android progressive file")
     func order() {
-        #expect(FallbackCascade.sources == [.visionOS, .androidVR, .iOS, .androidProgressive])
+        #expect(
+            FallbackCascade.sources == [.visionOS, .iOSGoogleApp, .iOSProducer, .androidVR, .iOS, .androidProgressive])
     }
 
     @Test("a blocked-network answer stops the cascade; other errors do not")
@@ -89,6 +90,19 @@ struct FallbackSourceProfileTests {
         #expect(FallbackSource.allCases.filter(\.profile.exemptFromRqh) == [.androidVR])
         #expect(FallbackSource.allCases.filter(\.profile.cacheable) == [.iOS])
         #expect(FallbackSource.allCases.filter(\.profile.reusesLoadAnswer) == [.visionOS])
+    }
+
+    @Test(
+        "the clients with VisionOS's ladder keep VP9 like VisionOS, and cap H.264 at 1080p without it",
+        arguments: [FallbackSource.iOSGoogleApp, .iOSProducer])
+    func vp9LadderClients(source: FallbackSource) {
+        let vp9 = HLSPlaybackPolicy.resolve(source: source, isHLS: true, allowsVP9: true, allowsHDR: true)
+        #expect(vp9.allowedVideoCodecs == ["avc1", "vp09.00", "vp09.02"])
+        #expect(vp9.maximumHeight == nil)
+        #expect(vp9.userAgent == source.profile.userAgent)
+        let h264 = HLSPlaybackPolicy.resolve(source: source, isHLS: true)
+        #expect(h264.allowedVideoCodecs == ["avc1"])
+        #expect(h264.maximumHeight == 1080)
     }
 
     @Test("a late HLS playlist from the cache plays as iOS's, not as the asking client's")

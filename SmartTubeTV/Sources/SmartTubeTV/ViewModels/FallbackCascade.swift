@@ -6,6 +6,10 @@ import SmartTubeCore
 /// its profile.
 enum FallbackSource: Equatable, Sendable, CaseIterable {
     case visionOS
+    /// VisionOS's VP9 HLS ladder from the Google app's client.
+    case iOSGoogleApp
+    /// VisionOS's VP9 HLS ladder from YouTube Studio's client (`fetchPlayerInfoIOSProducer`).
+    case iOSProducer
     case androidVR
     case iOS
     /// The Android client's progressive (muxed) file: the last resort.
@@ -54,6 +58,26 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
                     userAgent: InnerTubeClients.VisionOS.userAgent,
                     maximumH264Height: InnerTubeClients.VisionOS.maximumHLSHeight),
                 exemptFromRqh: false, cacheable: false, playsProgressiveFile: false)
+        case .iOSGoogleApp:
+            Profile(
+                name: "iOSGoogleApp",
+                fetch: { api, videoId in try await api.fetchPlayerInfoIOSGoogleApp(videoId: videoId) },
+                reusesLoadAnswer: false,
+                userAgent: InnerTubeClients.IOSGoogleApp.userAgent,
+                hls: .codecFiltered(
+                    userAgent: InnerTubeClients.IOSGoogleApp.userAgent,
+                    maximumH264Height: InnerTubeClients.IOSGoogleApp.maximumHLSHeight),
+                exemptFromRqh: false, cacheable: false, playsProgressiveFile: false)
+        case .iOSProducer:
+            Profile(
+                name: "iOSProducer",
+                fetch: { api, videoId in try await api.fetchPlayerInfoIOSProducer(videoId: videoId) },
+                reusesLoadAnswer: false,
+                userAgent: InnerTubeClients.IOSProducer.userAgent,
+                hls: .codecFiltered(
+                    userAgent: InnerTubeClients.IOSProducer.userAgent,
+                    maximumH264Height: InnerTubeClients.IOSProducer.maximumHLSHeight),
+                exemptFromRqh: false, cacheable: false, playsProgressiveFile: false)
         case .androidVR:
             Profile(
                 name: "AndroidVR",
@@ -88,7 +112,9 @@ enum FallbackCascade {
     static let maxPasses = 2
 
     /// The clients of one pass, in the order they are asked.
-    static let sources: [FallbackSource] = [.visionOS, .androidVR, .iOS, .androidProgressive]
+    static let sources: [FallbackSource] = [
+        .visionOS, .iOSGoogleApp, .iOSProducer, .androidVR, .iOS, .androidProgressive,
+    ]
 
     /// A blocked-network answer from any client stops the cascade at once.
     static func stopsCascade(_ error: any Error) -> Bool {

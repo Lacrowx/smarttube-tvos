@@ -18,6 +18,8 @@ extension CurrentQueueStoreSharedSuites {
             let client: FakePlaybackAPI.Client =
                 switch source {
                 case .visionOS: .visionOS
+                case .iOSGoogleApp: .iOSGoogleApp
+                case .iOSProducer: .iOSProducer
                 case .androidVR: .androidVR
                 case .iOS: .iOS
                 case .androidProgressive: .android
