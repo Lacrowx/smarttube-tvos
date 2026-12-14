@@ -145,7 +145,8 @@ public struct ShortsPlayerView: View {
             }
             .ignoresSafeArea()
             .onAppear {
-                if vm.currentVideoId == videos[currentIndex].id {
+                // close() on the way out leaves no item: the short loads again.
+                if vm.currentVideoId == videos[currentIndex].id, vm.player.currentItem != nil {
                     if vm.wasPlayingBeforeSuspend { vm.resume() }
                 } else {
                     loadVideo(at: currentIndex)
@@ -153,7 +154,7 @@ public struct ShortsPlayerView: View {
             }
             .onDisappear {
                 guard !isInBackground else { return }
-                vm.stop()
+                vm.close()
             }
             .onChange(of: vm.videoEnded) { _, ended in
                 if ended { advanceAfterEnd() }
