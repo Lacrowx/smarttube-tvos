@@ -179,6 +179,24 @@ extension CurrentQueueStoreSharedSuites {
             #expect(!vm.isLoading)
         }
 
+        @Test("A VisionOS block after iOS answered this load asks the other clients")
+        func visionOSBlockAfterIOSAnswerRunsCascade() async {
+            let api = FakePlaybackAPI()
+            await api.answer(.visionOS, with: .failure(APIError.ipBlocked("blocked")))
+            let vm = PlaybackFixtures.player(api: api)
+            let video = PlaybackFixtures.video(videoId)
+            vm.currentVideo = video
+            vm.session.iOSAnswered = true
+
+            await vm.exhaustiveRetry(video: video, originalError: nil)
+
+            #expect(await api.requests == FallbackCascade.sources.map(request))
+            guard case .unavailable = vm.error as? APIError else {
+                Issue.record("expected the unplayable error, got \(String(describing: vm.error))")
+                return
+            }
+        }
+
         @Test("A load replaced by a second one never applies its answer")
         func supersededLoadIsDiscarded() async {
             let api = FakePlaybackAPI()

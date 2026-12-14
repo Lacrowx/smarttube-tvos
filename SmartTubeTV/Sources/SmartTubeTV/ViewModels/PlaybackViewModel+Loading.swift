@@ -274,6 +274,7 @@ extension PlaybackViewModel {
                 return
             }
             playerInfo = info
+            session.iOSAnswered = !isVisionOSInfo && !session.blockedWithoutHLS
             availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
             playerLog.notice(
                 "[loadAsync] availableFormats after initial dedup: raw=\(info.formats.count) deduped=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"

@@ -57,6 +57,9 @@ final class PlaybackSession {
     @ObservationIgnored var phase2Load: (generation: Int, videoId: String)?
     /// `suspend()` stopped this load, a reload or a quality change before its item played.
     @ObservationIgnored var stoppedBySuspend = false
+    /// This load's iOS request (or the cached answer of one) got the video: a VisionOS block
+    /// after that is that client's, not the network's.
+    @ObservationIgnored var iOSAnswered = false
     /// The video's item while the audio-only item plays, to go back to.
     @ObservationIgnored var videoItemBeforeAudioOnly: AVPlayerItem?
 

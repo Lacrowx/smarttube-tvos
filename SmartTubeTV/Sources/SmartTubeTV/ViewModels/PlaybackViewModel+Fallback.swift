@@ -41,7 +41,9 @@ extension PlaybackViewModel {
                     if try await playFallbackSource(source, video: video, pass: pass) { return }
                 } catch {
                     guard isCurrentLoad(video) else { return }
-                    if FallbackCascade.stopsCascade(error) {
+                    // VisionOS is refused more often than iOS (compare the VP9/AV1 path).
+                    let blocksOnlyVisionOS = source == .visionOS && session.iOSAnswered
+                    if FallbackCascade.stopsCascade(error), !blocksOnlyVisionOS {
                         playerLog.error("❌ blocked network reported by \(String(describing: source)) — \(error)")
                         self.error = error
                         isLoading = false
