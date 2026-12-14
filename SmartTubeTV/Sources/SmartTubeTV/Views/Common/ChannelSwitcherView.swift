@@ -4,7 +4,7 @@ import SwiftUI
 // MARK: - ChannelSwitcherView
 //
 // Lists the signed-in account's channels (primary + Brand Accounts) and switches the
-// active one. Feed view models reload on `.activeChannelDidChange`.
+// active one. Feed view models reload on `.accountDidChange`.
 
 struct ChannelSwitcherView: View {
     @Environment(AuthService.self) private var auth

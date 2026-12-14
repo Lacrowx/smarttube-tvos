@@ -131,5 +131,6 @@ extension AuthService {
         saveToKeychain()
         keepClientCredentials(creds)
         scheduleProactiveRefresh()
+        accountGeneration += 1
     }
 }

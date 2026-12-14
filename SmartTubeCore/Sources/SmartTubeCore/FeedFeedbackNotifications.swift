@@ -18,9 +18,13 @@ public extension Notification.Name {
     /// so an open Watch Later list updates without a refresh (#157).
     /// userInfo keys: "videoId" (String), "added" (Bool)
     static let watchLaterDidChange = Notification.Name("com.smarttube.watchLaterDidChange")
-    /// Posted by AuthService when the user switches to another channel (Brand Account),
-    /// so signed-in feeds reload under the new identity.
+    /// Posted by AuthService when the user switches to another channel (Brand Account), so the
+    /// app goes back to Home. Feeds reload on `accountDidChange`, which follows it.
     static let activeChannelDidChange = Notification.Name("com.smarttube.activeChannelDidChange")
+    /// Posted once the shared InnerTubeAPI uses another account: after a sign-in, a sign-out or a
+    /// Brand Account switch. Signed-in feeds reload under it, also those not on screen.
+    /// userInfo key: "signedIn" (Bool)
+    static let accountDidChange = Notification.Name("com.smarttube.accountDidChange")
     /// Posted by SubscriptionStateStore after this app subscribed to or unsubscribed from a
     /// channel, so feeds and channel lists drop or pick up that channel without waiting.
     /// userInfo keys: "channelId" (String), "subscribed" (Bool), "channel" (Channel, optional)

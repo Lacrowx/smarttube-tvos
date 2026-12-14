@@ -45,6 +45,7 @@ extension AuthService {
         // Cached like status and tracking URLs belong to the previous identity.
         Task { await VideoPreloadCache.shared.evictAuthSensitiveData() }
         notificationCenter.post(name: .activeChannelDidChange, object: nil)
+        accountGeneration += 1
     }
 
     func resetChannels() {

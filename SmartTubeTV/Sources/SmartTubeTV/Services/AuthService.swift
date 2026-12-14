@@ -25,6 +25,9 @@ public final class AuthService {
     public internal(set) var channels: [YouTubeChannel] = []
     /// Selected Brand Account; nil = primary account. Mirrored into ActiveChannel.shared.
     public internal(set) var activePageId: String?
+    /// Bumped when whose data the app shows changes: sign-in, sign-out, another channel.
+    /// A refreshed token for the same account leaves it alone.
+    public internal(set) var accountGeneration = 0
     public var error: Error?
 
     /// Non-nil while waiting for the user to enter the code at youtube.com/activate.
@@ -82,7 +85,7 @@ public final class AuthService {
     private var isSigningIn: Bool = false
 
     public let tokenManager: TokenManager
-    /// Where `.activeChannelDidChange` is posted. Feed view models observe `.default`.
+    /// Where `.activeChannelDidChange` is posted. RootView observes `.default`.
     let notificationCenter: NotificationCenter
 
     // MARK: - Static endpoint URLs (known-valid literals)
@@ -214,6 +217,7 @@ public final class AuthService {
         isSignedIn = false
         pendingActivation = nil
         clearKeychain()
+        accountGeneration += 1
     }
 
     public func validAccessToken() async throws -> String {

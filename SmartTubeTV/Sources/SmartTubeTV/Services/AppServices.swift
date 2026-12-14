@@ -38,6 +38,14 @@ public final class AppServices {
     func authTokenChanged(_ token: String?) async {
         await api.setAuthToken(token)
     }
+
+    /// Another account, or none (`AuthService.accountGeneration`). The feeds hear of it only
+    /// once the API sends the new token, or they would reload with the old one.
+    func accountChanged() async {
+        let token = auth.accessToken
+        await api.setAuthToken(token)
+        NotificationCenter.default.post(name: .accountDidChange, object: nil, userInfo: ["signedIn": token != nil])
+    }
 }
 
 extension View {
@@ -51,6 +59,9 @@ extension View {
             .environment(\.innerTubeAPI, services.api)
             .onChange(of: services.auth.accessToken, initial: true) { _, token in
                 Task { await services.authTokenChanged(token) }
+            }
+            .onChange(of: services.auth.accountGeneration) {
+                Task { await services.accountChanged() }
             }
     }
 }

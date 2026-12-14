@@ -74,7 +74,7 @@ struct TVHomeFeedReloadTests {
         // Another account's feed.
         router.homePages["first"] = page((1...6).map { "b\($0)" }, next: "b-p2")
         router.homePages["b-p2"] = page(["b7", "b8"])
-        vm.reloadForChannelChange()
+        vm.reloadForAccountChange(signedIn: true)
         await settle { requested(mock, "fetchHomeRows", "b-p2") }
         #expect(requested(mock, "fetchHomeRows", "b-p2"), "the old page in flight held up the new feed's paging")
         await settle { false }
@@ -105,7 +105,7 @@ struct TVHomeFeedReloadTests {
         await settle { router.held["fetchSubscriptions nil"] != nil }
 
         mock.subscriptionsResult = VideoGroup(title: "Subs", videos: [video("subB", channel: "B")])
-        vm.reloadForChannelChange()
+        vm.reloadForAccountChange(signedIn: true)
         await settle { shown(vm).contains("subB") }
 
         mock.subscriptionsResult = VideoGroup(title: "Subs", videos: [video("staleSub", channel: "A")])
@@ -131,7 +131,7 @@ struct TVHomeFeedReloadTests {
         await settle { router.held["fetchHistory nil"] != nil }
 
         mock.historyResult = VideoGroup(title: "History", videos: [video("histB", progress: 0.5)])
-        vm.reloadForChannelChange()
+        vm.reloadForAccountChange(signedIn: true)
         await settle { shown(vm).contains("histB") }
 
         mock.historyResult = VideoGroup(title: "History", videos: [video("staleHist", progress: 0.5)])
