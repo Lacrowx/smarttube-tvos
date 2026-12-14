@@ -149,6 +149,16 @@ public enum InnerTubeClients {
             "Mozilla/5.0 (SMART-TV; Linux; Tizen 2.4.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/2.4.0 TV Safari/538.1"
     }
 
+    /// TVHTML5 with a generic Cobalt identity — mirrors yt-dlp's `tv_downgraded` client, its
+    /// default for signed-in users since December 2026. Gets the `tcl` player script, so it
+    /// needs that script's 8-digit `signatureTimestamp` and its `n` solutions.
+    public enum TVDowngraded {
+        public static let name = TV.name
+        public static let nameID = TV.nameID
+        public static let version = TVSamsung.version
+        public static let userAgent = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version"
+    }
+
     /// Maximum number of videos fetched per shelf/related-videos request.
     public static let maxVideoResults = 20
 }

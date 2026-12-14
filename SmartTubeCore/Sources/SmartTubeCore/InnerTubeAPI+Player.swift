@@ -64,21 +64,6 @@ extension InnerTubeAPI {
         return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
     }
 
-    /// The Samsung TV client with the TV sign-in (device-code OAuth token). On a network YouTube
-    /// bot-checks, this still returns adaptive formats with direct URLs up to 2160p (AV1 and
-    /// VP9); their `n` must be solved for the player script whose `signatureTimestamp` is sent
-    /// here. Throws `notAuthenticated` without a TV sign-in.
-    public func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
-        let body = playerBody(
-            .tvSamsung, videoId: videoId, wantsHTML5: true, signatureTimestamp: signatureTimestamp)
-        let data = try await send(profile: .tvSamsung, endpoint: "player", body: body)
-        // Some videos come back with scrambled URLs; the caller solves them with the player
-        // script whose signatureTimestamp is sent here.
-        return try await parsed(data) {
-            try self.parsePlayerInfo(from: $0, videoId: videoId, acceptsSignatureCipher: true)
-        }
-    }
-
     /// The iOS player client omits `endscreen`; the Web client includes it. Empty when none or the request fails.
     public func fetchEndCards(videoId: String) async throws -> [EndCard] {
         let body = playerBody(.web, videoId: videoId)

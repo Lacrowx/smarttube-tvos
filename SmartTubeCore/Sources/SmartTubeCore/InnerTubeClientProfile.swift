@@ -193,4 +193,16 @@ struct ClientProfile: Sendable {
                 .merging(["User-Agent": Client.userAgent]) { $1 },
             sendsVisitorIdHeader: false, auth: .required, client: client)
     }()
+
+    /// TVHTML5 with a generic Cobalt identity and the TV sign-in, on youtubei.googleapis.com.
+    static let tvDowngraded: ClientProfile = {
+        typealias Client = InnerTubeClients.TVDowngraded
+        var client = locale(Client.name, Client.version)
+        client["userAgent"] = .string(Client.userAgent)
+        return ClientProfile(
+            label: "TVDowngraded", baseURL: googleAPIsBaseURL, apiKey: nil, compactResponse: false,
+            headers: clientHeaders(nameID: Client.nameID, version: Client.version)
+                .merging(["User-Agent": Client.userAgent]) { $1 },
+            sendsVisitorIdHeader: false, auth: .required, client: client)
+    }()
 }

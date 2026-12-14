@@ -12,6 +12,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     enum Client: String {
         case iOS, visionOS = "VisionOS", iOSGoogleApp = "iOSGoogleApp", iOSProducer = "iOSProducer"
         case androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
+        case tvDowngraded = "TVDowngraded"
     }
 
     private(set) var requests: [String] = []
@@ -72,6 +73,9 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo { try await respond(.android, videoId) }
     func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
         try await respond(.tvSignIn, videoId)
+    }
+    func fetchPlayerInfoTVDowngradedSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
+        try await respond(.tvDowngraded, videoId)
     }
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         await record("next \(videoId)")

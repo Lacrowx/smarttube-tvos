@@ -238,6 +238,26 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
+    @Test("Generic Cobalt TV /player with the TV sign-in")
+    func tvDowngradedPlayer() async throws {
+        let api = await makeAPI(token: "tv-token", pageId: "page-1")
+        _ = try? await api.fetchPlayerInfoTVDowngradedSignedIn(videoId: "vid", signatureTimestamp: 20_796_001)
+        typealias Client = InnerTubeClients.TVDowngraded
+        let userAgent = Client.userAgent.replacingOccurrences(of: "/", with: "\\/")
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://youtubei.googleapis.com/youtubei/v1/player
+            Authorization: Bearer tv-token
+            Content-Type: application/json
+            User-Agent: \(Client.userAgent)
+            X-Goog-Pageid: page-1
+            X-YouTube-Client-Name: 7
+            X-YouTube-Client-Version: \(Client.version)
+            {"contentCheckOk":true,"context":{"client":{"clientName":"TVHTML5","clientVersion":"\(Client.version)","gl":"US","hl":"en","userAgent":"\(userAgent)"}},"playbackContext":{"contentPlaybackContext":{"html5Preference":"HTML5_PREF_WANTS","signatureTimestamp":20796001}},"racyCheckOk":true,"videoId":"vid"}
+            """)
+    }
+
     @Test("TV /player for the signed-in tracking URLs")
     func tvTrackingPlayer() async throws {
         let api = await makeAPI(token: "tv-token", pageId: "page-1")

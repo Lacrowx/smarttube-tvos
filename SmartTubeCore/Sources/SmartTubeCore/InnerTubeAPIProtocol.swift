@@ -64,6 +64,7 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo
     func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo
     func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo
+    func fetchPlayerInfoTVDowngradedSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo
     func fetchEndCards(videoId: String) async throws -> [EndCard]
     func fetchAuthenticatedTrackingURLs(videoId: String) async -> PlaybackTrackingURLs?
     // swiftlint:disable:next function_parameter_count

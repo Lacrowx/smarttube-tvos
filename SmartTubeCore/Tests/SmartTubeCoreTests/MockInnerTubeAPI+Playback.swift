@@ -16,6 +16,9 @@ extension MockInnerTubeAPI {
     func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) throws -> PlayerInfo {
         throw APIError.unavailable("mock")
     }
+    func fetchPlayerInfoTVDowngradedSignedIn(videoId: String, signatureTimestamp: Int) throws -> PlayerInfo {
+        throw APIError.unavailable("mock")
+    }
     func fetchEndCards(videoId: String) throws -> [EndCard] { [] }
     func fetchAuthenticatedTrackingURLs(videoId: String) -> PlaybackTrackingURLs? { nil }
     // swiftlint:disable:next function_parameter_count
