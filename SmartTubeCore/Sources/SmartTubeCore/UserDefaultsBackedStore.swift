@@ -11,7 +11,7 @@ private let storeLog = Logger(subsystem: appSubsystem, category: "UserDefaultsBa
 // Conforming stores get default implementations of persist() and load().
 
 protocol UserDefaultsBackedStore: Actor {
-    associatedtype Value: Codable & Sendable
+    associatedtype Value: Codable & Sendable & DecodableEntryByEntry
 
     static var defaultsKey: String { get }
 
@@ -27,7 +27,7 @@ extension UserDefaultsBackedStore {
     /// from actor `init` before isolation is established.
     static func loadFrom(_ defaults: UserDefaults) -> Value? {
         guard let data = defaults.data(forKey: Self.defaultsKey),
-            let decoded = try? JSONDecoder().decode(Value.self, from: data)
+            let decoded = try? Value.decodeSkippingBadEntries(from: data)
         else { return nil }
         return decoded
     }

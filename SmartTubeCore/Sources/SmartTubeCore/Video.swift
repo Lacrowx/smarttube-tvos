@@ -103,6 +103,39 @@ public struct Video: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
+extension Video {
+    /// Only the ID is required: a key another release doesn't write gets its default, so the
+    /// stored lists (history, queue) can still read the video.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        channelTitle = try c.decodeIfPresent(String.self, forKey: .channelTitle) ?? ""
+        channelId = try c.decodeIfPresent(String.self, forKey: .channelId)
+        description = try c.decodeIfPresent(String.self, forKey: .description)
+        thumbnailURL = try c.decodeIfPresent(URL.self, forKey: .thumbnailURL)
+        duration = try c.decodeIfPresent(TimeInterval.self, forKey: .duration)
+        viewCount = try c.decodeIfPresent(Int.self, forKey: .viewCount)
+        publishedAt = try c.decodeIfPresent(Date.self, forKey: .publishedAt)
+        publishedTimeText = try c.decodeIfPresent(String.self, forKey: .publishedTimeText)
+        isLive = try c.decodeIfPresent(Bool.self, forKey: .isLive) ?? false
+        isUpcoming = try c.decodeIfPresent(Bool.self, forKey: .isUpcoming) ?? false
+        isShort = try c.decodeIfPresent(Bool.self, forKey: .isShort) ?? false
+        hasPortraitThumbnail = try c.decodeIfPresent(Bool.self, forKey: .hasPortraitThumbnail) ?? false
+        watchProgress = try c.decodeIfPresent(Double.self, forKey: .watchProgress)
+        playlistId = try c.decodeIfPresent(String.self, forKey: .playlistId)
+        playlistIndex = try c.decodeIfPresent(Int.self, forKey: .playlistIndex)
+        setVideoId = try c.decodeIfPresent(String.self, forKey: .setVideoId)
+        badges = try c.decodeIfPresent([String].self, forKey: .badges) ?? []
+        notInterestedToken = try c.decodeIfPresent(String.self, forKey: .notInterestedToken)
+        dontLikeToken = try c.decodeIfPresent(String.self, forKey: .dontLikeToken)
+        hideChannelToken = try c.decodeIfPresent(String.self, forKey: .hideChannelToken)
+        feedbackPanel = try c.decodeIfPresent(FeedbackPanelRef.self, forKey: .feedbackPanel)
+        deArrowTitle = try c.decodeIfPresent(String.self, forKey: .deArrowTitle)
+        deArrowThumbnailTimestamp = try c.decodeIfPresent(Double.self, forKey: .deArrowThumbnailTimestamp)
+    }
+}
+
 // MARK: - Chapter
 
 /// A named time-range bookmark within a video.
