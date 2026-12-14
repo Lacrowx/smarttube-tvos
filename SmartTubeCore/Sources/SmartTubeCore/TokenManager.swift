@@ -202,32 +202,61 @@ public actor TokenManager {
         return String(data: data, encoding: .utf8)
     }
 
-    /// Replaces `key` with `value` in `group`. The delete names no group, so it also removes
-    /// copies kept elsewhere.
+    /// Writes `value` for `key` into `group`, updating the item in place or adding it, so a
+    /// failed write never loses the value already stored. Copies kept in other groups are
+    /// removed only after the write succeeded. `nil` deletes the key everywhere.
     private static func kcSet(service: String, group: String?, key: String, value: String?) {
-        let deleteQuery: [CFString: Any] = [
+        guard let value, let data = value.data(using: .utf8) else {
+            kcDelete(service: service, key: key)
+            return
+        }
+        let item: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
             kSecAttrAccount: key,
         ]
-        SecItemDelete(deleteQuery as CFDictionary)
-        guard let value, let data = value.data(using: .utf8) else { return }
-        var addQuery: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: key,
+        let attributes: [CFString: Any] = [
             kSecValueData: data,
             kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlock,
         ]
-        if let group { addQuery[kSecAttrAccessGroup] = group }
-        // A signature that doesn't allow `group` keeps the item where the keychain puts it.
-        var status = SecItemAdd(addQuery as CFDictionary, nil)
-        if status != errSecSuccess, group != nil {
-            addQuery[kSecAttrAccessGroup] = nil
-            status = SecItemAdd(addQuery as CFDictionary, nil)
+        var status = kcUpdateOrAdd(item, group: group, attributes: attributes)
+        if status == errSecSuccess, let group {
+            kcDeleteCopies(of: item, outside: group)
+        } else if status != errSecSuccess, group != nil {
+            // A signature that doesn't allow `group` keeps the item where the keychain puts it.
+            status = kcUpdateOrAdd(item, group: nil, attributes: attributes)
         }
         if status != errSecSuccess {
             keychainLog.error("keychain write of \(key, privacy: .public) failed: OSStatus \(status, privacy: .public)")
+        }
+    }
+
+    /// Updates `item` in `group` (wherever it is when nil), or adds it there when missing.
+    private static func kcUpdateOrAdd(
+        _ item: [CFString: Any], group: String?, attributes: [CFString: Any]
+    ) -> OSStatus {
+        var query = item
+        if let group { query[kSecAttrAccessGroup] = group }
+        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        guard status == errSecItemNotFound else { return status }
+        return SecItemAdd(query.merging(attributes) { $1 } as CFDictionary, nil)
+    }
+
+    /// Deletes copies of `item` kept in groups other than `group` (saved by an earlier build,
+    /// or by one signed differently).
+    private static func kcDeleteCopies(of item: [CFString: Any], outside group: String) {
+        var query = item
+        query[kSecMatchLimit] = kSecMatchLimitAll
+        query[kSecReturnAttributes] = true
+        var result: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+            let copies = result as? [[String: Any]]
+        else { return }
+        for copy in copies {
+            guard let other = copy[kSecAttrAccessGroup as String] as? String, other != group else { continue }
+            var delete = item
+            delete[kSecAttrAccessGroup] = other
+            SecItemDelete(delete as CFDictionary)
         }
     }
 
