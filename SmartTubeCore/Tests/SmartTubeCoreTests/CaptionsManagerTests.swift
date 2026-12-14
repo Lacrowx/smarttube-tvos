@@ -43,7 +43,7 @@ struct CaptionsManagerTests {
 
     // MARK: - 3. reset() clears all state
 
-    @Test("reset() clears availableCaptions, selectedCaption, cues, and cancels task")
+    @Test("reset() clears availableCaptions, selectedCaption, cues, and cancels task", .timeLimit(.minutes(1)))
     @MainActor func resetClearsAllState() async {
         let manager = CaptionsManager()
         let track = CaptionTrack(
@@ -53,9 +53,14 @@ struct CaptionsManagerTests {
         manager.selectedCaption = track
         manager.currentCaptionCue = CaptionCue(startTime: 0, endTime: 1, text: "hi")
         manager.captionCues = [CaptionCue(startTime: 0, endTime: 1, text: "hi")]
-        manager.captionFetchTask = Task { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+        // A fetch that never finishes on its own.
+        let (pending, finish) = AsyncStream<Void>.makeStream()
+        let fetch = Task { for await _ in pending {} }
+        manager.captionFetchTask = fetch
 
         manager.reset()
+        await fetch.value
+        finish.finish()
 
         #expect(manager.availableCaptions.isEmpty)
         #expect(manager.selectedCaption == nil)

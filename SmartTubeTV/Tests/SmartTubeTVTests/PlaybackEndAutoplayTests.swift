@@ -25,7 +25,8 @@ extension CurrentQueueStoreSharedSuites {
             let queuedVideo = Video(id: "queued-1", title: "Queued Video", channelTitle: "Ch")
             await CurrentQueueStore.shared.replaceAll(with: [queuedVideo])
 
-            let vm = PlaybackViewModel()
+            // Loading the recommendation asks the fake, never the network.
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
             vm.settings.loopEnabled = false
             vm.settings.queueShuffleEnabled = false
             vm.settings.shuffleEnabled = false
@@ -39,18 +40,12 @@ extension CurrentQueueStoreSharedSuites {
 
             vm.handlePlaybackEnd()
 
-            // handlePlaybackEnd() spawns a Task that awaits CurrentQueueStore — poll for the result.
-            var loadedRecommended = false
-            for _ in 0..<50 {
-                if vm.currentVideo?.id == recommended.id {
-                    loadedRecommended = true
-                    break
-                }
-                try? await Task.sleep(for: .milliseconds(10))
-            }
+            // handlePlaybackEnd() picks what plays next in a task that awaits CurrentQueueStore.
+            await vm.playbackEndTask?.value
+            await vm.loadTask?.value
 
             #expect(
-                loadedRecommended,
+                vm.currentVideo?.id == recommended.id,
                 "Expected autoplay to fall through to the first related video after the queue was exhausted")
             #expect(vm.videoEnded == false, "videoEnded must not be set when a recommendation was loaded")
         }
@@ -63,7 +58,7 @@ extension CurrentQueueStoreSharedSuites {
             let queuedVideo = Video(id: "queued-2", title: "Queued Video", channelTitle: "Ch")
             await CurrentQueueStore.shared.replaceAll(with: [queuedVideo])
 
-            let vm = PlaybackViewModel()
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
             vm.settings.loopEnabled = false
             vm.settings.queueShuffleEnabled = false
             vm.settings.shuffleEnabled = false
@@ -74,16 +69,11 @@ extension CurrentQueueStoreSharedSuites {
 
             vm.handlePlaybackEnd()
 
-            var ended = false
-            for _ in 0..<50 {
-                if vm.videoEnded {
-                    ended = true
-                    break
-                }
-                try? await Task.sleep(for: .milliseconds(10))
-            }
+            await vm.playbackEndTask?.value
 
-            #expect(ended, "videoEnded should become true when the queue is exhausted and there is nothing to autoplay")
+            #expect(
+                vm.videoEnded,
+                "videoEnded should become true when the queue is exhausted and there is nothing to autoplay")
         }
     }
 }
