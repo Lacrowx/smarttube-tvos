@@ -17,10 +17,6 @@ struct PlaylistRetryTests {
         return group
     }
 
-    private func settle(until condition: () -> Bool) async {
-        for _ in 0..<500 where !condition() { await Task.yield() }
-    }
-
     @Test("Retry after a failed next page clears the error and loads that page")
     func retryNextPage() async {
         let mock = MockInnerTubeAPI()
@@ -28,17 +24,17 @@ struct PlaylistRetryTests {
         mock.playlistPagesByToken = ["page2": group(["b1"])]
         let vm = PlaylistViewModel(api: mock)
         vm.load(playlistId: "PL1")
-        await settle { !vm.videos.isEmpty }
+        await waitForTasks { !vm.videos.isEmpty }
 
         mock.errorToThrow = APIError.httpError(500)
         vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
-        await settle { vm.error != nil }
+        await waitForTasks { vm.error != nil }
         #expect(vm.error != nil)
 
         mock.errorToThrow = nil
         vm.retry(playlistId: "PL1")
         #expect(vm.error == nil)
-        await settle { vm.videos.count == 3 }
+        await waitForTasks { vm.videos.count == 3 }
         #expect(vm.videos.map(\.id) == ["a1", "a2", "b1"])
     }
 
@@ -49,11 +45,11 @@ struct PlaylistRetryTests {
         mock.errorToThrow = APIError.httpError(500)
         let vm = PlaylistViewModel(api: mock)
         vm.load(playlistId: "PL1")
-        await settle { vm.error != nil }
+        await waitForTasks { vm.error != nil }
 
         mock.errorToThrow = nil
         vm.retry(playlistId: "PL1")
-        await settle { !vm.videos.isEmpty }
+        await waitForTasks { !vm.videos.isEmpty }
         #expect(vm.error == nil)
         #expect(vm.videos.map(\.id) == ["a1"])
     }

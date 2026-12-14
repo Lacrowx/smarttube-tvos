@@ -20,10 +20,6 @@ struct HideShortsPagingTests {
         VideoGroup(title: "Page", videos: videos, nextPageToken: next)
     }
 
-    private func settle(until condition: () -> Bool) async {
-        for _ in 0..<500 where !condition() { await Task.yield() }
-    }
-
     private func requests(_ mock: MockInnerTubeAPI, _ method: String) -> [String] {
         mock.calls.filter { $0.method == method }.compactMap(\.args.last)
     }
@@ -47,7 +43,7 @@ struct HideShortsPagingTests {
         #expect(vm.displayedVideos.map(\.id) == ["v1"])
 
         vm.loadMoreIfNeeded(lastVideo: video("v1"))
-        await settle { vm.displayedVideos.count == 2 }
+        await waitForTasks { vm.displayedVideos.count == 2 }
 
         #expect(vm.displayedVideos.map(\.id) == ["v1", "v2"])
         #expect(requests(mock, "fetchChannelVideos") == ["nil", "p2"])
@@ -91,10 +87,10 @@ struct HideShortsPagingTests {
         let vm = PlaylistViewModel(api: mock)
         vm.filter = FeedFilter(hidesShorts: true)
         vm.load(playlistId: "PL1")
-        await settle { !vm.videos.isEmpty && !vm.isLoading }
+        await waitForTasks { !vm.videos.isEmpty && !vm.isLoading }
 
         vm.loadMoreIfNeeded(lastVideo: vm.displayedVideos[0])
-        await settle { vm.displayedVideos.count == 2 }
+        await waitForTasks { vm.displayedVideos.count == 2 }
 
         #expect(vm.displayedVideos.map(\.id) == ["v1", "v2"])
         #expect(requests(mock, "fetchPlaylistVideos") == ["nil", "p2"])
@@ -109,8 +105,8 @@ struct HideShortsPagingTests {
         let vm = PlaylistViewModel(api: mock)
         vm.filter = FeedFilter(hidesShorts: true)
         vm.load(playlistId: "PL1")
-        await settle { vm.videos.count == VideoPaging.maxHiddenPagesInARow && !vm.isLoading }
-        await settle { false }
+        await waitForTasks { vm.videos.count == VideoPaging.maxHiddenPagesInARow && !vm.isLoading }
+        await vm.fetchTask?.value
 
         #expect(requests(mock, "fetchPlaylistVideos").count == VideoPaging.maxHiddenPagesInARow)
         #expect(vm.displayedVideos.isEmpty)
@@ -123,7 +119,7 @@ struct HideShortsPagingTests {
         mock.playlistPagesByToken = ["p2": group([video("v2")])]
         let vm = PlaylistViewModel(api: mock)
         vm.load(playlistId: "PL1")
-        await settle { !vm.videos.isEmpty && !vm.isLoading }
+        await waitForTasks { !vm.videos.isEmpty && !vm.isLoading }
 
         #expect(vm.displayedVideos.map(\.id) == ["s0"])
         #expect(requests(mock, "fetchPlaylistVideos") == ["nil"])

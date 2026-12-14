@@ -49,7 +49,7 @@ public final class PlaylistViewModel {
 
     private var playlistId: String = ""
     private var nextPageToken: String?
-    private var fetchTask: Task<Void, Never>?
+    private(set) var fetchTask: Task<Void, Never>?  // internal for tests
     private let api: any InnerTubeAPIProtocol
     private let queueLoader: any QueuedPlaylistLoader
     private var hideObserverTasks: [Task<Void, Never>] = []
