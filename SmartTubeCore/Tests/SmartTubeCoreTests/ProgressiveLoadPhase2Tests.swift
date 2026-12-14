@@ -19,32 +19,37 @@ struct ProgressiveLoadPhase2Tests {
 
     @Test("CachedVideoData nextInfo defaults to nil")
     func cachedVideoDataNextInfoDefault() async {
-        let cached = await VideoPreloadCache.shared.consume(videoId: "phase2-test-\(Int.random(in: 0..<Int.max))")
+        let cache = scratchPreloadCache()
+        let cached = await cache.consume(videoId: "phase2-test")
         #expect(cached.nextInfo == nil)
     }
 
     @Test("CachedVideoData endCards defaults to nil")
     func cachedVideoDataEndCardsDefault() async {
-        let cached = await VideoPreloadCache.shared.consume(videoId: "phase2-test-\(Int.random(in: 0..<Int.max))")
+        let cache = scratchPreloadCache()
+        let cached = await cache.consume(videoId: "phase2-test")
         #expect(cached.endCards == nil)
     }
 
     @Test("CachedVideoData sponsorSegments defaults to nil")
     func cachedVideoDataSponsorDefault() async {
-        let cached = await VideoPreloadCache.shared.consume(videoId: "phase2-test-\(Int.random(in: 0..<Int.max))")
+        let cache = scratchPreloadCache()
+        let cached = await cache.consume(videoId: "phase2-test")
         #expect(cached.sponsorSegments == nil)
     }
 
     @Test("CachedVideoData trackingURLs defaults to nil (double-optional)")
     func cachedVideoDataTrackingDefault() async {
-        let cached = await VideoPreloadCache.shared.consume(videoId: "phase2-test-\(Int.random(in: 0..<Int.max))")
+        let cache = scratchPreloadCache()
+        let cached = await cache.consume(videoId: "phase2-test")
         // trackingURLs is PlaybackTrackingURLs?? — outer nil means not yet prefetched
         #expect(cached.trackingURLs == nil)
     }
 
     @Test("CachedVideoData playerInfo defaults to nil")
     func cachedVideoDataPlayerInfoDefault() async {
-        let cached = await VideoPreloadCache.shared.consume(videoId: "phase2-test-\(Int.random(in: 0..<Int.max))")
+        let cache = scratchPreloadCache()
+        let cached = await cache.consume(videoId: "phase2-test")
         #expect(cached.playerInfo == nil)
     }
 
@@ -52,6 +57,7 @@ struct ProgressiveLoadPhase2Tests {
 
     @Test("Cached playerInfo does not imply cached nextInfo (Phase 2 still needed)")
     func playerInfoCachedButNextInfoNot() async {
+        let cache = scratchPreloadCache()
         let videoId = "phase2-independent-\(Int.random(in: 0..<Int.max))"
         let video = Video(id: videoId, title: "T", channelTitle: "C", thumbnailURL: nil)
         let info = PlayerInfo(
@@ -63,9 +69,9 @@ struct ProgressiveLoadPhase2Tests {
             trackingURLs: nil,
             endCards: []
         )
-        await VideoPreloadCache.shared.store(playerInfo: info, for: videoId)
+        await cache.store(playerInfo: info, for: videoId)
 
-        let cached = await VideoPreloadCache.shared.consume(videoId: videoId)
+        let cached = await cache.consume(videoId: videoId)
         // playerInfo is cached — Phase 1 will skip the network call
         #expect(cached.playerInfo != nil)
         // nextInfo, endCards, sponsor are NOT cached — Phase 2 must fetch them
@@ -76,11 +82,12 @@ struct ProgressiveLoadPhase2Tests {
 
     @Test("Storing nextInfo does not affect endCards cache status")
     func nextInfoDoesNotAffectEndCards() async {
+        let cache = scratchPreloadCache()
         let videoId = "phase2-next-\(Int.random(in: 0..<Int.max))"
         let nextInfo = NextInfo(relatedVideos: [], likeStatus: .none, chapters: [])
-        await VideoPreloadCache.shared.store(nextInfo: nextInfo, for: videoId)
+        await cache.store(nextInfo: nextInfo, for: videoId)
 
-        let cached = await VideoPreloadCache.shared.consume(videoId: videoId)
+        let cached = await cache.consume(videoId: videoId)
         #expect(cached.nextInfo != nil)
         // endCards is unaffected — Phase 2 must still fetch it independently
         #expect(cached.endCards == nil)
