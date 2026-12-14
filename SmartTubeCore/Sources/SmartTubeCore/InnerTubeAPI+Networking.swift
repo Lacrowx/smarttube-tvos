@@ -49,8 +49,7 @@ extension InnerTubeAPI {
         tubeLog.notice("VisionOS session watch page loaded without visitorData")
     }
 
-    /// The anonymous watch page for `videoId`. The consent cookie keeps a visitor in the EU from
-    /// getting the consent page instead.
+    /// The anonymous watch page for `videoId`, with the consent cookie.
     func loadWatchPage(videoId: String) async throws -> String {
         var components = URLComponents(string: "https://www.youtube.com/watch")!
         components.queryItems = [
@@ -59,17 +58,7 @@ extension InnerTubeAPI {
             URLQueryItem(name: "has_verified", value: "1"),
         ]
         guard let url = components.url else { throw APIError.invalidURL("watch") }
-
-        if let consentCookie = HTTPCookie(properties: [
-            .domain: ".youtube.com",
-            .path: "/",
-            .name: "SOCS",
-            .value: "CAI",
-            .secure: true,
-            .expires: Date(timeIntervalSinceNow: 365 * 24 * 60 * 60),
-        ]) {
-            HTTPCookieStorage.shared.setCookie(consentCookie)
-        }
+        YouTubeHomepage.setConsentCookie()
 
         var request = URLRequest(
             url: url, cachePolicy: .reloadIgnoringLocalCacheData,
