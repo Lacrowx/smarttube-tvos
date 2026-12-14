@@ -1,10 +1,12 @@
 name: CI
 on:
   pull_request:
-  push: { branches: [main, dev] }
+  push: { branches: [dev] }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   gate:
+    # main only ever receives dev, which its push run has already tested
+    if: github.event_name == 'push' || github.head_ref != 'dev' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-26
     timeout-minutes: 45
     steps:
