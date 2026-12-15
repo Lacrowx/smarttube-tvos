@@ -117,6 +117,41 @@ private final class World {
 @Suite("AppUpdateModel")
 struct AppUpdateModelTests {
 
+    // MARK: - After an update
+
+    @Test("The first opening after an update says so, once")
+    func announcesUpdate() throws {
+        let world = try World()
+        world.model.announceUpdate()
+        #expect(world.model.updatedVersion == nil)
+
+        world.restart(installedVersion: "5.9-beta.1")
+        world.model.announceUpdate()
+        #expect(world.model.updatedVersion == "5.9-beta.1")
+
+        world.restart(installedVersion: "5.9-beta.1")
+        world.model.announceUpdate()
+        #expect(world.model.updatedVersion == nil)
+    }
+
+    @Test("Going back to an older version is no update")
+    func downgrade() throws {
+        let world = try World()
+        world.model.announceUpdate()
+        world.restart(installedVersion: "5.7")
+        world.model.announceUpdate()
+        #expect(world.model.updatedVersion == nil)
+    }
+
+    @Test("An update from a version that didn't note its own is announced too")
+    func updateFromBeforeNotices() async throws {
+        let world = try World()
+        await world.model.checkIfDue()
+        world.restart(installedVersion: "5.9")
+        world.model.announceUpdate()
+        #expect(world.model.updatedVersion == "5.9")
+    }
+
     // MARK: - Checking
 
     @Test("A new release is shown once a day")

@@ -243,6 +243,32 @@ private struct TVUpdateCheckRow: View {
     }
 }
 
+// MARK: - After an update
+
+/// Looks and moves like the player's end cards.
+private struct TVUpdatedPill: View {
+    let version: String
+
+    var body: some View {
+        HStack(spacing: 20) {
+            Image(systemName: AppSymbol.checkPassed)
+                .font(.title3)
+                .foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Update installed")
+                    .font(.callout.weight(.semibold))
+                Text("SmartTube \(version)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(24)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 34))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(AccessibilityID.updateInstalled)
+    }
+}
+
 // MARK: - Root
 
 extension View {
@@ -257,11 +283,23 @@ private struct TVAppUpdates: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .overlay(alignment: .topTrailing) {
+                if let version = model.updatedVersion {
+                    TVUpdatedPill(version: version)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                        .task {
+                            try? await Task.sleep(for: .seconds(5))
+                            model.updatedVersion = nil
+                        }
+                }
+            }
+            .animation(.spring(duration: 0.5, bounce: 0.25), value: model.updatedVersion)
             .fullScreenCover(item: $model.presented) { TVUpdateView(update: $0) }
             .environment(model)
             .onChange(of: scenePhase, initial: true) { _, phase in
                 guard phase == .active, !isUITest else { return }
                 Task {
+                    model.announceUpdate()
                     await model.checkIfDue()
                     if nothingIsPresented { await model.showPending() }
                 }

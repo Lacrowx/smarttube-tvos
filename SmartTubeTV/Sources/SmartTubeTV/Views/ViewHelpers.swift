@@ -248,6 +248,7 @@ enum AccessibilityID {
     // MARK: tvOS updates
     static let updateTitle = "update.title"
     static let updateInstall = "update.install"
+    static let updateInstalled = "update.installed"
     static let updateAddress = "update.address"
 
     // MARK: Player

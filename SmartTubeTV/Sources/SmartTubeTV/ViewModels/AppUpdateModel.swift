@@ -30,6 +30,8 @@ final class AppUpdateModel {
     private(set) var lastCheck = Check.idle
     private(set) var step = Step.offer
     private(set) var channel: UpdateChannel
+    /// The version the app was updated to, on its first opening since.
+    var updatedVersion: String?
 
     let installedVersion: String
     /// What the address field starts with: the network part of this Apple TV's own address.
@@ -54,6 +56,7 @@ final class AppUpdateModel {
         static let channelUnsynced = "appUpdate.channelUnsynced"
         /// The version atvloadly was last told to install, until it is known how that ended.
         static let installing = "appUpdate.installing"
+        static let lastOpenedVersion = "appUpdate.lastOpenedVersion"
     }
 
     init(
@@ -77,6 +80,21 @@ final class AppUpdateModel {
         self.sleep = sleep
         self.quit = quit
         channel = defaults.string(forKey: Key.channel).flatMap(UpdateChannel.init) ?? .stable
+    }
+
+    // MARK: - After an update
+
+    func announceUpdate() {
+        let last = defaults.string(forKey: Key.lastOpenedVersion)
+        defaults.set(installedVersion, forKey: Key.lastOpenedVersion)
+        let isUpdated =
+            if let last = last.flatMap(ReleaseVersion.init), let installed = ReleaseVersion(installedVersion) {
+                installed > last
+            } else {
+                // Versions up to 6.1-beta.2 checked for updates without noting their version.
+                last == nil && defaults.object(forKey: Key.lastCheck) != nil
+            }
+        if isUpdated { updatedVersion = installedVersion }
     }
 
     // MARK: - Checking
