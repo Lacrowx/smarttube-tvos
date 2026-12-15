@@ -11,16 +11,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Select Xcode 26.6 (newest as fallback)
-        run: |
-          XCODE=$(ls -d /Applications/Xcode_26.6*.app 2> /dev/null | sort -V | tail -1 || true)
-          if [ -z "$XCODE" ]; then
-            XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
-            echo "::warning::Xcode 26.6 not found on the runner, using $XCODE"
-          fi
-          sudo xcode-select -s "$XCODE"
-          echo "Using $XCODE"
-          xcodebuild -version
+      - name: Select Xcode
+        run: scripts/select-xcode.sh
       - name: Install tools
         run: brew install just swiftlint
       - name: Docs sanity

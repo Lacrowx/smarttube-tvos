@@ -8,7 +8,7 @@
 # `version` is the release the beta leads to, e.g. 6.1. Default: the minor version after the
 # latest release, so betas after v6.0.1 are v6.1-beta.1, v6.1-beta.2, ...
 # Reads local tags: `git fetch --tags` first. Exits 1, saying why, when there is no beta to make.
-# In GitHub Actions (the Beta workflow) it also writes `tag`, `title` and `notes_file` to
+# In GitHub Actions (the Beta workflow) it also writes `tag`, `title` and `notes` to
 # $GITHUB_OUTPUT.
 set -euo pipefail
 
@@ -43,7 +43,5 @@ notes=$(NOTES_COMMIT="$commit" scripts/release-notes.sh "$tag" "$summary")
 printf 'Tag: %s\nTitle: %s\n\n%s\n' "$tag" "$title" "$notes"
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
-    notes_file="${RUNNER_TEMP:-/tmp}/beta-notes.md"
-    printf '%s\n' "$notes" > "$notes_file"
-    printf 'tag=%s\ntitle=%s\nnotes_file=%s\n' "$tag" "$title" "$notes_file" >> "$GITHUB_OUTPUT"
+    printf 'tag=%s\ntitle=%s\nnotes<<END_OF_NOTES\n%s\nEND_OF_NOTES\n' "$tag" "$title" "$notes" >> "$GITHUB_OUTPUT"
 fi
