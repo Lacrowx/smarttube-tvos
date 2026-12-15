@@ -193,6 +193,19 @@ struct ATVLoadlyClientTests {
         #expect(FakeATVLoadly.requests.last?.body == #"{"build_id":"881332277"}"#)
     }
 
+    @Test(
+        "Its record tells why this update failed",
+        arguments: [
+            ("881332277", "update failed: no device", "update failed: no device"),
+            ("877618041", "update failed: no device", nil), ("881332277", "", nil), ("", "", nil),
+        ])
+    func failure(failedBuild: String, error: String, expected: String?) async throws {
+        let record =
+            #"{"ID":2,"bundle_identifier":"com.lacrowx.smarttube","source":{"failed_build_id":"\#(failedBuild)","check_error":"\#(error)"}}"#
+        FakeATVLoadly.replies = ["GET /api/apps": ok("[\(record)]")]
+        #expect(try await installedApp().failure(of: update) == expected)
+    }
+
     @Test("Beta has it follow pre-releases too, keeping its own automatic updates")
     func followsBetas() async throws {
         FakeATVLoadly.replies = [

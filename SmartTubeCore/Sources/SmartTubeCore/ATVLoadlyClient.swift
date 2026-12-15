@@ -21,10 +21,14 @@ public struct ATVLoadlyClient: UpdateServer {
             let filter: String
             let prerelease: Bool
             let autoUpdate: Bool
+            let failedBuildID: String
+            let error: String
 
             private enum CodingKeys: String, CodingKey {
                 case kind, url, filter, prerelease
                 case autoUpdate = "auto_update"
+                case failedBuildID = "failed_build_id"
+                case error = "check_error"
             }
 
             init(from decoder: Decoder) throws {
@@ -34,6 +38,8 @@ public struct ATVLoadlyClient: UpdateServer {
                 filter = try values.decodeIfPresent(String.self, forKey: .filter) ?? ""
                 prerelease = try values.decodeIfPresent(Bool.self, forKey: .prerelease) ?? false
                 autoUpdate = try values.decodeIfPresent(Bool.self, forKey: .autoUpdate) ?? false
+                failedBuildID = try values.decodeIfPresent(String.self, forKey: .failedBuildID) ?? ""
+                error = try values.decodeIfPresent(String.self, forKey: .error) ?? ""
             }
         }
         let id: Int
@@ -62,6 +68,12 @@ public struct ATVLoadlyClient: UpdateServer {
         /// Signing with an Apple ID appends the team to the bundle ID.
         func isApp(bundleID: String) -> Bool {
             bundleIDs.contains { bundleID == $0 || bundleID.hasPrefix($0 + ".") }
+        }
+
+        /// Why it couldn't install `update`, if it tried and failed.
+        public func failure(of update: AppUpdate) -> String? {
+            guard let source, source.failedBuildID == update.buildID, !source.error.isEmpty else { return nil }
+            return source.error
         }
     }
 

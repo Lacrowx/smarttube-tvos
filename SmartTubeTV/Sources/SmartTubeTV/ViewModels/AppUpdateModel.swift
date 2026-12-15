@@ -52,6 +52,8 @@ final class AppUpdateModel {
         static let serverAddress = "appUpdate.atvloadlyAddress"
         static let channel = "appUpdate.channel"
         static let channelUnsynced = "appUpdate.channelUnsynced"
+        /// The version atvloadly was last told to install, until it is known how that ended.
+        static let installing = "appUpdate.installing"
     }
 
     init(
@@ -79,9 +81,12 @@ final class AppUpdateModel {
 
     // MARK: - Checking
 
-    /// The daily check. `showPending` shows what it found.
+    /// The daily check, also due when the app was opened again without the update it closed for.
+    /// `showPending` shows what it found.
     func checkIfDue() async {
-        if let last = defaults.object(forKey: Key.lastCheck) as? Date,
+        guard step != .installing else { return }
+        let unfinished = unfinishedInstall
+        if unfinished == nil, let last = defaults.object(forKey: Key.lastCheck) as? Date,
             now().timeIntervalSince(last) < 24 * 60 * 60
         {
             return
@@ -89,12 +94,19 @@ final class AppUpdateModel {
         await syncChannel()
         let update = await check()
         pending = update?.version == defaults.string(forKey: Key.skippedVersion) ? nil : update
+        if lastCheck != .failed, update?.version != unfinished { defaults.removeObject(forKey: Key.installing) }
     }
 
-    func showPending() {
+    func showPending() async {
         guard let update = pending else { return }
         pending = nil
         present(update)
+        if update.version == unfinishedInstall { await resumeInstall(of: update) }
+    }
+
+    private var unfinishedInstall: String? {
+        let version = defaults.string(forKey: Key.installing)
+        return version == installedVersion ? nil : version
     }
 
     /// Settings → Check for Updates.
@@ -179,14 +191,31 @@ final class AppUpdateModel {
             defaults.set(server.baseURL.absoluteString, forKey: Key.serverAddress)
             try await server.startUpdate(of: app, to: update, channel: channel)
             defaults.removeObject(forKey: Key.channelUnsynced)
+            defaults.removeObject(forKey: Key.skippedVersion)
+            defaults.set(update.version, forKey: Key.installing)
             step = .installing
-            await waitForInstall(of: app, by: server)
+            await waitForInstall(of: update, app: app, by: server)
         } catch ATVLoadlyClient.Failure.notInstalledByIt {
             step = .setUp(.notInstalledByIt(server.baseURL))
         } catch {
             updateLog.error("update failed: \(error)")
             step = .failed(Self.message(for: error))
         }
+    }
+
+    /// The app was opened before the update was installed: closes it again if atvloadly is still
+    /// at it, else shows why it failed.
+    private func resumeInstall(of update: AppUpdate) async {
+        step = .searching
+        guard let saved = savedServerAddress, let server = await find([saved]),
+            let app = try? await server.installedApp(bundleID: bundleID, tvAddress: tvAddress())
+        else {
+            defaults.removeObject(forKey: Key.installing)
+            step = .offer
+            return
+        }
+        step = .installing
+        await waitForInstall(of: update, app: app, by: server)
     }
 
     private func findServer(typedAddress: String?) async -> (any UpdateServer)? {
@@ -205,21 +234,27 @@ final class AppUpdateModel {
     private var bundleID: String { Bundle.main.bundleIdentifier ?? "" }
 
     /// The Apple TV installs the update only once the app is closed, so the app closes itself,
-    /// unless the user left the update screen. The half minute before that is for showing an
-    /// install that fails right away. Waits no longer than atvloadly does: an hour.
-    private func waitForInstall(of app: ATVLoadlyClient.App, by server: any UpdateServer) async {
+    /// unless the user left the update screen. The few seconds before that are for reading so, and
+    /// for showing an install that fails right away: atvloadly needs no open app for the download.
+    /// Waits about as long as atvloadly does: an hour.
+    private func waitForInstall(of update: AppUpdate, app: ATVLoadlyClient.App, by server: any UpdateServer) async {
+        let secondsToRead = 5
         for poll in 1...720 {
-            await sleep(.seconds(5))
+            await sleep(.seconds(poll <= secondsToRead ? 1 : 5))
             // An unanswered question is no answer: keep waiting. atvloadly can stop answering
             // while it installs, so the app closes then too.
             guard let installing = try? await server.isInstalling(app), !installing else {
-                if poll >= 6, presented != nil { return quit() }
+                if poll >= secondsToRead, presented != nil { return quit() }
                 continue
             }
-            await sleep(.seconds(15))
             break
         }
-        step = .failed("atvloadly didn't install the update. Its log shows why.")
+        let outcome = try? await server.installedApp(bundleID: bundleID, tvAddress: tvAddress())
+        let reason = outcome?.failure(of: update)
+        // Without a known failure, the Apple TV may be about to replace the app.
+        if reason == nil { await sleep(.seconds(15)) }
+        defaults.removeObject(forKey: Key.installing)
+        step = .failed(reason.map { "atvloadly: \($0)" } ?? "atvloadly didn't install the update. Its log shows why.")
     }
 
     private static func message(for error: Error) -> String {

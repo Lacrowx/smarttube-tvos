@@ -52,7 +52,7 @@ struct TVUpdateView: View {
                 Text("Installing…")
             }
             Text(
-                "SmartTube closes in half a minute, so that the Apple TV can install the update. Open it again a minute later."
+                "SmartTube closes in a few seconds, so that the Apple TV can install the update. Open it again a few seconds later."
             )
             .foregroundStyle(.secondary)
             Text("If you keep watching, the update is installed when you close SmartTube.")
@@ -63,6 +63,7 @@ struct TVUpdateView: View {
             buttons(install: "Search Again", skippable: false)
         case .failed(let message):
             Label(message, systemImage: AppSymbol.warning)
+                .lineLimit(8)
             buttons(install: "Try Again", skippable: false)
         }
     }
@@ -262,7 +263,7 @@ private struct TVAppUpdates: ViewModifier {
                 guard phase == .active, !isUITest else { return }
                 Task {
                     await model.checkIfDue()
-                    if nothingIsPresented { model.showPending() }
+                    if nothingIsPresented { await model.showPending() }
                 }
             }
     }

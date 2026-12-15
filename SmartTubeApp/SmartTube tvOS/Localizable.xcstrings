@@ -26465,97 +26465,97 @@
         }
       }
     },
-    "SmartTube closes in half a minute, so that the Apple TV can install the update. Open it again a minute later." : {
+    "SmartTube closes in a few seconds, so that the Apple TV can install the update. Open it again a few seconds later." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سيُغلق SmartTube خلال نصف دقيقة حتى يتمكن Apple TV من تثبيت التحديث. افتحه مرة أخرى بعد دقيقة."
+            "value" : "سيُغلق SmartTube خلال بضع ثوانٍ حتى يتمكن Apple TV من تثبيت التحديث. افتحه مرة أخرى بعد بضع ثوانٍ."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube schließt sich in einer halben Minute, damit das Apple TV das Update installieren kann. Öffne es eine Minute später wieder."
+            "value" : "SmartTube schließt sich in wenigen Sekunden, damit das Apple TV das Update installieren kann. Öffne es ein paar Sekunden später wieder."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube se cerrará en medio minuto para que el Apple TV pueda instalar la actualización. Vuelve a abrirlo un minuto después."
+            "value" : "SmartTube se cerrará en unos segundos para que el Apple TV pueda instalar la actualización. Vuelve a abrirlo unos segundos después."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube se fermera dans une demi-minute pour que l’Apple TV puisse installer la mise à jour. Rouvrez-le une minute plus tard."
+            "value" : "SmartTube se fermera dans quelques secondes pour que l’Apple TV puisse installer la mise à jour. Rouvrez-le quelques secondes plus tard."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube आधे मिनट में बंद हो जाएगा, ताकि Apple TV अपडेट इंस्टॉल कर सके। एक मिनट बाद इसे फिर से खोलें।"
+            "value" : "SmartTube कुछ सेकंड में बंद हो जाएगा, ताकि Apple TV अपडेट इंस्टॉल कर सके। कुछ सेकंड बाद इसे फिर से खोलें।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube će se zatvoriti za pola minute kako bi Apple TV mogao instalirati ažuriranje. Ponovno ga otvorite minutu kasnije."
+            "value" : "SmartTube će se zatvoriti za nekoliko sekundi kako bi Apple TV mogao instalirati ažuriranje. Ponovno ga otvorite nekoliko sekundi kasnije."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube akan ditutup dalam setengah menit agar Apple TV dapat memasang pembaruan. Buka lagi semenit kemudian."
+            "value" : "SmartTube akan ditutup dalam beberapa detik agar Apple TV dapat memasang pembaruan. Buka lagi beberapa detik kemudian."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube si chiuderà tra mezzo minuto, così che l’Apple TV possa installare l’aggiornamento. Riaprilo dopo un minuto."
+            "value" : "SmartTube si chiuderà tra pochi secondi, così che l’Apple TV possa installare l’aggiornamento. Riaprilo dopo qualche secondo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple TVがアップデートをインストールできるよう、SmartTubeは30秒後に終了します。1分ほどしてからもう一度開いてください。"
+            "value" : "Apple TVがアップデートをインストールできるよう、SmartTubeは数秒後に終了します。数秒待ってからもう一度開いてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple TV가 업데이트를 설치할 수 있도록 SmartTube가 30초 후에 종료됩니다. 1분 뒤에 다시 여세요."
+            "value" : "Apple TV가 업데이트를 설치할 수 있도록 SmartTube가 몇 초 후에 종료됩니다. 몇 초 뒤에 다시 여세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O SmartTube fecha em meio minuto para que a Apple TV possa instalar a atualização. Abra-o de novo um minuto depois."
+            "value" : "O SmartTube fecha em alguns segundos para que a Apple TV possa instalar a atualização. Abra-o de novo alguns segundos depois."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube закроется через полминуты, чтобы Apple TV мог установить обновление. Откройте его снова через минуту."
+            "value" : "SmartTube закроется через несколько секунд, чтобы Apple TV мог установить обновление. Откройте его снова через несколько секунд."
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube ће се затворити за пола минута да би Apple TV могао да инсталира ажурирање. Отворите га поново након једног минута."
+            "value" : "SmartTube ће се затворити за неколико секунди да би Apple TV могао да инсталира ажурирање. Отворите га поново неколико секунди касније."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube, Apple TV'nin güncellemeyi yükleyebilmesi için yarım dakika içinde kapanacak. Bir dakika sonra yeniden açın."
+            "value" : "SmartTube, Apple TV'nin güncellemeyi yükleyebilmesi için birkaç saniye içinde kapanacak. Birkaç saniye sonra yeniden açın."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube 将在 30 秒后关闭，以便 Apple TV 安装更新。请在一分钟后重新打开。"
+            "value" : "SmartTube 将在几秒后关闭，以便 Apple TV 安装更新。请在几秒后重新打开。"
           }
         }
       }

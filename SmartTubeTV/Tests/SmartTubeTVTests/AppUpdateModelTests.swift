@@ -18,11 +18,13 @@ private struct FakeServer: UpdateServer {
     var installing = false
     /// `isInstalling` gets no answer.
     var unanswered = false
-    private static let record = Data(#"{"ID":2,"udid":"tv","bundle_identifier":"app"}"#.utf8)
+    var failedBuild = ""
 
     func installedApp(bundleID: String, tvAddress: String?) throws -> ATVLoadlyClient.App {
         if let failure { throw failure }
-        return try JSONDecoder().decode(ATVLoadlyClient.App.self, from: Self.record)
+        let source = #"{"failed_build_id":"\#(failedBuild)","check_error":"update failed: no device"}"#
+        let record = #"{"ID":2,"udid":"tv","bundle_identifier":"app","source":\#(source)}"#
+        return try JSONDecoder().decode(ATVLoadlyClient.App.self, from: Data(record.utf8))
     }
     func follow(_ channel: UpdateChannel, app: ATVLoadlyClient.App) { calls.followed.append(channel) }
     func startUpdate(of app: ATVLoadlyClient.App, to update: AppUpdate, channel: UpdateChannel) {
@@ -52,6 +54,8 @@ private final class World {
     /// How often the app closed itself.
     var quits = 0
     var stepsWhileWaiting: [AppUpdateModel.Step] = []
+    var waited = Duration.zero
+    var waitedBeforeQuit: Duration?
     private(set) var model: AppUpdateModel!
 
     init() throws {
@@ -60,9 +64,9 @@ private final class World {
         restart()
     }
 
-    func restart() {
+    func restart(installedVersion: String = "5.8") {
         model = AppUpdateModel(
-            installedVersion: "5.8", defaults: defaults, now: { self.now }, tvAddress: { "192.168.1.20" },
+            installedVersion: installedVersion, defaults: defaults, now: { self.now }, tvAddress: { "192.168.1.20" },
             fetch: { _, channel in
                 self.fetches += 1
                 self.fetchedChannels.append(channel)
@@ -75,8 +79,14 @@ private final class World {
                 guard let server = self.server, addresses.contains(server.baseURL) else { return nil }
                 return server
             },
-            sleep: { _ in self.stepsWhileWaiting.append(self.model.step) },
-            quit: { self.quits += 1 })
+            sleep: {
+                self.waited += $0
+                self.stepsWhileWaiting.append(self.model.step)
+            },
+            quit: {
+                self.quits += 1
+                self.waitedBeforeQuit = self.waited
+            })
     }
 
     func startServer(failure: ATVLoadlyClient.Failure? = nil, installing: Bool = false) throws {
@@ -86,12 +96,20 @@ private final class World {
 
     func checkAndShow() async {
         await model.checkIfDue()
-        model.showPending()
+        await model.showPending()
     }
 
     func install(typedAddress: String? = nil) async {
         guard let release else { return }
         await model.install(release, typedAddress: typedAddress)
+    }
+
+    /// The app closed itself for an update and was opened again.
+    func closeForUpdateAndReopen(installedVersion: String = "5.8") async throws {
+        try startServer(installing: true)
+        await checkAndShow()
+        await install()
+        restart(installedVersion: installedVersion)
     }
 }
 
@@ -308,7 +326,77 @@ struct AppUpdateModelTests {
         await world.checkAndShow()
         await world.install()
         #expect(world.quits == 1)
+        #expect(world.waitedBeforeQuit == .seconds(5))
         #expect(world.server?.calls.builds == ["59"])
+    }
+
+    @Test("An install that fails right away is shown with atvloadly's reason")
+    func failsRightAway() async throws {
+        let world = try World()
+        try world.startServer()
+        world.server?.failedBuild = "59"
+        await world.checkAndShow()
+        await world.install()
+        #expect(world.model.step == .failed("atvloadly: update failed: no device"))
+        #expect(world.waited == .seconds(1))
+        #expect(world.quits == 0)
+    }
+
+    @Test("Opened before the update is installed, the app closes again")
+    func openedTooEarly() async throws {
+        let world = try World()
+        try await world.closeForUpdateAndReopen()
+        await world.checkAndShow()
+        #expect(world.model.presented?.version == "5.9")
+        #expect(world.model.step == .installing)
+        #expect(world.quits == 2)
+        #expect(world.server?.calls.builds == ["59"])
+    }
+
+    @Test("An update that failed after the app closed says why when it is opened again, once")
+    func failedWhileClosed() async throws {
+        let world = try World()
+        try await world.closeForUpdateAndReopen()
+        world.server?.installing = false
+        world.server?.failedBuild = "59"
+        await world.checkAndShow()
+        #expect(world.model.presented?.version == "5.9")
+        #expect(world.model.step == .failed("atvloadly: update failed: no device"))
+
+        world.restart()
+        await world.checkAndShow()
+        #expect(world.model.presented == nil)
+    }
+
+    @Test("Opened again without an atvloadly that answers, the update is offered")
+    func serverGoneAfterClosing() async throws {
+        let world = try World()
+        try await world.closeForUpdateAndReopen()
+        world.server = nil
+        await world.checkAndShow()
+        #expect(world.model.presented?.version == "5.9")
+        #expect(world.model.step == .offer)
+    }
+
+    @Test("Opened again offline, the unfinished update is looked up the next time")
+    func offlineAfterClosing() async throws {
+        let world = try World()
+        try await world.closeForUpdateAndReopen()
+        world.offline = true
+        await world.checkAndShow()
+        #expect(world.model.presented == nil)
+        world.offline = false
+        await world.checkAndShow()
+        #expect(world.quits == 2)
+    }
+
+    @Test("Once the update is installed, the next check waits its day")
+    func updated() async throws {
+        let world = try World()
+        try await world.closeForUpdateAndReopen(installedVersion: "5.9")
+        await world.checkAndShow()
+        #expect(world.model.presented == nil)
+        #expect(world.fetches == 1)
     }
 
     @Test("An atvloadly that didn't install SmartTube is not remembered")
