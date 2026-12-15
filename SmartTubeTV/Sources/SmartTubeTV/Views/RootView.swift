@@ -19,6 +19,7 @@ public struct RootView: View {
             MainTVTabView()
                 .tvCardPresenter(cardPresenter, api: api)
                 .tvAppUpdates()
+                .background(TVLongPressScrollStopper())
         }
         .tint(store.settings.accentColor.color)
         .preferredColorScheme(store.settings.themeName.colorScheme)
