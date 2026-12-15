@@ -48,9 +48,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     /// maps the selected variant's bandwidth back to its codec and VIDEO-RANGE.
     var lastMultivariantManifest: String? { lock.withLock { _lastMultivariantManifest } }
     private var activeTasks: [ObjectIdentifier: URLSessionDataTask] = [:]
-    private var previewPacer = RequestPacer<ObjectIdentifier>(interval: ScrubPreviews.segmentInterval)
-    private var waitingPreviewSegments: [ObjectIdentifier: (request: AVAssetResourceLoadingRequest, url: URL)] = [:]
-    private var pacingPreviewSegments: Task<Void, Never>?
+    private let previewSegments = PreviewSegmentRedirector()
 
     init(
         ua: String,
@@ -75,7 +73,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             return false
         }
         if let segment = ScrubPreviews.segment(of: realURL) {
-            waitForTurn(loadingRequest, segment: segment)
+            previewSegments.redirect(loadingRequest, to: segment)
             return true
         }
 
@@ -183,49 +181,9 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         let key = ObjectIdentifier(loadingRequest)
         lock.lock()
         let task = activeTasks.removeValue(forKey: key)
-        waitingPreviewSegments.removeValue(forKey: key)
-        previewPacer.remove(key)
         lock.unlock()
+        previewSegments.cancel(loadingRequest)
         task?.cancel()
-    }
-
-    // MARK: Preview segments
-
-    private func waitForTurn(_ loadingRequest: AVAssetResourceLoadingRequest, segment: URL) {
-        let key = ObjectIdentifier(loadingRequest)
-        lock.withLock {
-            waitingPreviewSegments[key] = (loadingRequest, segment)
-            previewPacer.add(key)
-            if pacingPreviewSegments == nil {
-                pacingPreviewSegments = Task { [self] in await startPreviewSegmentsInTurn() }
-            }
-        }
-    }
-
-    /// Lets AVPlayer fetch each waiting preview segment in its turn, by redirecting it there.
-    private func startPreviewSegmentsInTurn() async {
-        while true {
-            let (turn, waiting) = lock.withLock {
-                let turn = previewPacer.next(now: Date())
-                switch turn {
-                case .start(let key): return (turn, waitingPreviewSegments.removeValue(forKey: key))
-                case .idle: pacingPreviewSegments = nil
-                case .wait: break
-                }
-                return (turn, nil)
-            }
-            switch turn {
-            case .idle: return
-            case .wait(let seconds): try? await Task.sleep(for: .seconds(seconds))
-            case .start:
-                guard let waiting, !waiting.request.isCancelled else { continue }
-                waiting.request.redirect = URLRequest(url: waiting.url)
-                waiting.request.response = HTTPURLResponse(
-                    url: waiting.url, statusCode: 302, httpVersion: nil,
-                    headerFields: ["Location": waiting.url.absoluteString])
-                waiting.request.finishLoading()
-            }
-        }
     }
 
     // MARK: Playlist rewriting

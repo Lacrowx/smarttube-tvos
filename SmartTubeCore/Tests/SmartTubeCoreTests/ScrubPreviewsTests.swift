@@ -67,4 +67,48 @@ struct ScrubPreviewsTests {
         let playlist = try #require(URL(string: "https://manifest.googlevideo.com/a/index.m3u8?scrub-previews"))
         #expect(ScrubPreviews.segment(of: playlist) == nil)
     }
+
+    @Test("The fragments of an MP4 file become a keyframe playlist, each range within its URL")
+    func fragments() throws {
+        let url = try #require(URL(string: "https://a.googlevideo.com/videoplayback?itag=133"))
+        let index = DASHSegmentIndex(
+            initLength: 700,
+            segments: [.init(offset: 900, length: 100, duration: 5), .init(offset: 1000, length: 50, duration: 2.5)])
+        let playlist = ScrubPreviews.keyframePlaylist(url: url, index: index, scheme: "ytlocalhls")
+        #expect(
+            playlist == """
+                #EXTM3U
+                #EXT-X-VERSION:7
+                #EXT-X-TARGETDURATION:5
+                #EXT-X-PLAYLIST-TYPE:VOD
+                #EXT-X-I-FRAMES-ONLY
+                #EXT-X-MAP:URI="https://a.googlevideo.com/videoplayback?itag=133",BYTERANGE="700@0"
+                #EXTINF:5.00000,
+                ytlocalhls://a.googlevideo.com/videoplayback?itag=133&range=900-999&scrub-preview-segment
+                #EXTINF:2.50000,
+                ytlocalhls://a.googlevideo.com/videoplayback?itag=133&range=1000-1049&scrub-preview-segment
+                #EXT-X-ENDLIST
+
+                """)
+        let segment = try #require(
+            URL(string: "ytlocalhls://a.googlevideo.com/videoplayback?itag=133&range=900-999&scrub-preview-segment"))
+        #expect(
+            ScrubPreviews.segment(of: segment)?.absoluteString
+                == "ytlocalhls://a.googlevideo.com/videoplayback?itag=133&range=900-999")
+    }
+
+    @Test("Previews come from the best H.264 file up to 240p")
+    func source() {
+        func format(_ height: Int, _ codecs: String, url: String? = "https://a/v") -> VideoFormat {
+            VideoFormat(
+                label: "\(height)p", width: 0, height: height, fps: 30, mimeType: "video/mp4; codecs=\"\(codecs)\"",
+                url: url.flatMap(URL.init(string:)))
+        }
+        let formats = [
+            format(144, "avc1.4D400C"), format(240, "avc1.4D4015"), format(240, "av01.0.00M.08"),
+            format(360, "avc1.42001E, mp4a.40.2"), format(720, "avc1.4D401F"),
+        ]
+        #expect(ScrubPreviews.source(among: formats) == formats[1])
+        #expect(ScrubPreviews.source(among: [format(240, "avc1.4D4015", url: nil), formats[2]]) == nil)
+    }
 }

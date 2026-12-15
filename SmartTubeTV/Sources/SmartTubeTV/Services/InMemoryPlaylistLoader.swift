@@ -1,15 +1,17 @@
-/// Serves app-generated HLS playlists (see `DASHToHLS`) to AVFoundation. Only playlists go
-/// through here; the media segments they list stay https:// byte ranges that AVPlayer
-/// fetches natively (AVAssetResourceLoader cannot serve HLS segment data).
+/// Serves app-generated HLS playlists (see `DASHToHLS`) to AVFoundation. The media segments
+/// they list stay https:// byte ranges that AVPlayer fetches natively (AVAssetResourceLoader
+/// cannot serve HLS segment data), the scrub previews' once their turn comes (`ScrubPreviews`).
 
 import AVFoundation
 import Foundation
+import SmartTubeCore
 
 final class InMemoryPlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     static let scheme = "ytlocalhls"
 
     /// Immutable after init.
     private let playlists: [String: Data]
+    private let previewSegments = PreviewSegmentRedirector()
 
     init(playlists: [String: String]) {
         self.playlists = playlists.mapValues { Data($0.utf8) }
@@ -34,9 +36,14 @@ final class InMemoryPlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, @un
         _ resourceLoader: AVAssetResourceLoader,
         shouldWaitForLoadingOfRequestedResource loadingRequest: AVAssetResourceLoadingRequest
     ) -> Bool {
-        guard let url = loadingRequest.request.url, url.scheme == Self.scheme,
-            let data = playlists[url.lastPathComponent]
-        else { return false }
+        guard let url = loadingRequest.request.url, url.scheme == Self.scheme else { return false }
+        if let segment = ScrubPreviews.segment(of: url),
+            let realURL = URL(string: "https" + segment.absoluteString.dropFirst(Self.scheme.count))
+        {
+            previewSegments.redirect(loadingRequest, to: realURL)
+            return true
+        }
+        guard let data = playlists[url.lastPathComponent] else { return false }
         if let info = loadingRequest.contentInformationRequest {
             // UTI, not MIME — a MIME type here fails with CoreMediaErrorDomain -12881.
             info.contentType = "public.m3u-playlist"
@@ -46,5 +53,12 @@ final class InMemoryPlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, @un
         loadingRequest.dataRequest?.respond(with: data)
         loadingRequest.finishLoading()
         return true
+    }
+
+    func resourceLoader(
+        _ resourceLoader: AVAssetResourceLoader,
+        didCancel loadingRequest: AVAssetResourceLoadingRequest
+    ) {
+        previewSegments.cancel(loadingRequest)
     }
 }

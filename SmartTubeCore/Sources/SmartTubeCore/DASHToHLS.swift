@@ -226,9 +226,11 @@ public enum DASHToHLS {
         return String(scaled / 100_000) + "." + String(repeating: "0", count: 5 - fraction.count) + fraction
     }
 
-    /// Multivariant (master) playlist: video variants sharing one audio rendition.
+    /// Multivariant (master) playlist: video variants sharing one audio rendition, and the
+    /// keyframe track for scrub previews (`ScrubPreviews`).
     public static func multivariantPlaylist(
-        variants: [Variant], audioURI: String, audioCodec: String, audioPeakBitrate: Int, audioAverageBitrate: Int
+        variants: [Variant], audioURI: String, audioCodec: String, audioPeakBitrate: Int, audioAverageBitrate: Int,
+        previews: Variant? = nil
     ) -> String {
         var lines = [
             "#EXTM3U",
@@ -243,6 +245,11 @@ public enum DASHToHLS {
                     + "CODECS=\"\(variant.codecs),\(audioCodec)\",RESOLUTION=\(variant.width)x\(variant.height),"
                     + "FRAME-RATE=\(variant.frameRate),VIDEO-RANGE=\(variant.videoRange),AUDIO=\"aud\"")
             lines.append(variant.uri)
+        }
+        if let previews {
+            lines.append(
+                "#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=\(previews.peakBitrate),CODECS=\"\(previews.codecs)\","
+                    + "RESOLUTION=\(previews.width)x\(previews.height),URI=\"\(previews.uri)\"")
         }
         return lines.joined(separator: "\n") + "\n"
     }
