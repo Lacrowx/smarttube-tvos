@@ -137,7 +137,7 @@ final class VideoDiskCacheTests {
         #expect(totalSize <= limit, "Total size \(totalSize) should be ≤ \(limit) after eviction")
     }
 
-    @Test("a cache left over the limit by earlier launches is trimmed when it opens")
+    @Test("a cache left over the limit by earlier launches is trimmed well below it when it opens")
     func earlierLaunchesCountTowardsTheLimit() throws {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let chunk = Data(repeating: 0x78, count: 1024 * 1024)
@@ -147,10 +147,11 @@ final class VideoDiskCacheTests {
 
         let cache = VideoDiskCache(cacheDir: dir)
 
-        #expect(cache.currentEstimate() <= VideoDiskCache.maxBytes)
+        // Well below: trimmed just under the limit, every later write would scan the directory.
+        #expect(cache.currentEstimate() <= VideoDiskCache.evictionTarget)
         let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])
         let total = files.compactMap { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize }.reduce(0, +)
-        #expect(total <= VideoDiskCache.maxBytes)
+        #expect(total <= VideoDiskCache.evictionTarget)
     }
 
     // MARK: - Miss returns nil

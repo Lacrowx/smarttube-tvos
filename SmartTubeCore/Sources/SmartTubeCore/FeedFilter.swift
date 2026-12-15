@@ -37,7 +37,7 @@ public struct FeedFilter: Equatable, Sendable {
     }
 
     public init(_ settings: AppSettings, for feed: Feed) {
-        let blocked = Set(settings.blockedChannels.keys)
+        let blocked = settings.blockedChannelMatches
         switch feed {
         case .search:
             self.init(
@@ -57,8 +57,7 @@ public struct FeedFilter: Equatable, Sendable {
         if hidesShorts, video.isShort { return false }
         if hidesLiveShorts, video.isLive, video.isShort { return false }
         if hidesPremieres, video.isUpcoming { return false }
-        if let channelId = video.channelId, blockedChannelIDs.contains(channelId) { return false }
-        return true
+        return !video.isFromChannel(in: blockedChannelIDs)
     }
 
     /// `videos` as the feed shows them, in their order.

@@ -47,16 +47,24 @@ struct ScrubPreviewsTests {
         #expect(ScrubPreviews.variant(of: variant) == nil)
     }
 
-    @Test("The variant's playlist is marked as keyframes only")
+    @Test("The variant's playlist is marked as keyframes only, its segments go through the app")
     func media() {
         let media = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:7\n#EXTINF:5.2,\nhttps://a/seg.ts\n#EXT-X-ENDLIST"
         #expect(
-            ScrubPreviews.keyframePlaylist(fromMedia: media)
-                == "#EXTM3U\n#EXT-X-VERSION:4\n#EXT-X-I-FRAMES-ONLY\n#EXT-X-TARGETDURATION:7\n#EXTINF:5.2,\nhttps://a/seg.ts\n#EXT-X-ENDLIST"
+            ScrubPreviews.keyframePlaylist(fromMedia: media, scheme: "ytwebhls")
+                == "#EXTM3U\n#EXT-X-VERSION:4\n#EXT-X-I-FRAMES-ONLY\n#EXT-X-TARGETDURATION:7\n#EXTINF:5.2,\nytwebhls://a/seg.ts?scrub-preview-segment\n#EXT-X-ENDLIST"
         )
         let version7 = "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:7"
         #expect(
-            ScrubPreviews.keyframePlaylist(fromMedia: version7)
+            ScrubPreviews.keyframePlaylist(fromMedia: version7, scheme: "ytwebhls")
                 == "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-I-FRAMES-ONLY\n#EXT-X-TARGETDURATION:7")
+    }
+
+    @Test("A preview segment URL leads back to the segment's own")
+    func segmentURL() throws {
+        let preview = try #require(URL(string: "https://a.googlevideo.com/id/1/file/seg.ts?scrub-preview-segment"))
+        #expect(ScrubPreviews.segment(of: preview)?.absoluteString == "https://a.googlevideo.com/id/1/file/seg.ts")
+        let playlist = try #require(URL(string: "https://manifest.googlevideo.com/a/index.m3u8?scrub-previews"))
+        #expect(ScrubPreviews.segment(of: playlist) == nil)
     }
 }

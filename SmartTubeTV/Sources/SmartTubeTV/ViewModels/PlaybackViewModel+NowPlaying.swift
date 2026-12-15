@@ -20,6 +20,7 @@ private func makeNonisolatedArtworkProvider(image: UIImage) -> (CGSize) -> UIIma
 extension PlaybackViewModel {
 
     func setupAudioSessionObserver() {
+        if let audioSessionObserver { NotificationCenter.default.removeObserver(audioSessionObserver) }
         audioSessionObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification,
             object: AVAudioSession.sharedInstance(),

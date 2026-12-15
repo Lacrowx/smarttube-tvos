@@ -21,8 +21,9 @@ extension PlaybackViewModel {
     /// The first pass reuses the VisionOS answer this load already has (the stand-in for an
     /// iOS answer without URLs, or the VP9/AV1 path's); a later pass asks again for fresh URLs.
     func exhaustiveRetry(video: Video, originalError: Error?) async {
+        let deadline = ContinuousClock.now + fallbackCascadeDeadline
         var pass = 1
-        while true {
+        passes: while true {
             guard isCurrentLoad(video) else { return }
             session.retryAttempts = pass
             isLoading = true
@@ -34,13 +35,15 @@ extension PlaybackViewModel {
             if pass > 1 { forgetVisionOSAnswer() }
 
             var sawNetworkError = false
-            for source in FallbackCascade.sources {
+            for source in FallbackCascade.sources where !session.refusedSources.contains(source) {
                 guard isCurrentLoad(video) else { return }
                 do {
                     if try await playFallbackSource(source, video: video, pass: pass) { return }
                 } catch {
                     guard isCurrentLoad(video) else { return }
-                    if FallbackCascade.stopsCascade(error) {
+                    // VisionOS is refused more often than iOS (compare the VP9/AV1 path).
+                    let blocksOnlyVisionOS = source == .visionOS && session.iOSAnswered
+                    if FallbackCascade.stopsCascade(error), !blocksOnlyVisionOS {
                         playerLog.error("❌ blocked network reported by \(String(describing: source)) — \(error)")
                         self.error = error
                         isLoading = false
@@ -48,6 +51,10 @@ extension PlaybackViewModel {
                     }
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
                     playerLog.notice("[\(String(describing: source))] player request failed: \(error)")
+                }
+                guard ContinuousClock.now < deadline else {
+                    playerLog.error("❌ fallback cascade out of time after \(String(describing: source))")
+                    break passes
                 }
             }
 
@@ -89,9 +96,7 @@ extension PlaybackViewModel {
     /// Background quality upgrade after the Android progressive file (360p) started playing.
     ///
     /// Fires after `PlaybackTuning.progressiveUpgradeDelay` so the initial `readyToPlay` playback is
-    /// already running, then asks AndroidVR again. On success, replaces the current
-    /// AVPlayerItem at the current playback position (saved to `savedPositionToRestore`);
-    /// on failure, stays on the progressive file silently — no error shown to the user.
+    /// already running, then asks AndroidVR again (`upgradeToAdaptive`).
     func backgroundQualityUpgrade(video: Video) async {
         // Stabilisation delay — let readyToPlay fire and playback begin before replacing the item.
         try? await Task.sleep(for: PlaybackTuning.progressiveUpgradeDelay)
@@ -99,7 +104,12 @@ extension PlaybackViewModel {
             playerLog.notice("[VR→HLS/upgrade] video changed — cancelling quality upgrade")
             return
         }
+        await upgradeToAdaptive(video: video)
+    }
 
+    /// Replaces the progressive file with AndroidVR's adaptive streams at the current position.
+    /// On failure the progressive file plays on, back where it was: no error shown to the user.
+    func upgradeToAdaptive(video: Video) async {
         // Try AndroidVR adaptive (CDN-exempt rqh=1, no HLS needed).
         // Useful when muxed (360p) is playing and AndroidVR can deliver 1080p+ via adaptive
         // composition. The 2s loadTracks timeout applies — if CDN stalls we bail quickly.
@@ -108,6 +118,11 @@ extension PlaybackViewModel {
             guard isCurrentLoad(video) else { return }
             let vrPos = currentTime
             if vrPos > 0.5 { session.savedPositionToRestore = vrPos }
+            let progressive = player.currentItem
+            let generation = session.generation
+            // Keeps the position while the new item loads.
+            let hold = beginPositionHold()
+            defer { endPositionHold(hold) }
             if await tryAllStreams(
                 video: video, info: vrInfo, attempt: StreamAttempt(.androidVR, .upgrade), skipMuxed: true)
             {
@@ -115,6 +130,7 @@ extension PlaybackViewModel {
                 return
             }
             session.savedPositionToRestore = nil
+            restoreProgressiveItem(progressive, generation: generation)
             // The picker keeps AndroidVR's list so a quality tap can retry.
             playerLog.notice(
                 "[upgrade] AndroidVR adaptive failed — \(availableFormats.count) formats visible in picker"
@@ -124,6 +140,21 @@ extension PlaybackViewModel {
         }
 
         playerLog.notice("[upgrade] no quality upgrade available — staying on muxed stream")
+    }
+
+    /// A failed attempt replaced the progressive file's item before its own was ready: puts the
+    /// progressive item back where it stopped, unless another load or the player's closing came
+    /// meanwhile.
+    func restoreProgressiveItem(_ progressive: AVPlayerItem?, generation: Int) {
+        guard let progressive, player.currentItem !== progressive, session.generation == generation else { return }
+        let position = progressive.currentTime().seconds
+        playerLog.notice("[upgrade] back to the progressive file at \(Int(position))s")
+        isSwappingItem = true
+        player.replaceCurrentItem(with: progressive)
+        isSwappingItem = false
+        if position.isFinite, position > 0.5 { seek(to: position) }
+        // Stopped or suspended meanwhile: the player resumes it, if at all.
+        if !Task.isCancelled, playsAfterQualityChange { player.rate = Float(effectivePlaybackSpeed) }
     }
 
     /// Kept for the `PlaybackQualityManagerDelegate` protocol.

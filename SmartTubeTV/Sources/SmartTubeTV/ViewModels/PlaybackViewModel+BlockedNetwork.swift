@@ -7,11 +7,44 @@ private let blockedLog = Logger(subsystem: appSubsystem, category: "BlockedNetwo
 
 // MARK: - Playback on a blocked network
 //
-// When YouTube answers "Sign in to confirm you're not a bot", the Samsung TV client with the
-// TV sign-in still gets adaptive formats with direct URLs (`fetchPlayerInfoTVSamsungSignedIn`).
-// Their `n`, and the scrambled signature some videos carry, are solved with `NChallengeSolver`.
+// When YouTube answers "Sign in to confirm you're not a bot", the TV clients with the TV
+// sign-in still get adaptive formats with direct URLs (`fetchPlayerInfoTVSamsungSignedIn`,
+// `fetchPlayerInfoTVDowngradedSignedIn`). Their `n`, and the scrambled signature some videos
+// carry, are solved with `NChallengeSolver`.
+
+/// A TV identity the TV sign-in route asks for formats.
+enum TVSignInIdentity: String, CaseIterable, Sendable {
+    case samsung = "Samsung"
+    case downgraded = "Cobalt"
+
+    /// The player script build this identity's timestamp and `n` solutions belong to.
+    var playerVariant: YouTubePlayerScript.Variant {
+        switch self {
+        case .samsung: .main
+        case .downgraded: .tcl
+        }
+    }
+
+    func fetch(_ api: any InnerTubeAPIProtocol, videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
+        switch self {
+        case .samsung:
+            try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: videoId, signatureTimestamp: signatureTimestamp)
+        case .downgraded:
+            try await api.fetchPlayerInfoTVDowngradedSignedIn(videoId: videoId, signatureTimestamp: signatureTimestamp)
+        }
+    }
+
+    /// Every identity, the one that last got formats first: switching identities means
+    /// preparing another player script (a download and a few seconds of parsing).
+    static func order(preferring preferred: TVSignInIdentity) -> [TVSignInIdentity] {
+        [preferred] + allCases.filter { $0 != preferred }
+    }
+}
 
 extension PlaybackViewModel {
+
+    /// The identity that last got formats, for the rest of the app's run.
+    static var preferredTVSignInIdentity = TVSignInIdentity.samsung
 
     /// After a network block: the Samsung TV client with the TV sign-in, with every format's `n`
     /// solved, for the tvOS UHD paths. Nil when signed out, when no request gets formats or when
@@ -19,27 +52,34 @@ extension PlaybackViewModel {
     func adaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
         if let cached = session.tvSignInAdaptive, cached.videoId == videoId { return cached.info }
         guard hasAuthToken else { return nil }
+        // The load that asked: a later load replaces `session` meanwhile.
+        let session = self.session
         let info: PlayerInfo?
         if let prepare = tvSignInFormatsForTesting {
             info = await prepare(videoId)
         } else {
             info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: videoId)
         }
-        session.tvSignInAdaptive = (videoId, info)
+        // A cancelled request's nil says nothing about the video.
+        if !Task.isCancelled { session.tvSignInAdaptive = (videoId, info) }
         return info
     }
 
     private func fetchAdaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
         let api = self.api
-        // A second request: some videos' files are all refused for a while, and fresh URLs
-        // are sometimes served where the first ones weren't.
-        for attempt in 1...Self.tvSignInAttempts {
+        // The second identity is also a second request: some videos' files are all refused for
+        // a while, and fresh URLs are sometimes served where the first ones weren't. So an
+        // identity whose player script can't be fetched or prepared gives its turn to Samsung.
+        for preferred in TVSignInIdentity.order(preferring: Self.preferredTVSignInIdentity) {
+            var identity = preferred
+            if identity != .samsung, await !NChallengeSolver.shared.prepares(identity.playerVariant) {
+                identity = .samsung
+            }
             if let info = await solvedAdaptivePlayerInfo(
-                videoId: videoId, route: "TV sign-in (attempt \(attempt))",
-                fetch: { sts in
-                    try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: videoId, signatureTimestamp: sts)
-                })
+                videoId: videoId, route: "TV sign-in (\(identity.rawValue))", variant: identity.playerVariant,
+                fetch: { sts in try await identity.fetch(api, videoId: videoId, signatureTimestamp: sts) })
             {
+                Self.preferredTVSignInIdentity = identity
                 return info
             }
             guard !Task.isCancelled else { return nil }
@@ -52,10 +92,11 @@ extension PlaybackViewModel {
     /// AV1 file. Some videos' top file stays refused (403) while the lower ones are served: those
     /// refused files are dropped, so the video plays from the best one that is served.
     private func solvedAdaptivePlayerInfo(
-        videoId: String, route: String, fetch: (Int) async throws -> PlayerInfo
+        videoId: String, route: String, variant: YouTubePlayerScript.Variant,
+        fetch: (Int) async throws -> PlayerInfo
     ) async -> PlayerInfo? {
         do {
-            let player = try await NChallengeSolver.shared.currentPlayer()
+            let player = try await NChallengeSolver.shared.currentPlayer(variant)
             var info = try await fetch(player.signatureTimestamp)
             if !info.signatureChallenges.isEmpty {
                 let signatures = try await NChallengeSolver.shared.solve(
@@ -92,9 +133,6 @@ extension PlaybackViewModel {
             return nil
         }
     }
-
-    /// How many times the TV sign-in route asks for fresh URLs when the CDN refuses them all.
-    static let tvSignInAttempts = 2
 
     /// The URLs at the top of `ladder` (best first) the CDN refuses, up to the first one it
     /// serves: the top gets the usual wait for fresh URLs, the rest one check each.

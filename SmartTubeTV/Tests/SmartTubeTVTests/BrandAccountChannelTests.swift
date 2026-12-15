@@ -177,8 +177,7 @@ struct BrandAccountAuthServiceTests {
     private let primary = YouTubeChannel(name: "Primary User", avatarURL: nil, pageId: nil)
     private let brand = YouTubeChannel(name: "Brand Channel", avatarURL: nil, pageId: "100000000000000000001")
 
-    /// Private to each test: on `.default`, `.activeChannelDidChange` would make
-    /// other suites' signed-in feed view models reload mid-test.
+    /// Private to each test, so a switch posted here reaches no other suite.
     private let center = NotificationCenter()
 
     /// Each test gets its own Keychain service: `selectChannel` persists the pageId,
@@ -210,6 +209,18 @@ struct BrandAccountAuthServiceTests {
 
         #expect(changes == 1)
         #expect(auth.activePageId == brand.pageId)
+    }
+
+    @Test("should tell the app the account changed on a channel switch and on sign-out")
+    func bumpsAccountGeneration() {
+        let auth = makeAuth()
+        auth.applyChannels([primary, brand])
+        let start = auth.accountGeneration
+
+        auth.selectChannel(brand)
+        #expect(auth.accountGeneration == start + 1)
+        auth.signOut()
+        #expect(auth.accountGeneration == start + 2)
     }
 
     @Test("should not post activeChannelDidChange when selecting the already active channel")

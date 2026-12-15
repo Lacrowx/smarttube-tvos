@@ -82,6 +82,7 @@ extension ShortsPlayerView {
         settings.autoplayEnabled = false  // `advanceAfterEnd` plays the next short instead
         settings.shuffleEnabled = false
         vm.updateSettings(settings)
+        vm.playsPlayNextPickAtEnd = false
         vm.updateAuthToken(authService.accessToken)
         vm.load(video: video)
         vm.setPlaybackSpeed(store.settings.playbackSpeed)

@@ -11,7 +11,7 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
-        app.launch()
+        app.launchInEnglish()
     }
 
     override func tearDownWithError() throws {

@@ -32,7 +32,7 @@ public struct DASHSegmentIndex: Equatable, Sendable {
     public var averageBitrate: Int {
         let seconds = segments.reduce(0) { $0 + $1.duration }
         let bytes = segments.reduce(Int64(0)) { $0 + $1.length }
-        return seconds > 0 ? Int(Double(bytes) * 8 / seconds) : 0
+        return seconds > 0 ? DASHToHLS.bitrate(Double(bytes) * 8 / seconds) : 0
     }
 
     /// Parses top-level boxes from the start of the file until the `sidx` box.
@@ -153,9 +153,10 @@ public enum DASHToHLS {
         }
     }
 
-    /// HLS `EXT-X-TARGETDURATION` for segments of these durations: the longest, rounded up.
+    /// HLS `EXT-X-TARGETDURATION` for segments of these durations: the longest, rounded up,
+    /// at least 1 (an index of zero durations would divide by zero in `peakBitrate`).
     public static func targetDuration(_ durations: [Double]) -> Int {
-        Int((durations.max() ?? 1).rounded(.up))
+        max(1, Int((durations.max() ?? 1).rounded(.up)))
     }
 
     /// HLS peak segment bitrate (RFC 8216, 4.3.4.2): the highest rate over any run of
@@ -175,10 +176,16 @@ public enum DASHToHLS {
                 if seconds >= shortest { peak = max(peak ?? 0, Double(bytes) * 8 / seconds) }
             }
         }
-        if let peak { return Int(peak) }
+        if let peak { return bitrate(peak) }
         let totalSeconds = segments.reduce(0) { $0 + $1.seconds }
         let totalBytes = segments.reduce(Int64(0)) { $0 + $1.bytes }
-        return totalSeconds > 0 ? Int(Double(totalBytes) * 8 / totalSeconds) : 0
+        return totalSeconds > 0 ? bitrate(Double(totalBytes) * 8 / totalSeconds) : 0
+    }
+
+    /// `bitsPerSecond` as a whole number; 0 from 1 Pbit/s up (a corrupt index), which also
+    /// keeps the playlists' bitrate sums from overflowing.
+    static func bitrate(_ bitsPerSecond: Double) -> Int {
+        bitsPerSecond.isFinite && bitsPerSecond < 1e15 ? Int(bitsPerSecond) : 0
     }
 
     /// VOD media playlist for one DASH file. A long video has thousands of fragments, each

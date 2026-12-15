@@ -40,7 +40,8 @@ public actor YouTubeHomepage {
     }
 
     /// The current player facts, from a page downloaded less than an hour ago or a new
-    /// download. Failures are not remembered: each caller decides when to try again.
+    /// download. Failures, and pages that don't name the script (a consent page, a captive
+    /// portal), are not remembered: each caller decides when to try again.
     public func playerFacts() async throws -> YouTubePlayerFacts {
         if let facts, Date().timeIntervalSince(facts.fetchedAt) < Self.lifetime { return facts.value }
         if let inFlight { return try await inFlight.value }
@@ -49,12 +50,28 @@ public actor YouTubeHomepage {
         inFlight = download
         defer { inFlight = nil }
         let value = try await download.value
-        facts = (value, Date())
+        if value.version != nil, value.signatureTimestamp != nil { facts = (value, Date()) }
         return value
+    }
+
+    /// The consent cookie, so a visitor in the EU gets YouTube's pages instead of the consent page.
+    static func setConsentCookie() {
+        guard
+            let cookie = HTTPCookie(properties: [
+                .domain: ".youtube.com",
+                .path: "/",
+                .name: "SOCS",
+                .value: "CAI",
+                .secure: true,
+                .expires: Date(timeIntervalSinceNow: 365 * 24 * 60 * 60),
+            ])
+        else { return }
+        HTTPCookieStorage.shared.setCookie(cookie)
     }
 
     private static func download(session: URLSession) async throws -> YouTubePlayerFacts {
         guard let url = URL(string: "https://www.youtube.com/") else { throw URLError(.badURL) }
+        setConsentCookie()
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)

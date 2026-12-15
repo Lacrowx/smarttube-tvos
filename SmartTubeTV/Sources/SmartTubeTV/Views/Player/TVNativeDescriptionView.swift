@@ -43,8 +43,8 @@ private struct TVNativeDescriptionHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let title = video?.title, !title.isEmpty {
-                Text(title)
+            if !vm.displayTitle.isEmpty {
+                Text(vm.displayTitle)
                     .font(.title3.weight(.semibold))
                     .lineLimit(2)
             }
@@ -55,7 +55,7 @@ private struct TVNativeDescriptionHeader: View {
             }
             HStack(spacing: 36) {
                 if let views = video?.viewCount ?? vm.currentVideo?.viewCount {
-                    Label("\(views.formatted()) views", systemImage: AppSymbol.views)
+                    Label("\(views.formatted(.number.locale(.appLanguage))) views", systemImage: AppSymbol.views)
                 }
                 if let published {
                     Label(published, systemImage: AppSymbol.published)
@@ -64,7 +64,7 @@ private struct TVNativeDescriptionHeader: View {
                     Label(formatDuration(duration), systemImage: AppSymbol.clock)
                 }
                 if let likes = vm.voteCounts?.likes {
-                    Label("\(likes.formatted()) likes", systemImage: AppSymbol.thumbsUp)
+                    Label("\(likes.formatted(.number.locale(.appLanguage))) likes", systemImage: AppSymbol.thumbsUp)
                 }
             }
             .font(.callout)

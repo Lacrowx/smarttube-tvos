@@ -47,7 +47,8 @@ extension PlaybackViewModel {
         itemStatusObserver = player.observe(\.currentItem?.status, options: [.new]) { [weak self] _, _ in
             Task { @MainActor [weak self] in
                 guard let self, let item = self.player.currentItem, item.status == .failed else { return }
-                self.recoverFromPlaybackFailure(of: item, error: item.error, trigger: "item failed")
+                self.recoverFromPlaybackFailure(
+                    of: item, error: item.error, trigger: "item failed", wasPlaying: self.isPlaying)
             }
         }
     }
@@ -63,8 +64,9 @@ extension PlaybackViewModel {
     }
 
     /// Reloads the current video where it stopped after `item`'s stream failed while playing,
-    /// until `PlaybackFailureRecovery`'s budget for the video is spent.
-    func recoverFromPlaybackFailure(of item: AVPlayerItem, error: Error?, trigger: String) {
+    /// until `PlaybackFailureRecovery`'s budget for the video is spent. A video that was paused
+    /// (`wasPlaying` false) stays paused after the reload.
+    func recoverFromPlaybackFailure(of item: AVPlayerItem, error: Error?, trigger: String, wasPlaying: Bool = true) {
         // Only an item that has played: a stream still loading or a fallback attempt has its own
         // failure handling, and so have a quality change, an item swap and a reload under way.
         guard item === player.currentItem, item === playingItem, let video = currentVideo,
@@ -77,10 +79,12 @@ extension PlaybackViewModel {
             playerLog.error("\(failure) already reloaded \(reloads) times, leaving it stopped")
             return
         }
+        noteMidPlayFailure(of: route?.answeringSource)
         playerLog.notice("\(failure) reloading where it stopped")
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
         let hold = beginPositionHold()
+        session.startsPaused = !wasPlaying
         session.videoLoadStartedAt = Date()
         session.exhaustiveRetryTask?.cancel()
         session.exhaustiveRetryTask = loadBoundTask { [weak self] in
@@ -96,10 +100,24 @@ extension PlaybackViewModel {
         let isLive = playerInfo?.video.isLive ?? video.isLive
         session.savedPositionToRestore = ReloadPosition.resume(
             current: currentTime, pending: session.savedPositionToRestore, isLive: isLive)
-        // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality.
-        if await tryTVPreferredCodecPlayback(video: video) { return }
+        // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality. They
+        // play VisionOS's answer, unless the network is blocked.
+        if !session.refusedSources.contains(.visionOS) || session.blockedWithoutHLS,
+            await tryTVPreferredCodecPlayback(video: video)
+        {
+            return
+        }
         guard !Task.isCancelled else { return }
         await reloadInPlace(video: video, originalError: error)
+    }
+
+    /// A client's stream failing again after a reload with fresh URLs is refused for the rest of
+    /// the load: some videos' files are refused for a while, and another client's may play.
+    private func noteMidPlayFailure(of source: FallbackSource?) {
+        guard let source else { return }
+        if session.sourcesFailedMidPlay.insert(source).inserted { return }
+        session.refusedSources.insert(source)
+        playerLog.notice("[recovery] \(source.profile.name) refused again — the reload asks another source")
     }
 
     /// One error-log entry for the device log: status, domain, comment, server and itag.

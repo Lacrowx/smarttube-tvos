@@ -39,7 +39,7 @@ extension PlaybackViewModel {
             durationObserverTask = Task { [weak self, weak item] in
                 guard let durations = item?.firstValidDurationStream else { return }
                 for await seconds in durations {
-                    guard let self, !Task.isCancelled else { return }
+                    guard let self, let item, !Task.isCancelled, item === self.player.currentItem else { return }
                     let previous = self.duration
                     self.duration = seconds
                     playerLog.notice(
@@ -52,11 +52,16 @@ extension PlaybackViewModel {
     }
 
     /// Recovers from a quality switch whose new item failed: fetches fresh stream URLs and
-    /// reloads where it stopped. The quality change ends whatever the outcome.
-    func recoverFailedQualitySwitch(video: Video, error: Error?) async {
-        await preloadCache.invalidatePlayerInfo(for: video.id)
-        HLSManifestCache.shared.invalidate(for: video.id)
-        await retryWith403Recovery(video: video, originalError: error)
-        isQualityChangePending = false
+    /// reloads where it stopped. The quality change ends whatever the outcome. Runs as the load's
+    /// retry, so a new load, `stop()` and `suspend()` end it, and it never runs beside another.
+    func recoverFailedQualitySwitch(video: Video, error: Error?) {
+        session.exhaustiveRetryTask?.cancel()
+        session.exhaustiveRetryTask = loadBoundTask { [weak self] in
+            guard let self else { return }
+            await preloadCache.invalidatePlayerInfo(for: video.id)
+            HLSManifestCache.shared.invalidate(for: video.id)
+            await retryWith403Recovery(video: video, originalError: error)
+            isQualityChangePending = false
+        }
     }
 }

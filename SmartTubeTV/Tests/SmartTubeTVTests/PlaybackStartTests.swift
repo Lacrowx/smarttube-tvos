@@ -48,7 +48,7 @@ extension CurrentQueueStoreSharedSuites {
             let video = PlaybackFixtures.video("v")
             let audio = VideoFormat(
                 label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"mp4a.40.2\"",
-                url: try Self.localAudioFile(seconds: 40))
+                url: try PlaybackFixtures.localAudioFile(seconds: 40))
             let info = PlayerInfo(
                 video: video, formats: [audio], hlsURL: nil, dashURL: nil, captionTracks: [], trackingURLs: nil,
                 endCards: [])
@@ -66,23 +66,6 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.currentTime >= 30)
             // The audio stream took the position over: nothing applies it again later.
             #expect(vm.session.savedPositionToRestore == nil)
-        }
-
-        /// A silent AAC file of `seconds` in a fresh temporary folder: an audio-only stream that
-        /// plays without the network.
-        private static func localAudioFile(seconds: Double) throws -> URL {
-            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let url = folder.appendingPathComponent("audio.m4a")
-            let rate = 44_100.0
-            let file = try AVAudioFile(
-                forWriting: url,
-                settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1])
-            let frames = AVAudioFrameCount(rate * seconds)
-            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames))
-            buffer.frameLength = frames
-            try file.write(from: buffer)
-            return url
         }
 
         @Test("A fallback start uses the related videos the load found prefetched")
@@ -125,6 +108,31 @@ extension CurrentQueueStoreSharedSuites {
             #expect(await api.requests.filter { $0 == "next \(video.id)" }.count == 1)
         }
 
+        @Test("Fresh end cards replace a stale cached list for the playing video", .timeLimit(.minutes(1)))
+        func staleEndCardsAreReplaced() async {
+            let api = FakePlaybackAPI()
+            let cache = FakePreloadCache()
+            let video = PlaybackFixtures.video("v")
+            let card = EndCard(
+                id: "card", style: .video, videoId: "next", title: "Next", thumbnailURL: nil, left: 0, top: 0,
+                width: 30, aspectRatio: 16 / 9, startMs: 1000, endMs: 5000)
+            await api.answerEndCards(with: [card])
+            await cache.preload(
+                CachedVideoData(
+                    playerInfo: nil, trackingURLs: nil, nextInfo: nil, endCards: [], sponsorSegments: nil,
+                    deArrowBranding: nil, staleFields: [.endCards]),
+                for: video.id)
+            let vm = PlaybackFixtures.player(api: api, cache: cache)
+            vm.load(video: video)
+            await vm.session.loadTask?.value
+
+            let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
+            await vm.session.phase2Task?.value
+
+            await waitUntil { vm.endCards.map(\.id) == ["card"] }
+        }
+
         @Test("Stalls are counted per item")
         func stallsCountedPerItem() async {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
@@ -139,6 +147,48 @@ extension CurrentQueueStoreSharedSuites {
 
             NotificationCenter.default.post(name: AVPlayerItem.playbackStalledNotification, object: item)
             await waitUntil { vm.session.stallCount == 1 }
+        }
+
+        @Test("The reload of a video whose item failed while paused leaves it paused")
+        func pausedFailureReloadStaysPaused() async {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let video = PlaybackFixtures.video("v")
+            let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
+            vm.currentVideo = video
+            let failed = Self.installedItem(in: vm)
+            vm.playingItem = failed
+
+            vm.recoverFromPlaybackFailure(of: failed, error: nil, trigger: "item failed", wasPlaying: false)
+            vm.session.exhaustiveRetryTask?.cancel()
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
+
+            #expect(!vm.isPlaying)
+            #expect(vm.player.rate == 0)
+            // The next start (a new load or a later reload) plays as usual.
+            #expect(!vm.session.startsPaused)
+        }
+
+        @Test("A source whose stream fails again after a reload is skipped by the next reload")
+        func refusedSourceIsSkipped() async {
+            let api = FakePlaybackAPI()
+            let vm = PlaybackFixtures.player(api: api)
+            let video = PlaybackFixtures.video("v")
+            vm.currentVideo = video
+            let visionOS = PlaybackRoute(.attempt(StreamAttempt(.visionOS, .firstChoice, .hls)))
+
+            // Fails mid-play, reloads (no client answers here), and fails again on VisionOS.
+            for _ in 0..<2 {
+                let failed = Self.installedItem(in: vm)
+                vm.playingItem = failed
+                vm.route = visionOS
+                vm.recoverFromPlaybackFailure(of: failed, error: nil, trigger: "failed to play to end")
+                await vm.session.exhaustiveRetryTask?.value
+            }
+
+            let asked = await api.requests.filter { $0.hasSuffix(" \(video.id)") }
+            // The first reload asks VisionOS again, with fresh URLs; the second one doesn't.
+            #expect(asked.filter { $0 == "VisionOS \(video.id)" }.count == 1)
+            #expect(asked.filter { $0 == "iOSGoogleApp \(video.id)" }.count == 2)
         }
 
         @Test("A start records its route, and the next load clears it")

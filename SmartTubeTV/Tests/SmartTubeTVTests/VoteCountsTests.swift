@@ -48,4 +48,26 @@ struct VoteCountsTests {
         vm.likeDislike.beginCounts(youTubeLikes: nil)
         #expect(vm.voteCounts == nil)
     }
+
+    // MARK: Failed votes
+
+    @MainActor
+    @Test func failedVoteRollsBack() async {
+        let api = FakePlaybackAPI()
+        await api.failVotes()
+        let votes = LikeDislikeController(api: api, logError: { _ in })
+        await votes.like(videoId: "A")?.value
+        #expect(votes.likeStatus == .none)
+    }
+
+    @MainActor
+    @Test func failedVoteLeavesTheNextVideoAlone() async {
+        let api = FakePlaybackAPI()
+        await api.failVotes()
+        let votes = LikeDislikeController(api: api, logError: { _ in })
+        let request = votes.like(videoId: "A")
+        votes.setLikeStatus(.dislike)  // the next video's own state arrives
+        await request?.value
+        #expect(votes.likeStatus == .dislike)
+    }
 }

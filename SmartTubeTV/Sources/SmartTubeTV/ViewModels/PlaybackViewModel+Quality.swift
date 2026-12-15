@@ -9,6 +9,12 @@ private let qualityLog = AppLogger(category: "Quality")
 extension PlaybackViewModel {
 
     public func selectFormat(_ format: VideoFormat?) {
+        // The switch would replace the item still loading, whose readiness ends the load: the
+        // spinner, the resume position and mid-play failure recovery would wait for it forever.
+        guard !isLoading else {
+            qualityLog.notice("[quality] selectFormat ignored: the video is still loading")
+            return
+        }
         if let fmt = format {
             qualityLog.notice(
                 "[quality] selectFormat → \(fmt.qualityLabel) (\(fmt.codecShortLabel)) \(fmt.width)×\(fmt.height)@\(fmt.fps)fps"

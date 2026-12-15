@@ -102,6 +102,8 @@ public final class PlaylistViewModel {
         guard let last = displayedVideos.last, last.id == lastVideo.id,
             nextPageToken != nil, !isLoading
         else { return }
+        // Set before the task runs: the grid's last two lines can both ask in one layout pass.
+        isLoading = true
         fetchTask = Task { await fetch() }
     }
 

@@ -2,6 +2,17 @@ import XCTest
 
 // MARK: - UITestHelpers
 
+// MARK: - Launch
+
+extension XCUIApplication {
+    /// Launches in English whatever the simulator's language: the tests find elements by their
+    /// English labels.
+    func launchInEnglish() {
+        launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        launch()
+    }
+}
+
 // MARK: - XCTestCase diagnostic helpers
 
 extension XCTestCase {

@@ -8,6 +8,10 @@ enum PlaybackTuning {
     static let remuxFetchDeadline: Duration = .seconds(20)
     /// How long a new item may stay neither ready nor failed before its route gives up.
     static let itemStatusTimeout: Duration = .seconds(30)
+    /// How long the fallback cascade may go on asking sources: each of its attempts can wait out
+    /// `itemStatusTimeout`, which on a CDN that accepts connections but serves nothing adds up
+    /// to many minutes of spinner.
+    static let fallbackCascadeDeadline: Duration = .seconds(90)
     /// How long a stalled player gets to recover on its own before a seek nudges it.
     static let stallSelfHealWait: Duration = .seconds(2)
     /// How long a new item keeps its short startup forward buffer before the system default
@@ -25,4 +29,6 @@ enum PlaybackTuning {
     static let rqhExemptTrackLoadTimeout: Duration = .seconds(2)
     /// How long the 128 KB probe of an `rqh=1` file may take before the CDN counts as stalling.
     static let rqhProbeTimeout: Duration = .milliseconds(1500)
+    /// How long the Up Next card counts down before autoplay starts the recommendation.
+    static let upNextCountdownSeconds = 8
 }

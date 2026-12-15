@@ -148,6 +148,35 @@ struct ClientProfile: Sendable {
             sendsVisitorIdHeader: true, auth: .none, client: client)
     }()
 
+    /// YouTube Studio for iOS `/player` on www.youtube.com, no sign-in.
+    static let iOSProducer: ClientProfile = {
+        typealias Client = InnerTubeClients.IOSProducer
+        let client: [String: ContextValue] = [
+            "clientName": .string(Client.name), "clientVersion": .string(Client.version),
+            "deviceMake": .string("Apple"), "deviceModel": .string("iPhone16,2"),
+            "osName": .string("iPhone"), "osVersion": .string(Client.osVersion),
+        ]
+        return ClientProfile(
+            label: "iOSProducer", baseURL: webBaseURL, apiKey: webAPIKey, compactResponse: true,
+            headers: clientHeaders(nameID: Client.nameID, version: Client.version)
+                .merging(["User-Agent": Client.userAgent, "Origin": origin]) { $1 },
+            sendsVisitorIdHeader: true, auth: .none, client: client)
+    }()
+
+    /// The Google app for iOS `/player` on www.youtube.com, no sign-in.
+    static let iOSGoogleApp: ClientProfile = {
+        typealias Client = InnerTubeClients.IOSGoogleApp
+        let client: [String: ContextValue] = [
+            "clientName": .string(Client.name), "clientVersion": .string(Client.version),
+            "deviceMake": .string("Apple"), "deviceModel": .string("iPhone16,2"),
+            "osName": .string("iPhone"), "osVersion": .string(Client.osVersion),
+        ]
+        return ClientProfile(
+            label: "iOSGoogleApp", baseURL: webBaseURL, apiKey: webAPIKey, compactResponse: true,
+            headers: ["User-Agent": Client.userAgent, "Origin": origin],
+            sendsVisitorIdHeader: true, auth: .none, client: client)
+    }()
+
     /// TVHTML5 with a Samsung TV identity and the TV sign-in, on youtubei.googleapis.com. No
     /// Origin: googleapis.com answers 400 to a Bearer request that carries one.
     static let tvSamsung: ClientProfile = {
@@ -160,6 +189,18 @@ struct ClientProfile: Sendable {
         client["userAgent"] = .string(Client.userAgent)
         return ClientProfile(
             label: "TVSamsung", baseURL: googleAPIsBaseURL, apiKey: nil, compactResponse: false,
+            headers: clientHeaders(nameID: Client.nameID, version: Client.version)
+                .merging(["User-Agent": Client.userAgent]) { $1 },
+            sendsVisitorIdHeader: false, auth: .required, client: client)
+    }()
+
+    /// TVHTML5 with a generic Cobalt identity and the TV sign-in, on youtubei.googleapis.com.
+    static let tvDowngraded: ClientProfile = {
+        typealias Client = InnerTubeClients.TVDowngraded
+        var client = locale(Client.name, Client.version)
+        client["userAgent"] = .string(Client.userAgent)
+        return ClientProfile(
+            label: "TVDowngraded", baseURL: googleAPIsBaseURL, apiKey: nil, compactResponse: false,
             headers: clientHeaders(nameID: Client.nameID, version: Client.version)
                 .merging(["User-Agent": Client.userAgent]) { $1 },
             sendsVisitorIdHeader: false, auth: .required, client: client)

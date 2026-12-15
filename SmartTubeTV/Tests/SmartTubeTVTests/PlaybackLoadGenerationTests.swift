@@ -83,6 +83,57 @@ extension CurrentQueueStoreSharedSuites {
             #expect(fresh.value == true)
         }
 
+        @Test("Once the player has closed, a task not bound to a load writes nothing")
+        func closeEndsUnboundTasks() async {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let video = PlaybackFixtures.video("v")
+            vm.currentVideo = video
+            let unbound = Box()
+
+            vm.close()
+            await Task { unbound.value = vm.isCurrentLoad(video) }.value
+
+            #expect(unbound.value == false)
+        }
+
+        @Test("A task started from a replaced load's task works for that load, not the current one")
+        func nestedTaskKeepsItsLoad() async {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let video = PlaybackFixtures.video("v")
+            vm.currentVideo = video
+            let (gate, opener) = AsyncStream.makeStream(of: Void.self)
+            let nested = Box()
+
+            let staleTask = vm.loadBoundTask {
+                for await _ in gate { break }
+                await vm.loadBoundTask { nested.value = vm.isCurrentLoad(video) }.value
+            }
+            // What the same-video re-open of a parked item does.
+            vm.session.generation &+= 1
+            opener.yield()
+            opener.finish()
+            await staleTask.value
+
+            #expect(nested.value == false)
+        }
+
+        @Test("A new load stops the last item's status and duration observers")
+        func loadStopsItemObservers() async {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let (gate, opener) = AsyncStream.makeStream(of: Void.self)
+            defer { opener.finish() }
+            let itemObserver = Task<Void, Never> { for await _ in gate {} }
+            let durationObserver = Task<Void, Never> { for await _ in gate {} }
+            vm.itemObserverTask = itemObserver
+            vm.durationObserverTask = durationObserver
+
+            vm.load(video: PlaybackFixtures.video("next"))
+
+            #expect(itemObserver.isCancelled)
+            #expect(durationObserver.isCancelled)
+            await vm.session.loadTask?.value
+        }
+
         @Test("A new load and stop() cancel the background quality upgrade")
         func loadAndStopCancelTheUpgrade() async {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())

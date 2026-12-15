@@ -12,7 +12,8 @@ extension PlaybackViewModel {
     func setupTimeObserver() {
         let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: nil) { [weak self] time in
-            guard let self else { return }
+            // An item without a time yet reports NaN, which the `Int(currentTime)` log lines trap on.
+            guard let self, time.isNumeric else { return }
             let seconds = time.seconds
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -23,6 +24,7 @@ extension PlaybackViewModel {
                 // or a stale value. currentTime is restored by qualityItemDidBecomeReady.
                 guard !self.isQualityChangePending else { return }
                 self.currentTime = seconds
+                self.updateEndScreen(at: seconds)
                 self.checkSponsorSkip(at: seconds)
                 self.updateCaptionCue(for: seconds)
                 if self.statsForNerdsVisible { self.updateStatsSnapshot() }
@@ -96,6 +98,9 @@ extension PlaybackViewModel {
     }
 
     func setupRateObserver() {
+        // The stall detection below must know about interruptions (#244), and stop() removes
+        // the interruption observer along with this one.
+        setupAudioSessionObserver()
         // Without this isPlaying stays true after a system pause and handleForeground() restarts a ghost session.
         rateObserver = player.observe(\.rate, options: [.new]) { [weak self] _, change in
             guard let self, let newRate = change.newValue else { return }
@@ -134,11 +139,17 @@ extension PlaybackViewModel {
                     self.updateNowPlayingPlayback()
                     // Mirrors the AVPlayerItemPlaybackStalled path (#193); max 3 attempts per item.
                     let recoveryCount = self.session.stallCount
+                    // The player set aside meanwhile (stop, suspend: a new observer or none), another
+                    // load or item: its pause is no stall to recover from.
+                    let observer = self.rateObserver
+                    let item = self.player.currentItem
+                    let generation = self.session.generation
                     if recoveryCount <= 3 {
                         Task { @MainActor [weak self] in
                             try? await Task.sleep(for: PlaybackTuning.stallSelfHealWait)
                             guard let self, !self.isPlaying, self.player.rate == 0,
-                                !self.isQualityChangePending, !self.isSwappingItem
+                                !self.isQualityChangePending, !self.isSwappingItem, self.rateObserver === observer,
+                                self.player.currentItem === item, self.session.generation == generation
                             else { return }
                             let seekT = self.currentTime
                             playerLog.notice(
@@ -149,7 +160,9 @@ extension PlaybackViewModel {
                                 toleranceAfter: CMTime(seconds: 1, preferredTimescale: 600)
                             ) { [weak self] _ in
                                 Task { @MainActor [weak self] in
-                                    guard let self, !self.isPlaying, self.player.rate == 0 else { return }
+                                    guard let self, !self.isPlaying, self.player.rate == 0,
+                                        self.rateObserver === observer
+                                    else { return }
                                     self.player.rate = Float(self.effectivePlaybackSpeed)
                                     self.isPlaying = true
                                     playerLog.notice(

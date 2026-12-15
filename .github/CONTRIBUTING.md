@@ -25,11 +25,11 @@ to list the commands.
 ## Making a change
 
 1. Branch from `main`.
-2. Follow [AGENTS.md](AGENTS.md): Swift 6 strict concurrency, `@MainActor @Observable` view
+2. Follow [AGENTS.md](../AGENTS.md): Swift 6 strict concurrency, `@MainActor @Observable` view
    models, `os.Logger` instead of `print`, and no hand edits to `project.pbxproj` (change the
    project in Xcode).
 3. Add or update tests. Unit tests use Swift Testing with no live network
-   ([docs/how-to/run-tests.md](docs/how-to/run-tests.md)).
+   ([docs/how-to/run-tests.md](../docs/how-to/run-tests.md)).
 4. Run `just ci` (secrets check, format check, size caps, lint, unit tests) and `just build-tvos`.
 5. Write commits in [Conventional Commits](https://www.conventionalcommits.org) style, for example
    `fix(player): keep the selected caption track (#42)`.
@@ -41,4 +41,4 @@ credentials.
 ## License
 
 By contributing you agree that your contribution is licensed under the
-[GPL-3.0](LICENSE), like the rest of the project.
+[GPL-3.0](../LICENSE), like the rest of the project.

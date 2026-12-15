@@ -348,14 +348,13 @@ struct SubscriptionChangeFeedTests {
         #expect(vm.videos.map(\.id) == ["v2"])
     }
 
-    @Test("Signing out forgets what the account subscribes to")
-    func signOutResets() async {
+    @Test("Library's first load keeps a subscribe made earlier in the session")
+    func firstLibraryLoadKeepsChanges() async {
         let store = SubscriptionStateStore(notificationCenter: NotificationCenter())
+        await store.setSubscribed(true, channelId: "UCa", api: MockInnerTubeAPI())
         let vm = LibraryViewModel(api: MockInnerTubeAPI(), subscriptionState: store)
         await vm.updateAuthToken("fake-token")
-        store.updateList(channelIds: ["UCa"])
-        await vm.updateAuthToken(nil)
-        #expect(store.listedChannelIds == nil)
+        #expect(store.isSubscribed(to: "UCa", reported: false) == true)
     }
 
     @Test("tvOS Home: unsubscribing drops the channel's videos, subscribing fetches the row again")

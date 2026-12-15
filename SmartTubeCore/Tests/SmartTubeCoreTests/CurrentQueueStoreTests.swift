@@ -313,6 +313,17 @@ struct CurrentQueueStoreTests {
         #expect(count == 500)
     }
 
+    @Test("Playing an item past maxCount from a long list keeps the part around it")
+    func replaceAllAroundLateIndex() async {
+        let store = makeStore()
+        let videos = (0..<5_000).map { makeVideo(id: String(format: "v%011d", $0)) }
+        let position = await store.replaceAll(with: videos, around: 600)
+        #expect(await store.videos.count == 500)
+        #expect(await store.videoAt(index: position)?.id == videos[600].id)
+        #expect(await store.replaceAll(with: videos, around: 4_990) == 490)
+        #expect(await store.replaceAll(with: Array(videos.prefix(3)), around: 2) == 2)
+    }
+
     @Test("replaceAll allows duplicate video IDs")
     func replaceAllAllowsDuplicateVideoIds() async {
         let store = makeStore()

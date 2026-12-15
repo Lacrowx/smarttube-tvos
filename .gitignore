@@ -42,20 +42,12 @@ DerivedData/
 *.mobileprovision
 AuthKey_*.p8
 
-# Never commit Google service config files
-**/GoogleService-Info.plist
-!**/GoogleService-Info.plist.example
-
 # Simulator
 *.app
 
 # Misc
 .venv/
 *.log
-notes.txt
-out.txt
-out1.txt
-deps.txt
 /releases
 /files
 .screenshot-review/

@@ -48,6 +48,29 @@ struct SponsorBlockDecisionEngineTests {
         #expect(result == .skip(to: 30, segment: seg))
     }
 
+    @Test("a skip segment inside an earlier toast segment is skipped")
+    func skipInsideToastSegment() {
+        let toast = SponsorSegment(start: 100, end: 200, category: .selfPromo)
+        let skip = SponsorSegment(start: 150, end: 180, category: .sponsor)
+        let actions = settings([.selfPromo: .showToast, .sponsor: .skip])
+        let inside = SponsorBlockDecisionEngine.decide(
+            at: 160, segments: [toast, skip], settings: actions, isSkipInProgress: false, duration: 1000)
+        #expect(inside == .skip(to: 180, segment: skip))
+        let before = SponsorBlockDecisionEngine.decide(
+            at: 120, segments: [toast, skip], settings: actions, isSkipInProgress: false, duration: 1000)
+        #expect(before == .showToast(toast))
+    }
+
+    @Test("overlapping skip segments skip to the furthest end")
+    func overlappingSkipsUseFurthestEnd() {
+        let short = SponsorSegment(start: 10, end: 20, category: .sponsor)
+        let long = SponsorSegment(start: 15, end: 40, category: .intro)
+        let result = SponsorBlockDecisionEngine.decide(
+            at: 16, segments: [short, long], settings: settings([.sponsor: .skip, .intro: .skip]),
+            isSkipInProgress: false, duration: 100)
+        #expect(result == .skip(to: 40, segment: long))
+    }
+
     @Test("skip already in progress returns none")
     func skipInProgressReturnsNone() {
         let seg = SponsorSegment(start: 10, end: 30, category: .sponsor)

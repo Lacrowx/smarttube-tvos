@@ -61,7 +61,7 @@ struct PreloadCacheAppAPITests {
             monitorsNetworkPath: false
         )
         let appAPI = InnerTubeAPI(authToken: "expired", session: session())
-        await appAPI.setTokenRefresher { "refreshed" }
+        await appAPI.setTokenRefresher { _ in "refreshed" }
         await cache.configure(api: appAPI)
 
         await cache.prefetch(

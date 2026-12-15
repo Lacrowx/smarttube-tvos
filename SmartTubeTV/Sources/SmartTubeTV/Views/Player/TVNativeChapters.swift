@@ -36,7 +36,8 @@ enum TVNativeChapterMarkers {
 /// A remote button the app handles in Apple's player while the transport bar is hidden: Up jumps
 /// to the next chapter (Settings › Up Button Skips to Next Chapter), Select skips a segment. It
 /// only takes presses that start while the bar is hidden, so the button keeps working in AVKit's
-/// own controls and panels.
+/// own controls and panels. A swipe on the touch surface can be one too, for a remote used by
+/// touch rather than by clicks.
 @MainActor
 final class TVNativePressShortcut: NSObject, UIGestureRecognizerDelegate {
     var isEnabled: Bool {
@@ -45,15 +46,31 @@ final class TVNativePressShortcut: NSObject, UIGestureRecognizerDelegate {
     }
     /// Kept up to date from AVPlayerViewController's delegate.
     var transportBarVisible = false
+    /// Replaces the rule that the press (or swipe) is this shortcut's while the transport bar is
+    /// hidden.
+    var receivesPress: (() -> Bool)?
 
-    private let recognizer = UITapGestureRecognizer()
+    private let recognizer: UIGestureRecognizer
     private let action: () -> Void
 
-    init(_ press: UIPress.PressType, on view: UIView, action: @escaping () -> Void) {
+    convenience init(_ press: UIPress.PressType, on view: UIView, action: @escaping () -> Void) {
+        let tap = UITapGestureRecognizer()
+        tap.allowedPressTypes = [NSNumber(value: press.rawValue)]
+        self.init(recognizer: tap, on: view, action: action)
+    }
+
+    convenience init(swipe direction: UISwipeGestureRecognizer.Direction, on view: UIView, action: @escaping () -> Void)
+    {
+        let swipe = UISwipeGestureRecognizer()
+        swipe.direction = direction
+        self.init(recognizer: swipe, on: view, action: action)
+    }
+
+    private init(recognizer: UIGestureRecognizer, on view: UIView, action: @escaping () -> Void) {
+        self.recognizer = recognizer
         self.action = action
         super.init()
         recognizer.addTarget(self, action: #selector(pressed))
-        recognizer.allowedPressTypes = [NSNumber(value: press.rawValue)]
         recognizer.isEnabled = false
         recognizer.delegate = self
         view.addGestureRecognizer(recognizer)
@@ -65,7 +82,11 @@ final class TVNativePressShortcut: NSObject, UIGestureRecognizerDelegate {
 
     /// Decided when the press starts: AVKit shows the transport bar during the press itself.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive press: UIPress) -> Bool {
-        !transportBarVisible
+        receivesPress?() ?? !transportBarVisible
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        receivesPress?() ?? !transportBarVisible
     }
 
     /// AVKit's own handling of the press (it shows the transport bar) waits until the tap fails.

@@ -16,11 +16,14 @@ struct DontRecommendChannelButton: View {
     @Environment(\.innerTubeAPI) private var api
 
     var body: some View {
-        if let channelId = video.channelId, !channelId.isEmpty {
+        if let channelId = VideoChannelStore.shared.channelId(of: video) {
             Button(role: .destructive) {
                 store.settings.blockedChannels[channelId] = video.channelTitle
                 NotificationCenter.default.post(
                     name: .hideChannelFromFeed, object: nil, userInfo: ["channelId": channelId])
+                // The feeds go by the video's own channel ID, which a looked-up channel isn't.
+                NotificationCenter.default.post(
+                    name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": video.id])
                 guard authService.isSignedIn else { return }
                 Task { try? await api.sendFeedback(for: video, iconType: "BLOCK_CHANNEL") }
             } label: {

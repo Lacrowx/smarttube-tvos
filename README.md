@@ -8,7 +8,7 @@
 No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 
 [![Release](https://img.shields.io/github/v/release/Lacrowx/smarttube-tvos?label=release&color=7b3f98)](https://github.com/Lacrowx/smarttube-tvos/releases/latest)
-[![CI](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml/badge.svg?branch=main)](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml)
+[![CI](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml/badge.svg?branch=dev)](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml)
 [![tvOS 26+](https://img.shields.io/badge/tvOS-26%2B-black?logo=apple)](#requirements)
 [![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](https://swift.org)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
@@ -150,6 +150,12 @@ SmartTube looks for a new release once a day and shows what changed. **Install U
 That's all: SmartTube finds atvloadly by itself. You can also check for updates in
 **Settings → About**.
 
+**Update Channel** in **Settings → About** chooses which updates you get. **Stable**, the
+default, gets releases: fewer, larger updates. **Beta** also gets betas, which come out more
+often with new features that are still being tested. Both SmartTube and atvloadly's own
+automatic updates follow the channel. Going back to Stable keeps the beta you have until a
+newer release comes out.
+
 ## Requirements
 
 | | Minimum |
@@ -160,7 +166,7 @@ That's all: SmartTube finds atvloadly by itself. You can also check for updates 
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and use
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first, and use
 [Discussions](https://github.com/Lacrowx/smarttube-tvos/discussions) for questions and ideas.
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 

@@ -156,7 +156,9 @@ final class PlaybackQualityManager {
         pendingQualityLabel = format?.qualityLabel ?? ""
         let quality: AppSettings.VideoQuality
         if let fmt = format {
-            if let matched = AppSettings.VideoQuality.from(height: fmt.nominalHeight) {
+            // 4320p and 2880p entries have no tier of their own: they count as the highest one.
+            let tierHeight = min(fmt.nominalHeight, AppSettings.VideoQuality.q2160.maxHeight ?? fmt.nominalHeight)
+            if let matched = AppSettings.VideoQuality.from(height: tierHeight) {
                 quality = matched
             } else {
                 playerLog.error(

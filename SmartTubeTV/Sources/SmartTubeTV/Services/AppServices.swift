@@ -24,7 +24,7 @@ public final class AppServices {
         let api = InnerTubeAPI(authToken: nil)
         let auth = AuthService()
         // A signed-in request that comes back 401 gets one refresh and one retry.
-        Task { await api.setTokenRefresher { await auth.refreshAfterUnauthorized() } }
+        Task { await api.setTokenRefresher { await auth.refreshAfterUnauthorized(rejecting: $0) } }
         // Prefetching uses this same client, so its requests are signed in and refreshed too.
         Task { await VideoPreloadCache.shared.configure(api: api) }
         self.api = api
@@ -37,6 +37,20 @@ public final class AppServices {
     /// The signed-in account changed (or its token was refreshed).
     func authTokenChanged(_ token: String?) async {
         await api.setAuthToken(token)
+        if token != nil { await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
+    }
+
+    /// Another account, or none (`AuthService.accountGeneration`). The feeds hear of it only
+    /// once the API sends the new token, or they would reload with the old one.
+    func accountChanged() async {
+        let token = auth.accessToken
+        await api.setAuthToken(token)
+        SubscriptionStateStore.shared.reset()
+        WatchLaterMembershipStore.shared.reset()
+        // Cached like status and tracking URLs belong to the previous account.
+        await VideoPreloadCache.shared.evictAuthSensitiveData()
+        NotificationCenter.default.post(name: .accountDidChange, object: nil, userInfo: ["signedIn": token != nil])
+        if token != nil { await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
     }
 }
 
@@ -51,6 +65,9 @@ extension View {
             .environment(\.innerTubeAPI, services.api)
             .onChange(of: services.auth.accessToken, initial: true) { _, token in
                 Task { await services.authTokenChanged(token) }
+            }
+            .onChange(of: services.auth.accountGeneration) {
+                Task { await services.accountChanged() }
             }
     }
 }

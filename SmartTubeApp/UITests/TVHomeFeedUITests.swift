@@ -17,7 +17,7 @@ final class TVHomeFeedUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launch()
+        app.launchInEnglish()
     }
 
     override func tearDownWithError() throws {
@@ -93,5 +93,28 @@ final class TVHomeFeedUITests: XCTestCase {
         XCTAssertTrue(
             app.focusedElement("home.featured.play").waitForExistence(timeout: 5),
             "After re-selecting the Home tab, focus must be able to land on the featured card")
+    }
+
+    func testLongPressRightAfterMovingToAnotherLineOpensMenu() throws {
+        XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
+        guard element("home.featured.play").waitForExistence(timeout: 20) else {
+            try captureAndSkip("No featured videos — network unavailable or feed empty", in: app)
+        }
+        let focusedCard = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "hasFocus == true AND identifier BEGINSWITH 'video.card.'")).firstMatch
+        for _ in 0..<8 where !focusedCard.exists { press(.down, in: app) }
+        guard focusedCard.exists else {
+            try captureAndSkip("Down reached no video card — feed empty", in: app)
+        }
+
+        let menuItem = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Play Next'")).firstMatch
+        for line in 1...3 {
+            // The list is still scrolling to the new line when the press starts.
+            remote.press(.down)
+            remote.press(.select, forDuration: 0.6)
+            XCTAssertTrue(menuItem.waitForExistence(timeout: 3), "The menu must open on line \(line)")
+            remote.press(.menu)
+            XCTAssertTrue(menuItem.waitForNonExistence(timeout: 5), "Back must close the menu")
+        }
     }
 }

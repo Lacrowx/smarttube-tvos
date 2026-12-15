@@ -15,6 +15,8 @@ extension InnerTubeAPI {
         let likeCount: Int?
         let publishedAt: Date?
         let commentsContinuation: String?
+        let description: String?
+        let title: String?
     }
 
     /// What only the signed-in TV `/next` response knows: the account's like and subscription,
@@ -37,7 +39,16 @@ extension InnerTubeAPI {
         if authToken != nil {
             async let signedIn = fetchSignedInNextParts(videoId: videoId)
             async let web = fetchWebNextParts(videoId: videoId)
-            let (account, parts) = try await (signedIn, web)
+            // The WEB half carries what the player needs (related videos, chapters, comments);
+            // without the TV half only the account's like and subscription are unknown.
+            let account: SignedInNextParts
+            do {
+                account = try await signedIn
+            } catch {
+                tubeLog.error("fetchNextInfo: TV /next failed (\(error.localizedDescription, privacy: .public))")
+                account = SignedInNextParts(likeStatus: .none, isSubscribed: nil, likeCount: nil)
+            }
+            let parts = try await web
             let subscribedText = account.isSubscribed.map { $0 ? "yes" : "no" } ?? "unknown"
             tubeLog.notice(
                 "fetchNextInfo (auth) → related=\(parts.relatedVideos.count, privacy: .public) chapters=\(parts.chapters.count, privacy: .public) subscribed=\(subscribedText, privacy: .public)"
@@ -45,7 +56,8 @@ extension InnerTubeAPI {
             return NextInfo(
                 relatedVideos: parts.relatedVideos, likeStatus: account.likeStatus, chapters: parts.chapters,
                 isSubscribed: account.isSubscribed, likeCount: parts.likeCount ?? account.likeCount,
-                publishedAt: parts.publishedAt, commentsContinuation: parts.commentsContinuation)
+                publishedAt: parts.publishedAt, commentsContinuation: parts.commentsContinuation,
+                description: parts.description, title: parts.title)
         }
         let parts = try await fetchWebNextParts(videoId: videoId)
         tubeLog.notice(
@@ -54,7 +66,7 @@ extension InnerTubeAPI {
         return NextInfo(
             relatedVideos: parts.relatedVideos, likeStatus: .none, chapters: parts.chapters,
             likeCount: parts.likeCount, publishedAt: parts.publishedAt,
-            commentsContinuation: parts.commentsContinuation)
+            commentsContinuation: parts.commentsContinuation, description: parts.description, title: parts.title)
     }
 
     /// The WEB `/next` for `videoId`, parsed off the actor. Keeps its comments token for
@@ -67,7 +79,8 @@ extension InnerTubeAPI {
             WebNextParts(
                 relatedVideos: self.parseRelatedVideos(from: json), chapters: self.parseChapters(from: json),
                 likeCount: Self.parseLikeCount(from: json), publishedAt: self.parsePublishedDate(from: json),
-                commentsContinuation: self.parseCommentsContinuationToken(from: json))
+                commentsContinuation: self.parseCommentsContinuationToken(from: json),
+                description: self.parseDescription(from: json), title: self.parseTitle(from: json))
         }
         if let token = parts.commentsContinuation {
             commentsTokens = commentsTokens.filter {

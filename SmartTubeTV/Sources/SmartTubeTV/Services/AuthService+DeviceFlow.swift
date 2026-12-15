@@ -52,6 +52,7 @@ extension AuthService {
         pollImmediately: Bool = false
     ) async {
         authLog.notice("Starting poll loop (interval \(Int(interval))s, immediate=\(pollImmediately))")
+        var interval = interval
         var skipInitialSleep = pollImmediately
         while !Task.isCancelled {
             if skipInitialSleep {
@@ -60,21 +61,25 @@ extension AuthService {
                 try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
             }
             guard !Task.isCancelled else { return }
-
-            do {
-                try await exchangeDeviceCode(deviceCode: deviceCode, creds: creds)
-                authLog.notice("✅ Token exchanged — fetching user info")
-                try await fetchUserInfo()
-                authLog.notice("✅ Signed in as \(self.accountName ?? "unknown")")
+            // Network errors keep the loop going, so it must stop by itself once the code is dead.
+            if let pending = pendingActivation, Date() >= pending.expiresAt {
+                authLog.notice("Device code expired — stopping the poll loop")
+                error = AuthError.deviceCodeExpired
                 pendingActivation = nil
                 pollTask = nil
                 return
+            }
+
+            do {
+                try await exchangeDeviceCode(deviceCode: deviceCode, creds: creds)
             } catch AuthError.authorizationPending {
                 authLog.debug("Polling… (authorization_pending)")
                 continue
             } catch AuthError.slowDown {
-                authLog.notice("slow_down received — waiting extra 5s")
-                try? await Task.sleep(nanoseconds: UInt64(5 * 1_000_000_000))
+                // RFC 8628 §3.5: the longer interval holds for every later request.
+                interval += 5
+                currentInterval = interval
+                authLog.notice("slow_down received — polling every \(Int(interval))s")
                 continue
             } catch let urlError as URLError {
                 authLog.notice("Network error during poll (transient, retrying): \(urlError.localizedDescription)")
@@ -87,6 +92,17 @@ extension AuthService {
                 pollTask = nil
                 return
             }
+            // The code is used up: whatever the account fetch does, polling with it again fails.
+            pendingActivation = nil
+            pollTask = nil
+            authLog.notice("✅ Token exchanged — fetching user info")
+            do {
+                try await fetchUserInfo()
+                authLog.notice("✅ Signed in as \(self.accountName ?? "unknown")")
+            } catch {
+                authLog.error("fetchUserInfo after sign-in failed: \(String(describing: error))")
+            }
+            return
         }
         authLog.notice("Poll loop cancelled")
     }
@@ -102,7 +118,7 @@ extension AuthService {
             "grant_type": "http://oauth.net/grant_type/device/1.0",
         ])
 
-        let (data, response) = try await URLSession.shared.data(for: req)
+        let (data, response) = try await tokenSession.data(for: req)
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
 
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -131,5 +147,6 @@ extension AuthService {
         saveToKeychain()
         keepClientCredentials(creds)
         scheduleProactiveRefresh()
+        accountGeneration += 1
     }
 }

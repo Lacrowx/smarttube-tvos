@@ -60,6 +60,10 @@ private final class GatedTokenURLProtocol: URLProtocol, @unchecked Sendable {
 }
 
 private let freshToken = #"{"access_token":"fresh-token","expires_in":3600}"#
+private let accountsList = """
+    {"contents":[{"accountSectionListRenderer":{"contents":[{"accountItemSectionRenderer":{"contents":[\
+    {"accountItem":{"accountName":{"simpleText":"Account A"},"isSelected":true}}]}}]}}]}
+    """
 
 @MainActor
 private func signedInAuth(
@@ -117,7 +121,7 @@ struct AuthTokenRefreshTests {
     @Test("every refresh path shares the one refresh in flight")
     func refreshesAreCoalesced() async throws {
         let auth = signedInAuth(expiresIn: 0)
-        let unauthorized = Task { await auth.refreshAfterUnauthorized() }
+        let unauthorized = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         let request = try await nextRequest()
         // Queued on the main actor ahead of the response, so they join the running refresh.
         let valid = Task { try await auth.validAccessToken() }
@@ -148,7 +152,7 @@ struct AuthTokenRefreshTests {
     @Test("a refresh that completes after sign-out does not sign back in")
     func refreshAfterSignOutIsDropped() async throws {
         let auth = signedInAuth()
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         let request = try await nextRequest()
         auth.signOut()
         request.respond(status: 200, json: freshToken)
@@ -160,15 +164,22 @@ struct AuthTokenRefreshTests {
     @Test("a 401 refresh returns the new token")
     func refreshAfterUnauthorizedReturnsToken() async throws {
         let auth = signedInAuth(expiresIn: 3000)
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         try await nextRequest().respond(status: 200, json: freshToken)
         #expect(await refresh.value == "fresh-token")
+    }
+
+    @Test("a 401 for a token that was already replaced returns the new one without refreshing")
+    func unauthorizedWithReplacedToken() async {
+        let auth = signedInAuth(expiresIn: 3000)
+        #expect(await auth.refreshAfterUnauthorized(rejecting: "older-token") == "old-token")
+        #expect(GatedTokenURLProtocol.requestCount == 0)
     }
 
     @Test("refreshes use the OAuth client that issued the token")
     func refreshUsesIssuingClient() async throws {
         let auth = signedInAuth()
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         let request = try await nextRequest()
         let body = request.formBody
         request.respond(status: 200, json: freshToken)
@@ -180,7 +191,7 @@ struct AuthTokenRefreshTests {
     @Test("a client error keeps the user signed in")
     func invalidClientKeepsSignIn() async throws {
         let auth = signedInAuth()
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         try await nextRequest().respond(status: 401, json: #"{"error":"invalid_client"}"#)
         try await nextRequest().respond(status: 404, json: "")  // the current client's page
         try await nextRequest().respond(status: 401, json: #"{"error":"invalid_client"}"#)
@@ -198,7 +209,7 @@ struct AuthTokenRefreshTests {
         // The current client comes from the fetcher; its page fetch fails here, so it falls back
         // to its built-in pair.
         let auth = signedInAuth(tokenManager: tokenManager)
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         try await nextRequest().respond(status: 401, json: #"{"error":"invalid_client"}"#)
         let scrape = try await nextRequest()
         #expect(scrape.request.url?.host() == "www.youtube.com")
@@ -217,7 +228,7 @@ struct AuthTokenRefreshTests {
     @Test("the current client's token replaces the rejected stored client")
     func currentClientSucceedsAfterRejection() async throws {
         let auth = signedInAuth()
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         try await nextRequest().respond(status: 401, json: #"{"error":"unauthorized_client"}"#)
         try await nextRequest().respond(status: 404, json: "")
         try await nextRequest().respond(status: 200, json: freshToken)
@@ -229,10 +240,86 @@ struct AuthTokenRefreshTests {
     @Test("a revoked refresh token signs out")
     func invalidGrantSignsOut() async throws {
         let auth = signedInAuth()
-        let refresh = Task { await auth.refreshAfterUnauthorized() }
+        let refresh = Task { await auth.refreshAfterUnauthorized(rejecting: "old-token") }
         try await nextRequest().respond(status: 400, json: #"{"error":"invalid_grant"}"#)
         #expect(await refresh.value == nil)
         #expect(!auth.isSignedIn)
+    }
+
+    // MARK: - Account info
+
+    @Test("account info that arrives after sign-out is dropped")
+    func accountInfoAfterSignOutIsDropped() async throws {
+        let auth = signedInAuth(expiresIn: 3000)
+        let fetch = Task { try await auth.fetchUserInfo() }
+        let request = try await nextRequest()
+        auth.signOut()
+        request.respond(status: 200, json: accountsList)
+        _ = try? await fetch.value
+        #expect(auth.accountName == nil)
+        #expect(auth.channels.isEmpty)
+    }
+
+    @Test("an error page from the account list is an error")
+    func accountListErrorPageThrows() async throws {
+        let auth = signedInAuth(expiresIn: 3000)
+        let fetch = Task { try await auth.fetchUserInfo() }
+        try await nextRequest().respond(status: 500, json: #"{"error":{"code":500}}"#)
+        await #expect(throws: (any Error).self) { try await fetch.value }
+        auth.signOut()
+    }
+
+    // MARK: - Device-code polling
+
+    /// Signed out, waiting for the user to enter a code that expires in `expiresIn` seconds.
+    private func signingInAuth(expiresIn: TimeInterval = 600) -> AuthService {
+        let auth = signedInAuth()
+        auth.signOut()
+        auth.pendingActivation = AuthService.ActivationInfo(
+            userCode: "ABCD-1234", verificationURL: URL(fileURLWithPath: "/activate"),
+            expiresAt: Date().addingTimeInterval(expiresIn))
+        return auth
+    }
+
+    private func poll(_ auth: AuthService, interval: TimeInterval = 0) -> Task<Void, Never> {
+        let creds = YouTubeClientCredentials(clientId: "client", clientSecret: "secret")
+        return Task {
+            await auth.pollForToken(deviceCode: "device-code", interval: interval, creds: creds, pollImmediately: true)
+        }
+    }
+
+    @Test("polling stops once the code has expired", .timeLimit(.minutes(1)))
+    func pollingStopsAfterExpiry() async {
+        let auth = signingInAuth(expiresIn: -1)
+        await poll(auth).value
+        #expect(GatedTokenURLProtocol.requestCount == 0)
+        #expect(auth.pendingActivation == nil)
+        #expect(auth.error as? AuthError == .deviceCodeExpired)
+    }
+
+    @Test("slow_down lengthens the interval for good", .timeLimit(.minutes(1)))
+    func slowDownKeepsTheLongerInterval() async throws {
+        let auth = signingInAuth()
+        let polling = poll(auth, interval: 5)
+        try await nextRequest().respond(status: 400, json: #"{"error":"slow_down"}"#)
+        await waitUntil { auth.currentInterval == 10 }
+        polling.cancel()
+        await polling.value
+        auth.cancelSignIn()
+    }
+
+    @Test("a failed account fetch after the code was approved doesn't poll again", .timeLimit(.minutes(1)))
+    func failedAccountFetchEndsPolling() async throws {
+        let auth = signingInAuth()
+        let polling = poll(auth)
+        try await nextRequest().respond(status: 200, json: #"{"access_token":"new","expires_in":3600}"#)
+        try await nextRequest().fail()  // accounts_list
+        await polling.value
+        #expect(GatedTokenURLProtocol.requestCount == 2)
+        #expect(auth.isSignedIn)
+        #expect(auth.pendingActivation == nil)
+        #expect(auth.pollTask == nil)
+        auth.signOut()
     }
 
     @Test("form values escape the characters that are separators in a form body")

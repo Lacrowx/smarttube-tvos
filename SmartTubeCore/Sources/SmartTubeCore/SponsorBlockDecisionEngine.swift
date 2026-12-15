@@ -25,7 +25,17 @@ public enum SponsorBlockDecisionEngine {
         duration: Double
     ) -> SponsorSkipDecision {
         guard settings.sponsorBlockEnabled else { return .clearToast }
-        guard let seg = segments.first(where: { time >= $0.start && time < $0.end }) else {
+        // Overlapping segments: a skip wins over a toast (the furthest skip first), so a sponsor
+        // inside a self-promo segment set to toast is still skipped.
+        func rank(_ segment: SponsorSegment) -> Int {
+            switch settings.sponsorAction(for: segment.category) {
+            case .skip: 2
+            case .showToast: 1
+            case .nothing: 0
+            }
+        }
+        let matching = segments.filter { time >= $0.start && time < $0.end }
+        guard let seg = matching.max(by: { (rank($0), $0.end) < (rank($1), $1.end) }) else {
             return .clearToast
         }
         switch settings.sponsorAction(for: seg.category) {

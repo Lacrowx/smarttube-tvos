@@ -144,6 +144,21 @@ struct LibraryViewModelTests {
         #expect(!vm.videos.isEmpty)
     }
 
+    @Test("another account reloads the section, though its token looks like a refresh")
+    func accountChangeReloads() async {
+        let mock = MockInnerTubeAPI()
+        let vm = subscriptionsVM(mock)
+        await vm.updateAuthToken("token-a")
+        await vm.loadTask?.value
+
+        mock.subscriptionsResult = VideoGroup(title: "Subs", videos: [video("subvid_BBBB")])
+        vm.reloadForAccountChange(signedIn: true)
+        await vm.loadTask?.value
+        await vm.updateAuthToken("token-b")
+
+        #expect(vm.videos.map(\.id) == ["subvid_BBBB"])
+    }
+
     @Test("Library isn't loaded before it is shown")
     func noLoadAtCreation() {
         let mock = MockInnerTubeAPI()

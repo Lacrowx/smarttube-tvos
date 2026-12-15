@@ -67,6 +67,8 @@ struct AppSettingsMigrationTests {
         #expect(settings.sponsorBlockEnabled == false)
         #expect(settings.sponsorBlockMinSegmentDuration == 2.5)
         #expect(settings.deArrowEnabled == true)
+        // DeArrow thumbnails send the video ID, so they stay off until turned on.
+        #expect(settings.deArrowThumbnailsEnabled == false)
         #expect(settings.audioOnlyMode == true)
         // The removed "Prefer H.264" toggle becomes the H.264 codec choice
         #expect(settings.tvVideoCodec == .h264)
@@ -139,6 +141,7 @@ struct AppSettingsMigrationTests {
         original.historyState = .disabled
         original.sponsorBlockEnabled = false
         original.deArrowEnabled = true
+        original.deArrowThumbnailsEnabled = true
 
         let encoded = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(AppSettings.self, from: encoded)
@@ -152,6 +155,7 @@ struct AppSettingsMigrationTests {
         #expect(decoded.historyState == original.historyState)
         #expect(decoded.sponsorBlockEnabled == original.sponsorBlockEnabled)
         #expect(decoded.deArrowEnabled == original.deArrowEnabled)
+        #expect(decoded.deArrowThumbnailsEnabled == original.deArrowThumbnailsEnabled)
     }
 
     // MARK: - Home rows
@@ -171,6 +175,19 @@ struct AppSettingsMigrationTests {
         #expect(saved.tvRecommendedAge == .thirtyDays)
         let older = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         #expect(older.tvRecommendedAge == .anyTime)
+    }
+
+    @Test("SponsorBlock choices are saved, and one a newer release added doesn't reset the others")
+    func sponsorBlockActionsSurviveUnknownCategory() throws {
+        var settings = AppSettings()
+        settings.sponsorBlockActions = [.sponsor: .nothing, .intro: .skip]
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(saved.sponsorBlockActions == [.sponsor: .nothing, .intro: .skip])
+
+        let json = Data(
+            #"{"sponsorBlockActions": ["sponsor", "nothing", "newcategory", "skip", "intro", "mute"]}"#.utf8)
+        let newer = try JSONDecoder().decode(AppSettings.self, from: json)
+        #expect(newer.sponsorBlockActions == [.sponsor: .nothing])
     }
 
     // MARK: - Removed settings

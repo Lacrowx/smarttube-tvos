@@ -20,7 +20,6 @@ let package = Package(
             dependencies: [.product(name: "SmartTubeCore", package: "SmartTubeCore")],
             path: "Sources/SmartTubeTV",
             resources: [
-                .process("Localizable.xcstrings"),
                 .copy("Resources/yt.solver.lib.min.js"),
                 .copy("Resources/yt.solver.core.min.js"),
             ],

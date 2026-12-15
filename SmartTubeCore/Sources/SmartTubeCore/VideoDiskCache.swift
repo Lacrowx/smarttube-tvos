@@ -15,6 +15,9 @@ final class VideoDiskCache: @unchecked Sendable {
     // MARK: - Configuration
 
     static let maxBytes: Int = 20 * 1024 * 1024  // 20 MB; internal for tests
+    /// What an eviction trims down to. Trimming only to `maxBytes` left the estimate just under
+    /// the scan threshold, so every later write scanned the whole directory again.
+    static let evictionTarget = maxBytes * 7 / 10  // internal for tests
     private let queue = DispatchQueue(label: "st.disk-cache", qos: .utility)
     let cacheDir: URL  // internal for tests
 
@@ -100,7 +103,7 @@ final class VideoDiskCache: @unchecked Sendable {
             return d1 < d2  // oldest first
         }
         for file in sorted {
-            guard totalSize > Self.maxBytes else { break }
+            guard totalSize > Self.evictionTarget else { break }
             if let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize {
                 totalSize -= size
             }

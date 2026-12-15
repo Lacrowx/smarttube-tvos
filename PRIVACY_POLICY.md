@@ -28,8 +28,9 @@ privacy policies apply to those connections:
   you play and the one set to play next, the app sends the first characters of a hash of the
   video ID to fetch skip segments.
 - **DeArrow** (sponsor.ajay.app, dearrow-thumb.ajay.app): only when DeArrow is turned on in
-  Settings (it is off by default), the app sends the video ID to fetch community titles and
-  thumbnails. SponsorBlock and DeArrow share the
+  Settings (it is off by default), the app sends the first characters of a hash of each video ID
+  to fetch community titles. Only if you also turn on DeArrow Thumbnails (off by default) does it
+  send the video ID itself, to fetch community thumbnails. SponsorBlock and DeArrow share the
   [SponsorBlock privacy policy](https://gist.github.com/ajayyy/aa9f8ded2b573d4f73a3ffa0ef74f796).
 - **GitHub** (api.github.com): once a day, to look for a new release of the app. See
   [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).

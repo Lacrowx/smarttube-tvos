@@ -38,35 +38,7 @@ extension InnerTubeAPI {
     /// youtube.com cookies and exposes visitorData required to avoid false
     /// `LOGIN_REQUIRED` bot-detection responses on otherwise public videos.
     func seedVisionOSSession(videoId: String) async {
-        var components = URLComponents(string: "https://www.youtube.com/watch")!
-        components.queryItems = [
-            URLQueryItem(name: "v", value: videoId),
-            URLQueryItem(name: "bpctr", value: "9999999999"),
-            URLQueryItem(name: "has_verified", value: "1"),
-        ]
-        guard let url = components.url else { return }
-
-        if let consentCookie = HTTPCookie(properties: [
-            .domain: ".youtube.com",
-            .path: "/",
-            .name: "SOCS",
-            .value: "CAI",
-            .secure: true,
-            .expires: Date(timeIntervalSinceNow: 365 * 24 * 60 * 60),
-        ]) {
-            HTTPCookieStorage.shared.setCookie(consentCookie)
-        }
-
-        var request = URLRequest(
-            url: url, cachePolicy: .reloadIgnoringLocalCacheData,
-            timeoutInterval: 15)
-        request.setValue(InnerTubeClients.WebSafari.userAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
-        guard let (data, response) = try? await session.data(for: request),
-            let http = response as? HTTPURLResponse,
-            (200..<300).contains(http.statusCode),
-            let html = String(data: data, encoding: .utf8)
-        else { return }
+        guard let html = try? await loadWatchPage(videoId: videoId) else { return }
 
         if let value = extractYouTubeVisitorData(from: html) {
             visitorData = value
@@ -75,6 +47,30 @@ extension InnerTubeAPI {
             return
         }
         tubeLog.notice("VisionOS session watch page loaded without visitorData")
+    }
+
+    /// The anonymous watch page for `videoId`, with the consent cookie.
+    func loadWatchPage(videoId: String) async throws -> String {
+        var components = URLComponents(string: "https://www.youtube.com/watch")!
+        components.queryItems = [
+            URLQueryItem(name: "v", value: videoId),
+            URLQueryItem(name: "bpctr", value: "9999999999"),
+            URLQueryItem(name: "has_verified", value: "1"),
+        ]
+        guard let url = components.url else { throw APIError.invalidURL("watch") }
+        YouTubeHomepage.setConsentCookie()
+
+        var request = URLRequest(
+            url: url, cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 15)
+        request.setValue(InnerTubeClients.WebSafari.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("en-US,en;q=0.9", forHTTPHeaderField: "Accept-Language")
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status), let html = String(data: data, encoding: .utf8) else {
+            throw APIError.httpError(status)
+        }
+        return html
     }
 
     // MARK: - Body builders
@@ -132,7 +128,7 @@ extension InnerTubeAPI {
         do {
             return try await sendOnce(profile: profile, endpoint: endpoint, body: bodyData, token: token)
         } catch APIError.httpError(401) where token != nil {
-            guard let refresher = tokenRefresher, let fresh = await refresher() else {
+            guard let rejected = token, let refresher = tokenRefresher, let fresh = await refresher(rejected) else {
                 throw APIError.httpError(401)
             }
             tubeLog.notice(
@@ -179,7 +175,7 @@ extension InnerTubeAPI {
         let request = try makeRequest(profile: profile, endpoint: endpoint, body: body, token: token)
         let label = "/\(endpoint) [\(profile.label)]"
         tubeLog.notice("POST \(label, privacy: .public) auth=\(token != nil ? "yes" : "no", privacy: .public)")
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await transportSession().data(for: request)
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(statusCode) else {
             tubeLog.error("❌ HTTP \(statusCode, privacy: .public) for \(label, privacy: .public)")

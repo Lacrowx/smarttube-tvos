@@ -24,6 +24,9 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func fetchHistory(continuationToken: String?) async throws -> VideoGroup
     func fetchShorts() async throws -> VideoGroup
 
+    /// What a TV home tile's long-press panel offers.
+    func fetchFeedbackPanelTokens(_ panel: FeedbackPanelRef) async throws -> FeedbackPanelTokens
+
     // MARK: Library
     func fetchUserPlaylists() async throws -> [PlaylistInfo]
     /// Adds a video to one of the signed-in account's playlists.
@@ -59,9 +62,12 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     // MARK: Playback (the player's stream requests, tracking and video actions)
     func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo
     func fetchPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo
+    func fetchPlayerInfoIOSGoogleApp(videoId: String) async throws -> PlayerInfo
+    func fetchPlayerInfoIOSProducer(videoId: String) async throws -> PlayerInfo
     func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo
     func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo
     func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo
+    func fetchPlayerInfoTVDowngradedSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo
     func fetchEndCards(videoId: String) async throws -> [EndCard]
     func fetchAuthenticatedTrackingURLs(videoId: String) async -> PlaybackTrackingURLs?
     // swiftlint:disable:next function_parameter_count

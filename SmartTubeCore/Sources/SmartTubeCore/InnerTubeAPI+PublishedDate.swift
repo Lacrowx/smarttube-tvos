@@ -29,7 +29,7 @@ extension InnerTubeAPI {
         return TextFormats.publishDate.date(from: String(text[range]))
     }
 
-    private static func firstDictionary(named key: String, in object: Any, depth: Int) -> [String: Any]? {
+    static func firstDictionary(named key: String, in object: Any, depth: Int) -> [String: Any]? {
         guard depth < 30 else { return nil }
         if let dictionary = object as? [String: Any] {
             if let found = dictionary[key] as? [String: Any] { return found }

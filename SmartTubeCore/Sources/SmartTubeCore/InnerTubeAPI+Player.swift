@@ -10,18 +10,22 @@ extension InnerTubeAPI {
     // MARK: - Player stream URLs
 
     public func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo {
-        let body = playerBody(.iOS, videoId: videoId)
-        let data = try await send(profile: .iOS, endpoint: "player", body: body)
-        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        try await withIPv4Fallback {
+            let body = playerBody(.iOS, videoId: videoId)
+            let data = try await send(profile: .iOS, endpoint: "player", body: body)
+            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        }
     }
 
     /// Fetches player info using the Android client (a playback fallback). Its CDN URLs
     /// are signed with `c=ANDROID` and load with a standard Android UA; unlike
     /// TVHTML5-signed URLs, they do not require session cookies.
     public func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo {
-        let body = playerBody(.android, videoId: videoId)
-        let data = try await send(profile: .android, endpoint: "player", body: body)
-        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        try await withIPv4Fallback {
+            let body = playerBody(.android, videoId: videoId)
+            let data = try await send(profile: .android, endpoint: "player", body: body)
+            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        }
     }
 
     /// Fetches player info using the Android VR (Oculus) client.
@@ -34,11 +38,13 @@ extension InnerTubeAPI {
     public func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo {
         // As yt-dlp's _generate_player_context: html5Preference, visitorData in the client too,
         // and the sts when known (android_vr has REQUIRE_JS_PLAYER=False, so nil is fine).
-        let sts = await fetchSignatureTimestampIfNeeded()
-        let body = playerBody(
-            .androidVR, videoId: videoId, visitorDataInClient: true, wantsHTML5: true, signatureTimestamp: sts)
-        let data = try await send(profile: .androidVR, endpoint: "player", body: body)
-        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        try await withIPv4Fallback {
+            let sts = await fetchSignatureTimestampIfNeeded()
+            let body = playerBody(
+                .androidVR, videoId: videoId, visitorDataInClient: true, wantsHTML5: true, signatureTimestamp: sts)
+            let data = try await send(profile: .androidVR, endpoint: "player", body: body)
+            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
+        }
     }
 
     /// Fetches player data using current yt-dlp's primary JS-less visionOS client.
@@ -52,6 +58,8 @@ extension InnerTubeAPI {
         do {
             return try await requestPlayerInfoVisionOS(videoId: videoId)
         } catch let error where reusingSession && !Task.isCancelled {
+            // A refused network refuses the new session too: asking again only adds requests.
+            if case APIError.ipBlocked = error { throw error }
             tubeLog.notice("VisionOS reused session failed (\(error.localizedDescription)) — reseeding")
             await seedVisionOSSession(videoId: videoId)
             return try await requestPlayerInfoVisionOS(videoId: videoId)
@@ -59,33 +67,11 @@ extension InnerTubeAPI {
     }
 
     private func requestPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo {
-        let body = playerBody(.visionOS, videoId: videoId, visitorDataInClient: true, wantsHTML5: true)
-        let data = try await send(profile: .visionOS, endpoint: "player", body: body)
-        return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
-    }
-
-    /// The Samsung TV client with the TV sign-in (device-code OAuth token). On a network YouTube
-    /// bot-checks, this still returns adaptive formats with direct URLs up to 2160p (AV1 and
-    /// VP9); their `n` must be solved for the player script whose `signatureTimestamp` is sent
-    /// here. Throws `notAuthenticated` without a TV sign-in.
-    public func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
-        let body = playerBody(
-            .tvSamsung, videoId: videoId, wantsHTML5: true, signatureTimestamp: signatureTimestamp)
-        let data = try await send(profile: .tvSamsung, endpoint: "player", body: body)
-        // Some videos come back with scrambled URLs; the caller solves them with the player
-        // script whose signatureTimestamp is sent here.
-        return try await parsed(data) {
-            try self.parsePlayerInfo(from: $0, videoId: videoId, acceptsSignatureCipher: true)
+        try await withIPv4Fallback {
+            let body = playerBody(.visionOS, videoId: videoId, visitorDataInClient: true, wantsHTML5: true)
+            let data = try await send(profile: .visionOS, endpoint: "player", body: body)
+            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
         }
-    }
-
-    /// The iOS player client omits `endscreen`; the Web client includes it. Empty when none or the request fails.
-    public func fetchEndCards(videoId: String) async throws -> [EndCard] {
-        let body = playerBody(.web, videoId: videoId)
-        let data = try await send(profile: .web, endpoint: "player", body: body)
-        let cards = parseEndCards(from: data)
-        tubeLog.notice("fetchEndCards id=\(videoId, privacy: .public) → \(cards.count, privacy: .public) cards")
-        return cards
     }
 
     // MARK: - Playback Tracking (Watch History)
@@ -245,7 +231,7 @@ extension InnerTubeAPI {
         return .unavailable(reason)
     }
 
-    nonisolated private func parsePlayerInfo(
+    nonisolated func parsePlayerInfo(
         from json: [String: Any], videoId: String, acceptsSignatureCipher: Bool = false
     ) throws -> PlayerInfo {
         let videoDetails = json["videoDetails"] as? [String: Any]
@@ -355,11 +341,13 @@ extension InnerTubeAPI {
                     let rawURL = URL(string: baseUrlStr)
                 else { return nil }
                 // Force WebVTT format by appending fmt=vtt to the base URL
+                // Encoded items: decoded ones would turn a "%2B" in the signature into a "+",
+                // which the server reads as a space.
                 var comps = URLComponents(url: rawURL, resolvingAgainstBaseURL: false)
-                var items = comps?.queryItems ?? []
+                var items = comps?.percentEncodedQueryItems ?? []
                 items.removeAll { $0.name == "fmt" }
                 items.append(URLQueryItem(name: "fmt", value: "vtt"))
-                comps?.queryItems = items
+                comps?.percentEncodedQueryItems = items
                 guard let baseURL = comps?.url else { return nil }
                 let languageCode = track["languageCode"] as? String ?? ""
                 let name =
@@ -427,73 +415,6 @@ extension InnerTubeAPI {
             trackingURLs: trackingURLs, endCards: endCards)
     }
 
-    // MARK: – End cards parser
-
-    nonisolated private func parseEndCards(from json: [String: Any]) -> [EndCard] {
-        guard let endscreen = (json["endscreen"] as? [String: Any])?["endscreenRenderer"] as? [String: Any],
-            let elements = endscreen["elements"] as? [[String: Any]]
-        else {
-            tubeLog.notice("parseEndCards: no endscreen key in response (normal for iOS client)")
-            return []
-        }
-
-        return elements.compactMap { element -> EndCard? in
-            guard let renderer = element["endscreenElementRenderer"] as? [String: Any] else { return nil }
-
-            let styleRaw = renderer["style"] as? String ?? ""
-            let style = EndCard.Style(rawValue: styleRaw) ?? .unknown
-
-            let endpoint = renderer["endpoint"] as? [String: Any]
-            let videoId = (endpoint?["watchEndpoint"] as? [String: Any])?["videoId"] as? String
-
-            let title = (renderer["title"] as? [String: Any]).flatMap { extractText($0) } ?? ""
-
-            let thumbnailURL = ((renderer["image"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
-                .last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
-
-            // NSNumber bridges all JSON numbers (int or float). Use .intValue so both
-            // integer JSON numbers (e.g. 257357) and float ones (257357.0) are handled.
-            // Some API versions return startMs/endMs as quoted strings; fall back to that.
-            func parseInt(_ key: String) -> Int {
-                if let n = renderer[key] as? NSNumber { return n.intValue }
-                if let s = renderer[key] as? String { return Int(s) ?? 0 }
-                return 0
-            }
-
-            // Position fields are always floats from the API (0–100 range).
-            func parseDouble(_ key: String, default def: Double) -> Double {
-                if let n = renderer[key] as? NSNumber { return n.doubleValue }
-                return def
-            }
-
-            let left = parseDouble("left", default: 0)
-            let top = parseDouble("top", default: 0)
-            let width = parseDouble("width", default: 20)
-            let aspectRatio = parseDouble("aspectRatio", default: 1.7778)
-            let startMs = parseInt("startMs")
-            let endMs = parseInt("endMs")
-            let id = renderer["id"] as? String ?? UUID().uuidString
-
-            tubeLog.notice(
-                "endCard id=\(id, privacy: .public) style=\(styleRaw, privacy: .public) videoId=\(videoId ?? "nil", privacy: .public) startMs=\(startMs, privacy: .public) endMs=\(endMs, privacy: .public)"
-            )
-
-            return EndCard(
-                id: id,
-                style: style,
-                videoId: videoId,
-                title: title,
-                thumbnailURL: thumbnailURL,
-                left: left,
-                top: top,
-                width: width,
-                aspectRatio: aspectRatio,
-                startMs: startMs,
-                endMs: endMs
-            )
-        }
-    }
-
     // MARK: - Tracking URL helpers
 
     /// Account-bound session params YouTube mints into the `playbackTracking` URLs.
@@ -538,6 +459,12 @@ extension InnerTubeAPI {
         return TrackingSession(eventId: ei, visitorMonitoring: vm, ofParam: of, playlistId: value("plid"))
     }
 
+    /// `query` with "+" encoded: `URLComponents.queryItems` leaves it as is, and the server
+    /// reads it as a space.
+    static func encodingPlus(_ query: String) -> String {
+        query.replacingOccurrences(of: "+", with: "%2B")
+    }
+
     static func formatSeconds(_ seconds: TimeInterval) -> String {
         String(format: "%.3f", max(0, seconds))
     }
@@ -569,6 +496,7 @@ extension InnerTubeAPI {
             items.append(URLQueryItem(name: "plid", value: plid))
         }
         comps.queryItems = items
+        comps.percentEncodedQuery = comps.percentEncodedQuery.map(Self.encodingPlus)
         guard let url = comps.url else {
             tubeLog.error("pingStatsEndpoint: failed to build URL for \(endpoint, privacy: .public)")
             return
@@ -651,6 +579,7 @@ extension InnerTubeAPI {
             items.append(URLQueryItem(name: "plid", value: plid))
         }
         comps.queryItems = items
+        comps.percentEncodedQuery = comps.percentEncodedQuery.map(Self.encodingPlus)
         return comps.url
     }
 }

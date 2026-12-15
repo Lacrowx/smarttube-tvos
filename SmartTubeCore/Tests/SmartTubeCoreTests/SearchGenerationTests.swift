@@ -55,4 +55,19 @@ struct SearchGenerationTests {
         await vm.searchTask?.value
         #expect(!mock.calls.contains { $0.args.last == "old-page" })
     }
+
+    @Test("submitting the query the typing just searched for keeps its results")
+    func repeatedSearchIsSkipped() async {
+        let mock = MockInnerTubeAPI()
+        mock.searchResult = VideoGroup(title: "cats", videos: [Video(id: "catvid_AAAA", title: "c", channelTitle: "C")])
+        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test")))
+
+        vm.query = "cats"
+        vm.search(recordHistory: false)
+        await vm.searchTask?.value
+        vm.search()
+
+        #expect(mock.calls.filter { $0.method == "search" }.count == 1)
+        #expect(vm.results.map(\.id) == ["catvid_AAAA"])
+    }
 }

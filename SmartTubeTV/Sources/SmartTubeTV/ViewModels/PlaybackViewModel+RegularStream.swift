@@ -70,7 +70,8 @@ extension PlaybackViewModel {
         itemObserverTask?.cancel()
         itemObserverTask = Task { [weak self] in
             for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
-                guard let self, !Task.isCancelled else { return }
+                // A replaced item's news is not the current video's.
+                guard let self, !Task.isCancelled, item === self.player.currentItem else { return }
                 switch status {
                 case .readyToPlay:
                     let elapsedMs = Int(Date().timeIntervalSince(self.session.videoLoadStartedAt) * 1000)

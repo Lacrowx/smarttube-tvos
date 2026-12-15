@@ -64,14 +64,17 @@ struct ThumbnailImage<Placeholder: View>: View {
 public struct ThumbnailOptions: Equatable, Sendable {
     /// Settings › High Resolution Thumbnails.
     public var highResolution = false
-    /// Settings › DeArrow: community titles and thumbnails.
+    /// Settings › DeArrow: community titles.
     public var deArrow = false
+    /// Settings › DeArrow Thumbnails: community thumbnails as well.
+    public var deArrowThumbnails = false
 
     public init() {}
 
     init(_ settings: AppSettings) {
         highResolution = settings.highResThumbnails
         deArrow = settings.deArrowEnabled
+        deArrowThumbnails = settings.deArrowEnabled && settings.deArrowThumbnailsEnabled
     }
 }
 

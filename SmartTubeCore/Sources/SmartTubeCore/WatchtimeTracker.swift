@@ -88,7 +88,8 @@ public final class WatchtimeTracker {
 
         return {
             guard !oldVideoId.isEmpty, flushDuration > 0, !oldDidReportFinal else { return }
-            let segStart = oldSegStart ?? Self.initialSegmentStart(for: flushPosition)
+            // A seek back since the last checkpoint leaves the segment start after the position.
+            let segStart = min(oldSegStart ?? Self.initialSegmentStart(for: flushPosition), flushPosition)
             let isFinal = Self.isNearEnd(position: flushPosition, duration: flushDuration)
             trackerLog.notice(
                 "transition flush: videoId=\(oldVideoId, privacy: .public) st=\(Int(segStart))s et=\(Int(flushPosition))s final=\(isFinal, privacy: .public)"
@@ -126,6 +127,7 @@ public final class WatchtimeTracker {
     /// at most once per `checkpointInterval`, so a tick can be wired up directly.
     /// The near-end final ping is never throttled.
     public func checkpointIfDue(position: TimeInterval, duration: TimeInterval) async {
+        reopenIfWentBackFromEnd(position: position, duration: duration)
         guard !didReportFinal else {
             return
         }
@@ -158,6 +160,7 @@ public final class WatchtimeTracker {
         guard duration > 0 else {
             return
         }
+        reopenIfWentBackFromEnd(position: position, duration: duration)
         guard !didReportFinal else {
             return
         }
@@ -235,6 +238,15 @@ public final class WatchtimeTracker {
     }
 
     // MARK: - Android parity helpers
+
+    /// Going back from the end after the final report (a seek, or Loop starting over) is a new
+    /// watch: the next checkpoint opens a new record from here instead of reporting nothing.
+    private func reopenIfWentBackFromEnd(position: TimeInterval, duration: TimeInterval) {
+        guard didReportFinal, !Self.isNearEnd(position: position, duration: duration) else { return }
+        didReportFinal = false
+        segmentStart = position
+        recordOpenedAt = nil
+    }
 
     nonisolated private static func isNearEnd(position: TimeInterval, duration: TimeInterval) -> Bool {
         duration > 0 && duration - position < duration * endThresholdFraction

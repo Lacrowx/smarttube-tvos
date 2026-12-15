@@ -22,6 +22,18 @@ struct BlockedChannelsTests {
         #expect(videos.excludingChannels([]).map(\.id) == ["a", "b", "c"])
     }
 
+    @Test("A channel blocked by @handle stays blocked now that feeds give its ID")
+    func blockedByHandle() {
+        var settings = AppSettings()
+        settings.blockedChannels = ["@one": "One", "UC2": "Two", "@empty": ""]
+        let videos = [
+            Video(id: "a", title: "a", channelTitle: "One", channelId: "UC1"),
+            Video(id: "b", title: "b", channelTitle: "Two", channelId: "UCother"),
+            Video(id: "c", title: "c", channelTitle: "", channelId: "UC3"),
+        ]
+        #expect(FeedFilter(settings, for: .home).apply(videos).map(\.id) == ["b", "c"])
+    }
+
     @Test("Home leaves a blocked channel out of every row and the featured strip")
     func home() {
         let blocked = "UC-blocked"

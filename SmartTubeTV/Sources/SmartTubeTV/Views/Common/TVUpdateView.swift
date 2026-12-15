@@ -52,7 +52,7 @@ struct TVUpdateView: View {
                 Text("Installing…")
             }
             Text(
-                "SmartTube closes in half a minute, so that the Apple TV can install the update. Open it again a minute later."
+                "SmartTube closes in a few seconds, so that the Apple TV can install the update. Open it again a few seconds later."
             )
             .foregroundStyle(.secondary)
             Text("If you keep watching, the update is installed when you close SmartTube.")
@@ -63,13 +63,14 @@ struct TVUpdateView: View {
             buttons(install: "Search Again", skippable: false)
         case .failed(let message):
             Label(message, systemImage: AppSymbol.warning)
+                .lineLimit(8)
             buttons(install: "Try Again", skippable: false)
         }
     }
 
     private func buttons(install title: LocalizedStringKey, skippable: Bool) -> some View {
         VStack(alignment: .leading, spacing: 28) {
-            Button(title) { Task { await model.install() } }
+            Button(title) { Task { await model.install(update) } }
                 .primaryActionButtonStyle()
                 .accessibilityIdentifier(AccessibilityID.updateInstall)
             laterButton
@@ -95,10 +96,11 @@ struct TVUpdateView: View {
         }
     }
 
-    /// Every change can take the focus, so the remote can scroll a long list.
+    /// The summary and every change can take the focus, so the remote can scroll a long list.
     private var changes: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
+                if let summary = update.summary { TVUpdateChangeRow(text: summary) }
                 ForEach(update.sections, id: \.title) { section in
                     Text(section.title)
                         .font(.headline)
@@ -141,7 +143,7 @@ struct TVUpdateView: View {
 
     private func connect() {
         guard ATVLoadlyClient.address(from: address) != nil else { return }
-        Task { await model.install(typedAddress: address) }
+        Task { await model.install(update, typedAddress: address) }
     }
 
     private func codeContent(_ reason: AppUpdateModel.SetUpReason) -> String {
@@ -192,10 +194,34 @@ private struct TVUpdateChangeRow: View {
     }
 }
 
-// MARK: - TVUpdateCheckRow
+// MARK: - Settings
 
-/// Settings → About → Check for Updates.
-struct TVUpdateCheckRow: View {
+/// Settings → About: Check for Updates and the channel.
+struct TVUpdatesSection: View {
+    @Environment(AppUpdateModel.self) private var model
+
+    var body: some View {
+        Section {
+            TVUpdateCheckRow()
+            SettingsPicker(
+                "Update Channel",
+                selection: Binding(get: { model.channel }, set: { channel in Task { await model.choose(channel) } }),
+                options: UpdateChannel.allCases
+            ) { channel in
+                switch channel {
+                case .stable: Text("Stable")
+                case .beta: Text("Beta")
+                }
+            }
+        } footer: {
+            Text(
+                "Beta gets new features sooner and may have more bugs. Going back to Stable keeps the beta until a newer release comes out."
+            )
+        }
+    }
+}
+
+private struct TVUpdateCheckRow: View {
     @Environment(AppUpdateModel.self) private var model
 
     var body: some View {
@@ -217,6 +243,32 @@ struct TVUpdateCheckRow: View {
     }
 }
 
+// MARK: - After an update
+
+/// Looks and moves like the player's end cards.
+private struct TVUpdatedPill: View {
+    let version: String
+
+    var body: some View {
+        HStack(spacing: 20) {
+            Image(systemName: AppSymbol.checkPassed)
+                .font(.title3)
+                .foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Update installed")
+                    .font(.callout.weight(.semibold))
+                Text("SmartTube \(version)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(24)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 34))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(AccessibilityID.updateInstalled)
+    }
+}
+
 // MARK: - Root
 
 extension View {
@@ -231,13 +283,25 @@ private struct TVAppUpdates: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .overlay(alignment: .topTrailing) {
+                if let version = model.updatedVersion {
+                    TVUpdatedPill(version: version)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                        .task {
+                            try? await Task.sleep(for: .seconds(5))
+                            model.updatedVersion = nil
+                        }
+                }
+            }
+            .animation(.spring(duration: 0.5, bounce: 0.25), value: model.updatedVersion)
             .fullScreenCover(item: $model.presented) { TVUpdateView(update: $0) }
             .environment(model)
             .onChange(of: scenePhase, initial: true) { _, phase in
                 guard phase == .active, !isUITest else { return }
                 Task {
+                    model.announceUpdate()
                     await model.checkIfDue()
-                    if nothingIsPresented { model.showPending() }
+                    if nothingIsPresented { await model.showPending() }
                 }
             }
     }
@@ -264,6 +328,6 @@ private struct TVAppUpdates: ViewModifier {
             return String(version.dropFirst(argument.count))
         }
         #endif
-        return Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+        return Bundle.main.releaseVersion
     }
 }

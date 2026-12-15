@@ -100,6 +100,8 @@ extension PlaybackViewModel {
         if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
         likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
         publishedAt = nextInfo?.publishedAt
+        nextTitle = nextInfo?.title
+        nextDescription = nextInfo?.description
         reportedSubscription = nextInfo?.isSubscribed.map { (video.id, $0) }
         if hasAuthToken {
             Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
@@ -121,32 +123,40 @@ extension PlaybackViewModel {
 
         guard !Task.isCancelled else { return }
 
-        if let cachedCards = cached.endCards, !cached.staleFields.contains(.endCards) {
+        if !settings.endCardsEnabled {
+            endCards = []
+        } else if let cachedCards = cached.endCards, !cached.staleFields.contains(.endCards) {
             playerLog.notice("cache HIT: endCards (skipping network)")
             endCards = cachedCards
         } else if let staleCards = cached.endCards, cached.staleFields.contains(.endCards) {
             playerLog.notice("SWR: endCards stale — using cached, revalidating in background")
             endCards = staleCards
             let videoId = video.id
-            Task(priority: .background) { [api = self.api, preloadCache = self.preloadCache] in
-                if let fresh = try? await api.fetchEndCards(videoId: videoId) {
-                    await preloadCache.store(endCards: fresh, for: videoId)
-                }
+            Task(priority: .background) { [weak self, api = self.api, preloadCache = self.preloadCache] in
+                guard let fresh = try? await api.fetchEndCards(videoId: videoId) else { return }
+                await preloadCache.store(endCards: fresh, for: videoId)
+                // The cached list can be outdated or empty: the fresh one is for this video too.
+                guard let self, self.currentVideo?.id == videoId else { return }
+                self.endCards = fresh
+                playerLog.notice("endCards: \(fresh.count) from the watch page (revalidated)")
             }
         } else if !info.endCards.isEmpty {
             endCards = info.endCards
             playerLog.notice("endCards: \(info.endCards.count) from primary response")
             await preloadCache.store(endCards: info.endCards, for: video.id)
         } else {
-            do {
-                let webCards = try await api.fetchEndCards(videoId: video.id)
-                guard !Task.isCancelled else { return }
-                endCards = webCards
-                playerLog.notice("endCards: \(webCards.count) from web client fallback")
-                await preloadCache.store(endCards: webCards, for: video.id)
-            } catch {
-                playerLog.error("endCards fetch failed: \(error.localizedDescription)")
-                endCards = []
+            // The watch page is large: it loads beside the rest of this phase, not before it.
+            let videoId = video.id
+            Task { [weak self, api = self.api, preloadCache = self.preloadCache] in
+                do {
+                    let webCards = try await api.fetchEndCards(videoId: videoId)
+                    await preloadCache.store(endCards: webCards, for: videoId)
+                    guard let self, self.currentVideo?.id == videoId else { return }
+                    self.endCards = webCards
+                    playerLog.notice("endCards: \(webCards.count) from the watch page")
+                } catch {
+                    playerLog.error("endCards fetch failed: \(error.localizedDescription)")
+                }
             }
         }
 

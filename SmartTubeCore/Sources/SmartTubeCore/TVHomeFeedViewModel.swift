@@ -390,14 +390,15 @@ public final class TVHomeFeedViewModel {
                 owner.applySubscriptionChange(channelId: id, subscribed: subscribed)
             })
         observerTasks.append(
-            observeNotifications(named: .activeChannelDidChange, for: self) { owner, _ in
-                owner.reloadForChannelChange()
+            observeNotifications(named: .accountDidChange, for: self) { owner, note in
+                owner.reloadForAccountChange(signedIn: note.userInfo?["signedIn"] as? Bool ?? false)
             })
     }
 
-    /// A Brand Account switch keeps the token but changes whose feed it is: reload.
-    func reloadForChannelChange() {
-        guard hasAuthToken else { return }
+    /// Another account, or none. Settings, where that happens, is another tab: Home doesn't see
+    /// the token change, and a new token alone looks like a refresh.
+    func reloadForAccountChange(signedIn: Bool) {
+        hasAuthToken = signedIn
         load()
     }
 

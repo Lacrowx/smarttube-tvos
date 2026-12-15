@@ -146,6 +146,9 @@ public struct SettingsView: View {
             Toggle("Shuffle", isOn: $store.settings.shuffleEnabled)
 
             Toggle("Autoplay next video", isOn: $store.settings.autoplayEnabled)
+            // The creator's end screen, in a bubble in a corner.
+            Toggle("End Cards", isOn: $store.settings.endCardsEnabled)
+                .accessibilityIdentifier(AccessibilityID.settingsEndCards)
             SettingsPicker(
                 "Video Codec", selection: $store.settings.tvVideoCodec, options: AppSettings.TVVideoCodec.allCases
             ) { codec in
@@ -302,16 +305,19 @@ public struct SettingsView: View {
                     ) { action in
                         switch action {
                         case .skip: Text("Skip")
-                        case .showToast: Text("Show Toast")
+                        case .showToast: Text("Show Skip Button")
                         case .nothing: Text("Nothing")
                         }
                     } label: {
                         Label {
                             Text(cat.displayName)
                         } icon: {
+                            // SponsorBlock's own colours; the ring keeps the dark ones (Outro,
+                            // Hook, Filler) visible on a dark background.
                             Circle()
                                 .fill(cat.color)
-                                .frame(width: 10, height: 10)
+                                .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 2))
+                                .frame(width: 22, height: 22)
                         }
                     }
                     .accessibilityIdentifier("settings.sponsorBlock.\(cat.rawValue)")
@@ -336,7 +342,11 @@ public struct SettingsView: View {
         } header: {
             Text("SponsorBlock")
         } footer: {
-            Text("Skip \u{2014} auto-skips. Show Toast \u{2014} shows a skip button. Nothing \u{2014} plays through.")
+            Text(
+                """
+                Skip \u{2014} skips automatically. Show Skip Button \u{2014} press Select to skip. \
+                Nothing \u{2014} plays through.
+                """)
         }
     }
 
@@ -346,10 +356,14 @@ public struct SettingsView: View {
         @Bindable var store = store
         return Section {
             Toggle("Enable DeArrow", isOn: $store.settings.deArrowEnabled)
+            Toggle("DeArrow Thumbnails", isOn: $store.settings.deArrowThumbnailsEnabled)
+                .disabled(!store.settings.deArrowEnabled)
         } header: {
             Text("DeArrow")
         } footer: {
-            Text("Replace clickbait titles and thumbnails with community-sourced alternatives.")
+            Text(
+                "Replace clickbait titles with community-sourced ones. Titles are looked up by part of a hash, so DeArrow doesn't learn which videos you see. Its thumbnails need the video ID itself."
+            )
         }
     }
 
@@ -391,8 +405,7 @@ public struct SettingsView: View {
     }
 
     private var appVersion: String {
-        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
-        return "\(v) (\(b))"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        return "\(Bundle.main.releaseVersion) (\(build))"
     }
 }

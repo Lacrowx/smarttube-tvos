@@ -13,26 +13,43 @@ private let solverLog = Logger(subsystem: appSubsystem, category: "NChallenge")
 /// stream URLs belong to this script. Observed on the CDN: segments with a solved `n` still
 /// answer 403 for about the first 1.5 s after the `/player` response, then 200.
 struct YouTubePlayerScript: Sendable {
+    /// The build of the script a client's `signatureTimestamp` and `n` solutions belong to.
+    /// The `tcl` build has an 8-digit timestamp and solves `n` differently.
+    enum Variant: String, Sendable {
+        case main = "player_es6.vflset/en_US/base.js"
+        case tcl = "player_ias_tcl.vflset/en_US/base.js"
+    }
+
     let version: String
+    let variant: Variant
     let signatureTimestamp: Int
     let source: String
+
+    /// Tells one version's variants apart.
+    var id: String { "\(version)/\(variant.rawValue)" }
 
     /// Fetches the player version currently served on youtube.com (`YouTubeHomepage`, shared
     /// with the InnerTube player requests) and its script.
     static func fetchCurrent(
-        homepage: YouTubeHomepage = .shared, session: URLSession = .shared
+        _ variant: Variant, homepage: YouTubeHomepage = .shared, session: URLSession = .shared
     ) async throws -> YouTubePlayerScript {
         guard let version = try await homepage.playerFacts().version,
-            let scriptURL = URL(
-                string: "https://www.youtube.com/s/player/\(version)/player_es6.vflset/en_US/base.js")
+            let scriptURL = URL(string: "https://www.youtube.com/s/player/\(version)/\(variant.rawValue)")
         else { throw URLError(.cannotParseResponse) }
-        let (scriptData, _) = try await session.data(from: scriptURL)
+        let (scriptData, response) = try await session.data(from: scriptURL)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            solverLog.error("player \(version, privacy: .public) \(variant.rawValue, privacy: .public): HTTP \(status)")
+            throw URLError(.badServerResponse)
+        }
         guard let source = String(bytes: scriptData, encoding: .utf8) else { throw URLError(.cannotDecodeContentData) }
         guard let sts = source.firstMatch(of: /signatureTimestamp:(\d+)/).flatMap({ Int($0.1) }) else {
             throw URLError(.cannotParseResponse)
         }
-        solverLog.notice("player \(version, privacy: .public) sts=\(sts) (\(scriptData.count) bytes)")
-        return YouTubePlayerScript(version: version, signatureTimestamp: sts, source: source)
+        solverLog.notice(
+            "player \(version, privacy: .public) \(variant.rawValue, privacy: .public) sts=\(sts) (\(scriptData.count) bytes)"
+        )
+        return YouTubePlayerScript(version: version, variant: variant, signatureTimestamp: sts, source: source)
     }
 }
 
@@ -62,26 +79,29 @@ actor NChallengeSolver {
     static let shared = NChallengeSolver()
 
     private var context: JSContext?
-    private var preparedVersion: String?
+    private var preparedScript: String?
+    /// The build the last challenges were solved for, so a warm-up prepares the one in use
+    /// rather than replacing it.
+    private var lastVariant = YouTubePlayerScript.Variant.main
     /// Solutions by challenge kind ("n" or "sig"), then challenge.
     private var solved: [String: [String: String]] = [:]
-    private var player: (script: YouTubePlayerScript, fetched: Date)?
-    /// The fetch in flight, so a video that starts during the warm-up waits for it instead of
+    private var players: [YouTubePlayerScript.Variant: (script: YouTubePlayerScript, fetched: Date)] = [:]
+    /// The fetches in flight, so a video that starts during the warm-up waits for it instead of
     /// fetching the script a second time.
-    private var playerFetch: Task<YouTubePlayerScript, any Error>?
+    private var playerFetches: [YouTubePlayerScript.Variant: Task<YouTubePlayerScript, any Error>] = [:]
     private static let playerLifetime: TimeInterval = 3600
 
-    /// The current player script, fetched at most once an hour.
-    func currentPlayer() async throws -> YouTubePlayerScript {
-        if let player, Date().timeIntervalSince(player.fetched) < Self.playerLifetime {
+    /// The current player script's `variant`, fetched at most once an hour.
+    func currentPlayer(_ variant: YouTubePlayerScript.Variant) async throws -> YouTubePlayerScript {
+        if let player = players[variant], Date().timeIntervalSince(player.fetched) < Self.playerLifetime {
             return player.script
         }
-        if let playerFetch { return try await playerFetch.value }
-        let fetch = Task { try await YouTubePlayerScript.fetchCurrent() }
-        playerFetch = fetch
-        defer { playerFetch = nil }
+        if let playerFetch = playerFetches[variant] { return try await playerFetch.value }
+        let fetch = Task { try await YouTubePlayerScript.fetchCurrent(variant) }
+        playerFetches[variant] = fetch
+        defer { playerFetches[variant] = nil }
         let script = try await fetch.value
-        player = (script, Date())
+        players[variant] = (script, Date())
         return script
     }
 
@@ -91,20 +111,32 @@ actor NChallengeSolver {
     func warmUp() async {
         let started = Date()
         do {
-            let player = try await currentPlayer()
-            guard preparedVersion != player.version else { return }
+            let player = try await currentPlayer(lastVariant)
+            guard preparedScript != player.id else { return }
             _ = try solve([], player: player)
             let ms = Int(Date().timeIntervalSince(started) * 1000)
-            solverLog.notice("warm-up: player \(player.version, privacy: .public) ready in \(ms) ms")
+            solverLog.notice("warm-up: player \(player.id, privacy: .public) ready in \(ms) ms")
         } catch {
             solverLog.error("warm-up failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Whether `variant`'s current player script can be fetched and prepared; prepares it.
+    func prepares(_ variant: YouTubePlayerScript.Variant) async -> Bool {
+        do {
+            _ = try solve([], player: try await currentPlayer(variant))
+            return true
+        } catch {
+            solverLog.error(
+                "\(variant.rawValue, privacy: .public) unusable: \(String(describing: error), privacy: .public)")
+            return false
         }
     }
 
     /// Solves `n` challenges (`kind` "n") or scrambled signatures (`kind` "sig") for `player`.
     func solve(_ challenges: [String], kind: String = "n", player: YouTubePlayerScript) throws -> [String: String] {
         let context = try loadedContext()
-        if preparedVersion != player.version {
+        if preparedScript != player.id {
             solved = [:]
             context.setObject(player.source, forKeyedSubscript: "__stPlayer" as NSString)
             let prepared = try run(
@@ -112,8 +144,9 @@ actor NChallengeSolver {
                 in: context)
             context.setObject(prepared, forKeyedSubscript: "__stPrepared" as NSString)
             context.evaluateScript("delete globalThis.__stPlayer")
-            preparedVersion = player.version
+            preparedScript = player.id
         }
+        lastVariant = player.variant
         let missing = challenges.filter { solved[kind]?[$0] == nil }
         if !missing.isEmpty {
             context.setObject(missing, forKeyedSubscript: "__stChallenges" as NSString)

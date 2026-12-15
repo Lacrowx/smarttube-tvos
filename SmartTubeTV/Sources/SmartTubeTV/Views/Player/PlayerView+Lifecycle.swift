@@ -27,11 +27,11 @@ extension PlayerView {
             .accessibilityIdentifier("player.backButton")
             .buttonStyle(.plain)
             .focusable(false)
-            Text(vm.playerInfo?.video.title ?? video.title)
+            Text(vm.displayTitle.isEmpty ? video.title : vm.displayTitle)
                 .font(.caption)
                 .opacity(0)  // visually invisible (including emoji), accessible
                 .accessibilityIdentifier("player.titleLabel")
-                .accessibilityLabel(vm.playerInfo?.video.title ?? video.title)
+                .accessibilityLabel(vm.displayTitle.isEmpty ? video.title : vm.displayTitle)
                 // Accessibility can prune opacity-0 elements — force the element
                 // into the accessibility tree so XCUITest can always read it.
                 .accessibilityHidden(false)
@@ -61,18 +61,7 @@ extension PlayerView {
             vm.updateSettings(store.settings)
             vm.updateAuthToken(authService.accessToken)
             vm.persistCaptionLanguage = { store.settings.preferredCaptionLanguage = $0 }
-            if let current = vm.currentVideo, vm.player.currentItem != nil {
-                // Back from the channel page: keep the video autoplay or Next moved on to. Only
-                // resume if it was playing, so an intentional pause is not overridden.
-                swipeLog.notice("[PlayerView] back on \(current.id)")
-                if vm.wasPlayingBeforeSuspend {
-                    vm.resume()
-                } else {
-                    vm.reattach()
-                }
-            } else {
-                vm.load(video: vm.currentVideo ?? video)
-            }
+            vm.load(video: vm.currentVideo ?? video)
             // After the settings: the channel's remembered speed needs them.
             vm.setPlaybackSpeed(vm.effectivePlaybackSpeed)
         }
@@ -81,11 +70,13 @@ extension PlayerView {
             swipeLog.notice("[PlayerView] onDisappear id=\(video.id) isInBackground=\(isInBackground)")
             isVisible = false
             guard !isInBackground else { return }
-            // The channel page pushed over the player keeps it; otherwise the cover was closed.
-            if channelDestination != nil {
+            vm.close()
+        }
+        .onChange(of: pageOverPlayer != nil) { _, pageShown in
+            if pageShown {
                 vm.suspend()
             } else {
-                vm.close()
+                returnFromPage()
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -100,8 +91,22 @@ extension PlayerView {
                 break
             }
         }
-        .navigationDestination(item: $channelDestination) { dest in
-            ChannelView(channelId: dest.channelId, api: api)
+        // A cover of its own, not a page pushed inside the player's cover: there Back closed the
+        // player's cover (and the video with it) instead of popping back to the player. The
+        // player stays on screen underneath, so it gets no onDisappear or onAppear for it.
+        .fullScreenCover(item: $pageOverPlayer) { page in
+            switch page {
+            case .channel(let channelId):
+                ChannelView(channelId: channelId, api: api)
+                    .ownTVCardPresenter()
+                    .presentationBackground(.background)
+            case .playlist(let playlistId, let title):
+                // Its own presenter, like a channel page's: a video plays over the player.
+                PlaylistView(playlistId: playlistId, playlistTitle: title)
+                    .presentsVideoPlayer()
+                    .ownTVCardPresenter()
+                    .presentationBackground(.background)
+            }
         }
         // Intercept smarttube://seek/<seconds> links emitted by timestamp spans in
         // descriptions and comments, and forward them to the player seek function.
@@ -118,4 +123,16 @@ extension PlayerView {
             })
     }
 
+    /// Keeps the video autoplay or Next moved on to, and resumes only if it was playing, so an
+    /// intentional pause is not overridden.
+    private func returnFromPage() {
+        if vm.restartLoadStoppedBySuspend() { return }
+        guard let current = vm.currentVideo, vm.player.currentItem != nil else { return }
+        swipeLog.notice("[PlayerView] back on \(current.id)")
+        if vm.wasPlayingBeforeSuspend {
+            vm.resume()
+        } else {
+            vm.reattach()
+        }
+    }
 }

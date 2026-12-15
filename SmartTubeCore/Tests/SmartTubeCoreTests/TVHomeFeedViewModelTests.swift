@@ -140,27 +140,23 @@ struct TVHomeFeedViewModelTests {
         #expect(mock.calls.filter { $0.method == "fetchSubscriptions" }.count == 1)
     }
 
-    @Test("A Brand Account switch reloads Home when signed in, not when signed out")
-    func channelSwitchReloads() async {
+    @Test("Another account reloads Home; after a sign-out without the account's rows")
+    func accountChangeReloads() async {
         let mock = signedInMock()
         let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
 
-        vm.reloadForChannelChange()
+        vm.reloadForAccountChange(signedIn: true)
         await settle { mock.calls.filter { $0.method == "fetchSubscriptions" }.count == 2 }
         #expect(mock.calls.filter { $0.method == "fetchSubscriptions" }.count == 2)
 
-        let signedOutMock = signedInMock()
-        let signedOut = TVHomeFeedViewModel(api: signedOutMock, localHistory: { [] })
-        defer { signedOut.cancel() }
-        await signedOut.updateAuthToken(nil)
-        await settle { signedOut.loadedAt != nil }
-        let loads = signedOutMock.calls.count
-        signedOut.reloadForChannelChange()
-        await settle { false }
-        #expect(signedOutMock.calls.count == loads)
+        let homeLoads = mock.calls.filter { $0.method == "fetchHomeRows" }.count
+        vm.reloadForAccountChange(signedIn: false)
+        await settle { mock.calls.filter { $0.method == "fetchHomeRows" }.count > homeLoads && !vm.isLoading }
+        #expect(mock.calls.filter { $0.method == "fetchSubscriptions" }.count == 2)
+        #expect(!vm.feed.rows.contains { $0.kind == .playlists })
     }
 
     @Test("Recommended alternates YouTube's picks with picks for many watched videos, not just the last one")

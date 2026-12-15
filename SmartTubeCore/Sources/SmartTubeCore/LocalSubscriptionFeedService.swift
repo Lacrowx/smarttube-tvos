@@ -22,11 +22,15 @@ public struct LocalSubscriptionFeedService: Sendable {
     // MARK: - Dependencies
 
     let session: URLSession
+    /// When the feed stops waiting and returns what came. Library gives up after 20 s and then
+    /// shows nothing; the channels that answered are cached, so the next load gets further.
+    let timeLimit: Duration
 
     // MARK: - Init
 
-    public init(session: URLSession = .shared) {
+    public init(session: URLSession = .shared, timeLimit: Duration = .seconds(15)) {
         self.session = session
+        self.timeLimit = timeLimit
     }
 
     // MARK: - Public API
@@ -52,23 +56,37 @@ public struct LocalSubscriptionFeedService: Sendable {
         var allVideos: [Video] = []
         var metadataUpdates: [(channelId: String, name: String?, thumb: URL?)] = []
 
-        await withTaskGroup(of: ChannelResult.self) { group in
+        await withTaskGroup(of: ChannelResult?.self) { group in
+            let timeLimit = timeLimit
+            group.addTask {
+                try? await Task.sleep(for: timeLimit)
+                return nil
+            }
             // At most `maxConcurrentFetches` channels at once; the next starts as one finishes.
             var remaining = channels[...]
+            var loading = 0
             for channel in remaining.prefix(Self.maxConcurrentFetches) {
                 remaining.removeFirst()
+                loading += 1
                 group.addTask { await loadChannel(channel, cache: cache, forceRSS: forceRSS, api: api) }
             }
 
             for await result in group {
+                // The time limit, or every channel is done (which ends the limit's wait).
+                guard let result else { break }
+                loading -= 1
                 allVideos.append(contentsOf: result.videos)
                 if result.name != nil || result.thumb != nil {
                     metadataUpdates.append((result.channelId, result.name, result.thumb))
                 }
                 if let channel = remaining.popFirst() {
+                    loading += 1
                     group.addTask { await loadChannel(channel, cache: cache, forceRSS: forceRSS, api: api) }
+                } else if loading == 0 {
+                    group.cancelAll()
                 }
             }
+            group.cancelAll()
         }
 
         await store.updateMetadata(

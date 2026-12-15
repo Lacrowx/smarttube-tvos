@@ -43,6 +43,9 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     /// Later pages of a playlist, by the continuation token that fetches each.
     var playlistPagesByToken: [String: VideoGroup] = [:]
     var errorToThrow: Error?
+    var feedbackPanelResult = FeedbackPanelTokens()
+    /// Awaited by `fetchFeedbackPanelTokens` before it answers (a test can hold the request).
+    var feedbackPanelGate: (@MainActor () async -> Void)?
     /// Thrown only by `subscribe` / `unsubscribe`.
     var subscriptionError: Error?
     /// Awaited by `subscribe` / `unsubscribe` before they answer, so a test can look at the
@@ -102,6 +105,13 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         calls.append(Call(method: "fetchSubscribedChannels", args: []))
         if let e = errorToThrow { throw e }
         return channelsResult
+    }
+
+    func fetchFeedbackPanelTokens(_ panel: FeedbackPanelRef) async throws -> FeedbackPanelTokens {
+        calls.append(Call(method: "fetchFeedbackPanelTokens", args: [panel.params]))
+        await feedbackPanelGate?()
+        if let e = errorToThrow { throw e }
+        return feedbackPanelResult
     }
 
     func subscribe(channelId: String) async throws {

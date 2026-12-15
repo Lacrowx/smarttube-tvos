@@ -116,8 +116,6 @@ public final class LibraryViewModel {
     public func updateAuthToken(_ token: String?) async {
         let wasSignedIn = hasAuthToken
         hasAuthToken = token != nil
-        // Another account (or none): what it subscribes to is unknown again.
-        if wasSignedIn != hasAuthToken { subscriptionState.reset() }
         await api.setAuthToken(token)
         if hasAuthToken, !wasSignedIn {
             reload()
@@ -295,10 +293,8 @@ public final class LibraryViewModel {
                 owner.videos.removeAll { $0.channelId == channelId }
             })
         observerTasks.append(
-            observeNotifications(named: .activeChannelDidChange, for: self) { owner, _ in
-                guard owner.hasAuthToken else { return }
-                owner.subscriptionState.reset()
-                owner.reload()
+            observeNotifications(named: .accountDidChange, for: self) { owner, note in
+                owner.reloadForAccountChange(signedIn: note.userInfo?["signedIn"] as? Bool ?? false)
             })
         observerTasks.append(
             observeNotifications(named: .subscriptionsDidChange, for: self) { owner, note in
@@ -307,6 +303,13 @@ public final class LibraryViewModel {
                     channelId: channelId, subscribed: note.userInfo?["subscribed"] as? Bool ?? false,
                     channel: note.userInfo?["channel"] as? Channel)
             })
+    }
+
+    /// Another account, or none. It changes in Settings, where Library doesn't see the token
+    /// change, and a new token alone looks like a refresh.
+    func reloadForAccountChange(signedIn: Bool) {
+        hasAuthToken = signedIn
+        reload()
     }
 
     /// Keeps the open Channels or Subscriptions section in step with a subscribe or

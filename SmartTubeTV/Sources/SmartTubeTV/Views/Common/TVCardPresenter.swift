@@ -40,3 +40,21 @@ extension View {
             }
     }
 }
+
+extension View {
+    /// A card presenter of its own, for pages shown in a full-screen cover. SwiftUI shows an alert
+    /// or sheet of a view that is presenting a cover only after that cover closes, so the root's
+    /// presenter can't show anything for cards on these pages.
+    func ownTVCardPresenter() -> some View {
+        modifier(OwnTVCardPresenter())
+    }
+}
+
+private struct OwnTVCardPresenter: ViewModifier {
+    @Environment(\.innerTubeAPI) private var api
+    @State private var presenter = TVCardPresenter()
+
+    func body(content: Content) -> some View {
+        content.tvCardPresenter(presenter, api: api)
+    }
+}

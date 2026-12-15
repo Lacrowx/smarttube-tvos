@@ -56,7 +56,8 @@ extension InnerTubeAPI {
 
         // channelId: watchEndpoint.channelId (primary) or reelWatchEndpoint.channelId or
         // lockupMetadataViewModel.metadata.contentMetadataViewModel.metadataRows[].metadataParts[]
-        //   .text.commandRuns[].onTap.innertubeCommand.browseEndpoint.browseId (fallback)
+        //   .text.commandRuns[].onTap.innertubeCommand.browseEndpoint.browseId (fallback), or the
+        // channel avatar's tap command (related videos).
         let channelId: String? =
             (watchEndpoint?["channelId"] as? String)
             ?? (reelEndpoint?["channelId"] as? String)
@@ -68,15 +69,14 @@ extension InnerTubeAPI {
                             let commandRuns = text["commandRuns"] as? [[String: Any]]
                         else { continue }
                         for run in commandRuns {
-                            guard let cmd = (run["onTap"] as? [String: Any])?["innertubeCommand"] as? [String: Any],
-                                let browseId = (cmd["browseEndpoint"] as? [String: Any])?["browseId"] as? String,
-                                browseId.hasPrefix("UC")
-                            else { continue }
-                            return browseId
+                            let onTap = run["onTap"] as? [String: Any]
+                            if let id = Self.channelBrowseId(in: onTap?["innertubeCommand"]) { return id }
                         }
                     }
                 }
-                return nil
+                let avatar = (lockupMeta?["image"] as? [String: Any])?["decoratedAvatarViewModel"] as? [String: Any]
+                let avatarContext = (avatar?["rendererContext"] as? [String: Any])?["commandContext"] as? [String: Any]
+                return Self.channelBrowseId(in: (avatarContext?["onTap"] as? [String: Any])?["innertubeCommand"])
             }()
 
         // thumbnail: contentImage.thumbnailViewModel.image.thumbnails

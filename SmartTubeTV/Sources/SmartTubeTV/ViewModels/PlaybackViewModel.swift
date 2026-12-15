@@ -35,6 +35,9 @@ public final class PlaybackViewModel {
     /// When the playing video was published, from its `/next` response. The `Video` the player
     /// was opened with may not know (opened from the Top Shelf, or a history entry).
     public internal(set) var publishedAt: Date?
+    /// The title and description from the `/next` response, in English like the feeds' titles.
+    var nextTitle: String?
+    var nextDescription: String?
     public internal(set) var isLoading: Bool = false {
         didSet { if !isLoading { retryStatusMessage = nil } }
     }
@@ -167,8 +170,20 @@ public final class PlaybackViewModel {
     var reportedSubscription: (videoId: String, subscribed: Bool)?
     public internal(set) var statsForNerdsVisible: Bool = false
     public internal(set) var statsSnapshot: StatsForNerdsSnapshot = .empty
-    /// End-screen cards to overlay during the final seconds of the video.
-    public internal(set) var endCards: [EndCard] = []
+    /// The video's end-screen cards; `endScreenCards` are the ones the player offers now.
+    public internal(set) var endCards: [EndCard] = [] {
+        didSet {
+            updateEndScreen(at: currentTime)
+            #if DEBUG
+            seekToEndScreenIfTesting()
+            #endif
+        }
+    }
+    /// Playback has reached the creator's end screen (kept here so that views showing the cards
+    /// don't redraw on every time tick).
+    var endScreenStarted = false
+    /// The end card the remote has highlighted in the end-screen bubble.
+    var endScreenPick: Int?
     /// When `true`, the player loads only the audio-only adaptive stream and displays
     /// the video thumbnail in place of the player layer. Updated from `AppSettings.audioOnlyMode`.
     public var isAudioOnlyMode: Bool = false
@@ -189,6 +204,8 @@ public final class PlaybackViewModel {
     /// Oldest first.
     var history: [Video] = []
     var currentVideo: Video?
+    /// The title a video was uploaded with, once `OriginalTitles` has it (see `displayTitle`).
+    var originalTitle: (videoId: String, title: String)?
     /// When "Keep up with live" last jumped to the live edge.
     @ObservationIgnored var lastLiveCatchUp: Date?
 
@@ -220,6 +237,8 @@ public final class PlaybackViewModel {
     @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
     /// The state of the current load (`PlaybackSession`), replaced by every `load()`.
     var session = PlaybackSession()
+    /// `close()` ran and no `load()` since: tasks not bound to a load may no longer write state.
+    @ObservationIgnored var isClosed = false
     /// What plays the current video (`PlaybackRoute`); nil until a route's item starts.
     var route: PlaybackRoute? {
         get { session.route }
@@ -232,6 +251,14 @@ public final class PlaybackViewModel {
     var endObserverTask: Task<Void, Never>?
     /// Picks and loads what plays after the current video ended (see `handlePlaybackEnd()`).
     var playbackEndTask: Task<Void, Never>?
+    /// The recommendation the Up Next card counts down to (`countDownToUpNext(_:)`).
+    var upNext: UpNextCountdown?
+    /// Tests set 0: the recommendation then plays at once, with no card.
+    var upNextCountdownSeconds = PlaybackTuning.upNextCountdownSeconds
+    /// Shorts sets false: at a short's end its list plays on, not a "Play Next" pick.
+    @ObservationIgnored var playsPlayNextPickAtEnd = true
+    /// Tests set `.zero`: the cascade then stops after its first source.
+    @ObservationIgnored var fallbackCascadeDeadline = PlaybackTuning.fallbackCascadeDeadline
     var stallObserverTask: Task<Void, Never>?
     /// Observes `AVPlayerItem.duration` via KVO after `.readyToPlay` for HLS streams
     /// where the duration is `.invalid` at ready-time and arrives later. Cancelled in `stop()`.
@@ -252,6 +279,8 @@ public final class PlaybackViewModel {
     @ObservationIgnored var appliedDefaultRate: Float = 0
     /// What `appliedDefaultRate` was set for (video, channel, effective speed); a change resyncs it.
     @ObservationIgnored var defaultRateSyncKey: String?
+    /// With Remember Speed per Channel off: the speed last picked in Apple's speed menu.
+    @ObservationIgnored var speedMenuPick: Double?
     /// Saves the per-channel speeds after the user picks a speed (the settings store's copy;
     /// `settings` here is the view model's own).
     @ObservationIgnored var saveChannelPlaybackSpeeds: (@MainActor ([String: Double]) -> Void)?
@@ -362,7 +391,6 @@ public final class PlaybackViewModel {
         setupRateObserver()
         setupPlaybackFailureObservers()
         setupRemoteCommandCenter()
-        setupAudioSessionObserver()
 
         // Wire delegates (self is now fully initialised).
         sbm.delegate = self
@@ -433,7 +461,7 @@ extension PlaybackViewModel: QualityEventHandler {
             if let video = currentVideo {
                 playerLog.notice("Quality-switch 403 — invalidating cache and re-fetching player info")
                 qualityManager.selectedFormat = nil
-                await recoverFailedQualitySwitch(video: video, error: error)
+                recoverFailedQualitySwitch(video: video, error: error)
             } else {
                 isQualityChangePending = false
             }

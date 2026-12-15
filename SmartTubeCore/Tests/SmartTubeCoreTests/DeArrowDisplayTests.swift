@@ -38,8 +38,10 @@ struct DeArrowDisplayTests {
 
     // MARK: - Branding response parsing
 
+    /// The video's branding, answered the way the hash-prefix lookup does: keyed by video ID.
     private func branding(_ json: [String: Any]) throws -> DeArrowService.BrandingInfo {
-        try #require(DeArrowService.parseBranding(try JSONSerialization.data(withJSONObject: json)))
+        let response = try JSONSerialization.data(withJSONObject: ["vid": json])
+        return try #require(DeArrowService.parseBranding(response, videoId: "vid"))
     }
 
     @Test("parseBranding takes the first title and thumbnail that are not downvoted")
@@ -88,7 +90,7 @@ struct DeArrowDisplayTests {
 
         #expect(empty.title == nil)
         #expect(empty.thumbnailTimestamp == nil)
-        #expect(DeArrowService.parseBranding(Data("not json".utf8)) == nil)
+        #expect(DeArrowService.parseBranding(Data("not json".utf8), videoId: "vid") == nil)
     }
 
     // MARK: - Title display logic

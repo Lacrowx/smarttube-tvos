@@ -102,6 +102,7 @@ public struct VideoCardView: View {
             .buttonStyle(.borderless)
             .focused($isFocused)
         )
+        .loadsChannelForMenu(of: video, isFocused: isFocused)
         .onAppear { feedLog.info("[feed] id=\(self.video.id) title=\(self.video.title)") }
         .onChange(of: isFocused) { _, newValue in
             focusLog.info("[VideoCard] isFocused=\(newValue) id=\(self.video.id)")
@@ -131,9 +132,6 @@ public struct VideoCardView: View {
                     let dur = video.formattedDuration
                     if !dur.isEmpty { durationBadge(dur) }
                 }
-                .overlay(alignment: .bottomLeading) {
-                    if let label = uploadDateLabel { durationBadge(label) }
-                }
                 .overlay(alignment: .topLeading) {
                     if video.isLive { liveBadge }
                 }
@@ -152,14 +150,14 @@ public struct VideoCardView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .accessibilityIdentifier("video.card.channelName")
-                HStack(spacing: 4) {
-                    let vc = video.formattedViewCount
-                    if !vc.isEmpty { Text(vc) }
-                }
-                .font(.caption2)
-                .foregroundStyle(metadataStyle)
+                Text(metadataLine)
+                    .font(.caption2)
+                    .foregroundStyle(metadataStyle)
+                    .lineLimit(1)
             }
             .padding(.horizontal, 2)
+            .offset(y: isFocused ? Self.focusLiftClearance : 0)
+            .animation(.easeOut(duration: 0.2), value: isFocused)
         }
         // #153: without an explicit content shape, SwiftUI's default hit-test area for this
         // compound view leaves gaps (the VStack spacing, padding); this makes the whole frame
@@ -183,9 +181,6 @@ public struct VideoCardView: View {
                     let dur = video.formattedDuration
                     if !dur.isEmpty { durationBadge(dur) }
                 }
-                .overlay(alignment: .bottomLeading) {
-                    if let label = uploadDateLabel { durationBadge(label) }
-                }
                 .overlay(alignment: .topTrailing) {
                     if WatchLaterMembershipStore.shared.contains(video.id) { watchLaterSavedBadge }
                 }
@@ -198,9 +193,8 @@ public struct VideoCardView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("video.card.channelName")
-                let vc = video.formattedViewCount
-                if !vc.isEmpty {
-                    Text(vc)
+                if !metadataLine.isEmpty {
+                    Text(metadataLine)
                         .font(.caption2)
                         .foregroundStyle(metadataStyle)
                 }
@@ -213,7 +207,7 @@ public struct VideoCardView: View {
     // MARK: Shared
 
     private var deArrowThumbnailURL: URL? {
-        guard thumbnails.deArrow,
+        guard thumbnails.deArrowThumbnails,
             let ts = video.deArrowThumbnailTimestamp
         else { return nil }
         return DeArrowService.thumbnailURL(videoId: video.id, timestamp: ts)
@@ -243,6 +237,10 @@ public struct VideoCardView: View {
             }
         }
     }
+
+    /// How far the focused thumbnail's lift reaches below its frame: the text moves down by this
+    /// much so the thumbnail and its badges don't cover the title.
+    private static let focusLiftClearance: CGFloat = 16
 
     /// The widest a thumbnail shows, focused (a grid card is about 410 points wide).
     private static let gridThumbnailPoints: CGFloat = 480
@@ -302,6 +300,11 @@ public struct VideoCardView: View {
         formatter.timeStyle = .short
         return formatter
     }()
+
+    /// "1.2M views · 3 days ago": the age sits with the views, not on the thumbnail.
+    private var metadataLine: String {
+        [video.formattedViewCount, uploadDateLabel ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
     private var uploadDateLabel: String? {
         guard !video.isLive else { return nil }
@@ -365,7 +368,7 @@ public struct VideoCardView: View {
             .foregroundStyle(.white)
             .clipShape(Circle())
             .padding(4)
-            .accessibilityLabel(Text("Saved to Watch Later", bundle: .module))
+            .accessibilityLabel(Text("Saved to Watch Later"))
     }
 }
 

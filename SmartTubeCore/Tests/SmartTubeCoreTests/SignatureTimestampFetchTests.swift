@@ -13,10 +13,14 @@ private final class HomepageURLProtocol: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var status = 200
     nonisolated(unsafe) private static var userAgents: [String?] = []
+    nonisolated(unsafe) private static var page = ""
 
-    static func reset(status: Int) {
+    static let pageWithPlayer = #"<script src="/s/player/b6fad11a/base.js"></script>{"STS":20437}"#
+
+    static func reset(status: Int, page: String = #"<script>ytcfg.set({"STS":20437});</script>"#) {
         lock.withLock {
             self.status = status
+            self.page = page
             userAgents = []
         }
     }
@@ -26,15 +30,15 @@ private final class HomepageURLProtocol: URLProtocol, @unchecked Sendable {
     override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        let status: Int = Self.lock.withLock {
+        let (status, page) = Self.lock.withLock {
             Self.userAgents.append(request.value(forHTTPHeaderField: "User-Agent"))
-            return Self.status
+            return (Self.status, Self.page)
         }
         guard let url = request.url,
             let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)
         else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(#"<script>ytcfg.set({"STS":20437});</script>"#.utf8))
+        client?.urlProtocol(self, didLoad: Data(page.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -65,5 +69,29 @@ struct SignatureTimestampFetchTests {
         #expect(await api.fetchSignatureTimestampIfNeeded() == nil)
         #expect(await api.fetchSignatureTimestampIfNeeded() == nil)
         #expect(HomepageURLProtocol.recordedUserAgents().count == 1)
+    }
+
+    private func makeHomepage() -> YouTubeHomepage {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [HomepageURLProtocol.self]
+        return YouTubeHomepage(session: URLSession(configuration: config))
+    }
+
+    @Test("a page that names the player is kept for the next caller")
+    func playerPageIsCached() async throws {
+        HomepageURLProtocol.reset(status: 200, page: HomepageURLProtocol.pageWithPlayer)
+        let homepage = makeHomepage()
+        #expect(try await homepage.playerFacts().version == "b6fad11a")
+        #expect(try await homepage.playerFacts().signatureTimestamp == 20437)
+        #expect(HomepageURLProtocol.recordedUserAgents().count == 1)
+    }
+
+    @Test("a page that doesn't name the player (a consent page) is downloaded again next time")
+    func pageWithoutPlayerIsNotCached() async throws {
+        HomepageURLProtocol.reset(status: 200, page: "<html>Before you continue to YouTube</html>")
+        let homepage = makeHomepage()
+        #expect(try await homepage.playerFacts().version == nil)
+        #expect(try await homepage.playerFacts().version == nil)
+        #expect(HomepageURLProtocol.recordedUserAgents().count == 2)
     }
 }

@@ -339,6 +339,7 @@ extension InnerTubeAPI {
     /// `videoItemRenderers` is read. Shorts shelves are not related videos.
     nonisolated func parseRelatedVideos(from json: [String: Any]) -> [Video] {
         var videos: [Video] = []
+        var seenIDs = Set<String>()
         var rendererKeysFound: Set<String> = []
         func walk(_ obj: Any, depth: Int = 0) {
             guard depth < 50 else { return }
@@ -347,7 +348,7 @@ extension InnerTubeAPI {
                 for k in dict.keys where k.hasSuffix("Renderer") { rendererKeysFound.insert(k) }
                 if dict["reelShelfRenderer"] != nil { return }
                 if let (_, video) = videoItem(in: dict), let video {
-                    videos.append(video)
+                    if seenIDs.insert(video.id).inserted { videos.append(video) }
                 } else {
                     for value in dict.values { walk(value, depth: depth + 1) }
                 }

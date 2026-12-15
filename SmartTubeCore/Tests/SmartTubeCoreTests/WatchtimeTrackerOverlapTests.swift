@@ -119,4 +119,27 @@ struct WatchtimeTrackerOverlapTests {
         await tracker.checkpoint(position: 900, duration: 4000)
         #expect(intervals(StatsCountingURLProtocol.watchtimePings()).last == "600.000-900.000")
     }
+
+    @Test("going back after the final report keeps reporting and saving")
+    func backFromTheEndKeepsTracking() async {
+        StatsCountingURLProtocol.reset()
+        let id = "backfromend-\(UUID().uuidString)"
+        let tracker = makeTracker(videoId: id)
+        await tracker.checkpoint(position: 10, duration: 7200)
+        await tracker.checkpoint(position: 7000, duration: 7200)  // final
+        await tracker.checkpoint(position: 40, duration: 7200)
+        await tracker.checkpoint(position: 70, duration: 7200)
+        #expect(intervals(StatsCountingURLProtocol.watchtimePings()).last == "40.000-70.000")
+        #expect(await VideoStateStore.shared.state(for: id)?.position == 70)
+    }
+
+    @Test("a seek back before the next video reports a segment that ends after it starts")
+    func transitionAfterSeekBackClampsTheStart() async {
+        StatsCountingURLProtocol.reset()
+        let tracker = makeTracker()
+        await tracker.checkpoint(position: 2400, duration: 4000)
+        let flush = tracker.transition(to: "next", cpn: "cpn2", flushPosition: 600, flushDuration: 4000)
+        await flush()
+        #expect(intervals(StatsCountingURLProtocol.watchtimePings()).last == "600.000-600.000")
+    }
 }

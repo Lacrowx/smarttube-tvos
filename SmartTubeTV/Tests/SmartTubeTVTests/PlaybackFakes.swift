@@ -1,4 +1,6 @@
+import AVFoundation
 import Foundation
+import Testing
 
 @testable import SmartTubeCore
 @testable import SmartTubeTV
@@ -10,12 +12,15 @@ import Foundation
 /// A request can be held until the test releases it, to look at the player mid-load.
 actor FakePlaybackAPI: InnerTubeAPIProtocol {
     enum Client: String {
-        case iOS, visionOS = "VisionOS", androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
+        case iOS, visionOS = "VisionOS", iOSGoogleApp = "iOSGoogleApp", iOSProducer = "iOSProducer"
+        case androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
+        case tvDowngraded = "TVDowngraded"
     }
 
     private(set) var requests: [String] = []
     private var answers: [String: Result<PlayerInfo, any Error>] = [:]
     private var searchVideos: [Video] = []
+    private var watchPageEndCards: [EndCard] = []
     private var heldKeys: Set<String> = []
     private var held: [String: CheckedContinuation<Void, Never>] = [:]
     private var arrivalWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
@@ -26,6 +31,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     }
 
     func answerSearch(with videos: [Video]) { searchVideos = videos }
+
+    func answerEndCards(with cards: [EndCard]) { watchPageEndCards = cards }
 
     /// The request recorded as `key` waits for `release(key)`.
     func hold(_ key: String) { heldKeys.insert(key) }
@@ -59,12 +66,21 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
 
     func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo { try await respond(.iOS, videoId) }
     func fetchPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo { try await respond(.visionOS, videoId) }
+    func fetchPlayerInfoIOSGoogleApp(videoId: String) async throws -> PlayerInfo {
+        try await respond(.iOSGoogleApp, videoId)
+    }
+    func fetchPlayerInfoIOSProducer(videoId: String) async throws -> PlayerInfo {
+        try await respond(.iOSProducer, videoId)
+    }
     func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo {
         try await respond(.androidVR, videoId)
     }
     func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo { try await respond(.android, videoId) }
     func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
         try await respond(.tvSignIn, videoId)
+    }
+    func fetchPlayerInfoTVDowngradedSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
+        try await respond(.tvDowngraded, videoId)
     }
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         await record("next \(videoId)")
@@ -74,7 +90,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
         await record("search \(query)")
         return VideoGroup(title: query, videos: searchVideos)
     }
-    func fetchEndCards(videoId: String) throws -> [EndCard] { [] }
+    func fetchEndCards(videoId: String) throws -> [EndCard] { watchPageEndCards }
     func fetchAuthenticatedTrackingURLs(videoId: String) -> PlaybackTrackingURLs? { nil }
     // swiftlint:disable:next function_parameter_count
     func reportPlaybackStarted(
@@ -86,9 +102,11 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
         videoId: String, cpn: String, trackingURLs: PlaybackTrackingURLs?, lengthSeconds: TimeInterval,
         segmentStart: TimeInterval, segmentEnd: TimeInterval, final: Bool
     ) {}
-    func like(videoId: String) {}
-    func dislike(videoId: String) {}
-    func removeLike(videoId: String) {}
+    private var voteError: (any Error)?
+    func failVotes() { voteError = APIError.unavailable("vote") }
+    func like(videoId: String) throws { if let voteError { throw voteError } }
+    func dislike(videoId: String) throws { if let voteError { throw voteError } }
+    func removeLike(videoId: String) throws { if let voteError { throw voteError } }
     func fetchComments(videoId: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
     func fetchMoreComments(continuation: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
 
@@ -103,6 +121,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func addToPlaylist(playlistId: String, videoId: String) {}
     func removeFromPlaylist(playlistId: String, setVideoId: String) {}
     func fetchSubscribedChannels() -> [Channel] { [] }
+    func fetchFeedbackPanelTokens(_ panel: FeedbackPanelRef) -> FeedbackPanelTokens { FeedbackPanelTokens() }
     func subscribe(channelId: String) {}
     func unsubscribe(channelId: String) {}
     func fetchChannelThumbnailURL(channelId: String) -> URL? { nil }
@@ -163,7 +182,9 @@ enum PlaybackFixtures {
         settings.historyState = .disabled
         settings.sponsorBlockEnabled = false
         settings.tvVideoCodec = .h264
-        return PlaybackViewModel(api: api, preloadCache: cache, settings: settings)
+        let player = PlaybackViewModel(api: api, preloadCache: cache, settings: settings)
+        player.upNextCountdownSeconds = 0
+        return player
     }
 
     static func video(_ id: String) -> Video { Video(id: id, title: "Title \(id)", channelTitle: "Channel") }
@@ -174,5 +195,22 @@ enum PlaybackFixtures {
         PlayerInfo(
             video: Video(id: videoId, title: client, channelTitle: "Channel"), formats: [], hlsURL: nil,
             dashURL: nil, captionTracks: [], trackingURLs: nil, endCards: [])
+    }
+
+    /// A silent AAC file of `seconds` in a fresh temporary folder: an audio-only stream that
+    /// plays without the network.
+    static func localAudioFile(seconds: Double) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("audio.m4a")
+        let rate = 44_100.0
+        let file = try AVAudioFile(
+            forWriting: url,
+            settings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1])
+        let frames = AVAudioFrameCount(rate * seconds)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames))
+        buffer.frameLength = frames
+        try file.write(from: buffer)
+        return url
     }
 }

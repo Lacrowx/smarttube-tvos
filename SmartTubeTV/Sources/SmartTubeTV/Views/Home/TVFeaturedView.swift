@@ -74,6 +74,7 @@ struct TVFeaturedView: View {
         .buttonStyle(TVFeaturedCardStyle())
         .focused($isFocused)
         .contextMenu { VideoActionsMenu(video: current.video, context: .featured) }
+        .loadsChannelForMenu(of: current.video, isFocused: isFocused)
         .onMoveCommand { direction in
             switch direction {
             case .right: step(by: 1)
@@ -192,8 +193,8 @@ struct TVFeaturedView: View {
 
     private func label(for item: FeaturedVideo) -> String {
         switch item.source {
-        case .subscription: return String(localized: "New from \(item.video.channelTitle)", bundle: .module)
-        case .recommended: return String(localized: "Recommended", bundle: .module)
+        case .subscription: return String(localized: "New from \(item.video.channelTitle)")
+        case .recommended: return String(localized: "Recommended")
         }
     }
 

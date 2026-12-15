@@ -45,6 +45,7 @@ struct ATVLoadlyClientTests {
 
     private let session: URLSession
     private let client: ATVLoadlyClient
+    private let update = AppUpdate(version: "6.1-beta.1", buildID: "881332277", sections: [])
 
     init() throws {
         let configuration = URLSessionConfiguration.ephemeral
@@ -58,9 +59,34 @@ struct ATVLoadlyClientTests {
     private func ok(_ data: String) -> String { #"{"code":200,"msg":"success","data":\#(data)}"# }
 
     private func app(
-        _ id: Int, bundle: String = "com.lacrowx.smarttube", udid: String = "tv1", kind: String = "", url: String = ""
+        _ id: Int, bundle: String = "com.lacrowx.smarttube", udid: String = "tv1", kind: String = "", url: String = "",
+        filter: String = "", prerelease: Bool = false, autoUpdate: Bool = false
     ) -> String {
-        #"{"ID":\#(id),"ipa_name":"SmartTube","udid":"\#(udid)","bundle_identifier":"\#(bundle)","source":{"kind":"\#(kind)","url":"\#(url)"},"password":""}"#
+        let source = try? JSONSerialization.data(withJSONObject: [
+            "kind": kind, "url": url, "filter": filter, "prerelease": prerelease, "auto_update": autoUpdate,
+        ])
+        let sourceJSON = source.flatMap { String(bytes: $0, encoding: .utf8) } ?? "{}"
+        return
+            #"{"ID":\#(id),"ipa_name":"SmartTube","udid":"\#(udid)","bundle_identifier":"\#(bundle)","source":\#(sourceJSON),"password":""}"#
+    }
+
+    /// SmartTube following this repository's releases.
+    private func linkedApp(prerelease: Bool = false, autoUpdate: Bool = false) -> String {
+        app(
+            2, kind: "github", url: "lacrowx/SmartTube-tvOS", filter: ATVLoadlyClient.assetFilter,
+            prerelease: prerelease, autoUpdate: autoUpdate)
+    }
+
+    private func linkBody(at index: Int) throws -> NSDictionary {
+        try #require(
+            JSONSerialization.jsonObject(with: Data(FakeATVLoadly.requests[index].body.utf8)) as? NSDictionary)
+    }
+
+    private func expectedLink(prerelease: Bool, autoUpdate: Bool) -> NSDictionary {
+        [
+            "kind": "github", "url": ProjectLinks.repository, "filter": ATVLoadlyClient.assetFilter,
+            "prerelease": prerelease, "auto_update": autoUpdate,
+        ]
     }
 
     private func installedApp() async throws -> ATVLoadlyClient.App {
@@ -142,26 +168,80 @@ struct ATVLoadlyClientTests {
             "GET /api/apps": ok("[\(app(2))]"),
             "POST /api/apps/2/source": ok("{}"), "POST /api/apps/2/source/update": ok("{}"),
         ]
-        try await client.startUpdate(of: installedApp())
+        try await client.startUpdate(of: installedApp(), to: update, channel: .stable)
         #expect(
             FakeATVLoadly.requests.map(\.call)
                 == ["GET /api/apps", "POST /api/apps/2/source", "POST /api/apps/2/source/update"])
-        let body = try #require(
-            JSONSerialization.jsonObject(with: Data(FakeATVLoadly.requests[1].body.utf8)) as? [String: String])
-        #expect(
-            body == [
-                "kind": "github", "url": ProjectLinks.repository, "filter": ATVLoadlyClient.assetFilter,
-            ])
+        #expect(try linkBody(at: 1) == expectedLink(prerelease: false, autoUpdate: false))
     }
 
     @Test("A linked SmartTube keeps its settings")
     func keepsSource() async throws {
         FakeATVLoadly.replies = [
-            "GET /api/apps": ok("[\(app(2, kind: "github", url: "lacrowx/SmartTube-tvOS"))]"),
-            "POST /api/apps/2/source/update": ok("{}"),
+            "GET /api/apps": ok("[\(linkedApp())]"), "POST /api/apps/2/source/update": ok("{}"),
         ]
-        try await client.startUpdate(of: installedApp())
+        try await client.startUpdate(of: installedApp(), to: update, channel: .stable)
         #expect(FakeATVLoadly.requests.map(\.call) == ["GET /api/apps", "POST /api/apps/2/source/update"])
+    }
+
+    @Test("It is told which build to install")
+    func namesBuild() async throws {
+        FakeATVLoadly.replies = [
+            "GET /api/apps": ok("[\(linkedApp())]"), "POST /api/apps/2/source/update": ok("{}"),
+        ]
+        try await client.startUpdate(of: installedApp(), to: update, channel: .stable)
+        #expect(FakeATVLoadly.requests.last?.body == #"{"build_id":"881332277"}"#)
+    }
+
+    @Test(
+        "Its record tells why this update failed",
+        arguments: [
+            ("881332277", "update failed: no device", "update failed: no device"),
+            ("877618041", "update failed: no device", nil), ("881332277", "", nil), ("", "", nil),
+        ])
+    func failure(failedBuild: String, error: String, expected: String?) async throws {
+        let record =
+            #"{"ID":2,"bundle_identifier":"com.lacrowx.smarttube","source":{"failed_build_id":"\#(failedBuild)","check_error":"\#(error)"}}"#
+        FakeATVLoadly.replies = ["GET /api/apps": ok("[\(record)]")]
+        #expect(try await installedApp().failure(of: update) == expected)
+    }
+
+    @Test("Beta has it follow pre-releases too, keeping its own automatic updates")
+    func followsBetas() async throws {
+        FakeATVLoadly.replies = [
+            "GET /api/apps": ok("[\(linkedApp(autoUpdate: true))]"), "POST /api/apps/2/source": ok("{}"),
+        ]
+        try await client.follow(.beta, app: installedApp())
+        #expect(FakeATVLoadly.requests.map(\.call) == ["GET /api/apps", "POST /api/apps/2/source"])
+        #expect(try linkBody(at: 1) == expectedLink(prerelease: true, autoUpdate: true))
+    }
+
+    @Test("Stable has it leave pre-releases again")
+    func leavesBetas() async throws {
+        FakeATVLoadly.replies = [
+            "GET /api/apps": ok("[\(linkedApp(prerelease: true))]"), "POST /api/apps/2/source": ok("{}"),
+        ]
+        try await client.follow(.stable, app: installedApp())
+        #expect(try linkBody(at: 1) == expectedLink(prerelease: false, autoUpdate: false))
+    }
+
+    @Test("A link from an older SmartTube is renewed, so that it also finds the betas' files")
+    func renewsOldFilter() async throws {
+        let old = app(2, kind: "github", url: ProjectLinks.repository, filter: #"(?i)^SmartTube-[0-9.]+\.ipa$"#)
+        FakeATVLoadly.replies = ["GET /api/apps": ok("[\(old)]"), "POST /api/apps/2/source": ok("{}")]
+        try await client.follow(.stable, app: installedApp())
+        #expect(try linkBody(at: 1) == expectedLink(prerelease: false, autoUpdate: false))
+    }
+
+    @Test(
+        "The filter picks SmartTube's releases and betas",
+        arguments: [
+            ("SmartTube-6.0.1.ipa", true), ("SmartTube-6.1-beta.2.ipa", true), ("smarttube-6.1.ipa", true),
+            ("SmartTube-6.1-rc.1.ipa", false), ("SmartTube-6.1.ipa.zip", false), ("Other-6.1.ipa", false),
+        ])
+    func filter(name: String, matches: Bool) throws {
+        let filter = try Regex(ATVLoadlyClient.assetFilter)
+        #expect((try filter.wholeMatch(in: name) != nil) == matches)
     }
 
     @Test("Another source is left alone")
@@ -169,7 +249,7 @@ struct ATVLoadlyClientTests {
         FakeATVLoadly.replies = ["GET /api/apps": ok("[\(app(2, kind: "github", url: "someone/fork"))]")]
         let app = try await installedApp()
         await #expect(throws: ATVLoadlyClient.Failure.followsOtherSource("someone/fork")) {
-            try await client.startUpdate(of: app)
+            try await client.startUpdate(of: app, to: update, channel: .stable)
         }
     }
 
@@ -181,7 +261,7 @@ struct ATVLoadlyClientTests {
         ]
         let app = try await installedApp()
         await #expect(throws: ATVLoadlyClient.Failure.refused("app is installing")) {
-            try await client.startUpdate(of: app)
+            try await client.startUpdate(of: app, to: update, channel: .stable)
         }
     }
 
@@ -189,7 +269,9 @@ struct ATVLoadlyClientTests {
     func outdated() async throws {
         FakeATVLoadly.replies = ["GET /api/apps": ok("[\(app(2))]")]
         let app = try await installedApp()
-        await #expect(throws: ATVLoadlyClient.Failure.outdated) { try await client.startUpdate(of: app) }
+        await #expect(throws: ATVLoadlyClient.Failure.outdated) {
+            try await client.startUpdate(of: app, to: update, channel: .stable)
+        }
     }
 
     @Test("Installing, then done")

@@ -28,8 +28,9 @@ struct WebMRemuxTests {
         element([0x1F, 0x43, 0xB6, 0x75], uint([0xE7], timecode) + blocks.flatMap { $0 })
     }
 
-    /// 3840×2160, 10-bit PQ colour, two cues (0 ms and 5000 ms), 10 s long.
-    private func webM(hdrColour: Bool = true) -> (bytes: [UInt8], firstClusterOffset: Int) {
+    /// 3840×2160, 10-bit PQ colour, two cues (0 ms and 5000 ms), 10 s long. With
+    /// `sameCluster`, both cues point to the first cluster.
+    private func webM(hdrColour: Bool = true, sameCluster: Bool = false) -> (bytes: [UInt8], firstClusterOffset: Int) {
         let durationBits = Double(10_000).bitPattern
         let duration = (0..<8).map { UInt8(durationBits >> (56 - 8 * $0) & 0xFF) }
         let info = element(
@@ -55,7 +56,7 @@ struct WebMRemuxTests {
             return element([0x1C, 0x53, 0xBB, 0x6B], point(0, first) + point(5000, second))
         }
         let headerLength = info.count + tracks.count + cues(0, 0).count
-        let cuesElement = cues(UInt32(headerLength), UInt32(headerLength + clusterA.count))
+        let cuesElement = cues(UInt32(headerLength), UInt32(headerLength + (sameCluster ? 0 : clusterA.count)))
         let segmentPayload = info + tracks + cuesElement + clusterA + clusterB
         let ebml = element([0x1A, 0x45, 0xDF, 0xA3], [])
         let segment = element([0x18, 0x53, 0x80, 0x67], segmentPayload)
@@ -86,6 +87,12 @@ struct WebMRemuxTests {
         #expect(index.segments.map(\.endMs) == [5000, 10_000])
         #expect(index.segments.first?.start == Int64(firstCluster))
         #expect(index.segments.last?.end == nil)
+    }
+
+    @Test func dropsACueThatDoesNotMoveForward() throws {
+        let index = try index(webM(sameCluster: true).bytes)
+        #expect(index.segments.map(\.startMs) == [0])
+        #expect(index.segments.allSatisfy { segment in segment.end.map { $0 >= segment.start } ?? true })
     }
 
     @Test func asksForMoreBytesWhenTheHeaderIsCut() {

@@ -37,8 +37,8 @@ struct SearchFilterSheet: View {
                     .labelsHidden()
                 }
 
-                Section(String(localized: "search.filter.type", bundle: .module)) {
-                    Picker(String(localized: "search.filter.type", bundle: .module), selection: $draft.type) {
+                Section(String(localized: "search.filter.type")) {
+                    Picker(String(localized: "search.filter.type"), selection: $draft.type) {
                         ForEach(SearchFilter.VideoType.allCases, id: \.self) { type in
                             Text(LocalizedStringKey(type.label)).tag(type)
                         }

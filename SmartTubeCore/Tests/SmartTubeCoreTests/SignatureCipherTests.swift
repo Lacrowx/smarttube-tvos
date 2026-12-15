@@ -25,6 +25,14 @@ struct SignatureCipherTests {
         #expect(SignatureCipher(queryString: "url=https%3A%2F%2Fx.test%2Fv") == nil)
     }
 
+    @Test("Text that isn't valid percent-encoding doesn't crash the parse")
+    func malformed() {
+        for text in ["s=ab%zz&url=https%3A%2F%2Fx.test%2Fv", "s=a b&url=https%3A%2F%2Fx.test%2Fv", "s=é%&url=%"] {
+            _ = SignatureCipher(queryString: text)
+        }
+        #expect(SignatureCipher(queryString: "s=abc&url=https%3A%2F%2Fx.test%2Fv")?.signature == "abc")
+    }
+
     @Test("The solved signature is appended, with + and = encoded")
     func solvedURL() throws {
         let cipher = try #require(SignatureCipher(queryString: raw))

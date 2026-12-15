@@ -11,14 +11,31 @@ struct ShortsPresentation: Identifiable {
     let startIndex: Int
 }
 
-// MARK: - ChannelDestination
+// MARK: - PlayerPage
 //
-// Identifiable wrapper used to drive navigationDestination(item:) for channel navigation
-// triggered by a card's "Open Channel" (`OpenChannelAction`).
+// The page the player shows over itself (More › Go to Channel, or an end card's playlist).
 
-struct ChannelDestination: Identifiable, Hashable {
-    let channelId: String
-    var id: String { channelId }
+/// A page opened over the player: a channel, or a playlist from an end card.
+enum PlayerPage: Identifiable, Hashable {
+    case channel(id: String)
+    case playlist(id: String, title: String)
+
+    var id: String {
+        switch self {
+        case .channel(let id): "channel.\(id)"
+        case .playlist(let id, _): "playlist.\(id)"
+        }
+    }
+}
+
+// MARK: - App language
+
+extension Locale {
+    /// The language the app's text is shown in, which may not be the device's: numbers next to
+    /// that text are formatted to match it.
+    static var appLanguage: Locale {
+        Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+    }
 }
 
 // MARK: - Shared layout constants
@@ -57,17 +74,17 @@ extension AppSettings.AccentColorChoice {
 
     var displayName: String {
         switch self {
-        case .system: return String(localized: "Default", bundle: .module)
-        case .red: return String(localized: "Red", bundle: .module)
-        case .orange: return String(localized: "Orange", bundle: .module)
-        case .yellow: return String(localized: "Yellow", bundle: .module)
-        case .green: return String(localized: "Green", bundle: .module)
-        case .mint: return String(localized: "Mint", bundle: .module)
-        case .teal: return String(localized: "Teal", bundle: .module)
-        case .blue: return String(localized: "Blue", bundle: .module)
-        case .indigo: return String(localized: "Indigo", bundle: .module)
-        case .purple: return String(localized: "Purple", bundle: .module)
-        case .pink: return String(localized: "Pink", bundle: .module)
+        case .system: return String(localized: "Default")
+        case .red: return String(localized: "Red")
+        case .orange: return String(localized: "Orange")
+        case .yellow: return String(localized: "Yellow")
+        case .green: return String(localized: "Green")
+        case .mint: return String(localized: "Mint")
+        case .teal: return String(localized: "Teal")
+        case .blue: return String(localized: "Blue")
+        case .indigo: return String(localized: "Indigo")
+        case .purple: return String(localized: "Purple")
+        case .pink: return String(localized: "Pink")
         }
     }
 
@@ -115,6 +132,7 @@ enum AppSymbol {
     static let nextTrack = "forward.end.fill"
     static let nextChapter = "forward.end.alt.fill"
     static let thumbsUp = "hand.thumbsup"
+    static let thumbsUpFilled = "hand.thumbsup.fill"
     static let thumbsDown = "hand.thumbsdown"
 
     // MARK: - Player menus (tvOS transport bar)
@@ -183,6 +201,13 @@ enum AppSymbol {
     static let skipSegment = "forward.end.alt"
     static let appearance = "paintbrush"
     static let info = "info.circle"
+    static let playbackCheck = "stethoscope"
+    static let checkPassed = "checkmark.circle.fill"
+    static let checkFailed = "xmark.octagon.fill"
+    static let checkSkipped = "minus.circle"
+
+    // MARK: - Player end screen
+    static let endScreenChoose = "arrow.left.arrow.right"
 }
 
 // MARK: - AccessibilityID
@@ -214,6 +239,8 @@ enum AccessibilityID {
     static func settingsHomeRow(_ rowKind: String) -> String { "settings.homeRow.\(rowKind)" }
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
     static let settingsCheckForUpdates = "settings.checkForUpdates"
+    static let settingsRunPlaybackCheck = "settings.runPlaybackCheck"
+    static func settingsPlaybackCheckFinding(_ title: String) -> String { "settings.playbackCheck.\(title)" }
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
     static let settingsBlockedChannels = "settings.blockedChannels"
     static func settingsChannelRow(_ channelId: String) -> String { "settings.channelRow.\(channelId)" }
@@ -221,7 +248,13 @@ enum AccessibilityID {
     // MARK: tvOS updates
     static let updateTitle = "update.title"
     static let updateInstall = "update.install"
+    static let updateInstalled = "update.installed"
     static let updateAddress = "update.address"
+
+    // MARK: Player
+    static let playerEndScreen = "player.endScreen"
+    static func playerEndCard(_ cardId: String) -> String { "player.endCard.\(cardId)" }
+    static let settingsEndCards = "settings.endCards"
 
     // MARK: Cards
     static func videoCard(_ videoId: String) -> String { "video.card.\(videoId)" }

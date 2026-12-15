@@ -26,6 +26,9 @@ public struct AppSettings: Codable, Equatable {
     /// When `true`, pressing Up on the remote while the player's controls are hidden jumps to
     /// the next chapter (tvOS player). Off by default, as in SmartTube for Android.
     public var upSkipsToNextChapter: Bool
+    /// When `true` (default), a video's end cards (the creator's end screen) are offered in a
+    /// bubble in a corner. Off skips loading them.
+    public var endCardsEnabled: Bool
     /// When `true`, autoplay picks a random video from the related-videos list.
     public var shuffleEnabled: Bool
     /// When `true`, playing from the Current Queue picks a random remaining video instead of the next sequential one.
@@ -109,6 +112,9 @@ public struct AppSettings: Codable, Equatable {
 
     // MARK: DeArrow
     public var deArrowEnabled: Bool
+    /// Community thumbnails too (off by default). DeArrow's thumbnail server needs the video ID,
+    /// unlike the title lookup, which sends only part of a hash of it.
+    public var deArrowThumbnailsEnabled: Bool
 
     // MARK: Audio-only mode
     /// When `true`, videos load only the audio stream and display the thumbnail.
@@ -269,6 +275,7 @@ public struct AppSettings: Codable, Equatable {
         loopEnabled = false
         keepUpWithLive = false
         upSkipsToNextChapter = false
+        endCardsEnabled = true
         shuffleEnabled = false
         queueShuffleEnabled = false
         compactThumbnails = false
@@ -300,6 +307,7 @@ public struct AppSettings: Codable, Equatable {
         preferredAudioLanguage = nil
         preferredCaptionLanguage = nil
         deArrowEnabled = false
+        deArrowThumbnailsEnabled = false
         audioOnlyMode = false
         tvVideoCodec = .vp9
         tvDisplayMode = .matchVideo
@@ -338,6 +346,7 @@ extension AppSettings {
         case loopEnabled
         case keepUpWithLive
         case upSkipsToNextChapter
+        case endCardsEnabled
         case shuffleEnabled
         case queueShuffleEnabled
         case compactThumbnails
@@ -357,6 +366,7 @@ extension AppSettings {
         case preferredAudioLanguage
         case preferredCaptionLanguage
         case deArrowEnabled
+        case deArrowThumbnailsEnabled
         case audioOnlyMode
         case tvVideoCodec
         case tvDisplayMode
@@ -386,6 +396,7 @@ extension AppSettings {
         keepUpWithLive = c.safeDecode(Bool.self, forKey: .keepUpWithLive, default: defaults.keepUpWithLive)
         upSkipsToNextChapter = c.safeDecode(
             Bool.self, forKey: .upSkipsToNextChapter, default: defaults.upSkipsToNextChapter)
+        endCardsEnabled = c.safeDecode(Bool.self, forKey: .endCardsEnabled, default: defaults.endCardsEnabled)
         shuffleEnabled = c.safeDecode(Bool.self, forKey: .shuffleEnabled, default: defaults.shuffleEnabled)
         queueShuffleEnabled = c.safeDecode(
             Bool.self, forKey: .queueShuffleEnabled, default: defaults.queueShuffleEnabled)
@@ -400,9 +411,7 @@ extension AppSettings {
         historyState = c.safeDecode(HistoryState.self, forKey: .historyState, default: defaults.historyState)
         sponsorBlockEnabled = c.safeDecode(
             Bool.self, forKey: .sponsorBlockEnabled, default: defaults.sponsorBlockEnabled)
-        sponsorBlockActions = c.safeDecode(
-            [SponsorSegment.Category: SponsorBlockAction].self, forKey: .sponsorBlockActions,
-            default: defaults.sponsorBlockActions)
+        sponsorBlockActions = Self.sponsorBlockActions(in: c, default: defaults.sponsorBlockActions)
         sponsorBlockMinSegmentDuration = c.safeDecode(
             Double.self, forKey: .sponsorBlockMinSegmentDuration, default: defaults.sponsorBlockMinSegmentDuration)
         sponsorBlockExcludedChannels = c.safeDecode(
@@ -415,6 +424,8 @@ extension AppSettings {
         preferredCaptionLanguage = c.safeDecode(
             String?.self, forKey: .preferredCaptionLanguage, default: defaults.preferredCaptionLanguage)
         deArrowEnabled = c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: defaults.deArrowEnabled)
+        deArrowThumbnailsEnabled = c.safeDecode(
+            Bool.self, forKey: .deArrowThumbnailsEnabled, default: defaults.deArrowThumbnailsEnabled)
         audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: defaults.audioOnlyMode)
         // Settings saved before the Video Codec picker existed: "Prefer H.264 Codec" on means H.264.
         let preferH264 =
@@ -429,5 +440,23 @@ extension AppSettings {
                 .compactMap(HomeRowKind.init))
         tvRecommendedAge = c.safeDecode(
             RecommendedAge.self, forKey: .tvRecommendedAge, default: defaults.tvRecommendedAge)
+    }
+
+    /// Saved as `[category, action, category, action, …]` and read pair by pair: a category or
+    /// action this release doesn't know (saved by a newer beta) drops that pair, not every choice.
+    private static func sponsorBlockActions(
+        in c: KeyedDecodingContainer<CodingKeys>, default defaultValue: [SponsorSegment.Category: SponsorBlockAction]
+    ) -> [SponsorSegment.Category: SponsorBlockAction] {
+        guard let flat = (try? c.decodeIfPresent([String].self, forKey: .sponsorBlockActions)) ?? nil else {
+            return defaultValue
+        }
+        var actions: [SponsorSegment.Category: SponsorBlockAction] = [:]
+        for index in stride(from: 0, to: flat.count - 1, by: 2) {
+            guard let category = SponsorSegment.Category(rawValue: flat[index]),
+                let action = SponsorBlockAction(rawValue: flat[index + 1])
+            else { continue }
+            actions[category] = action
+        }
+        return actions
     }
 }

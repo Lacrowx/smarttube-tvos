@@ -66,6 +66,17 @@ struct PerVideoQualityOverrideTests {
         #expect(mgr.effectiveQuality == .q720)
     }
 
+    @Test("Picking a 4320p or 2880p entry records the highest tier")
+    @MainActor
+    func pickAbove2160CountsAsHighestTier() {
+        let (mgr, delegate) = makeManager(default: .auto)
+        _ = delegate
+        mgr.selectFormat(makeFormat(height: 4320))
+        #expect(mgr.perVideoQuality == .q2160)
+        mgr.selectFormat(makeFormat(height: 2880))
+        #expect(mgr.perVideoQuality == .q2160)
+    }
+
     @Test("Explicitly picking Auto overrides a non-auto default")
     @MainActor
     func explicitAutoOverridesDefault() {

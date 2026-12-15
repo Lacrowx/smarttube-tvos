@@ -19,6 +19,7 @@ public struct RootView: View {
             MainTVTabView()
                 .tvCardPresenter(cardPresenter, api: api)
                 .tvAppUpdates()
+                .background(TVLongPressScrollStopper())
         }
         .tint(store.settings.accentColor.color)
         .preferredColorScheme(store.settings.themeName.colorScheme)
@@ -41,6 +42,15 @@ enum AppSection: String, CaseIterable, Identifiable {
     case settings = "Settings"
 
     var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .home: "Home"
+        case .search: "Search"
+        case .library: "Library"
+        case .settings: "Settings"
+        }
+    }
 
     var icon: String {
         switch self {
@@ -81,7 +91,7 @@ struct MainTVTabView: View {
                         }
                     }
                 } label: {
-                    Label(section.rawValue, systemImage: section.icon)
+                    Label(section.title, systemImage: section.icon)
                 }
             }
         }
@@ -100,6 +110,7 @@ struct MainTVTabView: View {
                 let section = LibraryView.LibrarySection(rawValue: raw)
             else { return }
             requestedLibrarySection = section
+            paths[.library] = []
             selectedTab = .library
         }
         // The empty states' "Search" buttons.

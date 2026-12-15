@@ -51,6 +51,7 @@ public struct SignInView: View {
             if hasError == 1 { showError = true }
         }
         .task { await auth.beginSignIn() }
+        .onDisappear { if !auth.isSignedIn { auth.cancelSignIn() } }
         .onChange(of: auth.isSignedIn) { _, signedIn in
             if signedIn { dismiss() }
         }
@@ -228,7 +229,7 @@ private struct CountdownView: View {
     private var timeString: String {
         let mins = Int(remaining) / 60
         let secs = Int(remaining) % 60
-        let fmt = String(localized: "Code expires in %d:%02d", bundle: .module)
+        let fmt = String(localized: "Code expires in %d:%02d")
         return String(format: fmt, mins, secs)
     }
 }

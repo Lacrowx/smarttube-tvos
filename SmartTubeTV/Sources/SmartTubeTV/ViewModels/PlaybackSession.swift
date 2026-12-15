@@ -1,3 +1,4 @@
+@preconcurrency import AVFoundation
 import Foundation
 import Observation
 import SmartTubeCore
@@ -54,6 +55,21 @@ final class PlaybackSession {
     @ObservationIgnored var trackingInputs: TrackingInputs?
     /// The load (generation and video) Phase 2 was last started for: once per load.
     @ObservationIgnored var phase2Load: (generation: Int, videoId: String)?
+    /// `suspend()` stopped this load, a reload or a quality change before its item played.
+    @ObservationIgnored var stoppedBySuspend = false
+    /// This load's iOS request (or the cached answer of one) got the video: a VisionOS block
+    /// after that is that client's, not the network's.
+    @ObservationIgnored var iOSAnswered = false
+    /// A reload of a video whose item failed while paused: the new item stays paused.
+    @ObservationIgnored var startsPaused = false
+    /// The clients whose stream failed mid-play once; a second failure puts the client in
+    /// `refusedSources`.
+    @ObservationIgnored var sourcesFailedMidPlay: Set<FallbackSource> = []
+    /// The clients whose files the CDN kept refusing mid-play, even after a reload with fresh
+    /// URLs: the reloads of this load ask the others.
+    @ObservationIgnored var refusedSources: Set<FallbackSource> = []
+    /// The video's item while the audio-only item plays, to go back to.
+    @ObservationIgnored var videoItemBeforeAudioOnly: AVPlayerItem?
 
     // MARK: Tasks
 

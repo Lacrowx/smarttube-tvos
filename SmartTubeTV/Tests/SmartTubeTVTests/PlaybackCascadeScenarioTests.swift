@@ -18,6 +18,8 @@ extension CurrentQueueStoreSharedSuites {
             let client: FakePlaybackAPI.Client =
                 switch source {
                 case .visionOS: .visionOS
+                case .iOSGoogleApp: .iOSGoogleApp
+                case .iOSProducer: .iOSProducer
                 case .androidVR: .androidVR
                 case .iOS: .iOS
                 case .androidProgressive: .android
@@ -44,6 +46,23 @@ extension CurrentQueueStoreSharedSuites {
             #expect(await cache.storedPlayerInfoIds.isEmpty)
         }
 
+        @Test("When iOS sends no URLs and VisionOS fails, the cascade asks the other clients instead of failing")
+        func visionOSFailureRunsTheCascade() async {
+            let api = FakePlaybackAPI()
+            await api.answer(.iOS, with: .failure(APIError.missingStreamURLs))
+            await api.answer(.visionOS, with: .failure(APIError.unavailable("refused")))
+            let vm = PlaybackFixtures.player(api: api)
+
+            vm.load(video: PlaybackFixtures.video(videoId))
+            await vm.session.loadTask?.value
+            await vm.session.exhaustiveRetryTask?.value
+
+            // The cascade's VisionOS step reuses the failed answer instead of asking again.
+            let cascade = FallbackCascade.sources.dropFirst().map(request)
+            #expect(await api.requests == ["iOS \(videoId)", "VisionOS \(videoId)"] + cascade)
+            #expect(vm.session.retryAttempts == 1)
+        }
+
         @Test("A blocked network while signed in plays through the TV sign-in and asks no other client")
         func blockedSignedInUsesTVSignIn() async {
             let api = FakePlaybackAPI()
@@ -65,6 +84,33 @@ extension CurrentQueueStoreSharedSuites {
             #expect(await cache.pausedForNetworkBlock)
             #expect(await cache.storedPlayerInfoIds.isEmpty)
             #expect(!vm.isLoading)
+        }
+
+        @Test("A replaced video's TV sign-in answer marks nothing on the next video")
+        func replacedLoadsTVSignInLeavesNextAlone() async {
+            let api = FakePlaybackAPI()
+            let next = PlaybackFixtures.video("next")
+            await api.answer(.iOS, for: videoId, with: .failure(APIError.ipBlocked("blocked")))
+            await api.answer(.tvSignIn, with: .success(PlaybackFixtures.streamlessInfo(videoId, from: "TVSignIn")))
+            await api.answer(.iOS, for: next.id, with: .success(PlaybackFixtures.streamlessInfo(next.id, from: "iOS")))
+            await api.hold("TVSignIn \(videoId)")
+            let vm = PlaybackFixtures.player(api: api)
+            vm.hasAuthToken = true
+            vm.tvSignInFormatsForTesting = { id in
+                try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: id, signatureTimestamp: 0)
+            }
+            vm.load(video: PlaybackFixtures.video(videoId))
+            let replacedLoad = vm.session.loadTask
+            await api.requestArrived("TVSignIn \(videoId)")
+
+            vm.load(video: next)
+            await vm.session.loadTask?.value
+            await api.release("TVSignIn \(videoId)")
+            await replacedLoad?.value
+
+            #expect(vm.playerInfo?.video.title == "iOS")
+            #expect(!vm.session.blockedWithoutHLS)
+            #expect(vm.session.tvSignInAdaptive == nil)
         }
 
         @Test("A blocked network while signed out is reported at once, with no further request")
@@ -113,6 +159,42 @@ extension CurrentQueueStoreSharedSuites {
             #expect(!vm.isLoading)
             #expect(vm.retryStatusMessage == nil)
             #expect(vm.player.currentItem == nil)
+        }
+
+        @Test("A cascade out of time asks no further client and shows the error")
+        func cascadePastDeadlineStops() async {
+            let api = FakePlaybackAPI()
+            let vm = PlaybackFixtures.player(api: api)
+            let video = PlaybackFixtures.video(videoId)
+            vm.currentVideo = video
+            vm.fallbackCascadeDeadline = .zero
+
+            await vm.exhaustiveRetry(video: video, originalError: nil)
+
+            #expect(await api.requests == [request(FallbackCascade.sources[0])])
+            guard case .unavailable = vm.error as? APIError else {
+                Issue.record("expected the unplayable error, got \(String(describing: vm.error))")
+                return
+            }
+            #expect(!vm.isLoading)
+        }
+
+        @Test("A VisionOS block after iOS answered this load asks the other clients")
+        func visionOSBlockAfterIOSAnswerRunsCascade() async {
+            let api = FakePlaybackAPI()
+            await api.answer(.visionOS, with: .failure(APIError.ipBlocked("blocked")))
+            let vm = PlaybackFixtures.player(api: api)
+            let video = PlaybackFixtures.video(videoId)
+            vm.currentVideo = video
+            vm.session.iOSAnswered = true
+
+            await vm.exhaustiveRetry(video: video, originalError: nil)
+
+            #expect(await api.requests == FallbackCascade.sources.map(request))
+            guard case .unavailable = vm.error as? APIError else {
+                Issue.record("expected the unplayable error, got \(String(describing: vm.error))")
+                return
+            }
         }
 
         @Test("A load replaced by a second one never applies its answer")

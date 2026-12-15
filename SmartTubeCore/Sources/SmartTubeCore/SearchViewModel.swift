@@ -25,6 +25,11 @@ public final class SearchViewModel {
     /// Bumped by every new search: a replaced search may still answer, and must then leave
     /// the results, page token and spinner to the newer one.
     private var searchGeneration = 0
+    /// What the results shown or loading are for, and when that search started.
+    private var searched: StartedSearch?
+    /// Submitting a query runs it again moments after the typing debounce did, or the other way
+    /// round. A repeat within this window keeps the results; a later one refreshes them.
+    private static let repeatWindow: TimeInterval = 5 * 60
     private var suggestTask: Task<Void, Never>?
     private var hideObserverTasks: [Task<Void, Never>] = []
 
@@ -48,6 +53,8 @@ public final class SearchViewModel {
         searchLog.debug("[Suggestions] updateSuggestions q='\(q, privacy: .private)'")
         if q.isEmpty {
             searchLog.debug("[Suggestions] empty query — restoring recommendedTerms")
+            // An answer still on its way would bring back the cleared query's suggestions.
+            suggestTask?.cancel()
             suggestions = Self.recommendedTerms
             return
         }
@@ -64,14 +71,27 @@ public final class SearchViewModel {
     public func search(recordHistory: Bool = true) {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
+        if recordHistory {
+            Task { await recordSearch(trimmed) }
+        }
+        guard !repeatsLastSearch(trimmed) else { return }
+        searched = StartedSearch(query: trimmed, filter: filter, startedAt: Date())
         results = []
         nextPageToken = nil
         searchTask?.cancel()
         searchGeneration += 1
         searchTask = Task { await performSearch(query: trimmed, filter: filter) }
-        if recordHistory {
-            Task { await recordSearch(trimmed) }
-        }
+    }
+
+    private struct StartedSearch {
+        let query: String
+        let filter: SearchFilter
+        let startedAt: Date
+    }
+
+    private func repeatsLastSearch(_ query: String) -> Bool {
+        guard error == nil, let searched, searched.query == query, searched.filter == filter else { return false }
+        return Date().timeIntervalSince(searched.startedAt) < Self.repeatWindow
     }
 
     // MARK: - History management
@@ -88,6 +108,7 @@ public final class SearchViewModel {
     public func applyFilter(_ newFilter: SearchFilter) {
         filter = newFilter
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        searched = StartedSearch(query: query.trimmingCharacters(in: .whitespaces), filter: filter, startedAt: Date())
         results = []
         nextPageToken = nil
         searchTask?.cancel()
@@ -97,6 +118,8 @@ public final class SearchViewModel {
 
     public func loadMore() {
         guard let token = nextPageToken, !isLoading else { return }
+        // Set before the task runs: the grid's last two lines can both ask in one layout pass.
+        isLoading = true
         searchTask = Task { await performSearch(query: query, continuationToken: token, filter: filter) }
     }
 

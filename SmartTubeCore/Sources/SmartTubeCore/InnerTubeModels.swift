@@ -25,6 +25,10 @@ public struct NextInfo: Sendable, Codable {
     /// Loads the first page of comments (`InnerTubeAPI.fetchMoreComments(continuation:)`);
     /// nil when comments are off or the response has none.
     public var commentsContinuation: String?
+    /// The description in English, as the feeds' titles are (`InnerTubeAPI.parseDescription`).
+    public var description: String?
+    /// The title in English, as the feeds give it (`InnerTubeAPI.parseTitle`).
+    public var title: String?
 }
 
 // MARK: - Comment
@@ -94,6 +98,10 @@ public struct EndCard: Sendable, Identifiable, Codable {
     public let startMs: Int
     /// Timestamp (milliseconds from video start) when this card should disappear.
     public let endMs: Int
+    /// The playlist a `.playlist` card opens.
+    public var playlistId: String?
+    /// The line under the title: a video's views, a playlist's owner.
+    public var metadata: String?
 }
 
 // MARK: - PlayerInfo
@@ -261,7 +269,7 @@ public enum APIError: LocalizedError {
     static let missingStreamURLs = APIError.unavailable(missingStreamURLsReason)
     private static let missingStreamURLsReason = "YouTube sent no playable stream for this video. Try again."
 
-    var isMissingStreamURLs: Bool {
+    public var isMissingStreamURLs: Bool {
         if case .unavailable(Self.missingStreamURLsReason) = self { true } else { false }
     }
 }

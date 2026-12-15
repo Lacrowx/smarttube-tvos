@@ -1,4 +1,4 @@
-> status: current (2026-12-13)
+> status: current (2026-12-14)
 
 # Localisation
 
@@ -24,13 +24,18 @@
 | `tr` | Turkish | 100% |
 | `zh-Hans` | Chinese (Simplified) | 100% |
 
-**Total keys: 186** (plus the empty key). All 186 are translated in all 15 languages. Check with
+**Total keys: 346** (plus the empty key). All 345 that need translating are translated in all 15 languages. Check with
 the coverage snippet at the end.
 
-The strings file lives at:
+The strings file lives in the app target, not in the SmartTubeTV package:
 ```
-SmartTubeTV/Sources/SmartTubeTV/Localizable.xcstrings
+SmartTubeApp/SmartTube tvOS/Localizable.xcstrings
 ```
+SwiftUI's `Text("…")` looks its key up in the app's main bundle, and iOS picks the app's language
+from the languages the main bundle has. With the catalog in the package, the app shipped no
+languages and showed English everywhere. So in package code write `String(localized: "…")` without
+`bundle: .module`, and never pass UI text to UIKit or SwiftUI as a plain `String` variable: a
+`String` is shown as it is, untranslated.
 
 ---
 
@@ -109,15 +114,28 @@ Overwrites every entry for that language, even ones that already exist.
 ### Adding new localised strings (developer workflow)
 
 New strings use the English text itself as the key: a literal in `Text("My New Feature")` or
-`String(localized: "My New Feature", bundle: .module)`.
+`String(localized: "My New Feature")`.
 
-Xcode extracts it into `Localizable.xcstrings` with an empty `localizations` dict when it builds the
-package. New keys stay English-only until the script is run, so run it once after adding strings
-(it fills only the missing key/language pairs), review the result and commit the strings file:
+Xcode only adds keys from the app target's own sources to the catalog, so it doesn't pick up new
+strings in the packages. The build still writes what it extracts from SmartTubeTV to `.stringsdata`
+files; after `just build-tvos`, this lists the keys the catalog lacks:
 
 ```bash
-/tmp/loctranslate_venv/bin/python3 scripts/translate_strings.py
+python3 - <<'EOF'
+import glob, json, os
+derived = os.path.expanduser("~/DevTemp/smarttube/derived-data/xcode/Build/Intermediates.noindex")
+catalog = json.load(open("SmartTubeApp/SmartTube tvOS/Localizable.xcstrings"))["strings"]
+found = set()
+for f in glob.glob(f"{derived}/SmartTubeTV.build/**/*.stringsdata", recursive=True):
+    for entries in json.load(open(f)).get("tables", {}).values():
+        found.update(e["key"] for e in entries)
+for key in sorted(found - set(catalog)):
+    print(key)
+EOF
 ```
+
+Add each one to the catalog with its translations, review them and commit the strings file. The
+script only fills missing languages of keys that are already in the catalog.
 
 ---
 
@@ -126,7 +144,7 @@ package. New keys stay English-only until the script is run, so run it once afte
 ```bash
 python3 - <<'EOF'
 import json
-with open('SmartTubeTV/Sources/SmartTubeTV/Localizable.xcstrings') as f:
+with open('SmartTubeApp/SmartTube tvOS/Localizable.xcstrings') as f:
     data = json.load(f)
 strings = data['strings']
 total = len(strings)

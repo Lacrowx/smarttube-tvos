@@ -28,7 +28,7 @@ struct FeedbackPanelTests {
         #expect(FeedbackPanelRef.parse(fromTile: tile) == nil)
     }
 
-    /// Shape of a real `get_panel` response (trimmed): "Play", "Not interested" with a direct
+    /// Shape of a real `get_panel` response (trimmed): "Play", "Go to channel", "Not interested" with a direct
     /// feedbackEndpoint, and "Don't recommend channel" behind a confirmation popup.
     @Test func parsesTokensFromPanelResponse() throws {
         let response = try json(
@@ -36,6 +36,10 @@ struct FeedbackPanelTests {
             {"content": {"engagementPanelSectionListRenderer": {"content": {"listViewModel": {"listItems": [
               {"listItemViewModel": {"title": {"content": "Play"},
                 "rendererContext": {"commandContext": {"onTap": {"innertubeCommand": {"watchEndpoint": {"videoId": "x"}}}}}}},
+              {"listItemViewModel": {"title": {"content": "Go to channel"},
+                "rendererContext": {"commandContext": {"onTap": {"innertubeCommand": {"commandExecutorCommand": {
+                  "commands": [{"signalServiceEndpoint": {"signal": "CLIENT_SIGNAL"}},
+                    {"browseEndpoint": {"browseId": "UCchannel"}}]}}}}}}},
               {"listItemViewModel": {"title": {"content": "Not interested"},
                 "rendererContext": {"commandContext": {"onTap": {"innertubeCommand": {
                   "feedbackEndpoint": {"feedbackToken": "NI_TOKEN"}}}}}}},
@@ -47,7 +51,9 @@ struct FeedbackPanelTests {
             ]}}}}}
             """)
         let tokens = FeedbackPanelTokens.parse(panelResponse: response)
-        #expect(tokens == FeedbackPanelTokens(notInterested: "NI_TOKEN", dontRecommendChannel: "CH_TOKEN"))
+        let expected = FeedbackPanelTokens(
+            notInterested: "NI_TOKEN", dontRecommendChannel: "CH_TOKEN", channelId: "UCchannel")
+        #expect(tokens == expected)
     }
 
     @Test func emptyPanelHasNoTokens() throws {

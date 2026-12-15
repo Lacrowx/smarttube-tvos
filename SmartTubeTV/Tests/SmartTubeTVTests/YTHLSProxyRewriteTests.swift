@@ -39,4 +39,10 @@ struct YTHLSProxyRewriteTests {
         #expect(text.contains("#EXTINF:2.500000,\nhttps://example.invalid/seg/len/2500/sq/2"))
         #expect(text.hasSuffix("#EXT-X-ENDLIST"))
     }
+
+    @Test func missingDurationsWithWindowsLineEndingsStillGetATargetDuration() {
+        let media = "#EXTM3U\r\nhttps://example.invalid/seg/len/5005/sq/1\r\n"
+        let text = YTHLSProxyLoader(ua: "ua").rewritePlaylist(media, baseURL: base)
+        #expect(text.contains("#EXT-X-TARGETDURATION:6"))
+    }
 }

@@ -8,7 +8,9 @@ private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackViewModel {
 
-    public func load(video: Video) {
+    /// Plays `video`. The video it replaces goes into the history Previous Video goes back
+    /// through, unless `addingCurrentToHistory` is false (Previous Video itself).
+    public func load(video: Video, addingCurrentToHistory: Bool = true) {
         playerLog.notice(
             "[load] load() called — id=\(video.id) currentVideo=\(self.currentVideo?.id ?? "nil") isLoading=\(self.isLoading) player.item=\(self.player.currentItem != nil)"
         )
@@ -27,9 +29,18 @@ extension PlaybackViewModel {
             return
         }
         playerLog.notice("[load] active video \(video.id) (\(video.title.prefix(120)))")
+        isClosed = false
+        // A pick (a related video, Previous) replaces the countdown to the recommendation.
+        cancelUpNext()
+        loadOriginalTitle(of: video.id)
         // Cancel the previous load's tasks so we never have two concurrent API fetches for
         // the same (or different) video running at the same time.
         session.cancelTasks()
+        // The last item's ready, failed and duration handlers must not run for this video.
+        itemObserverTask?.cancel()
+        itemObserverTask = nil
+        durationObserverTask?.cancel()
+        durationObserverTask = nil
 
         // A parked, still-ready item for the same video skips the exhaustiveRetry race.
         if let parked = parkedVideoId,
@@ -107,6 +118,8 @@ extension PlaybackViewModel {
         error = nil
         playerInfo = nil
         publishedAt = nil
+        nextTitle = nil
+        nextDescription = nil
         // The last video's vote and like count go now, not when this one's arrive.
         likeDislike.setLikeStatus(.none)
         likeDislike.beginCounts(youTubeLikes: nil)
@@ -117,12 +130,13 @@ extension PlaybackViewModel {
         // nor after its load fails; a queue with a next item turns Next back on below.
         relatedVideos = []
         hasNext = false
-        sponsorSegments = []
+        sponsorBlockManager.reset()
         captionsManager.reset()
         audioManager.reset()
         endCards = []
 
-        if let prev = currentVideo {
+        // A reload of the same video is no step back.
+        if addingCurrentToHistory, let prev = currentVideo, prev.id != video.id {
             history.append(prev)
         }
         currentVideo = video
@@ -143,7 +157,7 @@ extension PlaybackViewModel {
         // one-frame gap (one run-loop cycle) where the PlayerView renders with isLoading=false,
         // making the spinner invisible until the Task runs and sets it inside loadAsync().
         isLoading = true
-        session.loadTask = loadBoundTask { await self.loadAsync(video: video) }
+        session.loadTask = task(forLoad: session.generation) { await self.loadAsync(video: video) }
 
         // Prefetch now so the whole video duration is warm-up time.
         let queueIndex = video.playlistId == CurrentQueueStore.playlistID ? video.playlistIndex : nil
@@ -238,9 +252,10 @@ extension PlaybackViewModel {
                         await preloadCache.pauseForNetworkBlock()
                         // The TV sign-in still gets adaptive formats (see fetchPlayerInfoTVSamsungSignedIn);
                         // that is the only way to play. Else report the block.
-                        guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id) else {
-                            throw error
-                        }
+                        let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id)
+                        // `session` is the next video's once another load came meanwhile.
+                        guard isCurrentLoad(video) else { return }
+                        guard let signedInInfo else { throw error }
                         session.blockedWithoutHLS = true
                         info = signedInInfo
                     } else {
@@ -259,6 +274,7 @@ extension PlaybackViewModel {
                 return
             }
             playerInfo = info
+            session.iOSAnswered = !isVisionOSInfo && !session.blockedWithoutHLS
             availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
             playerLog.notice(
                 "[loadAsync] availableFormats after initial dedup: raw=\(info.formats.count) deduped=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
@@ -326,10 +342,13 @@ extension PlaybackViewModel {
             }
             // Filter the picker to heights the HLS manifest offers; fetched in the background, off the critical path.
             if let hlsURL = info.hlsURL, !isVisionOSInfo {
-                Task { [weak self] in
+                _ = loadBoundTask { [weak self] in
                     let variantURLs = await self?.fetchHLSVariantURLs(url: hlsURL) ?? [:]
-                    // A later load may have moved on: these variants are not its quality menu.
-                    guard let self, !variantURLs.isEmpty, self.isCurrentLoad(video) else { return }
+                    // A later load, or another route (VP9 and AV1 reach above the HLS stream's
+                    // 1080p), may have moved on: these variants are not its quality menu.
+                    guard let self, !variantURLs.isEmpty, self.isCurrentLoad(video),
+                        self.route.map({ $0.stream == .regular(hls: true) }) ?? true
+                    else { return }
                     self.hlsVariantURLs = variantURLs
                     let beforeCount = self.availableFormats.count
                     self.availableFormats = PlaybackQualityManager.hlsQualityOptions(
@@ -405,6 +424,9 @@ extension PlaybackViewModel {
                     shouldRetryWithFallback = hasAuthToken
                 case .httpError(403):
                     shouldRetryWithFallback = hasAuthToken
+                // iOS sent no stream URLs and VisionOS failed as well; the other clients may still play.
+                case .unavailable where apiErr.isMissingStreamURLs:
+                    shouldRetryWithFallback = true
                 default:
                     shouldRetryWithFallback = false
                 }
@@ -413,7 +435,7 @@ extension PlaybackViewModel {
             }
             if shouldRetryWithFallback {
                 playerLog.notice(
-                    "⚠️ \(error.localizedDescription) from primary client (signed-in user) — routing to exhaustiveRetry for fallback clients"
+                    "⚠️ \(error.localizedDescription) from primary client — routing to exhaustiveRetry for fallback clients"
                 )
                 session.exhaustiveRetryTask?.cancel()
                 session.exhaustiveRetryTask = loadBoundTask { [weak self] in
@@ -451,6 +473,10 @@ extension PlaybackViewModel {
         // The load, its retries (a stale exhaustiveRetry must not call replaceCurrentItem after stop() returns),
         // the upgrade, Phase 2 and the prefetch.
         session.cancelTasks()
+        cancelUpNext()
+        // A quality switch under way: its new item's handlers would restart playback or a reload.
+        qualityManager.cancel()
+        isQualityChangePending = false
         // Reset isLoading immediately so a same-video re-open via play() does not hit
         // the early-return guard in load() before the cancelled task cleans up.
         isLoading = false

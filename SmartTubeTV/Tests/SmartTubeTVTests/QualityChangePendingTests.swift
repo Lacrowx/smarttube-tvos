@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 
@@ -27,6 +28,25 @@ struct QualityChangePendingTests {
 
         await vm.qualityItemDidFail(error: refused, quality: .auto, hasAppliedH264Cap: false)
 
+        #expect(!vm.isQualityChangePending)
+    }
+}
+
+@Suite("Quality pick while loading")
+@MainActor
+struct QualityPickWhileLoadingTests {
+    @Test("A quality picked before the video's first frame leaves the loading item alone")
+    func pickWhileLoadingIsIgnored() {
+        let vm = PlaybackViewModel()
+        let loading = AVPlayerItem(url: URL(fileURLWithPath: "/dev/null"))
+        vm.player.replaceCurrentItem(with: loading)
+        vm.isLoading = true
+
+        vm.selectFormat(
+            VideoFormat(label: "720p", width: 1280, height: 720, fps: 30, mimeType: "video/mp4", url: nil))
+
+        #expect(vm.player.currentItem === loading)
+        #expect(vm.selectedFormat == nil)
         #expect(!vm.isQualityChangePending)
     }
 }

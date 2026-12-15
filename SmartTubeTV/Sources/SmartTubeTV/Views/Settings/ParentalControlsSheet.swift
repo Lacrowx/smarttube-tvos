@@ -55,11 +55,8 @@ struct ParentalControlsSheet: View {
                 title: "Enter Current PIN",
                 errorMessage: errorMessage
             ) { pin in
-                guard SettingsPINHasher.hash(pin) == store.settings.settingsPINHash else {
-                    errorMessage = "Incorrect PIN"
-                    return
-                }
-                errorMessage = nil
+                errorMessage = SettingsPINCheck.error(for: pin, expectedHash: store.settings.settingsPINHash)
+                guard errorMessage == nil else { return }
                 switch mode {
                 case .change:
                     step = .enterNew
@@ -88,7 +85,7 @@ struct ParentalControlsSheet: View {
                 errorMessage: errorMessage
             ) { pin in
                 guard pin == firstPIN else {
-                    errorMessage = "PINs didn't match. Try again."
+                    errorMessage = String(localized: "PINs didn't match. Try again.")
                     step = .enterNew
                     return
                 }

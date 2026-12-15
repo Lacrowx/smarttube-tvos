@@ -3,7 +3,8 @@
 /// AVURLAssetHTTPHeaderFieldsKey does not reliably pass through CoreMedia's HLS stack.
 /// On the way it filters the multivariant playlist to the allowed codecs and height, keeps
 /// the original-audio variants, adds the scrub-preview track and fills in missing segment
-/// durations. Media segments are not proxied: AVPlayer fetches them itself.
+/// durations. Media segments are not proxied: AVPlayer fetches them itself, the preview track's
+/// once their turn comes (`ScrubPreviews`).
 
 import AVFoundation
 import Foundation
@@ -47,6 +48,9 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     /// maps the selected variant's bandwidth back to its codec and VIDEO-RANGE.
     var lastMultivariantManifest: String? { lock.withLock { _lastMultivariantManifest } }
     private var activeTasks: [ObjectIdentifier: URLSessionDataTask] = [:]
+    private var previewPacer = RequestPacer<ObjectIdentifier>(interval: ScrubPreviews.segmentInterval)
+    private var waitingPreviewSegments: [ObjectIdentifier: (request: AVAssetResourceLoadingRequest, url: URL)] = [:]
+    private var pacingPreviewSegments: Task<Void, Never>?
 
     init(
         ua: String,
@@ -69,6 +73,10 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         else {
             proxyLog.error("[HLSProxy] unexpected scheme: \(loadingRequest.request.url?.scheme ?? "nil")")
             return false
+        }
+        if let segment = ScrubPreviews.segment(of: realURL) {
+            waitForTurn(loadingRequest, segment: segment)
+            return true
         }
 
         var request = URLRequest(url: ScrubPreviews.variant(of: realURL) ?? realURL, timeoutInterval: 30)
@@ -93,13 +101,15 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         proxyLog.notice("[HLSProxy] GET \(realURL.logDescription, privacy: .public)")
 
         let key = ObjectIdentifier(loadingRequest)
-        let task = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
-            guard let self else { return }
+        // Holds the loader until the request is answered: a released loader left AVPlayer
+        // waiting for an answer that never came.
+        let task = URLSession.shared.dataTask(with: request) { data, response, error in
             defer {
                 self.lock.lock()
                 self.activeTasks.removeValue(forKey: key)
                 self.lock.unlock()
             }
+            guard !loadingRequest.isCancelled else { return }
 
             if let error {
                 proxyLog.error("[HLSProxy] URLSession error: \(error.localizedDescription)")
@@ -173,8 +183,49 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         let key = ObjectIdentifier(loadingRequest)
         lock.lock()
         let task = activeTasks.removeValue(forKey: key)
+        waitingPreviewSegments.removeValue(forKey: key)
+        previewPacer.remove(key)
         lock.unlock()
         task?.cancel()
+    }
+
+    // MARK: Preview segments
+
+    private func waitForTurn(_ loadingRequest: AVAssetResourceLoadingRequest, segment: URL) {
+        let key = ObjectIdentifier(loadingRequest)
+        lock.withLock {
+            waitingPreviewSegments[key] = (loadingRequest, segment)
+            previewPacer.add(key)
+            if pacingPreviewSegments == nil {
+                pacingPreviewSegments = Task { [self] in await startPreviewSegmentsInTurn() }
+            }
+        }
+    }
+
+    /// Lets AVPlayer fetch each waiting preview segment in its turn, by redirecting it there.
+    private func startPreviewSegmentsInTurn() async {
+        while true {
+            let (turn, waiting) = lock.withLock {
+                let turn = previewPacer.next(now: Date())
+                switch turn {
+                case .start(let key): return (turn, waitingPreviewSegments.removeValue(forKey: key))
+                case .idle: pacingPreviewSegments = nil
+                case .wait: break
+                }
+                return (turn, nil)
+            }
+            switch turn {
+            case .idle: return
+            case .wait(let seconds): try? await Task.sleep(for: .seconds(seconds))
+            case .start:
+                guard let waiting, !waiting.request.isCancelled else { continue }
+                waiting.request.redirect = URLRequest(url: waiting.url)
+                waiting.request.response = HTTPURLResponse(
+                    url: waiting.url, statusCode: 302, httpVersion: nil,
+                    headerFields: ["Location": waiting.url.absoluteString])
+                waiting.request.finishLoading()
+            }
+        }
     }
 
     // MARK: Playlist rewriting
@@ -183,9 +234,9 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     private func servedPlaylist(_ playlist: String, from url: URL) -> String {
         let withPreviews = ScrubPreviews.added(toMultivariant: playlist, scheme: proxyScheme)
         let rewritten = rewritePlaylist(withPreviews, baseURL: url)
-        let isPreviewTrack = ScrubPreviews.variant(of: url) != nil
-        return StreamHosts.shared.reroute(
-            playlist: isPreviewTrack ? ScrubPreviews.keyframePlaylist(fromMedia: rewritten) : rewritten)
+        let rerouted = StreamHosts.shared.reroute(playlist: rewritten)
+        guard ScrubPreviews.variant(of: url) != nil else { return rerouted }
+        return ScrubPreviews.keyframePlaylist(fromMedia: rerouted, scheme: proxyScheme)
     }
 
     /// Rewrites all URI lines in an HLS M3U8 to use our proxy scheme so that
@@ -218,7 +269,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             var hasEndlist = false
 
             for rawLine in rawLines {
-                let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+                let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
                 if trimmed == "#EXTM3U" {
                     fixedLines.append(rawLine)
                     fixedLines.append("__TARGETDURATION_PLACEHOLDER__")

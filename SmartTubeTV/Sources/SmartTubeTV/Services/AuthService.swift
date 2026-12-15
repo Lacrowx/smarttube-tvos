@@ -25,6 +25,9 @@ public final class AuthService {
     public internal(set) var channels: [YouTubeChannel] = []
     /// Selected Brand Account; nil = primary account. Mirrored into ActiveChannel.shared.
     public internal(set) var activePageId: String?
+    /// Bumped when whose data the app shows changes: sign-in, sign-out, another channel.
+    /// A refreshed token for the same account leaves it alone.
+    public internal(set) var accountGeneration = 0
     public var error: Error?
 
     /// Non-nil while waiting for the user to enter the code at youtube.com/activate.
@@ -62,6 +65,9 @@ public final class AuthService {
     var tokenRefreshTask: Task<Void, Never>?
     /// True while the proactive task refreshes: a reschedule then must not cancel it.
     var proactiveRefreshRunning = false
+    /// Bumped by every schedule: a proactive task that failed after another took over (a
+    /// failed `refreshIfNeeded()` reschedules too) leaves the retries to that one.
+    var proactiveRefreshGeneration = 0
     /// The OAuth client that issued the refresh token. Nil for sign-ins stored before it was
     /// kept; those refresh with whatever `credentialsFetcher` returns.
     var tokenCredentials: YouTubeClientCredentials?
@@ -69,7 +75,7 @@ public final class AuthService {
     var sessionGeneration = 0
     /// The refresh in flight, shared by every path that refreshes (`sharedRefresh`).
     var refreshInFlight: Task<String, any Error>?
-    /// Session for the OAuth token endpoint; tests pass a stubbed one.
+    /// Session for the OAuth token endpoint and the account list; tests pass a stubbed one.
     var tokenSession = URLSession.shared
     /// First wait before a failed refresh is tried again; doubles per failure.
     var refreshRetryDelay: TimeInterval = 1
@@ -77,12 +83,12 @@ public final class AuthService {
     // State persisted across foreground/background transitions so that the
     // poll loop can be restarted without re-requesting a device code.
     private var currentDeviceCode: String?
-    private var currentInterval: TimeInterval = 5
+    var currentInterval: TimeInterval = 5
     private var currentCreds: YouTubeClientCredentials?
     private var isSigningIn: Bool = false
 
     public let tokenManager: TokenManager
-    /// Where `.activeChannelDidChange` is posted. Feed view models observe `.default`.
+    /// Where `.activeChannelDidChange` is posted. RootView observes `.default`.
     let notificationCenter: NotificationCenter
 
     // MARK: - Static endpoint URLs (known-valid literals)
@@ -214,6 +220,7 @@ public final class AuthService {
         isSignedIn = false
         pendingActivation = nil
         clearKeychain()
+        accountGeneration += 1
     }
 
     public func validAccessToken() async throws -> String {
@@ -233,6 +240,8 @@ public final class AuthService {
             ? Self.retryDelay(base: refreshRetryDelay, failures: failures)
             : max(expiry.timeIntervalSinceNow - 5 * 60, 0)
         authLog.notice("scheduleProactiveRefresh() — refreshing in \(Int(delay))s")
+        proactiveRefreshGeneration += 1
+        let generation = proactiveRefreshGeneration
         tokenRefreshTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
@@ -245,7 +254,7 @@ public final class AuthService {
                 authLog.notice("scheduleProactiveRefresh() — token refreshed ✅")
             } catch {
                 authLog.error("scheduleProactiveRefresh() failed: \(String(describing: error))")
-                guard !Task.isCancelled, self.isSignedIn else { return }
+                guard !Task.isCancelled, self.isSignedIn, generation == self.proactiveRefreshGeneration else { return }
                 self.scheduleProactiveRefresh(failures: failures + 1)
             }
         }

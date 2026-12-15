@@ -61,6 +61,20 @@ struct VideoItemRendererTableTests {
         #expect(InnerTubeAPI().parseRelatedVideos(from: json).map(\.id) == Self.expectedIDs)
     }
 
+    @Test("a video listed twice is related once")
+    func relatedSkipsRepeats() throws {
+        let item = try #require(Self.fixture("compactVideoRenderer", id: "same"))
+        let other = try #require(Self.fixture("compactVideoRenderer", id: "other"))
+        let json: [String: Any] = [
+            "secondaryResults": [
+                "results": [
+                    ["compactVideoRenderer": item], ["compactVideoRenderer": other], ["compactVideoRenderer": item],
+                ]
+            ]
+        ]
+        #expect(InnerTubeAPI().parseRelatedVideos(from: json).map(\.id) == ["same", "other"])
+    }
+
     @Test("Shorts shelves are not related videos")
     func relatedSkipsShortsShelf() throws {
         let short = try #require(Self.fixture("shortsLockupViewModel", id: "short"))

@@ -20,8 +20,8 @@ final class VideoPlayerPresenter {
     /// Plays `queue[index]` with `queue` as the Queue (Next plays on through it).
     func play(_ video: Video, queue: [Video], at index: Int) {
         Task {
-            await CurrentQueueStore.shared.replaceAll(with: queue)
-            self.video = await CurrentQueueStore.shared.videoAt(index: index) ?? video
+            let position = await CurrentQueueStore.shared.replaceAll(with: queue, around: index)
+            self.video = await CurrentQueueStore.shared.videoAt(index: position) ?? video
         }
     }
 }

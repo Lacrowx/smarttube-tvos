@@ -26,12 +26,15 @@ struct VideoActionsMenu: View {
     @Environment(TVCardPresenter.self) private var presenter: TVCardPresenter?
 
     var body: some View {
-        if let channelId = video.channelId, !channelId.isEmpty, let openChannel {
-            Button {
-                openChannel(channelId)
-            } label: {
-                Label("Open Channel", systemImage: AppSymbol.personRectangle)
+        if let channelId = VideoChannelStore.shared.channelId(of: video) {
+            if let openChannel {
+                Button {
+                    openChannel(channelId)
+                } label: {
+                    Label("Open Channel", systemImage: AppSymbol.personRectangle)
+                }
             }
+            subscribeButton(channelId)
         }
         if auth.isSignedIn {
             if playlistId == HomeFeedComposer.watchLaterPlaylistID {
@@ -92,6 +95,39 @@ struct VideoActionsMenu: View {
         return nil
     }
 
+    // MARK: - Subscribe
+
+    /// Hidden until the subscriptions list says which, and for an @handle, which YouTube takes
+    /// no subscription for.
+    @ViewBuilder private func subscribeButton(_ channelId: String) -> some View {
+        if auth.isSignedIn, channelId.hasPrefix("UC"),
+            let subscribed = SubscriptionStateStore.shared.isSubscribed(to: channelId)
+        {
+            Button {
+                setSubscribed(!subscribed, channelId: channelId)
+            } label: {
+                Label(
+                    subscribed ? "Unsubscribe" : "Subscribe",
+                    systemImage: subscribed ? AppSymbol.unsubscribe : AppSymbol.subscribe)
+            }
+        }
+    }
+
+    private func setSubscribed(_ subscribe: Bool, channelId: String) {
+        Task {
+            let succeeded = await SubscriptionStateStore.shared.setSubscribed(
+                subscribe, channelId: channelId, channel: Channel(id: channelId, title: video.channelTitle), api: api)
+            let title =
+                switch (subscribe, succeeded) {
+                case (true, true): String(localized: "Subscribed")
+                case (true, false): String(localized: "Could Not Subscribe")
+                case (false, true): String(localized: "Unsubscribed")
+                case (false, false): String(localized: "Could Not Unsubscribe")
+                }
+            showAlert(title, video.channelTitle)
+        }
+    }
+
     // MARK: - Watch Later
 
     private var removeFromWatchLaterButton: some View {
@@ -102,20 +138,19 @@ struct VideoActionsMenu: View {
             let watchLater = WatchLaterMembershipStore.shared
             guard let setVideoId = watchLater.entryToken(for: video, listedInWatchLater: true) else {
                 showAlert(
-                    String(localized: "Could Not Remove", bundle: .module),
-                    String(localized: "Missing playlist entry information for \"\(video.title)\".", bundle: .module))
+                    String(localized: "Could Not Remove"),
+                    String(localized: "Missing playlist entry information for \"\(video.title)\"."))
                 return
             }
             Task {
                 do {
                     try await watchLater.remove(video, entryToken: setVideoId, api: api)
                     showAlert(
-                        String(localized: "Removed from Watch Later", bundle: .module),
+                        String(localized: "Removed from Watch Later"),
                         String(
-                            localized: "\"\(video.title)\" was removed from your Watch Later playlist.",
-                            bundle: .module))
+                            localized: "\"\(video.title)\" was removed from your Watch Later playlist."))
                 } catch {
-                    showAlert(String(localized: "Could Not Remove", bundle: .module), error.localizedDescription)
+                    showAlert(String(localized: "Could Not Remove"), error.localizedDescription)
                 }
             }
         } label: {
@@ -128,11 +163,11 @@ struct VideoActionsMenu: View {
             do {
                 try await WatchLaterMembershipStore.shared.save(video, api: api)
                 showAlert(
-                    String(localized: "Saved to Watch Later", bundle: .module),
+                    String(localized: "Saved to Watch Later"),
                     String(
-                        localized: "\"\(video.title)\" was added to your Watch Later playlist.", bundle: .module))
+                        localized: "\"\(video.title)\" was added to your Watch Later playlist."))
             } catch {
-                showAlert(String(localized: "Could Not Save", bundle: .module), error.localizedDescription)
+                showAlert(String(localized: "Could Not Save"), error.localizedDescription)
             }
         }
     }
@@ -148,12 +183,12 @@ struct VideoActionsMenu: View {
                 switch result {
                 case .success(let playlist):
                     presenter?.alert = DownloadAlertItem(
-                        title: String(localized: "Added to Playlist", bundle: .module),
+                        title: String(localized: "Added to Playlist"),
                         message: String(
-                            localized: "\"\(video.title)\" was added to \"\(playlist.title)\".", bundle: .module))
+                            localized: "\"\(video.title)\" was added to \"\(playlist.title)\"."))
                 case .failure(let error):
                     presenter?.alert = DownloadAlertItem(
-                        title: String(localized: "Could Not Update Playlist", bundle: .module),
+                        title: String(localized: "Could Not Update Playlist"),
                         message: error.localizedDescription)
                 }
             })
@@ -171,5 +206,34 @@ struct VideoActionsMenu: View {
 
     private func showAlert(_ title: String, _ message: String) {
         presenter?.alert = DownloadAlertItem(title: title, message: message)
+    }
+}
+
+// MARK: - Channel lookup
+
+extension View {
+    /// Looks up the channel of a focused card's video, if its feed doesn't name it, so the menu
+    /// is complete by the time a long press opens it.
+    func loadsChannelForMenu(of video: Video, isFocused: Bool) -> some View {
+        modifier(MenuChannelLoader(video: video, isFocused: isFocused))
+    }
+}
+
+private struct MenuChannelLoader: ViewModifier {
+    let video: Video
+    let isFocused: Bool
+
+    /// Focus passing over a card asks for nothing; a long press takes longer than this.
+    private static let focusDelay: Duration = .milliseconds(200)
+
+    @Environment(\.innerTubeAPI) private var api
+
+    func body(content: Content) -> some View {
+        content.task(id: isFocused ? video.id : nil) {
+            guard isFocused else { return }
+            try? await Task.sleep(for: Self.focusDelay)
+            guard !Task.isCancelled else { return }
+            await VideoChannelStore.shared.loadChannelIfNeeded(of: video, api: api)
+        }
     }
 }

@@ -98,24 +98,28 @@ public actor DeArrowService {
         public let thumbnailTimestamp: Double?
     }
 
-    /// Community branding for `videoId`. An empty `BrandingInfo` when DeArrow has nothing for
-    /// the video (including a 404), and `nil` when the lookup failed (network error, 429,
-    /// 5xx, undecodable answer) so callers don't cache the miss.
+    /// Community branding for `videoId`. Like SponsorBlock's lookup, it sends only the first
+    /// characters of the video ID's SHA-256, and picks our video out of the videos sharing them.
+    /// An empty `BrandingInfo` when DeArrow has nothing for the video (including a 404), and
+    /// `nil` when the lookup failed (network error, 429, 5xx, undecodable answer) so callers
+    /// don't cache the miss.
     public func fetchBranding(videoId: String) async -> BrandingInfo? {
-        guard let url = URL(string: "\(baseURL)?videoID=\(videoId)") else { return nil }
+        guard let url = URL(string: "\(baseURL)/\(SponsorBlockService.hashPrefix(of: videoId))") else { return nil }
         switch await sponsorAPIData(session: session, url: url) {
         case .noData: return BrandingInfo(title: nil, thumbnailTimestamp: nil)
         case .failed: return nil
-        case .data(let data): return Self.parseBranding(data)
+        case .data(let data): return Self.parseBranding(data, videoId: videoId)
         }
     }
 
-    /// Picks the community title and thumbnail from a `/api/branding` response. The API
-    /// sorts submissions best first; the first one that is locked or not downvoted wins.
-    /// A winner marked `original` means the community keeps YouTube's own title or
-    /// thumbnail, so there is nothing to replace. `nil` when the answer is not a JSON object.
-    static func parseBranding(_ data: Data) -> BrandingInfo? {
-        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+    /// Picks `videoId`'s community title and thumbnail from a `/api/branding/<hash prefix>`
+    /// response, which maps each video ID to its submissions. The API sorts submissions best
+    /// first; the first one that is locked or not downvoted wins. A winner marked `original`
+    /// means the community keeps YouTube's own title or thumbnail, so there is nothing to
+    /// replace. `nil` when the answer is not a JSON object.
+    static func parseBranding(_ data: Data, videoId: String) -> BrandingInfo? {
+        guard let videos = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        let json = videos[videoId] as? [String: Any] ?? [:]
         func best(_ key: String) -> [String: Any]? {
             let winner = (json[key] as? [[String: Any]])?.first {
                 ($0["locked"] as? Bool ?? false) || ($0["votes"] as? Int ?? 0) >= 0
@@ -129,7 +133,9 @@ public actor DeArrowService {
     }
 
     /// The DeArrow thumbnail server's frame of `videoId` at `timestamp` seconds. It answers
-    /// 204 with no image while the frame is not rendered yet, so callers need a fallback.
+    /// 204 with no image while the frame is not rendered yet, so callers need a fallback. The
+    /// server takes only the video ID itself, so it learns which videos are shown (Settings ›
+    /// DeArrow Thumbnails).
     public static func thumbnailURL(videoId: String, timestamp: Double) -> URL? {
         var comps = URLComponents(string: "https://dearrow-thumb.ajay.app/api/v1/getThumbnail")
         comps?.queryItems = [

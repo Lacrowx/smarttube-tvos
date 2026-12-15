@@ -96,10 +96,14 @@ extension AuthService {
         Task { await tokenManager.setClientCredentials(creds) }
     }
 
-    /// Called when a signed-in request came back 401: refreshes now, whatever the stored
-    /// expiry says, and returns the new token (nil when signed out or the refresh failed).
+    /// Called when a signed-in request came back 401 for `rejected`: refreshes now, whatever the
+    /// stored expiry says, and returns the new token (nil when signed out or the refresh failed).
     /// Requests that hit a 401 while a refresh runs share it.
-    public func refreshAfterUnauthorized() async -> String? {
+    public func refreshAfterUnauthorized(rejecting rejected: String) async -> String? {
+        // Sent before the last refresh finished: its token is already replaced.
+        if let current = accessToken, current != rejected, let expiry = tokenExpiry, expiry > Date() {
+            return current
+        }
         guard refreshInFlight != nil || isSignedIn else { return nil }
         do {
             return try await sharedRefresh(maxAttempts: 1)

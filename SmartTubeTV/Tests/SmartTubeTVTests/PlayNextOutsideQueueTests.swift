@@ -53,6 +53,23 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.videoEnded == false)
         }
 
+        @Test("The end of a short leaves the Play Next pick for the regular player")
+        func shortEndKeepsPick() async {
+            await CurrentQueueStore.shared.clear()
+            defer { Task { await CurrentQueueStore.shared.clear() } }
+            await CurrentQueueStore.shared.insertAfterPlaying(
+                Video(id: "picked", title: "Picked", channelTitle: "Ch"))
+
+            let vm = makeViewModel(autoplay: false)
+            let short = vm.currentVideo?.id
+            vm.playsPlayNextPickAtEnd = false
+            await vm.advanceAfterPlaybackEnd()
+
+            #expect(vm.currentVideo?.id == short)
+            #expect(vm.videoEnded)
+            #expect(await CurrentQueueStore.shared.takeUpNext(excluding: nil)?.id == "picked")
+        }
+
         @Test("Without a Play Next pick, Next Video still plays the first related video")
         func nextVideoWithoutPickPlaysRelated() async {
             await CurrentQueueStore.shared.clear()
