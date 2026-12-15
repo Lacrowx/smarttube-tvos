@@ -62,6 +62,12 @@ final class PlaybackSession {
     @ObservationIgnored var iOSAnswered = false
     /// A reload of a video whose item failed while paused: the new item stays paused.
     @ObservationIgnored var startsPaused = false
+    /// The clients whose stream failed mid-play once; a second failure puts the client in
+    /// `refusedSources`.
+    @ObservationIgnored var sourcesFailedMidPlay: Set<FallbackSource> = []
+    /// The clients whose files the CDN kept refusing mid-play, even after a reload with fresh
+    /// URLs: the reloads of this load ask the others.
+    @ObservationIgnored var refusedSources: Set<FallbackSource> = []
     /// The video's item while the audio-only item plays, to go back to.
     @ObservationIgnored var videoItemBeforeAudioOnly: AVPlayerItem?
 

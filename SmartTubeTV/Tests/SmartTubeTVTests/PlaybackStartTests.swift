@@ -168,6 +168,29 @@ extension CurrentQueueStoreSharedSuites {
             #expect(!vm.session.startsPaused)
         }
 
+        @Test("A source whose stream fails again after a reload is skipped by the next reload")
+        func refusedSourceIsSkipped() async {
+            let api = FakePlaybackAPI()
+            let vm = PlaybackFixtures.player(api: api)
+            let video = PlaybackFixtures.video("v")
+            vm.currentVideo = video
+            let visionOS = PlaybackRoute(.attempt(StreamAttempt(.visionOS, .firstChoice, .hls)))
+
+            // Fails mid-play, reloads (no client answers here), and fails again on VisionOS.
+            for _ in 0..<2 {
+                let failed = Self.installedItem(in: vm)
+                vm.playingItem = failed
+                vm.route = visionOS
+                vm.recoverFromPlaybackFailure(of: failed, error: nil, trigger: "failed to play to end")
+                await vm.session.exhaustiveRetryTask?.value
+            }
+
+            let asked = await api.requests.filter { $0.hasSuffix(" \(video.id)") }
+            // The first reload asks VisionOS again, with fresh URLs; the second one doesn't.
+            #expect(asked.filter { $0 == "VisionOS \(video.id)" }.count == 1)
+            #expect(asked.filter { $0 == "iOSGoogleApp \(video.id)" }.count == 2)
+        }
+
         @Test("A start records its route, and the next load clears it")
         func startRecordsRoute() async {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())

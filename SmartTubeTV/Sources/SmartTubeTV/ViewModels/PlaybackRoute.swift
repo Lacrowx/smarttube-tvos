@@ -39,6 +39,16 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         return nil
     }
 
+    /// The client whose answer's files the stream plays, where another client could replace
+    /// it: the attempt's client, or VisionOS for its AV1 files.
+    var answeringSource: FallbackSource? {
+        switch stream {
+        case .attempt(let attempt): attempt.source
+        case .av1(blocked: false): .visionOS
+        case .regular, .av1(blocked: true), .webM: nil
+        }
+    }
+
     /// The route shown to the user after a network block; nil when the stream came the normal way.
     var blockedNetworkRoute: BlockedNetworkRoute? {
         switch stream {

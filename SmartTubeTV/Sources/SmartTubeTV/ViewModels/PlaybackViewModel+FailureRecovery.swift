@@ -79,6 +79,7 @@ extension PlaybackViewModel {
             playerLog.error("\(failure) already reloaded \(reloads) times, leaving it stopped")
             return
         }
+        noteMidPlayFailure(of: route?.answeringSource)
         playerLog.notice("\(failure) reloading where it stopped")
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
@@ -99,10 +100,24 @@ extension PlaybackViewModel {
         let isLive = playerInfo?.video.isLive ?? video.isLive
         session.savedPositionToRestore = ReloadPosition.resume(
             current: currentTime, pending: session.savedPositionToRestore, isLive: isLive)
-        // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality.
-        if await tryTVPreferredCodecPlayback(video: video) { return }
+        // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality. They
+        // play VisionOS's answer, unless the network is blocked.
+        if !session.refusedSources.contains(.visionOS) || session.blockedWithoutHLS,
+            await tryTVPreferredCodecPlayback(video: video)
+        {
+            return
+        }
         guard !Task.isCancelled else { return }
         await reloadInPlace(video: video, originalError: error)
+    }
+
+    /// A client's stream failing again after a reload with fresh URLs is refused for the rest of
+    /// the load: some videos' files are refused for a while, and another client's may play.
+    private func noteMidPlayFailure(of source: FallbackSource?) {
+        guard let source else { return }
+        if session.sourcesFailedMidPlay.insert(source).inserted { return }
+        session.refusedSources.insert(source)
+        playerLog.notice("[recovery] \(source.profile.name) refused again — the reload asks another source")
     }
 
     /// One error-log entry for the device log: status, domain, comment, server and itag.

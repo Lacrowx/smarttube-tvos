@@ -35,7 +35,7 @@ extension PlaybackViewModel {
             if pass > 1 { forgetVisionOSAnswer() }
 
             var sawNetworkError = false
-            for source in FallbackCascade.sources {
+            for source in FallbackCascade.sources where !session.refusedSources.contains(source) {
                 guard isCurrentLoad(video) else { return }
                 do {
                     if try await playFallbackSource(source, video: video, pass: pass) { return }
