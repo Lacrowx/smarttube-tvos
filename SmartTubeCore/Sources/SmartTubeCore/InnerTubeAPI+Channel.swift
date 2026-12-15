@@ -357,21 +357,7 @@ extension InnerTubeAPI {
                 if let ep = navigationEndpoint?["watchEndpoint"] as? [String: Any] { return ep }
                 return nil
             }()
-            let channelId: String? =
-                watchEndpoint?["channelId"] as? String
-                ?? (onSelectCommand?["browseEndpoint"] as? [String: Any])?["browseId"] as? String
-                ?? {
-                    guard
-                        let showMenu = (tile["onLongPressCommand"] as? [String: Any])?["showMenuCommand"]
-                            as? [String: Any],
-                        let subtitleText = (showMenu["subtitle"] as? [String: Any])?["simpleText"] as? String,
-                        let atIndex = subtitleText.firstIndex(of: "@")
-                    else { return nil }
-                    return subtitleText[atIndex...]
-                        .components(separatedBy: .whitespacesAndNewlines)
-                        .first
-                        .map { String($0) }
-                }()
+            let channelId = Self.tileChannelId(tile, watchEndpoint: watchEndpoint)
             guard let channelId, !channelId.isEmpty else { return nil }
 
             let tileMetadata = (tile["metadata"] as? [String: Any])?["tileMetadataRenderer"] as? [String: Any]

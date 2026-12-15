@@ -121,6 +121,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func addToPlaylist(playlistId: String, videoId: String) {}
     func removeFromPlaylist(playlistId: String, setVideoId: String) {}
     func fetchSubscribedChannels() -> [Channel] { [] }
+    func fetchFeedbackPanelTokens(_ panel: FeedbackPanelRef) -> FeedbackPanelTokens { FeedbackPanelTokens() }
     func subscribe(channelId: String) {}
     func unsubscribe(channelId: String) {}
     func fetchChannelThumbnailURL(channelId: String) -> URL? { nil }

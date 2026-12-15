@@ -24,6 +24,9 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func fetchHistory(continuationToken: String?) async throws -> VideoGroup
     func fetchShorts() async throws -> VideoGroup
 
+    /// What a TV home tile's long-press panel offers.
+    func fetchFeedbackPanelTokens(_ panel: FeedbackPanelRef) async throws -> FeedbackPanelTokens
+
     // MARK: Library
     func fetchUserPlaylists() async throws -> [PlaylistInfo]
     /// Adds a video to one of the signed-in account's playlists.

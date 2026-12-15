@@ -26,7 +26,7 @@ struct VideoActionsMenu: View {
     @Environment(TVCardPresenter.self) private var presenter: TVCardPresenter?
 
     var body: some View {
-        if let channelId = video.channelId, !channelId.isEmpty, let openChannel {
+        if let channelId = VideoChannelStore.shared.channelId(of: video), let openChannel {
             Button {
                 openChannel(channelId)
             } label: {
@@ -170,5 +170,34 @@ struct VideoActionsMenu: View {
 
     private func showAlert(_ title: String, _ message: String) {
         presenter?.alert = DownloadAlertItem(title: title, message: message)
+    }
+}
+
+// MARK: - Channel lookup
+
+extension View {
+    /// Looks up the channel of a focused card's video, if its feed doesn't name it, so the menu
+    /// is complete by the time a long press opens it.
+    func loadsChannelForMenu(of video: Video, isFocused: Bool) -> some View {
+        modifier(MenuChannelLoader(video: video, isFocused: isFocused))
+    }
+}
+
+private struct MenuChannelLoader: ViewModifier {
+    let video: Video
+    let isFocused: Bool
+
+    /// Focus passing over a card asks for nothing; a long press takes longer than this.
+    private static let focusDelay: Duration = .milliseconds(200)
+
+    @Environment(\.innerTubeAPI) private var api
+
+    func body(content: Content) -> some View {
+        content.task(id: isFocused ? video.id : nil) {
+            guard isFocused else { return }
+            try? await Task.sleep(for: Self.focusDelay)
+            guard !Task.isCancelled else { return }
+            await VideoChannelStore.shared.loadChannelIfNeeded(of: video, api: api)
+        }
     }
 }

@@ -74,6 +74,7 @@ struct TVFeaturedView: View {
         .buttonStyle(TVFeaturedCardStyle())
         .focused($isFocused)
         .contextMenu { VideoActionsMenu(video: current.video, context: .featured) }
+        .loadsChannelForMenu(of: current.video, isFocused: isFocused)
         .onMoveCommand { direction in
             switch direction {
             case .right: step(by: 1)

@@ -347,22 +347,7 @@ extension InnerTubeAPI {
             return extractText(text) ?? ""
         }()
 
-        // channelId: watchEndpoint.channelId (primary) or onSelectCommand.browseEndpoint.browseId (secondary)
-        // Fallback: extract @handle from onLongPressCommand.showMenuCommand.subtitle.simpleText
-        // TV client subtitle format: "ChannelName • @handle" — YouTube browse API accepts @handle as browseId.
-        let channelId: String? = {
-            if let id = watchEndpoint?["channelId"] as? String { return id }
-            if let id = (onSelectCommand?["browseEndpoint"] as? [String: Any])?["browseId"] as? String { return id }
-            guard let showMenu = (tile["onLongPressCommand"] as? [String: Any])?["showMenuCommand"] as? [String: Any],
-                let subtitleText = (showMenu["subtitle"] as? [String: Any])?["simpleText"] as? String,
-                let atIndex = subtitleText.firstIndex(of: "@")
-            else { return nil }
-            let handle = subtitleText[atIndex...]
-                .components(separatedBy: .whitespacesAndNewlines)
-                .first
-                .map { String($0) }
-            return handle
-        }()
+        let channelId = Self.tileChannelId(tile, watchEndpoint: watchEndpoint)
 
         // thumbnail: header.tileHeaderRenderer.thumbnail.thumbnails — Android: TileItem.getThumbnails()
         let tileHeader = (tile["header"] as? [String: Any])?["tileHeaderRenderer"] as? [String: Any]
@@ -546,6 +531,33 @@ extension InnerTubeAPI {
             badges: [],
             feedbackPanel: FeedbackPanelRef.parse(fromTile: tile)
         )
+    }
+
+    /// A tile's channel: in its watchEndpoint, else the "Go to channel" item of its long-press menu,
+    /// else the @handle in that menu's subtitle ("ChannelName • @handle"). The TV home feed's tiles
+    /// have none of them, only a panel to load (`FeedbackPanelRef`, `VideoChannelStore`).
+    nonisolated static func tileChannelId(_ tile: [String: Any], watchEndpoint: [String: Any]?) -> String? {
+        if let id = watchEndpoint?["channelId"] as? String { return id }
+        let onSelectCommand = tile["onSelectCommand"] as? [String: Any]
+        if let id = (onSelectCommand?["browseEndpoint"] as? [String: Any])?["browseId"] as? String { return id }
+        guard let showMenu = (tile["onLongPressCommand"] as? [String: Any])?["showMenuCommand"] as? [String: Any]
+        else { return nil }
+        let menu = (showMenu["menu"] as? [String: Any])?["menuRenderer"] as? [String: Any]
+        for item in menu?["items"] as? [[String: Any]] ?? [] {
+            let endpoint = (item["menuNavigationItemRenderer"] as? [String: Any])?["navigationEndpoint"]
+            if let id = channelBrowseId(in: endpoint) { return id }
+        }
+        guard let subtitle = (showMenu["subtitle"] as? [String: Any])?["simpleText"] as? String,
+            let atIndex = subtitle.firstIndex(of: "@")
+        else { return nil }
+        return subtitle[atIndex...].components(separatedBy: .whitespacesAndNewlines).first
+    }
+
+    /// The `UC…` ID of a command that opens a channel.
+    nonisolated static func channelBrowseId(in command: Any?) -> String? {
+        let browseEndpoint = (command as? [String: Any])?["browseEndpoint"] as? [String: Any]
+        guard let id = browseEndpoint?["browseId"] as? String, id.hasPrefix("UC") else { return nil }
+        return id
     }
 
     /// Depth-limited search for a playlist-entry token (`playlistSetVideoId` or `setVideoId`)

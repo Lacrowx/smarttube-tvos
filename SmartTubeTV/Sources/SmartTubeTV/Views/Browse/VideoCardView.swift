@@ -102,6 +102,7 @@ public struct VideoCardView: View {
             .buttonStyle(.borderless)
             .focused($isFocused)
         )
+        .loadsChannelForMenu(of: video, isFocused: isFocused)
         .onAppear { feedLog.info("[feed] id=\(self.video.id) title=\(self.video.title)") }
         .onChange(of: isFocused) { _, newValue in
             focusLog.info("[VideoCard] isFocused=\(newValue) id=\(self.video.id)")
