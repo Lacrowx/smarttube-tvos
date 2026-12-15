@@ -20,6 +20,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     private(set) var requests: [String] = []
     private var answers: [String: Result<PlayerInfo, any Error>] = [:]
     private var searchVideos: [Video] = []
+    private var watchPageEndCards: [EndCard] = []
     private var heldKeys: Set<String> = []
     private var held: [String: CheckedContinuation<Void, Never>] = [:]
     private var arrivalWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
@@ -30,6 +31,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     }
 
     func answerSearch(with videos: [Video]) { searchVideos = videos }
+
+    func answerEndCards(with cards: [EndCard]) { watchPageEndCards = cards }
 
     /// The request recorded as `key` waits for `release(key)`.
     func hold(_ key: String) { heldKeys.insert(key) }
@@ -87,7 +90,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
         await record("search \(query)")
         return VideoGroup(title: query, videos: searchVideos)
     }
-    func fetchEndCards(videoId: String) throws -> [EndCard] { [] }
+    func fetchEndCards(videoId: String) throws -> [EndCard] { watchPageEndCards }
     func fetchAuthenticatedTrackingURLs(videoId: String) -> PlaybackTrackingURLs? { nil }
     // swiftlint:disable:next function_parameter_count
     func reportPlaybackStarted(

@@ -108,6 +108,31 @@ extension CurrentQueueStoreSharedSuites {
             #expect(await api.requests.filter { $0 == "next \(video.id)" }.count == 1)
         }
 
+        @Test("Fresh end cards replace a stale cached list for the playing video", .timeLimit(.minutes(1)))
+        func staleEndCardsAreReplaced() async {
+            let api = FakePlaybackAPI()
+            let cache = FakePreloadCache()
+            let video = PlaybackFixtures.video("v")
+            let card = EndCard(
+                id: "card", style: .video, videoId: "next", title: "Next", thumbnailURL: nil, left: 0, top: 0,
+                width: 30, aspectRatio: 16 / 9, startMs: 1000, endMs: 5000)
+            await api.answerEndCards(with: [card])
+            await cache.preload(
+                CachedVideoData(
+                    playerInfo: nil, trackingURLs: nil, nextInfo: nil, endCards: [], sponsorSegments: nil,
+                    deArrowBranding: nil, staleFields: [.endCards]),
+                for: video.id)
+            let vm = PlaybackFixtures.player(api: api, cache: cache)
+            vm.load(video: video)
+            await vm.session.loadTask?.value
+
+            let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
+            await vm.session.phase2Task?.value
+
+            await waitUntil { vm.endCards.map(\.id) == ["card"] }
+        }
+
         @Test("Stalls are counted per item")
         func stallsCountedPerItem() async {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())

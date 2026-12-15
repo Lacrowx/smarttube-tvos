@@ -132,10 +132,13 @@ extension PlaybackViewModel {
             playerLog.notice("SWR: endCards stale — using cached, revalidating in background")
             endCards = staleCards
             let videoId = video.id
-            Task(priority: .background) { [api = self.api, preloadCache = self.preloadCache] in
-                if let fresh = try? await api.fetchEndCards(videoId: videoId) {
-                    await preloadCache.store(endCards: fresh, for: videoId)
-                }
+            Task(priority: .background) { [weak self, api = self.api, preloadCache = self.preloadCache] in
+                guard let fresh = try? await api.fetchEndCards(videoId: videoId) else { return }
+                await preloadCache.store(endCards: fresh, for: videoId)
+                // The cached list can be outdated or empty: the fresh one is for this video too.
+                guard let self, self.currentVideo?.id == videoId else { return }
+                self.endCards = fresh
+                playerLog.notice("endCards: \(fresh.count) from the watch page (revalidated)")
             }
         } else if !info.endCards.isEmpty {
             endCards = info.endCards
