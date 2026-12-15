@@ -26,12 +26,15 @@ struct VideoActionsMenu: View {
     @Environment(TVCardPresenter.self) private var presenter: TVCardPresenter?
 
     var body: some View {
-        if let channelId = VideoChannelStore.shared.channelId(of: video), let openChannel {
-            Button {
-                openChannel(channelId)
-            } label: {
-                Label("Open Channel", systemImage: AppSymbol.personRectangle)
+        if let channelId = VideoChannelStore.shared.channelId(of: video) {
+            if let openChannel {
+                Button {
+                    openChannel(channelId)
+                } label: {
+                    Label("Open Channel", systemImage: AppSymbol.personRectangle)
+                }
             }
+            subscribeButton(channelId)
         }
         if auth.isSignedIn {
             if playlistId == HomeFeedComposer.watchLaterPlaylistID {
@@ -90,6 +93,39 @@ struct VideoActionsMenu: View {
     private var playlistId: String? {
         if case .card(let playlistId) = context { return playlistId }
         return nil
+    }
+
+    // MARK: - Subscribe
+
+    /// Hidden until the subscriptions list says which, and for an @handle, which YouTube takes
+    /// no subscription for.
+    @ViewBuilder private func subscribeButton(_ channelId: String) -> some View {
+        if auth.isSignedIn, channelId.hasPrefix("UC"),
+            let subscribed = SubscriptionStateStore.shared.isSubscribed(to: channelId)
+        {
+            Button {
+                setSubscribed(!subscribed, channelId: channelId)
+            } label: {
+                Label(
+                    subscribed ? "Unsubscribe" : "Subscribe",
+                    systemImage: subscribed ? AppSymbol.unsubscribe : AppSymbol.subscribe)
+            }
+        }
+    }
+
+    private func setSubscribed(_ subscribe: Bool, channelId: String) {
+        Task {
+            let succeeded = await SubscriptionStateStore.shared.setSubscribed(
+                subscribe, channelId: channelId, channel: Channel(id: channelId, title: video.channelTitle), api: api)
+            let title =
+                switch (subscribe, succeeded) {
+                case (true, true): String(localized: "Subscribed")
+                case (true, false): String(localized: "Could Not Subscribe")
+                case (false, true): String(localized: "Unsubscribed")
+                case (false, false): String(localized: "Could Not Unsubscribe")
+                }
+            showAlert(title, video.channelTitle)
+        }
     }
 
     // MARK: - Watch Later

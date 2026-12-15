@@ -37,6 +37,7 @@ public final class AppServices {
     /// The signed-in account changed (or its token was refreshed).
     func authTokenChanged(_ token: String?) async {
         await api.setAuthToken(token)
+        if token != nil { await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
     }
 
     /// Another account, or none (`AuthService.accountGeneration`). The feeds hear of it only
@@ -49,6 +50,7 @@ public final class AppServices {
         // Cached like status and tracking URLs belong to the previous account.
         await VideoPreloadCache.shared.evictAuthSensitiveData()
         NotificationCenter.default.post(name: .accountDidChange, object: nil, userInfo: ["signedIn": token != nil])
+        if token != nil { await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
     }
 }
 
