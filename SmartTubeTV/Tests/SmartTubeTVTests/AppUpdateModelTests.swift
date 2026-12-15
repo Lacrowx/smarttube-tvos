@@ -8,6 +8,7 @@ import Testing
 private final class ServerCalls: @unchecked Sendable {
     var followed: [UpdateChannel] = []
     var updatedOn: [UpdateChannel] = []
+    var builds: [String] = []
 }
 
 private struct FakeServer: UpdateServer {
@@ -24,7 +25,10 @@ private struct FakeServer: UpdateServer {
         return try JSONDecoder().decode(ATVLoadlyClient.App.self, from: Self.record)
     }
     func follow(_ channel: UpdateChannel, app: ATVLoadlyClient.App) { calls.followed.append(channel) }
-    func startUpdate(of app: ATVLoadlyClient.App, channel: UpdateChannel) { calls.updatedOn.append(channel) }
+    func startUpdate(of app: ATVLoadlyClient.App, to update: AppUpdate, channel: UpdateChannel) {
+        calls.updatedOn.append(channel)
+        calls.builds.append(update.buildID)
+    }
     func isInstalling(_ app: ATVLoadlyClient.App) throws -> Bool {
         if unanswered { throw URLError(.timedOut) }
         return installing
@@ -36,7 +40,7 @@ private struct FakeServer: UpdateServer {
 private final class World {
     let defaults: UserDefaults
     var now = Date(timeIntervalSince1970: 1_800_000_000)
-    var release: AppUpdate? = AppUpdate(version: "5.9", sections: [])
+    var release: AppUpdate? = AppUpdate(version: "5.9", buildID: "59", sections: [])
     var offline = false
     var fetches = 0
     var fetchedChannels: [UpdateChannel] = []
@@ -83,6 +87,11 @@ private final class World {
     func checkAndShow() async {
         await model.checkIfDue()
         model.showPending()
+    }
+
+    func install(typedAddress: String? = nil) async {
+        guard let release else { return }
+        await model.install(release, typedAddress: typedAddress)
     }
 }
 
@@ -160,10 +169,10 @@ struct AppUpdateModelTests {
     func serverFollowsChannel() async throws {
         let world = try World()
         try world.startServer()
-        await world.model.install()
+        await world.install()
         let calls = try #require(world.server?.calls)
         await world.model.choose(.beta)
-        await world.model.install()
+        await world.install()
         #expect(calls.followed == [.beta])
         #expect(calls.updatedOn == [.stable, .beta])
     }
@@ -172,7 +181,7 @@ struct AppUpdateModelTests {
     func switchDropsPending() async throws {
         let world = try World()
         await world.model.choose(.beta)
-        world.release = AppUpdate(version: "5.9-beta.1", sections: [])
+        world.release = AppUpdate(version: "5.9-beta.1", buildID: "58", sections: [])
         await world.model.checkIfDue()
         await world.model.choose(.stable)
         world.release = nil
@@ -200,7 +209,7 @@ struct AppUpdateModelTests {
     func channelSyncedLater() async throws {
         let world = try World()
         try world.startServer()
-        await world.model.install()
+        await world.install()
         let server = world.server
         world.server = nil
         await world.model.choose(.beta)
@@ -235,14 +244,14 @@ struct AppUpdateModelTests {
     func findsServer() async throws {
         let world = try World()
         try world.startServer()
-        await world.model.install()
+        await world.install()
         #expect(world.searches.map(\.count) == [254])
         #expect(world.stepsWhileWaiting.allSatisfy { $0 == .installing })
         #expect(!world.stepsWhileWaiting.isEmpty)
 
         world.restart()
         world.searches = []
-        await world.model.install()
+        await world.install()
         #expect(world.searches == [["http://192.168.1.5:5533"]])
     }
 
@@ -250,10 +259,10 @@ struct AppUpdateModelTests {
     func serverMoved() async throws {
         let world = try World()
         try world.startServer()
-        await world.model.install()
+        await world.install()
         world.server = FakeServer(baseURL: try #require(URL(string: "http://192.168.1.6:5533")))
         world.searches = []
-        await world.model.install()
+        await world.install()
         #expect(world.searches.map(\.count) == [1, 254])
         #expect(world.model.step == .failed("atvloadly didn't install the update. Its log shows why."))
     }
@@ -261,7 +270,7 @@ struct AppUpdateModelTests {
     @Test("Without atvloadly, the set-up page")
     func notFound() async throws {
         let world = try World()
-        await world.model.install()
+        await world.install()
         #expect(world.model.step == .setUp(.notFound))
         #expect(world.model.addressPrefix == "192.168.1.")
     }
@@ -269,7 +278,7 @@ struct AppUpdateModelTests {
     @Test("A typed address is the only one tried")
     func typedAddress() async throws {
         let world = try World()
-        await world.model.install(typedAddress: "192.168.1.7")
+        await world.install(typedAddress: "192.168.1.7")
         #expect(world.searches == [["http://192.168.1.7:5533"]])
         #expect(world.model.step == .setUp(.noAnswer(at: "192.168.1.7")))
     }
@@ -278,7 +287,7 @@ struct AppUpdateModelTests {
     func notInstalledByIt() async throws {
         let world = try World()
         try world.startServer(failure: .notInstalledByIt)
-        await world.model.install()
+        await world.install()
         let url = try #require(world.server?.baseURL)
         #expect(world.model.step == .setUp(.notInstalledByIt(url)))
     }
@@ -287,7 +296,7 @@ struct AppUpdateModelTests {
     func installFailed() async throws {
         let world = try World()
         try world.startServer()
-        await world.model.install()
+        await world.install()
         #expect(world.model.step == .failed("atvloadly didn't install the update. Its log shows why."))
         #expect(world.quits == 0)
     }
@@ -297,18 +306,19 @@ struct AppUpdateModelTests {
         let world = try World()
         try world.startServer(installing: true)
         await world.checkAndShow()
-        await world.model.install()
+        await world.install()
         #expect(world.quits == 1)
+        #expect(world.server?.calls.builds == ["59"])
     }
 
     @Test("An atvloadly that didn't install SmartTube is not remembered")
     func refusingServerIsNotRemembered() async throws {
         let world = try World()
         try world.startServer(failure: .notInstalledByIt)
-        await world.model.install()
+        await world.install()
         world.restart()
         world.searches = []
-        await world.model.install()
+        await world.install()
         #expect(world.searches.map(\.count) == [254])
     }
 
@@ -318,7 +328,7 @@ struct AppUpdateModelTests {
         try world.startServer()
         world.server?.unanswered = true
         await world.checkAndShow()
-        await world.model.install()
+        await world.install()
         #expect(world.quits == 1)
     }
 
@@ -326,7 +336,7 @@ struct AppUpdateModelTests {
     func keepWatching() async throws {
         let world = try World()
         try world.startServer(installing: true)
-        await world.model.install()
+        await world.install()
         #expect(world.quits == 0)
     }
 }

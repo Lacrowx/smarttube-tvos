@@ -164,9 +164,9 @@ final class AppUpdateModel {
 
     // MARK: - Installing
 
-    /// Installs the update with atvloadly: at `typedAddress`, else where it last was, else
+    /// Installs `update` with atvloadly: at `typedAddress`, else where it last was, else
     /// wherever it is on the network.
-    func install(typedAddress: String? = nil) async {
+    func install(_ update: AppUpdate, typedAddress: String? = nil) async {
         guard step != .searching, step != .installing else { return }
         step = .searching
         guard let server = await findServer(typedAddress: typedAddress) else {
@@ -177,7 +177,7 @@ final class AppUpdateModel {
             let app = try await server.installedApp(bundleID: bundleID, tvAddress: tvAddress())
             // Remembered only once it knows this app: any host can answer on the port.
             defaults.set(server.baseURL.absoluteString, forKey: Key.serverAddress)
-            try await server.startUpdate(of: app, channel: channel)
+            try await server.startUpdate(of: app, to: update, channel: channel)
             defaults.removeObject(forKey: Key.channelUnsynced)
             step = .installing
             await waitForInstall(of: app, by: server)

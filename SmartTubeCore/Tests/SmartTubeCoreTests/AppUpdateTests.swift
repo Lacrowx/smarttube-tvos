@@ -12,7 +12,7 @@ private final class UnavailableURLProtocol: URLProtocol, @unchecked Sendable {
         guard let url = request.url,
             let response = HTTPURLResponse(url: url, statusCode: 503, httpVersion: nil, headerFields: nil)
         else { return }
-        let body = #"[{"tag_name":"99.0","assets":[{"name":"SmartTube.ipa"}]}]"#
+        let body = #"[{"tag_name":"99.0","assets":[{"id":1,"name":"SmartTube.ipa"}]}]"#
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -35,9 +35,11 @@ struct AppUpdateTests {
     }
 
     private func releaseJSON(
-        _ tag: String, notes: String? = nil, files: [String] = ["SmartTube-5.9.ipa"], draft: Bool = false
+        _ tag: String, notes: String? = nil, files: [String] = ["SmartTube-5.9.ipa"], firstFileID: Int = 1,
+        draft: Bool = false
     ) -> [String: Any] {
-        ["tag_name": tag, "assets": files.map { ["name": $0] }, "body": notes ?? NSNull(), "draft": draft]
+        let assets = files.enumerated().map { ["id": firstFileID + $0.offset, "name": $0.element] as [String: Any] }
+        return ["tag_name": tag, "assets": assets, "body": notes ?? NSNull(), "draft": draft]
     }
 
     private func release(_ tag: String, notes: String? = nil, files: [String] = ["SmartTube-5.9.ipa"]) throws -> Data {
@@ -78,6 +80,18 @@ struct AppUpdateTests {
         #expect(try newest(of: releases, installed: "6.0.1")?.version == "6.1-beta.2")
         let released = [releaseJSON("v6.1")] + releases
         #expect(try newest(of: released, installed: "6.1-beta.2")?.version == "6.1")
+    }
+
+    @Test("An update names its own .ipa, whatever the order of GitHub's list and of the files")
+    func namesBuild() throws {
+        let releases = [
+            releaseJSON("v6.0.1", firstFileID: 10),
+            releaseJSON("v6.1-beta.1", files: ["notes.txt", "SmartTube-6.1-beta.1.ipa"], firstFileID: 20),
+            releaseJSON("v6.0", firstFileID: 30),
+        ]
+        let update = try #require(try newest(of: releases, installed: "6.0.1"))
+        #expect(update.version == "6.1-beta.1")
+        #expect(update.buildID == "21")
     }
 
     @Test("Betas skip drafts and releases without an .ipa")

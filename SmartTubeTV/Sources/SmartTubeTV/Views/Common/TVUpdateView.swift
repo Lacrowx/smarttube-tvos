@@ -69,7 +69,7 @@ struct TVUpdateView: View {
 
     private func buttons(install title: LocalizedStringKey, skippable: Bool) -> some View {
         VStack(alignment: .leading, spacing: 28) {
-            Button(title) { Task { await model.install() } }
+            Button(title) { Task { await model.install(update) } }
                 .primaryActionButtonStyle()
                 .accessibilityIdentifier(AccessibilityID.updateInstall)
             laterButton
@@ -142,7 +142,7 @@ struct TVUpdateView: View {
 
     private func connect() {
         guard ATVLoadlyClient.address(from: address) != nil else { return }
-        Task { await model.install(typedAddress: address) }
+        Task { await model.install(update, typedAddress: address) }
     }
 
     private func codeContent(_ reason: AppUpdateModel.SetUpReason) -> String {

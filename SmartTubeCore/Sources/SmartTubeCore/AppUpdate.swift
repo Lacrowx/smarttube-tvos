@@ -18,13 +18,16 @@ public struct AppUpdate: Equatable, Sendable, Identifiable {
     }
 
     public let version: String
+    /// GitHub's ID of the release's .ipa, which tells atvloadly exactly what to install.
+    public let buildID: String
     /// What the release is mainly about, if its notes open with that.
     public let summary: String?
     public let sections: [Section]
     public var id: String { version }
 
-    public init(version: String, summary: String? = nil, sections: [Section]) {
+    public init(version: String, buildID: String, summary: String? = nil, sections: [Section]) {
         self.version = version
+        self.buildID = buildID
         self.summary = summary
         self.sections = sections
     }
@@ -60,11 +63,15 @@ public struct AppUpdate: Equatable, Sendable, Identifiable {
     }
 
     private struct GitHubRelease: Decodable {
-        struct Asset: Decodable { let name: String }
+        struct Asset: Decodable {
+            let id: Int
+            let name: String
+        }
         let tag: String
         let body: String?
         let assets: [Asset]
         let draft: Bool?
+        var ipa: Asset? { assets.first { $0.name.hasSuffix(".ipa") } }
 
         enum CodingKeys: String, CodingKey {
             case tag = "tag_name"
@@ -76,15 +83,18 @@ public struct AppUpdate: Equatable, Sendable, Identifiable {
     private static func newest(of releases: [GitHubRelease], installedVersion: String) -> AppUpdate? {
         let installed = ReleaseVersion(installedVersion)
         let updates = releases.compactMap { release -> (version: ReleaseVersion, release: GitHubRelease)? in
-            guard release.draft != true, release.assets.contains(where: { $0.name.hasSuffix(".ipa") }),
+            guard release.draft != true, release.ipa != nil,
                 let version = ReleaseVersion(release.tag), installed.map({ version > $0 }) ?? true
             else { return nil }
             return (version, release)
         }
-        guard let newest = updates.max(by: { $0.version < $1.version }) else { return nil }
+        guard let newest = updates.max(by: { $0.version < $1.version }), let ipa = newest.release.ipa else {
+            return nil
+        }
         let notes = newest.release.body ?? ""
         return AppUpdate(
-            version: newest.version.description, summary: summary(ofNotes: notes), sections: sections(ofNotes: notes))
+            version: newest.version.description, buildID: String(ipa.id), summary: summary(ofNotes: notes),
+            sections: sections(ofNotes: notes))
     }
 
     /// The paragraph before the first heading or list, without Markdown syntax.

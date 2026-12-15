@@ -7,7 +7,7 @@ public protocol UpdateServer: Sendable {
     /// tells apart several Apple TVs.
     func installedApp(bundleID: String, tvAddress: String?) async throws -> ATVLoadlyClient.App
     func follow(_ channel: UpdateChannel, app: ATVLoadlyClient.App) async throws
-    func startUpdate(of app: ATVLoadlyClient.App, channel: UpdateChannel) async throws
+    func startUpdate(of app: ATVLoadlyClient.App, to update: AppUpdate, channel: UpdateChannel) async throws
     func isInstalling(_ app: ATVLoadlyClient.App) async throws -> Bool
 }
 
@@ -174,9 +174,11 @@ public struct ATVLoadlyClient: UpdateServer {
         try await post("api/apps/\(app.id)/source", body: JSONEncoder().encode(source))
     }
 
-    public func startUpdate(of app: App, channel: UpdateChannel) async throws {
+    /// Names the build, because atvloadly would otherwise take the first release in GitHub's list,
+    /// which isn't sorted by version.
+    public func startUpdate(of app: App, to update: AppUpdate, channel: UpdateChannel) async throws {
         try await follow(channel, app: app)
-        try await post("api/apps/\(app.id)/source/update", body: Data("{}".utf8))
+        try await post("api/apps/\(app.id)/source/update", body: JSONEncoder().encode(["build_id": update.buildID]))
     }
 
     public func isInstalling(_ app: App) async throws -> Bool {

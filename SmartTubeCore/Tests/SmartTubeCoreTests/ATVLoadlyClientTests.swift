@@ -45,6 +45,7 @@ struct ATVLoadlyClientTests {
 
     private let session: URLSession
     private let client: ATVLoadlyClient
+    private let update = AppUpdate(version: "6.1-beta.1", buildID: "881332277", sections: [])
 
     init() throws {
         let configuration = URLSessionConfiguration.ephemeral
@@ -167,7 +168,7 @@ struct ATVLoadlyClientTests {
             "GET /api/apps": ok("[\(app(2))]"),
             "POST /api/apps/2/source": ok("{}"), "POST /api/apps/2/source/update": ok("{}"),
         ]
-        try await client.startUpdate(of: installedApp(), channel: .stable)
+        try await client.startUpdate(of: installedApp(), to: update, channel: .stable)
         #expect(
             FakeATVLoadly.requests.map(\.call)
                 == ["GET /api/apps", "POST /api/apps/2/source", "POST /api/apps/2/source/update"])
@@ -179,8 +180,17 @@ struct ATVLoadlyClientTests {
         FakeATVLoadly.replies = [
             "GET /api/apps": ok("[\(linkedApp())]"), "POST /api/apps/2/source/update": ok("{}"),
         ]
-        try await client.startUpdate(of: installedApp(), channel: .stable)
+        try await client.startUpdate(of: installedApp(), to: update, channel: .stable)
         #expect(FakeATVLoadly.requests.map(\.call) == ["GET /api/apps", "POST /api/apps/2/source/update"])
+    }
+
+    @Test("It is told which build to install")
+    func namesBuild() async throws {
+        FakeATVLoadly.replies = [
+            "GET /api/apps": ok("[\(linkedApp())]"), "POST /api/apps/2/source/update": ok("{}"),
+        ]
+        try await client.startUpdate(of: installedApp(), to: update, channel: .stable)
+        #expect(FakeATVLoadly.requests.last?.body == #"{"build_id":"881332277"}"#)
     }
 
     @Test("Beta has it follow pre-releases too, keeping its own automatic updates")
@@ -226,7 +236,7 @@ struct ATVLoadlyClientTests {
         FakeATVLoadly.replies = ["GET /api/apps": ok("[\(app(2, kind: "github", url: "someone/fork"))]")]
         let app = try await installedApp()
         await #expect(throws: ATVLoadlyClient.Failure.followsOtherSource("someone/fork")) {
-            try await client.startUpdate(of: app, channel: .stable)
+            try await client.startUpdate(of: app, to: update, channel: .stable)
         }
     }
 
@@ -238,7 +248,7 @@ struct ATVLoadlyClientTests {
         ]
         let app = try await installedApp()
         await #expect(throws: ATVLoadlyClient.Failure.refused("app is installing")) {
-            try await client.startUpdate(of: app, channel: .stable)
+            try await client.startUpdate(of: app, to: update, channel: .stable)
         }
     }
 
@@ -247,7 +257,7 @@ struct ATVLoadlyClientTests {
         FakeATVLoadly.replies = ["GET /api/apps": ok("[\(app(2))]")]
         let app = try await installedApp()
         await #expect(throws: ATVLoadlyClient.Failure.outdated) {
-            try await client.startUpdate(of: app, channel: .stable)
+            try await client.startUpdate(of: app, to: update, channel: .stable)
         }
     }
 
