@@ -132,6 +132,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
+        TVScanStartCorrection.installOnce()
         let controller = AVPlayerViewController()
         controller.player = vm.player
         // AVKit's play/pause must not look like a stall to the view model (it would resume).
