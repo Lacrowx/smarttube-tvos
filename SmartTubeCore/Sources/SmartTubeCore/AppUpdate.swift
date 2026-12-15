@@ -18,11 +18,14 @@ public struct AppUpdate: Equatable, Sendable, Identifiable {
     }
 
     public let version: String
+    /// What the release is mainly about, if its notes open with that.
+    public let summary: String?
     public let sections: [Section]
     public var id: String { version }
 
-    public init(version: String, sections: [Section]) {
+    public init(version: String, summary: String? = nil, sections: [Section]) {
         self.version = version
+        self.summary = summary
         self.sections = sections
     }
 
@@ -79,8 +82,18 @@ public struct AppUpdate: Equatable, Sendable, Identifiable {
             return (version, release)
         }
         guard let newest = updates.max(by: { $0.version < $1.version }) else { return nil }
+        let notes = newest.release.body ?? ""
         return AppUpdate(
-            version: newest.version.description, sections: sections(ofNotes: newest.release.body ?? ""))
+            version: newest.version.description, summary: summary(ofNotes: notes), sections: sections(ofNotes: notes))
+    }
+
+    /// The paragraph before the first heading or list, without Markdown syntax.
+    static func summary(ofNotes notes: String) -> String? {
+        let lines = notes.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .drop(while: \.isEmpty)
+            .prefix { line in !line.isEmpty && !["#", "- ", "* "].contains(where: line.hasPrefix) }
+        return lines.isEmpty ? nil : plainText(lines.joined(separator: " "))
     }
 
     /// The `###` headings and `-` lists of the release notes, without Markdown syntax.

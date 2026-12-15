@@ -95,10 +95,11 @@ struct TVUpdateView: View {
         }
     }
 
-    /// Every change can take the focus, so the remote can scroll a long list.
+    /// The summary and every change can take the focus, so the remote can scroll a long list.
     private var changes: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
+                if let summary = update.summary { TVUpdateChangeRow(text: summary) }
                 ForEach(update.sections, id: \.title) { section in
                     Text(section.title)
                         .font(.headline)

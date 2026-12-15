@@ -113,6 +113,22 @@ struct AppUpdateTests {
         }
     }
 
+    @Test("The paragraph that opens the notes is the summary, with Markdown removed")
+    func summary() throws {
+        let notes = "\r\nBrings **end cards** and\r\nfixes scrubbing.\r\n\r\nMore text\r\n\r\n### New\r\n- One\r\n"
+        let update = try #require(
+            try AppUpdate(gitHubRelease: release("v5.9", notes: notes), installedVersion: "5.8"))
+        #expect(update.summary == "Brings end cards and fixes scrubbing.")
+        #expect(update.sections == [.init(title: "New", changes: ["One"])])
+    }
+
+    @Test(
+        "Notes that start with a heading or a list have no summary",
+        arguments: ["", "### Added\n- One", "- One", "* One"])
+    func noSummary(notes: String) {
+        #expect(AppUpdate.summary(ofNotes: notes) == nil)
+    }
+
     @Test("Release notes become sections, with wrapped lines joined and Markdown removed")
     func notes() {
         let notes = """
