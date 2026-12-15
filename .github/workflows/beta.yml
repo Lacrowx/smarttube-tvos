@@ -1,10 +1,13 @@
 # Publishes a beta of the branch it runs on (normally dev): tags the commit v<version>-beta.<n>,
-# publishes a pre-release with notes from its commits since the last tag (scripts/next-beta.sh),
+# publishes a pre-release with notes from its commits since the last tag (scripts/release-notes.sh),
 # then builds and attaches the IPA.
 name: Beta
 on:
   workflow_dispatch:
     inputs:
+      summary:
+        description: "Opens the release notes: a sentence or two on the main changes"
+        required: true
       version:
         description: "Release the beta leads to, e.g. 6.1 (empty: the minor version after the latest release)"
         required: false
@@ -32,8 +35,9 @@ jobs:
       - name: Work out the tag and notes
         id: next
         env:
+          SUMMARY: ${{ inputs.summary }}
           VERSION: ${{ inputs.version }}
-        run: scripts/next-beta.sh "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: scripts/next-beta.sh "$SUMMARY" "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
       # A beta reaches testers' Apple TVs on its own, so it gets only commits that passed CI.
       - name: Check CI passed on this commit
         if: ${{ !inputs.dry_run }}

@@ -30,7 +30,7 @@ Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, sp
 - Never hand-edit `project.pbxproj` (a hook blocks it): there is no project generator to recreate a broken file. New Swift files under synchronized folders are picked up automatically; UI-test files must be added in Xcode.
 - Tests: Swift Testing for unit tests; no `Task.sleep`, no live network, fakes at protocol seams. UI tests use `AccessibilityID` and `waitForExistence`, never `sleep`. Sleeps and network calls make tests slow and flaky, above all on the CI runner, which is about twice as slow as a local Mac.
 - Logging via `os.Logger` (subsystem `appSubsystem`; `AppLogger` in SmartTubeTV), never `print`: only the unified log can be collected from an Apple TV (docs/how-to/device-logs.md).
-- Commits: Conventional Commits, e.g. `fix(player): …` (see `git log`); release notes are grouped by commit type, and `scripts/hooks/commit-msg.sh` checks the subject.
+- Commits: Conventional Commits, e.g. `fix(player): …` (see `git log`); release notes are grouped by commit scope (`scripts/release-notes.sh`), and `scripts/hooks/commit-msg.sh` checks the subject.
 
 ## Gotchas
 - The Simulator cannot decode VP9/AV1; assert stream *selection* in tests, not decoding.
