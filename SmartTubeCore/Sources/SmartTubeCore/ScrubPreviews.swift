@@ -5,9 +5,8 @@ import Foundation
 /// of a small variant, marked as keyframes only, does the job.
 ///
 /// AVPlayer asks for about a hundred of its segments at once. YouTube refuses every URL of a
-/// `/player` response, for good, once they get more than about 80 requests at once or 30 a
-/// second (tested 2026-12-15), so the segments go through the app, which lets one start per
-/// `segmentInterval`.
+/// `/player` response, for good, once they get about 100 requests within a second (tested
+/// 2026-12-15), so the segments go through the app, which lets one start per `segmentInterval`.
 public enum ScrubPreviews {
     /// The tallest variant used: larger ones load too slowly to keep up with scrubbing.
     static let maximumHeight = 240
