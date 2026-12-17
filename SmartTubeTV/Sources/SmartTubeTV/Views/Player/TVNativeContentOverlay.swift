@@ -141,17 +141,20 @@ struct TVNativeContentOverlay: View {
         ZStack {
             // The feed's thumbnail is already cached and shows at once; the 1280×720 one
             // replaces it when it arrives.
-            ZStack {
-                AsyncImage(url: video.thumbnailURL) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.black
+            Color.black
+                .overlay {
+                    ZStack {
+                        AsyncImage(url: video.thumbnailURL) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Color.black
+                        }
+                        TVHighResThumbnail(
+                            urls: [video.maxResThumbnailURL].compactMap { $0 } + video.highResThumbnailFallbackURLs)
+                    }
                 }
-                TVHighResThumbnail(
-                    urls: [video.maxResThumbnailURL].compactMap { $0 } + video.highResThumbnailFallbackURLs)
-            }
-            .overlay(Color.black.opacity(0.55))
-            .ignoresSafeArea()
+                .clipped()
+                .overlay(Color.black.opacity(0.55))
             let title = vm.displayTitle.isEmpty ? video.title : vm.displayTitle
             if !title.isEmpty {
                 Text(title)
@@ -163,6 +166,9 @@ struct TVNativeContentOverlay: View {
                     .padding(.top, 220)  // below AVKit's centred spinner
             }
         }
+        // The whole screen, like the spinner: AVKit shrinks the safe area while its controls
+        // show, which moved the picture up and cut most of it off.
+        .ignoresSafeArea()
     }
 }
 
