@@ -90,7 +90,7 @@ private struct TVCommentsList: View {
                 TVCommentRow(
                     comment: comment, lineLimit: 4,
                     open: comment.repliesContinuation == nil ? nil : { @MainActor in openReplies(comment) },
-                    onSelect: noteActivity
+                    noteActivity: noteActivity
                 )
                 .focused($focusedID, equals: comment.id)
                 .id(comment.id)
@@ -124,10 +124,10 @@ private struct TVCommentRepliesList: View {
 
     var body: some View {
         TVCommentsPageLayout(title: "Replies") {
-            TVCommentRow(comment: replies.comment, lineLimit: nil, onSelect: noteActivity)
+            TVCommentRow(comment: replies.comment, lineLimit: nil, noteActivity: noteActivity)
                 .focused($focusedID, equals: replies.comment.id)
             ForEach(replies.replies) { reply in
-                TVCommentRow(comment: reply, lineLimit: 4, onSelect: noteActivity)
+                TVCommentRow(comment: reply, lineLimit: 4, noteActivity: noteActivity)
                     .padding(.leading, Self.replyIndent)
                     .focused($focusedID, equals: reply.id)
                     .onAppear {
@@ -231,7 +231,8 @@ private struct TVCommentsStatus: View {
 // MARK: - TVCommentRow
 
 /// A comment as a row on the panel's glass: avatar, author and age, the text, then likes and
-/// replies. Select runs `open`, or without one shows a long comment in full.
+/// replies. Select runs `open`, or without one shows a long comment in full. The focused row sits
+/// on a white platter with black text, like Settings rows.
 private struct TVCommentRow: View {
     static var avatarSize: CGFloat { 56 }
 
@@ -240,74 +241,125 @@ private struct TVCommentRow: View {
     var lineLimit: Int? = 4
     /// Opens the comment's replies; nil when it has none.
     var open: (@MainActor () -> Void)?
-    /// Every Select, whatever it does.
-    var onSelect: @MainActor () -> Void = {}
+    /// Every Select, whatever it does, and every focus move inside the comment.
+    var noteActivity: @MainActor () -> Void = {}
     @State private var isExpanded = false
+    @State private var isPressed = false
+    @State private var stopCount = 1
+    @FocusState private var focusedStop: Int?
+
+    private var isFocused: Bool { focusedStop != nil }
+    /// A card taller than the panel would grow by more than the gap to its neighbours.
+    private var focusedScale: CGFloat { stopCount > 1 ? 1 : 1.02 }
 
     var body: some View {
-        Button {
-            onSelect()
-            if let open { open() } else { isExpanded.toggle() }
-        } label: {
-            HStack(alignment: .top, spacing: 20) {
-                AsyncImage(url: comment.authorAvatarURL) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Circle().fill(.quaternary)
-                }
-                .frame(width: Self.avatarSize, height: Self.avatarSize)
-                .clipShape(Circle())
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        Text(comment.author).fontWeight(.semibold)
-                        if !comment.publishedTime.isEmpty {
-                            Text(comment.publishedTime).foregroundStyle(.secondary)
-                        }
-                    }
-                    .font(.callout)
-                    .lineLimit(1)
-                    Text(comment.text)
-                        .font(.callout)
-                        .lineLimit(isExpanded ? nil : lineLimit)
-                        .multilineTextAlignment(.leading)
-                    if let counts = comment.countsLine {
-                        HStack(spacing: 6) {
-                            Text(counts)
-                            if open != nil { Image(systemName: AppSymbol.chevronRight) }
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-        }
-        .buttonStyle(TVCommentRowStyle())
-    }
-}
-
-/// No fill at rest; the focused row sits on a white platter with black text, like Settings rows.
-private struct TVCommentRowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        TVCommentRowPlatter(configuration: configuration)
-    }
-}
-
-private struct TVCommentRowPlatter: View {
-    let configuration: ButtonStyle.Configuration
-    @Environment(\.isFocused) private var isFocused
-
-    var body: some View {
-        configuration.label
+        card
             .foregroundStyle(isFocused ? Color.black : Color.primary)
             .background(
                 isFocused ? Color.white : Color.clear,
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous)
             )
-            .scaleEffect(configuration.isPressed ? 0.98 : (isFocused ? 1.02 : 1))
+            .accessibilityHidden(true)
+            .onGeometryChange(for: Int.self) {
+                CommentFocusStops.count(forHeight: $0.size.height)
+            } action: {
+                stopCount = $0
+            }
+            .overlay { focusStops }
+            .scaleEffect(isPressed ? 0.98 : (isFocused ? focusedScale : 1))
             .shadow(color: .black.opacity(isFocused ? 0.3 : 0), radius: 18, y: 10)
             .animation(.easeOut(duration: 0.15), value: isFocused)
+            .onChange(of: focusedStop) { noteActivity() }
+    }
+
+    /// The buttons that take the focus, one below the other over the whole card: Down and Up (or
+    /// a swipe) scroll from one to the next. With a single one, a comment taller than the panel
+    /// left focus nowhere to go, and its end out of reach.
+    private var focusStops: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<stopCount, id: \.self) { stop in
+                Button(action: select) { Color.clear.contentShape(Rectangle()) }
+                    .buttonStyle(TVCommentStopStyle(isPressed: $isPressed))
+                    .focused($focusedStop, equals: stop)
+                    .accessibilityLabel([comment.author, comment.text].joined(separator: ", "))
+            }
+        }
+    }
+
+    private func select() {
+        noteActivity()
+        if let open {
+            open()
+        } else {
+            // Collapsing removes the stops further down, and focus with them.
+            focusedStop = 0
+            isExpanded.toggle()
+        }
+    }
+
+    private var card: some View {
+        HStack(alignment: .top, spacing: 20) {
+            avatar
+            VStack(alignment: .leading, spacing: 6) {
+                authorAndAge
+                Text(comment.text)
+                    .font(.callout)
+                    .lineLimit(isExpanded ? nil : lineLimit)
+                    .multilineTextAlignment(.leading)
+                if let counts = comment.countsLine {
+                    HStack(spacing: 6) {
+                        Text(counts)
+                        if open != nil { Image(systemName: AppSymbol.chevronRight) }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+    }
+
+    private var avatar: some View {
+        AsyncImage(url: comment.authorAvatarURL) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            Circle().fill(.quaternary)
+        }
+        .frame(width: Self.avatarSize, height: Self.avatarSize)
+        .clipShape(Circle())
+    }
+
+    private var authorAndAge: some View {
+        HStack(spacing: 10) {
+            Text(comment.author).fontWeight(.semibold)
+            if !comment.publishedTime.isEmpty {
+                Text(comment.publishedTime).foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout)
+        .lineLimit(1)
+    }
+}
+
+/// How many focus stops a comment's card gets.
+enum CommentFocusStops {
+    /// A little less than the list shows at once (about 840 points): a stop always fits, and the
+    /// next one never does, so every press scrolls by most of a page.
+    static let maxHeight: CGFloat = 700
+
+    static func count(forHeight height: CGFloat) -> Int {
+        max(1, Int((height / maxHeight).rounded(.up)))
+    }
+}
+
+/// Invisible: the card under the button shows its focus and its press.
+private struct TVCommentStopStyle: ButtonStyle {
+    @Binding var isPressed: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .onChange(of: configuration.isPressed) { isPressed = configuration.isPressed }
     }
 }
