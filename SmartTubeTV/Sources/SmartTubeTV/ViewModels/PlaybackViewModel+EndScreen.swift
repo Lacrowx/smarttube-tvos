@@ -45,6 +45,7 @@ extension PlaybackViewModel {
         guard started != endScreenStarted else { return }
         endScreenStarted = started
         endScreenPick = nil
+        leftEndScreenCards = false
     }
 
     /// Left and Right on the remote: the first press highlights the first or last card; Left past
@@ -58,6 +59,16 @@ extension PlaybackViewModel {
         }
         let next = pick + step
         endScreenPick = next < 0 ? nil : min(next, count - 1)
+    }
+
+    /// Up or Down on the remote: the first press highlights the first card, the next lets go of it.
+    func enterOrLeaveEndScreenCards() {
+        if endScreenPick == nil {
+            moveEndScreenPick(by: 1)
+        } else {
+            endScreenPick = nil
+            leftEndScreenCards = true
+        }
     }
 
     /// Select on the highlighted card: a video plays like a related one; a playlist opens over the

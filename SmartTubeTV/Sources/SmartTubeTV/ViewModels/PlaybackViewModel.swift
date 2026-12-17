@@ -184,6 +184,8 @@ public final class PlaybackViewModel {
     var endScreenStarted = false
     /// The end card the remote has highlighted in the end-screen bubble.
     var endScreenPick: Int?
+    /// Up or Down led off the cards: both belong to AVKit's controls again.
+    @ObservationIgnored var leftEndScreenCards = false
     /// When `true`, the player loads only the audio-only adaptive stream and displays
     /// the video thumbnail in place of the player layer. Updated from `AppSettings.audioOnlyMode`.
     public var isAudioOnlyMode: Bool = false

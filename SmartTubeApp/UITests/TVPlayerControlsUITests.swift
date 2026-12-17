@@ -195,4 +195,21 @@ final class TVEndScreenUITests: XCTestCase {
             predicate: NSPredicate(format: "label != '' AND label != %@", firstTitle), object: title)
         XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 30), .completed, "The card's video did not play")
     }
+
+    /// Down highlights the first card, and the next Down lets go of it again.
+    func testDownEntersAndLeavesTheEndCards() throws {
+        let bubble = app.descendants(matching: .any).matching(identifier: "player.endScreen").firstMatch
+        guard bubble.waitForExistence(timeout: 90) else {
+            try captureAndSkip("The end screen did not show — network unavailable?", in: app)
+        }
+        let first = cards.element(boundBy: 0)
+
+        remote.press(.down)
+        let highlighted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: first)
+        XCTAssertEqual(XCTWaiter().wait(for: [highlighted], timeout: 5), .completed, "Down did not highlight a card")
+
+        remote.press(.down)
+        let released = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == false"), object: first)
+        XCTAssertEqual(XCTWaiter().wait(for: [released], timeout: 5), .completed, "Down did not let go of the card")
+    }
 }

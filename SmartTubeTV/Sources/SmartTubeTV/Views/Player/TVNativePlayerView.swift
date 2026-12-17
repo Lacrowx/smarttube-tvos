@@ -215,7 +215,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         private var selectShortcut: TVNativePressShortcut?
         /// What `selectShortcut` does, decided when the press starts (`selectAction`).
         private var selectTarget: (() -> Void)?
-        /// Left and Right (clicks or swipes) highlight an end card; Select opens it.
+        /// Left and Right (clicks or swipes) highlight an end card, and so does the first Up or
+        /// Down; Select opens it.
         private var endScreenShortcuts: [TVNativePressShortcut] = []
         private var focusObservation: Task<Void, Never>?
 
@@ -278,7 +279,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             if previous?.chapters != state.chapters {
                 TVNativeChapterMarkers.apply(state.chapters, to: player?.currentItem)
             }
-            chapterShortcut?.isEnabled = state.upSkipsToNextChapter && !state.chapters.isEmpty
+            chapterShortcut?.isEnabled =
+                state.upSkipsToNextChapter && !state.chapters.isEmpty && state.endScreenPickCount == 0
             selectShortcut?.isEnabled =
                 state.endScreenPick != nil || state.upNextVideoId != nil || state.skipSegment != nil
             for shortcut in endScreenShortcuts { shortcut.isEnabled = state.endScreenPickCount > 0 }
@@ -307,6 +309,28 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             for shortcut in endScreenShortcuts {
                 shortcut.receivesPress = { [weak self] in self?.endScreenTakesPresses ?? false }
             }
+            for isUp in [true, false] {
+                let enterOrLeave: () -> Void = { [weak self] in self?.vm?.enterOrLeaveEndScreenCards() }
+                let shortcuts = [
+                    TVNativePressShortcut(isUp ? .upArrow : .downArrow, on: view, action: enterOrLeave),
+                    TVNativePressShortcut(swipe: isUp ? .up : .down, on: view, action: enterOrLeave),
+                ]
+                for shortcut in shortcuts {
+                    shortcut.receivesPress = { [weak self] in self?.endScreenTakesVerticalPress(isUp: isUp) ?? false }
+                }
+                endScreenShortcuts += shortcuts
+            }
+        }
+
+        /// Up or Down leads onto the cards and off them again. Once the video has ended the bubble
+        /// sits above the transport bar, so only Up leads to it: from the bar's buttons, and from the
+        /// scrubber until the cards were left once, or Up would never reach the buttons.
+        private func endScreenTakesVerticalPress(isUp: Bool) -> Bool {
+            guard let vm else { return false }
+            if vm.endScreenPick != nil { return endScreenTakesPresses }
+            guard overlayModel.transportBarVisible else { return !vm.leftEndScreenCards }
+            guard isUp, vm.playbackHasEnded else { return false }
+            return overlayModel.focusedControl != nil || (videoOrScrubberFocused && !vm.leftEndScreenCards)
         }
 
         /// What Select does now, first match: opens the highlighted end card, plays the Up Next
@@ -328,10 +352,12 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         }
 
         /// The end-screen bubble takes presses while the transport bar is hidden, and once the
-        /// video has ended: AVKit then shows the bar with the scrubber focused.
+        /// video has ended: AVKit then shows the bar with the scrubber focused, or keeps focus on
+        /// the button it was on, from where Up highlights a card.
         private var endScreenTakesPresses: Bool {
             guard let vm else { return false }
-            return !overlayModel.transportBarVisible || (vm.playbackHasEnded && videoOrScrubberFocused)
+            return !overlayModel.transportBarVisible
+                || (vm.playbackHasEnded && (videoOrScrubberFocused || vm.endScreenPick != nil))
         }
 
         /// AVKit labels none of the transport bar's icon buttons; the overlay shows the focused
@@ -344,6 +370,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 return
             }
             videoOrScrubberFocused = view.bounds.width >= controller.view.bounds.width
+            if !videoOrScrubberFocused { vm?.endScreenPick = nil }
             guard let overlay = controller.contentOverlayView, view.bounds.width <= Self.iconButtonMaxWidth,
                 let label = view.accessibilityLabel, !label.isEmpty
             else {

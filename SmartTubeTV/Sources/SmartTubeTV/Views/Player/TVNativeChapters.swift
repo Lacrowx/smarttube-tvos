@@ -90,10 +90,12 @@ final class TVNativePressShortcut: NSObject, UIGestureRecognizerDelegate {
     }
 
     /// AVKit's own handling of the press (it shows the transport bar) waits until the tap fails.
+    /// Other shortcuts don't: a thumb resting on the remote keeps a swipe undecided, and a click
+    /// that waited for it did nothing.
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
-        true
+        !(otherGestureRecognizer.delegate is TVNativePressShortcut)
     }
 }
