@@ -53,11 +53,11 @@ test-unit: test-core test-tv
 
 # SmartTubeCore unit tests (`swift test` on the Mac); prints the last 30 lines, plus every failure when a test fails
 test-core:
-    log=$(mktemp); cd {{core}} && if swift test --parallel > "$log" 2>&1; then tail -30 "$log"; {{root}}/scripts/failing-tests.sh clear core; else grep -E "✘|recorded an issue|error:" "$log" | head -100; tail -5 "$log"; {{root}}/scripts/failing-tests.sh add core "$log"; exit 1; fi
+    log=$(mktemp); trap 'rm -f "$log"' EXIT; cd {{core}} && if swift test --parallel > "$log" 2>&1; then tail -30 "$log"; {{root}}/scripts/failing-tests.sh clear core; else grep -E "✘|recorded an issue|error:" "$log" | head -100; tail -5 "$log"; {{root}}/scripts/failing-tests.sh add core "$log"; exit 1; fi
 
 # SmartTubeTV unit tests on the tvOS Simulator; prints the summary, plus every failure when a test fails
 test-tv:
-    log=$(mktemp); cd {{tv}} && if xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}}-tv > "$log" 2>&1; then grep -E "Test run with|Executed [0-9]+ tests|TEST SUCCEEDED" "$log" | tail -5; {{root}}/scripts/failing-tests.sh clear tv; else grep -E "✘|recorded an issue|error:|TEST FAILED" "$log" | head -100; tail -5 "$log"; {{root}}/scripts/failing-tests.sh add tv "$log"; exit 1; fi
+    log=$(mktemp); trap 'rm -f "$log"' EXIT; cd {{tv}} && if xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}}-tv > "$log" 2>&1; then grep -E "Test run with|Executed [0-9]+ tests|TEST SUCCEEDED" "$log" | tail -5; {{root}}/scripts/failing-tests.sh clear tv; else grep -E "✘|recorded an issue|error:|TEST FAILED" "$log" | head -100; tail -5 "$log"; {{root}}/scripts/failing-tests.sh add tv "$log"; exit 1; fi
 
 # filter: `just test-unit-filter HLSManifestParserTests` (SmartTubeCore)
 test-unit-filter name:
