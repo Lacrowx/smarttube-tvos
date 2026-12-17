@@ -284,6 +284,8 @@ public final class PlaybackViewModel {
     /// Saves the per-channel speeds after the user picks a speed (the settings store's copy;
     /// `settings` here is the view model's own).
     @ObservationIgnored var saveChannelPlaybackSpeeds: (@MainActor ([String: Double]) -> Void)?
+    /// Takes the player out of Apple's player view (set by that view).
+    @ObservationIgnored var detachPlayerView: (@MainActor () -> Void)?
     /// Captures `isPlaying` at the start of an audio interruption so playback can be
     /// resumed on `.ended` only if it was actually playing before the call (#244).
     var wasPlayingBeforeInterruption: Bool = false

@@ -39,4 +39,16 @@ struct PlayerLifecycleTests {
         #expect(vm.endObserverTask == nil)
         #expect(vm.rateObserver == nil)
     }
+
+    @Test("Closing takes the player out of Apple's player view while its item is still there")
+    func closeDetachesPlayerViewFirst() {
+        let vm = PlaybackViewModel()
+        vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
+        var hadItem: Bool?
+        vm.detachPlayerView = { [weak vm] in hadItem = vm?.player.currentItem != nil }
+
+        vm.close()
+
+        #expect(hadItem == true)
+    }
 }

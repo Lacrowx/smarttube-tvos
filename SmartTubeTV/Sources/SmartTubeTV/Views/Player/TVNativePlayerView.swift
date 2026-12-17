@@ -138,6 +138,10 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         // AVKit's play/pause must not look like a stall to the view model (it would resume).
         vm.transportIsSystemOwned = true
         vm.saveChannelPlaybackSpeeds = actions.saveChannelPlaybackSpeeds
+        vm.detachPlayerView = { [weak controller, weak coordinator = context.coordinator] in
+            coordinator?.detach()
+            controller?.player = nil
+        }
         // PlayerDisplayMatcher owns Match Content and the HDR10 setting.
         controller.appliesPreferredDisplayCriteriaAutomatically = false
         // The system speed menu offers the app's speeds, including the in-between steps.
@@ -249,6 +253,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             itemObservation = nil
             focusObservation?.cancel()
             subtitleCheck?.cancel()
+            controller = nil
             if let displayID { PlayerDisplayMatcher.shared.release(displayID) }
         }
 

@@ -18,6 +18,9 @@ extension PlaybackViewModel {
     /// The player was closed: everything `stop()` ends, plus the sleep timer, the WebM remux
     /// server and the item itself. Nothing reopens this view model's video afterwards.
     public func close() {
+        // First: AVKit updates its controls for the pause and the missing item on the main
+        // thread, which blocked every press for 4 seconds on an Apple TV.
+        detachPlayerView?()
         stop()
         // Nothing started for this player's loads may write state after this.
         session.generation &+= 1
