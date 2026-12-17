@@ -11,7 +11,6 @@ struct TVSearchView: View {
     @Environment(SearchViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
     @Environment(\.videoPlayer) private var player
-    @State private var showFilterSheet = false
 
     private static let keystrokeDebounce: Duration = .milliseconds(600)
     private static let historySuggestionCount = 5
@@ -21,7 +20,7 @@ struct TVSearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 if !vm.query.isEmpty {
-                    filterBar
+                    SearchFilterBar(filter: vm.filter, onChange: vm.applyFilter)
                 }
                 content
             }
@@ -40,9 +39,6 @@ struct TVSearchView: View {
             try? await Task.sleep(for: Self.keystrokeDebounce)
             guard !Task.isCancelled else { return }
             vm.search(recordHistory: false)
-        }
-        .sheet(isPresented: $showFilterSheet) {
-            SearchFilterSheet(current: vm.filter) { vm.applyFilter($0) }
         }
     }
 
@@ -96,59 +92,5 @@ struct TVSearchView: View {
     /// Plays from `video` on, the results becoming the queue.
     private func play(_ video: Video, from results: [Video]) {
         player?.play(video, queue: results, at: results.firstIndex(where: { $0.id == video.id }) ?? 0)
-    }
-
-    // MARK: - Filters (glass)
-
-    private var filterBar: some View {
-        GlassEffectContainer(spacing: 16) {
-            HStack(spacing: 16) {
-                Button {
-                    showFilterSheet = true
-                } label: {
-                    Label("Filters", systemImage: AppSymbol.filter)
-                }
-                .buttonStyle(.glass)
-                .accessibilityIdentifier(AccessibilityID.searchFilterButton)
-                ForEach(activeFilters, id: \.label) { filter in
-                    Button {
-                        vm.applyFilter(filter.cleared)
-                    } label: {
-                        Label(filter.label, systemImage: AppSymbol.xmark)
-                            .labelStyle(.titleAndIcon)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .accessibilityHint("Removes this filter")
-                }
-            }
-        }
-        .focusSection()
-    }
-
-    /// The filters that differ from the default, each with the filter set it leaves when removed.
-    private var activeFilters: [(label: String, cleared: SearchFilter)] {
-        let current = vm.filter
-        var result: [(String, SearchFilter)] = []
-        if current.sortOrder != .relevance {
-            var cleared = current
-            cleared.sortOrder = .relevance
-            result.append((current.sortOrder.label, cleared))
-        }
-        if current.uploadDate != .anytime {
-            var cleared = current
-            cleared.uploadDate = .anytime
-            result.append((current.uploadDate.label, cleared))
-        }
-        if current.type != .any {
-            var cleared = current
-            cleared.type = .any
-            result.append((current.type.label, cleared))
-        }
-        if current.duration != .any {
-            var cleared = current
-            cleared.duration = .any
-            result.append((current.duration.label, cleared))
-        }
-        return result
     }
 }

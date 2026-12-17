@@ -126,6 +126,7 @@ enum AppSymbol {
     // MARK: - Navigation / chevrons
     static let chevronLeft = "chevron.left"
     static let chevronRight = "chevron.right"
+    static let chevronDown = "chevron.down"
 
     // MARK: - Playback controls
     static let previousTrack = "backward.end.fill"
@@ -232,7 +233,7 @@ enum AccessibilityID {
 
     // MARK: Search
     static let searchResults = "search.results"
-    static let searchFilterButton = "search.filterButton"
+    static let searchFilterBar = "search.filterBar"
 
     // MARK: tvOS Settings
     static let settingsHomeRowsLink = "settings.homeRowsLink"
