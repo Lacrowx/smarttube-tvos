@@ -300,10 +300,14 @@ extension PlaybackViewModel {
         )?.url
     }
 
-    /// The shorter native dimension is the height of 16:9 content; 2160 with no scene.
     static func displayMaxVideoHeight() -> Int {
         let screen = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen }.first
-        guard let bounds = screen?.nativeBounds else { return 2160 }
+        return displayMaxVideoHeight(nativeBounds: screen?.nativeBounds)
+    }
+
+    /// The shorter native dimension is the height of 16:9 content; 2160 with no scene.
+    static func displayMaxVideoHeight(nativeBounds: CGRect?) -> Int {
+        guard let bounds = nativeBounds else { return 2160 }
         return Int(min(bounds.width, bounds.height))
     }
 }
