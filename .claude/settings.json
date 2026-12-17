@@ -2,7 +2,8 @@
   "hooks": {
     "PreToolUse": [
       { "matcher": "Edit|Write|MultiEdit",
-        "hooks": [ { "type": "command", "command": "scripts/hooks/block-pbxproj.sh" } ] }
+        "hooks": [ { "type": "command", "command": "scripts/hooks/block-pbxproj.sh" },
+                   { "type": "command", "command": "scripts/hooks/ask-before-editing-failing-tests.sh" } ] }
     ],
     "PostToolUse": [
       { "matcher": "Edit|Write|MultiEdit",

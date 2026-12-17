@@ -53,28 +53,32 @@ test-unit: test-core test-tv
 
 # SmartTubeCore unit tests (`swift test` on the Mac); prints the last 30 lines, plus every failure when a test fails
 test-core:
-    log=$(mktemp); cd {{core}} && if swift test --parallel > "$log" 2>&1; then tail -30 "$log"; else grep -E "✘|recorded an issue|error:" "$log" | head -100; tail -5 "$log"; exit 1; fi
+    log=$(mktemp); cd {{core}} && if swift test --parallel > "$log" 2>&1; then tail -30 "$log"; {{root}}/scripts/failing-tests.sh clear core; else grep -E "✘|recorded an issue|error:" "$log" | head -100; tail -5 "$log"; {{root}}/scripts/failing-tests.sh add core "$log"; exit 1; fi
 
 # SmartTubeTV unit tests on the tvOS Simulator; prints the summary, plus every failure when a test fails
 test-tv:
-    log=$(mktemp); cd {{tv}} && if xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}}-tv > "$log" 2>&1; then grep -E "Test run with|Executed [0-9]+ tests|TEST SUCCEEDED" "$log" | tail -5; else grep -E "✘|recorded an issue|error:|TEST FAILED" "$log" | head -100; tail -5 "$log"; exit 1; fi
+    log=$(mktemp); cd {{tv}} && if xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}}-tv > "$log" 2>&1; then grep -E "Test run with|Executed [0-9]+ tests|TEST SUCCEEDED" "$log" | tail -5; {{root}}/scripts/failing-tests.sh clear tv; else grep -E "✘|recorded an issue|error:|TEST FAILED" "$log" | head -100; tail -5 "$log"; {{root}}/scripts/failing-tests.sh add tv "$log"; exit 1; fi
 
 # filter: `just test-unit-filter HLSManifestParserTests` (SmartTubeCore)
 test-unit-filter name:
-    cd {{core}} && swift test --filter {{name}} 2>&1 | tail -40
+    log=$(mktemp); trap 'rm -f "$log"' EXIT; cd {{core}} && swift test --filter {{name}} 2>&1 | tee "$log" | tail -40 || { {{root}}/scripts/failing-tests.sh add core "$log"; exit 1; }
 
 # filter: `just test-tv-filter PlaybackEndAutoplayTests` (SmartTubeTV)
 test-tv-filter name:
-    cd {{tv}} && xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}}-tv -only-testing:SmartTubeTVTests/{{name}} 2>&1 | grep -E "✔|✘|recorded an issue|error:|TEST SUCCEEDED|TEST FAILED" | tail -40
+    log=$(mktemp); trap 'rm -f "$log"' EXIT; cd {{tv}} && xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}}-tv -only-testing:SmartTubeTVTests/{{name}} 2>&1 | tee "$log" | grep -E "✔|✘|recorded an issue|error:|TEST SUCCEEDED|TEST FAILED" | tail -40 || { {{root}}/scripts/failing-tests.sh add tv "$log"; exit 1; }
 
 # tvOS UI tests (SmartTubeTVUITests); live tests need a signed-in simulator
 test-ui:
     mkdir -p "$HOME/DevTemp/smarttube/logs"
-    xcodebuild test -workspace {{workspace}} -scheme "SmartTube tvOS" -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}} -parallel-testing-enabled YES -maximum-parallel-testing-workers {{workers}} -resultBundlePath $HOME/DevTemp/smarttube/logs/smarttube-ui-$(date +%s).xcresult 2>&1 | tee $HOME/DevTemp/smarttube/logs/smarttube-ui.log | grep -E "Test Case|TEST SUCCEEDED|TEST FAILED|error:" | tail -60
+    if xcodebuild test -workspace {{workspace}} -scheme "SmartTube tvOS" -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}} -parallel-testing-enabled YES -maximum-parallel-testing-workers {{workers}} -resultBundlePath $HOME/DevTemp/smarttube/logs/smarttube-ui-$(date +%s).xcresult 2>&1 | tee $HOME/DevTemp/smarttube/logs/smarttube-ui.log | grep -E "Test Case|TEST SUCCEEDED|TEST FAILED|error:" | tail -60; then {{root}}/scripts/failing-tests.sh clear ui; else {{root}}/scripts/failing-tests.sh add ui $HOME/DevTemp/smarttube/logs/smarttube-ui.log; exit 1; fi
 
 # run one UI test: `just test-ui-one SmartTubeTVUITests/TVSettingsUITests/testSignInButtonVisibleWhenSignedOut`
 test-ui-one id:
-    xcodebuild test -workspace {{workspace}} -scheme "SmartTube tvOS" -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}} -only-testing:{{id}} 2>&1 | grep -E "Test Case|TEST SUCCEEDED|TEST FAILED|error:" | tail -20
+    log=$(mktemp); trap 'rm -f "$log"' EXIT; xcodebuild test -workspace {{workspace}} -scheme "SmartTube tvOS" -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}} -only-testing:{{id}} 2>&1 | tee "$log" | grep -E "Test Case|TEST SUCCEEDED|TEST FAILED|error:" | tail -20 || { {{root}}/scripts/failing-tests.sh add ui "$log"; exit 1; }
+
+# show that the change's new or changed unit tests fail without it and pass with it: `just prove-red` (working tree) or `just prove-red <commit>`
+prove-red commit="":
+    cd {{root}} && scripts/prove-red.sh "{{sim}}" {{commit}}
 
 ci: secrets-check doc-links format-check size-caps lint test-unit
     @echo "CI gate passed"

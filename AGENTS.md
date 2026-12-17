@@ -17,6 +17,7 @@ Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, sp
 - `just test-unit` — all unit tests (Swift Testing): `just test-core` (SmartTubeCore, `swift test` on the Mac)
   then `just test-tv` (SmartTubeTV, tvOS Simulator). Filters: `just test-unit-filter <Name>` (Core), `just test-tv-filter <Name>` (TV).
 - `just test-ui` / `just test-ui-one <id>` — tvOS UI tests (live ones need a signed-in simulator; 3 workers max, see docs/how-to/run-tests.md).
+- `just prove-red [commit]` — shows that a fix's new or changed unit tests fail without it and pass with it (working tree, or a commit).
 - To run the app in the Simulator and look at a change: the `verify` skill (`.claude/skills/verify/SKILL.md`).
 - `just format` — swift-format in place. `just lint` — SwiftLint against the committed baseline
   (`just lint-baseline` rewrites it and refuses to let it grow). `just size-caps` — Swift files max 600 lines
@@ -29,6 +30,7 @@ Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, sp
 - Never nest `NavigationStack`s: SwiftUI doesn't support it, and push/pop and the remote's Back button go wrong.
 - Never hand-edit `project.pbxproj` (a hook blocks it): there is no project generator to recreate a broken file. New Swift files under synchronized folders are picked up automatically; UI-test files must be added in Xcode.
 - Tests: Swift Testing for unit tests; no `Task.sleep`, no live network, fakes at protocol seams. UI tests use `AccessibilityID` and `waitForExistence`, never `sleep`. Sleeps and network calls make tests slow and flaky, above all on the CI runner, which is about twice as slow as a local Mac.
+- A failing test means the code is wrong until shown otherwise. Don't edit, loosen, skip or delete a test to make it pass: fix the code, or stop and say which test fails and why its expectation looks wrong. Expected values are literals or fixtures, never computed with the code under test. While a test fails, a Claude Code hook asks before any existing test file changes. A fix comes with a test that fails without it (`just prove-red`).
 - Logging via `os.Logger` (subsystem `appSubsystem`; `AppLogger` in SmartTubeTV), never `print`: only the unified log can be collected from an Apple TV (docs/how-to/device-logs.md).
 - Commits: Conventional Commits, e.g. `fix(player): …` (see `git log`); release notes are grouped by commit scope (`scripts/release-notes.sh`), and `scripts/hooks/commit-msg.sh` checks the subject.
 
