@@ -36,9 +36,8 @@ struct TVHomeView: View {
         let thumbnails = ThumbnailOptions(store.settings)
         return ScrollViewReader { proxy in
             ScrollView(.vertical) {
-                // Scroll anchor outside the stack, so the stack spacing doesn't push the
-                // artwork below the top edge.
-                Color.clear.frame(height: 0).id(Self.topID)
+                // The stack is its own scroll anchor: a view above it, even an empty one, added
+                // the scroll view's spacing and left a strip above the artwork.
                 LazyVStack(alignment: .leading, spacing: 40) {
                     if !vm.feed.featured.isEmpty {
                         TVFeaturedView(
@@ -72,6 +71,7 @@ struct TVHomeView: View {
                     }
                 }
                 .padding(.bottom, 60)
+                .id(Self.topID)
             }
             // The featured artwork runs under the glass tab bar.
             .ignoresSafeArea(edges: [.horizontal, .top])

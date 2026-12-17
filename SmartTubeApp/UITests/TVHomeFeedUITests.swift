@@ -61,6 +61,20 @@ final class TVHomeFeedUITests: XCTestCase {
         XCTAssertTrue(waitForAny(prefix: "home.row.", timeout: 10), "At least one Home row must appear")
     }
 
+    /// The featured artwork starts at the screen's top edge, with no strip of background above it:
+    /// the card on it starts below the artwork's 160 points of room for the tab bar.
+    func testFeaturedArtworkStartsAtTopEdge() throws {
+        let card = element("home.featured.play")
+        guard card.waitForExistence(timeout: 20) else {
+            try captureAndSkip("No featured videos — network unavailable or feed empty", in: app)
+        }
+        let atTop = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in card.frame.minY == 160 }, object: nil)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [atTop], timeout: 10), .completed,
+            "The featured card starts at \(card.frame.minY), not 160: the artwork is off the top edge")
+    }
+
     func testNoErrorStateOnHomeLoad() throws {
         XCTAssertTrue(element("home.feed").waitForExistence(timeout: 15), "home.feed must appear")
         guard waitForAny(prefix: "video.card.") else {
