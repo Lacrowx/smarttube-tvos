@@ -118,7 +118,7 @@ final class TVHomeFeedUITests: XCTestCase {
             .matching(NSPredicate(format: "hasFocus == true AND identifier BEGINSWITH 'video.card.'")).firstMatch
         for _ in 0..<8 where !focusedCard.exists { press(.down, in: app) }
         guard focusedCard.exists else {
-            try captureAndSkip("Down reached no video card — feed empty", in: app)
+            try captureAndFail("Down from the featured video reached no video card", in: app)
         }
 
         let menuItem = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Play Next'")).firstMatch

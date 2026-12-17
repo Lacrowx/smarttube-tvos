@@ -83,7 +83,7 @@ final class TVNativePlayerUITests: XCTestCase {
             }
         }
         guard focusedMenuButton.exists else {
-            try captureAndSkip("The transport bar's menu buttons did not take focus", in: app)
+            try captureAndFail("The transport bar's menu buttons did not take focus", in: app)
         }
     }
 
@@ -173,12 +173,23 @@ final class TVEndScreenUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'player.endCard.'"))
     }
 
-    /// Right highlights the first card without opening the transport bar, and Select plays it.
-    func testRemoteChoosesAnEndCard() throws {
+    /// The end-screen bubble. Skips only when the video itself didn't load.
+    private func endScreen() throws -> XCUIElement {
+        let title = app.staticTexts["player.titleLabel"].firstMatch
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != ''"), object: title)
+        guard XCTWaiter().wait(for: [loaded], timeout: 45) == .completed else {
+            try captureAndSkip("The video did not load — network unavailable?", in: app)
+        }
         let bubble = app.descendants(matching: .any).matching(identifier: "player.endScreen").firstMatch
         guard bubble.waitForExistence(timeout: 90) else {
-            try captureAndSkip("The end screen did not show — network unavailable?", in: app)
+            try captureAndFail("The video loaded, but its end screen did not show", in: app)
         }
+        return bubble
+    }
+
+    /// Right highlights the first card without opening the transport bar, and Select plays it.
+    func testRemoteChoosesAnEndCard() throws {
+        let bubble = try endScreen()
         XCTAssertGreaterThanOrEqual(cards.count, 2, "The bubble has too few cards")
         let title = app.staticTexts["player.titleLabel"].firstMatch
         let firstTitle = title.label
@@ -198,10 +209,7 @@ final class TVEndScreenUITests: XCTestCase {
 
     /// Down highlights the first card, and the next Down lets go of it again.
     func testDownEntersAndLeavesTheEndCards() throws {
-        let bubble = app.descendants(matching: .any).matching(identifier: "player.endScreen").firstMatch
-        guard bubble.waitForExistence(timeout: 90) else {
-            try captureAndSkip("The end screen did not show — network unavailable?", in: app)
-        }
+        _ = try endScreen()
         let first = cards.element(boundBy: 0)
 
         remote.press(.down)

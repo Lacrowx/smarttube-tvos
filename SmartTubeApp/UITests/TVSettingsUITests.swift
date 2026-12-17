@@ -43,7 +43,7 @@ final class TVSettingsUITests: XCTestCase {
         remote.press(.select)
         // The first category is the sentinel that Settings has rendered.
         guard element("settings.category.account").waitForExistence(timeout: 12) else {
-            try captureAndSkip("settings.category.account not found — Settings tab did not open", in: app)
+            try captureAndFail("settings.category.account not found — Settings tab did not open", in: app)
         }
     }
 
@@ -58,11 +58,8 @@ final class TVSettingsUITests: XCTestCase {
     func testSignInButtonVisibleWhenSignedOut() throws {
         open(.account)
         let signInButton = element("settings.signInButton")
-        guard signInButton.waitForExistence(timeout: 5) else {
-            try captureAndSkip(
-                "settings.signInButton not found — device may already be signed in (expected a signed-out state for this test)",
-                in: app
-            )
+        if !signInButton.waitForExistence(timeout: 5), element("settings.signOutButton").exists {
+            try captureAndSkip("Signed in — this test needs a signed-out simulator", in: app)
         }
         XCTAssertTrue(signInButton.exists, "settings.signInButton must be in the accessibility tree when signed out")
     }

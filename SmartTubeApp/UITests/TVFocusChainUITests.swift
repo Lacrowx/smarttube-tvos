@@ -146,7 +146,7 @@ final class TVFocusChainUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier == 'settings.category.account'"))
             .firstMatch
         guard accountCategory.waitForExistence(timeout: 10) else {
-            try captureAndSkip("settings.category.account not found — Settings did not open", in: app)
+            try captureAndFail("settings.category.account not found — Settings did not open", in: app)
         }
 
         for _ in 0..<12 { remote.press(.down) }

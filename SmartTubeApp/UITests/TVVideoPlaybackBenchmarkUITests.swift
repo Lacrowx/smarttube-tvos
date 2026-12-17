@@ -66,7 +66,7 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier == 'home.feed'"))
             .firstMatch
         guard homeFeed.waitForExistence(timeout: 30) else {
-            try captureAndSkip("home.feed did not appear — app failed to reach Home", in: app)
+            try captureAndFail("home.feed did not appear — app failed to reach Home", in: app)
         }
         let cardPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
         let cards = app.descendants(matching: .any).matching(cardPredicate)
@@ -87,10 +87,7 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
         remote.press(.select)
 
         guard playerTitle.waitForExistence(timeout: 35) else {
-            try captureAndSkip(
-                "First video did not load within 35 s — network unavailable or video inaccessible",
-                in: app
-            )
+            try captureAndFail("The first video's player did not open within 35 s", in: app)
         }
         let coldElapsed = Date().timeIntervalSince(coldStart)
         var timings: [(id: String, elapsed: Double, hot: Bool)] = [

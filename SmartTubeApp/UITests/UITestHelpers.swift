@@ -15,6 +15,9 @@ extension XCUIApplication {
 
 // MARK: - XCTestCase diagnostic helpers
 
+/// Ends a test after `captureAndFail` recorded its failure.
+struct UITestFailure: Error {}
+
 extension XCTestCase {
 
     /// The `throws -> Never` signature lets Swift treat every call site as a
@@ -43,6 +46,19 @@ extension XCTestCase {
         }
 
         throw XCTSkip(reason, file: file, line: line)
+    }
+
+    /// Like `captureAndSkip`, for a state the app reaches whatever the network or account: not
+    /// reaching it is a bug, so the test fails.
+    func captureAndFail(
+        _ reason: String,
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws -> Never {
+        captureState(String(reason.prefix(60)), in: app)
+        XCTFail(reason, file: file, line: line)
+        throw UITestFailure()
     }
 
     /// Call just before an assertion that may fail, so the result bundle has visual context.

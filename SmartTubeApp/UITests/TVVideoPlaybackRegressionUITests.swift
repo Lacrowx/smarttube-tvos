@@ -46,7 +46,7 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
     /// Navigates from Home into the player. Skips the test if Home content doesn't load (network unavailable).
     private func waitForPlayer(timeout: TimeInterval = 20) throws {
         guard homeFeed.waitForExistence(timeout: 15) else {
-            try captureAndSkip("home.feed did not appear — app failed to launch", in: app)
+            try captureAndFail("home.feed did not appear — app failed to launch", in: app)
         }
         guard waitForVideoCards(timeout: 20) else {
             try captureAndSkip("No video cards loaded — network unavailable or feed empty", in: app)
@@ -55,7 +55,7 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         press(.down, in: app)
         remote.press(.select)
         guard titleLabel.waitForExistence(timeout: timeout) else {
-            try captureAndSkip(
+            try captureAndFail(
                 "player.titleLabel did not appear within \(Int(timeout)) s — " + "player failed to open from Home",
                 in: app
             )
@@ -90,7 +90,7 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         remote.press(.menu)
 
         guard titleLabel.waitForNonExistence(timeout: 8), homeFeed.waitForExistence(timeout: 8) else {
-            try captureAndSkip("home.feed did not reappear after dismissing first player", in: app)
+            try captureAndFail("home.feed did not reappear after dismissing first player", in: app)
         }
 
         press(.down, in: app)
@@ -98,16 +98,9 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         remote.press(.select)
 
         guard titleLabel.waitForExistence(timeout: 15) else {
-            try captureAndSkip(
-                "Second player did not open within 15 s — "
-                    + "home feed may have been empty or navigation did not reach a video card",
-                in: app
-            )
+            try captureAndFail(
+                "Second player did not open within 15 s — player may be in a ghost/stuck state", in: app)
         }
-
-        XCTAssertTrue(
-            titleLabel.exists,
-            "player.titleLabel must exist after opening second video — " + "player may be in a ghost/stuck state")
     }
 
     /// A persistent spinner means the playback pipeline is stalled.
