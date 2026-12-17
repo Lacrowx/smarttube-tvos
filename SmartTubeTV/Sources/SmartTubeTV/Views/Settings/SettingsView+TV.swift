@@ -53,6 +53,18 @@ struct GitHubQRView: View {
     }
 }
 
+// MARK: - SettingsRoute
+
+/// The pages the Settings stack can push, so Back in the tab bar can close them
+/// (`MainTVTabView.closeTopPage`).
+enum SettingsRoute: Hashable {
+    case category(SettingsView.TVCategory)
+    case homeRows
+    case channelSwitcher
+    case blockedChannels
+    case excludedChannels
+}
+
 // MARK: - tvOS: categories
 
 extension SettingsView {
@@ -99,9 +111,7 @@ extension SettingsView {
                 .accessibilityHidden(true)
             List {
                 ForEach(TVCategory.allCases) { category in
-                    NavigationLink {
-                        tvCategoryPage(category)
-                    } label: {
+                    NavigationLink(value: SettingsRoute.category(category)) {
                         HStack(spacing: 24) {
                             Image(systemName: category.symbol)
                                 .frame(width: 48)
@@ -120,7 +130,7 @@ extension SettingsView {
 
     /// A category's page, laid out like the top level: the category's symbol and name on the
     /// left (where you are), its options on the right. Back (Menu) returns to the categories.
-    private func tvCategoryPage(_ category: TVCategory) -> some View {
+    func tvCategoryPage(_ category: TVCategory) -> some View {
         HStack(spacing: 80) {
             VStack(spacing: 40) {
                 Image(systemName: category.symbol)
@@ -178,10 +188,8 @@ extension SettingsView {
 
     /// tvOS Home is rows, not chips.
     var homeRowsLink: some View {
-        NavigationLink("Home Rows") {
-            TVHomeRowsSettingsView()
-        }
-        .accessibilityIdentifier(AccessibilityID.settingsHomeRowsLink)
+        NavigationLink("Home Rows", value: SettingsRoute.homeRows)
+            .accessibilityIdentifier(AccessibilityID.settingsHomeRowsLink)
     }
 }
 

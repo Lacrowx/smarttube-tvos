@@ -113,6 +113,22 @@ final class TVSettingsUITests: XCTestCase {
         )
     }
 
+    /// With a page open and focus up in the tab bar, Back closes the page and stays in the app.
+    func testBackInTabBarClosesTheOpenPage() {
+        open(.player)
+        let playerRow = element("settings.preferredQualityPicker")
+        XCTAssertTrue(playerRow.waitForExistence(timeout: 10), "The Player page did not open")
+
+        for _ in 0..<3 { remote.press(.up) }
+        remote.press(.menu)
+
+        XCTAssertTrue(
+            element("settings.category.account").waitForExistence(timeout: 10),
+            "Back must return to the list of categories")
+        XCTAssertFalse(playerRow.exists, "Back must close the Player page")
+        XCTAssertEqual(app.state, .runningForeground, "Back must not leave the app")
+    }
+
     /// Regression test for #149: the Settings tab must open on the first select press.
     /// Before the fix, MainTVTabView used an unbound TabView which made the tvOS focus
     /// engine require two presses — the first focused the tab, the second activated it.

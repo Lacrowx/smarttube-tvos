@@ -253,10 +253,8 @@ public struct LibraryView: View {
             symbol: AppSymbol.personCircleQuestion,
             title: "Sign in to see your \(selectedSection.title.lowercased())"
         ) {
-            NavigationLink("Sign In") {
-                SignInView()
-            }
-            .primaryActionButtonStyle()
+            NavigationLink("Sign In", value: AppRoute.signIn)
+                .primaryActionButtonStyle()
         }
     }
 }

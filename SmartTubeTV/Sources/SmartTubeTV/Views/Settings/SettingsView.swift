@@ -31,6 +31,7 @@ public struct SettingsView: View {
                 tvSettingsRoot
             }
         }
+        .navigationDestination(for: SettingsRoute.self) { page(for: $0) }
         // A PIN set during this visit doesn't lock the screen it was set on.
         .onChange(of: store.settings.settingsPINHash) { old, new in
             if old == nil, new != nil { isUnlocked = true }
@@ -41,6 +42,28 @@ public struct SettingsView: View {
         }
         .sheet(item: $parentalControlsSheetMode) { mode in
             ParentalControlsSheet(mode: mode)
+        }
+    }
+
+    @ViewBuilder func page(for route: SettingsRoute) -> some View {
+        @Bindable var store = store
+        switch route {
+        case .category(let category): tvCategoryPage(category)
+        case .homeRows: TVHomeRowsSettingsView()
+        case .channelSwitcher: ChannelSwitcherView()
+        case .blockedChannels:
+            ChannelListSettingsView(
+                title: "Blocked Channels", emptyTitle: "No Blocked Channels",
+                emptyDescription:
+                    "Choose \u{201C}Don't Recommend Channel\u{201D} on a video to hide its channel from Home, Subscriptions and Search.",
+                emptySymbol: AppSymbol.blockChannel, footer: "Select a channel to show its videos again.",
+                channels: $store.settings.blockedChannels)
+        case .excludedChannels:
+            ChannelListSettingsView(
+                title: "Excluded Channels", emptyTitle: "No Excluded Channels",
+                emptyDescription: "Open a channel and select \u{201C}Skip Sponsors: On\u{201D} to add it here.",
+                emptySymbol: AppSymbol.unsubscribe, footer: "Select a channel to skip sponsors on it again.",
+                channels: $store.settings.sponsorBlockExcludedChannels)
         }
     }
 
@@ -86,9 +109,7 @@ public struct SettingsView: View {
                     .clipShape(Circle())
                     Text(auth.accountName ?? "Unknown")
                 }
-                NavigationLink {
-                    ChannelSwitcherView()
-                } label: {
+                NavigationLink(value: SettingsRoute.channelSwitcher) {
                     LabeledContent("Channel", value: auth.activeChannel?.name ?? "")
                 }
                 .accessibilityIdentifier("settings.channelLink")
@@ -275,14 +296,9 @@ public struct SettingsView: View {
             .accessibilityIdentifier("settings.hideLiveShortsToggle")
         Toggle("Hide Video Premieres", isOn: $store.settings.hideVideoPremieres)
             .accessibilityIdentifier("settings.hideVideoPremieresToggle")
-        NavigationLink("Blocked Channels (\(store.settings.blockedChannels.count))") {
-            ChannelListSettingsView(
-                title: "Blocked Channels", emptyTitle: "No Blocked Channels",
-                emptyDescription:
-                    "Choose \u{201C}Don't Recommend Channel\u{201D} on a video to hide its channel from Home, Subscriptions and Search.",
-                emptySymbol: AppSymbol.blockChannel, footer: "Select a channel to show its videos again.",
-                channels: $store.settings.blockedChannels)
-        }
+        NavigationLink(
+            "Blocked Channels (\(store.settings.blockedChannels.count))", value: SettingsRoute.blockedChannels
+        )
         .accessibilityIdentifier(AccessibilityID.settingsBlockedChannels)
     }
 
@@ -330,13 +346,10 @@ public struct SettingsView: View {
                     if seconds == 0 { Text("Off") } else { Text("\(Int(seconds))s") }
                 }
 
-                NavigationLink("Excluded Channels (\(store.settings.sponsorBlockExcludedChannels.count))") {
-                    ChannelListSettingsView(
-                        title: "Excluded Channels", emptyTitle: "No Excluded Channels",
-                        emptyDescription: "Open a channel and select \u{201C}Skip Sponsors: On\u{201D} to add it here.",
-                        emptySymbol: AppSymbol.unsubscribe, footer: "Select a channel to skip sponsors on it again.",
-                        channels: $store.settings.sponsorBlockExcludedChannels)
-                }
+                NavigationLink(
+                    "Excluded Channels (\(store.settings.sponsorBlockExcludedChannels.count))",
+                    value: SettingsRoute.excludedChannels
+                )
                 .accessibilityIdentifier("settings.sponsorBlockExcludedChannels")
             }
         } header: {
