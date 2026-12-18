@@ -24,7 +24,7 @@ extension PlaybackViewModel {
         let deadline = environment.clock.now() + fallbackCascadeDeadline
         var pass = 1
         passes: while true {
-            guard isCurrentLoad(load) else { return }
+            guard !Task.isCancelled else { return }
             load.retryAttempts = pass
             load.isLoading = true
             load.retryStatusMessage = FallbackCascade.statusMessage(pass: pass)
@@ -32,16 +32,16 @@ extension PlaybackViewModel {
 
             // Evict the stale cache entry so each pass gets fresh signed URLs.
             await preloadCache.invalidatePlayerInfo(for: load.video.id)
-            guard isCurrentLoad(load) else { return }
+            guard !Task.isCancelled else { return }
             if pass > 1 { load.forgetVisionOSAnswer() }
 
             var sawNetworkError = false
             for source in FallbackCascade.sources where !load.refusedSources.contains(source) {
-                guard isCurrentLoad(load) else { return }
+                guard !Task.isCancelled else { return }
                 do {
                     if try await playFallbackSource(source, for: load, pass: pass) { return }
                 } catch {
-                    guard isCurrentLoad(load) else { return }
+                    guard !Task.isCancelled else { return }
                     // VisionOS is refused more often than iOS (compare the VP9/AV1 path).
                     let blocksOnlyVisionOS = source == .visionOS && load.iOSAnswered
                     if FallbackCascade.stopsCascade(error), !blocksOnlyVisionOS {
@@ -64,7 +64,7 @@ extension PlaybackViewModel {
             pass += 1
         }
 
-        guard isCurrentLoad(load) else { return }
+        guard !Task.isCancelled else { return }
         load.logStep("❌ All fallback clients failed for \(load.video.id)", failed: true)
         load.error = APIError.unavailable(String(localized: "Unable to play this video"))
         load.isLoading = false
@@ -83,10 +83,10 @@ extension PlaybackViewModel {
         guard profile.playsProgressiveFile else {
             return await tryAllStreams(for: load, info: info, attempt: attempt, skipMuxed: true)
         }
-        guard info.bestMuxedDownloadURL != nil, isCurrentLoad(load) else { return false }
+        guard info.bestMuxedDownloadURL != nil, !Task.isCancelled else { return false }
         load.retryStatusMessage = String(localized: "Using fallback stream\u{2026}")
         guard await tryAllStreams(for: load, info: info, attempt: attempt) else { return false }
-        guard isCurrentLoad(load) else { return true }
+        guard !Task.isCancelled else { return true }
         // The progressive file is low quality: try AndroidVR again in the background.
         load.backgroundUpgradeTask?.cancel()
         load.backgroundUpgradeTask = load.run { [weak self] in
@@ -104,7 +104,7 @@ extension PlaybackViewModel {
     func backgroundQualityUpgrade(for load: PlaybackSession) async {
         // Stabilisation delay — let readyToPlay fire and playback begin before replacing the item.
         await environment.clock.sleep(PlaybackTuning.progressiveUpgradeDelay)
-        guard isCurrentLoad(load) else {
+        guard !Task.isCancelled else {
             playerLog.notice("[VR→HLS/upgrade] video changed — cancelling quality upgrade")
             return
         }
@@ -119,7 +119,7 @@ extension PlaybackViewModel {
         // composition. The 2s loadTracks timeout applies — if CDN stalls we bail quickly.
         do {
             let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: load.video.id)
-            guard isCurrentLoad(load) else { return }
+            guard !Task.isCancelled else { return }
             let vrPos = load.currentTime
             if vrPos > 0.5 { load.savedPositionToRestore = vrPos }
             let progressive = player.currentItem
@@ -149,7 +149,7 @@ extension PlaybackViewModel {
     /// progressive item back where it stopped, unless another load or the player's closing came
     /// meanwhile.
     func restoreProgressiveItem(_ progressive: AVPlayerItem?, for load: PlaybackSession) {
-        guard let progressive, player.currentItem !== progressive, load === session, !isClosed else { return }
+        guard let progressive, player.currentItem !== progressive, !load.hasEnded else { return }
         let position = progressive.currentTime().seconds
         load.logStep("[upgrade] back to the progressive file at \(Int(position))s")
         // Stopped or suspended meanwhile: the player resumes it, if at all.
@@ -159,7 +159,7 @@ extension PlaybackViewModel {
     /// Kept for the `PlaybackQualityManagerDelegate` protocol.
     /// Quality-switch 403 errors start a fresh fallback cascade.
     func retryWith403Recovery(for load: PlaybackSession, originalError: Error?) async {
-        guard isCurrentLoad(load) else { return }
+        guard !Task.isCancelled else { return }
         load.logStep("403 recovery (quality switch) — exhaustive retry for \(load.video.id)")
         // Without a seek target the new item would start at t=0.
         let pos = load.currentTime

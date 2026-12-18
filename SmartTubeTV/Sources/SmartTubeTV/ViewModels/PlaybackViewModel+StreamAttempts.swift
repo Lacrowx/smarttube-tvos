@@ -32,7 +32,7 @@ extension PlaybackViewModel {
         }
         // A stale exhaustiveRetry (cancelled by load() or stop()) must not swap the
         // AVPlayerItem under a correctly-playing video. No await from here to the swap.
-        guard isCurrentLoad(load) else {
+        guard !Task.isCancelled else {
             playerLog.notice("[\(label)] another load came for \(load.video.id) — leaving the player alone")
             return false
         }
@@ -136,7 +136,7 @@ extension PlaybackViewModel {
             }
         }
         if await playPreparedItem(item, for: load, info: info, route: PlaybackRoute(.attempt(attempt))) { return true }
-        if isCurrentLoad(load) {
+        if !Task.isCancelled {
             HLSManifestCache.shared.invalidate(for: load.video.id, source: attempt.manifestCacheSource)
         }
         return false
@@ -167,13 +167,13 @@ extension PlaybackViewModel {
                 ? PlaybackTuning.rqhExemptTrackLoadTimeout : PlaybackTuning.compositionTrackLoadTimeout
             let composition = try await composition(of: files, timeout: timeout)
             // Written only now: the probe and track loads above may outlast this video's load.
-            guard isCurrentLoad(load) else { return false }
+            guard !Task.isCancelled else { return false }
             adoptCompositionInfo(info, for: load, label: label)
             load.lastAttemptedStreamURL = videoURL
             return await playPreparedItem(
                 AVPlayerItem(asset: composition), for: load, info: info, route: PlaybackRoute(.attempt(attempt)))
         } catch {
-            guard isCurrentLoad(load) else { return false }
+            guard !Task.isCancelled else { return false }
             load.logStep("❌ [\(label)] \(error)", failed: true)
             return false
         }

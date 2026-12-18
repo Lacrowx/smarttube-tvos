@@ -8,7 +8,7 @@ private let playerLog = AppLogger(category: "Player")
 extension PlaybackViewModel {
     /// Background pre-warming after a cascade start, alongside the second loading phase.
     func startQualityPrefetch(for load: PlaybackSession, info: PlayerInfo) {
-        guard isCurrentLoad(load) else { return }
+        guard !Task.isCancelled else { return }
         load.prefetchTask?.cancel()
         if info.bestAdaptiveAudioURL == nil {
             load.prefetchTask = load.run(priority: .utility) { [weak self] in
@@ -26,7 +26,7 @@ extension PlaybackViewModel {
         playerLog.notice("[prefetch] muxed fallback — fetching AndroidVR playerInfo in background")
         do {
             let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: load.video.id)
-            guard isCurrentLoad(load) else { return }
+            guard !Task.isCancelled else { return }
             guard vrInfo.bestAdaptiveAudioURL != nil else {
                 playerLog.notice("[prefetch] AndroidVR returned no adaptive audio — playerInfo not upgraded")
                 return

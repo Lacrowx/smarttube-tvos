@@ -211,7 +211,7 @@ extension PlaybackViewModel {
             return false
         }
         // Preparing the server may outlast this video's load.
-        guard isCurrentLoad(load) else {
+        guard !Task.isCancelled else {
             server.stop()
             return false
         }

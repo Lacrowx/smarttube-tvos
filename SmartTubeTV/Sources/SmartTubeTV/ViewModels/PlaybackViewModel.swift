@@ -55,9 +55,12 @@ public final class PlaybackViewModel {
     /// player script (to solve `n`) and the CDN. Nil in the app.
     @ObservationIgnored var tvSignInFormatsForTesting: ((String) async -> PlayerInfo?)?
     /// The state of the current load (`PlaybackSession`), replaced by every `load()`.
-    var session: PlaybackSession
-    /// `close()` ran and no `load()` since: no task may write state any more.
-    @ObservationIgnored var isClosed = false
+    var session: PlaybackSession {
+        didSet {
+            oldValue.end()
+            session.attach(to: self)
+        }
+    }
     var endObserverTask: Task<Void, Never>?
     /// Picks and loads what plays after the current video ended (see `handlePlaybackEnd()`).
     var playbackEndTask: Task<Void, Never>?

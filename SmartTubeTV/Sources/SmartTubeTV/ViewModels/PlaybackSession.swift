@@ -186,6 +186,8 @@ final class PlaybackSession {
 
     // MARK: Tasks
 
+    /// The load is over: another one replaced it, or the player closed.
+    @ObservationIgnored private(set) var hasEnded = false
     /// Every task started with `run`.
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// The load itself (`loadAsync`).
@@ -234,14 +236,14 @@ final class PlaybackSession {
         loadTask = task(operation)
     }
 
-    /// Starts a task that works for this load and ends with it. Started from a task of the load that
-    /// was cancelled, it is cancelled too.
+    /// Starts a task that works for this load and ends with it. Started once the load has ended, or
+    /// from a task of the load that was cancelled, it is cancelled too.
     @discardableResult
     func run(
         priority: TaskPriority? = nil, _ operation: @escaping @MainActor () async -> Void
     ) -> Task<Void, Never> {
         let task = task(priority: priority, operation)
-        if Task.isCancelled { task.cancel() }
+        if Task.isCancelled || hasEnded { task.cancel() }
         tasks.append(task)
         return task
     }
@@ -326,9 +328,50 @@ final class PlaybackSession {
             ])
     }
 
-    /// The parked item is re-opened: the start latency is measured again from now, and a reload
+    /// Ends the hold `ticket` began, unless a later reload or quality change has set the flag
+    /// since: a cancelled reload must not end its successor's hold.
+    func endPositionHold(_ ticket: Int) {
+        if positionHoldTicket == ticket { isQualityChangePending = false }
+    }
+
+    // MARK: Stopping and going on
+
+    /// A page covers the player: what is on its way to the player stops, the rest goes on.
+    func suspend() {
+        wasPlayingBeforeSuspend = isPlaying
+        isPlaying = false
+        // What is stopped here before its item played never finishes: returning starts it again.
+        stoppedBySuspend = isLoading || isQualityChangePending
+        // Late @Observable writes crash ("No Observable object of type SettingsStore found") after dismiss.
+        loadTask?.cancel()
+        loadTask = nil
+        exhaustiveRetryTask?.cancel()
+        exhaustiveRetryTask = nil
+        // Each of these can start playback under the page: the upgrade and a quality switch
+        // replace the item, the item's own handlers start a reload.
+        backgroundUpgradeTask?.cancel()
+        prefetchTask?.cancel()
+        itemObserverTask?.cancel()
+        cancelChange()
+    }
+
+    /// Back on the player, which plays the same item on.
+    func resume() {
+        wasPlayingBeforeSuspend = false
+        isPlaying = true
+    }
+
+    /// The player lets go of the load: all its tasks end, its item stays for `reopen()`.
+    func stop() {
+        isPlaying = false
+        cancelTasks()
+        cancelChange()
+    }
+
+    /// The parked item plays on: the start latency is measured again from now, and a reload
     /// starts Phase 2 again, which `stop()` may have cut short.
     func reopen() {
+        cancelTasks()
         generation &+= 1
         startedPhase2 = false
         // A reload the close cut short kept it for an item that never came.
@@ -337,16 +380,15 @@ final class PlaybackSession {
         timeToPlayMs = 0
         timeToHighQualityMs = 0
         cacheStatusSummary = ""
-    }
-
-    /// Ends the hold `ticket` began, unless a later reload or quality change has set the flag
-    /// since: a cancelled reload must not end its successor's hold.
-    func endPositionHold(_ ticket: Int) {
-        if positionHoldTicket == ticket { isQualityChangePending = false }
+        isLoading = false
+        videoEnded = false
+        error = nil
+        wasPlayingBeforeSuspend = false
     }
 
     /// The load is over and its item won't play again: ends all it still has running.
     func end() {
+        hasEnded = true
         cancelTasks()
         quality.cancel()
         quality.delegate = nil
@@ -356,6 +398,14 @@ final class PlaybackSession {
         forgetVisionOSAnswer()
         webMRemuxServer?.stop()
         webMRemuxServer = nil
+    }
+
+    /// No new item is on its way any more: a switched item's handlers would restart playback or a
+    /// reload, and a loading state left behind would keep `load()` from opening the video again.
+    private func cancelChange() {
+        quality.cancel()
+        isQualityChangePending = false
+        isLoading = false
     }
 
     /// Cancels every task this load started.

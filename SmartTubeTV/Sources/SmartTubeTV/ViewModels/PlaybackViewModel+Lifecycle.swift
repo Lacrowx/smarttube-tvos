@@ -22,7 +22,6 @@ extension PlaybackViewModel {
         // thread, which blocked every press for 4 seconds on an Apple TV.
         detachPlayerView?()
         stop()
-        isClosed = true
         setSleepTimer(minutes: nil)
         sleepTimerPauseObserver = nil
         session.end()
@@ -80,32 +79,16 @@ extension PlaybackViewModel {
                 playerLog.notice("Saved position \(Int(pos))s for suspend")
             }
         }
-        wasPlayingBeforeSuspend = isPlaying
+        session.suspend()
         player.pause()
-        isPlaying = false
         controlsTimer?.cancel()
         // The recommendation would start playing under the page.
         cancelUpNext()
-        // What is stopped here before its item played never finishes: returning starts it again.
-        session.stoppedBySuspend = isLoading || isQualityChangePending
-        // Late @Observable writes crash ("No Observable object of type SettingsStore found") after dismiss.
-        session.loadTask?.cancel()
-        session.loadTask = nil
-        session.exhaustiveRetryTask?.cancel()
-        session.exhaustiveRetryTask = nil
-        // Each of these can start playback under the page: the upgrade and a quality switch
-        // replace the item, the item's own handlers start a reload.
-        session.backgroundUpgradeTask?.cancel()
-        session.prefetchTask?.cancel()
-        session.itemObserverTask?.cancel()
-        session.quality.cancel()
-        isQualityChangePending = false
         // The rate observer's recovery can restart a retry after suspend(); re-established in resume().
         rateObserver?.invalidate()
         rateObserver = nil
         // The failure observer can start a retry too.
         stopPlaybackFailureObservers()
-        isLoading = false
         updateNowPlayingPlayback()
         // Deregister from the global command center so a suspended VM never
         // handles the remote's Play while another VM is the active player.
@@ -130,14 +113,13 @@ extension PlaybackViewModel {
             return
         }
         playerLog.notice("[resume] resume() called — currentVideo=\(self.currentVideo?.id ?? "nil")")
-        wasPlayingBeforeSuspend = false
         setupRemoteCommandCenter()
         // Re-establish the rate KVO observer (invalidated in suspend()) so isPlaying
         // stays in sync with the player again for this resumed session.
         setupRateObserver()
         setupPlaybackFailureObservers()
         player.rate = Float(effectivePlaybackSpeed)
-        isPlaying = true
+        session.resume()
         showControls()
         updateNowPlayingPlayback()
     }

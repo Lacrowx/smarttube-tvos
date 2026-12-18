@@ -51,7 +51,7 @@ extension PlaybackViewModel {
     /// Reloads the load's video after a playback error with fresh stream URLs, resuming
     /// where it stopped instead of from the top (as SmartTube for Android reloads in place).
     func reloadInPlace(for load: PlaybackSession, originalError: Error?) async {
-        guard isCurrentLoad(load) else { return }
+        guard !Task.isCancelled else { return }
         let isLive = load.playerInfo?.video.isLive ?? load.video.isLive
         load.savedPositionToRestore = ReloadPosition.resume(
             current: load.currentTime, pending: load.savedPositionToRestore, isLive: isLive)
@@ -151,7 +151,7 @@ extension PlaybackViewModel {
                             await clock.sleep(PlaybackTuning.stallSelfHealWait)
                             guard let self, !self.isPlaying, self.player.rate == 0,
                                 !self.isQualityChangePending, self.rateObserver === observer,
-                                self.player.currentItem === item, self.session === load
+                                self.player.currentItem === item, !load.hasEnded
                             else { return }
                             let seekT = self.currentTime
                             playerLog.notice(

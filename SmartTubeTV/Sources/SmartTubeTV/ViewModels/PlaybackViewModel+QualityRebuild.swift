@@ -14,7 +14,7 @@ extension PlaybackViewModel {
         do {
             let composition = try await composition(of: files, timeout: .seconds(10), cached: true)
             // The track loads may outlast this video's load.
-            guard isCurrentLoad(load) else { return }
+            guard !Task.isCancelled else { return }
             load.lastAttemptedStreamURL = videoURL
             isQualityChangePending = true
             let item = AVPlayerItem(asset: composition)
@@ -30,7 +30,7 @@ extension PlaybackViewModel {
                 return
             }
         } catch {
-            guard isCurrentLoad(load) else { return }
+            guard !Task.isCancelled else { return }
             load.logStep("❌ [\(label)] \(error) — reloading", failed: true)
             failQualityRebuild(for: load, error: error)
         }

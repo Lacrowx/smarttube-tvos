@@ -88,7 +88,7 @@ extension PlaybackViewModel {
     /// Whether the load's swap to audio may still go on: no other load came, and
     /// audio-only is still on. Opening the audio file can take minutes.
     private func swapsToAudio(for load: PlaybackSession) -> Bool {
-        isCurrentLoad(load) && isAudioOnlyMode
+        !Task.isCancelled && isAudioOnlyMode
     }
 
     /// Builds an `AVURLAsset` for the given audio URL, checks playability, and replaces

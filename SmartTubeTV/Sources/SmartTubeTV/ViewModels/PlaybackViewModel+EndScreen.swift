@@ -44,7 +44,7 @@ extension PlaybackViewModel {
     func show(_ cards: [EndCard], of load: PlaybackSession) {
         load.endCards = cards
         #if DEBUG
-        if load === session { seekToEndScreenIfTesting() }
+        if !load.hasEnded { seekToEndScreenIfTesting() }
         #endif
     }
 

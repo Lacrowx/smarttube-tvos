@@ -100,10 +100,10 @@ extension PlaybackViewModel {
     }
 
     private func reloadAfterFailure(for load: PlaybackSession, error: Error?) async {
-        guard isCurrentLoad(load) else { return }
+        guard !Task.isCancelled else { return }
         // The failed URLs may stay refused, so every path below must fetch new ones.
         await invalidateStreamCaches(for: load)
-        guard isCurrentLoad(load) else { return }
+        guard !Task.isCancelled else { return }
         let isLive = load.playerInfo?.video.isLive ?? load.video.isLive
         load.savedPositionToRestore = ReloadPosition.resume(
             current: load.currentTime, pending: load.savedPositionToRestore, isLive: isLive)

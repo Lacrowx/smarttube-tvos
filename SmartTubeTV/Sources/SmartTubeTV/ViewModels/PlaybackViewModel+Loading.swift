@@ -29,51 +29,12 @@ extension PlaybackViewModel {
             return
         }
         playerLog.notice("[load] active video \(video.id) (\(video.title.prefix(120)))")
-        isClosed = false
         // A pick (a related video, Previous) replaces the countdown to the recommendation.
         cancelUpNext()
-        // Cancel the previous load's tasks so we never have two concurrent API fetches for
-        // the same (or different) video running at the same time.
-        session.cancelTasks()
-
-        // A parked, still-ready item for the same video skips the exhaustiveRetry race.
-        if let parked = parkedVideoId,
-            parked == video.id,
-            let parkedItem = player.currentItem,
-            environment.itemStatuses.status(of: parkedItem) == .readyToPlay
-        {
-            // The parked item plays on, so its session (route, answers) stays. The tasks from
-            // before were cancelled above.
-            session.reopen()
-            logStep("re-opened the parked item")
-            parkedVideoId = nil
-            currentVideo = video
-            loadTitles(of: session)
-            isLoading = false
-            isPlaying = false
-            videoEnded = false
-            error = nil
-            wasPlayingBeforeSuspend = false
-            // Re-wire the observers stop() removed (end of playback among them) and the stall
-            // observer on the still-alive item.
-            setupRateObserver()
-            setupPlaybackFailureObservers()
-            observeStalls(of: parkedItem, for: session)
-            do {
-                try AVAudioSession.sharedInstance().setActive(true)
-            } catch {
-                playerLog.error("[fix12] AVAudioSession setActive failed: \(error.localizedDescription)")
-            }
-            setupRemoteCommandCenter()
-            player.rate = Float(effectivePlaybackSpeed)
-            isPlaying = true
-            return
-        }
+        if reopenParkedItem(of: video) { return }
         let last = session
-        last.end()
         session = PlaybackSession(
             of: video, generation: last.generation &+ 1, api: api, stage: stage, environment: environment)
-        session.attach(to: self)
         loadTitles(of: session)
         // Different video or parked item expired — clear parked state and tear down old item.
         if parkedVideoId != nil {
@@ -131,6 +92,33 @@ extension PlaybackViewModel {
         }
     }
 
+    /// A parked, still-ready item for the same video plays on, which skips the exhaustiveRetry race.
+    /// Its session (route, answers) stays too.
+    private func reopenParkedItem(of video: Video) -> Bool {
+        guard parkedVideoId == video.id, let item = player.currentItem,
+            environment.itemStatuses.status(of: item) == .readyToPlay
+        else { return false }
+        session.reopen()
+        logStep("re-opened the parked item")
+        parkedVideoId = nil
+        currentVideo = video
+        loadTitles(of: session)
+        // Re-wire the observers stop() removed (end of playback among them) and the stall
+        // observer on the still-alive item.
+        setupRateObserver()
+        setupPlaybackFailureObservers()
+        observeStalls(of: item, for: session)
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            playerLog.error("[fix12] AVAudioSession setActive failed: \(error.localizedDescription)")
+        }
+        setupRemoteCommandCenter()
+        player.rate = Float(effectivePlaybackSpeed)
+        isPlaying = true
+        return true
+    }
+
     func loadAsync(_ load: PlaybackSession) async {
         // Re-establish rateObserver: suspend() invalidates it and load() may run without resume().
         setupRateObserver()
@@ -161,7 +149,7 @@ extension PlaybackViewModel {
             // Check VideoPreloadCache for all data types. Fresh hits skip the network
             // call entirely; partial hits fill only the missing pieces in parallel.
             let cached = await preloadCache.consume(videoId: load.video.id)
-            guard isCurrentLoad(load) else { return }
+            guard !Task.isCancelled else { return }
             // Phase 2 uses it whichever route ends up playing.
             load.prefetched = cached
             // Log the full cache verdict as a single line so wrong-video / prefetch-race
@@ -212,7 +200,7 @@ extension PlaybackViewModel {
                         // The TV sign-in still gets adaptive formats (see fetchPlayerInfoTVSamsungSignedIn);
                         // that is the only way to play. Else report the block.
                         let signedInInfo = await adaptivePlayerInfoWithTVSignIn(for: load)
-                        guard isCurrentLoad(load) else { return }
+                        guard !Task.isCancelled else { return }
                         guard let signedInInfo else { throw error }
                         load.blockedWithoutHLS = true
                         info = signedInInfo
@@ -227,7 +215,7 @@ extension PlaybackViewModel {
                 }
             }
             // Discard the result if the user navigated away while awaiting.
-            guard isCurrentLoad(load) else {
+            guard !Task.isCancelled else {
                 playerLog.notice("[loadAsync] superseded: discarding playerInfo for \(load.video.id)")
                 return
             }
@@ -287,7 +275,7 @@ extension PlaybackViewModel {
             }
 
             let savedState = await VideoStateStore.shared.state(for: load.video.id)
-            guard isCurrentLoad(load) else { return }
+            guard !Task.isCancelled else { return }
             if savedState != nil, load.video.isFinishedRemotely {
                 // Finished on another device: the local position is stale, start from the top.
                 await VideoStateStore.shared.clear(videoId: load.video.id)
@@ -298,11 +286,11 @@ extension PlaybackViewModel {
             }
             // Filter the picker to heights the HLS manifest offers; fetched in the background, off the critical path.
             if let hlsURL = info.hlsURL, !isVisionOSInfo {
-                load.run { [weak self] in
+                load.run {
                     let variantURLs = await load.quality.fetchHLSVariantURLs(url: hlsURL)
-                    // A later load, or another route (VP9 and AV1 reach above the HLS stream's
-                    // 1080p), may have moved on: these variants are not its quality menu.
-                    guard let self, !variantURLs.isEmpty, self.isCurrentLoad(load),
+                    // Another route may play meanwhile (VP9 and AV1 reach above the HLS stream's
+                    // 1080p): these variants are not its quality menu.
+                    guard !variantURLs.isEmpty, !Task.isCancelled,
                         load.route.map({ $0.stream == .regular(hls: true) }) ?? true
                     else { return }
                     load.quality.hlsVariantURLs = variantURLs
@@ -319,7 +307,7 @@ extension PlaybackViewModel {
             }
             // Settings → video codec (VP9 / AV1): try before the regular path, which caps at 1080p H.264.
             if await tryTVPreferredCodecPlayback(for: load) { return }
-            guard isCurrentLoad(load) else { return }
+            guard !Task.isCancelled else { return }
             if isVisionOSInfo {
                 // H.264 setting, or nothing above 1080p: exhaustiveRetry starts with VisionOS's H.264 stream.
                 await exhaustiveRetry(for: load, originalError: nil)
@@ -353,7 +341,7 @@ extension PlaybackViewModel {
             await startRegularStream(for: load, info: info, streamURL: masterStreamURL)
         } catch {
             // A load replaced or stopped meanwhile leaves the spinner and error to the next one.
-            guard isCurrentLoad(load) else { return }
+            guard !Task.isCancelled else { return }
             load.isLoading = false
             // Ignore CancellationError — it is expected when stop() or a new load()
             // cancels an in-flight loadTask. Surfacing it would show a spurious error
@@ -417,25 +405,17 @@ extension PlaybackViewModel {
             }
         }
         player.pause()
+        // A stale exhaustiveRetry must not call replaceCurrentItem after stop() returns.
+        session.stop()
         // Keep the parked item so a same-video re-open can reuse it; load() clears it for another video.
         parkedVideoId = currentVideo?.id
-        isPlaying = false
         resumesInForeground = false
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         } catch {
             playerLog.error("AVAudioSession deactivation failed: \(error.localizedDescription)")
         }
-        // The load, its retries (a stale exhaustiveRetry must not call replaceCurrentItem after stop() returns),
-        // the upgrade, Phase 2, the prefetch and what watches its item.
-        session.cancelTasks()
         cancelUpNext()
-        // A quality switch under way: its new item's handlers would restart playback or a reload.
-        session.quality.cancel()
-        isQualityChangePending = false
-        // Reset isLoading immediately so a same-video re-open via play() does not hit
-        // the early-return guard in load() before the cancelled task cleans up.
-        isLoading = false
         AVAssetTrackCache.shared.clear()
         endObserverTask?.cancel()
         endObserverTask = nil
