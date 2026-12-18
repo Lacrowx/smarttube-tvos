@@ -55,9 +55,8 @@ private struct ChannelPage: View {
             }
         }
         .navigationTitle(vm.channel?.title ?? String(localized: "Channel"))
-        // Only the first time: coming back from the player must keep the loaded videos (and
-        // with them focus and scroll position).
-        .onAppear { if vm.channel == nil, !vm.isLoading { vm.load(channelId: channelId) } }
+        .onAppear { vm.loadIfNeeded(channelId: channelId) }
+        .onDisappear { vm.cancelLoading() }
         .onChange(of: FeedFilter(store.settings, for: .channelVideos), initial: true) { _, feedFilter in
             vm.filter = feedFilter
         }
@@ -76,10 +75,7 @@ private struct ChannelPage: View {
             isPresented: Binding(get: { vm.error != nil }, set: { if !$0 { vm.error = nil } }),
             presenting: vm.error
         ) { _ in
-            Button("Retry") {
-                vm.error = nil
-                vm.load(channelId: channelId)
-            }
+            Button("Retry") { vm.retry() }
             Button("Dismiss", role: .cancel) { vm.error = nil }
         } message: { err in
             Text(err.localizedDescription)

@@ -36,6 +36,23 @@ public final class ChannelViewModel {
         hideObserverTasks = observeFeedHides(for: self) { owner, isHidden in owner.shorts.removeAll(where: isHidden) }
     }
 
+    /// The first load, unless one ran or runs already: back from the player, the loaded videos
+    /// stay, and with them focus and scroll position.
+    public func loadIfNeeded(channelId: String) {
+        guard list.loadedAt == nil, !isLoading else { return }
+        load(channelId: channelId)
+    }
+
+    /// Stops a first load when the page is left.
+    public func cancelLoading() {
+        list.cancelFirstPage()
+    }
+
+    /// The error alert's Retry: a failed next page is fetched again, below the videos that show.
+    public func retry() {
+        list.retry()
+    }
+
     public func load(channelId: String) {
         list.load { [weak self] token in
             guard let self else { throw CancellationError() }
