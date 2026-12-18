@@ -10,6 +10,7 @@ struct PlaybackCheckSections: View {
     @State private var model = PlaybackCheckModel()
 
     var body: some View {
+        @Bindable var store = store
         Section {
             ForEach(model.deviceFindings(codecSetting: store.settings.tvVideoCodec)) { FindingRow(finding: $0) }
         } header: {
@@ -35,6 +36,16 @@ struct PlaybackCheckSections: View {
             }
         } header: {
             Text("YouTube on This Network")
+        }
+        Section {
+            Toggle("Record YouTube Answers", isOn: $store.settings.recordsYouTubeAnswers)
+                .accessibilityIdentifier(AccessibilityID.settingsRecordAnswers)
+        } header: {
+            Text("Troubleshooting")
+        } footer: {
+            Text(
+                "Keeps everything YouTube sends, to find out why something went wrong. Broken answers are always kept. Recordings stay on this Apple TV and show what you watched."
+            )
         }
     }
 

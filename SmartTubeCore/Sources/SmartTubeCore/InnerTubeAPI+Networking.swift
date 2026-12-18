@@ -116,6 +116,17 @@ extension InnerTubeAPI {
     /// A 401 on a request that carried the TV sign-in asks `tokenRefresher` for a new token
     /// and retries once with it.
     func send(profile: ClientProfile, endpoint: String, body: [String: Any]) async throws -> sending [String: Any] {
+        try await sendRecorded(profile: profile, endpoint: endpoint, body: body).json
+    }
+
+    /// A JSON answer and its entry in the journal.
+    struct Answer {
+        let json: [String: Any]
+        let entry: Int
+    }
+
+    /// `send`, for a caller that tells the journal what its parser made of the answer (`parsedFeed`).
+    func sendRecorded(profile: ClientProfile, endpoint: String, body: [String: Any]) async throws -> sending Answer {
         let token: String?
         switch profile.auth {
         case .none: token = nil
@@ -171,30 +182,41 @@ extension InnerTubeAPI {
 
     private func sendOnce(
         profile: ClientProfile, endpoint: String, body: Data, token: String?
-    ) async throws -> sending [String: Any] {
+    ) async throws -> sending Answer {
         let request = try makeRequest(profile: profile, endpoint: endpoint, body: body, token: token)
-        let label = "/\(endpoint) [\(profile.label)]"
+        let label = "\(LoadGeneration.logPrefix)/\(endpoint) [\(profile.label)]"
+        let call = journal.call(endpoint, client: profile.label)
         tubeLog.notice("POST \(label, privacy: .public) auth=\(token != nil ? "yes" : "no", privacy: .public)")
-        let (data, response) = try await transportData(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await transportData(for: request)
+        } catch {
+            call.failed(error)
+            throw error
+        }
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(statusCode) else {
             tubeLog.error("❌ HTTP \(statusCode, privacy: .public) for \(label, privacy: .public)")
+            call.answered(status: statusCode, body: data)
             throw APIError.httpError(statusCode)
         }
-        guard let json = try await Self.decodeObject(data) else {
+        guard let json = try? await Self.decodeObject(data) else {
+            call.answered(status: statusCode, body: data, problem: .unreadable("not a JSON object"))
             tubeLog.error("❌ Non-dictionary JSON root for \(label, privacy: .public)")
             throw APIError.decodingError("Root JSON is not a dictionary")
         }
         if let error = json["error"] as? [String: Any] {
-            tubeLog.error(
-                "❌ API error in \(label, privacy: .public): \(String(describing: error["message"] ?? error), privacy: .public)"
-            )
-        } else {
-            tubeLog.notice(
-                "✅ \(label, privacy: .public) HTTP \(statusCode, privacy: .public) keys: \(Array(json.keys.prefix(6)), privacy: .public)"
-            )
+            let message = String(describing: error["message"] ?? error)
+            tubeLog.error("❌ API error in \(label, privacy: .public): \(message, privacy: .public)")
+            // Recorded, not thrown yet: first to see whether YouTube also sends it next to usable data.
+            return Answer(
+                json: json, entry: call.answered(status: statusCode, body: data, problem: .apiError(message)))
         }
-        return json
+        tubeLog.notice(
+            "✅ \(label, privacy: .public) HTTP \(statusCode, privacy: .public) keys: \(Array(json.keys.prefix(6)), privacy: .public)"
+        )
+        return Answer(json: json, entry: call.answered(status: statusCode, body: data))
     }
 
     // MARK: - Off the actor
@@ -214,6 +236,29 @@ extension InnerTubeAPI {
         _ json: sending [String: Any], _ parse: @Sendable ([String: Any]) throws -> T
     ) async throws -> T {
         try parse(json)
+    }
+
+    /// `parsed` for a feed. An answer that holds `items` while `parse` finds none, or can't read
+    /// it, is reported to the journal: otherwise it looks like an empty feed.
+    nonisolated func parsedFeed<T: Sendable>(
+        _ answer: sending Answer, of items: FeedItems, isEmpty: @Sendable (T) -> Bool,
+        _ parse: @Sendable ([String: Any]) throws -> T
+    ) async throws -> T {
+        let feed: T
+        do {
+            feed = try parse(answer.json)
+        } catch {
+            journal.report(.unreadable(String(describing: error)), for: answer.entry)
+            throw error
+        }
+        guard isEmpty(feed) else { return feed }
+        let missed = items.count(in: answer.json)
+        if missed > 0 {
+            let problem = ResponseJournal.Problem.gaveNothing(missed)
+            tubeLog.error("❌ answer \(answer.entry, privacy: .public) \(problem.description, privacy: .public)")
+            journal.report(problem, for: answer.entry)
+        }
+        return feed
     }
 
     // swiftlint:enable async_without_await

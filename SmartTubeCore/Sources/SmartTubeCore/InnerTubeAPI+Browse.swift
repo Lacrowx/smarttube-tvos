@@ -41,10 +41,10 @@ extension InnerTubeAPI {
         }
         let data =
             isAuth
-            ? try await send(profile: .tv, endpoint: "browse", body: body)
-            : try await send(profile: .web, endpoint: "browse", body: body)
-        updateVisitorData(Self.responseVisitorData(data))
-        let rows = try await parsed(data) { self.parseVideoGroupRows(from: $0) }
+            ? try await sendRecorded(profile: .tv, endpoint: "browse", body: body)
+            : try await sendRecorded(profile: .web, endpoint: "browse", body: body)
+        updateVisitorData(Self.responseVisitorData(data.json))
+        let rows = try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) { self.parseVideoGroupRows(from: $0) }
         tubeLog.notice("fetchHomeRows → \(rows.count, privacy: .public) shelves")
         let rowShortsDetail = rows.map { row -> String in
             let s = row.videos.filter { $0.isShort }.count
@@ -62,8 +62,10 @@ extension InnerTubeAPI {
         if continuationToken == nil {
             body["browseId"] = "FEsubscriptions"
         }
-        let data = try await send(profile: .tv, endpoint: "browse", body: body)
-        let group = try await parsed(data) { try self.parseVideoGroup(from: $0, title: "Subscriptions") }
+        let data = try await sendRecorded(profile: .tv, endpoint: "browse", body: body)
+        let group = try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {
+            try self.parseVideoGroup(from: $0, title: "Subscriptions")
+        }
         // Preserve the API's arrival order — YouTube returns tiles in the order
         // it considers most relevant. Sorting by date re-inserts new pages'
         // videos between existing ones instead of appending them.
@@ -74,10 +76,12 @@ extension InnerTubeAPI {
     /// (no avatars).
     public func fetchSubscribedChannels() async throws -> [Channel] {
         let guideBody = makeBody(client: .tv)
-        let guideData = try await send(profile: .tv, endpoint: "guide", body: guideBody)
-        let guideKeys = Array(guideData.keys.sorted().prefix(8))
+        let guideData = try await sendRecorded(profile: .tv, endpoint: "guide", body: guideBody)
+        let guideKeys = Array(guideData.json.keys.sorted().prefix(8))
         tubeLog.notice("fetchSubscribedChannels guide top-level keys: \(guideKeys, privacy: .public)")
-        let guideChannels = try await parsed(guideData) { self.parseGuideChannels(from: $0) }
+        let guideChannels = try await parsedFeed(guideData, of: .channels, isEmpty: \.isEmpty) {
+            self.parseGuideChannels(from: $0)
+        }
         tubeLog.notice("fetchSubscribedChannels guide → \(guideChannels.count, privacy: .public) channels")
         if !guideChannels.isEmpty { return guideChannels }
 
@@ -85,8 +89,10 @@ extension InnerTubeAPI {
         tubeLog.notice("fetchSubscribedChannels: guide returned 0 — falling back to video tile parse")
         var tvBody = makeBody(client: .tv)
         tvBody["browseId"] = "FEsubscriptions"
-        let tvData = try await send(profile: .tv, endpoint: "browse", body: tvBody)
-        return try await parsed(tvData) { self.parseSubscribedChannels(from: $0) }
+        let tvData = try await sendRecorded(profile: .tv, endpoint: "browse", body: tvBody)
+        return try await parsedFeed(tvData, of: .channels, isEmpty: \.isEmpty) {
+            self.parseSubscribedChannels(from: $0)
+        }
     }
 
     public func fetchHistory(continuationToken: String? = nil) async throws -> VideoGroup {
@@ -94,8 +100,10 @@ extension InnerTubeAPI {
         if continuationToken == nil {
             body["browseId"] = "FEhistory"
         }
-        let data = try await send(profile: .tv, endpoint: "browse", body: body)
-        return try await parsed(data) { try self.parseVideoGroup(from: $0, title: "History") }
+        let data = try await sendRecorded(profile: .tv, endpoint: "browse", body: body)
+        return try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {
+            try self.parseVideoGroup(from: $0, title: "History")
+        }
     }
 
     // MARK: - Search
@@ -112,8 +120,10 @@ extension InnerTubeAPI {
                 body["params"] = params
             }
         }
-        let data = try await send(profile: .web, endpoint: "search", body: body)
-        return try await parsed(data) { try self.parseSearchResults(from: $0, title: "Search: \(query)") }
+        let data = try await sendRecorded(profile: .web, endpoint: "search", body: body)
+        return try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {
+            try self.parseSearchResults(from: $0, title: "Search: \(query)")
+        }
     }
 
     public func fetchSearchSuggestions(query: String) async throws -> [String] {

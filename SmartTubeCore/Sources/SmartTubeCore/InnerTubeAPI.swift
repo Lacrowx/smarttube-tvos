@@ -25,6 +25,8 @@ public actor InnerTubeAPI {
     var tokenRefresher: (@Sendable (String) async -> String?)?
     /// Selected Brand Account, sent as `X-Goog-Pageid` on authenticated requests.
     let activeChannel: ActiveChannel
+    /// Where every request leaves its outcome.
+    let journal: ResponseJournal
 
     // MARK: - IPv4 for bot-checked player requests (InnerTubeAPI+IPv4.swift)
 
@@ -73,7 +75,8 @@ public actor InnerTubeAPI {
 
     public init(
         authToken: String? = nil,
-        activeChannel: ActiveChannel = .shared
+        activeChannel: ActiveChannel = .shared,
+        journal: ResponseJournal = .shared
     ) {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = Self.requestTimeoutInterval
@@ -86,6 +89,7 @@ public actor InnerTubeAPI {
         self.homepage = .shared
         self.authToken = authToken
         self.activeChannel = activeChannel
+        self.journal = journal
         // Callbacks arrive on pathMonitor's private queue; actor re-entry via Task is safe.
         pathMonitor.pathUpdateHandler = { [weak self] path in
             Task { await self?.handlePathUpdate(path) }
@@ -97,7 +101,7 @@ public actor InnerTubeAPI {
     /// Accepts a custom `URLSession` so tests can inject a mock via `URLProtocol`.
     init(
         authToken: String?, session: URLSession, activeChannel: ActiveChannel = ActiveChannel(),
-        ipv4Session: URLSession? = nil
+        ipv4Session: URLSession? = nil, journal: ResponseJournal = ResponseJournal(folder: nil)
     ) {
         self.session = session
         self.ipv4Relay = nil
@@ -107,6 +111,7 @@ public actor InnerTubeAPI {
         self.homepage = YouTubeHomepage(session: session)
         self.authToken = authToken
         self.activeChannel = activeChannel
+        self.journal = journal
     }
 
     // MARK: - Private: Network path handler

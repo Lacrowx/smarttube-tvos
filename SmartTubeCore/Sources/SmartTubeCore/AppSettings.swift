@@ -116,6 +116,10 @@ public struct AppSettings: Codable, Equatable {
     /// unlike the title lookup, which sends only part of a hash of it.
     public var deArrowThumbnailsEnabled: Bool
 
+    // MARK: Diagnostics
+    /// Keeps every answer of YouTube in the `ResponseJournal`, not only the broken ones.
+    public var recordsYouTubeAnswers: Bool
+
     // MARK: Audio-only mode
     /// When `true`, videos load only the audio stream and display the thumbnail.
     /// ~90% data reduction vs 1080p. Live streams are excluded automatically.
@@ -313,6 +317,7 @@ public struct AppSettings: Codable, Equatable {
         preferredCaptionLanguage = nil
         deArrowEnabled = false
         deArrowThumbnailsEnabled = false
+        recordsYouTubeAnswers = false
         audioOnlyMode = false
         tvVideoCodec = .vp9
         tvDisplayMode = .matchVideo
@@ -373,6 +378,7 @@ extension AppSettings {
         case preferredCaptionLanguage
         case deArrowEnabled
         case deArrowThumbnailsEnabled
+        case recordsYouTubeAnswers
         case audioOnlyMode
         case tvVideoCodec
         case tvDisplayMode
@@ -433,13 +439,12 @@ extension AppSettings {
         deArrowEnabled = c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: defaults.deArrowEnabled)
         deArrowThumbnailsEnabled = c.safeDecode(
             Bool.self, forKey: .deArrowThumbnailsEnabled, default: defaults.deArrowThumbnailsEnabled)
+        recordsYouTubeAnswers = c.safeDecode(
+            Bool.self, forKey: .recordsYouTubeAnswers, default: defaults.recordsYouTubeAnswers)
         audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: defaults.audioOnlyMode)
-        // Settings saved before the Video Codec picker existed: "Prefer H.264 Codec" on means H.264.
-        let preferH264 =
-            (try? decoder.container(keyedBy: LegacyCodingKeys.self))?
-            .safeDecode(Bool.self, forKey: .preferH264, default: false) ?? false
         tvVideoCodec = c.safeDecode(
-            TVVideoCodec.self, forKey: .tvVideoCodec, default: preferH264 ? .h264 : defaults.tvVideoCodec)
+            TVVideoCodec.self, forKey: .tvVideoCodec,
+            default: Self.prefersH264(in: decoder) ? .h264 : defaults.tvVideoCodec)
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: defaults.tvDisplayMode)
         tvShowFeatured = c.safeDecode(Bool.self, forKey: .tvShowFeatured, default: defaults.tvShowFeatured)
         // By name: settings saved before a row was removed still list it.
@@ -448,6 +453,12 @@ extension AppSettings {
                 .compactMap(HomeRowKind.init))
         tvRecommendedAge = c.safeDecode(
             RecommendedAge.self, forKey: .tvRecommendedAge, default: defaults.tvRecommendedAge)
+    }
+
+    /// Settings saved before the Video Codec picker existed: "Prefer H.264 Codec" on means H.264.
+    private static func prefersH264(in decoder: any Decoder) -> Bool {
+        (try? decoder.container(keyedBy: LegacyCodingKeys.self))?
+            .safeDecode(Bool.self, forKey: .preferH264, default: false) ?? false
     }
 
     /// Saved as `[category, action, category, action, …]` and read pair by pair: a category or

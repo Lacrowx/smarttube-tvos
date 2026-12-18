@@ -66,6 +66,9 @@ extension View {
             .onChange(of: services.auth.accessToken, initial: true) { _, token in
                 Task { await services.authTokenChanged(token) }
             }
+            .onChange(of: services.settings.settings.recordsYouTubeAnswers, initial: true) { _, records in
+                ResponseJournal.shared.recordsEverything = records
+            }
             .onChange(of: services.auth.accountGeneration) {
                 Task { await services.accountChanged() }
             }

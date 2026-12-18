@@ -19,12 +19,14 @@ extension InnerTubeAPI {
     public func fetchUserPlaylists() async throws -> [PlaylistInfo] {
         var body = makeBody(client: .tv)
         body["browseId"] = "FElibrary"
-        let data = try await send(profile: .tv, endpoint: "browse", body: body)
+        let data = try await sendRecorded(profile: .tv, endpoint: "browse", body: body)
         // Log the second-level structure so it's easy to diagnose mismatches
         // if the live response shape differs from the mock.
-        let contentsKeys = (data["contents"] as? [String: Any])?.keys.map { $0 } ?? []
+        let contentsKeys = (data.json["contents"] as? [String: Any])?.keys.map { $0 } ?? []
         tubeLog.notice("fetchUserPlaylists FElibrary contents keys: \(contentsKeys, privacy: .public)")
-        var playlists = try await parsed(data) { try self.parsePlaylists(from: $0) }
+        var playlists = try await parsedFeed(data, of: .playlists, isEmpty: \.isEmpty) {
+            try self.parsePlaylists(from: $0)
+        }
         // Watch Later (id "WL") is a special system playlist. On the TVHTML5 FElibrary
         // response it appears as a specialCollectionRenderer / video-item shelf rather
         // than a gridPlaylistRenderer, so parsePlaylists never picks it up. Prepend it
@@ -46,9 +48,11 @@ extension InnerTubeAPI {
         }
         let data =
             isAuth
-            ? try await send(profile: .tv, endpoint: "browse", body: body)
-            : try await send(profile: .web, endpoint: "browse", body: body)
-        return try await parsed(data) { try self.parseVideoGroup(from: $0, title: nil) }
+            ? try await sendRecorded(profile: .tv, endpoint: "browse", body: body)
+            : try await sendRecorded(profile: .web, endpoint: "browse", body: body)
+        return try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {
+            try self.parseVideoGroup(from: $0, title: nil)
+        }
     }
 
     // MARK: - Private playlist parser

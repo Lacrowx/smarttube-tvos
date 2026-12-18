@@ -16,6 +16,8 @@ public struct VideoGroup: Identifiable, Sendable {
     public var channels: [Channel] = []
     public var playlists: [PlaylistInfo] = []
 
+    var isEmpty: Bool { videos.isEmpty && channels.isEmpty && playlists.isEmpty }
+
     public enum Layout: Sendable {
         case grid
         case row

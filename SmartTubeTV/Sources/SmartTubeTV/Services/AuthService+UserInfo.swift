@@ -31,8 +31,7 @@ extension AuthService {
             ],
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await tokenSession.data(for: req)
-        let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let (data, statusCode) = try await recordedAnswer(to: req)
         authLog.notice("fetchUserInfo() — HTTP \(statusCode)")
         // Signed out while the request ran: the answer would bring the account back.
         guard generation == sessionGeneration else { throw AuthError.notSignedIn }
@@ -68,6 +67,20 @@ extension AuthService {
             accountAvatarURL = channel.avatarURL
         }
         saveToKeychain()
+    }
+
+    /// Sends `request` and leaves its outcome in the journal, as `InnerTubeAPI` does for its own.
+    private func recordedAnswer(to request: URLRequest) async throws -> (data: Data, statusCode: Int) {
+        let call = ResponseJournal.shared.call("account/accounts_list", client: "TV")
+        do {
+            let (data, response) = try await tokenSession.data(for: request)
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+            call.answered(status: statusCode, body: data)
+            return (data, statusCode)
+        } catch {
+            call.failed(error)
+            throw error
+        }
     }
 
     /// JSON path: contents[0].accountSectionListRenderer.contents[0].accountItemSectionRenderer.contents[].accountItem

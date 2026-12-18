@@ -3,7 +3,8 @@ import SmartTubeCore
 import os
 
 /// Thin `os.Logger` wrapper that logs every message as public, so it is readable in a
-/// `log collect` archive. The app sends no crash reports or analytics.
+/// `log collect` archive. Lines of a load start with its number and video (`LoadGeneration`).
+/// The app sends no crash reports or analytics.
 public struct AppLogger: Sendable {
 
     private static let reportLog = Logger(subsystem: appSubsystem, category: "Report")
@@ -16,24 +17,25 @@ public struct AppLogger: Sendable {
     }
 
     func notice(_ message: @autoclosure () -> String) {
-        let msg = message()
+        let msg = LoadGeneration.logPrefix + message()
         logger.notice("\(msg, privacy: .public)")
     }
 
     func error(_ message: @autoclosure () -> String) {
-        let msg = message()
+        let msg = LoadGeneration.logPrefix + message()
         logger.error("\(msg, privacy: .public)")
     }
 
     func debug(_ message: @autoclosure () -> String) {
-        let msg = message()
+        let msg = LoadGeneration.logPrefix + message()
         logger.debug("\(msg, privacy: .public)")
     }
 
     func logError(_ error: Error, context: [String: String] = [:]) {
         let nsError = error as NSError
         let details = context.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
-        let msg = "[\(category)] \(nsError.domain)(\(nsError.code)): \(nsError.localizedDescription) \(details)"
+        let msg =
+            "\(LoadGeneration.logPrefix)[\(category)] \(nsError.domain)(\(nsError.code)): \(nsError.localizedDescription) \(details)"
         logger.error("\(msg, privacy: .public)")
     }
 

@@ -80,6 +80,10 @@ test-ui:
 test-ui-one id:
     log=$(mktemp); trap 'rm -f "$log"' EXIT; xcodebuild test -workspace {{workspace}} -scheme "SmartTube tvOS" -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}} -only-testing:{{id}} 2>&1 | tee "$log" | grep -E "Test Case|TEST SUCCEEDED|TEST FAILED|error:" | tail -20 || { {{root}}/scripts/failing-tests.sh add ui "$log"; exit 1; }
 
+# copy what YouTube answered (ResponseJournal) from the Apple TV, or with `just pull-journal sim` from the Simulator, and list it
+pull-journal from="tv":
+    cd {{root}} && scripts/pull-journal.py "{{from}}" "{{sim}}"
+
 # show that the change's new or changed unit tests fail without it and pass with it: `just prove-red` (working tree) or `just prove-red <commit>`
 prove-red commit="":
     cd {{root}} && scripts/prove-red.sh "{{sim}}" {{commit}}

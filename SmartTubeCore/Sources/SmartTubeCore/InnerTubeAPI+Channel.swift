@@ -20,8 +20,10 @@ extension InnerTubeAPI {
         var body = makeBody(client: .web)
         body["browseId"] = resolvedId
         tubeLog.notice("fetchChannel browseId=\(resolvedId, privacy: .public)")
-        let data = try await send(profile: .web, endpoint: "browse", body: body)
-        return try await parsed(data) { try self.parseChannel(from: $0, channelId: resolvedId) }
+        let data = try await sendRecorded(profile: .web, endpoint: "browse", body: body)
+        return try await parsedFeed(data, of: .videos, isEmpty: \.1.videos.isEmpty) {
+            try self.parseChannel(from: $0, channelId: resolvedId)
+        }
     }
 
     /// The About tab (params `EgVhYm91dA==`) returns metadata only, so it is much smaller than a channel page.
@@ -50,8 +52,10 @@ extension InnerTubeAPI {
         tubeLog.notice(
             "fetchChannelVideos browseId=\(channelId, privacy: .public) hasContinuation=\(continuationToken != nil, privacy: .public) params=\(videosParams, privacy: .public)"
         )
-        let data = try await send(profile: .web, endpoint: "browse", body: body)
-        return try await parsed(data) { try self.parseVideoGroup(from: $0, title: nil) }
+        let data = try await sendRecorded(profile: .web, endpoint: "browse", body: body)
+        return try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {
+            try self.parseVideoGroup(from: $0, title: nil)
+        }
     }
 
     // MARK: - Private channel helpers

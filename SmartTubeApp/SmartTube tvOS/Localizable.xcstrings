@@ -15704,6 +15704,101 @@
         }
       }
     },
+    "Keeps everything YouTube sends, to find out why something went wrong. Broken answers are always kept. Recordings stay on this Apple TV and show what you watched." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتفظ بكل ما يرسله YouTube لمعرفة سبب حدوث خطأ ما. تُحفظ الردود المعطوبة دائمًا. تبقى التسجيلات على جهاز Apple TV هذا وتُظهر ما شاهدته."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behält alles, was YouTube sendet, um Fehlern auf den Grund zu gehen. Fehlerhafte Antworten werden immer behalten. Die Aufzeichnungen bleiben auf diesem Apple TV und zeigen, was du angesehen hast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda todo lo que envía YouTube para averiguar por qué algo ha fallado. Las respuestas defectuosas se guardan siempre. Las grabaciones se quedan en este Apple TV y muestran lo que has visto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserve tout ce que YouTube envoie, pour comprendre pourquoi quelque chose n’a pas fonctionné. Les réponses défectueuses sont toujours conservées. Les enregistrements restent sur cet Apple TV et montrent ce que vous avez regardé."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube जो भी भेजता है वह सब रखता है, ताकि पता चल सके कि गड़बड़ी क्यों हुई। ख़राब जवाब हमेशा रखे जाते हैं। रिकॉर्डिंग इसी Apple TV पर रहती हैं और दिखाती हैं कि आपने क्या देखा।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čuva sve što YouTube pošalje kako bi se otkrilo zašto je nešto pošlo po zlu. Neispravni odgovori uvijek se čuvaju. Snimke ostaju na ovom Apple TV-u i pokazuju što ste gledali."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menyimpan semua yang dikirim YouTube untuk mencari tahu penyebab masalah. Jawaban yang rusak selalu disimpan. Rekaman tetap berada di Apple TV ini dan memperlihatkan apa yang Anda tonton."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserva tutto ciò che YouTube invia, per capire perché qualcosa non ha funzionato. Le risposte difettose vengono sempre conservate. Le registrazioni restano su questa Apple TV e mostrano ciò che hai guardato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "問題の原因を調べるため、YouTubeから届いた内容をすべて保存します。正しく読み取れなかった応答は常に保存されます。記録はこのApple TVにのみ保存され、視聴した内容が含まれます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문제의 원인을 찾을 수 있도록 YouTube가 보내는 모든 내용을 보관합니다. 잘못된 응답은 항상 보관됩니다. 기록은 이 Apple TV에만 남으며 시청한 내용이 포함됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda tudo o que o YouTube envia para descobrir por que algo deu errado. Respostas com defeito são sempre guardadas. As gravações ficam nesta Apple TV e mostram o que você assistiu."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохраняет всё, что присылает YouTube, чтобы выяснить причину сбоя. Ошибочные ответы сохраняются всегда. Записи остаются на этом Apple TV и показывают, что вы смотрели."
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чува све што YouTube пошаље да би се открило зашто је нешто пошло наопако. Неисправни одговори се увек чувају. Снимци остају на овом Apple TV-у и показују шта сте гледали."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir şeyin neden ters gittiğini bulmak için YouTube’un gönderdiği her şeyi saklar. Bozuk yanıtlar her zaman saklanır. Kayıtlar bu Apple TV’de kalır ve ne izlediğinizi gösterir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留 YouTube 发送的所有内容，以便查找出错原因。异常响应始终会保留。记录仅保存在此 Apple TV 上，并会显示您观看过的内容。"
+          }
+        }
+      }
+    },
     "Korean" : {
       "localizations" : {
         "ar" : {
@@ -23309,6 +23404,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "为你推荐"
+          }
+        }
+      }
+    },
+    "Record YouTube Answers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل ردود YouTube"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube-Antworten aufzeichnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar respuestas de YouTube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer les réponses de YouTube"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube के जवाब रिकॉर्ड करें"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snimaj odgovore YouTubea"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rekam Jawaban YouTube"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registra le risposte di YouTube"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTubeの応答を記録"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube 응답 기록"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gravar respostas do YouTube"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Записывать ответы YouTube"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снимај одговоре YouTube-а"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube Yanıtlarını Kaydet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记录 YouTube 响应"
           }
         }
       }
@@ -33879,6 +34069,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "错误的 PIN 次数过多。请稍后再试。"
+          }
+        }
+      }
+    },
+    "Troubleshooting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استكشاف الأخطاء وإصلاحها"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlersuche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solución de problemas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépannage"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "समस्या निवारण"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rješavanje problema"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pemecahan Masalah"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risoluzione dei problemi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トラブルシューティング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문제 해결"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solução de problemas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Устранение неполадок"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Решавање проблема"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorun Giderme"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "故障排查"
           }
         }
       }

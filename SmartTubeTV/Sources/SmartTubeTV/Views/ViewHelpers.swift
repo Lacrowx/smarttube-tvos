@@ -246,6 +246,7 @@ enum AccessibilityID {
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
     static let settingsCheckForUpdates = "settings.checkForUpdates"
     static let settingsRunPlaybackCheck = "settings.runPlaybackCheck"
+    static let settingsRecordAnswers = "settings.recordYouTubeAnswers"
     static func settingsPlaybackCheckFinding(_ title: String) -> String { "settings.playbackCheck.\(title)" }
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
     static let settingsBlockedChannels = "settings.blockedChannels"

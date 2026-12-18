@@ -142,6 +142,7 @@ struct AppSettingsMigrationTests {
         original.sponsorBlockEnabled = false
         original.deArrowEnabled = true
         original.deArrowThumbnailsEnabled = true
+        original.recordsYouTubeAnswers = true
 
         let encoded = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(AppSettings.self, from: encoded)
@@ -156,6 +157,7 @@ struct AppSettingsMigrationTests {
         #expect(decoded.sponsorBlockEnabled == original.sponsorBlockEnabled)
         #expect(decoded.deArrowEnabled == original.deArrowEnabled)
         #expect(decoded.deArrowThumbnailsEnabled == original.deArrowThumbnailsEnabled)
+        #expect(decoded.recordsYouTubeAnswers == original.recordsYouTubeAnswers)
     }
 
     // MARK: - Home rows

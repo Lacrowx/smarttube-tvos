@@ -47,6 +47,23 @@ grep <relevant-tag> /tmp/capture.log
 A cabled connection is more stable than wireless for repeated `xcodebuild test` runs against a
 physical device.
 
+## What YouTube answered
+
+The app keeps a journal of its last 200 YouTube requests (`ResponseJournal`): endpoint, client, status,
+size, duration and, for a video's requests, the load's number, the same one the log lines start with
+(`[load 12 · <video ID>]`). The answer itself is kept when something was wrong with it (an HTTP error, an
+`error` object, or items the parser found none of), or for every request while **Settings → Playback Check
+→ Record YouTube Answers** is on.
+
+```bash
+just pull-journal      # from the paired Apple TV (set SMARTTUBE_TV when there are several)
+just pull-journal sim  # from the Simulator
+```
+
+It copies the journal to `~/DevTemp/smarttube/journal`, unpacks the answers and lists the requests. Sign-in
+tokens are never in it, and session IDs, account names and IP addresses are removed, but the answers show
+what was watched: keep them out of the repository.
+
 ## `AGENT-POST-RUN-CHECK` marker
 
 Tests that require log inspection after every run carry a structured comment block at the top of
