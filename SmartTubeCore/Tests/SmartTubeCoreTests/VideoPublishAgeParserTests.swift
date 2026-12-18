@@ -201,6 +201,26 @@ struct LockupViewModelPublishAgeTests {
         #expect(video.viewCount == 1_900_000)
     }
 
+    @Test("A number far too large for an age is no date")
+    func hugeAge() {
+        #expect(InnerTubeAPI().parseRelativeDate("999999999999999999 years ago") == nil)
+    }
+
+    @Test("A richItemRenderer video without a date takes its section's")
+    func richItemTakesSectionDate() throws {
+        let renderer: [String: Any] = ["videoId": "vid1", "title": ["simpleText": "Video"]]
+        let section: [String: Any] = [
+            "header": ["itemSectionHeaderRenderer": ["title": ["simpleText": "Yesterday"]]],
+            "contents": [["richItemRenderer": ["content": ["videoRenderer": renderer]]]],
+        ]
+        let response: [String: Any] = [
+            "contents": ["sectionListRenderer": ["contents": [["itemSectionRenderer": section]]]]
+        ]
+        let group = try InnerTubeAPI().parseVideoGroupForTesting(response, title: nil)
+        let video = try #require(group.videos.first)
+        #expect(video.publishedAt != nil)
+    }
+
     @Test("parseLockupViewModel with no relative-date text leaves publishedAt nil")
     func lockupViewModel_noRelativeDate_publishedAtIsNil() throws {
         let rows: [[String: Any]] = [

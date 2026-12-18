@@ -66,7 +66,7 @@ extension InnerTubeAPI {
                         .flatMap({ $0["nextContinuationData"] as? [String: Any] })
                         .flatMap({ $0["continuation"] as? String })
                 {
-                    nextPageToken = token
+                    noteToken(token)
                 }
 
                 // TVHTML5 top-level browse response wrapper — jump straight to content.
@@ -101,7 +101,7 @@ extension InnerTubeAPI {
                             .flatMap({ $0["nextContinuationData"] as? [String: Any] })
                             .flatMap({ $0["continuation"] as? String })
                     {
-                        nextPageToken = token
+                        noteToken(token)
                     }
                     walk(r["contents"] as Any, depth: depth + 1)
                     return
@@ -164,7 +164,8 @@ extension InnerTubeAPI {
                     let content = renderer["content"] as? [String: Any]
                 {
                     if let (key, video) = videoItem(in: content) {
-                        if let video {
+                        if var video {
+                            if video.publishedAt == nil { video.publishedAt = currentSectionDate }
                             videos.append(video)
                             rendererHits["richItem/\(key)", default: 0] += 1
                         } else {

@@ -143,7 +143,8 @@ extension InnerTubeAPI {
                 in: stripped, range: NSRange(stripped.startIndex..., in: stripped)),
             let valueRange = Range(match.range(at: 1), in: stripped),
             let unitRange = Range(match.range(at: 2), in: stripped),
-            let value = Int(stripped[valueRange])
+            // A longer number is no age, and its seconds may not fit an Int.
+            let value = Int(stripped[valueRange]), value < 1_000_000
         else {
             tubeLog.debug("parseRelativeDate '\(text, privacy: .public)' → no regex match")
             return nil

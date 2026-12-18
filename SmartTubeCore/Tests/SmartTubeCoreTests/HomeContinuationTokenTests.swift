@@ -54,6 +54,20 @@ struct HomeContinuationTokenTests {
         #expect(rows.last(where: { $0.nextPageToken != nil })?.nextPageToken == "FEED-PAGE-3")
     }
 
+    @Test("a grid inside a shelf pages that shelf, not the feed")
+    func gridInShelf() throws {
+        let grid: [String: Any] = ["items": [[String: Any]](), "continuations": continuation("SHELF-GRID-MORE")]
+        let response: [String: Any] = [
+            "contents": [
+                "sectionListRenderer": [
+                    "continuations": continuation("FEED-PAGE-2"),
+                    "contents": [["shelfRenderer": ["content": ["gridRenderer": grid]]]],
+                ]
+            ]
+        ]
+        #expect(try InnerTubeAPI().parseVideoGroupForTesting(response, title: nil).nextPageToken == "FEED-PAGE-2")
+    }
+
     @Test("without a feed token a shelf's token is still used")
     func shelfTokenAsFallback() {
         let response: [String: Any] = [
