@@ -197,12 +197,14 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     /// Rewrites all URI lines in an HLS M3U8 to use our proxy scheme so that
     /// AVPlayer routes segment/sub-playlist requests through this delegate. Internal for tests.
     func rewritePlaylist(_ m3u8: String, baseURL: URL) -> String {
-        var text = m3u8
+        // Multivariant playlists lack #EXTINF too: their URLs would become fake segments (-12642).
+        let isMultivariant = m3u8.contains("#EXT-X-STREAM-INF") || m3u8.contains("#EXT-X-MEDIA:")
+        guard isMultivariant else {
+            return m3u8.contains("#EXTINF") ? m3u8 : HLSPlaylistRewriting.withSegmentDurations(m3u8)
+        }
 
-        // Per-quality playlists sometimes lack #EXTINF (AVPlayer: -12881): rebuild durations from /len/{ms}/.
-        // Not for masters, which also lack #EXTINF: their URLs would become fake segments (-12642).
-        let isMasterManifest = text.contains("#EXT-X-STREAM-INF") || text.contains("#EXT-X-MEDIA:")
-        if isMasterManifest, let allowedVideoCodecs {
+        var text = m3u8
+        if let allowedVideoCodecs {
             text = filterHLSMasterManifest(
                 text,
                 maximumHeight: maximumVideoHeight,
@@ -212,149 +214,10 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
                 "[HLSProxy] filtered master to \(allowedVideoCodecs, privacy: .public) <= \(self.maximumVideoHeight.map { "\($0)p" } ?? "any", privacy: .public)"
             )
         }
-        if isMasterManifest {
-            let servedManifest = text
-            lock.withLock { _lastMultivariantManifest = servedManifest }
-        }
-        if !text.contains("#EXTINF") && !isMasterManifest {
-            let rawLines = text.components(separatedBy: "\n")
-            var fixedLines: [String] = []
-            var maxDurationSecs: Double = 4.0
-            var segmentCount = 0
-            var hasEndlist = false
-
-            for rawLine in rawLines {
-                let trimmed = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed == "#EXTM3U" {
-                    fixedLines.append(rawLine)
-                    fixedLines.append("__TARGETDURATION_PLACEHOLDER__")
-                    fixedLines.append("#EXT-X-VERSION:3")
-                    fixedLines.append("#EXT-X-MEDIA-SEQUENCE:0")
-                    fixedLines.append("#EXT-X-ALLOW-CACHE:NO")
-                } else if trimmed.isEmpty || trimmed.hasPrefix("#") {
-                    if trimmed == "#EXT-X-ENDLIST" { hasEndlist = true }
-                    fixedLines.append(rawLine)
-                } else {
-                    var durationSecs: Double = 4.0
-                    if let lenStart = trimmed.range(of: "/len/") {
-                        let after = trimmed[lenStart.upperBound...]
-                        if let lenEnd = after.firstIndex(of: "/") {
-                            let msString = String(after[after.startIndex..<lenEnd])
-                            if let ms = Double(msString), ms > 0 {
-                                durationSecs = ms / 1000.0
-                            }
-                        }
-                    }
-                    maxDurationSecs = max(maxDurationSecs, durationSecs)
-                    fixedLines.append("#EXTINF:\(String(format: "%.6f", durationSecs)),")
-                    fixedLines.append(rawLine)
-                    segmentCount += 1
-                }
-            }
-
-            if !hasEndlist {
-                fixedLines.append("#EXT-X-ENDLIST")
-            }
-
-            let targetDurationTag = "#EXT-X-TARGETDURATION:\(Int(ceil(maxDurationSecs)))"
-            let result =
-                fixedLines
-                .map { $0 == "__TARGETDURATION_PLACEHOLDER__" ? targetDurationTag : $0 }
-                .joined(separator: "\n")
-            text = result
-            proxyLog.notice(
-                "[HLSProxy] synthesized #EXTINF for \(segmentCount) segments; targetDuration=\(Int(ceil(maxDurationSecs)))s"
-            )
-        }
-
-        // Master manifests: audio rendition and variant playlists must go through this proxy, which sends the
-        // desktop-Safari User-Agent. AVFoundation's own User-Agent is rejected by manifest.googlevideo.com,
-        // which leaves loadMediaSelectionGroup empty and the audio language selector missing.
-        // Segment URLs inside rendition playlists stay https:// and are served natively by AVPlayer
-        // (binary media data can't be routed through AVAssetResourceLoaderDelegate without -12881).
-        if isMasterManifest {
-            let lines = text.components(separatedBy: "\n")
-            if let sample = lines.first(where: { $0.hasPrefix("#EXT-X-MEDIA:") && $0.contains("TYPE=AUDIO") }) {
-                proxyLog.notice("[HLSProxy] first AUDIO EXT-X-MEDIA sample: \(sample.prefix(300))")
-            }
-            var audioGroupCount = 0
-            var variantCount = 0
-            let rewrittenLines: [String] = lines.map { line in
-                guard line.hasPrefix("#EXT-X-MEDIA:") || !line.hasPrefix("#") else { return line }
-                if line.hasPrefix("#EXT-X-MEDIA:") {
-                    if line.contains("URI=\"https://") {
-                        audioGroupCount += 1
-                        return line.replacingOccurrences(of: "URI=\"https://", with: "URI=\"\(proxyScheme)://")
-                    } else if line.contains("URI=https://") {
-                        audioGroupCount += 1
-                        return line.replacingOccurrences(of: "URI=https://", with: "URI=\(proxyScheme)://")
-                    }
-                    return line
-                }
-                // Variant playlists go through the proxy for the desktop-Safari UA; the native UA gets 403.
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                if !trimmed.isEmpty && trimmed.hasPrefix("https://") {
-                    variantCount += 1
-                    return trimmed.replacingOccurrences(of: "https://", with: "\(proxyScheme)://")
-                }
-                return line
-            }
-            if audioGroupCount > 0 || variantCount > 0 {
-                proxyLog.notice(
-                    "[HLSProxy] rewrote \(audioGroupCount) #EXT-X-MEDIA + \(variantCount) variant URIs to \(proxyScheme)://"
-                )
-                text = rewrittenLines.joined(separator: "\n")
-            } else {
-                let extMediaCount = lines.filter { $0.hasPrefix("#EXT-X-MEDIA:") }.count
-                proxyLog.notice(
-                    "[HLSProxy] 0 #EXT-X-MEDIA URIs rewritten; total EXT-X-MEDIA lines=\(extMediaCount); checking YT-EXT-AUDIO-CONTENT-ID variants"
-                )
-            }
-
-            // Step 3: Keep only the original-audio #EXT-X-STREAM-INF variants (those without
-            // YT-EXT-AUDIO-CONTENT-ID); dubbed variants are dropped.
-            // IMPORTANT: use the CURRENT `text` (after Step 2 URL rewrites), not the original
-            // `lines` variable. If we iterated `lines` here, Step 2's ytwebhls:// rewrites would
-            // be overwritten with the original https:// URLs — AVFoundation would bypass the proxy.
-            let currentLines = text.components(separatedBy: "\n")
-            let hasVariants = currentLines.contains {
-                $0.trimmingCharacters(in: .whitespaces).hasPrefix("#EXT-X-STREAM-INF:")
-            }
-            if hasVariants {
-                var filteredLines: [String] = []
-                var pendingKeep: Bool?
-                var keptVariantCount = 0
-
-                for line in currentLines {
-                    let trimmed = line.trimmingCharacters(in: .whitespaces)
-                    if trimmed.hasPrefix("#EXT-X-STREAM-INF:") {
-                        pendingKeep = !trimmed.contains("YT-EXT-AUDIO-CONTENT-ID=")
-                        if pendingKeep == true { filteredLines.append(line) }
-                    } else if let keep = pendingKeep, !trimmed.isEmpty, !trimmed.hasPrefix("#") {
-                        if keep {
-                            filteredLines.append(line)
-                            keptVariantCount += 1
-                        }
-                        pendingKeep = nil
-                    } else {
-                        filteredLines.append(line)
-                    }
-                }
-
-                if keptVariantCount > 0 {
-                    proxyLog.notice(
-                        "[HLSProxy] language filter: lang=original kept \(keptVariantCount) variant(s)")
-                    text = filteredLines.joined(separator: "\n")
-                } else {
-                    // No variants matched — serve unfiltered manifest so AVPlayer can always load.
-                    proxyLog.notice(
-                        "[HLSProxy] language filter: lang=original matched 0 variants — serving unfiltered manifest"
-                    )
-                }
-            }
-        }
-
-        return text
+        let servedManifest = text
+        lock.withLock { _lastMultivariantManifest = servedManifest }
+        return HLSPlaylistRewriting.withOriginalAudioOnly(
+            multivariant: HLSPlaylistRewriting.proxied(multivariant: text, scheme: proxyScheme))
     }
 }
 
