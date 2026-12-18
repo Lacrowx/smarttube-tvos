@@ -4,7 +4,7 @@ import Foundation
 /// while `owner` lives. The loop ends with the first notification after `owner` is gone,
 /// so a released view model leaves no endless observer task behind.
 @MainActor
-func observeNotifications<Owner: AnyObject & Sendable>(
+public func observeNotifications<Owner: AnyObject & Sendable>(
     named name: Notification.Name,
     for owner: Owner,
     _ handle: @escaping @MainActor (Owner, Notification) -> Void

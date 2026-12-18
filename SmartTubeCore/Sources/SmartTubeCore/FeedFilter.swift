@@ -19,6 +19,8 @@ public struct FeedFilter: Equatable, Sendable {
         case playlists, playlist, channelVideos
         /// Home: Hide Shorts and blocked channels (the Home view model applies them per row).
         case home
+        /// The player's Related videos, which autoplay picks from: as Home.
+        case related
     }
 
     public var hidesShorts = false
@@ -43,7 +45,7 @@ public struct FeedFilter: Equatable, Sendable {
             self.init(
                 hidesShorts: settings.hideShorts, hidesLiveShorts: settings.hideLiveShorts,
                 hidesPremieres: settings.hideVideoPremieres, blockedChannelIDs: blocked)
-        case .subscriptions, .home:
+        case .subscriptions, .home, .related:
             self.init(hidesShorts: settings.hideShorts, blockedChannelIDs: blocked)
         case .history:
             self.init()

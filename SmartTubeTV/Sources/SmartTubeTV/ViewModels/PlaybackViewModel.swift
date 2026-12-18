@@ -113,7 +113,13 @@ public final class PlaybackViewModel {
         get { audioManager.selectedAudioTrack }
         set { audioManager.selectedAudioTrack = newValue }
     }
-    public internal(set) var relatedVideos: [Video] = []
+    /// The related videos as fetched, also those Settings hide.
+    private var fetchedRelatedVideos: [Video] = []
+    /// What Related shows, and Next, shuffle and autoplay pick from.
+    public internal(set) var relatedVideos: [Video] {
+        get { FeedFilter(settings, for: .related).apply(fetchedRelatedVideos) }
+        set { fetchedRelatedVideos = newValue }
+    }
     public internal(set) var chapters: [Chapter] = []
     public internal(set) var hasPrevious: Bool = false
     public internal(set) var hasNext: Bool = false
@@ -262,6 +268,7 @@ public final class PlaybackViewModel {
     /// Tests set `.zero`: the cascade then stops after its first source.
     @ObservationIgnored var fallbackCascadeDeadline = PlaybackTuning.fallbackCascadeDeadline
     var stallObserverTask: Task<Void, Never>?
+    @ObservationIgnored private var hideObserverTasks: [Task<Void, Never>] = []
     /// Observes `AVPlayerItem.duration` via KVO after `.readyToPlay` for HLS streams
     /// where the duration is `.invalid` at ready-time and arrives later. Cancelled in `stop()`.
     var durationObserverTask: Task<Void, Never>?
@@ -397,6 +404,7 @@ public final class PlaybackViewModel {
         setupRateObserver()
         setupPlaybackFailureObservers()
         setupRemoteCommandCenter()
+        observeFeedHideNotifications()
 
         // Wire delegates (self is now fully initialised).
         sbm.delegate = self
@@ -413,10 +421,25 @@ public final class PlaybackViewModel {
         itemStatusObserver?.invalidate()
         session.cancelTasks()
         for task in [itemObserverTask, endObserverTask, stallObserverTask, durationObserverTask] { task?.cancel() }
+        hideObserverTasks.forEach { $0.cancel() }
         webMRemuxServer?.stop()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
         // Only its own: another player may be the active one by now.
         removeOwnRemoteCommandTargets()
+    }
+
+    /// "Not interested" and "Don't recommend channel", picked on a page over the player.
+    private func observeFeedHideNotifications() {
+        hideObserverTasks = [
+            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
+                guard let videoId = note.userInfo?["videoId"] as? String else { return }
+                owner.fetchedRelatedVideos.removeAll { $0.id == videoId }
+            },
+            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
+                guard let channelId = note.userInfo?["channelId"] as? String else { return }
+                owner.fetchedRelatedVideos.removeAll { $0.channelId == channelId }
+            },
+        ]
     }
 
     // MARK: - Load video
