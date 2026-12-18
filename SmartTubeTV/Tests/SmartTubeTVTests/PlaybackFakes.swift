@@ -148,8 +148,12 @@ actor FakePreloadCache: PlaybackPreloadCache {
     /// What `consume(videoId:)` hands out for `videoId` (once, as the real cache does).
     func preload(_ data: CachedVideoData, for videoId: String) { prefetched[videoId] = data }
 
-    func consume(videoId: String) -> CachedVideoData {
-        prefetched.removeValue(forKey: videoId)
+    /// Held at "consume <video id>".
+    let gate = Gate()
+
+    func consume(videoId: String) async -> CachedVideoData {
+        await gate.pass("consume \(videoId)")
+        return prefetched.removeValue(forKey: videoId)
             ?? CachedVideoData(
                 playerInfo: nil, trackingURLs: nil, nextInfo: nil, endCards: nil, sponsorSegments: nil,
                 deArrowBranding: nil, staleFields: [])
@@ -177,12 +181,16 @@ actor FakePreloadCache: PlaybackPreloadCache {
 enum PlaybackFixtures {
     /// A player on the fakes, with nothing that writes device state (history, SponsorBlock)
     /// and the H.264 codec setting, so no VP9/AV1 path runs.
-    static func player(api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache()) -> PlaybackViewModel {
+    static func player(
+        api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache(),
+        environment: PlaybackEnvironment = PlaybackEnvironment()
+    ) -> PlaybackViewModel {
         var settings = AppSettings()
         settings.historyState = .disabled
         settings.sponsorBlockEnabled = false
         settings.tvVideoCodec = .h264
-        let player = PlaybackViewModel(api: api, preloadCache: cache, settings: settings)
+        let player = PlaybackViewModel(
+            api: api, preloadCache: cache, settings: settings, environment: environment)
         player.upNextCountdownSeconds = 0
         return player
     }

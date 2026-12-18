@@ -50,6 +50,13 @@ and the prompt lists the failing tests. Allow the edit only when the test itself
 passing full run clears the list: `just test-core`, `just test-tv`, `just test-unit` or
 `just ci` for unit tests, `just test-ui` for UI tests. A filtered run only adds to it.
 
+## Test a player route
+
+`ScriptedPlayer` (`SmartTubeTV/Tests/SmartTubeTVTests/ScriptedPlayback.swift`) is a player whose surroundings the
+test decides: what becomes of each item (ready, failed, never ready), which waits pass at once, what the stream
+servers answer and which codecs the device decodes. `PlayerRoute` has the answers that lead `load()` to each of the
+six routes. What they can't tell: whether AVPlayer really plays a stream.
+
 ## Show that a test guards the change
 
 `just prove-red` takes the working tree's changes against `HEAD` (or, with a commit, that commit
