@@ -34,7 +34,6 @@ private enum SearchResult {
         else { return nil }
         let thumbnail = lockup[
             "contentImage", "collectionThumbnailViewModel", "primaryThumbnail", "thumbnailViewModel"]
-        let image = thumbnail["image"]
         let badges = thumbnail["overlays"].list.flatMap {
             $0["thumbnailOverlayBadgeViewModel", "thumbnailBadges"].list
         }
@@ -42,6 +41,6 @@ private enum SearchResult {
             id: id, title: title,
             videoCount: badges.lazy.compactMap { $0["thumbnailBadgeViewModel", "text"].string }
                 .compactMap(YouTubeText.number).first,
-            thumbnailURL: (image["sources"].exists ? image["sources"] : image["thumbnails"]).lastImageURL)
+            thumbnailURL: thumbnail["image"].viewModelImages.lastImageURL)
     }
 }

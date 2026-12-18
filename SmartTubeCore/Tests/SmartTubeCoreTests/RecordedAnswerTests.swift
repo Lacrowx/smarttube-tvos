@@ -69,6 +69,7 @@ struct RecordedAnswerTests {
         #expect(home.videos.count == 6)
         let video = try #require(home.videos.first)
         #expect(video.channelTitle == "name F")
+        #expect(video.thumbnailURL?.absoluteString == "https://i.ytimg.com/vi/video000002/hq720.jpg")
         #expect(video.duration == 110)
         #expect(video.viewCount == 654_000)
         #expect(video.publishedTimeText == "5 months ago")

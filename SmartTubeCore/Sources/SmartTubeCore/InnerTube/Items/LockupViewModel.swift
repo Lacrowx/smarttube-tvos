@@ -49,7 +49,7 @@ struct LockupViewModel {
         let counts = rows.dropFirst(namesChannel ? 1 : 0).flatMap(Self.texts)
         let age = counts.first { YouTubeText.relativeDate($0) != nil }.map(YouTubeText.spellingOutRelativeDate)
         let badges = badges
-        let images = thumbnail["image", "thumbnails"]
+        let images = thumbnail["image"].viewModelImages
         if !isShort, images.hasPortraitImage {
             tubeLog.debug("lockup \(id, privacy: .public) is no Short but has a portrait thumbnail (#41)")
         }

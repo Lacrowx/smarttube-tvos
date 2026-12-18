@@ -94,6 +94,9 @@ extension JSONNode {
     /// A view model's text, its `content`; older answers have a text object there.
     var content: String? { self["content"].string ?? text }
 
+    /// A view model's image: its list of sizes, which older answers have as `thumbnails`.
+    var viewModelImages: JSONNode { self["sources"].exists ? self["sources"] : self["thumbnails"] }
+
     /// A list of image sizes: the last one, the largest.
     var lastImageURL: URL? { list.last?["url"].url }
 
