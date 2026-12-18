@@ -26,15 +26,17 @@ struct PlaylistPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var playlists: [PlaylistInfo] = []
     @State private var isLoading = true
-    @State private var loadFailed = false
+    @State private var loadErrorMessage: String?
 
     var body: some View {
         NavigationStack {
             Group {
                 if isLoading {
                     ProgressView()
-                } else if loadFailed {
-                    LoadFailedView(title: "Could Not Load Playlists") { Task { await load() } }
+                } else if let loadErrorMessage {
+                    LoadFailedView(title: "Could Not Load Playlists", reason: loadErrorMessage) {
+                        Task { await load() }
+                    }
                 } else if playlists.isEmpty {
                     EmptyStateView(symbol: AppSymbol.playlistEmpty, title: "No Playlists")
                 } else {
@@ -87,7 +89,7 @@ struct PlaylistPickerSheet: View {
 
     private func load() async {
         isLoading = true
-        loadFailed = false
+        loadErrorMessage = nil
         do {
             var fetched = try await api.fetchUserPlaylists()
             if let sourcePlaylistId {
@@ -96,7 +98,7 @@ struct PlaylistPickerSheet: View {
             playlists = fetched
         } catch {
             pickerLog.error("playlists failed: \(error.localizedDescription)")
-            loadFailed = true
+            loadErrorMessage = error.localizedDescription
         }
         isLoading = false
     }

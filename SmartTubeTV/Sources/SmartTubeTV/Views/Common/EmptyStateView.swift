@@ -31,10 +31,16 @@ extension EmptyStateView where Action == EmptyView {
 
 struct LoadFailedView: View {
     let title: LocalizedStringKey
+    /// Shown instead of the advice to check the connection.
+    var reason: String?
     let retry: () -> Void
 
+    private var message: LocalizedStringKey {
+        if let reason { "\(reason)" } else { "Check your connection and try again." }
+    }
+
     var body: some View {
-        EmptyStateView(symbol: AppSymbol.warning, title: title, message: "Check your connection and try again.") {
+        EmptyStateView(symbol: AppSymbol.warning, title: title, message: message) {
             Button("Try Again", action: retry)
                 .primaryActionButtonStyle()
         }
