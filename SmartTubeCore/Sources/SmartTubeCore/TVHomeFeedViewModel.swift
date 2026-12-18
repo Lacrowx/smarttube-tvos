@@ -419,16 +419,7 @@ public final class TVHomeFeedViewModel {
     // MARK: - Feed hiding ("Not interested", "Don't recommend channel")
 
     private func observeFeedHideNotifications() {
-        observerTasks.append(
-            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
-                guard let id = note.userInfo?["videoId"] as? String else { return }
-                owner.remove { $0.id == id }
-            })
-        observerTasks.append(
-            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
-                guard let id = note.userInfo?["channelId"] as? String else { return }
-                owner.remove { $0.channelId == id }
-            })
+        observerTasks += observeFeedHides(for: self) { owner, isHidden in owner.remove(where: isHidden) }
         observerTasks.append(
             observeNotifications(named: .subscriptionsDidChange, for: self) { owner, note in
                 guard let id = note.userInfo?["channelId"] as? String else { return }
@@ -441,9 +432,7 @@ public final class TVHomeFeedViewModel {
                 owner.dropClearedHistory()
             })
         observerTasks.append(
-            observeNotifications(named: .accountDidChange, for: self) { owner, note in
-                owner.reloadForAccountChange(signedIn: note.userInfo?["signedIn"] as? Bool ?? false)
-            })
+            observeAccountChanges(for: self) { owner, signedIn in owner.reloadForAccountChange(signedIn: signedIn) })
     }
 
     /// Another account, or none. Settings, where that happens, is another tab: Home doesn't see

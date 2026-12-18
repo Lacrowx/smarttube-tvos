@@ -34,3 +34,13 @@ func observeFeedHides<Owner: AnyObject & Sendable>(
         },
     ]
 }
+
+/// Another account, or none: calls `reload` with whether one is signed in now.
+@MainActor
+func observeAccountChanges<Owner: AnyObject & Sendable>(
+    for owner: Owner, _ reload: @escaping @MainActor (Owner, _ signedIn: Bool) -> Void
+) -> Task<Void, Never> {
+    observeNotifications(named: .accountDidChange, for: owner) { owner, note in
+        reload(owner, note.userInfo?["signedIn"] as? Bool ?? false)
+    }
+}

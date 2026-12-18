@@ -248,9 +248,7 @@ public final class LibraryViewModel {
 
     private func observeChanges() {
         observerTasks.append(
-            observeNotifications(named: .accountDidChange, for: self) { owner, note in
-                owner.reloadForAccountChange(signedIn: note.userInfo?["signedIn"] as? Bool ?? false)
-            })
+            observeAccountChanges(for: self) { owner, signedIn in owner.reloadForAccountChange(signedIn: signedIn) })
         observerTasks.append(
             observeNotifications(named: .subscriptionsDidChange, for: self) { owner, note in
                 guard let channelId = note.userInfo?["channelId"] as? String else { return }
