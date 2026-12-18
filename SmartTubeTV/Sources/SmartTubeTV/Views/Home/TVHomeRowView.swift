@@ -67,7 +67,7 @@ struct TVHomeRowView: View, Equatable {
         case .shorts:
             ForEach(row.videos) { video in
                 ShortsCardView(video: video, onTap: { onSelectVideo(video) })
-                    .frame(width: Self.shortsCardWidth, height: Self.shortsCardWidth * 16 / 9)
+                    .frame(width: Self.shortsCardWidth)
                     .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
             }
         default:
@@ -154,9 +154,9 @@ struct TVSeeAllCard: View {
 
     var body: some View {
         Button(action: action) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(.fill.tertiary)
+            ArtworkPlaceholder()
                 .aspectRatio(isPortrait ? 9 / 16 : 16 / 9, contentMode: .fit)
+                .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                 .overlay {
                     VStack(spacing: 12) {
                         Image(systemName: AppSymbol.seeAll)
@@ -184,7 +184,7 @@ private struct TVPlaylistCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 thumbnail
                     .frame(width: width, height: width * 9 / 16)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                     .hoverEffect(.highlight)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.title)
@@ -206,15 +206,10 @@ private struct TVPlaylistCard: View {
     @ViewBuilder private var thumbnail: some View {
         if let url = playlist.thumbnailURL {
             ThumbnailImage(urls: [url], maxPointSize: width * 1.2) { _ in
-                Color.secondary.opacity(0.2)
+                ArtworkPlaceholder()
             }
         } else {
-            ZStack {
-                Color.secondary.opacity(0.2)
-                Image(systemName: playlist.id == "WL" ? AppSymbol.clock : AppSymbol.stackLayers)
-                    .font(.largeTitle)
-                    .foregroundStyle(.secondary)
-            }
+            ArtworkPlaceholder(symbol: playlist.id == "WL" ? AppSymbol.clock : AppSymbol.stackLayers)
         }
     }
 }

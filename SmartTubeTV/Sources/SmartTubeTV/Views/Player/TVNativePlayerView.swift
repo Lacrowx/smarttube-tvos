@@ -149,7 +149,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             AVPlaybackSpeed(rate: Float(speed), localizedName: speed.formatted(.number.locale(.appLanguage)) + "×")
         }
 
-        // Captions, the loading placeholder and stats sit under the transport bar.
+        // Captions, the loading placeholder, the title and stats sit under the transport bar.
         let model = context.coordinator.overlayModel
         Self.addOverlay(TVNativeContentOverlay(vm: vm, model: model, video: video), to: controller)
         Self.addOverlay(

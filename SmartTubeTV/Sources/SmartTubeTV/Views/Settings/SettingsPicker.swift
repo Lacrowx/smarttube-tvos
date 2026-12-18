@@ -3,16 +3,18 @@ import SwiftUI
 // MARK: - SettingsPicker
 //
 // A Settings picker over a fixed list of options. On tvOS it is a row like the toggles (name on
-// the left, current value on the right) that opens its options full screen. The system picker
-// can't be used there: its options page, pushed onto the Settings stack, comes up blank on an
-// Apple TV, and the menu style draws its own pill inside the row and drops the name.
+// the left, current value on the right) that opens its options on a page of their own, pushed
+// like a category page. The system picker can't be used there: its options page, pushed onto
+// the Settings stack, comes up blank on an Apple TV, and the menu style draws its own pill
+// inside the row and drops the name.
 
 struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>: View {
     @Binding private var selection: SelectionValue
     private let options: [SelectionValue]
     private let optionLabel: (SelectionValue) -> OptionLabel
     private let title: Title
-    @State private var isChoosing = false
+    @Environment(\.openSettingsChoice) private var openChoice
+    @Environment(\.settingsCategory) private var category
 
     init(
         selection: Binding<SelectionValue>,
@@ -28,18 +30,18 @@ struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>:
 
     var body: some View {
         Button {
-            isChoosing = true
+            openChoice?(
+                SettingsChoicePage(
+                    category: category,
+                    view: AnyView(
+                        SettingsChoiceList(
+                            title: title, selection: $selection, options: options, optionLabel: optionLabel))))
         } label: {
             LabeledContent {
                 optionLabel(selection)
             } label: {
-                title.modifier(SettingsRowText())
+                title.platterLabelColor()
             }
-        }
-        // Not a sheet: on tvOS 26 that is a small glass card whose rows have no insets and whose
-        // focused row keeps white text on the white focus platter.
-        .fullScreenCover(isPresented: $isChoosing) {
-            SettingsChoiceList(title: title, selection: $selection, options: options, optionLabel: optionLabel)
         }
     }
 }
@@ -55,12 +57,39 @@ extension SettingsPicker where Title == Text {
     }
 }
 
+// MARK: - Opening the options
+
+/// A picker's options page, pushed onto the Settings stack (`SettingsRoute.choice`), so Back
+/// closes it alone.
+struct SettingsChoicePage: Hashable {
+    let id = UUID()
+    /// The category page it was opened from, shown beside the options.
+    let category: SettingsView.TVCategory?
+    let view: AnyView
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+/// Pushes a picker's options page; set by the Settings tab.
+struct OpenSettingsChoiceAction {
+    let open: @MainActor (SettingsChoicePage) -> Void
+
+    @MainActor func callAsFunction(_ page: SettingsChoicePage) { open(page) }
+}
+
+extension EnvironmentValues {
+    @Entry var openSettingsChoice: OpenSettingsChoiceAction?
+    /// The Settings category page showing.
+    @Entry var settingsCategory: SettingsView.TVCategory?
+}
+
 // MARK: - SettingsChoiceList (tvOS)
 
-/// A `SettingsPicker`'s options on a page of their own, laid out like the Settings category
-/// pages: the setting's name on the left, its options on the right. The current option is
-/// ticked and focused first. Choosing one (even the current one) closes the page; Back closes
-/// it without a change.
+/// A `SettingsPicker`'s options on a page of their own, laid out like the category page it was
+/// opened from: the category's symbol and the setting's name on the left, the options on the
+/// right. The current option is ticked and focused first. Choosing one (even the current one)
+/// returns to the category page; so does Back, without a change.
 private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionLabel: View>: View {
     let title: Title
     @Binding var selection: SelectionValue
@@ -68,6 +97,7 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
     let optionLabel: (SelectionValue) -> OptionLabel
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.settingsCategory) private var category
     @FocusState private var focusedOption: SelectionValue?
 
     // Explicit: the private properties would make the memberwise initializer private.
@@ -84,12 +114,11 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
     }
 
     var body: some View {
-        HStack(spacing: 80) {
+        SettingsPageLayout(symbol: category?.symbol) {
+            if let category { Text(category.title) } else { Text("Settings") }
+        } title: {
             title
-                .font(.title2.weight(.semibold))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
+        } content: {
             Form {
                 ForEach(options, id: \.self) { option in
                     Button {
@@ -103,28 +132,13 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
                                 Image(systemName: AppSymbol.checkmark)
                             }
                         }
-                        .modifier(SettingsRowText())
+                        .platterLabelColor()
                     }
                     .focused($focusedOption, equals: option)
                 }
             }
             .unclippedFocusedRows()
-            .frame(maxWidth: .infinity)
         }
         .defaultFocus($focusedOption, selection)
-        .onExitCommand { dismiss() }
-        // A full-screen cover is see-through on tvOS 26: without this the Settings page shows
-        // through the options. Blurred, like the update page.
-        .presentationBackground(.thickMaterial)
-    }
-}
-
-/// A Settings row's text in the label colour, like the toggles beside it, instead of the accent
-/// colour a button gives its label: black on the white focus platter, primary otherwise.
-private struct SettingsRowText: ViewModifier {
-    @Environment(\.isFocused) private var isFocused
-
-    func body(content: Content) -> some View {
-        content.foregroundStyle(isFocused ? Color.black : Color.primary)
     }
 }

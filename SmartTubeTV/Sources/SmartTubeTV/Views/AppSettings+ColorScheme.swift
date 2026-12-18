@@ -10,4 +10,12 @@ extension AppSettings.ThemeName {
         case .light: return .light
         }
     }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .system: "System"
+        case .dark: "Dark"
+        case .light: "Light"
+        }
+    }
 }

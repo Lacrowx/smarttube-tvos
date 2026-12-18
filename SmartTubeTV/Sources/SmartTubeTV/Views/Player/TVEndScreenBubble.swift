@@ -9,7 +9,6 @@ struct TVEndScreenBubble: View {
 
     private static let cardWidth: CGFloat = 220
     private static let spacing: CGFloat = 18
-    private static let cornerRadius: CGFloat = 34
     @State private var revealed = false
 
     var body: some View {
@@ -28,9 +27,8 @@ struct TVEndScreenBubble: View {
                 }
             }
         }
-        .padding(24)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Self.cornerRadius))
-        .overlay { TVEndScreenCountdownLine(vm: vm, cornerRadius: Self.cornerRadius) }
+        .glassPanel()
+        .overlay { TVEndScreenCountdownLine(vm: vm, cornerRadius: TVCornerRadius.panel) }
         .animation(.snappy(duration: 0.25), value: pick)
         .onAppear { revealed = true }
         .accessibilityElement(children: .contain)
@@ -67,7 +65,7 @@ private struct TVEndScreenCountdownLine: View {
         TimelineView(.animation) { context in
             RoundedRectangle(cornerRadius: cornerRadius - Self.lineWidth / 2)
                 .trim(from: 0, to: vm.endScreenRemaining(upNextLeft: upNextLeft(at: context.date)))
-                .stroke(.white.opacity(0.85), style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                .stroke(.primary.opacity(0.85), style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
                 .padding(Self.lineWidth / 2)
         }
         .onChange(of: vm.upNext?.secondsLeft) { lastUpNextStep = Date() }
@@ -81,7 +79,9 @@ private struct TVEndScreenCountdownLine: View {
     }
 }
 
-/// One card: a video's or playlist's thumbnail, with its title and what it is. The highlighted one's picture grows and gets a white border.
+/// One card: a video's or playlist's thumbnail, with its title and what it is. The highlighted
+/// one's picture lifts like a focused card (the bubble itself takes no focus: Left and Right
+/// move the highlight).
 private struct TVEndScreenCard: View {
     let card: EndCard
     let width: CGFloat
@@ -91,13 +91,9 @@ private struct TVEndScreenCard: View {
         VStack(alignment: .leading, spacing: 10) {
             artwork
                 .frame(width: width, height: width * 9 / 16)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(.white, lineWidth: highlighted ? 4 : 0)
-                }
-                .scaleEffect(highlighted ? 1.08 : 1, anchor: .bottom)
-                .shadow(color: .black.opacity(highlighted ? 0.5 : 0), radius: 12, y: 6)
+                .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
+                .scaleEffect(highlighted ? 1.12 : 1, anchor: .bottom)
+                .shadow(color: .black.opacity(highlighted ? 0.5 : 0), radius: 16, y: 10)
             VStack(alignment: .leading, spacing: 4) {
                 Text(card.title)
                     .font(.caption.weight(.semibold))
@@ -120,7 +116,7 @@ private struct TVEndScreenCard: View {
         AsyncImage(url: card.thumbnailURL) { image in
             image.resizable().scaledToFill()
         } placeholder: {
-            Color.white.opacity(0.08)
+            ArtworkPlaceholder()
         }
     }
 

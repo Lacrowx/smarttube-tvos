@@ -28,7 +28,14 @@ public struct LibraryView: View {
 
         var id: String { rawValue }
         /// The chip's label; `rawValue` stays the identifier.
-        var title: String { self == .subscriptions ? "Subscriptions" : rawValue }
+        var title: String {
+            switch self {
+            case .subscriptions: String(localized: "Subscriptions")
+            case .history: String(localized: "History")
+            case .playlists: String(localized: "Playlists")
+            case .channels: String(localized: "Channels")
+            }
+        }
         /// The settings this section's videos follow.
         var feed: FeedFilter.Feed {
             switch self {

@@ -10,12 +10,8 @@ extension ShortsPlayerView {
 
     var indexBadge: some View {
         Text("\(currentIndex + 1) / \(videos.count)")
-            .font(.caption)
-            .foregroundStyle(.white.opacity(0.8))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(.black.opacity(0.4))
-            .clipShape(Capsule())
+            .font(.caption.monospacedDigit())
+            .glassCapsule(.small)
             .accessibilityIdentifier("shorts.indexLabel")
             .padding(.top, 12)
             .padding(.trailing, 20)
@@ -39,11 +35,9 @@ extension ShortsPlayerView {
                 } label: {
                     Image(systemName: AppSymbol.chevronLeft)
                         .font(.title2)
-                        .foregroundStyle(.white)
-                        .padding(12)
-                        .background(.black.opacity(0.4))
-                        .clipShape(Circle())
                 }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
                 .accessibilityIdentifier("shorts.backButton")
                 Spacer()
             }

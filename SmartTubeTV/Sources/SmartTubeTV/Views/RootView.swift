@@ -85,6 +85,9 @@ struct MainTVTabView: View {
                 Tab(value: section, role: section == .search ? .search : nil) {
                     if section == .settings {
                         NavigationStack(path: $settingsPath) { SettingsView() }
+                            .environment(
+                                \.openSettingsChoice, OpenSettingsChoiceAction { settingsPath.append(.choice($0)) }
+                            )
                             .id(settingsStackID)
                     } else {
                         NavigationStack(path: path(for: section)) {

@@ -72,6 +72,11 @@ extension AppSettings.AccentColorChoice {
         }
     }
 
+    /// The colour this choice tints with: its own, else red. For a tint that takes a colour, such
+    /// as a glass effect's, where `nil` would mean no tint at all. Not the `AccentColor` asset's:
+    /// with a colour there, every toggle and plain button label in the app turned red too.
+    var resolved: Color { color ?? .red }
+
     var displayName: String {
         switch self {
         case .system: return String(localized: "Default")
@@ -148,7 +153,6 @@ enum AppSymbol {
 
     // MARK: - Actions
     static let checkmark = "checkmark"
-    static let xmark = "xmark"
     static let update = "arrow.down.circle"
     static let watchLater = "clock.badge"
     static let addToPlaylist = "rectangle.stack.badge.plus"

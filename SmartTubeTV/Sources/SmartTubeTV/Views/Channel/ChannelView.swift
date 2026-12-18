@@ -154,13 +154,7 @@ private struct ChannelPage: View {
 
     private func channelHeader(_ channel: Channel) -> some View {
         HStack(spacing: 16) {
-            AsyncImage(url: channel.thumbnailURL) { img in
-                img.resizable().scaledToFill()
-            } placeholder: {
-                Circle().fill(Color.secondary.opacity(0.3))
-            }
-            .frame(width: 72, height: 72)
-            .clipShape(Circle())
+            AvatarImage(url: channel.thumbnailURL, size: 72)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(channel.title)
@@ -232,7 +226,8 @@ private struct ChannelPage: View {
         }
     }
 
-    /// The channel art, full width; the background extension carries it to the screen edges.
+    /// The channel art, full width; the background extension carries it to the screen edges,
+    /// and it fades into the page below.
     private func channelBanner(_ url: URL) -> some View {
         AsyncImage(url: url) { image in
             image.resizable().scaledToFill()
@@ -243,6 +238,7 @@ private struct ChannelPage: View {
         .frame(maxWidth: .infinity)
         .clipped()
         .backgroundExtensionEffect()
+        .fadesIntoPage(fadeStart: 0.6)
         .accessibilityHidden(true)
     }
 

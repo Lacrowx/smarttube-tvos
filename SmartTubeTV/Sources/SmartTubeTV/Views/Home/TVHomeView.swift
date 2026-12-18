@@ -136,7 +136,9 @@ struct TVHomeView: View {
         }
         .padding(.horizontal, 40)
         .padding(.vertical, 24)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 32))
+        // Part of the page, not glass: its Sign In button is the glass, and glass on glass
+        // would hide it.
+        .background(.fill.tertiary, in: .rect(cornerRadius: TVCornerRadius.panel))
         .padding(.horizontal, TVHomeRowView.horizontalInset)
         // Without featured videos (still loading, or none), the banner is first: below the tab bar.
         .padding(.top, vm.feed.featured.isEmpty ? 140 : 0)
@@ -152,9 +154,7 @@ struct TVHomeView: View {
                 Text("Refreshing")
                     .font(.headline)
             }
-            .padding(.horizontal, 32)
-            .padding(.vertical, 16)
-            .glassEffect(.regular, in: Capsule())
+            .glassCapsule()
             .padding(.top, 140)  // below the tab bar
             .transition(.opacity)
             .accessibilityIdentifier(AccessibilityID.homeRefreshing)

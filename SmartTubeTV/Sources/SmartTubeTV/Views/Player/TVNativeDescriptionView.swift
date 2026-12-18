@@ -8,28 +8,25 @@ struct TVNativeDescriptionView: View {
     let text: String
     let vm: PlaybackViewModel
 
-    private static let cornerRadius: CGFloat = 40
-
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                // Read from the view model so the facts (a vote, the upload date from the
-                // watch page) update the tab in place.
-                TVNativeDescriptionHeader(vm: vm)
-                    .focusable()
-                ForEach(Array(DescriptionBlocks.split(text).enumerated()), id: \.offset) { _, block in
-                    Text(block)
-                        .font(.callout)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        TVInfoPanel(clipsContent: true) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    // Read from the view model so the facts (a vote, the upload date from the
+                    // watch page) update the tab in place.
+                    TVNativeDescriptionHeader(vm: vm)
                         .focusable()
+                    ForEach(Array(DescriptionBlocks.split(text).enumerated()), id: \.offset) { _, block in
+                        Text(block)
+                            .font(.callout)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .focusable()
+                    }
                 }
+                .padding(40)
             }
-            .padding(40)
+            .scrollIndicators(.hidden)
         }
-        .scrollIndicators(.hidden)
-        .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
-        .frame(height: TVNativeInfoPanel.height)
     }
 }
 

@@ -46,11 +46,10 @@ public struct ShortsPlayerView: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                Color.black.ignoresSafeArea()
+                // Until the short's first frame: its thumbnail, blurred.
+                stage.ignoresSafeArea()
 
-                if isUITestRun {
-                    Color.black.ignoresSafeArea()
-                } else {
+                if !isUITestRun {
                     // A bare AVPlayerLayer: AVPlayerViewController would hide the SwiftUI overlays from accessibility.
                     PlayerAVLayerView(player: vm.player, videoGravity: .resizeAspectFill)
                         .ignoresSafeArea()
@@ -60,13 +59,11 @@ public struct ShortsPlayerView: View {
                 if vm.isLoading {
                     VStack(spacing: 12) {
                         ProgressView()
-                            .progressViewStyle(.circular)
-                            .tint(.white)
-                            .scaleEffect(1.5)
+                            .controlSize(.large)
                         if let msg = vm.retryStatusMessage {
                             Text(msg)
                                 .font(.caption)
-                                .foregroundStyle(.white.opacity(0.75))
+                                .glassCapsule(.small)
                                 .transition(.opacity)
                                 .animation(.easeInOut(duration: 0.3), value: vm.retryStatusMessage)
                         }
@@ -87,7 +84,8 @@ public struct ShortsPlayerView: View {
                 screenHeight = $0
             }
             .offset(y: slideOffset)
-            .background(Color.black.ignoresSafeArea())
+            // Shows between two shorts while one slides out and the next slides in.
+            .background(.background)
             .onMoveCommand { direction in
                 guard !isTransitioning else { return }
                 switch direction {
@@ -123,21 +121,15 @@ public struct ShortsPlayerView: View {
                 if let err = vm.error {
                     Text(err.localizedDescription)
                         .font(.caption)
-                        .foregroundStyle(.white)
-                        .padding(12)
-                        .background(.black.opacity(0.6))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .glassPanel()
                         .accessibilityIdentifier("shorts.errorBanner")
                 }
             }
             .overlay(alignment: .bottomTrailing) {
                 if isFetchingMore {
                     ProgressView()
-                        .progressViewStyle(.circular)
-                        .tint(.white)
-                        .padding(12)
-                        .background(.black.opacity(0.4))
-                        .clipShape(Circle())
+                        .padding(16)
+                        .glassEffect(.regular, in: .circle)
                         .padding(.bottom, 60)
                         .padding(.trailing, 20)
                         .transition(.opacity)
@@ -172,6 +164,18 @@ public struct ShortsPlayerView: View {
                 }
             }
         }
+    }
+
+    private var stage: some View {
+        let video = videos[currentIndex]
+        let primary = video.hasPortraitThumbnail ? video.portraitThumbnailURL : video.thumbnailURL
+        return ThumbnailImage(
+            urls: ([primary].compactMap { $0 } + video.thumbnailFallbackURLs).uniqued(), maxPointSize: 640
+        ) { _ in
+            ArtworkPlaceholder()
+        }
+        .blur(radius: 40)
+        .id(video.id)
     }
 
     private var shouldShowControlsOverlay: Bool {

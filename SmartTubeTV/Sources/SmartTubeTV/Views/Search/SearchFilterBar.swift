@@ -60,7 +60,7 @@ struct SearchFilterBar: View {
         // A Menu ignores `.tvChip`, and two button styles would make a picked menu a new view,
         // which loses its focus: one glass whose tint follows the filter keeps it.
         if #available(tvOS 26.1, *) {
-            let tint = selection.wrappedValue != defaultOption ? store.settings.accentColor.color ?? .red : nil
+            let tint = selection.wrappedValue != defaultOption ? store.settings.accentColor.resolved : nil
             menu.buttonStyle(GlassButtonStyle(.regular.tint(tint)))
         } else {
             menu.buttonStyle(.glass)

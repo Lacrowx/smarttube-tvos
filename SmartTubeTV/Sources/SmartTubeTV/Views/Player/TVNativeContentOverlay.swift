@@ -32,6 +32,28 @@ enum TVNativeInfoPanel {
     static let height: CGFloat = 400
 }
 
+/// A custom info panel tab's content on the glass panel the tabs share, so what it shows stays
+/// legible over any video.
+struct TVInfoPanel<Content: View>: View {
+    /// Clips the content to the panel, for content that scrolls under the panel's edges.
+    var clipsContent = false
+    @ViewBuilder let content: Content
+
+    private let shape = RoundedRectangle(cornerRadius: TVCornerRadius.panel, style: .continuous)
+
+    var body: some View {
+        Group {
+            if clipsContent {
+                content.clipShape(shape)
+            } else {
+                content
+            }
+        }
+        .glassEffect(.regular, in: shape)
+        .frame(height: TVNativeInfoPanel.height)
+    }
+}
+
 /// Drawn in AVPlayerViewController's contentOverlayView: under the transport bar, over the video.
 /// Lays out in the overlay's safe area, which AVKit shrinks to keep clear of its own controls.
 struct TVNativeContentOverlay: View {
@@ -47,14 +69,11 @@ struct TVNativeContentOverlay: View {
                 loadingPlaceholder
             }
             if let error = vm.error {
-                // Text over video: the regular glass variant keeps it legible.
                 Text(message(for: error))
                     .font(.callout)
                     .multilineTextAlignment(.center)
+                    .glassPanel()
                     .frame(maxWidth: 1100)
-                    .padding(.horizontal, 32)
-                    .padding(.vertical, 20)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24))
             }
             if let cue = vm.currentCaptionCue, !model.itemHasSubtitles {
                 CaptionCueView(text: cue.text)
@@ -66,9 +85,7 @@ struct TVNativeContentOverlay: View {
             if vm.currentToastSegment != nil, !model.transportBarVisible {
                 Text("Skip")
                     .font(.callout.weight(.semibold))
-                    .padding(.horizontal, 56)
-                    .padding(.vertical, 16)
-                    .glassEffect(.regular, in: Capsule())
+                    .glassCapsule()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
             if showsEndScreen {
@@ -78,9 +95,6 @@ struct TVNativeContentOverlay: View {
                         .asymmetric(
                             insertion: .scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity),
                             removal: .opacity))
-            }
-            if vm.statsForNerdsVisible {
-                StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
             }
             // Once the video has ended, the end screen's bubble holds the countdown.
             if let upNext = vm.upNext, !showsEndScreen {
@@ -105,12 +119,12 @@ struct TVNativeContentOverlay: View {
     private func upNextCard(_ upNext: UpNextCountdown) -> some View {
         HStack(spacing: 24) {
             ZStack {
-                Color.black.opacity(0.4)
+                ArtworkPlaceholder()
                 TVHighResThumbnail(
                     urls: [upNext.video.thumbnailURL].compactMap { $0 } + upNext.video.thumbnailFallbackURLs)
             }
             .frame(width: 256, height: 144)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
             VStack(alignment: .leading, spacing: 6) {
                 Text("Up Next in \(upNext.secondsLeft)")
                     .font(.caption.weight(.semibold))
@@ -123,9 +137,8 @@ struct TVNativeContentOverlay: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(20)
-        .frame(width: 780, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28))
+        .frame(width: 732, alignment: .leading)
+        .glassPanel()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
     }
 
@@ -141,29 +154,28 @@ struct TVNativeContentOverlay: View {
         ZStack {
             // The feed's thumbnail is already cached and shows at once; the 1280×720 one
             // replaces it when it arrives.
-            Color.black
+            Color.clear
                 .overlay {
                     ZStack {
                         AsyncImage(url: video.thumbnailURL) { image in
                             image.resizable().scaledToFill()
                         } placeholder: {
-                            Color.black
+                            Color.clear
                         }
                         TVHighResThumbnail(
                             urls: [video.maxResThumbnailURL].compactMap { $0 } + video.highResThumbnailFallbackURLs)
                     }
                 }
                 .clipped()
-                .overlay(Color.black.opacity(0.55))
             let title = vm.displayTitle.isEmpty ? video.title : vm.displayTitle
             if !title.isEmpty {
                 Text(title)
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
+                    .glassPanel()
                     .frame(maxWidth: 1200)
-                    .padding(.top, 220)  // below AVKit's centred spinner
+                    .padding(.top, 340)  // below AVKit's centred spinner
             }
         }
         // The whole screen, like the spinner: AVKit shrinks the safe area while its controls
@@ -172,27 +184,29 @@ struct TVNativeContentOverlay: View {
     }
 }
 
-/// What comes and goes with Apple's controls: the title, the shade under the transport bar, the
-/// focused button's name, and the toasts. Its hosting controller ignores the overlay's safe area:
+/// What comes and goes with Apple's controls: the title, the focused button's name, and the
+/// toasts; and Stats for Nerds. Its hosting controller ignores the overlay's safe area:
 /// AVKit shrinks that to a 230-point strip while one of its menus is open, which pushed the title
-/// off the top of the screen.
+/// and the stats off the top of the screen.
 struct TVNativeControlsOverlay: View {
     let vm: PlaybackViewModel
     let model: TVNativeOverlayModel
     let video: Video
 
     /// tvOS's title-safe area, which the safe area itself can't be relied on for here.
-    private static let titleSafeInsets = EdgeInsets(top: 60, leading: 80, bottom: 60, trailing: 80)
+    static let titleSafeInsets = EdgeInsets(top: 60, leading: 80, bottom: 60, trailing: 80)
+    /// Less room above and below the title than beside it, so the glass stays a slim bar.
+    private static let titleGlassInsets = EdgeInsets(top: 16, leading: 28, bottom: 16, trailing: 28)
 
     var body: some View {
         @Bindable var model = model
         ZStack {
-            Group {
-                controlsShade
-                titleBlock
+            titleBlock
+                .opacity(showsControls ? 1 : 0)
+                .animation(.easeInOut(duration: 0.35), value: showsControls)
+            if vm.statsForNerdsVisible {
+                StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
             }
-            .opacity(showsControls ? 1 : 0)
-            .animation(.easeInOut(duration: 0.35), value: showsControls)
             if model.transportBarVisible, let control = model.focusedControl {
                 focusedControlLabel(control)
             }
@@ -225,46 +239,31 @@ struct TVNativeControlsOverlay: View {
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    /// Top left, over a shade that keeps white text readable on a bright video.
+    /// Top left, on glass, which keeps it legible over any video. While Stats for Nerds shows, the
+    /// title leaves the top right to it and a longer title wraps sooner.
     private var titleBlock: some View {
-        ZStack(alignment: .topLeading) {
-            LinearGradient(colors: [.black.opacity(0.65), .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: 320)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title)
-                    .font(.title2.weight(.bold))
-                    .lineLimit(2)
-                if !channelAndAge.isEmpty {
-                    Text(channelAndAge)
-                        .font(.callout.weight(.medium))
-                        .opacity(0.85)
-                        .lineLimit(1)
-                }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.title2.weight(.bold))
+                .lineLimit(2)
+            if !channelAndAge.isEmpty {
+                Text(channelAndAge)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.6), radius: 6, y: 2)
-            // The full title-safe width; only a title longer than that wraps.
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Self.titleSafeInsets)
         }
+        .glassPanel(insets: Self.titleGlassInsets)
+        .padding(.trailing, vm.statsForNerdsVisible ? StatsForNerdsOverlay.panelWidth + 40 : 0)
+        .padding(Self.titleSafeInsets)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityHidden(!showsControls)
-    }
-
-    /// Under the transport bar and the Related shelf, so they stay readable on a bright video.
-    private var controlsShade: some View {
-        LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
-            .frame(height: 560)
-            .frame(maxHeight: .infinity, alignment: .bottom)
     }
 
     private func focusedControlLabel(_ control: TVNativeFocusedControl) -> some View {
         Text(control.label)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
-            .background(.black.opacity(0.6), in: Capsule())
+            .glassCapsule(.small)
             .fixedSize()
             .position(x: control.frame.midX, y: control.frame.minY - 36)
     }

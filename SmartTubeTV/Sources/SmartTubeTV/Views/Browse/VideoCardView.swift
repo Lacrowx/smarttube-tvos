@@ -127,7 +127,7 @@ public struct VideoCardView: View {
                         watchProgressBar(progress)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                 .overlay(alignment: .bottomTrailing) {
                     let dur = video.formattedDuration
                     if !dur.isEmpty { durationBadge(dur) }
@@ -176,7 +176,7 @@ public struct VideoCardView: View {
                         watchProgressBar(progress)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .clipShape(.rect(cornerRadius: TVCornerRadius.smallThumbnail))
                 .overlay(alignment: .bottomTrailing) {
                     let dur = video.formattedDuration
                     if !dur.isEmpty { durationBadge(dur) }
@@ -233,38 +233,28 @@ public struct VideoCardView: View {
                 urls: ([primary].compactMap { $0 } + fallbacks).uniqued(),
                 maxPointSize: compact ? Self.compactThumbnailPoints : Self.gridThumbnailPoints
             ) { failed in
-                if failed { placeholderThumbnail } else { placeholderThumbnail.overlay(ProgressView()) }
+                ArtworkPlaceholder(isLoading: !failed)
             }
         }
     }
 
     /// How far the focused thumbnail's lift reaches below its frame: the text moves down by this
-    /// much so the thumbnail and its badges don't cover the title.
-    private static let focusLiftClearance: CGFloat = 16
+    /// much so the thumbnail and its badges don't cover the title. Shorts cards too.
+    static let focusLiftClearance: CGFloat = 16
 
     /// The widest a thumbnail shows, focused (a grid card is about 410 points wide).
     private static let gridThumbnailPoints: CGFloat = 480
     private static let compactThumbnailPoints: CGFloat = 160
 
     private var systemPlaylistThumbnail: some View {
-        let icon = video.id == "WL" ? AppSymbol.watchLaterPlaylist : AppSymbol.likedPlaylist
-        return ZStack {
-            Rectangle().fill(Color.secondary.opacity(0.15))
-            Image(systemName: icon)
-                .font(.system(size: 36, weight: .light))
-                .foregroundStyle(Color.secondary)
-        }
-    }
-
-    private var placeholderThumbnail: some View {
-        Rectangle().fill(Color.secondary.opacity(0.2))
+        ArtworkPlaceholder(symbol: video.id == "WL" ? AppSymbol.watchLaterPlaylist : AppSymbol.likedPlaylist)
     }
 
     private func watchProgressBar(_ fraction: Double) -> some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Rectangle()
-                    .fill(Color.black.opacity(0.3))
+                    .fill(.ultraThinMaterial)
                 Rectangle()
                     .fill(Color.red)
                     .frame(width: geo.size.width * fraction)
@@ -275,15 +265,7 @@ public struct VideoCardView: View {
     }
 
     private func durationBadge(_ text: String) -> some View {
-        Text(text)
-            .font(.caption2)
-            .fontWeight(.semibold)
-            .padding(.horizontal, 4)
-            .padding(.vertical, 2)
-            .background(.black.opacity(0.75))
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
-            .padding(4)
+        Text(text).thumbnailBadge()
     }
 
     /// Made once: a formatter is costly to create, and every card's label needs one.
@@ -347,14 +329,8 @@ public struct VideoCardView: View {
 
     private var liveBadge: some View {
         Text("LIVE")
-            .font(.caption2)
-            .fontWeight(.bold)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(.red)
             .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
-            .padding(4)
+            .thumbnailBadge(tint: .red)
     }
 
     /// #39: shown when this video was saved to Watch Later via this app. See
@@ -362,12 +338,7 @@ public struct VideoCardView: View {
     /// Later state from other clients.
     private var watchLaterSavedBadge: some View {
         Image(systemName: AppSymbol.savedToWatchLater)
-            .font(.caption2)
-            .padding(5)
-            .background(.black.opacity(0.75))
-            .foregroundStyle(.white)
-            .clipShape(Circle())
-            .padding(4)
+            .thumbnailBadge()
             .accessibilityLabel(Text("Saved to Watch Later"))
     }
 }

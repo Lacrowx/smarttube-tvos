@@ -11,7 +11,7 @@ struct TVNativeRelatedView: View {
     private static let cardWidth: CGFloat = 360
 
     var body: some View {
-        Group {
+        TVInfoPanel {
             if vm.relatedVideos.isEmpty {
                 Text("No related videos")
                     .foregroundStyle(.secondary)
@@ -34,7 +34,6 @@ struct TVNativeRelatedView: View {
                 .focusSection()
             }
         }
-        .frame(height: TVNativeInfoPanel.height)
     }
 }
 
@@ -66,7 +65,7 @@ private struct TVRelatedCard: View {
                         case .success(let image):
                             image.resizable().scaledToFill()
                         case .failure:
-                            Color.secondary.opacity(0.2)
+                            ArtworkPlaceholder()
                                 .onAppear {
                                     relatedLog.notice(
                                         "[related] thumbnail failed id=\(video.id) url=\(thumbnailURL?.absoluteString ?? "nil")"
@@ -76,22 +75,17 @@ private struct TVRelatedCard: View {
                                     }
                                 }
                         default:
-                            Color.secondary.opacity(0.2)
+                            ArtworkPlaceholder()
                         }
                     }
                     .id(thumbnailURL)
                     .frame(width: width, height: width * 9 / 16)
                     .clipped()
                     if let duration = video.duration, duration > 0 {
-                        Text(video.formattedDuration)
-                            .font(.caption2.monospacedDigit())
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 4))
-                            .padding(8)
+                        Text(video.formattedDuration).thumbnailBadge()
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                 .hoverEffect(.highlight)
                 VStack(alignment: .leading, spacing: 2) {
                     VideoTitle(video: video)

@@ -115,11 +115,7 @@ struct TVUpdateView: View {
     private func setUp(_ reason: AppUpdateModel.SetUpReason) -> some View {
         VStack(alignment: .leading, spacing: 60) {
             HStack(alignment: .top, spacing: 60) {
-                QRCodeView(content: codeContent(reason))
-                    .frame(width: 280, height: 280)
-                    .padding(16)
-                    .background(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                QRCodePlate(content: codeContent(reason))
                 VStack(alignment: .leading, spacing: 20) {
                     setUpText(reason)
                 }
@@ -188,7 +184,7 @@ private struct TVUpdateChangeRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
-            .background(.primary.opacity(isFocused ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 16))
+            .focusPlatter(isFocused: isFocused, scale: 1.01)
             .focusable()
             .focused($isFocused)
     }
@@ -262,8 +258,7 @@ private struct TVUpdatedPill: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(24)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 34))
+        .glassPanel()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(AccessibilityID.updateInstalled)
     }

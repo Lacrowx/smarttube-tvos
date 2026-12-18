@@ -50,6 +50,7 @@ public struct SettingsView: View {
         switch route {
         case .category(let category): tvCategoryPage(category)
         case .homeRows: TVHomeRowsSettingsView()
+        case .choice(let page): page.view.environment(\.settingsCategory, page.category)
         case .channelSwitcher: ChannelSwitcherView()
         case .blockedChannels:
             ChannelListSettingsView(
@@ -93,20 +94,7 @@ public struct SettingsView: View {
         Section("Account") {
             if auth.isSignedIn {
                 HStack {
-                    let avatarSize: CGFloat = 64
-                    AsyncImage(url: auth.accountAvatarURL) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image.resizable().scaledToFill()
-                        case .failure, .empty:
-                            Circle().fill(Color.secondary.opacity(0.3))
-                                .overlay(Image(systemName: AppSymbol.personFill).foregroundStyle(.secondary))
-                        @unknown default:
-                            Circle().fill(Color.secondary.opacity(0.3))
-                        }
-                    }
-                    .frame(width: avatarSize, height: avatarSize)
-                    .clipShape(Circle())
+                    AvatarImage(url: auth.accountAvatarURL, size: 64)
                     Text(auth.accountName ?? "Unknown")
                 }
                 NavigationLink(value: SettingsRoute.channelSwitcher) {
@@ -269,7 +257,7 @@ public struct SettingsView: View {
         SettingsPicker(
             "Theme", selection: $store.settings.themeName, options: AppSettings.ThemeName.allCases
         ) { theme in
-            Text(theme.rawValue)
+            Text(theme.title)
         }
         .accessibilityIdentifier("settings.themeRow")
         SettingsPicker(

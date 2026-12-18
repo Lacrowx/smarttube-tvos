@@ -12,7 +12,6 @@ struct TVCommentsPage: View {
     static let idleTimeout: Duration = .seconds(20)
     /// The panel's width; the safe area insets it from the screen's edges.
     static let panelWidth: CGFloat = 760
-    static let cornerRadius: CGFloat = 40
 
     let comments: CommentsController
     let videoId: String
@@ -55,8 +54,8 @@ struct TVCommentsPage: View {
             }
             .frame(width: Self.panelWidth)
             // Behind both pages, so it stays put when the replies slide in.
-            .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
+            .clipShape(.rect(cornerRadius: TVCornerRadius.panel, style: .continuous))
+            .glassEffect(.regular, in: .rect(cornerRadius: TVCornerRadius.panel, style: .continuous))
         }
         .task { comments.load(videoId: videoId) }
         .onChange(of: path) { noteActivity() }
@@ -231,8 +230,8 @@ private struct TVCommentsStatus: View {
 // MARK: - TVCommentRow
 
 /// A comment as a row on the panel's glass: avatar, author and age, the text, then likes and
-/// replies. Select runs `open`, or without one shows a long comment in full. The focused row sits
-/// on a white platter with black text, like Settings rows.
+/// replies. Select runs `open`, or without one shows a long comment in full. The focused row has
+/// the system's focus platter, like Settings rows.
 private struct TVCommentRow: View {
     static var avatarSize: CGFloat { 56 }
 
@@ -254,11 +253,6 @@ private struct TVCommentRow: View {
 
     var body: some View {
         card
-            .foregroundStyle(isFocused ? Color.black : Color.primary)
-            .background(
-                isFocused ? Color.white : Color.clear,
-                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
-            )
             .accessibilityHidden(true)
             .onGeometryChange(for: Int.self) {
                 CommentFocusStops.count(forHeight: $0.size.height)
@@ -266,9 +260,7 @@ private struct TVCommentRow: View {
                 stopCount = $0
             }
             .overlay { focusStops }
-            .scaleEffect(isPressed ? 0.98 : (isFocused ? focusedScale : 1))
-            .shadow(color: .black.opacity(isFocused ? 0.3 : 0), radius: 18, y: 10)
-            .animation(.easeOut(duration: 0.15), value: isFocused)
+            .focusPlatter(isFocused: isFocused, isPressed: isPressed, scale: focusedScale)
             .onChange(of: focusedStop) { noteActivity() }
     }
 
@@ -322,13 +314,7 @@ private struct TVCommentRow: View {
     }
 
     private var avatar: some View {
-        AsyncImage(url: comment.authorAvatarURL) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            Circle().fill(.quaternary)
-        }
-        .frame(width: Self.avatarSize, height: Self.avatarSize)
-        .clipShape(Circle())
+        AvatarImage(url: comment.authorAvatarURL, size: Self.avatarSize)
     }
 
     private var authorAndAge: some View {

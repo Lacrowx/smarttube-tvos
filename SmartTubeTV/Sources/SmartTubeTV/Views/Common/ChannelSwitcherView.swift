@@ -53,19 +53,9 @@ struct ChannelSwitcherView: View {
             auth.selectChannel(channel)
         } label: {
             HStack(spacing: 12) {
-                AsyncImage(url: channel.avatarURL) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().scaledToFill()
-                    } else {
-                        Circle().fill(Color.secondary.opacity(0.3))
-                            .overlay(Image(systemName: AppSymbol.personFill).foregroundStyle(.secondary))
-                    }
-                }
-                .frame(width: 40, height: 40)
-                .clipShape(Circle())
+                AvatarImage(url: channel.avatarURL, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(channel.name)
-                        .foregroundStyle(.primary)
                     if channel.isPrimary {
                         Text("Primary account")
                             .font(.caption)
@@ -75,11 +65,9 @@ struct ChannelSwitcherView: View {
                 Spacer()
                 if channel.pageId == auth.activePageId {
                     Image(systemName: AppSymbol.checkmark)
-                        .foregroundStyle(Color.accentColor)
                 }
             }
-            .contentShape(Rectangle())
+            .platterLabelColor()
         }
-        .buttonStyle(.plain)
     }
 }
