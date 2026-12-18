@@ -27,6 +27,8 @@ public struct VideoCardView: View {
     /// every setting.
     public var thumbnails: ThumbnailOptions
 
+    @Environment(WatchLaterMembershipStore.self) private var watchLater
+    @Environment(\.videoStates) private var videoStates
     @State private var localProgress: Double?
     @FocusState private var isFocused: Bool
 
@@ -75,7 +77,7 @@ public struct VideoCardView: View {
             content
         }
         .task {
-            localProgress = await VideoStateStore.shared.state(for: video.id)?.watchedFraction
+            localProgress = await videoStates.state(for: video.id)?.watchedFraction
         }
         .contextMenu {
             VideoActionsMenu(video: video, context: .card(playlistId: effectivePlaylistId))
@@ -144,7 +146,7 @@ public struct VideoCardView: View {
                     if video.isLive { liveBadge }
                 }
                 .overlay(alignment: .topTrailing) {
-                    if WatchLaterMembershipStore.shared.contains(video.id) { watchLaterSavedBadge }
+                    if watchLater.contains(video.id) { watchLaterSavedBadge }
                 }
                 .hoverEffect(.highlight)
 
@@ -190,7 +192,7 @@ public struct VideoCardView: View {
                     if !dur.isEmpty { durationBadge(dur) }
                 }
                 .overlay(alignment: .topTrailing) {
-                    if WatchLaterMembershipStore.shared.contains(video.id) { watchLaterSavedBadge }
+                    if watchLater.contains(video.id) { watchLaterSavedBadge }
                 }
             VStack(alignment: .leading, spacing: 3) {
                 VideoTitle(video: video, deArrow: thumbnails.deArrow)
@@ -348,5 +350,6 @@ public struct VideoCardView: View {
     )
     .frame(width: 320)
     .padding()
+    .appServices(AppServices())
 }
 #endif

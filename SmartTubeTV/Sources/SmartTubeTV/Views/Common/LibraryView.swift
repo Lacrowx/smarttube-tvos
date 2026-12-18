@@ -8,6 +8,7 @@ import SwiftUI
 public struct LibraryView: View {
     @Environment(AuthService.self) private var auth
     @Environment(\.innerTubeAPI) private var api
+    @Environment(\.queueStore) private var queueStore
     @Environment(\.videoPlayer) private var player
     @Environment(\.navigate) private var navigate
     @Environment(SettingsStore.self) private var store
@@ -200,7 +201,7 @@ public struct LibraryView: View {
         }
         .task(id: selectedSection) {
             guard selectedSection == .playlists else { return }
-            queueVideosCount = await CurrentQueueStore.shared.videos.count
+            queueVideosCount = await queueStore.videos.count
         }
     }
 

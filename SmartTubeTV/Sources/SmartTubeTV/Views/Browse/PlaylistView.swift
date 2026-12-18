@@ -11,6 +11,7 @@ public struct PlaylistView: View {
 
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
+    @Environment(\.queueStore) private var queueStore
     @Environment(\.videoPlayer) private var player
     @Environment(\.dismiss) private var dismiss
     @State private var model = LazyModel<PlaylistViewModel>()
@@ -59,7 +60,7 @@ public struct PlaylistView: View {
 
     private func clearQueue() {
         Task {
-            await CurrentQueueStore.shared.clear()
+            await queueStore.clear()
             dismiss()
         }
     }

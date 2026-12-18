@@ -41,6 +41,8 @@ private struct ChannelPage: View {
     @State private var isFollowedLocally = false
     @Environment(SettingsStore.self) private var store
     @Environment(AuthService.self) private var auth
+    @Environment(SubscriptionStateStore.self) private var subscriptions
+    @Environment(\.localSubscriptions) private var localSubscriptions
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.videoPlayer) private var player
 
@@ -62,7 +64,7 @@ private struct ChannelPage: View {
         }
         .task(id: vm.channel?.id) {
             guard let id = vm.channel?.id else { return }
-            isFollowedLocally = await LocalSubscriptionStore.shared.isFollowing(id)
+            isFollowedLocally = await localSubscriptions.isFollowing(id)
             // The channel's own response is anonymous: the account's list says whether it subscribes.
             if auth.isSignedIn { await subscriptions.loadListIfNeeded(api: api) }
         }
@@ -199,8 +201,6 @@ private struct ChannelPage: View {
         .accessibilityIdentifier("channel.header")
     }
 
-    private var subscriptions: SubscriptionStateStore { .shared }
-
     /// Subscribe / Subscribed for the signed-in account; hidden until the subscriptions list
     /// says which. Selecting it changes at once and changes back if YouTube refuses.
     @ViewBuilder private func subscribeButton(_ channel: Channel) -> some View {
@@ -238,7 +238,7 @@ private struct ChannelPage: View {
 
     private func toggleFollow(_ channel: Channel) async {
         if isFollowedLocally {
-            await LocalSubscriptionStore.shared.unfollow(channelId: channel.id)
+            await localSubscriptions.unfollow(channelId: channel.id)
             isFollowedLocally = false
         } else {
             let local = LocalChannel(
@@ -246,7 +246,7 @@ private struct ChannelPage: View {
                 title: channel.title,
                 thumbnailURL: channel.thumbnailURL
             )
-            await LocalSubscriptionStore.shared.follow(local)
+            await localSubscriptions.follow(local)
             isFollowedLocally = true
         }
     }
