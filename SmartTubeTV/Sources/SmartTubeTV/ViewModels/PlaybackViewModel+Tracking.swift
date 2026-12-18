@@ -14,6 +14,7 @@ extension PlaybackViewModel {
     /// Starts the account-bound tracking-URL request for the load's video unless `cached` URLs are
     /// there or YouTube is blocking this network (every extra request from a blocked IP can
     /// extend the block), and keeps both in `trackingInputs`. Returns the request.
+    @discardableResult
     func startTrackingURLs(
         for load: PlaybackSession, cached: PlaybackTrackingURLs?
     ) async -> Task<PlaybackTrackingURLs?, Never>? {

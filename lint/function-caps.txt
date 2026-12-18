@@ -19,8 +19,6 @@
 135 SmartTubeTV/Sources/SmartTubeTV/Services/YTHLSProxyLoader.swift rewritePlaylist
 110 SmartTubeTV/Sources/SmartTubeTV/ViewModels/Managers/AudioTrackManager.swift loadAudioTracks
 72 SmartTubeTV/Sources/SmartTubeTV/ViewModels/Managers/PlaybackQualityManager.swift reloadDASHItem
-195 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift loadAsync
 67 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Observers.swift setupRateObserver
-139 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Phase2.swift loadAsyncPhase2
 80 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+StatsForNerds.swift updateStatsSnapshot
 66 SmartTubeTV/Sources/SmartTubeTV/Views/Player/TVNativePlayerView.swift moreMenu
