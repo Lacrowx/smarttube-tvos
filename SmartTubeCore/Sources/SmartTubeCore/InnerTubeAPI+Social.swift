@@ -396,7 +396,9 @@ extension InnerTubeAPI {
                             .flatMap { parseDuration($0) }
                     }()
                     if let t = startTime {
-                        chapters.append(Chapter(title: title, startTime: t))
+                        let thumbnails = (renderer["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
+                        let thumbURL = thumbnails?.last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
+                        chapters.append(Chapter(title: title, startTime: t, thumbnailURL: thumbURL))
                     }
                     return
                 }

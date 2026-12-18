@@ -59,6 +59,24 @@ struct NextDescriptionTests {
         #expect(chapters.map(\.title) == ["Intro", "Part two"])
     }
 
+    @Test func readsTheLargestImageOfAChapter() {
+        func marker(_ title: String, _ seconds: Int, thumbnails: [[String: Any]]) -> [String: Any] {
+            [
+                "macroMarkersListItemRenderer": [
+                    "title": ["simpleText": title], "onTap": ["watchEndpoint": ["startTimeSeconds": seconds]],
+                    "thumbnail": ["thumbnails": thumbnails],
+                ]
+            ]
+        }
+        let sizes: [[String: Any]] = [
+            ["url": "https://i.ytimg.com/vi/x/small.jpg", "width": 168],
+            ["url": "https://i.ytimg.com/vi/x/large.jpg", "width": 336],
+        ]
+        let list = [marker("Intro", 0, thumbnails: sizes), marker("No image", 90, thumbnails: [])]
+        let chapters = InnerTubeAPI().parseChapters(from: ["contents": list])
+        #expect(chapters.map(\.thumbnailURL) == [URL(string: "https://i.ytimg.com/vi/x/large.jpg"), nil])
+    }
+
     @Test func readsThePrimaryInfoTitle() {
         let json = nextResponse(secondaryInfo: [:])
         #expect(InnerTubeAPI().parseTitle(from: json) == "Title")

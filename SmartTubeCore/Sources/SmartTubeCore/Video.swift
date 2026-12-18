@@ -143,11 +143,13 @@ public struct Chapter: Identifiable, Hashable, Sendable, Codable {
     public let id: UUID
     public let title: String
     public let startTime: TimeInterval  // seconds from the start
+    public let thumbnailURL: URL?
 
-    public init(title: String, startTime: TimeInterval) {
+    public init(title: String, startTime: TimeInterval, thumbnailURL: URL? = nil) {
         self.id = UUID()
         self.title = title
         self.startTime = startTime
+        self.thumbnailURL = thumbnailURL
     }
 }
 
