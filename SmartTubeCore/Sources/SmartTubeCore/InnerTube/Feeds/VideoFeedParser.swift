@@ -59,7 +59,7 @@ struct VideoFeedParser {
 
     private mutating func readContainer(_ node: JSONNode, depth: Int) -> Bool {
         for (wrapper, content) in Self.wrappers where node[wrapper].object != nil {
-            nextPage.note(in: node[wrapper])
+            if wrapper == "sectionListRenderer" { nextPage.note(in: node[wrapper]) }
             read(node[wrapper, content], depth: depth + 1)
             return true
         }

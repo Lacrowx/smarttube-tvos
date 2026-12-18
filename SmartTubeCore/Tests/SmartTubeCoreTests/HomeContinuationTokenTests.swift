@@ -68,6 +68,16 @@ struct HomeContinuationTokenTests {
         #expect(try InnerTubeAPI().parseVideoGroupForTesting(response, title: nil).nextPageToken == "FEED-PAGE-2")
     }
 
+    @Test("a token on a wrapper around the section list is not the feed's")
+    func wrapperTokenIgnored() throws {
+        let sections: [String: Any] = ["contents": [[String: Any]]()]
+        let tab: [String: Any] = [
+            "content": ["sectionListRenderer": sections], "continuations": continuation("TAB-RELOAD"),
+        ]
+        let response: [String: Any] = ["contents": ["tvBrowseRenderer": ["content": ["tabRenderer": tab]]]]
+        #expect(try InnerTubeAPI().parseVideoGroupForTesting(response, title: nil).nextPageToken == nil)
+    }
+
     @Test("without a feed token a shelf's token is still used")
     func shelfTokenAsFallback() {
         let response: [String: Any] = [
