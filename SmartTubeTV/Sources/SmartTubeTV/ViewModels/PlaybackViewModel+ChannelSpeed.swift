@@ -57,7 +57,7 @@ extension PlaybackViewModel {
         syncDefaultRateWithEffectiveSpeed()
         // A new video (or channel): the menu's speed is the app's, not a pick.
         guard defaultRateSyncKey == previousKey else { return }
-        guard !isSwappingItem, !isQualityChangePending,
+        guard !isQualityChangePending,
             let picked = ChannelPlaybackSpeed.userPick(
                 rate: rate, defaultRate: player.defaultRate, appliedDefaultRate: appliedDefaultRate)
         else { return }
@@ -82,7 +82,7 @@ extension PlaybackViewModel {
     /// shows it. The app never sets `defaultRate` then, so one other than the last pick (or
     /// AVPlayer's own 1×) is the menu's.
     private func rememberSpeedMenuPick(rate: Float) {
-        guard !isSwappingItem, !isQualityChangePending,
+        guard !isQualityChangePending,
             let picked = ChannelPlaybackSpeed.userPick(
                 rate: rate, defaultRate: player.defaultRate, appliedDefaultRate: Float(speedMenuPick ?? 1))
         else { return }

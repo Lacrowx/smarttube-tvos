@@ -17,19 +17,12 @@ extension PlaybackViewModel {
         return await environment.outcome(of: item) { isCurrentLoad(video) }
     }
 
-    /// Puts `item` in the player and lets the load go on; `handle` gets the outcome, unless another
-    /// item, video or load has taken over.
+    /// Puts `item` in the player and lets the load go on; `handle` gets the outcome, which is
+    /// `superseded` too when another item has taken its place.
     func install(
         _ item: AVPlayerItem, for video: Video, then handle: @escaping @MainActor (InstallOutcome) async -> Void
     ) {
         stage.install(item, clock: environment.clock)
-        awaitOutcome(of: item, for: video, then: handle)
-    }
-
-    /// `install(_:for:then:)` for an item that is in the player already.
-    func awaitOutcome(
-        of item: AVPlayerItem, for video: Video, then handle: @escaping @MainActor (InstallOutcome) async -> Void
-    ) {
         itemObserverTask?.cancel()
         // Not `self`: an item that stays silent must not keep a closed player alive.
         itemObserverTask = loadBoundTask { [weak self, environment] in

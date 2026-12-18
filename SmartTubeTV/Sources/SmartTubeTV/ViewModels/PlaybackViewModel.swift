@@ -273,9 +273,6 @@ public final class PlaybackViewModel {
     /// Observes `AVPlayerItem.duration` via KVO after `.readyToPlay` for HLS streams
     /// where the duration is `.invalid` at ready-time and arrives later. Cancelled in `stop()`.
     var durationObserverTask: Task<Void, Never>?
-    /// True while `replaceCurrentItem` is executing; guards the rate observer from
-    /// treating the transient rate-drop as an unexpected external pause.
-    var isSwappingItem: Bool = false
     /// True while an AVAudioSession interruption (e.g. Siri or another app's audio) is in
     /// progress. Suppresses the rate-observer's stall detection/recovery so a
     /// deliberate interruption-pause isn't mistaken for a playback stall (#244).

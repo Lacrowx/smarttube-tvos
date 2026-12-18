@@ -39,9 +39,6 @@ protocol QualityEventHandler: AnyObject {
     /// The coordinator must rebuild the `AVMutableComposition` from `videoURL` + `audioURL`
     /// and seek to `seekTo` once `.readyToPlay` fires.
     func qualitySelectDASHFormat(videoURL: URL, audioURL: URL, seekTo: TimeInterval) async
-    /// Written by `reloadHLSItem` around `player.replaceCurrentItem` to suppress
-    /// rate-observer false positives during the item swap.
-    var isSwappingItem: Bool { get set }
     /// Holds currentTime during the switch so a user seek isn't overwritten.
     var isQualityChangePending: Bool { get set }
 }

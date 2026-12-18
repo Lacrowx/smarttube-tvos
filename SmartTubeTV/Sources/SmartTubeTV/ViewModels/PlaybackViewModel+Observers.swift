@@ -81,7 +81,7 @@ extension PlaybackViewModel {
     /// `isPlaying` and skip stall handling (which would resume a paused video). Returns true
     /// when handled.
     private func followSystemTransport(rate: Float) -> Bool {
-        guard transportIsSystemOwned, !isSwappingItem else { return false }
+        guard transportIsSystemOwned else { return false }
         let playing = rate != 0
         if playing != isPlaying {
             isPlaying = playing
@@ -96,7 +96,7 @@ extension PlaybackViewModel {
     func rateDropIsUnexpected(newRate: Float) -> Bool {
         // Ignore rate to 0 within 1 s of the duration: the natural end posts didPlayToEnd, and recovery would fight it.
         let nearEnd = duration > 0 && currentTime >= duration - 1.0
-        return newRate == 0 && isPlaying && !isSwappingItem && !isHandlingAudioInterruption && !nearEnd
+        return newRate == 0 && isPlaying && !isHandlingAudioInterruption && !nearEnd
     }
 
     func setupRateObserver() {
@@ -109,7 +109,7 @@ extension PlaybackViewModel {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 // A stream that failed mid-play drops the rate to 0 too: that is no pause or stall.
-                if newRate == 0, let item = self.player.currentItem, item.status == .failed {
+                if newRate == 0, let item = self.failedItem {
                     self.recoverFromPlaybackFailure(of: item, error: item.error, trigger: "item failed")
                 }
                 // Apple's speed menu: remember the pick for the channel (never a pause or the
@@ -150,7 +150,7 @@ extension PlaybackViewModel {
                         Task { @MainActor [weak self, clock = self.environment.clock] in
                             await clock.sleep(PlaybackTuning.stallSelfHealWait)
                             guard let self, !self.isPlaying, self.player.rate == 0,
-                                !self.isQualityChangePending, !self.isSwappingItem, self.rateObserver === observer,
+                                !self.isQualityChangePending, self.rateObserver === observer,
                                 self.player.currentItem === item, self.session.generation == generation
                             else { return }
                             let seekT = self.currentTime

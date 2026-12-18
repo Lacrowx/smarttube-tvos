@@ -46,11 +46,16 @@ extension PlaybackViewModel {
         // A paused item that fails changes no rate and posts no failedToPlayToEndTime.
         itemStatusObserver = player.observe(\.currentItem?.status, options: [.new]) { [weak self] _, _ in
             Task { @MainActor [weak self] in
-                guard let self, let item = self.player.currentItem, item.status == .failed else { return }
+                guard let self, let item = self.failedItem else { return }
                 self.recoverFromPlaybackFailure(
                     of: item, error: item.error, trigger: "item failed", wasPlaying: self.isPlaying)
             }
         }
+    }
+
+    /// The player's item, if it has failed.
+    var failedItem: AVPlayerItem? {
+        player.currentItem.flatMap { environment.itemStatuses.status(of: $0) == .failed ? $0 : nil }
     }
 
     func stopPlaybackFailureObservers() {
@@ -68,9 +73,9 @@ extension PlaybackViewModel {
     /// (`wasPlaying` false) stays paused after the reload.
     func recoverFromPlaybackFailure(of item: AVPlayerItem, error: Error?, trigger: String, wasPlaying: Bool = true) {
         // Only an item that has played: a stream still loading or a fallback attempt has its own
-        // failure handling, and so have a quality change, an item swap and a reload under way.
+        // failure handling, and so have a quality change and a reload under way.
         guard item === player.currentItem, item === playingItem, let video = currentVideo,
-            !isLoading, !isSwappingItem, !isQualityChangePending
+            !isLoading, !isQualityChangePending
         else { return }
         let reason = error.map { "\(($0 as NSError).domain) \(($0 as NSError).code)" } ?? "no error"
         let failure = "[recovery] \(trigger) at \(Int(currentTime))s (\(reason)): \(video.id)"

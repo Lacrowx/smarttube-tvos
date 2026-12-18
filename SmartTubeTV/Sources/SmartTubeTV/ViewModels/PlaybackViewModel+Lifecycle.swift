@@ -30,7 +30,7 @@ extension PlaybackViewModel {
         webMRemuxServer?.stop()
         webMRemuxServer = nil
         parkedVideoId = nil
-        stage.replaceCurrentItem(with: nil)
+        stage.removeItem()
     }
 
     /// Call when the app returns to the foreground and this PlayerView is the visible one.

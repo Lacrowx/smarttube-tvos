@@ -81,7 +81,7 @@ extension PlaybackViewModel {
         session = PlaybackSession(generation: session.generation &+ 1)
         // Different video or parked item expired — clear parked state and tear down old item.
         if parkedVideoId != nil {
-            stage.replaceCurrentItem(with: nil)
+            stage.removeItem()
             parkedVideoId = nil
         }
 
@@ -110,7 +110,7 @@ extension PlaybackViewModel {
         // Stop and clear the current item immediately so the previous frame
         // is not visible while the next video is loading.
         player.pause()
-        stage.replaceCurrentItem(with: nil)
+        stage.removeItem()
         isPlaying = false
         videoEnded = false
         wasPlayingBeforeSuspend = false

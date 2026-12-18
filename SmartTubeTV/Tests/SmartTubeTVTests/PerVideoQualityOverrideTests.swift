@@ -22,7 +22,6 @@ private final class MockQualityDelegate: QualityContext, QualityEventHandler {
     var settings = AppSettings()
     var currentVideo: Video?
     var currentTime: TimeInterval = 0
-    var isSwappingItem = false
     var isQualityChangePending = false
     func qualityItemWillPlay(from url: URL) {}
     func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo: TimeInterval) {}

@@ -26,8 +26,8 @@ struct AudioInterruptionFlagTests {
         #expect(vm.rateDropIsUnexpected(newRate: 0))
     }
 
-    @Test("A rate drop in the last second, during an item swap or while paused is no stall")
-    func rateDropAtEndOrSwapIsNoStall() {
+    @Test("A rate drop in the last second or while paused is no stall")
+    func rateDropAtEndIsNoStall() {
         let vm = PlaybackViewModel()
         vm.isPlaying = true
         vm.duration = 15.3
@@ -39,10 +39,6 @@ struct AudioInterruptionFlagTests {
         #expect(!vm.rateDropIsUnexpected(newRate: 0))
 
         vm.currentTime = 10
-        vm.isSwappingItem = true
-        #expect(!vm.rateDropIsUnexpected(newRate: 0))
-
-        vm.isSwappingItem = false
         vm.isPlaying = false
         #expect(!vm.rateDropIsUnexpected(newRate: 0))
     }

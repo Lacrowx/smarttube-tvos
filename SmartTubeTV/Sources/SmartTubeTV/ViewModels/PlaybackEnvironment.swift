@@ -8,14 +8,6 @@ struct PlaybackEnvironment: Sendable {
     var http: any MediaHTTP = URLSessionMediaHTTP()
     var decoders = VideoDecoders()
     var tracks: any TrackSource = AssetTracks()
-
-    /// `item`'s status until it is ready, failed, or neither by `timeout`.
-    @MainActor
-    func statusStream(
-        of item: AVPlayerItem, timeout: Duration = PlaybackTuning.itemStatusTimeout
-    ) -> AsyncStream<AVPlayerItem.Status> {
-        item.statusStream(timeout: timeout, source: itemStatuses, clock: clock)
-    }
 }
 
 /// The time the player's deadlines and delays go by.

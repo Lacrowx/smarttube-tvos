@@ -87,3 +87,10 @@ custom_rules:
       - string
     message: "Use StreamHeaders"
     severity: warning
+  item_outside_player_stage:
+    name: "Player item installed outside PlayerStage"
+    included: "SmartTubeTV/Sources/.*\\.swift"
+    excluded: ".*/PlayerStage\\.swift"
+    regex: 'replaceCurrentItem\('
+    message: "Use install(_:for:), putBack or removeItem()"
+    severity: warning
