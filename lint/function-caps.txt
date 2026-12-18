@@ -3,18 +3,18 @@
 # Don't add functions or raise a cap: split the function instead.
 # Lower a cap when its function shrinks; drop the line once it is at 60 lines or fewer.
 68 SmartTubeCore/Sources/SmartTubeCore/HomeFeedComposer.swift compose
+130 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Feeds/InnerTubeAPI+HomeRows.swift parseVideoGroupRows
+142 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Feeds/InnerTubeAPI+VideoGroup.swift parseVideoGroup
+116 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Feeds/InnerTubeAPI+VideoGroup.swift walk
+76 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Items/LockupViewModel.swift parseLockupViewModel
+62 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Items/PlaylistVideoRenderer.swift parsePlaylistVideoRenderer
+196 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Items/TileRenderer.swift parseTileRenderer
+100 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Items/VideoRenderer.swift parseVideoRenderer
 71 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Channel.swift parseChannel
 68 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Channel.swift parseGuideChannels
 66 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Channel.swift parseSubscribedChannels
-130 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+HomeRows.swift parseVideoGroupRows
-76 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Lockup.swift parseLockupViewModel
 147 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Player.swift parsePlayerInfo
 102 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Playlists.swift parsePlaylists
-62 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+VideoRenderers.swift parsePlaylistVideoRenderer
-196 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+VideoRenderers.swift parseTileRenderer
-142 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+VideoRenderers.swift parseVideoGroup
-100 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+VideoRenderers.swift parseVideoRenderer
-116 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+VideoRenderers.swift walk
 80 SmartTubeTV/Sources/SmartTubeTV/Services/YTHLSProxyLoader.swift resourceLoader
 67 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Observers.swift setupRateObserver
 80 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+StatsForNerds.swift updateStatsSnapshot
