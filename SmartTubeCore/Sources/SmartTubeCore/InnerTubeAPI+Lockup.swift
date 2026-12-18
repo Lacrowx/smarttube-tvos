@@ -126,10 +126,11 @@ extension InnerTubeAPI {
         }
     }
 
-    /// Whether a text in a lockup's metadata is "365K views" or "1 month ago", and not a channel name.
+    /// Whether a text in a lockup's metadata is "365K views", "1 month ago" or, before it starts,
+    /// "Scheduled for 12/18/26, 10:00 PM", and not a channel name.
     private static func isCountsText(_ text: String) -> Bool {
         let pattern =
-            #"(?i)^((\d[\d.,]*\s?[KMB]?|No) (views?|watching|waiting)|(Streamed |Premiered )?\d+ ?[a-z]+ ago)$"#
+            #"(?i)^((\d[\d.,]*\s?[KMB]?|No) (views?|watching|waiting)|(Streamed |Premiered )?\d+ ?[a-z]+ ago|(Scheduled for|Premieres) \d.*)$"#
         return text.range(of: pattern, options: .regularExpression) != nil
     }
 
