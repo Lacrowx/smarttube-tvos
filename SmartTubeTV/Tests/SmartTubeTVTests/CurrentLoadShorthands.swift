@@ -28,15 +28,8 @@ extension PlaybackViewModel {
             for: session, cached: cached, info: info, tracking: tracking, sponsorCached: sponsorCached)
     }
 
-    var webMRemuxServer: WebMRemuxServer? {
-        get { session.webMRemuxServer }
-        set { session.webMRemuxServer = newValue }
-    }
-    var av1PlaylistLoader: InMemoryPlaylistLoader? {
-        get { session.av1PlaylistLoader }
-        set { session.av1PlaylistLoader = newValue }
-    }
-    func releaseRouteHelpers(notServing item: AVPlayerItem) { session.releaseRouteHelpers(notServing: item) }
+    var webMRemuxServer: WebMRemuxServer? { session.stream?.helper as? WebMRemuxServer }
+    var av1PlaylistLoader: InMemoryPlaylistLoader? { session.stream?.helper as? InMemoryPlaylistLoader }
 
     var playsAfterQualityChange: Bool {
         get { session.playsAfterQualityChange }

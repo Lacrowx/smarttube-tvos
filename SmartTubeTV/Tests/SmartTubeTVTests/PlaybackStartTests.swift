@@ -5,8 +5,8 @@ import Testing
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
-// `didStartPlayback` is the start of every route (the regular path, `attemptURL` and
-// `playPreparedItem`); the Simulator can't make a stream item ready without the network, so these
+// `didStartPlayback` is the start of every route (the regular path and
+// `play(_:for:)`); the Simulator can't make a stream item ready without the network, so these
 // call it with the item a route would have installed.
 // load() writes the shared queue store's playing index.
 extension CurrentQueueStoreSharedSuites {

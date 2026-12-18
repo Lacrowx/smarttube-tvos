@@ -8,9 +8,8 @@ private let playerLog = AppLogger(category: "Player")
 extension PlaybackViewModel {
     /// Runs when a route's new item reaches `.readyToPlay`: ends a quality change or reload under
     /// way, takes the item's duration, restores the saved position, loads the audio tracks and
-    /// dismisses the spinner. Releases another route's remux server or playlist loader.
+    /// dismisses the spinner.
     func itemBecameReady(_ item: AVPlayerItem, for load: PlaybackSession) {
-        load.releaseRouteHelpers(notServing: item)
         load.isQualityChangePending = false
         adoptDuration(of: item, for: load)
         if let pos = load.savedPositionToRestore, pos > 0 {

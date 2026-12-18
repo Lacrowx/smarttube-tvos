@@ -8,7 +8,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
     enum Stream: Equatable, Sendable {
         /// The load's own answer as it is: YouTube's HLS stream, or else its progressive file.
         case regular(hls: Bool)
-        /// One client's answer, played by `tryAllStreams`: HLS, a composition or the progressive file.
+        /// One client's answer, as `StreamPlan` orders its streams: HLS, a composition or the progressive file.
         case attempt(StreamAttempt)
         /// AV1 files as an HLS playlist of byte ranges (`InMemoryPlaylistLoader`); `blocked` when
         /// the files came through the TV sign-in after a network block.

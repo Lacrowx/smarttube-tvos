@@ -11,10 +11,6 @@ struct ProgressiveRoute: StreamRoute {
 
     func prepare(for load: PlaybackSession, in context: RouteContext) throws -> PreparedStream {
         load.logStep("[\(attempt)] trying \(file.logDescription)")
-        // The TV client's SABR URLs serve binary data, which AVPlayer can't open (-11828).
-        guard !file.absoluteString.contains("c=TVHTML5") else {
-            throw StreamUnavailable("SABR (c=TVHTML5), not a playable MP4")
-        }
         let headers = StreamHeaders(userAgent: InnerTubeClients.iOS.userAgent)
         return PreparedStream(
             item: AVPlayerItem(asset: AVURLAsset(url: file, options: headers.assetOptions)),

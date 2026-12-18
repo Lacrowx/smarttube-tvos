@@ -81,11 +81,11 @@ extension PlaybackViewModel {
         if profile.cacheable { await preloadCache.store(playerInfo: info, for: load.video.id) }
         let attempt = StreamAttempt(source, .cascade(pass: pass))
         guard profile.playsProgressiveFile else {
-            return await tryAllStreams(for: load, info: info, attempt: attempt, skipMuxed: true)
+            return await playStreams(of: info, attempt, progressive: false, for: load)
         }
         guard info.bestMuxedDownloadURL != nil, !Task.isCancelled else { return false }
         load.retryStatusMessage = String(localized: "Using fallback stream\u{2026}")
-        guard await tryAllStreams(for: load, info: info, attempt: attempt) else { return false }
+        guard await playStreams(of: info, attempt, progressive: true, for: load) else { return false }
         guard !Task.isCancelled else { return true }
         // The progressive file is low quality: try AndroidVR again in the background.
         load.backgroundUpgradeTask?.cancel()
@@ -126,8 +126,8 @@ extension PlaybackViewModel {
             // Keeps the position while the new item loads.
             let hold = beginPositionHold()
             defer { load.endPositionHold(hold) }
-            if await tryAllStreams(
-                for: load, info: vrInfo, attempt: StreamAttempt(.androidVR, .upgrade), skipMuxed: true)
+            if await playStreams(
+                of: vrInfo, StreamAttempt(.androidVR, .upgrade), progressive: false, for: load)
             {
                 load.logStep("[upgrade] ✅ quality upgrade via AndroidVR adaptive complete")
                 return
@@ -174,100 +174,16 @@ extension PlaybackViewModel {
 
     // MARK: - Stream Exhaustion
 
-    /// Returns true if a stream plays. `skipMuxed` lets the caller try better clients before the 360p last resort.
-    func tryAllStreams(
-        for load: PlaybackSession, info: PlayerInfo, attempt: StreamAttempt,
-        skipMuxed: Bool = false
+    /// Plays the first stream of a client's answer that works.
+    /// - Parameter progressive: also tries its 360p file, the last resort.
+    func playStreams(
+        of info: PlayerInfo, _ attempt: StreamAttempt, progressive: Bool, for load: PlaybackSession
     ) async -> Bool {
-        let label = attempt.description
-        let hasHLS = info.hlsURL != nil
-        let hasDASH = info.dashURL != nil
-        let hasAdaptiveVideo = qualityCapVideoURL(from: info.formats) != nil
-        let hasAdaptiveAudio = info.bestAdaptiveAudioURL != nil
-        let hasMuxed = info.bestMuxedDownloadURL != nil
-        // Diagnostic: show first adaptive video URL prefix to detect SABR (c=TVHTML5) vs standard
-        let firstAdaptiveURL =
-            info.formats.first(where: {
-                $0.mimeType.hasPrefix("video/mp4") && !$0.mimeType.contains(", ") && $0.url != nil
-            })?.url?.logDescription ?? "none"
-        playerLog.notice(
-            "[\(label)] streams: HLS=\(hasHLS) DASH=\(hasDASH) adaptiveVideo=\(hasAdaptiveVideo) adaptiveAudio=\(hasAdaptiveAudio) muxed=\(hasMuxed) skipMuxed=\(skipMuxed) firstAdaptiveURL=\(firstAdaptiveURL)"
-        )
-
-        if let hlsURL = info.hlsURL {
-            playerLog.notice("[\(label)] Trying HLS")
-            if await play(HLSRoute(attempt: attempt.using(.hls), info: info, playlist: hlsURL), for: load) {
-                return true
-            }
-            playerLog.notice("[\(label)] HLS failed — trying adaptive composition")
-        }
-
-        // Composition avoids muxed CDN pot restrictions.
-        if let videoURL = qualityCapVideoURL(from: info.formats),
-            let audioURL = info.bestAdaptiveAudioURL
-        {
-            let composition = CompositionRoute(
-                attempt: attempt.using(.composition), info: info, video: videoURL, audio: audioURL)
-            // Guard: if every adaptive video URL is SABR (c=TVHTML5), AVURLAsset.loadTracks
-            // will stall for 60 s then return -11828 "Cannot Open". Skip composition entirely
-            // and let exhaustiveRetry try the next fallback client instead.
-            if info.containsSabrFormats {
-                load.logStep(
-                    "[\(label)] All adaptive video URLs are SABR (c=TVHTML5) — skipping loadTracks stall, falling through"
-                )
-                // Guard: if every adaptive video URL has rqh=1, AVURLAsset.loadTracks stalls
-                // for ~8 s on the CDN's byte-range probe because rqh=1 requires CDN auth that
-                // URLSession cannot provide (same class of stall as SABR but shorter timeout).
-                // Skip composition and fall through.
-            } else if info.containsRqhAdaptiveFormats {
-                // Some clients are exempt from CDN rqh=1 enforcement (ANDROID_VR: no
-                // GVS_PO_TOKEN_POLICY defined for it per yt-dlp source).
-                if attempt.profile.exemptFromRqh {
-                    playerLog.notice(
-                        "[\(label)] rqh=1 but ANDROID_VR exempt — attempting adaptive composition"
-                    )
-                    if await play(composition, for: load) { return true }
-                    playerLog.notice("[\(label)] rqh=1 adaptive composition failed — falling through")
-                } else {
-                    load.logStep(
-                        "[\(label)] All adaptive video URLs are rqh=1 — skipping 8 s loadTracks stall, falling through")
-                }
-            } else {
-                playerLog.notice("[\(label)] Trying adaptive composition")
-                if await play(composition, for: load) { return true }
-                // A background prefetch may have stored an HLS URL in the cache while adaptive
-                // was running (confirmed in logs: hls=true stored mid-retry for LSMQ3U1Thzw).
-                // Check before falling through to muxed — HLS gives us multi-audio track support.
-                if await play(LateHLSRoute(attempt: attempt, info: info), for: load) { return true }
-                playerLog.notice("[\(label)] Adaptive composition failed — trying muxed")
-            }
-        }
-
-        if !skipMuxed, let muxedURL = info.bestMuxedDownloadURL {
-            let file = ProgressiveRoute(attempt: attempt.using(.muxed), info: info, file: muxedURL)
-            if await play(file, for: load) { return true }
-            playerLog.notice("[\(label)] Muxed failed — no more alternatives for this client")
-        }
-
-        return false
+        await play(
+            StreamPlan(info, attempt, progressive: progressive, conditions: planConditions(for: load)), for: load)
     }
 
     // MARK: - Helpers
-
-    /// Auto caps at the display height; H.264 is preferred because Android-client AV1 needs a pot token (HTTP 403).
-    private func qualityCapVideoURL(from formats: [VideoFormat]) -> URL? {
-        let maxH: Int
-        if settings.preferredQuality != .auto, let h = settings.preferredQuality.maxHeight {
-            maxH = h
-        } else {
-            maxH = Self.displayMaxVideoHeight()
-        }
-        return PlaybackQualityManager.selectBestVideoFormat(
-            from: formats,
-            preferredMaxHeight: maxH,
-            preferH264: true
-        )?.url
-    }
 
     static func displayMaxVideoHeight() -> Int {
         let screen = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen }.first

@@ -132,12 +132,11 @@ final class PlaybackSession {
 
     // MARK: Stream
 
-    /// Retains the playlist loader behind the tvOS "4K via AV1" item (AVAssetResourceLoader
-    /// holds its delegate weakly). Replaced on each AV1 attempt.
-    @ObservationIgnored var av1PlaylistLoader: InMemoryPlaylistLoader?
-    /// Serves the video's VP9 WebM files as HLS when they came through the TV sign-in
-    /// after a network block (`PlaybackViewModel+BlockedNetwork.swift`).
-    @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
+    /// The stream whose item the player got last, also while audio-only plays over it. Nil for the
+    /// regular stream, which needs nothing kept.
+    @ObservationIgnored var stream: PreparedStream? {
+        didSet { if oldValue !== stream { oldValue?.helper?.stop() } }
+    }
     /// True from when a quality-change replaceCurrentItem fires until readyToPlay is
     /// handled. The time observer skips currentTime updates during this window so the
     /// UI position is preserved and any user seek during transition is not lost.
@@ -396,8 +395,7 @@ final class PlaybackSession {
         audio.delegate = nil
         sponsorBlock.delegate = nil
         forgetVisionOSAnswer()
-        webMRemuxServer?.stop()
-        webMRemuxServer = nil
+        stream = nil
     }
 
     /// No new item is on its way any more: a switched item's handlers would restart playback or a

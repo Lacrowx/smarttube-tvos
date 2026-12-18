@@ -15,7 +15,7 @@ struct StreamAttempt: Equatable, Sendable, CustomStringConvertible {
 
     /// How the answer is played.
     enum Method: Equatable, Sendable {
-        /// The whole answer, each stream in turn (`tryAllStreams`).
+        /// The whole answer, each stream in turn (`StreamPlan`).
         case anyStream
         /// The HLS master playlist: "/HLS".
         case hls

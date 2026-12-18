@@ -44,6 +44,11 @@ final class PreparedStream {
     /// How an HLS stream of YouTube's is played; nil for the others.
     let hls: HLS?
 
+    /// What serves the item; stopped when the load lets go of the stream.
+    let helper: (any StreamHelper)?
+    /// The item itself starts at the load's resume position, so nothing seeks there afterwards.
+    let startsAtResumePosition: Bool
+
     struct HLS {
         let policy: HLSPlaybackPolicy
         /// Its variant playlists by height, where known.
@@ -54,7 +59,7 @@ final class PreparedStream {
 
     init(
         item: AVPlayerItem, route: PlaybackRoute, info: PlayerInfo, url: URL?, formats: [VideoFormat],
-        hls: HLS? = nil
+        hls: HLS? = nil, helper: (any StreamHelper)? = nil, startsAtResumePosition: Bool = false
     ) {
         self.item = item
         self.route = route
@@ -62,5 +67,18 @@ final class PreparedStream {
         self.url = url
         self.formats = formats
         self.hls = hls
+        self.helper = helper
+        self.startsAtResumePosition = startsAtResumePosition
     }
+}
+
+/// Something an item plays through besides its asset, which holds it weakly or not at all.
+protocol StreamHelper: AnyObject {
+    func stop()
+}
+
+extension WebMRemuxServer: StreamHelper {}
+
+extension InMemoryPlaylistLoader: StreamHelper {
+    func stop() {}
 }

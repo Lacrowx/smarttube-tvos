@@ -324,7 +324,7 @@ extension PlaybackViewModel {
                 if !info.formats.isEmpty {
                     load.logStep("⚠️ adaptive-only iOS response — trying adaptive composition (c=IOS may be rqh=0)")
                     let attempt = StreamAttempt(.iOS, .firstChoice)
-                    if await tryAllStreams(for: load, info: info, attempt: attempt, skipMuxed: true) { return }
+                    if await playStreams(of: info, attempt, progressive: false, for: load) { return }
                     load.logStep("⚠️ iOS adaptive composition failed — retrying exhaustively")
                     await exhaustiveRetry(for: load, originalError: nil)
                     return
