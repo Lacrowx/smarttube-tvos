@@ -29,6 +29,12 @@ public struct CachedVideoData: Sendable {
         playerInfo != nil && nextInfo != nil && sponsorSegments != nil
     }
 
+    /// Nothing is cached for the video.
+    var isEmpty: Bool {
+        playerInfo == nil && trackingURLs == nil && nextInfo == nil && endCards == nil && sponsorSegments == nil
+            && deArrowBranding == nil
+    }
+
     public init(
         playerInfo: PlayerInfo?,
         trackingURLs: PlaybackTrackingURLs??,

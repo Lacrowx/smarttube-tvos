@@ -73,3 +73,20 @@ struct PreloadCacheEvictionTests {
         #expect(await cache.consume(videoId: "evictVid").sponsorSegments == nil)
     }
 }
+
+@Suite("VideoPreloadCache size limit")
+struct PreloadCacheSizeLimitTests {
+
+    @Test("looking up videos that aren't cached keeps the ones that are")
+    func missesEvictNothing() async {
+        let cache = scratchPreloadCache()
+        let info = PlayerInfo(
+            video: Video(id: "kept", title: "Kept", channelTitle: "Channel"), formats: [], hlsURL: nil, dashURL: nil,
+            captionTracks: [], trackingURLs: nil, endCards: [])
+        await cache.store(playerInfo: info, for: "kept")
+
+        for index in 0..<40 { _ = await cache.consume(videoId: "miss-\(index)") }
+
+        #expect(await cache.consume(videoId: "kept").playerInfo != nil)
+    }
+}

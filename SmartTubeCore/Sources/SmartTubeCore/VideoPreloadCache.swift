@@ -338,7 +338,6 @@ public actor VideoPreloadCache {
     /// returned even when stale, with the type added to `staleFields` — so callers can
     /// use the value immediately and revalidate in the background.
     public func consume(videoId: String) -> CachedVideoData {
-        touch(videoId)
         // Warm up from disk. Disk entries use storedAt: .distantPast so SWR treats them as stale and revalidates.
         if nextInfoCache[videoId] == nil,
             let fromDisk = disk.load(NextInfo.self, videoId: videoId, dataType: "nextInfo")
@@ -370,6 +369,8 @@ public actor VideoPreloadCache {
             deArrowBranding: staleOrFresh(deArrowCache[videoId], dataType: .deArrowBranding, into: &staleFields),
             staleFields: staleFields
         )
+        // A miss must not push another video's data out.
+        if !data.isEmpty { touch(videoId) }
         cacheLog.notice(
             "[consume] \(videoId, privacy: .public) — player=\(data.playerInfo != nil, privacy: .public) tracking=\(data.trackingURLs != nil, privacy: .public) next=\(data.nextInfo != nil, privacy: .public) endCards=\(data.endCards != nil, privacy: .public) sponsor=\(data.sponsorSegments != nil, privacy: .public) deArrow=\(data.deArrowBranding != nil, privacy: .public) stale=\(staleFields.count, privacy: .public) complete=\(data.isComplete, privacy: .public)"
         )
