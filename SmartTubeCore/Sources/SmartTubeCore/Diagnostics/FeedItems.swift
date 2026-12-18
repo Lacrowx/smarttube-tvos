@@ -3,6 +3,10 @@
 enum FeedItems: Sendable {
     case videos, playlists, channels
 
+    /// Parts of an answer that link to an item the feed doesn't list: a channel page's trailer, and
+    /// the signed-in account's own channel.
+    private static let besideTheFeed: Set<String> = ["channelVideoPlayerRenderer", "guideAccountEntryRenderer"]
+
     /// The distinct items `json` links to.
     func count(in json: [String: Any]) -> Int {
         var ids = Set<String>()
@@ -13,7 +17,7 @@ enum FeedItems: Sendable {
     private func collect(from value: Any, into ids: inout Set<String>, depth: Int) {
         guard depth < 60 else { return }
         if let dictionary = value as? [String: Any] {
-            for (key, value) in dictionary {
+            for (key, value) in dictionary where !Self.besideTheFeed.contains(key) {
                 if let string = value as? String {
                     if let id = itemID(key: key, value: string) { ids.insert(id) }
                 } else {
