@@ -10,7 +10,7 @@ private let feedLog = Logger(subsystem: appSubsystem, category: "feed")
 extension Notification.Name {
     /// Posted when a feature requests navigation to the Search tab (e.g. empty-state CTA).
     static let navigateToSearch = Notification.Name("com.smarttube.navigateToSearch")
-    // hideVideoFromFeed and hideChannelFromFeed are defined in SmartTubeCore/FeedFeedbackNotifications.swift
+    // hideVideoFromFeed and hideChannelFromFeed are defined in FeedFeedbackNotifications.swift (SmartTubeCore)
 }
 
 // MARK: - VideoCardView
