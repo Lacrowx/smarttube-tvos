@@ -175,20 +175,11 @@ struct TVHomeView: View {
         case .loading:
             ProgressView()
         case .failed:
-            ContentUnavailableView {
-                Label("Couldn't Load Your Feed", systemImage: AppSymbol.warning)
-            } description: {
-                Text("Check your connection and try again.")
-            } actions: {
-                Button("Try Again") { vm.load() }
-                    .primaryActionButtonStyle()
-            }
+            LoadFailedView(title: "Couldn't Load Your Feed") { vm.load() }
         case .nothingToShow:
-            ContentUnavailableView {
-                Label("Nothing to Show", systemImage: AppSymbol.home)
-            } description: {
-                Text("Turn on more rows in Settings › Home & Feeds › Home Rows.")
-            }
+            EmptyStateView(
+                symbol: AppSymbol.home, title: "Nothing to Show",
+                message: "Turn on more rows in Settings › Home & Feeds › Home Rows.")
         case nil:
             EmptyView()
         }

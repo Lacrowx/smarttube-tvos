@@ -127,9 +127,7 @@ private struct ChannelPage: View {
                         onSelect: { player?.play($0) }, onNearEnd: { vm.loadMore() })
                 }
 
-                if vm.isLoading {
-                    ProgressView().frame(maxWidth: .infinity).padding()
-                }
+                if vm.isLoading { NextPageSpinner() }
             }
         }
         .accessibilityIdentifier("channel.view")

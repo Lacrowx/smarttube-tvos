@@ -14,23 +14,19 @@ struct ChannelSwitcherView: View {
     var body: some View {
         Group {
             if !auth.isSignedIn {
-                ContentUnavailableView {
-                    Label("Not Signed In", systemImage: AppSymbol.channel)
-                } description: {
-                    Text("Sign in to switch between your channels.")
-                } actions: {
+                EmptyStateView(
+                    symbol: AppSymbol.channel, title: "Not Signed In",
+                    message: "Sign in to switch between your channels."
+                ) {
                     Button("Sign in with Google") { showSignIn = true }
                 }
             } else if auth.channels.isEmpty {
                 if isLoading {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    PageSpinner()
                 } else {
-                    ContentUnavailableView(
-                        "No Channels",
-                        systemImage: AppSymbol.channel,
-                        description: Text("Could not load the channels of this account.")
-                    )
+                    EmptyStateView(
+                        symbol: AppSymbol.channel, title: "No Channels",
+                        message: "Could not load the channels of this account.")
                 }
             } else {
                 List(auth.channels.filter(\.isPrimary) + auth.channels.filter { !$0.isPrimary }) { channel in

@@ -1,6 +1,8 @@
 import SmartTubeCore
 import SwiftUI
 
+private let pickerLog = AppLogger(category: "PlaylistPicker")
+
 // MARK: - PlaylistPickerSheet (#8 — move/copy videos between playlists)
 //
 // Presented from VideoCardView's "Copy to Playlist" / "Move to Playlist" context menu
@@ -33,24 +35,17 @@ struct PlaylistPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var playlists: [PlaylistInfo] = []
     @State private var isLoading = true
-    @State private var loadErrorMessage: String?
+    @State private var loadFailed = false
 
     var body: some View {
         NavigationStack {
             Group {
                 if isLoading {
                     ProgressView()
-                } else if let loadErrorMessage {
-                    ContentUnavailableView(
-                        String(localized: "Could Not Load Playlists"),
-                        systemImage: AppSymbol.warningOutline,
-                        description: Text(loadErrorMessage)
-                    )
+                } else if loadFailed {
+                    LoadFailedView(title: "Could Not Load Playlists") { Task { await load() } }
                 } else if playlists.isEmpty {
-                    ContentUnavailableView(
-                        String(localized: "No Playlists"),
-                        systemImage: AppSymbol.playlistEmpty
-                    )
+                    EmptyStateView(symbol: AppSymbol.playlistEmpty, title: "No Playlists")
                 } else {
                     List(playlists) { playlist in
                         Button {
@@ -100,6 +95,8 @@ struct PlaylistPickerSheet: View {
     @State private var isSubmitting = false
 
     private func load() async {
+        isLoading = true
+        loadFailed = false
         do {
             var fetched = try await api.fetchUserPlaylists()
             if let sourcePlaylistId {
@@ -107,7 +104,8 @@ struct PlaylistPickerSheet: View {
             }
             playlists = fetched
         } catch {
-            loadErrorMessage = error.localizedDescription
+            pickerLog.error("playlists failed: \(error.localizedDescription)")
+            loadFailed = true
         }
         isLoading = false
     }

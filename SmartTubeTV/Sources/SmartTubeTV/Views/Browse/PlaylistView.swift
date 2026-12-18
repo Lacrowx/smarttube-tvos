@@ -102,9 +102,7 @@ public struct PlaylistView: View {
             )
             // Compact cards bring their own padding.
             .padding(.horizontal, store.settings.compactThumbnails ? 0 : nil)
-            if vm.isLoading {
-                ProgressView().frame(maxWidth: .infinity).padding()
-            }
+            if vm.isLoading { NextPageSpinner() }
         }
         .accessibilityIdentifier("playlistView.feed")
     }
@@ -123,17 +121,10 @@ public struct PlaylistView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 16) {
-            Image(systemName: AppSymbol.stackLayers)
-                .font(.system(size: 60))
-                .foregroundStyle(.secondary)
-            Text("No videos in this playlist")
-                .font(.headline)
-                .foregroundStyle(.secondary)
+        EmptyStateView(symbol: AppSymbol.stackLayers, title: "No videos in this playlist") {
             Button("Refresh") { vm.load(playlistId: playlistId, refresh: true) }
                 .primaryActionButtonStyle()
                 .accessibilityIdentifier("playlistView.refreshButton")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

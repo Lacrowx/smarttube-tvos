@@ -74,25 +74,15 @@ struct TVSearchView: View {
                 VideoGrid(videos: results, onSelect: { play($0, from: results) }, onNearEnd: vm.loadMore)
                     .accessibilityIdentifier(AccessibilityID.searchResults)
             }
-            if vm.isLoading {
-                ProgressView().frame(maxWidth: .infinity).padding()
-            }
+            if vm.isLoading { NextPageSpinner() }
         } else if !vm.query.isEmpty, vm.error != nil {
-            ContentUnavailableView {
-                Label("Couldn't Search", systemImage: AppSymbol.warning)
-            } description: {
-                Text("Check your connection and try again.")
-            } actions: {
-                Button("Try Again") { vm.search() }
-                    .primaryActionButtonStyle()
-            }
-            .padding(.top, 60)
+            LoadFailedView(title: "Couldn't Search") { vm.search() }
+                .padding(.top, 60)
         } else if !vm.query.isEmpty, !vm.isLoading {
-            ContentUnavailableView {
-                Label("No Results for “\(vm.query)”", systemImage: AppSymbol.search)
-            } description: {
-                Text("Check the spelling or try another search.")
-            } actions: {
+            EmptyStateView(
+                symbol: AppSymbol.search, title: "No Results for “\(vm.query)”",
+                message: "Check the spelling or try another search."
+            ) {
                 Button("Try Again") { vm.search() }
                     .primaryActionButtonStyle()
             }

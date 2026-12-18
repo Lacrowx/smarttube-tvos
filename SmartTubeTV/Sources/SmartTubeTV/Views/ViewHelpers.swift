@@ -176,7 +176,6 @@ enum AppSymbol {
     static let views = "eye"
     static let published = "calendar"
     static let qrcode = "qrcode"
-    static let warningOutline = "exclamationmark.triangle"
     static let sourceCode = "chevron.left.forwardslash.chevron.right"
     static let deleteBackward = "delete.left"
     static let playlistEmpty = "list.bullet.rectangle"

@@ -119,7 +119,7 @@ public struct LibraryView: View {
             Group {
                 if selectedSection == .channels {
                     if vm.channels.isEmpty && vm.isAwaitingContent {
-                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                        PageSpinner()
                     } else if vm.channels.isEmpty {
                         emptyLibraryView
                     } else {
@@ -130,7 +130,7 @@ public struct LibraryView: View {
                 } else if !auth.isSignedIn && selectedSection != .subscriptions {
                     segmentSignInPrompt
                 } else if vm.isAwaitingContent && vm.displayedVideos.isEmpty {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    PageSpinner()
                 } else if vm.displayedVideos.isEmpty {
                     emptyLibraryView
                 } else {
@@ -140,9 +140,6 @@ public struct LibraryView: View {
                         ScrollOffsetReader(store: scrollStore)
                             .frame(width: 0, height: 0)
 
-                        if vm.isLoading && videos.isEmpty {
-                            ProgressView().frame(maxWidth: .infinity).padding()
-                        }
                         if selectedSection == .playlists, queueVideosCount > 0 {
                             currentQueueRow
                         }
@@ -162,9 +159,7 @@ public struct LibraryView: View {
                         }
                         .frame(width: 0, height: 0)
 
-                        if vm.isLoading && !videos.isEmpty {
-                            ProgressView().frame(maxWidth: .infinity).padding()
-                        }
+                        if vm.isLoading { NextPageSpinner() }
                     }
                 }
             }
@@ -248,14 +243,7 @@ public struct LibraryView: View {
 
     @ViewBuilder private var emptyLibraryView: some View {
         if vm.error != nil {
-            ContentUnavailableView {
-                Label("Couldn't Load Your Library", systemImage: AppSymbol.warning)
-            } description: {
-                Text("Check your connection and try again.")
-            } actions: {
-                Button("Try Again") { reloadSection() }
-                    .primaryActionButtonStyle()
-            }
+            LoadFailedView(title: "Couldn't Load Your Library") { reloadSection() }
         } else if !auth.isSignedIn && selectedSection == .subscriptions {
             EmptyStateView(symbol: AppSymbol.followChannels, title: "Follow channels to see their latest videos here") {
                 Button("Search") {
