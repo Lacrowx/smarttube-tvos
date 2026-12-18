@@ -281,6 +281,25 @@ struct AuthenticatedTrackingURLsTests {
         #expect(url == "https://www.youtube.com/api/timedtext?v=x&signature=A%2BB&fmt=vtt")
     }
 
+    @Test("a caption track with an empty name is called by its language")
+    func captionWithoutName() throws {
+        let json: [String: Any] = [
+            "playabilityStatus": ["status": "OK"],
+            "streamingData": ["hlsManifestUrl": "https://example.com/master.m3u8"],
+            "captions": [
+                "playerCaptionsTracklistRenderer": [
+                    "captionTracks": [
+                        [
+                            "baseUrl": "https://www.youtube.com/api/timedtext?v=x", "languageCode": "en",
+                            "name": ["runs": [[String: Any]]()],
+                        ]
+                    ]
+                ]
+            ],
+        ]
+        #expect(try InnerTubeAPI().parsePlayerInfo(from: json, videoId: "x").captionTracks.map(\.name) == ["en"])
+    }
+
     @Test("tracking session is only derived when ei, vm and of are all present")
     func trackingSessionRequiresAllParams() {
         func urls(_ query: String) -> PlaybackTrackingURLs {
