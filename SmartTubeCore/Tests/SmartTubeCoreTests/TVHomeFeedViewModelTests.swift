@@ -56,6 +56,30 @@ struct TVHomeFeedViewModelTests {
         #expect(vm.loadedAt != nil)
     }
 
+    @Test("Home with everything turned off says so, not that loading failed")
+    func everythingOff() async {
+        let vm = TVHomeFeedViewModel(api: signedInMock(), enabledRows: [], localHistory: { [] })
+        defer { vm.cancel() }
+        vm.showFeatured = false
+        #expect(vm.emptyReason == .loading)
+        await vm.updateAuthToken("token")
+        await settle { vm.emptyReason == .nothingToShow }
+        #expect(vm.emptyReason == .nothingToShow)
+
+        vm.showFeatured = true
+        #expect(vm.emptyReason == nil)
+        #expect(vm.feed.featured.count == 5)
+    }
+
+    @Test("Home with nothing loaded says that loading failed")
+    func nothingLoaded() async {
+        let vm = TVHomeFeedViewModel(api: MockInnerTubeAPI(), localHistory: { [] })
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        await settle { vm.emptyReason == .failed }
+        #expect(vm.emptyReason == .failed)
+    }
+
     @Test("Signed out: no personal requests, only recommendations and Shorts")
     func signedOut() async {
         let mock = signedInMock()

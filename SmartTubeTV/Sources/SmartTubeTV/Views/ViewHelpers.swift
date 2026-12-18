@@ -241,6 +241,7 @@ enum AccessibilityID {
 
     // MARK: tvOS Settings
     static let settingsHomeRowsLink = "settings.homeRowsLink"
+    static let settingsShowFeatured = "settings.showFeatured"
     static func settingsHomeRow(_ rowKind: String) -> String { "settings.homeRow.\(rowKind)" }
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
     static let settingsCheckForUpdates = "settings.checkForUpdates"

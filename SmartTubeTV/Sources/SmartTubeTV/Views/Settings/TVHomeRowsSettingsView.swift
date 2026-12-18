@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - TVHomeRowsSettingsView
 //
-// Settings › Home Rows: which rows tvOS Home shows. The featured videos at the top are always on.
+// Settings › Home Rows: whether tvOS Home starts with the featured videos, and which rows it shows.
 
 struct TVHomeRowsSettingsView: View {
     @Environment(SettingsStore.self) private var store
@@ -11,6 +11,8 @@ struct TVHomeRowsSettingsView: View {
     var body: some View {
         Form {
             Section {
+                Toggle("Featured Videos", isOn: Bindable(store).settings.tvShowFeatured)
+                    .accessibilityIdentifier(AccessibilityID.settingsShowFeatured)
                 ForEach(HomeRowKind.allCases, id: \.self) { kind in
                     Toggle(kind.settingsTitle, isOn: binding(for: kind))
                         .accessibilityIdentifier(AccessibilityID.settingsHomeRow(kind.rawValue))

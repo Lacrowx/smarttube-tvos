@@ -19,7 +19,10 @@ public final class TVHomeFeedViewModel {
     public private(set) var isLoading = false
     /// The last time a load finished its first paint.
     public private(set) var loadedAt: Date?
+    /// The requests that follow the first paint (Shorts, playlists) have finished too.
+    private var hasLoadedEveryRow = false
     /// Setting these recomposes the feed only when the value changes: a recompose redraws Home.
+    public var showFeatured = true { didSet { if showFeatured != oldValue { recompose() } } }
     public var enabledRows: Set<HomeRowKind> { didSet { if enabledRows != oldValue { recompose() } } }
     public var hideShorts: Bool { didSet { if hideShorts != oldValue { recompose() } } }
     /// Channels left out of Home (`AppSettings.blockedChannels`).
@@ -104,6 +107,24 @@ public final class TVHomeFeedViewModel {
         observeFeedHideNotifications()
     }
 
+    // MARK: - Empty feed
+
+    public enum EmptyReason: Equatable, Sendable {
+        case loading
+        case failed
+        /// Videos loaded, but the featured videos are off and no enabled row has any.
+        case nothingToShow
+    }
+
+    /// Why Home is empty; nil when it isn't.
+    public var emptyReason: EmptyReason? {
+        guard feed.featured.isEmpty, feed.rows.isEmpty else { return nil }
+        if isLoading || loadedAt == nil { return .loading }
+        // Not the history: this device's part of it is there without a connection.
+        if sources.subscriptions.isEmpty, sources.recommendations.isEmpty { return .failed }
+        return hasLoadedEveryRow ? .nothingToShow : .loading
+    }
+
     // MARK: - Loading
 
     /// Signs in or out; reloads when the signed-in state changes, and on a token refresh
@@ -123,6 +144,7 @@ public final class TVHomeFeedViewModel {
         // A page still loading for the previous feed must not hold up this one's.
         isLoadingMoreRecommended = false
         isLoading = true
+        hasLoadedEveryRow = false
         let signedIn = hasAuthToken
         let api = self.api
         loadTask = Task {
@@ -171,6 +193,7 @@ public final class TVHomeFeedViewModel {
                 sources.playlists = userPlaylists
                 recompose()
             }
+            hasLoadedEveryRow = true
             await fillRecommendations()
         }
     }
@@ -272,6 +295,7 @@ public final class TVHomeFeedViewModel {
                 shorts: hideShorts ? [] : sources.shorts,
                 playlists: sources.playlists,
                 isSignedIn: hasAuthToken,
+                showFeatured: showFeatured,
                 enabledRows: rows,
                 recommendedAge: recommendedAge,
                 blockedChannelIDs: blockedChannelIDs))

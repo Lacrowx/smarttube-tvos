@@ -167,6 +167,17 @@ struct AppSettingsMigrationTests {
         #expect(settings.tvHomeRows == [.subscriptions])
     }
 
+    @Test("Turning the featured videos off is saved, and they are on in settings saved before that existed")
+    func showFeaturedPersists() throws {
+        var settings = AppSettings()
+        settings.tvShowFeatured = false
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(!saved.tvShowFeatured)
+
+        let older = Data(#"{"tvHomeRows": ["subscriptions"]}"#.utf8)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: older).tvShowFeatured)
+    }
+
     @Test("The Recommended age filter is saved, and is off in settings saved before it existed")
     func recommendedAgePersists() throws {
         var settings = AppSettings()

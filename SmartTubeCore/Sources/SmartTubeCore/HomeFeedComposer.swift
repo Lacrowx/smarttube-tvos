@@ -88,6 +88,8 @@ public struct HomeFeedInput: Sendable {
     public var shorts: [Video]
     public var playlists: [PlaylistInfo]
     public var isSignedIn: Bool
+    /// Off: the videos that would be featured stay in their rows.
+    public var showFeatured: Bool
     public var enabledRows: Set<HomeRowKind>
     /// Filters Recommended for You. Not the featured videos, which shouldn't change as more
     /// recommendations load.
@@ -103,6 +105,7 @@ public struct HomeFeedInput: Sendable {
         shorts: [Video] = [],
         playlists: [PlaylistInfo] = [],
         isSignedIn: Bool,
+        showFeatured: Bool = true,
         enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
         recommendedAge: RecommendedAge = .anyTime,
         blockedChannelIDs: Set<String> = []
@@ -114,6 +117,7 @@ public struct HomeFeedInput: Sendable {
         self.shorts = shorts
         self.playlists = playlists
         self.isSignedIn = isSignedIn
+        self.showFeatured = showFeatured
         self.enabledRows = enabledRows
         self.recommendedAge = recommendedAge
         self.blockedChannelIDs = blockedChannelIDs
@@ -175,7 +179,7 @@ public enum HomeFeedComposer {
         }[...]
         var picks = recommendedVideos.filter { !input.historyPickIDs.contains($0.id) }[...]
         var featured: [FeaturedVideo] = []
-        for wanted in featuredPattern {
+        for wanted in input.showFeatured ? featuredPattern : [] {
             let order: [FeaturedVideo.Source] =
                 wanted == .subscription ? [.subscription, .recommended] : [.recommended, .subscription]
             for source in order {

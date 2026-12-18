@@ -30,6 +30,8 @@ struct TVHomeView: View {
     private static let topID = "tvHome.top"
     /// How far down still counts as the top: the featured card can sit a little below it.
     private static let atTopTolerance: CGFloat = 200
+    /// Room for the tab bar above a Home that doesn't start with the featured artwork.
+    private static let tabBarClearance: CGFloat = 140
     private static let refreshBadgeMinimum: Duration = .seconds(1.2)
 
     var body: some View {
@@ -70,6 +72,7 @@ struct TVHomeView: View {
                         }
                     }
                 }
+                .padding(.top, vm.feed.featured.isEmpty ? Self.tabBarClearance : 0)
                 .padding(.bottom, 60)
                 .id(Self.topID)
             }
@@ -103,6 +106,7 @@ struct TVHomeView: View {
         }
         .sheet(isPresented: $showSignIn) { SignInView() }
         .task(id: auth.accessToken) {
+            vm.showFeatured = store.settings.tvShowFeatured
             vm.enabledRows = store.settings.tvHomeRows
             apply(FeedFilter(store.settings, for: .home))
             vm.recommendedAge = store.settings.tvRecommendedAge
@@ -114,6 +118,7 @@ struct TVHomeView: View {
         .onChange(of: player?.video) { old, new in
             if old != nil, new == nil { vm.refreshContinueWatching() }
         }
+        .onChange(of: store.settings.tvShowFeatured) { _, show in vm.showFeatured = show }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
         .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
@@ -140,8 +145,6 @@ struct TVHomeView: View {
         // would hide it.
         .background(.fill.tertiary, in: .rect(cornerRadius: TVCornerRadius.panel))
         .padding(.horizontal, TVHomeRowView.horizontalInset)
-        // Without featured videos (still loading, or none), the banner is first: below the tab bar.
-        .padding(.top, vm.feed.featured.isEmpty ? 140 : 0)
         .focusSection()
         .accessibilityIdentifier(AccessibilityID.homeSignInBanner)
     }
@@ -155,26 +158,33 @@ struct TVHomeView: View {
                     .font(.headline)
             }
             .glassCapsule()
-            .padding(.top, 140)  // below the tab bar
+            .padding(.top, Self.tabBarClearance)
             .transition(.opacity)
             .accessibilityIdentifier(AccessibilityID.homeRefreshing)
         }
     }
 
     @ViewBuilder private var emptyState: some View {
-        if vm.feed.featured.isEmpty && vm.feed.rows.isEmpty {
-            if vm.isLoading || vm.loadedAt == nil {
-                ProgressView()
-            } else {
-                ContentUnavailableView {
-                    Label("Couldn't Load Your Feed", systemImage: AppSymbol.warning)
-                } description: {
-                    Text("Check your connection and try again.")
-                } actions: {
-                    Button("Try Again") { vm.load() }
-                        .primaryActionButtonStyle()
-                }
+        switch vm.emptyReason {
+        case .loading:
+            ProgressView()
+        case .failed:
+            ContentUnavailableView {
+                Label("Couldn't Load Your Feed", systemImage: AppSymbol.warning)
+            } description: {
+                Text("Check your connection and try again.")
+            } actions: {
+                Button("Try Again") { vm.load() }
+                    .primaryActionButtonStyle()
             }
+        case .nothingToShow:
+            ContentUnavailableView {
+                Label("Nothing to Show", systemImage: AppSymbol.home)
+            } description: {
+                Text("Turn on more rows in Settings › Home & Feeds › Home Rows.")
+            }
+        case nil:
+            EmptyView()
         }
     }
 

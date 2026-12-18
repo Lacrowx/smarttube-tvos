@@ -201,6 +201,10 @@ public struct AppSettings: Codable, Equatable {
     }
     public var tvDisplayMode: TVDisplayMode
 
+    /// tvOS: Home starts with the featured videos. Not a `HomeRowKind`: `tvHomeRows` saved before
+    /// this setting existed would lack it and turn them off.
+    public var tvShowFeatured: Bool
+
     /// tvOS: the rows shown on Home (Settings › Home & Feeds › Home Rows). All by default.
     public var tvHomeRows: Set<HomeRowKind>
 
@@ -311,6 +315,7 @@ public struct AppSettings: Codable, Equatable {
         audioOnlyMode = false
         tvVideoCodec = .vp9
         tvDisplayMode = .matchVideo
+        tvShowFeatured = true
         tvHomeRows = Set(HomeRowKind.allCases)
         tvRecommendedAge = .anyTime
     }
@@ -370,6 +375,7 @@ extension AppSettings {
         case audioOnlyMode
         case tvVideoCodec
         case tvDisplayMode
+        case tvShowFeatured
         case tvHomeRows
         case tvRecommendedAge
     }
@@ -434,6 +440,7 @@ extension AppSettings {
         tvVideoCodec = c.safeDecode(
             TVVideoCodec.self, forKey: .tvVideoCodec, default: preferH264 ? .h264 : defaults.tvVideoCodec)
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: defaults.tvDisplayMode)
+        tvShowFeatured = c.safeDecode(Bool.self, forKey: .tvShowFeatured, default: defaults.tvShowFeatured)
         // By name: settings saved before a row was removed still list it.
         tvHomeRows = Set(
             c.safeDecode([String].self, forKey: .tvHomeRows, default: defaults.tvHomeRows.map(\.rawValue))
