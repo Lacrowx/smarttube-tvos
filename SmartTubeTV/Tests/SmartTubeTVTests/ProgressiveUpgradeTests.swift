@@ -24,10 +24,10 @@ struct ProgressiveUpgradeTests {
     @Test("A failed upgrade puts the progressive file back")
     func failedUpgradeRestoresProgressiveItem() async throws {
         let (vm, progressive) = try await playerOnProgressiveFile()
-        let generation = vm.session.generation
+        let load = vm.session
         vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
 
-        vm.restoreProgressiveItem(progressive, generation: generation)
+        vm.restoreProgressiveItem(progressive, for: load)
 
         #expect(vm.player.currentItem === progressive)
     }
@@ -35,12 +35,12 @@ struct ProgressiveUpgradeTests {
     @Test("A failed upgrade leaves a newer load's item in place")
     func failedUpgradeKeepsNewerLoad() async throws {
         let (vm, progressive) = try await playerOnProgressiveFile()
-        let generation = vm.session.generation
+        let load = vm.session
         let newer = AVPlayerItem(url: URL(fileURLWithPath: "/dev/null"))
         vm.player.replaceCurrentItem(with: newer)
-        vm.session = PlaybackSession(generation: generation + 1)
+        vm.session = PlaybackSession()
 
-        vm.restoreProgressiveItem(progressive, generation: generation)
+        vm.restoreProgressiveItem(progressive, for: load)
 
         #expect(vm.player.currentItem === newer)
     }
@@ -66,12 +66,11 @@ struct ProgressiveUpgradeTests {
                     endCards: [])))
         let vm = PlaybackFixtures.player(api: api)
         vm.currentVideo = first
-        let upgrade = vm.loadBoundTask { await vm.upgradeToAdaptive(video: first) }
+        let upgrade = vm.session.run { [load = vm.session] in await vm.upgradeToAdaptive(for: load) }
         // Set just before the upgrade opens its files.
         await waitUntil { vm.isQualityChangePending }
 
-        vm.currentVideo = PlaybackFixtures.video("second")
-        vm.session = PlaybackSession(generation: vm.session.generation + 1)
+        vm.session = PlaybackSession(of: PlaybackFixtures.video("second"))
         vm.session.savedPositionToRestore = 600
         await upgrade.value
 

@@ -3,21 +3,25 @@ import Foundation
 import Observation
 import SmartTubeCore
 
-/// The state of one `load()`: replaced as a whole by the next load, so nothing a load sets
-/// survives into the next one by a missed reset. `stop()` cancels its tasks; the same-video
-/// re-open of a parked item keeps it under a new generation.
+private let playerLog = AppLogger(category: "Player")
+
+/// The state of one `load()`, and what its tasks work on: they get it passed along, so a task that
+/// outlives the load can only change what nobody shows any more. The next load replaces it as a
+/// whole. `stop()` cancels its tasks; the same-video re-open of a parked item keeps it.
 @MainActor
 @Observable
 final class PlaybackSession {
-    /// Which load this is (see `PlaybackViewModel+LoadGeneration.swift`); one more than the
-    /// session it replaced.
+    /// What the player opened; without an ID before the first load.
+    var video: Video
+    /// The number its log lines and journal entries carry (`LoadGeneration`): one more than the
+    /// load before it, and again one more when its parked item is re-opened.
     @ObservationIgnored var generation: Int
     /// What plays the video (`PlaybackRoute`); nil until a route's item starts.
     var route: PlaybackRoute?
 
     // MARK: Progress
 
-    /// What this load did so far (`PlaybackViewModel.logStep`).
+    /// What this load did so far (`logStep`).
     var timeline = LoadTimeline()
 
     /// When `load()` started this load (or re-opened the parked item): the start latency's origin.
@@ -48,20 +52,19 @@ final class PlaybackSession {
 
     /// The VisionOS player request for the tvOS VP9/AV1 path, started at the top of
     /// `loadAsync` so it runs alongside the regular request. Shared by the AV1 and VP9 attempts.
-    @ObservationIgnored var tvCodecInfoFetch: (videoId: String, task: Task<Result<PlayerInfo, any Error>, Never>)?
-    /// The TV sign-in's Samsung TV formats for one video after a network block (nil inside: the
-    /// request failed), so the AV1 and VP9 paths share one request.
-    @ObservationIgnored var tvSignInAdaptive: (videoId: String, info: PlayerInfo?)?
+    @ObservationIgnored var tvCodecInfoFetch: Task<Result<PlayerInfo, any Error>, Never>?
+    /// The TV sign-in's answer after a network block, so the AV1 and VP9 paths share one request.
+    @ObservationIgnored var tvSignInAdaptive: TVSignInAnswer?
     /// After a network block the video came through the TV sign-in's Samsung TV request, which
     /// has no HLS stream: only the AV1 byte-range and VP9 WebM paths can play it, at any height.
     @ObservationIgnored var blockedWithoutHLS = false
     /// What the preload cache held for the video loading now, for Phase 2 on any route.
-    @ObservationIgnored var prefetched: (videoId: String, data: CachedVideoData)?
+    @ObservationIgnored var prefetched: CachedVideoData?
     /// The tracking URLs of the video loading now (cached, or the account-bound request), kept
     /// for the stream routes that start the second loading phase themselves.
     @ObservationIgnored var trackingInputs: TrackingInputs?
-    /// The load (generation and video) Phase 2 was last started for: once per load.
-    @ObservationIgnored var phase2Load: (generation: Int, videoId: String)?
+    /// Phase 2 has been started: once per load.
+    @ObservationIgnored var startedPhase2 = false
     /// `suspend()` stopped this load, a reload or a quality change before its item played.
     @ObservationIgnored var stoppedBySuspend = false
     /// This load's iOS request (or the cached answer of one) got the video: a VisionOS block
@@ -80,6 +83,8 @@ final class PlaybackSession {
 
     // MARK: Tasks
 
+    /// Every task started with `run`.
+    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// The load itself (`loadAsync`).
     @ObservationIgnored var loadTask: Task<Void, Never>?
     /// The fallback cascade or a reload; cancelled by a retry, a new load or `stop()`.
@@ -92,12 +97,65 @@ final class PlaybackSession {
     /// of the preferred quality.
     @ObservationIgnored var prefetchTask: Task<Void, Never>?
 
-    init(generation: Int = 0) {
+    init(of video: Video = Video(id: "", title: "", channelTitle: ""), generation: Int = 0) {
+        self.video = video
         self.generation = generation
     }
 
-    /// The parked item is re-opened: the start latency is measured again from now.
+    /// Starts the load itself, also from a task `load()` has just ended (autoplay's).
+    func start(_ operation: @escaping @MainActor () async -> Void) {
+        loadTask = task(operation)
+    }
+
+    /// Starts a task that works for this load and ends with it. Started from a task of the load that
+    /// was cancelled, it is cancelled too.
+    @discardableResult
+    func run(
+        priority: TaskPriority? = nil, _ operation: @escaping @MainActor () async -> Void
+    ) -> Task<Void, Never> {
+        let task = task(priority: priority, operation)
+        if Task.isCancelled { task.cancel() }
+        tasks.append(task)
+        return task
+    }
+
+    private func task(
+        priority: TaskPriority? = nil, _ operation: @escaping @MainActor () async -> Void
+    ) -> Task<Void, Never> {
+        Task(priority: priority) { @MainActor [label] in
+            await LoadGeneration.$current.withValue(label) { await operation() }
+        }
+    }
+
+    /// Runs `operation` as the load's retry or reload, in place of the one under way.
+    func retry(_ operation: @escaping @MainActor () async -> Void) {
+        let retry = run(operation)
+        exhaustiveRetryTask?.cancel()
+        exhaustiveRetryTask = retry
+    }
+
+    /// What names this load in the log and the journal.
+    var label: LoadGeneration { LoadGeneration(number: generation, videoId: video.id) }
+
+    /// Logs `step` and adds it to the timeline.
+    func logStep(_ step: String, failed: Bool = false) {
+        LoadGeneration.$current.withValue(label) {
+            if failed { playerLog.error(step) } else { playerLog.notice(step) }
+        }
+        timeline.add(step)
+    }
+
+    /// Drops the VisionOS answer (or request), so the next use asks again.
+    func forgetVisionOSAnswer() {
+        tvCodecInfoFetch?.cancel()
+        tvCodecInfoFetch = nil
+    }
+
+    /// The parked item is re-opened: the start latency is measured again from now, and a reload
+    /// starts Phase 2 again, which `stop()` may have cut short.
     func reopen() {
+        generation &+= 1
+        startedPhase2 = false
         // A reload the close cut short kept it for an item that never came.
         savedPositionToRestore = nil
         videoLoadStartedAt = Date()
@@ -108,8 +166,8 @@ final class PlaybackSession {
 
     /// Cancels every task this load started.
     func cancelTasks() {
-        for task in [loadTask, exhaustiveRetryTask, backgroundUpgradeTask, phase2Task, prefetchTask] {
-            task?.cancel()
-        }
+        let named = [loadTask, exhaustiveRetryTask, backgroundUpgradeTask, phase2Task, prefetchTask]
+        for task in tasks + named.compactMap(\.self) { task.cancel() }
+        tasks = []
     }
 }

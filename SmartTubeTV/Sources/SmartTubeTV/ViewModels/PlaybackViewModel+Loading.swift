@@ -49,9 +49,8 @@ extension PlaybackViewModel {
             let parkedItem = player.currentItem,
             environment.itemStatuses.status(of: parkedItem) == .readyToPlay
         {
-            // The parked item plays on, so its session (route, answers) stays, under a new
-            // generation: tasks still running for the last load must not write this one's state.
-            session.generation &+= 1
+            // The parked item plays on, so its session (route, answers) stays. The tasks from
+            // before were cancelled above.
             session.reopen()
             logStep("re-opened the parked item")
             parkedVideoId = nil
@@ -77,8 +76,9 @@ extension PlaybackViewModel {
             return
         }
         // The last load's VisionOS request ends with it.
-        forgetVisionOSAnswer()
-        session = PlaybackSession(generation: session.generation &+ 1)
+        session.forgetVisionOSAnswer()
+        let previousVideo = currentVideo
+        session = PlaybackSession(of: video, generation: session.generation &+ 1)
         // Different video or parked item expired — clear parked state and tear down old item.
         if parkedVideoId != nil {
             stage.removeItem()
@@ -137,10 +137,9 @@ extension PlaybackViewModel {
         endCards = []
 
         // A reload of the same video is no step back.
-        if addingCurrentToHistory, let prev = currentVideo, prev.id != video.id {
-            history.append(prev)
+        if addingCurrentToHistory, let previousVideo, previousVideo.id != video.id {
+            history.append(previousVideo)
         }
-        currentVideo = video
         // Lets checkWrongVideoOnFirstPlay() detect a stale task swapping currentVideo before readyToPlay.
         intendedVideoId = video.id
         intendedVideoTitle = video.title
@@ -158,7 +157,7 @@ extension PlaybackViewModel {
         // one-frame gap (one run-loop cycle) where the PlayerView renders with isLoading=false,
         // making the spinner invisible until the Task runs and sets it inside loadAsync().
         isLoading = true
-        session.loadTask = task(forLoad: session.generation) { await self.loadAsync(video: video) }
+        session.start { [session] in await self.loadAsync(session) }
 
         // Prefetch now so the whole video duration is warm-up time.
         let queueIndex = video.playlistId == CurrentQueueStore.playlistID ? video.playlistIndex : nil
@@ -169,7 +168,7 @@ extension PlaybackViewModel {
         }
     }
 
-    func loadAsync(video: Video) async {
+    func loadAsync(_ load: PlaybackSession) async {
         // Re-establish rateObserver: suspend() invalidates it and load() may run without resume().
         setupRateObserver()
         setupPlaybackFailureObservers()
@@ -177,9 +176,9 @@ extension PlaybackViewModel {
         // isLoading = false is set in the .readyToPlay observer so the spinner stays until the first frame is ready
         // (#53).
         playerLog.notice(
-            "[loadAsync] start id=\(video.id) title=\(video.title) player.rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue)"
+            "[loadAsync] start id=\(load.video.id) title=\(load.video.title) player.rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue)"
         )
-        startTVCodecInfoFetch(videoId: video.id)
+        startTVCodecInfoFetch(for: load)
 
         // Seed the Now Playing info BEFORE the ~10 s network phase so the title/channel
         // show in Control Center immediately.
@@ -198,26 +197,26 @@ extension PlaybackViewModel {
         do {
             // Check VideoPreloadCache for all data types. Fresh hits skip the network
             // call entirely; partial hits fill only the missing pieces in parallel.
-            let cached = await preloadCache.consume(videoId: video.id)
-            guard isCurrentLoad(video) else { return }
+            let cached = await preloadCache.consume(videoId: load.video.id)
+            guard isCurrentLoad(load) else { return }
             // Phase 2 uses it whichever route ends up playing.
-            session.prefetched = (video.id, cached)
+            load.prefetched = cached
             // Log the full cache verdict as a single line so wrong-video / prefetch-race
             // scenarios are immediately visible in the device log.
             let cacheVerdict =
                 "playerInfo=\(cached.playerInfo != nil) nextInfo=\(cached.nextInfo != nil) sponsor=\(cached.sponsorSegments != nil) endCards=\(cached.endCards != nil) tracking=\(cached.trackingURLs != nil) complete=\(cached.isComplete)"
-            logStep("cache \(cached.playerInfo == nil ? "miss" : "hit") — \(cacheVerdict)")
-            self.session.cacheStatusSummary = "pi:\(cached.playerInfo != nil ? "HIT" : "MISS")"
+            load.logStep("cache \(cached.playerInfo == nil ? "miss" : "hit") — \(cacheVerdict)")
+            load.cacheStatusSummary = "pi:\(cached.playerInfo != nil ? "HIT" : "MISS")"
 
             // Applied before Phase 2 so the player screen shows the override at once.
             if settings.deArrowEnabled, let deArrow = cached.deArrowBranding {
-                currentVideo?.deArrowTitle = deArrow.title
-                currentVideo?.deArrowThumbnailTimestamp = deArrow.thumbnailTimestamp
+                load.video.deArrowTitle = deArrow.title
+                load.video.deArrowThumbnailTimestamp = deArrow.thumbnailTimestamp
             }
 
             // cached.trackingURLs is .some(nil) when the prefetch kept none; treat that as a miss.
             let cachedTrackingURLs: PlaybackTrackingURLs? = cached.trackingURLs.flatMap { $0 }
-            let authTrackingTask = await startTrackingURLs(videoId: video.id, cached: cachedTrackingURLs)
+            let authTrackingTask = await startTrackingURLs(for: load, cached: cachedTrackingURLs)
 
             let info: PlayerInfo
             // The iOS answer had no URLs and `info` is VisionOS's; its HLS stream needs the
@@ -225,35 +224,34 @@ extension PlaybackViewModel {
             var isVisionOSInfo = false
             if let cachedInfo = cached.playerInfo {
                 playerLog.notice(
-                    "PREFETCH_HIT: playerInfo for \(video.id) — skipping network (hls=\(cachedInfo.hlsURL != nil) dash=\(cachedInfo.dashURL != nil) formats=\(cachedInfo.formats.count))"
+                    "PREFETCH_HIT: playerInfo for \(load.video.id) — skipping network (hls=\(cachedInfo.hlsURL != nil) dash=\(cachedInfo.dashURL != nil) formats=\(cachedInfo.formats.count))"
                 )
                 info = cachedInfo
-            } else if let inFlight = await preloadCache.inFlightPlayerFetch(videoId: video.id),
+            } else if let inFlight = await preloadCache.inFlightPlayerFetch(videoId: load.video.id),
                 let coalescedInfo = await inFlight.value
             {
-                playerLog.notice("PREFETCH_COALESCE: playerInfo for \(video.id) — joined in-flight prefetch task")
+                playerLog.notice("PREFETCH_COALESCE: playerInfo for \(load.video.id) — joined in-flight prefetch task")
                 info = coalescedInfo
             } else {
                 do {
                     if Self.forcesBotCheck { throw APIError.ipBlocked("simulated for testing") }
                     (info, isVisionOSInfo) = try await api.fetchPlayerInfo(
-                        videoId: video.id, withoutURLs: { await self.visionOSInfo(videoId: video.id) })
+                        videoId: load.video.id, withoutURLs: { await self.visionOSInfo(for: load) })
                 } catch {
                     if case APIError.ipBlocked(let reason) = error {
                         // An IP block: every extra /player call can extend it, so no retries; try the TV
                         // sign-in, else report the block.
-                        logStep("⚠️ iOS client detected IP block — reason: \(reason)", failed: true)
+                        load.logStep("⚠️ iOS client detected IP block — reason: \(reason)", failed: true)
                         // Feed prefetches would keep asking from the same blocked network,
                         // and the parallel tracking request has not reached /player yet.
                         authTrackingTask?.cancel()
                         await preloadCache.pauseForNetworkBlock()
                         // The TV sign-in still gets adaptive formats (see fetchPlayerInfoTVSamsungSignedIn);
                         // that is the only way to play. Else report the block.
-                        let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id)
-                        // `session` is the next video's once another load came meanwhile.
-                        guard isCurrentLoad(video) else { return }
+                        let signedInInfo = await adaptivePlayerInfoWithTVSignIn(for: load)
+                        guard isCurrentLoad(load) else { return }
                         guard let signedInInfo else { throw error }
-                        session.blockedWithoutHLS = true
+                        load.blockedWithoutHLS = true
                         info = signedInInfo
                     } else {
                         throw error
@@ -261,19 +259,19 @@ extension PlaybackViewModel {
                 }
                 // A TV sign-in stream after a block needs this load's solved n; don't cache it for
                 // prefetch. Nor a VisionOS one: a cached answer is played as an iOS one.
-                if !session.blockedWithoutHLS, !isVisionOSInfo {
-                    await preloadCache.store(playerInfo: info, for: video.id)
+                if !load.blockedWithoutHLS, !isVisionOSInfo {
+                    await preloadCache.store(playerInfo: info, for: load.video.id)
                 }
             }
             // Discard the result if the user navigated away while awaiting.
-            guard isCurrentLoad(video) else {
-                playerLog.notice("[loadAsync] superseded: discarding playerInfo for \(video.id)")
+            guard isCurrentLoad(load) else {
+                playerLog.notice("[loadAsync] superseded: discarding playerInfo for \(load.video.id)")
                 return
             }
             playerInfo = info
-            session.iOSAnswered = !isVisionOSInfo && !session.blockedWithoutHLS
+            load.iOSAnswered = !isVisionOSInfo && !load.blockedWithoutHLS
             availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
-            logStep(
+            load.logStep(
                 "answer: \(info.formats.count) formats, \(availableFormats.count) in the menu, up to \(availableFormats.map(\.height).max() ?? 0)p, HLS \(info.hlsURL == nil ? "no" : "yes")"
             )
             availableCaptions = info.captionTracks
@@ -299,7 +297,7 @@ extension PlaybackViewModel {
             // AVPlayer buffering) so it does not block the spinner.
             sponsorSegments = []
             let channelIsExcluded =
-                video.channelId.map {
+                load.video.channelId.map {
                     settings.sponsorBlockExcludedChannels.keys.contains($0)
                 } ?? false
             playerLog.notice(
@@ -327,23 +325,23 @@ extension PlaybackViewModel {
                 playerLog.notice("[sponsorBlock] skipped (disabled or channel excluded)")
             }
 
-            let savedState = await VideoStateStore.shared.state(for: video.id)
-            guard isCurrentLoad(video) else { return }
-            if savedState != nil, video.isFinishedRemotely {
+            let savedState = await VideoStateStore.shared.state(for: load.video.id)
+            guard isCurrentLoad(load) else { return }
+            if savedState != nil, load.video.isFinishedRemotely {
                 // Finished on another device: the local position is stale, start from the top.
-                await VideoStateStore.shared.clear(videoId: video.id)
-                playerLog.notice("Not restoring position for \(video.id): finished on another device")
+                await VideoStateStore.shared.clear(videoId: load.video.id)
+                playerLog.notice("Not restoring position for \(load.video.id): finished on another device")
             } else if let pos = savedState?.position, pos > 5 {
-                session.savedPositionToRestore = pos
-                playerLog.notice("Restoring position \(Int(pos))s for \(video.id)")
+                load.savedPositionToRestore = pos
+                playerLog.notice("Restoring position \(Int(pos))s for \(load.video.id)")
             }
             // Filter the picker to heights the HLS manifest offers; fetched in the background, off the critical path.
             if let hlsURL = info.hlsURL, !isVisionOSInfo {
-                _ = loadBoundTask { [weak self] in
+                load.run { [weak self] in
                     let variantURLs = await self?.fetchHLSVariantURLs(url: hlsURL) ?? [:]
                     // A later load, or another route (VP9 and AV1 reach above the HLS stream's
                     // 1080p), may have moved on: these variants are not its quality menu.
-                    guard let self, !variantURLs.isEmpty, self.isCurrentLoad(video),
+                    guard let self, !variantURLs.isEmpty, self.isCurrentLoad(load),
                         self.route.map({ $0.stream == .regular(hls: true) }) ?? true
                     else { return }
                     self.hlsVariantURLs = variantURLs
@@ -359,11 +357,11 @@ extension PlaybackViewModel {
                 }
             }
             // Settings → video codec (VP9 / AV1): try before the regular path, which caps at 1080p H.264.
-            if await tryTVPreferredCodecPlayback(video: video) { return }
-            guard isCurrentLoad(video) else { return }
+            if await tryTVPreferredCodecPlayback(for: load) { return }
+            guard isCurrentLoad(load) else { return }
             if isVisionOSInfo {
                 // H.264 setting, or nothing above 1080p: exhaustiveRetry starts with VisionOS's H.264 stream.
-                await exhaustiveRetry(video: video, originalError: nil)
+                await exhaustiveRetry(for: load, originalError: nil)
                 return
             }
             // Build player item — preferredStreamURL is guaranteed non-nil here because
@@ -374,33 +372,33 @@ extension PlaybackViewModel {
                 // attemptComposition has a rqh=1 guard and returns false immediately if blocked;
                 // in that case (or if AVPlayer 403s) we fall through to exhaustiveRetry.
                 if !info.formats.isEmpty {
-                    logStep("⚠️ adaptive-only iOS response — trying adaptive composition (c=IOS may be rqh=0)")
+                    load.logStep("⚠️ adaptive-only iOS response — trying adaptive composition (c=IOS may be rqh=0)")
                     let attempt = StreamAttempt(.iOS, .firstChoice)
-                    if await tryAllStreams(video: video, info: info, attempt: attempt, skipMuxed: true) { return }
-                    logStep("⚠️ iOS adaptive composition failed — retrying exhaustively")
-                    await exhaustiveRetry(video: video, originalError: nil)
+                    if await tryAllStreams(for: load, info: info, attempt: attempt, skipMuxed: true) { return }
+                    load.logStep("⚠️ iOS adaptive composition failed — retrying exhaustively")
+                    await exhaustiveRetry(for: load, originalError: nil)
                     return
                 }
-                logStep("❌ No stream URL after successful parse (should not happen)", failed: true)
+                load.logStep("❌ No stream URL after successful parse (should not happen)", failed: true)
                 throw APIError.decodingError("No stream URL")
             }
             // Muxed-only (360p) answers go through exhaustiveRetry so AndroidVR adaptive is tried before settling.
             if info.hlsURL == nil {
-                logStep(
+                load.logStep(
                     "⚠️ iOS response: no HLS — routing to exhaustiveRetry for adaptive quality before muxed fallback")
-                await exhaustiveRetry(video: video, originalError: nil)
+                await exhaustiveRetry(for: load, originalError: nil)
                 return
             }
-            await startRegularStream(video: video, info: info, streamURL: masterStreamURL)
+            await startRegularStream(for: load, info: info, streamURL: masterStreamURL)
         } catch {
             // A load replaced or stopped meanwhile leaves the spinner and error to the next one.
-            guard isCurrentLoad(video) else { return }
+            guard isCurrentLoad(load) else { return }
             isLoading = false
             // Ignore CancellationError — it is expected when stop() or a new load()
             // cancels an in-flight loadTask. Surfacing it would show a spurious error
             // banner on the next video open.
             guard !(error is CancellationError) else { return }
-            logStep("❌ loadAsync error: \(String(describing: error))", failed: true)
+            load.logStep("❌ loadAsync error: \(String(describing: error))", failed: true)
             // signInRequired from the primary iOS client can be a false-positive when
             // the user's auth session is broken (Multilogin INVALID_TOKENS): YouTube
             // returns LOGIN_REQUIRED even for public content. Route to exhaustiveRetry
@@ -431,12 +429,11 @@ extension PlaybackViewModel {
                 shouldRetryWithFallback = false
             }
             if shouldRetryWithFallback {
-                logStep(
+                load.logStep(
                     "⚠️ \(error.localizedDescription) from primary client — routing to exhaustiveRetry for fallback clients"
                 )
-                session.exhaustiveRetryTask?.cancel()
-                session.exhaustiveRetryTask = loadBoundTask { [weak self] in
-                    await self?.exhaustiveRetry(video: video, originalError: error)
+                load.retry { [weak self] in
+                    await self?.exhaustiveRetry(for: load, originalError: error)
                 }
             } else {
                 self.error = error

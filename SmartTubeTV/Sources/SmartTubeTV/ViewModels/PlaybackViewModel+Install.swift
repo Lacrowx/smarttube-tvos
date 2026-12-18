@@ -9,28 +9,34 @@ private let playerLog = AppLogger(category: "Player")
 // A route builds its item and hands it over here; what it does about the outcome is its own.
 
 extension PlaybackViewModel {
-    /// Puts `item` in the player for `video`'s current load and waits for what becomes of it.
-    func install(_ item: AVPlayerItem, for video: Video, startupBuffer: TimeInterval? = nil) async -> InstallOutcome {
-        guard isCurrentLoad(video) else { return .superseded }
+    /// Puts `item` in the player for `load` and waits for what becomes of it.
+    func install(
+        _ item: AVPlayerItem, for load: PlaybackSession, startupBuffer: TimeInterval? = nil
+    ) async -> InstallOutcome {
+        guard isCurrentLoad(load) else { return .superseded }
         stage.install(item, startupBuffer: startupBuffer, clock: environment.clock)
         itemObserverTask?.cancel()
-        return await environment.outcome(of: item) { isCurrentLoad(video) }
+        return await environment.outcome(of: item) { isCurrentLoad(load) }
     }
 
     /// Puts `item` in the player and lets the load go on; `handle` gets the outcome, which is
     /// `superseded` too when another item has taken its place.
     func install(
-        _ item: AVPlayerItem, for video: Video, then handle: @escaping @MainActor (InstallOutcome) async -> Void
+        _ item: AVPlayerItem, for load: PlaybackSession,
+        then handle: @escaping @MainActor (InstallOutcome) async -> Void
     ) {
+        guard isCurrentLoad(load) else { return }
         stage.install(item, clock: environment.clock)
-        itemObserverTask?.cancel()
         // Not `self`: an item that stays silent must not keep a closed player alive.
-        itemObserverTask = loadBoundTask { [weak self, environment] in
+        let observer = load.run { [weak self, environment] in
             let outcome = await environment.outcome(of: item) {
-                self?.isCurrentLoad(video) == true && self?.player.currentItem === item
+                self?.isCurrentLoad(load) == true && self?.player.currentItem === item
             }
             await handle(outcome)
         }
+        // Last: the observer it replaces may be the task running now.
+        itemObserverTask?.cancel()
+        itemObserverTask = observer
     }
 
     /// Puts `item`, which has played before, back in the player and goes on at `position`.
@@ -41,22 +47,22 @@ extension PlaybackViewModel {
     }
 
     /// A load's `item` is ready: shows it at the load's position and notes how long it took.
-    func loadedItemBecameReady(_ item: AVPlayerItem, video: Video, label: String) {
-        let elapsedMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
-        session.timeToPlayMs = elapsedMs
-        logStep("✅ [\(label)] ready after \(elapsedMs) ms")
-        playerLog.notice("[benchmark] readyToPlay — \(label) — videoId=\(video.id) title=\(video.title)")
+    func loadedItemBecameReady(_ item: AVPlayerItem, for load: PlaybackSession, label: String) {
+        let elapsedMs = Int(Date().timeIntervalSince(load.videoLoadStartedAt) * 1000)
+        load.timeToPlayMs = elapsedMs
+        load.logStep("✅ [\(label)] ready after \(elapsedMs) ms")
+        playerLog.notice("[benchmark] readyToPlay — \(label) — videoId=\(load.video.id) title=\(load.video.title)")
         if elapsedMs > 4_000 {
             AppLogger.logSlowVideoLoad(
-                videoId: video.id, elapsedMs: elapsedMs, streamType: label, hasError: item.error != nil,
+                videoId: load.video.id, elapsedMs: elapsedMs, streamType: label, hasError: item.error != nil,
                 errorDescription: item.error?.localizedDescription)
         }
-        itemBecameReady(item)
+        itemBecameReady(item, for: load)
     }
 
-    /// Notes in the timeline why a stream didn't play.
-    func logFailure(_ outcome: InstallOutcome, label: String) {
+    /// Notes in the load's timeline why a stream didn't play.
+    func logFailure(_ outcome: InstallOutcome, label: String, in load: PlaybackSession) {
         guard let failure = outcome.failure else { return }
-        logStep("❌ [\(label)] \(failure)", failed: true)
+        load.logStep("❌ [\(label)] \(failure)", failed: true)
     }
 }

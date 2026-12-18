@@ -15,28 +15,21 @@ extension PlaybackViewModel {
 
     /// Starts the VisionOS player request for `tryTVPreferredCodecPlayback`, so it runs
     /// alongside the regular request instead of after it. Does nothing when only H.264 applies.
-    func startTVCodecInfoFetch(videoId: String) {
-        session.tvCodecInfoFetch?.task.cancel()
-        session.tvCodecInfoFetch = nil
+    func startTVCodecInfoFetch(for load: PlaybackSession) {
+        load.forgetVisionOSAnswer()
         guard !tvCodecPlaybackOrder.isEmpty else { return }
-        let api = self.api
-        session.tvCodecInfoFetch = (videoId, Task { await Self.visionOSInfo(api: api, videoId: videoId) })
+        let (api, videoId) = (api, load.video.id)
+        load.tvCodecInfoFetch = Task { await Self.visionOSInfo(api: api, videoId: videoId) }
     }
 
-    /// The VisionOS answer for `videoId`: the request already running for it, else a new one
+    /// The VisionOS answer for the load's video: the request already running for it, else a new one
     /// that `tryTVPreferredCodecPlayback` then reuses.
-    func visionOSInfo(videoId: String) async -> Result<PlayerInfo, any Error> {
-        if let fetch = session.tvCodecInfoFetch, fetch.videoId == videoId { return await fetch.task.value }
-        let api = self.api
+    func visionOSInfo(for load: PlaybackSession) async -> Result<PlayerInfo, any Error> {
+        if let fetch = load.tvCodecInfoFetch { return await fetch.value }
+        let (api, videoId) = (api, load.video.id)
         let task = Task { await Self.visionOSInfo(api: api, videoId: videoId) }
-        session.tvCodecInfoFetch = (videoId, task)
+        load.tvCodecInfoFetch = task
         return await task.value
-    }
-
-    /// Drops the VisionOS answer (or request) kept for this video, so the next use asks again.
-    func forgetVisionOSAnswer() {
-        session.tvCodecInfoFetch?.task.cancel()
-        session.tvCodecInfoFetch = nil
     }
 
     /// The VisionOS player request, keeping its error: a bot check sends the UHD paths through
@@ -51,49 +44,49 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Plays `video` with the codec chosen in `settings.tvVideoCodec` before the regular
+    /// Plays the load's video with the codec chosen in `settings.tvVideoCodec` before the regular
     /// path, which tops out at 1080p H.264 on Apple TV. Returns `false` to fall through.
     /// Codecs the device can't decode are skipped: AV1 falls back to VP9, VP9 to the regular path.
-    func tryTVPreferredCodecPlayback(video: Video) async -> Bool {
+    func tryTVPreferredCodecPlayback(for load: PlaybackSession) async -> Bool {
         let choice = settings.tvVideoCodec
         // Through the TV sign-in there is no H.264 HLS stream to fall back to, so AV1 / VP9 are
         // used even when the Video Codec setting is H.264.
         let order =
-            session.blockedWithoutHLS && tvCodecPlaybackOrder.isEmpty
+            load.blockedWithoutHLS && tvCodecPlaybackOrder.isEmpty
             ? AppSettings.TVVideoCodec.av1.playbackOrder(
                 vp9Supported: environment.decoders.vp9(),
                 av1Supported: environment.decoders.av1())
             : tvCodecPlaybackOrder
         if order.first != choice, choice != .h264 {
-            logStep(
+            load.logStep(
                 "[VisionOS] \(choice.rawValue) not decodable on this device — trying \(order.map(\.rawValue))")
         }
         guard !order.isEmpty else { return false }
         // The regular request was already refused; don't send the VisionOS one too.
-        if session.blockedWithoutHLS { return await tryUHDWithTVSignIn(video: video, order: order) }
+        if load.blockedWithoutHLS { return await tryUHDWithTVSignIn(for: load, order: order) }
         // One VisionOS request serves both AV1 and VP9; reuse the one loadAsync started.
         let result: Result<PlayerInfo, any Error>
         if Self.forcesBotCheck {
             result = .failure(APIError.ipBlocked("simulated for testing"))
         } else {
-            result = await visionOSInfo(videoId: video.id)
+            result = await visionOSInfo(for: load)
         }
         let info: PlayerInfo
         switch result {
         case .success(let visionOSInfo):
             info = visionOSInfo
         case .failure(APIError.ipBlocked):
-            return await tryUHDWithTVSignIn(video: video, order: order)
+            return await tryUHDWithTVSignIn(for: load, order: order)
         case .failure:
-            logStep("[VisionOS] player request failed — falling back")
+            load.logStep("[VisionOS] player request failed — falling back")
             return false
         }
         for codec in order {
             switch codec {
             case .av1:
-                if await tryAV1UHDPlayback(video: video, info: info) { return true }
+                if await tryAV1UHDPlayback(for: load, info: info) { return true }
             case .vp9:
-                if await tryVP9UHDPlayback(video: video, info: info) { return true }
+                if await tryVP9UHDPlayback(for: load, info: info) { return true }
             case .h264:
                 break
             }
@@ -104,31 +97,31 @@ extension PlaybackViewModel {
     /// Bot check: the VisionOS request is refused, so there is no VP9 HLS stream. The TV
     /// sign-in's adaptive formats have AV1 (played from MP4 byte ranges), used for the VP9 setting
     /// too when the device decodes AV1, and VP9 as WebM, which `WebMRemuxServer` rewraps.
-    private func tryUHDWithTVSignIn(video: Video, order: [AppSettings.TVVideoCodec]) async -> Bool {
+    private func tryUHDWithTVSignIn(for load: PlaybackSession, order: [AppSettings.TVVideoCodec]) async -> Bool {
         guard !order.isEmpty else { return false }
-        guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id) else {
-            logStep("[VisionOS] blocked and no TV sign-in formats — falling back")
+        guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(for: load) else {
+            load.logStep("[VisionOS] blocked and no TV sign-in formats — falling back")
             return false
         }
         if environment.decoders.av1(), !Self.forcesWebMRemux,
-            await tryAV1UHDPlayback(video: video, info: signedInInfo, whileBlocked: true)
+            await tryAV1UHDPlayback(for: load, info: signedInInfo, whileBlocked: true)
         {
             return true
         }
-        if order.contains(.vp9), await tryWebMRemuxPlayback(video: video, info: signedInInfo) { return true }
-        logStep("[VisionOS] blocked — falling back")
+        if order.contains(.vp9), await tryWebMRemuxPlayback(for: load, info: signedInInfo) { return true }
+        load.logStep("[VisionOS] blocked — falling back")
         return false
     }
 
     /// VP9: YouTube's VisionOS HLS stream; attemptURL's HLS policy keeps its VP9 variants
     /// whenever the Video Codec choice is not H.264 and the VP9 decoder is available.
-    private func tryVP9UHDPlayback(video: Video, info: PlayerInfo) async -> Bool {
+    private func tryVP9UHDPlayback(for load: PlaybackSession, info: PlayerInfo) async -> Bool {
         if await tryAllStreams(
-            video: video, info: info, attempt: StreamAttempt(.visionOS, .firstChoice), skipMuxed: true)
+            for: load, info: info, attempt: StreamAttempt(.visionOS, .firstChoice), skipMuxed: true)
         {
             return true
         }
-        logStep("[VisionOS/VP9] failed — falling back")
+        load.logStep("[VisionOS/VP9] failed — falling back")
         return false
     }
 
@@ -139,17 +132,19 @@ extension PlaybackViewModel {
     /// turned into an HLS playlist of byte ranges (`DASHToHLS`) that AVPlayer plays natively,
     /// with every AV1 height as a variant for ABR. Returns `false` to fall back to VP9 or the
     /// regular path.
-    private func tryAV1UHDPlayback(video: Video, info: PlayerInfo, whileBlocked: Bool = false) async -> Bool {
+    private func tryAV1UHDPlayback(
+        for load: PlaybackSession, info: PlayerInfo, whileBlocked: Bool = false
+    ) async -> Bool {
         let cap = effectiveQuality.maxHeight
         // HDR videos only have 10-bit PQ AV1; keep those only when the display can show HDR.
         let hdrOK = AVPlayer.eligibleForHDRPlayback
         let ladder = info.av1VideoLadder(maximumHeight: cap, allowsHDR: hdrOK)
-        guard session.blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
+        guard load.blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
             let audioURL = info.bestAdaptiveAudioURL,
             let audio = info.formats.first(where: { $0.url == audioURL }),
             let audioCodec = DASHToHLS.codecs(fromMimeType: audio.mimeType)
         else {
-            logStep("[VisionOS/AV1] no AV1 above 1080p for \(video.id) — falling back")
+            load.logStep("[VisionOS/AV1] no AV1 above 1080p for \(load.video.id) — falling back")
             return false
         }
 
@@ -165,40 +160,40 @@ extension PlaybackViewModel {
             return result
         }
         guard let audioIndex = indexes[audioURL] else {
-            logStep("[VisionOS/AV1] audio index unavailable — falling back")
+            load.logStep("[VisionOS/AV1] audio index unavailable — falling back")
             return false
         }
         var playlists = await Self.av1MediaPlaylists(
             ladder: ladder, audioURL: audioURL, audioIndex: audioIndex, previewFormat: previewFormat,
             indexes: indexes)
         let indexedUHD = ladder.contains { format in
-            (session.blockedWithoutHLS || format.nominalHeight > 1080) && format.url.map { indexes[$0] != nil } == true
+            (load.blockedWithoutHLS || format.nominalHeight > 1080) && format.url.map { indexes[$0] != nil } == true
         }
         guard indexedUHD else {
-            logStep("[VisionOS/AV1] UHD index unavailable — falling back")
+            load.logStep("[VisionOS/AV1] UHD index unavailable — falling back")
             return false
         }
         playlists.texts["master.m3u8"] = DASHToHLS.multivariantPlaylist(
             variants: playlists.variants, audioURI: "audio.m3u8", audioCodec: audioCodec,
             audioPeakBitrate: audioIndex.peakBitrate, audioAverageBitrate: audioIndex.averageBitrate,
             previews: playlists.previews)
-        logStep(
+        load.logStep(
             "[VisionOS/AV1] DASH→HLS variants=\(playlists.variants.map { "\($0.height)p \($0.videoRange)" }) hdrDisplay=\(hdrOK) audio=\(audio.mimeType) previews=\(playlists.previews != nil)"
         )
 
         let loader = InMemoryPlaylistLoader(playlists: playlists.texts)
         guard let asset = loader.makeAsset(multivariantName: "master.m3u8") else { return false }
         // The index fetches above may outlast this video's load.
-        guard isCurrentLoad(video) else { return false }
+        guard isCurrentLoad(load) else { return false }
         playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)
-        session.lastAttemptedStreamURL = ladder.first?.url
+        load.lastAttemptedStreamURL = ladder.first?.url
         // The loader is kept only once its item is the player's: a swap that aborts must leave
         // the current item with its own loader.
         let item = AVPlayerItem(asset: asset)
         if await playPreparedItem(
-            item, for: video, info: info, route: PlaybackRoute(.av1(blocked: whileBlocked)))
+            item, for: load, info: info, route: PlaybackRoute(.av1(blocked: whileBlocked)))
         {
             av1PlaylistLoader = loader
             // Quality menu = the AV1 variants in the playlist; picking one caps this item's
@@ -207,7 +202,7 @@ extension PlaybackViewModel {
             return true
         }
         if player.currentItem === item { av1PlaylistLoader = nil }
-        logStep("[VisionOS/AV1] failed — falling back")
+        load.logStep("[VisionOS/AV1] failed — falling back")
         return false
     }
 

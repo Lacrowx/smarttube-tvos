@@ -33,7 +33,7 @@ extension CurrentQueueStoreSharedSuites {
             vm.playerInfo = PlaybackFixtures.streamlessInfo(first.id, from: "iOS")
             vm.route = PlaybackRoute(.regular(hls: true))
             vm.isAudioOnlyMode = true
-            let swap = vm.loadBoundTask { await vm.loadAudioOnlyItemIfEnabled(liveToggle: true) }
+            let swap = vm.session.run { await vm.loadAudioOnlyItemIfEnabled(liveToggle: true) }
             await api.requestArrived("AndroidVR \(first.id)")
             return (vm, swap)
         }

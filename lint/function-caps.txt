@@ -20,8 +20,8 @@
 110 SmartTubeTV/Sources/SmartTubeTV/ViewModels/Managers/AudioTrackManager.swift loadAudioTracks
 72 SmartTubeTV/Sources/SmartTubeTV/ViewModels/Managers/PlaybackQualityManager.swift reloadDASHItem
 82 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Fallback.swift tryAllStreams
-117 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift load
-198 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift loadAsync
+116 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift load
+197 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift loadAsync
 67 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Observers.swift setupRateObserver
 141 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Phase2.swift loadAsyncPhase2
 80 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+StatsForNerds.swift updateStatsSnapshot

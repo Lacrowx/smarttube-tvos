@@ -20,27 +20,28 @@ struct TrackingInputsTests {
     @Test("the account-bound request the load starts is kept for that video")
     func requestIsKept() async {
         let vm = PlaybackViewModel()
-        let task = await vm.startTrackingURLs(videoId: "video-1", cached: nil)
+        let task = await vm.startTrackingURLs(for: vm.session, cached: nil)
 
         #expect(task != nil)
-        #expect(vm.trackingInputs(for: "video-1")?.accountBound != nil)
-        #expect(vm.trackingInputs(for: "video-1")?.cached == nil)
+        #expect(vm.session.trackingInputs?.accountBound != nil)
+        #expect(vm.session.trackingInputs?.cached == nil)
     }
 
     @Test("cached URLs are kept and no request is started")
     func cachedURLsAreKept() async {
         let vm = PlaybackViewModel()
-        let task = await vm.startTrackingURLs(videoId: "video-1", cached: Self.cachedURLs)
+        let task = await vm.startTrackingURLs(for: vm.session, cached: Self.cachedURLs)
 
         #expect(task == nil)
-        #expect(vm.trackingInputs(for: "video-1")?.cached != nil)
+        #expect(vm.session.trackingInputs?.cached != nil)
     }
 
-    @Test("another video gets none of them")
-    func otherVideoGetsNone() async {
+    @Test("the next load gets none of them")
+    func nextLoadGetsNone() async {
         let vm = PlaybackViewModel()
-        _ = await vm.startTrackingURLs(videoId: "video-1", cached: Self.cachedURLs)
+        _ = await vm.startTrackingURLs(for: vm.session, cached: Self.cachedURLs)
 
-        #expect(vm.trackingInputs(for: "video-2") == nil)
+        vm.load(video: PlaybackFixtures.video("video-2"))
+        #expect(vm.session.trackingInputs == nil)
     }
 }

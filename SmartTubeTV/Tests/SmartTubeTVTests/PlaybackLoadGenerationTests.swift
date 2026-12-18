@@ -60,57 +60,54 @@ extension CurrentQueueStoreSharedSuites {
             #expect(!vm.isLoading)
         }
 
-        @Test("close() ends the tasks bound to the load before it; tasks bound after it go on")
-        func closeEndsBoundTasks() async {
+        @Test("close() ends the tasks of its load")
+        func closeEndsTasks() async {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
-            let video = PlaybackFixtures.video("v")
-            vm.currentVideo = video
+            vm.currentVideo = PlaybackFixtures.video("v")
+            let load = vm.session
             let (gate, opener) = AsyncStream.makeStream(of: Void.self)
             let stale = Box()
-            let fresh = Box()
 
-            let staleTask = vm.loadBoundTask {
+            let staleTask = load.run {
                 for await _ in gate { break }
-                stale.value = vm.isCurrentLoad(video)
+                stale.value = vm.isCurrentLoad(load)
             }
             vm.close()
-            let freshTask = vm.loadBoundTask { fresh.value = vm.isCurrentLoad(video) }
             opener.yield()
             opener.finish()
             await staleTask.value
-            await freshTask.value
 
+            #expect(staleTask.isCancelled)
             #expect(stale.value == false)
-            #expect(fresh.value == true)
         }
 
-        @Test("Once the player has closed, a task not bound to a load writes nothing")
-        func closeEndsUnboundTasks() async {
+        @Test("Once the player has closed, a task started elsewhere changes nothing")
+        func closeEndsOtherTasks() async {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
-            let video = PlaybackFixtures.video("v")
-            vm.currentVideo = video
-            let unbound = Box()
+            vm.currentVideo = PlaybackFixtures.video("v")
+            let other = Box()
 
             vm.close()
-            await Task { unbound.value = vm.isCurrentLoad(video) }.value
+            await Task { other.value = vm.isCurrentLoad(vm.session) }.value
 
-            #expect(unbound.value == false)
+            #expect(other.value == false)
         }
 
-        @Test("A task started from a replaced load's task works for that load, not the current one")
-        func nestedTaskKeepsItsLoad() async {
+        @Test("What an ended task still starts ends with it, also when its load goes on")
+        func nestedTaskEnds() async {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
-            let video = PlaybackFixtures.video("v")
-            vm.currentVideo = video
+            vm.currentVideo = PlaybackFixtures.video("v")
+            let load = vm.session
             let (gate, opener) = AsyncStream.makeStream(of: Void.self)
             let nested = Box()
 
-            let staleTask = vm.loadBoundTask {
+            let staleTask = load.run {
                 for await _ in gate { break }
-                await vm.loadBoundTask { nested.value = vm.isCurrentLoad(video) }.value
+                await load.run { nested.value = vm.isCurrentLoad(load) }.value
             }
             // What the same-video re-open of a parked item does.
-            vm.session.generation &+= 1
+            load.cancelTasks()
+            load.reopen()
             opener.yield()
             opener.finish()
             await staleTask.value
@@ -122,15 +119,15 @@ extension CurrentQueueStoreSharedSuites {
         func staleReloadWritesNothing() async {
             let api = FakePlaybackAPI()
             let vm = PlaybackFixtures.player(api: api)
-            let video = PlaybackFixtures.video("v")
-            vm.currentVideo = video
+            vm.currentVideo = PlaybackFixtures.video("v")
             vm.currentTime = 30
-            vm.session.generation = 2
+            let replaced = vm.session
+            vm.session = PlaybackSession(of: PlaybackFixtures.video("v"), generation: 1)
             vm.session.savedPositionToRestore = 600
 
-            await vm.task(forLoad: 1) {
-                await vm.retryWith403Recovery(video: video, originalError: nil)
-                await vm.reloadInPlace(video: video, originalError: nil)
+            await replaced.run {
+                await vm.retryWith403Recovery(for: replaced, originalError: nil)
+                await vm.reloadInPlace(for: replaced, originalError: nil)
             }.value
 
             #expect(vm.session.savedPositionToRestore == 600)
@@ -146,17 +143,18 @@ extension CurrentQueueStoreSharedSuites {
             let parked = AVPlayerItem(asset: AVMutableComposition())
             vm.currentVideo = first
             vm.player.replaceCurrentItem(with: parked)
-            vm.session.generation = 2
+            let load = vm.session
+            vm.session = PlaybackSession(of: first, generation: 1)
             let started = Box()
 
-            await vm.task(forLoad: 1) {
-                started.value = await vm.didStartPlayback(parked, video: first, info: info, route: route)
+            await load.run {
+                started.value = await vm.didStartPlayback(parked, for: load, info: info, route: route)
             }.value
             #expect(started.value == true, "stopped, but the item is still the player's")
 
             vm.player.replaceCurrentItem(with: AVPlayerItem(asset: AVMutableComposition()))
-            await vm.task(forLoad: 1) {
-                started.value = await vm.didStartPlayback(parked, video: first, info: info, route: route)
+            await load.run {
+                started.value = await vm.didStartPlayback(parked, for: load, info: info, route: route)
             }.value
             #expect(started.value == false)
         }

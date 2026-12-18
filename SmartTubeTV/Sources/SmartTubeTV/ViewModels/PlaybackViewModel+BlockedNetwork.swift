@@ -41,6 +41,12 @@ enum TVSignInIdentity: String, CaseIterable, Sendable {
     }
 }
 
+/// What the TV sign-in route got for a load's video.
+struct TVSignInAnswer {
+    /// The Samsung TV client's formats; nil when the request failed.
+    let info: PlayerInfo?
+}
+
 extension PlaybackViewModel {
 
     /// The identity that last got formats, for the rest of the app's run.
@@ -49,19 +55,17 @@ extension PlaybackViewModel {
     /// After a network block: the Samsung TV client with the TV sign-in, with every format's `n`
     /// solved, for the tvOS UHD paths. Nil when signed out, when no request gets formats or when
     /// the files can't be prepared.
-    func adaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
-        if let cached = session.tvSignInAdaptive, cached.videoId == videoId { return cached.info }
+    func adaptivePlayerInfoWithTVSignIn(for load: PlaybackSession) async -> PlayerInfo? {
+        if let answer = load.tvSignInAdaptive { return answer.info }
         guard hasAuthToken else { return nil }
-        // The load that asked: a later load replaces `session` meanwhile.
-        let session = self.session
         let info: PlayerInfo?
         if let prepare = tvSignInFormatsForTesting {
-            info = await prepare(videoId)
+            info = await prepare(load.video.id)
         } else {
-            info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: videoId)
+            info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: load.video.id)
         }
         // A cancelled request's nil says nothing about the video.
-        if !Task.isCancelled { session.tvSignInAdaptive = (videoId, info) }
+        if !Task.isCancelled { load.tvSignInAdaptive = TVSignInAnswer(info: info) }
         return info
     }
 
@@ -174,56 +178,54 @@ extension PlaybackViewModel {
 
     /// After a bot check: plays the TV sign-in's VP9 WebM files above 1080p through
     /// `WebMRemuxServer`, HDR (`vp9.2`) when the display can show it. Returns false to fall back.
-    func tryWebMRemuxPlayback(video: Video, info: PlayerInfo) async -> Bool {
+    func tryWebMRemuxPlayback(for load: PlaybackSession, info: PlayerInfo) async -> Bool {
         let cap = effectiveQuality.maxHeight
         let hdrLadder = info.vp9VideoLadder(hdr: true, maximumHeight: cap)
         let wantsHDR =
             AVPlayer.eligibleForHDRPlayback
-            && hdrLadder.contains { session.blockedWithoutHLS || $0.nominalHeight > 1080 }
-        if wantsHDR, await playWebM(video: video, info: info, ladder: hdrLadder, hdr: true) { return true }
+            && hdrLadder.contains { load.blockedWithoutHLS || $0.nominalHeight > 1080 }
+        if wantsHDR, await playWebM(for: load, info: info, ladder: hdrLadder, hdr: true) { return true }
         return await playWebM(
-            video: video, info: info, ladder: info.vp9VideoLadder(hdr: false, maximumHeight: cap), hdr: false)
+            for: load, info: info, ladder: info.vp9VideoLadder(hdr: false, maximumHeight: cap), hdr: false)
     }
 
-    private func playWebM(video: Video, info: PlayerInfo, ladder: [VideoFormat], hdr: Bool) async -> Bool {
+    private func playWebM(for load: PlaybackSession, info: PlayerInfo, ladder: [VideoFormat], hdr: Bool) async -> Bool {
         let route = PlaybackRoute(.webM(hdr: hdr))
         let label = route.description
         // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only),
         // the original-language track first, as on the other routes.
         let audio = info.bestAdaptiveAudioFormat
-        guard session.blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
+        guard load.blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
             let audio
         else {
-            logStep("[\(label)] no VP9 above 1080p or no MP4 audio")
+            load.logStep("[\(label)] no VP9 above 1080p or no MP4 audio")
             return false
         }
         guard
             let server = await WebMRemuxServer.prepare(
                 ladder: ladder, hdr: hdr, audio: audio,
                 client: .init(userAgent: InnerTubeClients.MWEB.userAgent, http: environment.http)),
-            let playlistURL = await server.start(atSeconds: session.savedPositionToRestore)
+            let playlistURL = await server.start(atSeconds: load.savedPositionToRestore)
         else {
-            logStep("[\(label)] server could not start", failed: true)
+            load.logStep("[\(label)] server could not start", failed: true)
             return false
         }
         // Preparing the server may outlast this video's load.
-        guard isCurrentLoad(video) else {
+        guard isCurrentLoad(load) else {
             server.stop()
             return false
         }
-        // A failure puts the resume position back into this load's session, not a later one's.
-        let session = self.session
         playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)
-        session.lastAttemptedStreamURL = ladder.first?.url
+        load.lastAttemptedStreamURL = ladder.first?.url
         // The playlist already starts at the resume position (EXT-X-START); no seek afterwards.
-        let resumePosition = session.savedPositionToRestore
-        session.savedPositionToRestore = nil
+        let resumePosition = load.savedPositionToRestore
+        load.savedPositionToRestore = nil
         let item = AVPlayerItem(url: playlistURL)
         // The server is kept only once its item is the player's: a swap that aborts must leave
         // the current item with its own server.
-        if await playPreparedItem(item, for: video, info: info, route: route) {
+        if await playPreparedItem(item, for: load, info: info, route: route) {
             webMRemuxServer = server
             availableFormats = ladder.filter { format in server.variants.contains { $0.format.height == format.height }
             }
@@ -234,8 +236,8 @@ extension PlaybackViewModel {
             webMRemuxServer?.stop()
             webMRemuxServer = nil
         }
-        session.savedPositionToRestore = resumePosition
-        logStep("[\(label)] failed")
+        load.savedPositionToRestore = resumePosition
+        load.logStep("[\(label)] failed")
         return false
     }
 }

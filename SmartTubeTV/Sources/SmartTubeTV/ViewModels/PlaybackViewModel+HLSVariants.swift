@@ -9,7 +9,7 @@ extension PlaybackViewModel {
     /// only for the quality menu: `fromCache` tells the caller to play the master URL instead
     /// of a cached (possibly expired) variant.
     func hlsVariantURLs(
-        for hlsURL: URL, videoId: String, attempt: StreamAttempt, policy: HLSPlaybackPolicy
+        for hlsURL: URL, of load: PlaybackSession, attempt: StreamAttempt, policy: HLSPlaybackPolicy
     ) async -> (variants: [Int: URL], fromCache: Bool) {
         let source = attempt.manifestCacheSource
         let fetched =
@@ -19,10 +19,10 @@ extension PlaybackViewModel {
         // A cancelled fetch's answer (or its empty one) says nothing about the stream.
         guard !Task.isCancelled else { return ([:], false) }
         if !fetched.isEmpty {
-            PlaybackQualityManager.cacheHLSVariants(fetched, for: videoId, source: source)
+            PlaybackQualityManager.cacheHLSVariants(fetched, for: load.video.id, source: source)
             return (fetched, false)
         }
-        guard let cached = PlaybackQualityManager.cachedHLSVariants(for: videoId, source: source) else {
+        guard let cached = PlaybackQualityManager.cachedHLSVariants(for: load.video.id, source: source) else {
             return ([:], false)
         }
         playerLog.notice("[\(attempt)] HLS: fetch empty, cached variants for the menu only (\(cached.count))")

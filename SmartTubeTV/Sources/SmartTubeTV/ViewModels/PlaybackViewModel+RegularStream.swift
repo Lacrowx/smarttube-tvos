@@ -19,8 +19,8 @@ extension PlaybackViewModel {
         item.preferredMaximumResolution == Self.fastStartResolution
     }
 
-    /// Plays `streamURL`, the preferred stream of the load's answer `info` for `video`.
-    func startRegularStream(video: Video, info: PlayerInfo, streamURL: URL) async {
+    /// Plays `streamURL`, the preferred stream of the load's answer `info`.
+    func startRegularStream(for load: PlaybackSession, info: PlayerInfo, streamURL: URL) async {
         // For initial load always use the master HLS manifest so that AVPlayer
         // receives EXT-X-MEDIA alternate audio renditions (dubbed tracks, etc.).
         // Variant playlists omit EXT-X-MEDIA entries, which causes AudioTrackManager
@@ -38,8 +38,8 @@ extension PlaybackViewModel {
             initialMaxH = 0  // unconstrained — resolved to .zero / 0 below
             playerLog.notice("Initial quality Auto — unconstrained (no resolution/bitrate cap)")
         }
-        logStep("[primary] trying \(initialStreamURL.logDescription)")
-        session.lastAttemptedStreamURL = initialStreamURL
+        load.logStep("[primary] trying \(initialStreamURL.logDescription)")
+        load.lastAttemptedStreamURL = initialStreamURL
         // Browser UA plus Origin and Referer unlock the higher variants; direct files are signed for iOS.
         let isHLS = (info.hlsURL != nil && initialStreamURL == info.hlsURL)
         let initialUA = isHLS ? InnerTubeClients.Web.userAgent : InnerTubeClients.iOS.userAgent
@@ -63,7 +63,7 @@ extension PlaybackViewModel {
         }
         duration = info.video.duration ?? 0
         let label = PlaybackRoute(.regular(hls: isHLS)).description
-        install(item, for: video) { [weak self] in self?.regularItem(item, of: video, label: label, became: $0) }
+        install(item, for: load) { [weak self] in self?.regularItem(item, for: load, label: label, became: $0) }
 
         // Commands are removed in suspend()/stop().
         setupRemoteCommandCenter()
@@ -77,19 +77,19 @@ extension PlaybackViewModel {
             playerLog.error("[loadAsync] AVAudioSession setActive(true) failed: \(error.localizedDescription)")
         }
         // Audio-only swap, stall watch, rate and Phase 2: the same for every route.
-        await didStartPlayback(item, video: video, info: info, route: PlaybackRoute(.regular(hls: isHLS)))
+        await didStartPlayback(item, for: load, info: info, route: PlaybackRoute(.regular(hls: isHLS)))
     }
 
     /// Ends the load once the regular stream's `item` is ready and then lifts its fast-start quality
     /// cap; reloads the video when the item doesn't play.
-    func regularItem(_ item: AVPlayerItem, of video: Video, label: String, became outcome: InstallOutcome) {
+    func regularItem(_ item: AVPlayerItem, for load: PlaybackSession, label: String, became outcome: InstallOutcome) {
         switch outcome {
         case .ready:
-            loadedItemBecameReady(item, video: video, label: label)
-            if awaitsQualityRamp(item) { rampQuality(of: item) }
+            loadedItemBecameReady(item, for: load, label: label)
+            if awaitsQualityRamp(item) { rampQuality(of: item, for: load) }
         case .failed, .timedOut:
-            logFailure(outcome, label: label)
-            reloadAfterPrimaryFailure(error: outcome.error)
+            logFailure(outcome, label: label, in: load)
+            reloadAfterPrimaryFailure(of: load, error: outcome.error)
         case .superseded:
             break
         }
@@ -97,13 +97,12 @@ extension PlaybackViewModel {
 
     /// Lifts the fast start's cap to the preferred quality shortly after the first frame: new hints
     /// for the same item.
-    private func rampQuality(of item: AVPlayerItem) {
+    private func rampQuality(of item: AVPlayerItem, for load: PlaybackSession) {
         let height = settings.preferredQuality.maxHeight
-        let session = self.session
         Task { [weak self, weak item, clock = environment.clock] in
             await clock.sleep(PlaybackTuning.fastStartRampDelay)
             guard let self, !Task.isCancelled else { return }
-            session.timeToHighQualityMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
+            load.timeToHighQualityMs = Int(Date().timeIntervalSince(load.videoLoadStartedAt) * 1000)
             // The system's own buffer again, so scrubbing has enough lookahead.
             item?.preferredForwardBufferDuration = 0
             item?.preferredMaximumResolution = height.map { CGSize(width: $0 * 4, height: $0) } ?? .zero
@@ -115,12 +114,7 @@ extension PlaybackViewModel {
 
     /// The regular path's item failed or never became ready: reload the video with fresh
     /// URLs where it stopped.
-    func reloadAfterPrimaryFailure(error: Error?) {
-        guard let video = currentVideo else {
-            self.error = error
-            return
-        }
-        session.exhaustiveRetryTask?.cancel()
-        session.exhaustiveRetryTask = loadBoundTask { await self.reloadInPlace(video: video, originalError: error) }
+    func reloadAfterPrimaryFailure(of load: PlaybackSession, error: Error?) {
+        load.retry { await self.reloadInPlace(for: load, originalError: error) }
     }
 }

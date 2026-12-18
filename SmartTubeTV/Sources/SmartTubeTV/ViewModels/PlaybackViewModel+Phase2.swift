@@ -9,7 +9,7 @@ extension PlaybackViewModel {
     /// Fetches what AVPlayer doesn't need to start: related videos, end cards, SponsorBlock (on miss),
     /// tracking URLs, next-video prefetch.
     func loadAsyncPhase2(
-        video: Video,
+        for load: PlaybackSession,
         cached: CachedVideoData,
         info: PlayerInfo,
         tracking: TrackingInputs?,
@@ -19,11 +19,11 @@ extension PlaybackViewModel {
 
         if !sponsorCached, settings.sponsorBlockEnabled {
             let channelIsExcluded =
-                video.channelId.map {
+                load.video.channelId.map {
                     settings.sponsorBlockExcludedChannels.keys.contains($0)
                 } ?? false
             if !channelIsExcluded {
-                let videoId = video.id
+                let videoId = load.video.id
                 let cats = settings.activeSponsorCategories
                 let minDur = settings.sponsorBlockMinSegmentDuration
                 if cached.staleFields.contains(.sponsorSegments) {
@@ -57,30 +57,30 @@ extension PlaybackViewModel {
                 "SWR: nextInfo stale chapters=\(staleNext.chapters.count) — using cached, revalidating in background"
             )
             nextInfo = staleNext
-            let videoId = video.id
+            let videoId = load.video.id
             Task(priority: .background) { [api = self.api, preloadCache = self.preloadCache] in
                 if let fresh = try? await api.fetchNextInfo(videoId: videoId) {
                     await preloadCache.store(nextInfo: fresh, for: videoId)
                 }
             }
         } else {
-            nextInfo = try? await api.fetchNextInfo(videoId: video.id)
-            if let nextInfo { await preloadCache.store(nextInfo: nextInfo, for: video.id) }
+            nextInfo = try? await api.fetchNextInfo(videoId: load.video.id)
+            if let nextInfo { await preloadCache.store(nextInfo: nextInfo, for: load.video.id) }
         }
 
         guard !Task.isCancelled else { return }
 
         if let nextInfo, !nextInfo.relatedVideos.isEmpty {
-            relatedVideos = nextInfo.relatedVideos.filter { $0.id != video.id }
+            relatedVideos = nextInfo.relatedVideos.filter { $0.id != load.video.id }
             hasNext = !relatedVideos.isEmpty
         } else {
-            let fallbackQuery = video.title.isEmpty ? nil : video.title
+            let fallbackQuery = load.video.title.isEmpty ? nil : load.video.title
             if let query = fallbackQuery {
                 let searched = try? await api.search(query: query)
                 // A later load may have started while the search ran: these aren't its videos.
-                guard !Task.isCancelled, currentVideo?.id == video.id else { return }
+                guard !Task.isCancelled, currentVideo?.id == load.video.id else { return }
                 relatedVideos =
-                    searched?.videos.filter { $0.id != video.id }.prefix(InnerTubeClients.maxVideoResults).map {
+                    searched?.videos.filter { $0.id != load.video.id }.prefix(InnerTubeClients.maxVideoResults).map {
                         $0
                     } ?? []
                 hasNext = !relatedVideos.isEmpty
@@ -90,11 +90,11 @@ extension PlaybackViewModel {
         // video that still has a subsequent item, restore hasNext=true so the
         // next button stays enabled for queue playback.
         if !hasNext,
-            video.playlistId == CurrentQueueStore.playlistID,
-            let idx = video.playlistIndex
+            load.video.playlistId == CurrentQueueStore.playlistID,
+            let idx = load.video.playlistIndex
         {
             let queueHasNext = await CurrentQueueStore.shared.videoAt(index: idx + 1) != nil
-            guard !Task.isCancelled, currentVideo?.id == video.id else { return }
+            guard !Task.isCancelled, currentVideo?.id == load.video.id else { return }
             hasNext = queueHasNext
         }
         if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
@@ -102,16 +102,16 @@ extension PlaybackViewModel {
         publishedAt = nextInfo?.publishedAt
         nextTitle = nextInfo?.title
         nextDescription = nextInfo?.description
-        reportedSubscription = nextInfo?.isSubscribed.map { (video.id, $0) }
+        reportedSubscription = nextInfo?.isSubscribed.map { (load.video.id, $0) }
         if hasAuthToken {
             Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
         }
         if let ch = nextInfo?.chapters, !ch.isEmpty {
             chapters = ch
-            playerLog.notice("[chapters] applied \(ch.count) chapters for \(video.id)")
+            playerLog.notice("[chapters] applied \(ch.count) chapters for \(load.video.id)")
         } else {
             playerLog.notice(
-                "[chapters] none for \(video.id) (nextInfo chapters=\(nextInfo?.chapters.count ?? -1))")
+                "[chapters] none for \(load.video.id) (nextInfo chapters=\(nextInfo?.chapters.count ?? -1))")
         }
 
         // hasNext is now fully resolved (related videos + queue fallback). Update the
@@ -131,7 +131,7 @@ extension PlaybackViewModel {
         } else if let staleCards = cached.endCards, cached.staleFields.contains(.endCards) {
             playerLog.notice("SWR: endCards stale — using cached, revalidating in background")
             endCards = staleCards
-            let videoId = video.id
+            let videoId = load.video.id
             Task(priority: .background) { [weak self, api = self.api, preloadCache = self.preloadCache] in
                 guard let fresh = try? await api.fetchEndCards(videoId: videoId) else { return }
                 await preloadCache.store(endCards: fresh, for: videoId)
@@ -143,10 +143,10 @@ extension PlaybackViewModel {
         } else if !info.endCards.isEmpty {
             endCards = info.endCards
             playerLog.notice("endCards: \(info.endCards.count) from primary response")
-            await preloadCache.store(endCards: info.endCards, for: video.id)
+            await preloadCache.store(endCards: info.endCards, for: load.video.id)
         } else {
             // The watch page is large: it loads beside the rest of this phase, not before it.
-            let videoId = video.id
+            let videoId = load.video.id
             Task { [weak self, api = self.api, preloadCache = self.preloadCache] in
                 do {
                     let webCards = try await api.fetchEndCards(videoId: videoId)
@@ -164,13 +164,13 @@ extension PlaybackViewModel {
 
         let resolvedTrackingURLs = await trackingURLs(
             cached: tracking?.cached, accountBound: tracking?.accountBound, signedOut: info.trackingURLs,
-            videoId: video.id)
+            videoId: load.video.id)
         guard !Task.isCancelled else { return }
         tracker.setTrackingURLs(resolvedTrackingURLs)
 
         // Only the video autoplay will play next: none with shuffle or loop, or from a queue.
         let autoplaysFirstRelated = settings.autoplayEnabled && !settings.shuffleEnabled && !settings.loopEnabled
-        guard autoplaysFirstRelated, video.playlistId != CurrentQueueStore.playlistID,
+        guard autoplaysFirstRelated, load.video.playlistId != CurrentQueueStore.playlistID,
             let nextId = relatedVideos.first?.id
         else { return }
         let (sponsorCats, deArrowEnabled, token) = (

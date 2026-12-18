@@ -1,18 +1,11 @@
 import SmartTubeCore
 
-private let playerLog = AppLogger(category: "Player")
-
 // MARK: - The load's timeline
 
 extension PlaybackViewModel {
-    /// Logs `step` and adds it to the load's timeline. A step of a load that was replaced
-    /// meanwhile is only logged.
+    /// Logs `step` and adds it to the timeline of the load the player is on.
     func logStep(_ step: String, failed: Bool = false) {
-        let load = LoadGeneration.current ?? currentLoad
-        LoadGeneration.$current.withValue(load) {
-            if failed { playerLog.error(step) } else { playerLog.notice(step) }
-        }
-        if load.number == session.generation { session.timeline.add(step) }
+        session.logStep(step, failed: failed)
     }
 
     /// The current load's steps and requests so far, oldest first.

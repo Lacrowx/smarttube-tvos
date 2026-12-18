@@ -47,6 +47,26 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.videoEnded == false, "videoEnded must not be set when a recommendation was loaded")
         }
 
+        @Test("The video autoplay picks loads to its answer, although its load ends the task that picked it")
+        func autoplayedVideoLoads() async {
+            let api = FakePlaybackAPI()
+            let recommended = PlaybackFixtures.video("recommended")
+            await api.answer(
+                .iOS, for: recommended.id,
+                with: .success(PlaybackFixtures.streamlessInfo(recommended.id, from: "recommended")))
+            let vm = PlaybackFixtures.player(api: api)
+            vm.settings.autoplayEnabled = true
+            vm.currentVideo = PlaybackFixtures.video("ended")
+            vm.relatedVideos = [recommended]
+
+            vm.handlePlaybackEnd()
+            await vm.playbackEndTask?.value
+            await vm.session.loadTask?.value
+
+            #expect(vm.playerInfo?.video.title == "recommended")
+            #expect(vm.error != nil, "an answer without a stream ends the load")
+        }
+
         @Test("Queue exhausted + autoplay disabled + no related videos → videoEnded becomes true")
         func queueExhaustionWithNoFallbackEndsVideo() async throws {
             await CurrentQueueStore.shared.clear()

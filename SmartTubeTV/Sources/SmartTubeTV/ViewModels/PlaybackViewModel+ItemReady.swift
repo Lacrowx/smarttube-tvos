@@ -9,12 +9,12 @@ extension PlaybackViewModel {
     /// Runs when a route's new item reaches `.readyToPlay`: ends a quality change or reload under
     /// way, takes the item's duration, restores the saved position, loads the audio tracks and
     /// dismisses the spinner. Releases another route's remux server or playlist loader.
-    func itemBecameReady(_ item: AVPlayerItem) {
+    func itemBecameReady(_ item: AVPlayerItem, for load: PlaybackSession) {
         releaseRouteHelpers(notServing: item)
         isQualityChangePending = false
         adoptDuration(of: item)
-        if let pos = session.savedPositionToRestore, pos > 0 {
-            session.savedPositionToRestore = nil
+        if let pos = load.savedPositionToRestore, pos > 0 {
+            load.savedPositionToRestore = nil
             seek(to: pos)
         }
         loadAudioTracks(from: item)
@@ -54,14 +54,13 @@ extension PlaybackViewModel {
     /// Recovers from a quality switch whose new item failed: fetches fresh stream URLs and
     /// reloads where it stopped. The quality change ends whatever the outcome. Runs as the load's
     /// retry, so a new load, `stop()` and `suspend()` end it, and it never runs beside another.
-    func recoverFailedQualitySwitch(video: Video, error: Error?) {
+    func recoverFailedQualitySwitch(for load: PlaybackSession, error: Error?) {
         let hold = positionHoldTicket
-        session.exhaustiveRetryTask?.cancel()
-        session.exhaustiveRetryTask = loadBoundTask { [weak self] in
+        load.retry { [weak self] in
             guard let self else { return }
-            await preloadCache.invalidatePlayerInfo(for: video.id)
-            HLSManifestCache.shared.invalidate(for: video.id)
-            await retryWith403Recovery(video: video, originalError: error)
+            await preloadCache.invalidatePlayerInfo(for: load.video.id)
+            HLSManifestCache.shared.invalidate(for: load.video.id)
+            await retryWith403Recovery(for: load, originalError: error)
             endPositionHold(hold)
         }
     }

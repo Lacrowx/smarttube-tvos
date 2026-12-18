@@ -13,9 +13,9 @@ private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackViewModel {
 
-    func attemptURL(_ url: URL, for video: Video, info: PlayerInfo, attempt: StreamAttempt) async -> Bool {
+    func attemptURL(_ url: URL, for load: PlaybackSession, info: PlayerInfo, attempt: StreamAttempt) async -> Bool {
         let label = attempt.description
-        logStep("[\(label)] trying \(url.logDescription)")
+        load.logStep("[\(label)] trying \(url.logDescription)")
 
         let isHLSManifest = attempt.isHLS
         let hlsPolicy = HLSPlaybackPolicy.resolve(
@@ -28,12 +28,12 @@ extension PlaybackViewModel {
         // meanwhile leaves the next video's formats, user agent and quality cap alone.
         var fetchedVariants: (variants: [Int: URL], fromCache: Bool)?
         if let hlsURL = info.hlsURL, url == hlsURL {
-            fetchedVariants = await hlsVariantURLs(for: hlsURL, videoId: video.id, attempt: attempt, policy: hlsPolicy)
+            fetchedVariants = await hlsVariantURLs(for: hlsURL, of: load, attempt: attempt, policy: hlsPolicy)
         }
         // A stale exhaustiveRetry (cancelled by load() or stop()) must not swap the
         // AVPlayerItem under a correctly-playing video. No await from here to the swap.
-        guard isCurrentLoad(video) else {
-            playerLog.notice("[\(label)] another load came for \(video.id) — leaving the player alone")
+        guard isCurrentLoad(load) else {
+            playerLog.notice("[\(label)] another load came for \(load.video.id) — leaving the player alone")
             return false
         }
         playerInfo = info
@@ -110,7 +110,7 @@ extension PlaybackViewModel {
             playerLog.notice("[\(label)] non-HLS URL — no EXT-X-MEDIA, audio tracks will be unavailable")
         }
 
-        session.lastAttemptedStreamURL = effectiveURL
+        load.lastAttemptedStreamURL = effectiveURL
         let headers = StreamHeaders(userAgent: hlsPolicy.userAgent, fromYouTubePage: isHLSManifest)
         let item: AVPlayerItem
         if applyHLSHints {
@@ -135,29 +135,29 @@ extension PlaybackViewModel {
                 playerLog.notice("[\(label)] HLS ABR hints cleared (Auto quality, unconstrained)")
             }
         }
-        if await playPreparedItem(item, for: video, info: info, route: PlaybackRoute(.attempt(attempt))) { return true }
-        if isCurrentLoad(video) {
-            HLSManifestCache.shared.invalidate(for: video.id, source: attempt.manifestCacheSource)
+        if await playPreparedItem(item, for: load, info: info, route: PlaybackRoute(.attempt(attempt))) { return true }
+        if isCurrentLoad(load) {
+            HLSManifestCache.shared.invalidate(for: load.video.id, source: attempt.manifestCacheSource)
         }
         return false
     }
 
     func attemptComposition(
         videoURL: URL, audioURL: URL,
-        for video: Video, info: PlayerInfo, attempt: StreamAttempt
+        for load: PlaybackSession, info: PlayerInfo, attempt: StreamAttempt
     ) async -> Bool {
         let label = attempt.description
         let profile = attempt.profile
         // The files are signed for the client that answered: fetch them with its user agent.
         let files = CompositionFiles(video: videoURL, audio: audioURL, userAgent: profile.userAgent)
-        logStep("[\(label)] composing \(files.logDescription)")
+        load.logStep("[\(label)] composing \(files.logDescription)")
 
         if videoURL.absoluteString.contains("rqh=1") || videoURL.absoluteString.contains("/rqh/1") {
             guard profile.exemptFromRqh else {
-                logStep("[\(label)] skipping rqh=1 (client=\(profile.name)) — not exempt")
+                load.logStep("[\(label)] skipping rqh=1 (client=\(profile.name)) — not exempt")
                 return false
             }
-            guard await servesFirstBytes(of: files, label: label) else { return false }
+            guard await servesFirstBytes(of: files, for: load, label: label) else { return false }
         }
         do {
             // Exempt clients get a shorter timeout: their probe passes but the track load can stall;
@@ -167,14 +167,14 @@ extension PlaybackViewModel {
                 ? PlaybackTuning.rqhExemptTrackLoadTimeout : PlaybackTuning.compositionTrackLoadTimeout
             let composition = try await composition(of: files, timeout: timeout)
             // Written only now: the probe and track loads above may outlast this video's load.
-            guard isCurrentLoad(video) else { return false }
+            guard isCurrentLoad(load) else { return false }
             adoptCompositionInfo(info, label: label)
-            session.lastAttemptedStreamURL = videoURL
+            load.lastAttemptedStreamURL = videoURL
             return await playPreparedItem(
-                AVPlayerItem(asset: composition), for: video, info: info, route: PlaybackRoute(.attempt(attempt)))
+                AVPlayerItem(asset: composition), for: load, info: info, route: PlaybackRoute(.attempt(attempt)))
         } catch {
-            guard isCurrentLoad(video) else { return false }
-            logStep("❌ [\(label)] \(error)", failed: true)
+            guard isCurrentLoad(load) else { return false }
+            load.logStep("❌ [\(label)] \(error)", failed: true)
             return false
         }
     }
@@ -182,17 +182,17 @@ extension PlaybackViewModel {
     /// Whether the CDN delivers the start of an rqh=1 video file, where its track list is. It answers
     /// small ranges but stalls larger reads; a stall times out at `rqhProbeTimeout` and predicts a
     /// stalled track load.
-    private func servesFirstBytes(of files: CompositionFiles, label: String) async -> Bool {
+    private func servesFirstBytes(of files: CompositionFiles, for load: PlaybackSession, label: String) async -> Bool {
         var request = URLRequest(url: files.video, timeoutInterval: PlaybackTuning.rqhProbeTimeout / .seconds(1))
         request.setHeaders(StreamHeaders(userAgent: files.userAgent))
         request.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
         let response = try? await environment.http.data(for: request, over: .probe).1
         guard let status = (response as? HTTPURLResponse)?.statusCode else {
-            logStep("⚠️ [\(label)] rqh=1 probe: no answer in time — skipping composition")
+            load.logStep("⚠️ [\(label)] rqh=1 probe: no answer in time — skipping composition")
             return false
         }
         guard status != 403, status != 401 else {
-            logStep("❌ [\(label)] rqh=1 probe: HTTP \(status) — skipping composition")
+            load.logStep("❌ [\(label)] rqh=1 probe: HTTP \(status) — skipping composition")
             return false
         }
         playerLog.notice("[\(label)] rqh=1 probe: HTTP \(status) — proceeding")
@@ -218,18 +218,18 @@ extension PlaybackViewModel {
 
     /// Plays `item` for the load: true once it plays and the load's second phase has begun.
     func playPreparedItem(
-        _ item: AVPlayerItem, for video: Video, info: PlayerInfo, route: PlaybackRoute
+        _ item: AVPlayerItem, for load: PlaybackSession, info: PlayerInfo, route: PlaybackRoute
     ) async -> Bool {
         let label = route.description
-        let outcome = await install(item, for: video, startupBuffer: 0.5)
+        let outcome = await install(item, for: load, startupBuffer: 0.5)
         switch outcome {
         case .ready:
-            loadedItemBecameReady(item, video: video, label: label)
-            guard await didStartPlayback(item, video: video, info: info, route: route) else { return false }
-            startQualityPrefetch(video: video, info: info)
+            loadedItemBecameReady(item, for: load, label: label)
+            guard await didStartPlayback(item, for: load, info: info, route: route) else { return false }
+            startQualityPrefetch(for: load, info: info)
             return true
         case .failed, .timedOut:
-            logFailure(outcome, label: label)
+            logFailure(outcome, label: label, in: load)
             return false
         case .superseded:
             return false

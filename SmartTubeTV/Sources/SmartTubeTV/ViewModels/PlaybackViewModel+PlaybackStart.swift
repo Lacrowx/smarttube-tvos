@@ -11,27 +11,29 @@ private let playerLog = AppLogger(category: "Player")
 // the playback rate and the second loading phase are the same whichever route plays.
 
 extension PlaybackViewModel {
-    /// Starts playing `item`, the player's new item for `video` from the answer `info` on
+    /// Starts playing `item`, the player's new item for the load from the answer `info` on
     /// `route`: records the route, swaps in the audio-only stream when that mode is on, watches
     /// the playing item for stalls, sets the rate and starts the second loading phase (once per
     /// load, with the data the load found prefetched). False once another load took the player
     /// over during the audio-only swap: the route must then drop what it prepared.
     @discardableResult
-    func didStartPlayback(_ item: AVPlayerItem, video: Video, info: PlayerInfo, route: PlaybackRoute) async -> Bool {
+    func didStartPlayback(
+        _ item: AVPlayerItem, for load: PlaybackSession, info: PlayerInfo, route: PlaybackRoute
+    ) async -> Bool {
         self.route = route
-        logStep("playing through \(route)")
+        load.logStep("playing through \(route)")
         // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure. The
         // audio starts where the load resumes: the saved position `item` hasn't applied yet,
         // else where `item` already is.
-        await loadAudioOnlyItemIfEnabled(seekTo: session.savedPositionToRestore ?? currentTime)
+        await loadAudioOnlyItemIfEnabled(for: load, seekTo: load.savedPositionToRestore ?? currentTime)
         // The audio stream took the position over; `item`, now replaced, never applies it.
-        if self.route?.audioOnly == true { session.savedPositionToRestore = nil }
+        if self.route?.audioOnly == true { load.savedPositionToRestore = nil }
         // Stopped meanwhile, `item` stays parked for a re-open and keeps its route's helpers.
-        guard isCurrentLoad(video) else { return player.currentItem === item }
+        guard isCurrentLoad(load) else { return player.currentItem === item }
         observeStalls(of: player.currentItem ?? item)
         syncDefaultRateWithEffectiveSpeed()
-        if session.startsPaused {
-            session.startsPaused = false
+        if load.startsPaused {
+            load.startsPaused = false
             isPlaying = false
         } else {
             player.rate = Float(effectivePlaybackSpeed)
@@ -41,7 +43,7 @@ extension PlaybackViewModel {
         // Only reschedule the auto-hide timer when controls are already visible: an
         // unconditional call would cancel a timer a tap during loading started.
         if controlsVisible { scheduleControlsHide() }
-        launchPhase2(video: video, info: info)
+        launchPhase2(for: load, info: info)
         return true
     }
 
@@ -112,21 +114,14 @@ extension PlaybackViewModel {
 
     // MARK: - Second loading phase
 
-    /// The preload-cache data `loadAsync` found for `videoId`; nil for another video.
-    func prefetchedData(for videoId: String) -> CachedVideoData? {
-        session.prefetched?.videoId == videoId ? session.prefetched?.data : nil
-    }
-
     /// Starts the second loading phase (related videos, end cards, SponsorBlock, tracking URLs)
-    /// for `video`, with the data the load found prefetched. Once per load: a reload or a
+    /// with the data the load found prefetched. Once per load: a reload or a
     /// quality upgrade of the same video keeps what the first start fetched.
-    func launchPhase2(video: Video, info: PlayerInfo) {
-        guard session.phase2Load?.generation != session.generation || session.phase2Load?.videoId != video.id else {
-            return
-        }
-        session.phase2Load = (session.generation, video.id)
+    func launchPhase2(for load: PlaybackSession, info: PlayerInfo) {
+        guard !load.startedPhase2 else { return }
+        load.startedPhase2 = true
         let cached =
-            prefetchedData(for: video.id)
+            load.prefetched
             ?? CachedVideoData(
                 playerInfo: nil, trackingURLs: nil, nextInfo: nil, endCards: nil, sponsorSegments: nil,
                 deArrowBranding: nil, staleFields: [])
@@ -135,12 +130,12 @@ extension PlaybackViewModel {
         // The tracking URLs the load started for this video: without them Phase 2 would settle
         // for the signed-out response's, which YouTube does not credit.
         let tracking =
-            trackingInputs(for: video.id)
-            ?? TrackingInputs(videoId: video.id, cached: cached.trackingURLs ?? nil, accountBound: nil)
-        session.phase2Task?.cancel()
-        session.phase2Task = Task(priority: .utility) { [weak self] in
+            load.trackingInputs
+            ?? TrackingInputs(cached: cached.trackingURLs ?? nil, accountBound: nil)
+        load.phase2Task?.cancel()
+        load.phase2Task = load.run(priority: .utility) { [weak self] in
             await self?.loadAsyncPhase2(
-                video: video, cached: cached, info: info, tracking: tracking, sponsorCached: sponsorCached)
+                for: load, cached: cached, info: info, tracking: tracking, sponsorCached: sponsorCached)
         }
     }
 }

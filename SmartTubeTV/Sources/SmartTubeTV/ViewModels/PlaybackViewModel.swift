@@ -211,7 +211,11 @@ public final class PlaybackViewModel {
 
     /// Oldest first.
     var history: [Video] = []
-    var currentVideo: Video?
+    /// The current load's video; nil before the first load.
+    var currentVideo: Video? {
+        get { session.video.id.isEmpty ? nil : session.video }
+        set { session.video = newValue ?? PlaybackSession().video }
+    }
     /// The title a video was uploaded with, once `OriginalTitles` has it (see `displayTitle`).
     var originalTitle: (videoId: String, title: String)?
     /// When "Keep up with live" last jumped to the live edge.
@@ -246,7 +250,7 @@ public final class PlaybackViewModel {
     @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
     /// The state of the current load (`PlaybackSession`), replaced by every `load()`.
     var session = PlaybackSession()
-    /// `close()` ran and no `load()` since: tasks not bound to a load may no longer write state.
+    /// `close()` ran and no `load()` since: no task may write state any more.
     @ObservationIgnored var isClosed = false
     /// What plays the current video (`PlaybackRoute`); nil until a route's item starts.
     var route: PlaybackRoute? {
@@ -496,10 +500,10 @@ extension PlaybackViewModel: QualityEventHandler {
         )
         switch action {
         case .retry403Recovery:
-            if let video = currentVideo {
+            if currentVideo != nil {
                 logStep("Quality-switch 403 — invalidating cache and re-fetching player info")
                 qualityManager.selectedFormat = nil
-                recoverFailedQualitySwitch(video: video, error: error)
+                recoverFailedQualitySwitch(for: session, error: error)
             } else {
                 isQualityChangePending = false
             }

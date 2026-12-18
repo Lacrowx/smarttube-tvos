@@ -22,8 +22,6 @@ extension PlaybackViewModel {
         // thread, which blocked every press for 4 seconds on an Apple TV.
         detachPlayerView?()
         stop()
-        // Nothing started for this player's loads may write state after this.
-        session.generation &+= 1
         isClosed = true
         setSleepTimer(minutes: nil)
         sleepTimerPauseObserver = nil

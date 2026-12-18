@@ -102,7 +102,9 @@ extension PlaybackViewModel {
         // A skipped outro ends the video before its real end does: one countdown.
         guard upNext == nil else { return }
         playbackEndTask?.cancel()
-        playbackEndTask = loadBoundTask { await self.advanceAfterPlaybackEnd() }
+        playbackEndTask = Task { [label = session.label] in
+            await LoadGeneration.$current.withValue(label) { await self.advanceAfterPlaybackEnd() }
+        }
     }
 
     /// SponsorBlock skips the rest of the video: it stops where it is and ends as if it had

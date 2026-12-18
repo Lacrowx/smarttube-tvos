@@ -37,31 +37,31 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Drops every cached stream URL for `videoId` (player responses, HLS variants) so the next
-    /// attempt fetches fresh ones. The session's answers go before the first await, and only
-    /// `videoId`'s: a later load's are its own.
-    func invalidateStreamCaches(for videoId: String) async {
-        if session.tvCodecInfoFetch?.videoId == videoId { forgetVisionOSAnswer() }
-        if session.tvSignInAdaptive?.videoId == videoId { session.tvSignInAdaptive = nil }
+    /// Drops every cached stream URL of the load's video (player responses, HLS variants) so the
+    /// next attempt fetches fresh ones.
+    func invalidateStreamCaches(for load: PlaybackSession) async {
+        let videoId = load.video.id
+        load.forgetVisionOSAnswer()
+        load.tvSignInAdaptive = nil
         HLSManifestCache.shared.invalidate(for: videoId)
         await preloadCache.invalidatePlayerInfo(for: videoId)
         playerLog.notice("[recovery] invalidated cached stream URLs for \(videoId)")
     }
 
-    /// Reloads `video` after a playback error with fresh stream URLs, resuming
+    /// Reloads the load's video after a playback error with fresh stream URLs, resuming
     /// where it stopped instead of from the top (as SmartTube for Android reloads in place).
-    func reloadInPlace(video: Video, originalError: Error?) async {
-        guard isCurrentLoad(video) else { return }
-        let isLive = playerInfo?.video.isLive ?? video.isLive
-        session.savedPositionToRestore = ReloadPosition.resume(
-            current: currentTime, pending: session.savedPositionToRestore, isLive: isLive)
-        if let position = session.savedPositionToRestore {
-            logStep("[recovery] reload resumes at \(Int(position))s for \(video.id)")
+    func reloadInPlace(for load: PlaybackSession, originalError: Error?) async {
+        guard isCurrentLoad(load) else { return }
+        let isLive = playerInfo?.video.isLive ?? load.video.isLive
+        load.savedPositionToRestore = ReloadPosition.resume(
+            current: currentTime, pending: load.savedPositionToRestore, isLive: isLive)
+        if let position = load.savedPositionToRestore {
+            load.logStep("[recovery] reload resumes at \(Int(position))s for \(load.video.id)")
         }
         // The failed or stalling stream URLs are likely throttled or expired, so the retry
         // must not reuse them from a cache.
-        await invalidateStreamCaches(for: video.id)
-        await exhaustiveRetry(video: video, originalError: originalError)
+        await invalidateStreamCaches(for: load)
+        await exhaustiveRetry(for: load, originalError: originalError)
     }
 
     /// Settings > Keep up with live: jumps a lagging live stream back near the live edge.
@@ -145,13 +145,13 @@ extension PlaybackViewModel {
                     // load or item: its pause is no stall to recover from.
                     let observer = self.rateObserver
                     let item = self.player.currentItem
-                    let generation = self.session.generation
+                    let load = self.session
                     if recoveryCount <= 3 {
                         Task { @MainActor [weak self, clock = self.environment.clock] in
                             await clock.sleep(PlaybackTuning.stallSelfHealWait)
                             guard let self, !self.isPlaying, self.player.rate == 0,
                                 !self.isQualityChangePending, self.rateObserver === observer,
-                                self.player.currentItem === item, self.session.generation == generation
+                                self.player.currentItem === item, self.session === load
                             else { return }
                             let seekT = self.currentTime
                             playerLog.notice(

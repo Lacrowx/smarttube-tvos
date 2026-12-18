@@ -7,26 +7,26 @@ private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackViewModel {
     /// Background pre-warming after a cascade start, alongside the second loading phase.
-    func startQualityPrefetch(video: Video, info: PlayerInfo) {
-        guard isCurrentLoad(video) else { return }
-        session.prefetchTask?.cancel()
+    func startQualityPrefetch(for load: PlaybackSession, info: PlayerInfo) {
+        guard isCurrentLoad(load) else { return }
+        load.prefetchTask?.cancel()
         if info.bestAdaptiveAudioURL == nil {
-            session.prefetchTask = Task(priority: .utility) { [weak self] in
-                await self?.fetchAndCacheAdaptivePlayerInfo(video: video, muxedInfo: info)
+            load.prefetchTask = load.run(priority: .utility) { [weak self] in
+                await self?.fetchAndCacheAdaptivePlayerInfo(for: load, muxedInfo: info)
             }
         } else if settings.preferredQuality != .auto {
-            session.prefetchTask = Task(priority: .utility) { [weak self] in
+            load.prefetchTask = load.run(priority: .utility) { [weak self] in
                 await self?.prefetchPreferredQualityTracks(info: info)
             }
         }
     }
 
     /// Fetches AndroidVR info so the first quality tap skips the 403 recovery cycle.
-    private func fetchAndCacheAdaptivePlayerInfo(video: Video, muxedInfo: PlayerInfo) async {
+    private func fetchAndCacheAdaptivePlayerInfo(for load: PlaybackSession, muxedInfo: PlayerInfo) async {
         playerLog.notice("[prefetch] muxed fallback — fetching AndroidVR playerInfo in background")
         do {
-            let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
-            guard isCurrentLoad(video) else { return }
+            let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: load.video.id)
+            guard isCurrentLoad(load) else { return }
             guard vrInfo.bestAdaptiveAudioURL != nil else {
                 playerLog.notice("[prefetch] AndroidVR returned no adaptive audio — playerInfo not upgraded")
                 return

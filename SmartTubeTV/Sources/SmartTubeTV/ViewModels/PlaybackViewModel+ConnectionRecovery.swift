@@ -51,53 +51,53 @@ extension PlaybackViewModel {
             bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
             transferSeconds: events.reduce(0) { $0 + max(0, $1.transferDuration) },
             playingBitrate: events.last?.indicatedBitrate ?? 0)
-        recoverIfStuckSlow(after: reading, of: item, for: video, now: now)
+        recoverIfStuckSlow(after: reading, of: item, for: session, now: now)
     }
 
-    /// Reloads `video` when its `item`'s next `reading` shows that the connection got stuck.
+    /// Reloads the load's video when its `item`'s next `reading` shows that the connection got stuck.
     func recoverIfStuckSlow(
-        after reading: ThroughputDropDetector.Reading, of item: AVPlayerItem, for video: Video, now: Date
+        after reading: ThroughputDropDetector.Reading, of item: AVPlayerItem, for load: PlaybackSession, now: Date
     ) {
         guard connectionWatch.detector.isStuckSlow(after: reading) else { return }
         connectionWatch.attempts += 1
         connectionWatch.lastAttempt = now
         // Cancelled like any other retry when another video loads or the player closes.
-        session.exhaustiveRetryTask?.cancel()
-        session.exhaustiveRetryTask = loadBoundTask { await self.reloadFromMirror(video: video, item: item) }
+        load.retry { await self.reloadFromMirror(for: load, item: item) }
     }
 
-    private func reloadFromMirror(video: Video, item: AVPlayerItem) async {
+    private func reloadFromMirror(for load: PlaybackSession, item: AVPlayerItem) async {
         let slowSpeed = connectionWatch.detector.speed
         let bestBitrate = connectionWatch.detector.bestBitrate
-        logStep(
-            "[recovery] \(video.id) stuck at \(Int(slowSpeed / 1000)) kbit/s, had \(Int(bestBitrate / 1000)) kbit/s video"
+        load.logStep(
+            "[recovery] \(load.video.id) stuck at \(Int(slowSpeed / 1000)) kbit/s, had \(Int(bestBitrate / 1000)) kbit/s video"
         )
-        guard let url = await currentStreamFileURL(), let host = url.host(), let mirror = StreamHosts.mirror(of: url)
+        guard let url = await currentStreamFileURL(of: load), let host = url.host(),
+            let mirror = StreamHosts.mirror(of: url)
         else {
-            logStep("[recovery] no other server for \(video.id)")
+            load.logStep("[recovery] no other server for \(load.video.id)")
             return
         }
         let speed = await Self.downloadSpeed(of: mirror, in: environment)
         guard speed > max(bestBitrate, slowSpeed * 2) else {
-            logStep("[recovery] \(mirror.host() ?? "?") isn't faster: \(Int(speed / 1000)) kbit/s")
+            load.logStep("[recovery] \(mirror.host() ?? "?") isn't faster: \(Int(speed / 1000)) kbit/s")
             return
         }
         guard !Task.isCancelled, isPlaying, player.currentItem === item else { return }
-        logStep("[recovery] \(host) → \(mirror.host() ?? "?") at \(Int(speed / 1000)) kbit/s")
+        load.logStep("[recovery] \(host) → \(mirror.host() ?? "?") at \(Int(speed / 1000)) kbit/s")
         StreamHosts.shared.markSlow(host)
-        session.savedPositionToRestore = currentTime
-        session.videoLoadStartedAt = Date()
+        load.savedPositionToRestore = currentTime
+        load.videoLoadStartedAt = Date()
         // Keeps the position while the new item isn't ready.
         let hold = beginPositionHold()
         defer { endPositionHold(hold) }
-        if await tryTVPreferredCodecPlayback(video: video) { return }
+        if await tryTVPreferredCodecPlayback(for: load) { return }
         guard !Task.isCancelled else { return }
-        await reloadInPlace(video: video, originalError: nil)
+        await reloadInPlace(for: load, originalError: nil)
     }
 
     /// A media file of the stream playing now, on the server it comes from.
-    private func currentStreamFileURL() async -> URL? {
-        if route?.isAV1 == true { return session.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
+    private func currentStreamFileURL(of load: PlaybackSession) async -> URL? {
+        if route?.isAV1 == true { return load.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
         guard let variant = hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
         var request = URLRequest(url: variant, timeoutInterval: 8)
         request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))

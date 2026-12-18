@@ -52,9 +52,10 @@ struct LoadTimelineTests {
     func replacedLoad() async {
         let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
         vm.currentVideo = PlaybackFixtures.video("v")
-        vm.session.generation = 2
-        await vm.task(forLoad: 1) { vm.logStep("late") }.value
-        await vm.task(forLoad: 2) { vm.logStep("current") }.value
+        let replaced = vm.session
+        vm.session = PlaybackSession(of: PlaybackFixtures.video("v"), generation: 1)
+        await replaced.run { replaced.logStep("late") }.value
+        await vm.session.run { [load = vm.session] in load.logStep("current") }.value
         vm.logStep("outside a task")
         #expect(vm.session.timeline.steps.map(\.text) == ["current", "outside a task"])
     }
