@@ -3,8 +3,8 @@ import XCTest
 // MARK: - TVFocusChainUITests
 //
 // Verifies the tvOS focus chain in the Home tab:
-//   Tab bar → ↓ → featured card → ↓ → first row → (select) → Video plays
-//   First row → ↑ → featured card (no video plays)
+//   Tab bar → ↓ → featured card → ↓ … → first video card → (select) → Video plays
+//   First video card → ↑ … → featured card (no video plays)
 //   Featured card → → → next featured video, focus stays on the card
 //
 // Run against the "SmartTube tvOS" tvOS target.
@@ -38,14 +38,27 @@ final class TVFocusChainUITests: XCTestCase {
         app.staticTexts["player.titleLabel"].firstMatch
     }
 
-    private func waitForVideoCards(timeout: TimeInterval = 20) -> Bool {
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
-        let cards = app.descendants(matching: .any).matching(predicate)
-        let expectation = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "count > 0"),
-            object: cards
-        )
-        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    /// Moves focus from the tab bar to the featured card, then down to the first video card.
+    /// Signed out, the sign-in banner, Shorts and the Recommended filter come before it, and the
+    /// card joins the accessibility tree only once it is scrolled into view. Returns the number
+    /// of presses from the featured card.
+    private func moveDownToFirstVideoCard() throws -> Int {
+        XCTAssertTrue(homeFeed.waitForExistence(timeout: 15), "home.feed must appear")
+        guard featuredPlay.waitForExistence(timeout: 20) else {
+            try captureAndSkip("No featured video — network unavailable or feed empty", in: app)
+        }
+        press(.down, in: app)
+        XCTAssertTrue(
+            app.focusedElement("home.featured.play").waitForExistence(timeout: 5),
+            "home.featured.play must have focus after one ↓")
+
+        let card = app.focusedElement(prefix: "video.card.")
+        var presses = 0
+        while !card.exists, presses < 8, press(.down, in: app) { presses += 1 }
+        guard card.exists else {
+            try captureAndFail("↓ from the featured card reached no video card", in: app)
+        }
+        return presses
     }
 
     // MARK: - Tests
@@ -96,42 +109,22 @@ final class TVFocusChainUITests: XCTestCase {
         XCTAssertFalse(titleLabel.exists, "→ must not play a video")
     }
 
-    func testDownTwiceEntersRowAndSelectPlaysVideo() throws {
-        XCTAssertTrue(homeFeed.waitForExistence(timeout: 15), "home.feed must appear")
-        guard waitForVideoCards(timeout: 20), featuredPlay.waitForExistence(timeout: 10) else {
-            try captureAndSkip("No video cards loaded within 20 s — network unavailable or feed empty", in: app)
-        }
-
-        press(.down, in: app)
-        remote.press(.down)
-        XCTAssertTrue(
-            app.focusedElement(prefix: "video.card.").waitForExistence(timeout: 5),
-            "A video card must have focus after two ↓")
+    func testDownReachesVideoCardAndSelectPlaysVideo() throws {
+        _ = try moveDownToFirstVideoCard()
 
         remote.press(.select)
         XCTAssertTrue(
             titleLabel.waitForExistence(timeout: 15),
-            "player.titleLabel must appear after pressing down twice and select — "
-                + "focus chain is broken (focus did not reach a row)"
-        )
+            "player.titleLabel must appear after select on a video card")
     }
 
     func testUpFromRowReturnsToFeaturedWithoutPlaying() throws {
-        XCTAssertTrue(homeFeed.waitForExistence(timeout: 15), "home.feed must appear")
-        guard waitForVideoCards(timeout: 20), featuredPlay.waitForExistence(timeout: 10) else {
-            try captureAndSkip("No video cards loaded within 20 s — network unavailable or feed empty", in: app)
-        }
-
-        press(.down, in: app)
-        remote.press(.down)
-        XCTAssertTrue(
-            app.focusedElement(prefix: "video.card.").waitForExistence(timeout: 5),
-            "A video card must have focus after two ↓")
-        remote.press(.up)
+        let presses = try moveDownToFirstVideoCard()
+        for _ in 0..<presses { press(.up, in: app) }
 
         XCTAssertTrue(
             app.focusedElement("home.featured.play").waitForExistence(timeout: 5),
-            "home.featured.play must have focus after ↑ from the first row")
+            "home.featured.play must have focus after as many ↑ as ↓ led to the video card")
         XCTAssertFalse(titleLabel.exists, "player.titleLabel must NOT appear — moving focus must not play a video")
     }
 
