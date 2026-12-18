@@ -66,7 +66,7 @@ struct TVNativePlayerState: Equatable {
         voteCounts = vm.voteCounts
         sleepTimerMinutes = vm.sleepTimerMinutes
         audioOnly = vm.isAudioOnlyMode
-        queueShuffle = current.playlistId == CurrentQueueStore.playlistID ? settings.queueShuffleEnabled : nil
+        queueShuffle = current.isInQueue ? settings.queueShuffleEnabled : nil
         hasChannel = (current.channelId ?? video.channelId)?.isEmpty == false
         subscribed = vm.subscribedToCurrentChannel
         watchLater = vm.hasAuthToken ? TVNativeWatchLaterState(of: vm.currentVideo ?? video) : nil
@@ -99,7 +99,7 @@ enum TVNativeWatchLaterState: Equatable {
     case savedWithoutEntryToken
 
     @MainActor init(of video: Video, store: WatchLaterMembershipStore = .shared) {
-        if let token = store.entryToken(for: video, listedInWatchLater: video.playlistId == "WL") {
+        if let token = store.entryToken(for: video, listedInWatchLater: video.playlistId == PlaylistInfo.watchLaterID) {
             self = .saved(entryToken: token)
         } else {
             self = store.contains(video.id) ? .savedWithoutEntryToken : .notSaved

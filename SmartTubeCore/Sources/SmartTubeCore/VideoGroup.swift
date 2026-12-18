@@ -98,6 +98,12 @@ public struct PlaylistInfo: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
+extension PlaylistInfo {
+    /// The playlists every account has, under the same IDs.
+    public static let watchLaterID = "WL"
+    public static let likedVideosID = "LL"
+}
+
 // MARK: - VideoFormat
 
 public struct VideoFormat: Identifiable, Hashable, Sendable {

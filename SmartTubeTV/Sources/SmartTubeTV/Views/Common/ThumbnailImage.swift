@@ -101,7 +101,7 @@ public struct ThumbnailOptions: Equatable, Sendable {
     /// `ThumbnailImage.deArrowVideoId` for `video`. A Short's frame is landscape, and a playlist
     /// has none.
     func deArrowVideoId(for video: Video) -> String? {
-        deArrowThumbnails && !video.isShort && video.playlistId != video.id ? video.id : nil
+        deArrowThumbnails && !video.isShort && !video.isPlaylist ? video.id : nil
     }
 }
 

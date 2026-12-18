@@ -211,7 +211,8 @@ struct TVPlaylistCard: View {
                 ArtworkPlaceholder()
             }
         } else {
-            ArtworkPlaceholder(symbol: playlist.id == "WL" ? AppSymbol.clock : AppSymbol.stackLayers)
+            ArtworkPlaceholder(
+                symbol: playlist.id == PlaylistInfo.watchLaterID ? AppSymbol.clock : AppSymbol.stackLayers)
         }
     }
 }

@@ -86,7 +86,7 @@ extension PlaybackViewModel {
         session.start { [session] in await self.loadAsync(session) }
 
         // Prefetch now so the whole video duration is warm-up time.
-        let queueIndex = video.playlistId == CurrentQueueStore.playlistID ? video.playlistIndex : nil
+        let queueIndex = video.isInQueue ? video.playlistIndex : nil
         Task { await CurrentQueueStore.shared.setPlayingIndex(queueIndex, videoId: video.id) }
         if let nextIndex = queueIndex.map({ $0 + 1 }) {
             prefetchQueueVideo(at: nextIndex)

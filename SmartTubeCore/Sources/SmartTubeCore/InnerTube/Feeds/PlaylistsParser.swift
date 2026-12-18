@@ -52,7 +52,7 @@ enum PlaylistsParser {
                 tile["thumbnails"].list.first?["thumbnails"]))
     }
 
-    /// The TV library's system playlists: Watch Later ("WL"), Liked Videos ("LL").
+    /// The TV library's system playlists: Watch Later, Liked Videos.
     private static func playlist(special collection: JSONNode) -> PlaylistInfo? {
         guard let id = collection["collectionId"].string else { return nil }
         let details = collection["thumbnail", "collectionThumbnailRenderer", "details"].list

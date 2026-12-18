@@ -213,8 +213,8 @@ struct TVHomeView: View {
 
     /// A playlist's card (in Recommended) opens the playlist; a video plays.
     static func open(_ video: Video, player: VideoPlayerPresenter?, navigate: NavigateAction?) {
-        if video.playlistId == video.id, let playlistId = video.playlistId {
-            navigate?(.playlist(id: playlistId, title: video.title))
+        if video.isPlaylist {
+            navigate?(.playlist(id: video.id, title: video.title))
         } else {
             player?.play(video)
         }

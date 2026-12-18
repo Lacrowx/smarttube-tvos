@@ -104,6 +104,14 @@ public struct Video: Identifiable, Hashable, Codable, Sendable {
 }
 
 extension Video {
+    /// A playlist listed among videos (Library, Recommended).
+    public var isPlaylist: Bool { playlistId == id }
+
+    /// Played or listed as part of the Queue.
+    public var isInQueue: Bool { playlistId == CurrentQueueStore.playlistID }
+}
+
+extension Video {
     /// Only the ID is required: a key another release doesn't write gets its default, so the
     /// stored lists (history, queue) can still read the video.
     public init(from decoder: any Decoder) throws {

@@ -147,7 +147,6 @@ public enum HomeFeedComposer {
         guard let duration = video.duration, duration > 0 else { return false }
         return progress * duration >= continueWatchingMinimumTime
     }
-    public static let watchLaterPlaylistID = "WL"
 
     public static func compose(_ input: HomeFeedInput) -> HomeFeed {
         var input = input
@@ -218,8 +217,8 @@ public enum HomeFeedComposer {
 
         if input.enabledRows.contains(.playlists), signedIn, !input.playlists.isEmpty {
             let playlists =
-                input.playlists.filter { $0.id == watchLaterPlaylistID }
-                + input.playlists.filter { $0.id != watchLaterPlaylistID }
+                input.playlists.filter { $0.id == PlaylistInfo.watchLaterID }
+                + input.playlists.filter { $0.id != PlaylistInfo.watchLaterID }
             rows.append(
                 HomeRow(
                     id: HomeRowKind.playlists.rawValue, kind: .playlists,

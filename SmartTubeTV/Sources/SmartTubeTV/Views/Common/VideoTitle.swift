@@ -15,7 +15,7 @@ struct VideoTitle: View {
                 if let title = await OriginalTitles.shared.load(video.id) { loaded = (video.id, title) }
             }
             .task(id: deArrow ? video.id : nil) {
-                guard deArrow, video.playlistId != video.id,
+                guard deArrow, !video.isPlaylist,
                     let title = await DeArrowService.shared.branding(for: video.id)?.title
                 else { return }
                 community = (video.id, title)

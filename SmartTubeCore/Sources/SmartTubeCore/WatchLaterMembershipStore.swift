@@ -44,7 +44,7 @@ public final class WatchLaterMembershipStore {
     /// Records a save made from a video card, keeping the video so lists can show it.
     public func markSaved(_ video: Video, setVideoId: String?) {
         var saved = video
-        saved.playlistId = "WL"
+        saved.playlistId = PlaylistInfo.watchLaterID
         // Only Watch Later's own entry token: one the video brought from another playlist
         // would remove nothing (or the wrong entry).
         saved.setVideoId = setVideoId
@@ -109,7 +109,7 @@ extension WatchLaterMembershipStore {
     public func entryToken(movingOutOf playlistId: String?, _ video: Video) -> String? {
         switch playlistId {
         case nil, CurrentQueueStore.playlistID: nil
-        case HomeFeedComposer.watchLaterPlaylistID: entryToken(for: video, listedInWatchLater: true)
+        case PlaylistInfo.watchLaterID: entryToken(for: video, listedInWatchLater: true)
         default: video.setVideoId
         }
     }

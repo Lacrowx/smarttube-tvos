@@ -38,9 +38,7 @@ extension PlaybackViewModel {
 
     /// The work of `playNext()`, awaitable for tests.
     func advanceToNext() async {
-        if let idx = currentVideo?.playlistIndex,
-            currentVideo?.playlistId == CurrentQueueStore.playlistID
-        {
+        if let currentVideo, currentVideo.isInQueue, let idx = currentVideo.playlistIndex {
             if let next = await CurrentQueueStore.shared.videoAt(index: idx + 1) {
                 playerLog.notice("playNext (queue): index=\(idx + 1) id=\(next.id)")
                 prefetchQueueVideo(at: idx + 2)
@@ -120,9 +118,7 @@ extension PlaybackViewModel {
     /// What plays when the current video ends (not looping): the next queue video, else the
     /// newest "Play Next" pick, else a recommendation. Awaitable for tests.
     func advanceAfterPlaybackEnd() async {
-        if let idx = currentVideo?.playlistIndex,
-            currentVideo?.playlistId == CurrentQueueStore.playlistID
-        {
+        if let currentVideo, currentVideo.isInQueue, let idx = currentVideo.playlistIndex {
             if settings.queueShuffleEnabled {
                 let remaining = await CurrentQueueStore.shared.remainingVideos(after: idx)
                 // Another video or the channel page took over while the queue answered.

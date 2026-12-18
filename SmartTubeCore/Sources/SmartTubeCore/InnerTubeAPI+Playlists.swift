@@ -20,13 +20,13 @@ extension InnerTubeAPI {
         var playlists = try await parsedFeed(data, of: .playlists, isEmpty: \.isEmpty) {
             self.parsePlaylists(from: $0)
         }
-        // Watch Later (id "WL") is a special system playlist. On the TVHTML5 FElibrary
+        // Watch Later is a special system playlist. On the TVHTML5 FElibrary
         // response it appears as a specialCollectionRenderer / video-item shelf rather
         // than a gridPlaylistRenderer, so parsePlaylists never picks it up. Prepend it
         // explicitly — it is always available for authenticated users and always uses
         // the fixed browse ID VLWL (handled correctly by fetchPlaylistVideos).
-        if !playlists.contains(where: { $0.id == "WL" }) {
-            playlists.insert(PlaylistInfo(id: "WL", title: "Watch Later"), at: 0)
+        if !playlists.contains(where: { $0.id == PlaylistInfo.watchLaterID }) {
+            playlists.insert(PlaylistInfo(id: PlaylistInfo.watchLaterID, title: "Watch Later"), at: 0)
         }
         return playlists
     }

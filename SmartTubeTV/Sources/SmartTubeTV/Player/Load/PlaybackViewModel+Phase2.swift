@@ -110,7 +110,7 @@ extension PlaybackViewModel {
         }
         load.hasNext = !relatedVideos(of: load).isEmpty
         // The queue goes on even without related videos.
-        if !load.hasNext, load.video.playlistId == CurrentQueueStore.playlistID,
+        if !load.hasNext, load.video.isInQueue,
             let index = load.video.playlistIndex
         {
             load.hasNext = await CurrentQueueStore.shared.videoAt(index: index + 1) != nil
@@ -165,7 +165,7 @@ extension PlaybackViewModel {
     /// Prefetches the video autoplay will play next: none with shuffle or loop, or from a queue.
     private func prefetchAutoplayVideo(after load: PlaybackSession) {
         guard settings.autoplayEnabled, !settings.shuffleEnabled, !settings.loopEnabled,
-            load.video.playlistId != CurrentQueueStore.playlistID,
+            !load.video.isInQueue,
             let nextId = relatedVideos(of: load).first?.id
         else { return }
         let (categories, deArrowEnabled, token) = (

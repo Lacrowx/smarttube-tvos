@@ -70,10 +70,10 @@ public struct PlaylistActions {
             let entryToken = watchLater.entryToken(movingOutOf: source, video)
             if mode == .move, entryToken == nil { throw Self.missingEntry(of: video) }
             try await api.addToPlaylist(playlistId: playlist.id, videoId: video.id)
-            if playlist.id == HomeFeedComposer.watchLaterPlaylistID { watchLater.markSaved(video, setVideoId: nil) }
+            if playlist.id == PlaylistInfo.watchLaterID { watchLater.markSaved(video, setVideoId: nil) }
             if mode == .move, let source, let entryToken {
                 try await api.removeFromPlaylist(playlistId: source, setVideoId: entryToken)
-                if source == HomeFeedComposer.watchLaterPlaylistID {
+                if source == PlaylistInfo.watchLaterID {
                     watchLater.markRemoved(video.id, entryToken: entryToken)
                 }
             }

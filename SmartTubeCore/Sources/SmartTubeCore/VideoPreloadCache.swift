@@ -175,7 +175,8 @@ public actor VideoPreloadCache {
         priority: PrefetchPriority
     ) {
         // Playlist IDs are not video IDs — skip them to avoid wasted /player calls.
-        let isPlaylistId = videoId == "WL" || videoId == "LL" || videoId.hasPrefix("PL")
+        let isPlaylistId =
+            videoId == PlaylistInfo.watchLaterID || videoId == PlaylistInfo.likedVideosID || videoId.hasPrefix("PL")
         if isPlaylistId { return }
         // Skip while YouTube is blocking the network, and videos that failed recently.
         guard gate.allows(videoId: videoId, now: .init()) else { return }

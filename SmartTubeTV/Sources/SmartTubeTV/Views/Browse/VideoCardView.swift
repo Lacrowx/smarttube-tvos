@@ -19,7 +19,7 @@ public struct VideoCardView: View {
     public let video: Video
     public var compact: Bool = false
     /// When set, this is the `playlistId` of the list the user is currently browsing.
-    /// Pass `"WL"` when inside the Watch Later playlist so the context menu shows
+    /// Pass `PlaylistInfo.watchLaterID` inside the Watch Later playlist so the context menu shows
     /// "Remove from Watch Later" instead of "Save to Watch Later".
     public var currentPlaylistId: String?
     public var onSelect: (() -> Void)?
@@ -61,12 +61,9 @@ public struct VideoCardView: View {
         }
     }
 
-    /// A playlist listed among videos (Library, Recommended): a video's actions would fail on it.
-    private var isPlaylist: Bool { video.playlistId == video.id }
-
-    /// The saved progress and the context menu.
+    /// The saved progress and the context menu, whose actions would fail on a playlist.
     @ViewBuilder private func cardBehaviour(_ content: some View) -> some View {
-        if isPlaylist {
+        if video.isPlaylist {
             content
         } else {
             videoCardBehaviour(content)
@@ -113,7 +110,7 @@ public struct VideoCardView: View {
             .buttonStyle(.borderless)
             .focused($isFocused)
         )
-        .loadsChannelForMenu(of: video, isFocused: isFocused && !isPlaylist)
+        .loadsChannelForMenu(of: video, isFocused: isFocused && !video.isPlaylist)
         .onAppear { feedLog.info("[feed] id=\(self.video.id) title=\(self.video.title)") }
         .onChange(of: isFocused) { _, newValue in
             focusLog.info("[VideoCard] isFocused=\(newValue) id=\(self.video.id)")
@@ -219,12 +216,12 @@ public struct VideoCardView: View {
 
     @ViewBuilder
     private var thumbnailView: some View {
-        if video.thumbnailURL == nil, video.id == "WL" || video.id == "LL" {
+        if video.thumbnailURL == nil, [PlaylistInfo.watchLaterID, PlaylistInfo.likedVideosID].contains(video.id) {
             systemPlaylistThumbnail
         } else {
             // Playlist placeholders and Shorts must not get /vi/<id>/ URLs: the chain would end on a grey
             // placeholder or swap portrait for landscape.
-            let highRes = thumbnails.highResolution && !isPlaylist && !video.isShort
+            let highRes = thumbnails.highResolution && !video.isPlaylist && !video.isShort
             let fallbacks = highRes ? video.highResThumbnailFallbackURLs : video.thumbnailFallbackURLs
             let primary = highRes ? video.maxResThumbnailURL : video.thumbnailURL
             ThumbnailImage(
@@ -246,7 +243,8 @@ public struct VideoCardView: View {
     private static let compactThumbnailPoints: CGFloat = 160
 
     private var systemPlaylistThumbnail: some View {
-        ArtworkPlaceholder(symbol: video.id == "WL" ? AppSymbol.watchLaterPlaylist : AppSymbol.likedPlaylist)
+        ArtworkPlaceholder(
+            symbol: video.id == PlaylistInfo.watchLaterID ? AppSymbol.watchLaterPlaylist : AppSymbol.likedPlaylist)
     }
 
     private func watchProgressBar(_ fraction: Double) -> some View {

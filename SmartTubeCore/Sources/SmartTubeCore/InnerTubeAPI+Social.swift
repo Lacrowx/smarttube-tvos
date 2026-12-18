@@ -30,7 +30,7 @@ extension InnerTubeAPI {
         _ = try await send(profile: .tv, endpoint: "like/removelike", body: body)
     }
 
-    /// Adds a video to the authenticated user's Watch Later playlist (id "WL").
+    /// Adds a video to the authenticated user's Watch Later playlist.
     /// Uses the TVHTML5 client's `browse_edit_playlist` endpoint with ACTION_ADD_VIDEO.
     /// Requires authentication.
     ///
@@ -40,7 +40,7 @@ extension InnerTubeAPI {
     @discardableResult
     public func addToWatchLater(videoId: String) async throws -> String? {
         var body = makeBody(client: .tv)
-        body["playlistId"] = "WL"
+        body["playlistId"] = PlaylistInfo.watchLaterID
         body["actions"] = [["addedVideoId": videoId, "action": "ACTION_ADD_VIDEO"]]
         let response = try await send(profile: .tv, endpoint: "browse/edit_playlist", body: body)
         let setVideoId = TileRenderer.playlistEntryToken(in: JSONNode(response))
@@ -54,7 +54,7 @@ extension InnerTubeAPI {
     /// Requires authentication.
     public func removeFromWatchLater(setVideoId: String) async throws {
         var body = makeBody(client: .tv)
-        body["playlistId"] = "WL"
+        body["playlistId"] = PlaylistInfo.watchLaterID
         body["actions"] = [["setVideoId": setVideoId, "action": "ACTION_REMOVE_VIDEO"]]
         _ = try await send(profile: .tv, endpoint: "browse/edit_playlist", body: body)
         tubeLog.notice("removeFromWatchLater setVideoId=\(setVideoId, privacy: .public)")

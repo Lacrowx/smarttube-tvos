@@ -37,7 +37,7 @@ struct VideoActionsMenu: View {
             subscribeButton(channelId)
         }
         if auth.isSignedIn {
-            if playlistId == HomeFeedComposer.watchLaterPlaylistID {
+            if playlistId == PlaylistInfo.watchLaterID {
                 removeFromWatchLaterButton
             } else {
                 Button(action: saveToWatchLater) {

@@ -104,7 +104,7 @@ public final class PlaylistViewModel {
     /// added and a page at a time, so the newest are on the last page: the whole list is
     /// fetched before any of it shows.
     static func showsNewestFirst(_ playlistId: String) -> Bool {
-        playlistId == HomeFeedComposer.watchLaterPlaylistID
+        playlistId == PlaylistInfo.watchLaterID
     }
 
     /// Only stops a continuation that never ends: Watch Later holds 5,000 videos at most, and
