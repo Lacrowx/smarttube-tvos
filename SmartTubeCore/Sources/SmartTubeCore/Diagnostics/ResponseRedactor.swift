@@ -19,14 +19,18 @@ enum ResponseRedactor {
 
     /// Lowercase and without underscores. Every string below such a key goes.
     private static let privateKeys: Set<String> = [
-        "visitordata", "updatedvisitordata", "rollouttoken", "datasyncid", "obfuscatedgaiaid", "delegatedsessionid",
-        "pageid",
-        "accountname", "accountbyline", "accountphoto", "accountemail", "email", "channelhandle",
-        "guideaccountentryrenderer", "remotehost", "accesstoken", "refreshtoken",
+        "email", "channelhandle", "guideaccountentryrenderer", "remotehost", "supportedtokens",
+    ]
+    /// Private in any key that contains them: YouTube has `datasyncId` and `datasyncIdToken`.
+    private static let privateKeyParts = [
+        "visitordata", "datasyncid", "gaiaid", "sessionid", "pageid", "cachekey",
+        "rollouttoken", "signintoken", "accesstoken", "refreshtoken",
+        "accountname", "accountbyline", "accountphoto", "accountemail",
     ]
 
     private static func isPrivate(_ key: String) -> Bool {
-        privateKeys.contains(key.replacingOccurrences(of: "_", with: "").lowercased())
+        let name = key.replacingOccurrences(of: "_", with: "").lowercased()
+        return privateKeys.contains(name) || privateKeyParts.contains(where: name.contains)
     }
 
     private static func redact(_ value: Any) -> Any {
@@ -60,7 +64,10 @@ enum ResponseRedactor {
     private static let patterns: [(NSRegularExpression, String)] = {
         let value = #"(?:[^&/?#%\s"]|%(?!26|2F|3F)[0-9A-Fa-f]{2})*"#
         return [
-            (#"((?:^|[?&]|%3F|%26)(?:ip|sig|signature|lsig|s|pot|spc|ei|vm|of|vd)(?:=|%3D))"# + value, "$1" + removed),
+            (
+                #"((?:^|[?&]|%3F|%26)(?:ip|sig|signature|lsig|s|pot|spc|ei|vm|of|vd|pageid)(?:=|%3D))"# + value,
+                "$1" + removed
+            ),
             (#"(/(?:ip|sig|lsig|pot|spc|ei|vm)/)"# + value, "$1" + removed),
             // Starts only where a name can start: a try at every letter of a long token takes minutes.
             (#"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"#, removed),

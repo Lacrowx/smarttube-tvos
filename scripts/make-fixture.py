@@ -6,12 +6,14 @@ Usage: scripts/make-fixture.py <journal entry> <fixture name>
 Reads the entry `just pull-journal` unpacked to ~/DevTemp/smarttube/journal and writes
 SmartTubeCore/Tests/SmartTubeCoreTests/Fixtures/<fixture name>.json. The structure stays. Every
 text becomes a made-up one unless its key is listed below or it is only a duration, a count, a
-relative date or one of the words the parsers look for. Equal strings stay equal, and video,
+relative date or one of the words the parsers look for. Numbers among those get other digits: a
+video's exact length, views and age together would tell which one it was. Equal strings stay equal, and video,
 channel and playlist IDs keep their form, so references inside the answer still work. Long lists
 keep a few items of each kind. The texts that were kept are printed: read them, and the file,
 before committing a signed-in answer.
 """
 import json
+import random
 import re
 import sys
 from pathlib import Path
@@ -31,7 +33,7 @@ DROPPED_KEYS = {
 KEPT_KEYS = {
     "style", "iconType", "icon", "iconName", "contentType", "type", "tileType", "status", "mimeType", "quality",
     "qualityLabel", "audioQuality", "projectionType", "primaries", "transferCharacteristics", "matrixCoefficients",
-    "languageCode", "kind", "webPageType", "apiUrl",
+    "languageCode", "audioSampleRate", "kind", "webPageType", "apiUrl",
     "imageName", "badgeStyle", "thumbnailOverlayStyle", "layoutType", "format",
     "displayState", "vssId", "xtags", "likeStatus", "itemType", "position",
 }
@@ -43,13 +45,16 @@ TEXT_KEYS = {"text", "content", "simpleText", "label", "title", "description", "
 LISTS_KEPT_WHOLE = {"formats", "adaptiveFormats", "runs", "parts", "metadataRows", "metadataParts", "sources"}
 KEPT_PER_KIND = 3
 
+# Numbers that aren't written as text.
+COUNTED_KEYS = re.compile(r"duration|length|seconds|timestamp|viewCount", re.IGNORECASE)
+
 WORDS = {
     "shorts", "videos", "live", "live now", "upcoming", "new", "4k", "cc", "hd", "today", "yesterday", "this week",
     "this month", "earlier", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "home",
     "watch later", "liked videos", "members only", "members first", "subscribe", "subscribed", "playlist", "mix",
     "subscriptions", "chapters", "comments", "show more", "premiere", "true", "false",
 }
-NUMBER = r"[\d.,]+\s?(?:[KMB]|bn|thousand|million|billion)?"
+NUMBER = r"(?!\d{14})[\d.,]{1,20}\s?(?:[KMB]|bn|thousand|million|billion)?"
 UNIT = r"(?:second|minute|hour|day|week|month|year)s?"
 PLAIN_TEXTS = [
     r"-?[\d.,]{1,13}",
@@ -116,6 +121,9 @@ class Cleaner:
             return self.playlist(value)
         return None
 
+    def number(self, value):
+        return self.replaced("number", value, lambda _: other_digits(value))
+
     # URLs
 
     def url(self, value):
@@ -123,7 +131,7 @@ class Cleaner:
         if stream:
             path = re.sub(r"^https?://[^/]+|\?.*", "", value)
             kept = dict(re.findall(r"[?&/]([a-z]+)[=/]([^&/]+)", value))
-            kept = {k: v for k, v in kept.items() if k in STREAM_PARAMETERS}
+            kept = {k: self.number(v) if k in ("dur", "clen") else v for k, v in kept.items() if k in STREAM_PARAMETERS}
             if docid := re.search(r"docid=([\w-]{11})", value):
                 kept["docid"] = self.video(docid[1])
             name = path if "/api/stats/" in path else "/hls/index.m3u8" if "/manifest/" in path else "/videoplayback"
@@ -165,8 +173,9 @@ class Cleaner:
         if value.startswith("@") and " " not in value:
             return self.handle(value)
         if len(value) <= 60 and (PLAIN_TEXT.fullmatch(value.strip()) or value.strip().lower() in WORDS):
-            self.kept_texts.add(value)
-            return value
+            kept = self.number(value)
+            self.kept_texts.add(kept)
+            return kept
         return self.replaced("text", value, lambda n: f"{key} {letters(n)}")
 
     def clean(self, value, key=""):
@@ -176,6 +185,8 @@ class Cleaner:
             return [self.clean(v, key) for v in (value if key in LISTS_KEPT_WHOLE else self.shortened(value))]
         if isinstance(value, str):
             return self.string(key, value)
+        if isinstance(value, int) and not isinstance(value, bool) and COUNTED_KEYS.search(key):
+            return int(self.number(str(value)))
         return value
 
     def key(self, key):
@@ -193,6 +204,23 @@ class Cleaner:
             if seen[kind] <= KEPT_PER_KIND:
                 result.append(value)
         return result
+
+
+def other_digits(text):
+    """`text` with other digits in the same format; a lone 0 or 1 stays, as "1 month" has no s."""
+
+    def other(match):
+        digits, before = match[0], text[: match.start()][-1:]
+        if before == ":" and len(digits) == 2:
+            return f"{random.randrange(60):02d}"
+        if before in (".", ",") and before:
+            return "".join(random.choice("0123456789") for _ in digits)
+        if digits in ("0", "1"):
+            return digits
+        first = random.choice("23456789")
+        return first + "".join(random.choice("0123456789") for _ in digits[1:])
+
+    return re.sub(r"\d+", other, text)
 
 
 def letters(number):

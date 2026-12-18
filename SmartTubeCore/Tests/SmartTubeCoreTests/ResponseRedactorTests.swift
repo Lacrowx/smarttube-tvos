@@ -72,6 +72,15 @@ struct ResponseRedactorTests {
         #expect((json["accountItem"] as? [String: Any])?["isSelected"] as? Bool == true)
     }
 
+    @Test("the tokens that switch to an account go, also under names made longer")
+    func accountTokens() throws {
+        let json = try redacted(
+            #"{"selectActiveIdentityEndpoint":{"supportedTokens":[{"pageIdToken":{"pageId":"SECRET"}},{"accountStateToken":{"hasChannel":true,"obfuscatedGaiaId":"SECRET"}},{"offlineCacheKeyToken":{"clientCacheKey":"SECRET"}},{"accountSigninToken":{"signinUrl":"/signin?pageid=SECRET&next=%2F"}},{"datasyncIdToken":{"datasyncIdToken":"SECRET"}}]},"datasyncIdToken":"SECRET","clientCacheKey":"SECRET","signinUrl":"https://www.youtube.com/signin?feature=x&pageid=SECRET&next=%2F"}"#
+        )
+        #expect(!String(describing: json).contains("SECRET"))
+        #expect(json["signinUrl"] as? String == "https://www.youtube.com/signin?feature=x&pageid=removed&next=%2F")
+    }
+
     @Test("an answer that is no JSON is cleaned as text")
     func notJSON() {
         let data = ResponseRedactor.redact(Data("<p>Your IP: 203.0.113.7</p>".utf8))

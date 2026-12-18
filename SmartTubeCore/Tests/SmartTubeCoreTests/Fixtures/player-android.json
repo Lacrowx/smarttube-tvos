@@ -21,7 +21,7 @@
     },
     {
      "themeUpdate": {
-      "resourceTag": "6795636279214793520",
+      "resourceTag": "resourceTag A",
       "identifier": "identifier F",
       "themeBytes": "themeBytes G"
      }
@@ -1084,7 +1084,7 @@
           "properties": {
            "identifierProperties": {
             "identifier": "identifier B",
-            "uniqueLoggingIdentifier": "1797613488011978126"
+            "uniqueLoggingIdentifier": "uniqueLoggingIdentifier A"
            }
           },
           "type": {
