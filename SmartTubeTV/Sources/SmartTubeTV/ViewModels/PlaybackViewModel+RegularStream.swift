@@ -73,7 +73,7 @@ extension PlaybackViewModel {
             playerLog.notice("[fast-start] initial ABR hint → 360p (preferred target: \(target))")
         }
         // Install the item before wiring the observer, or statusStream may fire with stale state.
-        player.replaceCurrentItem(with: item)
+        stage.replaceCurrentItem(with: item)
         duration = info.video.duration ?? 0
         observeRegularItem(item)
 
@@ -96,8 +96,8 @@ extension PlaybackViewModel {
     /// video when the item fails or never becomes ready.
     func observeRegularItem(_ item: AVPlayerItem) {
         itemObserverTask?.cancel()
-        itemObserverTask = Task { [weak self] in
-            for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
+        itemObserverTask = Task { [weak self, environment = self.environment] in
+            for await status in environment.statusStream(of: item) {
                 // A replaced item's news is not the current video's.
                 guard let self, !Task.isCancelled, item === self.player.currentItem else { return }
                 switch status {
@@ -125,8 +125,8 @@ extension PlaybackViewModel {
                     if self.awaitsQualityRamp(item) {
                         let targetMaxH = self.settings.preferredQuality.maxHeight
                         let session = self.session
-                        Task { [weak self, weak readyItem = item] in
-                            try? await Task.sleep(for: PlaybackTuning.fastStartRampDelay)
+                        Task { [weak self, weak readyItem = item, clock = self.environment.clock] in
+                            await clock.sleep(PlaybackTuning.fastStartRampDelay)
                             guard let self, !Task.isCancelled else { return }
                             session.timeToHighQualityMs = Int(
                                 Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
@@ -158,7 +158,8 @@ extension PlaybackViewModel {
             }
             // The stream ended without ready or failed: the deadline passed. A route that
             // replaced the item meanwhile has its own handling.
-            guard let self, !Task.isCancelled, item.status == .unknown, item === self.player.currentItem
+            guard let self, !Task.isCancelled, self.environment.itemStatuses.status(of: item) == .unknown,
+                item === self.player.currentItem
             else { return }
             self.logStep("❌ AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout) — reloading", failed: true)
             self.reloadAfterPrimaryFailure(error: AVPlayerItem.statusTimeoutError)

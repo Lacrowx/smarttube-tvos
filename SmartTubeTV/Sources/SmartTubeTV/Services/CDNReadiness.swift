@@ -10,18 +10,17 @@ enum CDNReadiness {
 
     private static let userAgent = InnerTubeClients.WebSafari.userAgent
 
-    private static let session = URLSession(configuration: .ephemeral)
     private static let requestTimeout: TimeInterval = 15
 
     /// Requests the first bytes of `url` until the CDN serves them (2xx), refuses them for
     /// another reason than a 403 or a passing network error, or the deadline is near;
     /// returns the last HTTP status (0 for none).
-    static func waitUntilServed(_ url: URL) async -> Int {
+    static func waitUntilServed(_ url: URL, http: any MediaHTTP) async -> Int {
         var attempts = 0
         let status = await FreshURLRetry.run(deadline: PlaybackTuning.cdnReadinessDeadline) { remaining in
             attempts += 1
             let answer = await check(
-                url, timeout: FreshURLRetry.requestTimeout(remaining: remaining, cap: requestTimeout))
+                url, timeout: FreshURLRetry.requestTimeout(remaining: remaining, cap: requestTimeout), http: http)
             let served = (200..<300).contains(answer.status ?? 0)
             return (
                 answer.status ?? 0, !served && FreshURLRetry.isRetryable(status: answer.status, error: answer.error)
@@ -36,16 +35,18 @@ enum CDNReadiness {
     }
 
     /// One check (no waiting) whether the CDN serves `url`.
-    static func isServed(_ url: URL) async -> Bool {
-        (200..<300).contains(await check(url, timeout: requestTimeout).status ?? 0)
+    static func isServed(_ url: URL, http: any MediaHTTP) async -> Bool {
+        (200..<300).contains(await check(url, timeout: requestTimeout, http: http).status ?? 0)
     }
 
-    private static func check(_ url: URL, timeout: TimeInterval) async -> (status: Int?, error: (any Error)?) {
+    private static func check(
+        _ url: URL, timeout: TimeInterval, http: any MediaHTTP
+    ) async -> (status: Int?, error: (any Error)?) {
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
         do {
-            let (_, response) = try await session.data(for: request)
+            let (_, response) = try await http.data(for: request, over: .ephemeral)
             return ((response as? HTTPURLResponse)?.statusCode, nil)
         } catch {
             return (nil, error)

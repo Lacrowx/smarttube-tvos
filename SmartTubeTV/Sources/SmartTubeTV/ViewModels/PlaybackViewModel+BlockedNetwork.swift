@@ -111,7 +111,7 @@ extension PlaybackViewModel {
             // The CDN refuses fresh URLs for a moment; wait until the top file is served.
             let ladder = solved.av1VideoLadder(maximumHeight: nil).compactMap(\.url)
             if !ladder.isEmpty {
-                let refused = await Self.refusedTop(of: ladder)
+                let refused = await Self.refusedTop(of: ladder, http: environment.http)
                 guard refused.count < ladder.count else {
                     blockedLog.error(
                         "\(route, privacy: .public): every AV1 file refused for \(videoId, privacy: .public)")
@@ -136,12 +136,13 @@ extension PlaybackViewModel {
 
     /// The URLs at the top of `ladder` (best first) the CDN refuses, up to the first one it
     /// serves: the top gets the usual wait for fresh URLs, the rest one check each.
-    private static func refusedTop(of ladder: [URL]) async -> [URL] {
+    private static func refusedTop(of ladder: [URL], http: any MediaHTTP) async -> [URL] {
         var refused: [URL] = []
         for (index, url) in ladder.enumerated() {
             let served =
                 index == 0
-                ? (200..<300).contains(await CDNReadiness.waitUntilServed(url)) : await CDNReadiness.isServed(url)
+                ? (200..<300).contains(await CDNReadiness.waitUntilServed(url, http: http))
+                : await CDNReadiness.isServed(url, http: http)
             if served { break }
             blockedLog.notice("refused: \(url.host() ?? "?", privacy: .public) rung \(index + 1)/\(ladder.count)")
             refused.append(url)
@@ -198,7 +199,8 @@ extension PlaybackViewModel {
         }
         guard
             let server = await WebMRemuxServer.prepare(
-                ladder: ladder, hdr: hdr, audio: audio, userAgent: InnerTubeClients.MWEB.userAgent),
+                ladder: ladder, hdr: hdr, audio: audio,
+                client: .init(userAgent: InnerTubeClients.MWEB.userAgent, http: environment.http)),
             let playlistURL = await server.start(atSeconds: session.savedPositionToRestore)
         else {
             logStep("[\(label)] server could not start", failed: true)

@@ -70,7 +70,7 @@ extension PlaybackViewModel {
             logStep("[recovery] no other server for \(video.id)")
             return
         }
-        let speed = await Self.downloadSpeed(of: mirror)
+        let speed = await Self.downloadSpeed(of: mirror, in: environment)
         guard speed > max(bestBitrate, slowSpeed * 2) else {
             logStep("[recovery] \(mirror.host() ?? "?") isn't faster: \(Int(speed / 1000)) kbit/s")
             return
@@ -94,7 +94,7 @@ extension PlaybackViewModel {
         guard let variant = hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
         var request = URLRequest(url: variant, timeoutInterval: 8)
         request.setValue(InnerTubeClients.VisionOS.userAgent, forHTTPHeaderField: "User-Agent")
-        guard let (data, _) = try? await URLSession.shared.data(for: request) else { return nil }
+        guard let (data, _) = try? await environment.http.data(for: request, over: .shared) else { return nil }
         let lines = String(bytes: data, encoding: .utf8)?.split(whereSeparator: \.isNewline) ?? []
         let segments = lines.filter { $0.hasPrefix("https://") }
         // One from the middle: an intro's can be too small to time.
@@ -103,17 +103,15 @@ extension PlaybackViewModel {
     }
 
     /// Bits per second of a test download of up to 4 MB, 0 when it fails.
-    nonisolated private static func downloadSpeed(of url: URL) async -> Double {
+    nonisolated private static func downloadSpeed(of url: URL, in environment: PlaybackEnvironment) async -> Double {
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue(InnerTubeClients.VisionOS.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("bytes=0-4194303", forHTTPHeaderField: "Range")
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
-        let start = ContinuousClock.now
-        guard let (data, response) = try? await session.data(for: request),
+        let start = environment.clock.now()
+        guard let (data, response) = try? await environment.http.data(for: request, over: .fresh),
             let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
         else { return 0 }
-        let elapsed = start.duration(to: .now) / .seconds(1)
+        let elapsed = start.duration(to: environment.clock.now()) / .seconds(1)
         return elapsed > 0 ? Double(data.count) * 8 / elapsed : 0
     }
 }

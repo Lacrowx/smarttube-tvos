@@ -79,7 +79,7 @@ extension PlaybackViewModel {
         let videoAsset = AVURLAsset(url: videoURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
         let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
         playerLog.notice("[prefetch] pre-warming tracks for preferredQuality=\(maxH)p (itag=\(itag))")
-        if let box = await LoadedTracks.load(video: videoAsset, audio: audioAsset, timeout: .seconds(60)),
+        if let box = await loadTracks(video: videoAsset, audio: audioAsset, timeout: .seconds(60)),
             !box.video.isEmpty, !box.audio.isEmpty
         {
             AVAssetTrackCache.shared.store(

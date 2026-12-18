@@ -9,8 +9,8 @@ extension PlaybackViewModel {
     /// Empty when only the regular H.264 path applies.
     private var tvCodecPlaybackOrder: [AppSettings.TVVideoCodec] {
         settings.tvVideoCodec.playbackOrder(
-            vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
-            av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
+            vp9Supported: environment.decoders.vp9(),
+            av1Supported: environment.decoders.av1())
     }
 
     /// Starts the VisionOS player request for `tryTVPreferredCodecPlayback`, so it runs
@@ -61,8 +61,8 @@ extension PlaybackViewModel {
         let order =
             session.blockedWithoutHLS && tvCodecPlaybackOrder.isEmpty
             ? AppSettings.TVVideoCodec.av1.playbackOrder(
-                vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
-                av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
+                vp9Supported: environment.decoders.vp9(),
+                av1Supported: environment.decoders.av1())
             : tvCodecPlaybackOrder
         if order.first != choice, choice != .h264 {
             logStep(
@@ -110,7 +110,7 @@ extension PlaybackViewModel {
             logStep("[VisionOS] blocked and no TV sign-in formats — falling back")
             return false
         }
-        if HLSPlaybackPolicy.av1DecoderAvailable, !Self.forcesWebMRemux,
+        if environment.decoders.av1(), !Self.forcesWebMRemux,
             await tryAV1UHDPlayback(video: video, info: signedInInfo, whileBlocked: true)
         {
             return true
@@ -158,7 +158,7 @@ extension PlaybackViewModel {
         let urls = ladder.compactMap(\.url) + [audioURL] + [previewFormat?.url].compactMap(\.self)
         let indexes = await withTaskGroup(of: (URL, DASHSegmentIndex?).self) { group in
             for url in urls {
-                group.addTask { (url, await Self.fetchDASHIndex(url)) }
+                group.addTask { [http = environment.http] in (url, await Self.fetchDASHIndex(url, http: http)) }
             }
             var result: [URL: DASHSegmentIndex] = [:]
             for await (url, index) in group { result[url] = index }
@@ -257,11 +257,11 @@ extension PlaybackViewModel {
     }
 
     /// Reads the init section and `sidx` index from the start of a DASH file.
-    nonisolated private static func fetchDASHIndex(_ url: URL) async -> DASHSegmentIndex? {
+    nonisolated private static func fetchDASHIndex(_ url: URL, http: any MediaHTTP) async -> DASHSegmentIndex? {
         var request = URLRequest(url: url, timeoutInterval: 5)
         request.setValue(InnerTubeClients.VisionOS.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("bytes=0-262143", forHTTPHeaderField: "Range")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await http.data(for: request, over: .shared),
             let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
         else { return nil }
         return DASHSegmentIndex.parse(data)

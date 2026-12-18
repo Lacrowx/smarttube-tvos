@@ -21,7 +21,7 @@ extension PlaybackViewModel {
     /// The first pass reuses the VisionOS answer this load already has (the stand-in for an
     /// iOS answer without URLs, or the VP9/AV1 path's); a later pass asks again for fresh URLs.
     func exhaustiveRetry(video: Video, originalError: Error?) async {
-        let deadline = ContinuousClock.now + fallbackCascadeDeadline
+        let deadline = environment.clock.now() + fallbackCascadeDeadline
         var pass = 1
         passes: while true {
             guard isCurrentLoad(video) else { return }
@@ -53,7 +53,7 @@ extension PlaybackViewModel {
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
                     logStep("[\(String(describing: source))] player request failed: \(error)")
                 }
-                guard ContinuousClock.now < deadline else {
+                guard environment.clock.now() < deadline else {
                     logStep("❌ fallback cascade out of time after \(String(describing: source))", failed: true)
                     break passes
                 }
@@ -101,7 +101,7 @@ extension PlaybackViewModel {
     /// already running, then asks AndroidVR again (`upgradeToAdaptive`).
     func backgroundQualityUpgrade(video: Video) async {
         // Stabilisation delay — let readyToPlay fire and playback begin before replacing the item.
-        try? await Task.sleep(for: PlaybackTuning.progressiveUpgradeDelay)
+        await environment.clock.sleep(PlaybackTuning.progressiveUpgradeDelay)
         guard isCurrentLoad(video) else {
             playerLog.notice("[VR→HLS/upgrade] video changed — cancelling quality upgrade")
             return
@@ -155,7 +155,7 @@ extension PlaybackViewModel {
         let position = progressive.currentTime().seconds
         logStep("[upgrade] back to the progressive file at \(Int(position))s")
         isSwappingItem = true
-        player.replaceCurrentItem(with: progressive)
+        stage.replaceCurrentItem(with: progressive)
         isSwappingItem = false
         if position.isFinite, position > 0.5 { seek(to: position) }
         // Stopped or suspended meanwhile: the player resumes it, if at all.

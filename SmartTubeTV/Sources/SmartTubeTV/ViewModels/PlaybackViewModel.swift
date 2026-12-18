@@ -219,7 +219,8 @@ public final class PlaybackViewModel {
 
     // MARK: - AVPlayer
 
-    public let player = AVPlayer()
+    let stage = PlayerStage()
+    public var player: AVPlayer { stage.player }
     @ObservationIgnored nonisolated(unsafe) var timeObserver: Any?
     @ObservationIgnored nonisolated(unsafe) var audioSessionObserver: Any?
     @ObservationIgnored nonisolated(unsafe) var rateObserver: NSKeyValueObservation?
@@ -356,6 +357,7 @@ public final class PlaybackViewModel {
     let preloadCache: any PlaybackPreloadCache
     let sponsorBlock: SponsorBlockService
     let deArrow: DeArrowService
+    let environment: PlaybackEnvironment
     public var settings: AppSettings
     /// Saves a caption language pick to the app's settings (the view wires it to the store);
     /// `settings` is only this player's copy.
@@ -363,12 +365,13 @@ public final class PlaybackViewModel {
     var hasAuthToken: Bool = false
     var currentAuthToken: String?
 
-    public init(
+    init(
         api: any InnerTubeAPIProtocol = InnerTubeAPI(),
         preloadCache: any PlaybackPreloadCache = VideoPreloadCache.shared,
         sponsorBlock: SponsorBlockService = SponsorBlockService(),
         deArrow: DeArrowService = .shared,
-        settings: AppSettings = AppSettings()
+        settings: AppSettings = AppSettings(),
+        environment: PlaybackEnvironment = PlaybackEnvironment()
     ) {
         self.api = api
         self.preloadCache = preloadCache
@@ -376,12 +379,13 @@ public final class PlaybackViewModel {
         self.sponsorBlock = sponsorBlock
         self.deArrow = deArrow
         self.settings = settings
+        self.environment = environment
 
         // Create managers before any other setup (they hold no back-references yet).
         let sbm = SponsorBlockSkipManager()
         let cam = CaptionsManager()
-        let aqm = PlaybackQualityManager(player: player)
-        let atm = AudioTrackManager(player: player)
+        let aqm = PlaybackQualityManager(player: stage, environment: environment)
+        let atm = AudioTrackManager(player: stage.player)
         self.sponsorBlockManager = sbm
         self.captionsManager = cam
         self.qualityManager = aqm

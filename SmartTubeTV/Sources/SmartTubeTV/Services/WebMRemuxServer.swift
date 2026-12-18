@@ -28,6 +28,12 @@ final class WebMRemuxServer: @unchecked Sendable {
         let codec: String
     }
 
+    /// How the files are downloaded.
+    struct Client {
+        let userAgent: String
+        let http: any MediaHTTP
+    }
+
     struct SegmentKey: Hashable, Sendable {
         let variant: Int
         let number: Int
@@ -36,7 +42,7 @@ final class WebMRemuxServer: @unchecked Sendable {
 
     let variants: [Variant]
     private let audio: Audio
-    let userAgent: String
+    let client: Client
     /// Playlists, built once: they never change while the server runs.
     private let mediaPlaylists: [[UInt8]]
     private let audioPlaylist: [UInt8]
@@ -53,10 +59,12 @@ final class WebMRemuxServer: @unchecked Sendable {
     private static let cacheLimit = 4
 
     /// Internal (not private) for tests; the app builds servers with `prepare`.
-    init(variants: [Variant], audio: Audio, userAgent: String) {
+    init(
+        variants: [Variant], audio: Audio, userAgent: String, http: any MediaHTTP = URLSessionMediaHTTP()
+    ) {
         self.variants = variants
         self.audio = audio
-        self.userAgent = userAgent
+        client = Client(userAgent: userAgent, http: http)
         mediaPlaylists = variants.map { Array(WebMRemuxPlaylists.media(segments: $0.segments).utf8) }
         audioPlaylist = Array(DASHToHLS.mediaPlaylist(url: audio.url, index: audio.index).utf8)
         multivariantWithoutStart = Self.multivariant(variants: variants, audio: audio)
@@ -67,19 +75,19 @@ final class WebMRemuxServer: @unchecked Sendable {
     /// Reads the WebM headers of `ladder` and the audio file's index; nil when none of the
     /// video files or the audio can be read.
     static func prepare(
-        ladder: [VideoFormat], hdr: Bool, audio audioFormat: VideoFormat, userAgent: String
+        ladder: [VideoFormat], hdr: Bool, audio audioFormat: VideoFormat, client: Client
     ) async
         -> WebMRemuxServer?
     {
         guard let audioURL = audioFormat.url,
             let audioCodec = DASHToHLS.codecs(fromMimeType: audioFormat.mimeType)
         else { return nil }
-        async let audioIndex = fetchAudioIndex(audioURL, userAgent: userAgent)
+        async let audioIndex = fetchAudioIndex(audioURL, client: client)
         let variants = await withTaskGroup(of: Variant?.self) { group in
             for format in ladder {
                 guard let url = format.url else { continue }
                 group.addTask {
-                    guard let index = await fetchIndex(url, userAgent: userAgent) else { return nil }
+                    guard let index = await fetchIndex(url, client: client) else { return nil }
                     let configuration = VP9Configuration(index: index, hdr: hdr)
                     return Variant(
                         format: format, url: url, index: index, configuration: configuration,
@@ -100,7 +108,8 @@ final class WebMRemuxServer: @unchecked Sendable {
             "prepared \(variants.map { "\($0.index.height)p \($0.configuration.codecString)" }, privacy: .public) cues=\(variants.first?.index.cues.count ?? 0)"
         )
         return WebMRemuxServer(
-            variants: variants, audio: Audio(url: audioURL, index: audioIndex, codec: audioCodec), userAgent: userAgent)
+            variants: variants, audio: Audio(url: audioURL, index: audioIndex, codec: audioCodec),
+            userAgent: client.userAgent, http: client.http)
     }
 
     // MARK: Serving
@@ -289,7 +298,7 @@ final class WebMRemuxServer: @unchecked Sendable {
         let started = Date()
         guard
             let data = await Self.fetchParallel(
-                variant.url, start: segment.start, end: segment.end, userAgent: userAgent)
+                variant.url, start: segment.start, end: segment.end, client: client)
         else {
             remuxLog.error("segment \(variant.index.height)p #\(key.number) fetch failed or cancelled")
             return nil

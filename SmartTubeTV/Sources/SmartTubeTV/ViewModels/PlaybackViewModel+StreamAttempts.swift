@@ -3,8 +3,6 @@ import SmartTubeCore
 import os
 
 private let playerLog = AppLogger(category: "Player")
-/// One session for every `rqh=1` probe: a session per probe is never freed.
-private let rqhProbeSession = URLSession(configuration: .ephemeral)
 
 // MARK: - Stream attempts
 //
@@ -23,7 +21,7 @@ extension PlaybackViewModel {
         let isHLSManifest = attempt.isHLS
         let hlsPolicy = HLSPlaybackPolicy.resolve(
             source: attempt.source, isHLS: isHLSManifest,
-            allowsVP9: settings.tvVideoCodec != .h264 && HLSPlaybackPolicy.vp9DecoderAvailable,
+            allowsVP9: settings.tvVideoCodec != .h264 && environment.decoders.vp9(),
             allowsHDR: AVPlayer.eligibleForHDRPlayback
         )
         let newFormats = hlsPolicy.menuFormats(from: info.formats)
@@ -139,8 +137,8 @@ extension PlaybackViewModel {
         item.audioTimePitchAlgorithm = .spectral
         // Short startup buffer; reset to system default after readyToPlay.
         item.preferredForwardBufferDuration = 0.5
-        Task { [weak item] in
-            try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
+        Task { [weak item, clock = environment.clock] in
+            await clock.sleep(PlaybackTuning.startupBufferResetDelay)
             item?.preferredForwardBufferDuration = 0
         }
         if applyHLSHints {
@@ -157,10 +155,10 @@ extension PlaybackViewModel {
                 playerLog.notice("[\(label)] HLS ABR hints cleared (Auto quality, unconstrained)")
             }
         }
-        player.replaceCurrentItem(with: item)
+        stage.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
 
-        for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
+        for await status in environment.statusStream(of: item) {
             switch status {
             case .readyToPlay:
                 guard isCurrentLoad(video) else { return false }
@@ -234,7 +232,7 @@ extension PlaybackViewModel {
             probeReq.setValue(ua, forHTTPHeaderField: "User-Agent")
             probeReq.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
             probeReq.timeoutInterval = PlaybackTuning.rqhProbeTimeout / .seconds(1)
-            if let (_, probeResp) = try? await rqhProbeSession.data(for: probeReq),
+            if let (_, probeResp) = try? await environment.http.data(for: probeReq, over: .ephemeral),
                 let http = probeResp as? HTTPURLResponse
             {
                 if http.statusCode == 403 || http.statusCode == 401 {
@@ -269,7 +267,7 @@ extension PlaybackViewModel {
                 let timeout =
                     profile.exemptFromRqh
                     ? PlaybackTuning.rqhExemptTrackLoadTimeout : PlaybackTuning.compositionTrackLoadTimeout
-                if let box = await LoadedTracks.load(video: videoAsset, audio: audioAsset, timeout: timeout) {
+                if let box = await loadTracks(video: videoAsset, audio: audioAsset, timeout: timeout) {
                     vTracks = box.video
                     aTracks = box.audio
                 } else {
@@ -319,6 +317,10 @@ extension PlaybackViewModel {
         }
     }
 
+    func loadTracks(video: AVURLAsset, audio: AVURLAsset, timeout: Duration) async -> LoadedTracks? {
+        await environment.tracks.load(video: video, audio: audio, timeout: timeout, clock: environment.clock)
+    }
+
     /// The player answer, quality menu and captions of a composition about to play.
     private func adoptCompositionInfo(_ info: PlayerInfo, label: String) {
         playerInfo = info
@@ -346,8 +348,8 @@ extension PlaybackViewModel {
         compositeItem.audioTimePitchAlgorithm = .spectral
         // Short startup buffer (0.5 s), reset after startup, as in the HLS paths.
         compositeItem.preferredForwardBufferDuration = 0.5
-        Task { [weak compositeItem] in
-            try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
+        Task { [weak compositeItem, clock = environment.clock] in
+            await clock.sleep(PlaybackTuning.startupBufferResetDelay)
             compositeItem?.preferredForwardBufferDuration = 0
         }
         // Guard cancellation and video identity before touching the player.
@@ -357,10 +359,10 @@ extension PlaybackViewModel {
             )
             return false
         }
-        player.replaceCurrentItem(with: compositeItem)
+        stage.replaceCurrentItem(with: compositeItem)
         itemObserverTask?.cancel()
 
-        for await status in compositeItem.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
+        for await status in environment.statusStream(of: compositeItem) {
             switch status {
             case .readyToPlay:
                 guard isCurrentLoad(video) else { return false }

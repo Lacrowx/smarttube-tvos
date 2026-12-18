@@ -36,7 +36,7 @@ extension PlaybackViewModel {
                 playerLog.notice("⚡ [quality/DASH] loadTracks cache hit (itag=\(videoItag)) — skipping CDN round-trip")
             } else {
                 do {
-                    if let box = await LoadedTracks.load(video: videoAsset, audio: audioAsset, timeout: .seconds(10)) {
+                    if let box = await loadTracks(video: videoAsset, audio: audioAsset, timeout: .seconds(10)) {
                         vTracks = box.video
                         aTracks = box.audio
                         AVAssetTrackCache.shared.store(
@@ -87,11 +87,11 @@ extension PlaybackViewModel {
             let compositeItem = AVPlayerItem(asset: composition)
             isQualityChangePending = true
             isSwappingItem = true
-            player.replaceCurrentItem(with: compositeItem)
+            stage.replaceCurrentItem(with: compositeItem)
             isSwappingItem = false
             itemObserverTask?.cancel()
 
-            for await status in compositeItem.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
+            for await status in environment.statusStream(of: compositeItem) {
                 switch status {
                 case .readyToPlay:
                     guard isCurrentLoad(video) else { return }

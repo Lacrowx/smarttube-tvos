@@ -147,8 +147,8 @@ extension PlaybackViewModel {
                     let item = self.player.currentItem
                     let generation = self.session.generation
                     if recoveryCount <= 3 {
-                        Task { @MainActor [weak self] in
-                            try? await Task.sleep(for: PlaybackTuning.stallSelfHealWait)
+                        Task { @MainActor [weak self, clock = self.environment.clock] in
+                            await clock.sleep(PlaybackTuning.stallSelfHealWait)
                             guard let self, !self.isPlaying, self.player.rate == 0,
                                 !self.isQualityChangePending, !self.isSwappingItem, self.rateObserver === observer,
                                 self.player.currentItem === item, self.session.generation == generation

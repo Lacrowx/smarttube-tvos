@@ -47,7 +47,7 @@ extension PlaybackViewModel {
         if let parked = parkedVideoId,
             parked == video.id,
             let parkedItem = player.currentItem,
-            parkedItem.status == .readyToPlay
+            environment.itemStatuses.status(of: parkedItem) == .readyToPlay
         {
             // The parked item plays on, so its session (route, answers) stays, under a new
             // generation: tasks still running for the last load must not write this one's state.
@@ -81,7 +81,7 @@ extension PlaybackViewModel {
         session = PlaybackSession(generation: session.generation &+ 1)
         // Different video or parked item expired — clear parked state and tear down old item.
         if parkedVideoId != nil {
-            player.replaceCurrentItem(with: nil)
+            stage.replaceCurrentItem(with: nil)
             parkedVideoId = nil
         }
 
@@ -110,7 +110,7 @@ extension PlaybackViewModel {
         // Stop and clear the current item immediately so the previous frame
         // is not visible while the next video is loading.
         player.pause()
-        player.replaceCurrentItem(with: nil)
+        stage.replaceCurrentItem(with: nil)
         isPlaying = false
         videoEnded = false
         wasPlayingBeforeSuspend = false

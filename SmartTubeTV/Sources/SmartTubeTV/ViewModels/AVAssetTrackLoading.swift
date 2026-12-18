@@ -10,13 +10,29 @@ struct LoadedTracks: @unchecked Sendable {
     let audio: [AVAssetTrack]
 }
 
+/// Where a composition's tracks come from.
+protocol TrackSource: Sendable {
+    func load(
+        video: AVURLAsset, audio: AVURLAsset, timeout: Duration, clock: PlaybackClock
+    ) async -> LoadedTracks?
+}
+
+struct AssetTracks: TrackSource {
+    func load(
+        video: AVURLAsset, audio: AVURLAsset, timeout: Duration, clock: PlaybackClock
+    ) async -> LoadedTracks? {
+        await LoadedTracks.load(video: video, audio: audio, timeout: timeout, clock: clock)
+    }
+}
+
 extension LoadedTracks {
     /// Loads `videoAsset`'s video tracks and `audioAsset`'s audio tracks, or returns `nil`
     /// when either load fails or `timeout` passes first. The load and the timer run in
     /// detached tasks so main-actor pressure cannot hold them up, and a CDN that holds the
     /// connection open cannot stall the caller beyond `timeout`.
     static func load(
-        video videoAsset: AVURLAsset, audio audioAsset: AVURLAsset, timeout: Duration
+        video videoAsset: AVURLAsset, audio audioAsset: AVURLAsset, timeout: Duration,
+        clock: PlaybackClock = PlaybackClock()
     ) async
         -> LoadedTracks?
     {
@@ -33,7 +49,7 @@ extension LoadedTracks {
         }
         // After either task finishes the stream, the other's yield and finish do nothing.
         Task.detached {
-            try? await Task.sleep(for: timeout)
+            await clock.sleep(timeout)
             continuation.yield(nil)
             continuation.finish()
         }

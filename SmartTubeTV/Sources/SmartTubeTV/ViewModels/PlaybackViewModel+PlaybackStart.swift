@@ -91,7 +91,7 @@ extension PlaybackViewModel {
     /// still unexpected (`rateDropIsUnexpected`), flushes the pipeline with a near-zero seek and
     /// restores the rate.
     private func nudgeAfterStall(_ item: AVPlayerItem, recovery: Int) async {
-        try? await Task.sleep(for: PlaybackTuning.stallSelfHealWait)
+        await environment.clock.sleep(PlaybackTuning.stallSelfHealWait)
         guard !Task.isCancelled, item === player.currentItem, rateDropIsUnexpected(newRate: player.rate),
             !isQualityChangePending
         else { return }

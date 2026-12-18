@@ -7,10 +7,10 @@ private let playerLog = AppLogger(category: "Player")
 // MARK: - Player Abstraction
 
 /// Lets tests replace items without real playback.
+@MainActor
 protocol PlayerItemSwappable: AnyObject {
     func replaceCurrentItem(with item: AVPlayerItem?)
 }
-extension AVPlayer: PlayerItemSwappable {}
 
 // MARK: - QualityContext
 
@@ -109,13 +109,13 @@ final class PlaybackQualityManager {
 
     @ObservationIgnored weak var delegate: (any QualityDelegate)?
     let player: any PlayerItemSwappable
-    @ObservationIgnored let session: URLSession
+    @ObservationIgnored let environment: PlaybackEnvironment
 
     // MARK: - Init
 
-    init(player: any PlayerItemSwappable, session: URLSession = .shared) {
+    init(player: any PlayerItemSwappable, environment: PlaybackEnvironment = PlaybackEnvironment()) {
         self.player = player
-        self.session = session
+        self.environment = environment
     }
 
     // MARK: - Interface
@@ -222,8 +222,8 @@ final class PlaybackQualityManager {
         item.audioTimePitchAlgorithm = .spectral
         // Reduce startup latency after a quality switch: play as soon as 2 s is buffered.
         item.preferredForwardBufferDuration = 2.0
-        Task { [weak item] in
-            try? await Task.sleep(for: PlaybackTuning.startupBufferResetDelay)
+        Task { [weak item, clock = environment.clock] in
+            await clock.sleep(PlaybackTuning.startupBufferResetDelay)
             item?.preferredForwardBufferDuration = 0
         }
         let requestedCap = quality.maxHeight
@@ -231,8 +231,8 @@ final class PlaybackQualityManager {
             hlsPlaybackMaximumHeight.map { min(requestedCap ?? $0, $0) }
             ?? requestedCap
         applyABRHints(to: item, cap: effectiveCap)
-        itemObserverTask = Task { [weak self, deadline = itemReadyDeadline] in
-            for await status in item.statusStream(timeout: deadline) {
+        itemObserverTask = Task { [weak self, environment = self.environment, deadline = itemReadyDeadline] in
+            for await status in environment.statusStream(of: item, timeout: deadline) {
                 guard let self, !Task.isCancelled else { return }
                 switch status {
                 case .readyToPlay:
@@ -439,7 +439,7 @@ final class PlaybackQualityManager {
         request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
         request.setValue("https://www.youtube.com/", forHTTPHeaderField: "Referer")
         request.timeoutInterval = 8
-        guard let (data, _) = try? await self.session.data(for: request),
+        guard let (data, _) = try? await environment.http.data(for: request, over: .shared),
             let text = String(data: data, encoding: .utf8)
         else {
             playerLog.notice("HLS manifest fetch failed — showing all quality options")
@@ -483,8 +483,8 @@ final class PlaybackQualityManager {
         item.preferredMaximumResolution = CGSize(width: 1920, height: 1080)
         item.preferredPeakBitRate = peakBitRate(for: 1080)
         itemObserverTask?.cancel()
-        itemObserverTask = Task { [weak self, deadline = itemReadyDeadline] in
-            for await status in item.statusStream(timeout: deadline) {
+        itemObserverTask = Task { [weak self, environment = self.environment, deadline = itemReadyDeadline] in
+            for await status in environment.statusStream(of: item, timeout: deadline) {
                 guard let self, !Task.isCancelled else { return }
                 switch status {
                 case .readyToPlay:
@@ -515,7 +515,7 @@ final class PlaybackQualityManager {
     /// A switch whose item stayed neither ready nor failed past `itemReadyDeadline` fails like a
     /// refused one: fresh stream URLs and a reload where it stopped (`.retry403Recovery`).
     private func failSwitchIfNotReady(_ item: AVPlayerItem, quality: AppSettings.VideoQuality) async {
-        guard !Task.isCancelled, item.status == .unknown else { return }
+        guard !Task.isCancelled, environment.itemStatuses.status(of: item) == .unknown else { return }
         playerLog.error("❌ Quality-switch item not ready after \(itemReadyDeadline) — re-fetching player info")
         let timedOut = NSError(
             domain: NSURLErrorDomain, code: NSURLErrorNoPermissionsToReadFile,

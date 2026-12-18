@@ -117,10 +117,10 @@ extension PlaybackViewModel {
         if route?.audioOnly != true { session.videoItemBeforeAudioOnly = player.currentItem }
         route?.audioOnly = true
         session.audioOnlyStreamURL = url
-        player.replaceCurrentItem(with: item)
+        stage.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
-        itemObserverTask = loadBoundTask { [weak self] in
-            for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
+        itemObserverTask = loadBoundTask { [weak self, environment = self.environment] in
+            for await status in environment.statusStream(of: item) {
                 guard let self, item === self.player.currentItem, self.isCurrentLoad(video) else { return }
                 switch status {
                 case .readyToPlay:
@@ -145,7 +145,8 @@ extension PlaybackViewModel {
                 }
             }
             // Neither ready nor failed by the deadline: handled as a failure.
-            guard let self, item.status == .unknown, item === self.player.currentItem, self.isCurrentLoad(video)
+            guard let self, environment.itemStatuses.status(of: item) == .unknown, item === self.player.currentItem,
+                self.isCurrentLoad(video)
             else { return }
             self.logStep("❌ Audio-only AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout)", failed: true)
             await self.audioOnlyItemFailed(startedAt: seekTime, liveToggle: liveToggle)
@@ -174,7 +175,9 @@ extension PlaybackViewModel {
     /// Only without that item (it failed) does YouTube's HLS stream reload. An item replaced
     /// before it was ready still has to end the load and leave its fast-start quality.
     private func returnToVideo(at time: TimeInterval) async {
-        guard let videoItem = session.videoItemBeforeAudioOnly, videoItem.status != .failed else {
+        guard let videoItem = session.videoItemBeforeAudioOnly,
+            environment.itemStatuses.status(of: videoItem) != .failed
+        else {
             if isLoading {
                 session.savedPositionToRestore = time
                 reloadAfterPrimaryFailure(error: session.videoItemBeforeAudioOnly?.error)
@@ -185,7 +188,7 @@ extension PlaybackViewModel {
         }
         session.videoItemBeforeAudioOnly = nil
         isSwappingItem = true
-        player.replaceCurrentItem(with: videoItem)
+        stage.replaceCurrentItem(with: videoItem)
         isSwappingItem = false
         if isPlaying { player.rate = Float(effectivePlaybackSpeed) }
         guard !awaitsQualityRamp(videoItem) else {
