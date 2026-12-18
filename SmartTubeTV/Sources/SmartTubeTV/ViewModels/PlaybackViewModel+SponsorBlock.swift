@@ -8,10 +8,10 @@ extension PlaybackViewModel {
 
     @discardableResult
     public func checkSponsorSkip(at time: TimeInterval) -> Bool {
-        sponsorBlockManager.checkSponsorSkip(at: time)
+        session.sponsorBlock.checkSponsorSkip(at: time)
     }
 
     public func skipToastSegment() {
-        sponsorBlockManager.skipToastSegment()
+        session.sponsorBlock.skipToastSegment()
     }
 }

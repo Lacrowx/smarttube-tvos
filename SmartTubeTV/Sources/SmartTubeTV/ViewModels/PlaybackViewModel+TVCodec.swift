@@ -135,7 +135,7 @@ extension PlaybackViewModel {
     private func tryAV1UHDPlayback(
         for load: PlaybackSession, info: PlayerInfo, whileBlocked: Bool = false
     ) async -> Bool {
-        let cap = effectiveQuality.maxHeight
+        let cap = load.quality.effectiveQuality.maxHeight
         // HDR videos only have 10-bit PQ AV1; keep those only when the display can show HDR.
         let hdrOK = AVPlayer.eligibleForHDRPlayback
         let ladder = info.av1VideoLadder(maximumHeight: cap, allowsHDR: hdrOK)
@@ -186,8 +186,8 @@ extension PlaybackViewModel {
         // The index fetches above may outlast this video's load.
         guard isCurrentLoad(load) else { return false }
         load.playerInfo = info
-        availableCaptions = info.captionTracks
-        autoApplyCaptionPreference(tracks: info.captionTracks)
+        load.captions.availableCaptions = info.captionTracks
+        autoApplyCaptionPreference(tracks: info.captionTracks, to: load)
         load.lastAttemptedStreamURL = ladder.first?.url
         // The loader is kept only once its item is the player's: a swap that aborts must leave
         // the current item with its own loader.
@@ -198,7 +198,7 @@ extension PlaybackViewModel {
             load.av1PlaylistLoader = loader
             // Quality menu = the AV1 variants in the playlist; picking one caps this item's
             // ABR in place (`PlaybackQualityManager.selectFormat(_:inPlace:)`).
-            availableFormats = ladder.filter { format in playlists.variants.contains { $0.height == format.height } }
+            load.quality.availableFormats = ladder.filter { playlists.heights.contains($0.height) }
             return true
         }
         if player.currentItem === item { load.av1PlaylistLoader = nil }
@@ -210,6 +210,7 @@ extension PlaybackViewModel {
         /// By name, as the variants refer to them.
         var texts: [String: String]
         var variants: [DASHToHLS.Variant] = []
+        var heights: Set<Int> { Set(variants.map(\.height)) }
         var previews: DASHToHLS.Variant?
     }
 

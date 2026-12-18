@@ -15,11 +15,11 @@ extension PlaybackViewModel {
 
     func attemptURL(_ url: URL, for load: PlaybackSession, info: PlayerInfo, attempt: StreamAttempt) async -> Bool {
         let label = attempt.description
+        let quality = load.quality
         load.logStep("[\(label)] trying \(url.logDescription)")
 
-        let isHLSManifest = attempt.isHLS
         let hlsPolicy = HLSPlaybackPolicy.resolve(
-            source: attempt.source, isHLS: isHLSManifest,
+            source: attempt.source, isHLS: attempt.isHLS,
             allowsVP9: settings.tvVideoCodec != .h264 && environment.decoders.vp9(),
             allowsHDR: AVPlayer.eligibleForHDRPlayback
         )
@@ -43,19 +43,19 @@ extension PlaybackViewModel {
         // appearing in the quality picker when they can never actually play.
         // Also reset for the tvOS VP9 stream: an earlier list's AV1 UHD entries would be
         // dropped by its codec filter below and hide the VP9 1440p/2160p entries.
-        let maxCurrentHeight = availableFormats.map(\.height).max() ?? 0
+        let maxCurrentHeight = quality.availableFormats.map(\.height).max() ?? 0
         let maxNewHeight = newFormats.map(\.height).max() ?? 0
         let isMuxedFallback = attempt.method == .muxed
-        if isMuxedFallback || hlsPolicy.keepsVP9 || newFormats.count > availableFormats.count
-            || maxNewHeight > maxCurrentHeight || availableFormats.isEmpty
+        if isMuxedFallback || hlsPolicy.keepsVP9 || newFormats.count > quality.availableFormats.count
+            || maxNewHeight > maxCurrentHeight || quality.availableFormats.isEmpty
         {
-            availableFormats = newFormats
+            quality.availableFormats = newFormats
         }
         playerLog.notice(
-            "[\(label)] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
+            "[\(label)] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(quality.availableFormats.count) maxH=\(quality.availableFormats.map(\.height).max() ?? 0)"
         )
-        availableCaptions = info.captionTracks
-        autoApplyCaptionPreference(tracks: info.captionTracks)
+        load.captions.availableCaptions = info.captionTracks
+        autoApplyCaptionPreference(tracks: info.captionTracks, to: load)
 
         var effectiveURL = url
         var applyHLSHints = false
@@ -66,21 +66,21 @@ extension PlaybackViewModel {
                     allVariantURLs.filter { $0.key <= cap }
                 } ?? allVariantURLs
             playerLog.notice(
-                "[\(label)] HLS: hlsURL=yes variantCount=\(variantURLs.count) effectiveQuality=\(effectiveQuality)")
+                "[\(label)] HLS: hlsURL=yes variantCount=\(variantURLs.count) effectiveQuality=\(quality.effectiveQuality)"
+            )
             if hlsPolicy.allowedVideoCodecs != nil {
-                availableFormats = availableFormats.filter { format in
+                quality.availableFormats = quality.availableFormats.filter { format in
                     hlsPolicy.allowsFormat(height: format.height, mimeType: format.mimeType)
                 }
             }
             if !variantURLs.isEmpty {
-                hlsVariantURLs = variantURLs
-                let playableFormats = availableFormats.filter { variantURLs.keys.contains($0.height) }
-                availableFormats = playableFormats
+                quality.hlsVariantURLs = variantURLs
+                quality.availableFormats = quality.availableFormats.filter { variantURLs.keys.contains($0.height) }
                 // Variant playlists play where the master stalls on manifest.googlevideo.com (needs session auth
                 // AVPlayer lacks); filtered or cached ones use the master.
                 // Per-video pick (when set) takes precedence over the persisted default —
                 // a mid-playback 403 recovery must not silently revert the user's choice.
-                let preferredMaxH = hlsPolicy.cappedHeight(requested: effectiveQuality.maxHeight)
+                let preferredMaxH = hlsPolicy.cappedHeight(requested: quality.effectiveQuality.maxHeight)
                 let chosen =
                     preferredMaxH
                     .flatMap { h in variantURLs.filter { $0.key <= h }.max(by: { $0.key < $1.key }) }
@@ -99,34 +99,34 @@ extension PlaybackViewModel {
             } else {
                 playerLog.notice("[\(label)] HLS manifest fetch returned 0 variants — using master as-is")
             }
-            qualityManager.configureHLSPlayback(
+            quality.configureHLSPlayback(
                 userAgent: hlsPolicy.userAgent,
                 maximumHeight: hlsPolicy.maximumHeight,
                 allowedVideoCodecs: hlsPolicy.allowedVideoCodecs
             )
-            qualityManager.setSelectedFormatForCurrentPreference()
+            quality.setSelectedFormatForCurrentPreference()
             applyHLSHints = true
         } else {
             playerLog.notice("[\(label)] non-HLS URL — no EXT-X-MEDIA, audio tracks will be unavailable")
         }
 
         load.lastAttemptedStreamURL = effectiveURL
-        let headers = StreamHeaders(userAgent: hlsPolicy.userAgent, fromYouTubePage: isHLSManifest)
+        let headers = StreamHeaders(userAgent: hlsPolicy.userAgent, fromYouTubePage: attempt.isHLS)
         let item: AVPlayerItem
         if applyHLSHints {
             // AVFoundation's native HLS sends our UA on manifest and segment requests.
-            let asset = qualityManager.makeHLSAsset(url: effectiveURL, options: headers.assetOptions)
+            let asset = quality.makeHLSAsset(url: effectiveURL, options: headers.assetOptions)
             playerLog.notice("[\(label)] HLS via AVURLAsset (native stack) url=\(effectiveURL.lastPathComponent)")
             item = AVPlayerItem(asset: asset)
         } else {
             item = AVPlayerItem(asset: AVURLAsset(url: effectiveURL, options: headers.assetOptions))
         }
         if applyHLSHints {
-            if let maxH = hlsPolicy.cappedHeight(requested: effectiveQuality.maxHeight) {
+            if let maxH = hlsPolicy.cappedHeight(requested: quality.effectiveQuality.maxHeight) {
                 item.preferredMaximumResolution = CGSize(width: CGFloat(maxH) * 4, height: CGFloat(maxH))
-                item.preferredPeakBitRate = peakBitRate(for: maxH)
+                item.preferredPeakBitRate = quality.peakBitRate(for: maxH)
                 playerLog.notice(
-                    "[\(label)] HLS ABR hints: maxH=\(maxH)p peakBitRate=\(peakBitRate(for: maxH) / 1_000_000)Mbps (master URL preserved)"
+                    "[\(label)] HLS ABR hints: maxH=\(maxH)p peakBitRate=\(quality.peakBitRate(for: maxH) / 1_000_000)Mbps (master URL preserved)"
                 )
             } else {
                 // Auto: remove all constraints so AVPlayer picks the best available variant.
@@ -168,7 +168,7 @@ extension PlaybackViewModel {
             let composition = try await composition(of: files, timeout: timeout)
             // Written only now: the probe and track loads above may outlast this video's load.
             guard isCurrentLoad(load) else { return false }
-            adoptCompositionInfo(info, label: label)
+            adoptCompositionInfo(info, for: load, label: label)
             load.lastAttemptedStreamURL = videoURL
             return await playPreparedItem(
                 AVPlayerItem(asset: composition), for: load, info: info, route: PlaybackRoute(.attempt(attempt)))
@@ -200,20 +200,22 @@ extension PlaybackViewModel {
     }
 
     /// The player answer, quality menu and captions of a composition about to play.
-    private func adoptCompositionInfo(_ info: PlayerInfo, label: String) {
-        playerInfo = info
+    private func adoptCompositionInfo(_ info: PlayerInfo, for load: PlaybackSession, label: String) {
+        load.playerInfo = info
         let newFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
         // Never reduce quality options — same policy as attemptURL.
-        let maxCurrentHeight = availableFormats.map(\.height).max() ?? 0
+        let maxCurrentHeight = load.quality.availableFormats.map(\.height).max() ?? 0
         let maxNewHeight = newFormats.map(\.height).max() ?? 0
-        if newFormats.count > availableFormats.count || maxNewHeight > maxCurrentHeight || availableFormats.isEmpty {
-            availableFormats = newFormats
+        if newFormats.count > load.quality.availableFormats.count || maxNewHeight > maxCurrentHeight
+            || load.quality.availableFormats.isEmpty
+        {
+            load.quality.availableFormats = newFormats
         }
         playerLog.notice(
-            "[\(label)] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
+            "[\(label)] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(load.quality.availableFormats.count) maxH=\(load.quality.availableFormats.map(\.height).max() ?? 0)"
         )
-        availableCaptions = info.captionTracks
-        autoApplyCaptionPreference(tracks: info.captionTracks)
+        load.captions.availableCaptions = info.captionTracks
+        autoApplyCaptionPreference(tracks: info.captionTracks, to: load)
     }
 
     /// Plays `item` for the load: true once it plays and the load's second phase has begun.

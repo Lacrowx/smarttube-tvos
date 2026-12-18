@@ -71,7 +71,9 @@ extension PlaybackViewModel {
         }
         let last = session
         last.end()
-        session = PlaybackSession(of: video, generation: last.generation &+ 1, api: api)
+        session = PlaybackSession(
+            of: video, generation: last.generation &+ 1, api: api, stage: stage, environment: environment)
+        session.attach(to: self)
         loadTitles(of: session)
         // Different video or parked item expired — clear parked state and tear down old item.
         if parkedVideoId != nil {
@@ -105,16 +107,12 @@ extension PlaybackViewModel {
         stage.removeItem()
         controlsVisible = false
         controlsTimer?.cancel()
-        sponsorBlockManager.reset()
-        captionsManager.reset()
-        audioManager.reset()
 
         // A reload of the same video is no step back.
         if addingCurrentToHistory, last.hasVideo, last.video.id != video.id {
             history.append(last.video)
         }
         hasPrevious = !history.isEmpty
-        qualityManager.reset()
         AVAssetTrackCache.shared.clear()
 
         // Show the loading spinner synchronously — set before the Task starts so the
@@ -235,13 +233,12 @@ extension PlaybackViewModel {
             }
             load.playerInfo = info
             load.iOSAnswered = !isVisionOSInfo && !load.blockedWithoutHLS
-            availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
+            load.quality.availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
             load.logStep(
-                "answer: \(info.formats.count) formats, \(availableFormats.count) in the menu, up to \(availableFormats.map(\.height).max() ?? 0)p, HLS \(info.hlsURL == nil ? "no" : "yes")"
+                "answer: \(info.formats.count) formats, \(load.quality.availableFormats.count) in the menu, up to \(load.quality.availableFormats.map(\.height).max() ?? 0)p, HLS \(info.hlsURL == nil ? "no" : "yes")"
             )
-            availableCaptions = info.captionTracks
-            autoApplyCaptionPreference(tracks: info.captionTracks)
-            selectedFormat = nil
+            load.captions.availableCaptions = info.captionTracks
+            autoApplyCaptionPreference(tracks: info.captionTracks, to: load)
 
             playerLog.notice(
                 "playerInfo: formats=\(info.formats.count) hlsURL=\(info.hlsURL?.logDescription ?? "nil") dashURL=\(info.dashURL?.logDescription ?? "nil")"
@@ -260,7 +257,6 @@ extension PlaybackViewModel {
             // Stale segments are applied immediately and revalidated in Phase 2.
             // When not cached, the fetch is deferred to Phase 2 (runs concurrently with
             // AVPlayer buffering) so it does not block the spinner.
-            sponsorSegments = []
             let channelIsExcluded =
                 load.video.channelId.map {
                     settings.sponsorBlockExcludedChannels.keys.contains($0)
@@ -277,7 +273,7 @@ extension PlaybackViewModel {
                         minDur > 0
                         ? cachedSegments.filter { ($0.end - $0.start) >= minDur }
                         : cachedSegments
-                    sponsorSegments = filtered
+                    load.sponsorBlock.sponsorSegments = filtered
                     let sbCacheLabel = isStaleSponsor ? "STALE" : "HIT"
                     playerLog.notice(
                         "[sponsorBlock] cache \(sbCacheLabel): \(cachedSegments.count) raw -> \(filtered.count) applied"
@@ -303,21 +299,21 @@ extension PlaybackViewModel {
             // Filter the picker to heights the HLS manifest offers; fetched in the background, off the critical path.
             if let hlsURL = info.hlsURL, !isVisionOSInfo {
                 load.run { [weak self] in
-                    let variantURLs = await self?.fetchHLSVariantURLs(url: hlsURL) ?? [:]
+                    let variantURLs = await load.quality.fetchHLSVariantURLs(url: hlsURL)
                     // A later load, or another route (VP9 and AV1 reach above the HLS stream's
                     // 1080p), may have moved on: these variants are not its quality menu.
                     guard let self, !variantURLs.isEmpty, self.isCurrentLoad(load),
                         load.route.map({ $0.stream == .regular(hls: true) }) ?? true
                     else { return }
-                    self.hlsVariantURLs = variantURLs
-                    let beforeCount = self.availableFormats.count
-                    self.availableFormats = PlaybackQualityManager.hlsQualityOptions(
-                        playable: self.availableFormats, response: info.formats, variants: variantURLs)
+                    load.quality.hlsVariantURLs = variantURLs
+                    let beforeCount = load.quality.availableFormats.count
+                    load.quality.availableFormats = PlaybackQualityManager.hlsQualityOptions(
+                        playable: load.quality.availableFormats, response: info.formats, variants: variantURLs)
                     playerLog.notice(
-                        "HLS variants (bg): \(variantURLs.keys.sorted().reversed()) — filtered quality picker \(beforeCount) → \(self.availableFormats.count) options"
+                        "HLS variants (bg): \(variantURLs.keys.sorted().reversed()) — filtered quality picker \(beforeCount) → \(load.quality.availableFormats.count) options"
                     )
-                    if let sel = self.selectedFormat, !variantURLs.keys.contains(sel.height) {
-                        self.selectedFormat = nil
+                    if let sel = load.quality.selectedFormat, !variantURLs.keys.contains(sel.height) {
+                        load.quality.selectedFormat = nil
                     }
                 }
             }
@@ -435,7 +431,7 @@ extension PlaybackViewModel {
         session.cancelTasks()
         cancelUpNext()
         // A quality switch under way: its new item's handlers would restart playback or a reload.
-        qualityManager.cancel()
+        session.quality.cancel()
         isQualityChangePending = false
         // Reset isLoading immediately so a same-video re-open via play() does not hit
         // the early-return guard in load() before the cancelled task cleans up.

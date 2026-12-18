@@ -23,15 +23,6 @@ public final class CaptionsManager {
 
     // MARK: - Interface
 
-    public func reset() {
-        availableCaptions = []
-        selectedCaption = nil
-        currentCaptionCue = nil
-        captionCues = []
-        captionFetchTask?.cancel()
-        captionFetchTask = nil
-    }
-
     public func cancel() {
         captionFetchTask?.cancel()
         captionFetchTask = nil

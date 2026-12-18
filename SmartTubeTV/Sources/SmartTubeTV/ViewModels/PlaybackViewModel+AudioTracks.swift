@@ -6,6 +6,6 @@ import SmartTubeCore
 extension PlaybackViewModel {
 
     public func selectAudioTrack(_ track: AudioTrack?) {
-        audioManager.selectAudioTrack(track)
+        session.audio.selectAudioTrack(track)
     }
 }

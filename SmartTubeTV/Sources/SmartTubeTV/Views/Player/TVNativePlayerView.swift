@@ -51,7 +51,7 @@ struct TVNativePlayerState: Equatable {
         selectedFormatID = vm.selectedFormat?.id
         audioTracks = vm.availableAudioTracks
         selectedAudioID = vm.selectedAudioTrack?.id
-        systemAudioMenuListsTracks = vm.audioManager.audioSelectionGroup != nil
+        systemAudioMenuListsTracks = vm.session.audio.audioSelectionGroup != nil
         captions = vm.availableCaptions
         selectedCaptionID = vm.selectedCaption?.id
         chapters = vm.chapters

@@ -31,8 +31,8 @@ extension PlaybackViewModel {
         let initialMaxH: Int
         if settings.preferredQuality != .auto, let h = settings.preferredQuality.maxHeight {
             initialMaxH = h
-            let matchingFormat = availableFormats.first { $0.height <= h }
-            selectedFormat = matchingFormat
+            let matchingFormat = load.quality.availableFormats.first { $0.height <= h }
+            load.quality.selectedFormat = matchingFormat
             playerLog.notice("Initial quality \(h)p — using master URL with ABR hints")
         } else {
             initialMaxH = 0  // unconstrained — resolved to .zero / 0 below
@@ -57,7 +57,7 @@ extension PlaybackViewModel {
             // possible. After .readyToPlay the hint is upgraded to the user's
             // preferred quality (see `rampQuality`).
             item.preferredMaximumResolution = Self.fastStartResolution
-            item.preferredPeakBitRate = peakBitRate(for: 360)
+            item.preferredPeakBitRate = load.quality.peakBitRate(for: 360)
             let target = initialMaxH > 0 ? "\(initialMaxH)p" : "Auto"
             playerLog.notice("[fast-start] initial ABR hint → 360p (preferred target: \(target))")
         }
@@ -99,14 +99,13 @@ extension PlaybackViewModel {
     /// for the same item.
     private func rampQuality(of item: AVPlayerItem, for load: PlaybackSession) {
         let height = settings.preferredQuality.maxHeight
-        Task { [weak self, weak item, clock = environment.clock] in
+        Task { [weak item, clock = environment.clock] in
             await clock.sleep(PlaybackTuning.fastStartRampDelay)
-            guard let self, !Task.isCancelled else { return }
             load.timeToHighQualityMs = Int(Date().timeIntervalSince(load.videoLoadStartedAt) * 1000)
             // The system's own buffer again, so scrubbing has enough lookahead.
             item?.preferredForwardBufferDuration = 0
             item?.preferredMaximumResolution = height.map { CGSize(width: $0 * 4, height: $0) } ?? .zero
-            item?.preferredPeakBitRate = height.map { self.peakBitRate(for: $0) } ?? 0
+            item?.preferredPeakBitRate = height.map { load.quality.peakBitRate(for: $0) } ?? 0
             playerLog.notice(
                 "[fast-start] ABR ramp → \(height.map { "\($0)p" } ?? "Auto (unconstrained)") + buffer unconstrained")
         }

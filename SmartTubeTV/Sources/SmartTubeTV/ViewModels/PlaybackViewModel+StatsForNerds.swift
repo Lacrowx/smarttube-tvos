@@ -18,7 +18,7 @@ extension PlaybackViewModel {
     private func selectedHLSVariantText(logEvent: AVPlayerItemAccessLogEvent?) -> String {
         guard let logEvent,
             let playlist = session.av1PlaylistLoader?.multivariantPlaylist
-                ?? qualityManager.currentHLSMultivariantManifest,
+                ?? session.quality.currentHLSMultivariantManifest,
             let variant = hlsVariant(forBandwidth: logEvent.indicatedBitrate, inMultivariant: playlist)
         else { return "—" }
         return variant.displayText
@@ -105,7 +105,7 @@ extension PlaybackViewModel {
             observedBitrate: observedBitrate,
             droppedFrames: droppedFrames,
             stalls: stalls,
-            pendingQualityLabel: qualityManager.pendingQualityLabel,
+            pendingQualityLabel: session.quality.pendingQualityLabel,
             timeToPlayMs: session.timeToPlayMs,
             timeToHighQualityMs: session.timeToHighQualityMs,
             cacheStatus: session.cacheStatusSummary,

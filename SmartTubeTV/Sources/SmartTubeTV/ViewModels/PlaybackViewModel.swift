@@ -17,56 +17,8 @@ private let playerLog = AppLogger(category: "Player")
 @Observable
 public final class PlaybackViewModel {
 
-    // MARK: - Sub-module managers
-    // Each manager owns a subset of playback state and exposes a narrow interface.
-    // PlaybackViewModel is the coordinator that injects dependencies and forwards calls.
-
-    let sponsorBlockManager: SponsorBlockSkipManager
-    let captionsManager: CaptionsManager
-    let audioManager: AudioTrackManager
-    let qualityManager: PlaybackQualityManager
-
     // MARK: - State
 
-    // MARK: - Forwarding computed properties (views unchanged)
-
-    public internal(set) var availableFormats: [VideoFormat] {
-        get { qualityManager.availableFormats }
-        set { qualityManager.availableFormats = newValue }
-    }
-    public internal(set) var selectedFormat: VideoFormat? {
-        get { qualityManager.selectedFormat }
-        set { qualityManager.selectedFormat = newValue }
-    }
-
-    public internal(set) var sponsorSegments: [SponsorSegment] {
-        get { sponsorBlockManager.sponsorSegments }
-        set { sponsorBlockManager.sponsorSegments = newValue }
-    }
-    public internal(set) var currentToastSegment: SponsorSegment? {
-        get { sponsorBlockManager.currentToastSegment }
-        set { sponsorBlockManager.currentToastSegment = newValue }
-    }
-    public internal(set) var availableCaptions: [CaptionTrack] {
-        get { captionsManager.availableCaptions }
-        set { captionsManager.availableCaptions = newValue }
-    }
-    public internal(set) var selectedCaption: CaptionTrack? {
-        get { captionsManager.selectedCaption }
-        set { captionsManager.selectedCaption = newValue }
-    }
-    public internal(set) var currentCaptionCue: CaptionCue? {
-        get { captionsManager.currentCaptionCue }
-        set { captionsManager.currentCaptionCue = newValue }
-    }
-    public internal(set) var availableAudioTracks: [AudioTrack] {
-        get { audioManager.availableAudioTracks }
-        set { audioManager.availableAudioTracks = newValue }
-    }
-    public internal(set) var selectedAudioTrack: AudioTrack? {
-        get { audioManager.selectedAudioTrack }
-        set { audioManager.selectedAudioTrack = newValue }
-    }
     public internal(set) var hasPrevious: Bool = false
     public var controlsVisible: Bool = false
     let comments: CommentsController
@@ -143,10 +95,6 @@ public final class PlaybackViewModel {
     /// Captures `isPlaying` at the start of an audio interruption so playback can be
     /// resumed on `.ended` only if it was actually playing before the call (#244).
     var wasPlayingBeforeInterruption: Bool = false
-    var hlsVariantURLs: [Int: URL] {
-        get { qualityManager.hlsVariantURLs }
-        set { qualityManager.hlsVariantURLs = newValue }
-    }
     var controlsTimer: Task<Void, Never>?
     let sleepTimer = SleepTimerController()
     /// The remote command targets this view model added (`addRemoteCommandTarget`).
@@ -208,16 +156,8 @@ public final class PlaybackViewModel {
         self.settings = settings
         self.environment = environment
 
-        // Create managers before any other setup (they hold no back-references yet).
-        let sbm = SponsorBlockSkipManager()
-        let cam = CaptionsManager()
-        let aqm = PlaybackQualityManager(player: stage, environment: environment)
-        let atm = AudioTrackManager(player: stage.player)
-        self.sponsorBlockManager = sbm
-        self.captionsManager = cam
-        self.qualityManager = aqm
-        self.audioManager = atm
-        self.session = PlaybackSession(of: PlaybackSession.noVideo, generation: 0, api: api)
+        self.session = PlaybackSession(
+            of: PlaybackSession.noVideo, generation: 0, api: api, stage: stage, environment: environment)
         self.comments = CommentsController(api: api)
 
         player.allowsExternalPlayback = true
@@ -237,11 +177,7 @@ public final class PlaybackViewModel {
         setupRemoteCommandCenter()
         observeFeedHideNotifications()
 
-        // Wire delegates (self is now fully initialised).
-        sbm.delegate = self
-        sbm.player = player
-        aqm.delegate = self
-        atm.delegate = self
+        session.attach(to: self)
     }
 
     isolated deinit {
@@ -292,10 +228,6 @@ extension PlaybackViewModel: SponsorBlockDelegate {
 extension PlaybackViewModel: QualityContext {}
 
 extension PlaybackViewModel: QualityEventHandler {
-    func loadAudioTracks(from item: AVPlayerItem) {
-        audioManager.loadAudioTracks(from: item)
-    }
-
     func qualityItemWillPlay(from url: URL) {
         logStep("[quality] trying \(url.logDescription)")
         session.lastAttemptedStreamURL = url
@@ -310,7 +242,7 @@ extension PlaybackViewModel: QualityEventHandler {
             "[quality] readyToPlay — seekTarget=\(seekTarget)s (currentTime=\(currentTime)s savedTime=\(time)s)")
         if seekTarget > 0 { seek(to: seekTarget) }
         resumeAfterQualityChange()
-        loadAudioTracks(from: item)
+        session.audio.loadAudioTracks(from: item)
     }
 
     func qualityItemDidFail(error: Error?, quality: AppSettings.VideoQuality, hasAppliedH264Cap: Bool) async {
@@ -324,19 +256,19 @@ extension PlaybackViewModel: QualityEventHandler {
         case .retry403Recovery:
             if currentVideo != nil {
                 logStep("Quality-switch 403 — invalidating cache and re-fetching player info")
-                qualityManager.selectedFormat = nil
+                session.quality.selectedFormat = nil
                 recoverFailedQualitySwitch(for: session, error: error)
             } else {
                 isQualityChangePending = false
             }
         case .revertToAuto:
             logStep("Quality-switch failed — reverting selectedFormat to Auto")
-            qualityManager.selectedFormat = nil
-            await qualityManager.reloadHLSItem(seekTo: currentTime, quality: .auto)
+            session.quality.selectedFormat = nil
+            await session.quality.reloadHLSItem(seekTo: currentTime, quality: .auto)
         case .retryWithH264Cap:
             logStep("Auto HLS Cannot Decode — retrying with H.264 bitrate cap")
-            qualityManager.hasAppliedH264Cap = true
-            await qualityManager.reloadHLSItemH264Capped(seekTo: currentTime)
+            session.quality.hasAppliedH264Cap = true
+            await session.quality.reloadHLSItemH264Capped(seekTo: currentTime)
         case .fail(let e):
             isQualityChangePending = false
             self.error = e

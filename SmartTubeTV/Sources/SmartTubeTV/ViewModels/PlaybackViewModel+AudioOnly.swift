@@ -63,9 +63,9 @@ extension PlaybackViewModel {
 
         // Attempt 1: the playing HLS stream's audio rendition, which starts within seconds. The
         // adaptive audio file below takes about a minute per 20 minutes of video to open.
-        if let manifest = qualityManager.currentHLSMultivariantManifest,
-            let url = hlsAudioRenditionURL(in: manifest, for: selectedAudioTrack),
-            let asset = qualityManager.makeHLSAudioRenditionAsset(url: url)
+        if let manifest = load.quality.currentHLSMultivariantManifest,
+            let url = hlsAudioRenditionURL(in: manifest, for: load.audio.selectedAudioTrack),
+            let asset = load.quality.makeHLSAudioRenditionAsset(url: url)
         {
             if await tryLoadAudio(asset, url: url, for: load, seekTo: seekTime, liveToggle: liveToggle) { return }
             guard swapsToAudio(for: load) else { return }
@@ -130,7 +130,7 @@ extension PlaybackViewModel {
             if startTime > 0 { seek(to: startTime) }
             player.rate = Float(effectivePlaybackSpeed)
             load.isPlaying = true
-            loadAudioTracks(from: item)
+            load.audio.loadAudioTracks(from: item)
             load.isLoading = false
         case .failed, .timedOut:
             logFailure(outcome, label: "audio-only", in: load)
@@ -166,14 +166,14 @@ extension PlaybackViewModel {
                 load.savedPositionToRestore = time
                 reloadAfterPrimaryFailure(of: load, error: load.videoItemBeforeAudioOnly?.error)
             } else {
-                await reloadHLSItem(seekTo: time, quality: effectiveQuality)
+                await load.quality.reloadHLSItem(seekTo: time, quality: load.quality.effectiveQuality)
             }
             return
         }
         load.videoItemBeforeAudioOnly = nil
         guard awaitsQualityRamp(videoItem) else {
             putBack(videoItem, at: time, playing: load.isPlaying)
-            loadAudioTracks(from: videoItem)
+            load.audio.loadAudioTracks(from: videoItem)
             return
         }
         load.savedPositionToRestore = time

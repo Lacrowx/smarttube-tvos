@@ -179,7 +179,7 @@ extension PlaybackViewModel {
     /// After a bot check: plays the TV sign-in's VP9 WebM files above 1080p through
     /// `WebMRemuxServer`, HDR (`vp9.2`) when the display can show it. Returns false to fall back.
     func tryWebMRemuxPlayback(for load: PlaybackSession, info: PlayerInfo) async -> Bool {
-        let cap = effectiveQuality.maxHeight
+        let cap = load.quality.effectiveQuality.maxHeight
         let hdrLadder = info.vp9VideoLadder(hdr: true, maximumHeight: cap)
         let wantsHDR =
             AVPlayer.eligibleForHDRPlayback
@@ -216,8 +216,8 @@ extension PlaybackViewModel {
             return false
         }
         load.playerInfo = info
-        availableCaptions = info.captionTracks
-        autoApplyCaptionPreference(tracks: info.captionTracks)
+        load.captions.availableCaptions = info.captionTracks
+        autoApplyCaptionPreference(tracks: info.captionTracks, to: load)
         load.lastAttemptedStreamURL = ladder.first?.url
         // The playlist already starts at the resume position (EXT-X-START); no seek afterwards.
         let resumePosition = load.savedPositionToRestore
@@ -227,7 +227,8 @@ extension PlaybackViewModel {
         // the current item with its own server.
         if await playPreparedItem(item, for: load, info: info, route: route) {
             load.webMRemuxServer = server
-            availableFormats = ladder.filter { format in server.variants.contains { $0.format.height == format.height }
+            load.quality.availableFormats = ladder.filter { format in
+                server.variants.contains { $0.format.height == format.height }
             }
             return true
         }

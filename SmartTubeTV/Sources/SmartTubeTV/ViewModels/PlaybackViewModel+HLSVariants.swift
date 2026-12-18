@@ -14,8 +14,8 @@ extension PlaybackViewModel {
         let source = attempt.manifestCacheSource
         let fetched =
             policy.filtersMasterManifest
-            ? await qualityManager.fetchHLSVariantURLs(url: hlsURL, userAgent: policy.userAgent)
-            : await fetchHLSVariantURLs(url: hlsURL)
+            ? await load.quality.fetchHLSVariantURLs(url: hlsURL, userAgent: policy.userAgent)
+            : await load.quality.fetchHLSVariantURLs(url: hlsURL)
         // A cancelled fetch's answer (or its empty one) says nothing about the stream.
         guard !Task.isCancelled else { return ([:], false) }
         if !fetched.isEmpty {

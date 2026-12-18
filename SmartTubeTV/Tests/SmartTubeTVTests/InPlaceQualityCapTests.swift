@@ -24,15 +24,11 @@ struct InPlaceQualityCapTests {
             mimeType: "video/mp4; codecs=\"av01.0.13M.10\"", url: URL(string: "https://example.com/\(height)"))
     }
 
-    @Test("cancel() and reset() clear the H.264 cap, so the next video doesn't start capped (#136)")
-    func cancelAndResetClearH264Cap() {
+    @Test("cancel() clears the H.264 cap")
+    func cancelClearsH264Cap() {
         let manager = PlaybackQualityManager(player: MockPlayer())
         manager.hasAppliedH264Cap = true
         manager.cancel()
-        #expect(!manager.hasAppliedH264Cap)
-
-        manager.hasAppliedH264Cap = true
-        manager.reset()
         #expect(!manager.hasAppliedH264Cap)
     }
 

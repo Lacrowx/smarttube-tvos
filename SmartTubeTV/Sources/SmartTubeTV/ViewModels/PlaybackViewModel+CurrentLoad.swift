@@ -78,6 +78,49 @@ extension PlaybackViewModel {
         set { session.leftEndScreenCards = newValue }
     }
 
+    // MARK: Picks
+
+    public internal(set) var availableFormats: [VideoFormat] {
+        get { session.quality.availableFormats }
+        set { session.quality.availableFormats = newValue }
+    }
+    public internal(set) var selectedFormat: VideoFormat? {
+        get { session.quality.selectedFormat }
+        set { session.quality.selectedFormat = newValue }
+    }
+    var hlsVariantURLs: [Int: URL] {
+        get { session.quality.hlsVariantURLs }
+        set { session.quality.hlsVariantURLs = newValue }
+    }
+    public internal(set) var sponsorSegments: [SponsorSegment] {
+        get { session.sponsorBlock.sponsorSegments }
+        set { session.sponsorBlock.sponsorSegments = newValue }
+    }
+    public internal(set) var currentToastSegment: SponsorSegment? {
+        get { session.sponsorBlock.currentToastSegment }
+        set { session.sponsorBlock.currentToastSegment = newValue }
+    }
+    public internal(set) var availableCaptions: [CaptionTrack] {
+        get { session.captions.availableCaptions }
+        set { session.captions.availableCaptions = newValue }
+    }
+    public internal(set) var selectedCaption: CaptionTrack? {
+        get { session.captions.selectedCaption }
+        set { session.captions.selectedCaption = newValue }
+    }
+    public internal(set) var currentCaptionCue: CaptionCue? {
+        get { session.captions.currentCaptionCue }
+        set { session.captions.currentCaptionCue = newValue }
+    }
+    public internal(set) var availableAudioTracks: [AudioTrack] {
+        get { session.audio.availableAudioTracks }
+        set { session.audio.availableAudioTracks = newValue }
+    }
+    public internal(set) var selectedAudioTrack: AudioTrack? {
+        get { session.audio.selectedAudioTrack }
+        set { session.audio.selectedAudioTrack = newValue }
+    }
+
     // MARK: Playback
 
     public internal(set) var isLoading: Bool {

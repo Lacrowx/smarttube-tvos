@@ -98,7 +98,7 @@ extension PlaybackViewModel {
         session.backgroundUpgradeTask?.cancel()
         session.prefetchTask?.cancel()
         session.itemObserverTask?.cancel()
-        qualityManager.cancel()
+        session.quality.cancel()
         isQualityChangePending = false
         // The rate observer's recovery can restart a retry after suspend(); re-established in resume().
         rateObserver?.invalidate()

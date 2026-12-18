@@ -39,7 +39,7 @@ extension PlaybackViewModel {
     /// A DASH quality switch failed: back to Auto in the menu, then fresh stream URLs and a
     /// reload where it stopped.
     private func failQualityRebuild(for load: PlaybackSession, error: Error?) {
-        selectedFormat = nil
+        load.quality.selectedFormat = nil
         if statsForNerdsVisible { updateStatsSnapshot() }
         recoverFailedQualitySwitch(for: load, error: error)
     }

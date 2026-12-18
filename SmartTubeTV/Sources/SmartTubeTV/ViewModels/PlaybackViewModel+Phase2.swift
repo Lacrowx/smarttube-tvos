@@ -39,7 +39,7 @@ extension PlaybackViewModel {
                     await preloadCache.store(sponsorSegments: fetched, for: videoId)
                     guard !Task.isCancelled else { return }
                     let segments = (fetched ?? []).filter { minDur <= 0 || ($0.end - $0.start) >= minDur }
-                    sponsorSegments = segments
+                    load.sponsorBlock.sponsorSegments = segments
                     playerLog.notice("[sponsorBlock] phase2 applied \(segments.count) segments for \(videoId)")
                 }
             }

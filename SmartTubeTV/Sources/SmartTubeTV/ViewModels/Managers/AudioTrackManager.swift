@@ -30,7 +30,6 @@ final class AudioTrackManager {
     /// Called when the user selects a language track via the YT-EXT-AUDIO-CONTENT-ID path
     /// (YouTube HLS with per-language variant streams, not #EXT-X-MEDIA groups).
     /// The closure triggers an AVPlayerItem reload for the selected language.
-    /// Reset to nil when loading a new video (reset() is called by PlaybackViewModel).
     @ObservationIgnored var onHLSLanguageChange: ((AudioTrack?) -> Void)?
 
     // MARK: - Dependencies
@@ -45,14 +44,6 @@ final class AudioTrackManager {
     }
 
     // MARK: - Interface
-
-    func reset() {
-        availableAudioTracks = []
-        selectedAudioTrack = nil
-        audioSelectionGroup = nil
-        audioOptionsByID = [:]
-        onHLSLanguageChange = nil
-    }
 
     /// Switches to `track`, or resets to the HLS default when `nil`.
     /// Applies to the current video only: every video starts in its original language.

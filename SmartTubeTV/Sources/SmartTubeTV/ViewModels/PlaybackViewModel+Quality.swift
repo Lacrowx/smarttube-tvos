@@ -25,27 +25,10 @@ extension PlaybackViewModel {
         // The tvOS AV1 playlist and the WebM remux item hold every height: cap them in place
         // rather than reload (a reload only accepts MP4 or YouTube's HLS).
         let inPlaceItem = route?.capsQualityInPlace == true ? player.currentItem : nil
-        qualityManager.selectFormat(format, inPlace: inPlaceItem)
+        session.quality.selectFormat(format, inPlace: inPlaceItem)
         // The periodic tick may not fire while the replacement item loads.
         if statsForNerdsVisible { updateStatsSnapshot() }
     }
-
-    var effectiveQuality: AppSettings.VideoQuality {
-        qualityManager.effectiveQuality
-    }
-
-    func reloadHLSItem(seekTo time: TimeInterval, quality: AppSettings.VideoQuality) async {
-        await qualityManager.reloadHLSItem(seekTo: time, quality: quality)
-    }
-
-    func fetchHLSVariantURLs(url: URL) async -> [Int: URL] {
-        await qualityManager.fetchHLSVariantURLs(url: url)
-    }
-
-    func peakBitRate(for height: Int) -> Double {
-        qualityManager.peakBitRate(for: height)
-    }
-
 }
 
 extension PlaybackViewModel {

@@ -37,7 +37,7 @@ extension PlaybackViewModel {
             }
             load.playerInfo = vrInfo
             let vrFormats = PlaybackQualityManager.deduplicatedVideoFormats(vrInfo.formats)
-            let maxCurrentH = availableFormats.map(\.height).max() ?? 0
+            let maxCurrentH = load.quality.availableFormats.map(\.height).max() ?? 0
             let maxVRH = vrFormats.map(\.height).max() ?? 0
             // Only update availableFormats (quality-picker options) when at least one format
             // is rqh-free. rqh=1 formats are immediately reverted by reloadDASHItem's rqh guard
@@ -46,8 +46,8 @@ extension PlaybackViewModel {
                 guard let url = fmt.url else { return false }
                 return !PlaybackQualityManager.urlHasRqhEnforcement(url)
             }
-            if hasRqhFreeFormat && (vrFormats.count > availableFormats.count || maxVRH > maxCurrentH) {
-                availableFormats = vrFormats
+            if hasRqhFreeFormat && (vrFormats.count > load.quality.availableFormats.count || maxVRH > maxCurrentH) {
+                load.quality.availableFormats = vrFormats
             }
             playerLog.notice(
                 "⚡ [prefetch] playerInfo upgraded to AndroidVR (\(vrFormats.count) formats) — quality switches skip 403 recovery"

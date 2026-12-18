@@ -42,7 +42,7 @@ extension PlaybackViewModel {
     func watchConnectionSpeed(now: Date = Date()) {
         // Only the VP9/AV1/H.264 streams up to 4K; not the local server, live streams or a pause.
         guard isPlaying, route?.isLocallyServed != true,
-            route?.isAV1 == true || qualityManager.currentHLSMultivariantManifest != nil,
+            route?.isAV1 == true || session.quality.currentHLSMultivariantManifest != nil,
             let video = currentVideo, playerInfo?.video.isLive != true, let item = player.currentItem,
             connectionWatch.isDue(item: ObjectIdentifier(item), videoId: video.id, now: now),
             let events = item.accessLog()?.events
@@ -98,7 +98,7 @@ extension PlaybackViewModel {
     /// A media file of the stream playing now, on the server it comes from.
     private func currentStreamFileURL(of load: PlaybackSession) async -> URL? {
         if load.route?.isAV1 == true { return load.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
-        guard let variant = hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
+        guard let variant = load.quality.hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
         var request = URLRequest(url: variant, timeoutInterval: 8)
         request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))
         guard let (data, _) = try? await environment.http.data(for: request, over: .shared) else { return nil }

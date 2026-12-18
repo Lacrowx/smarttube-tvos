@@ -56,6 +56,13 @@ final class PlaybackSession {
     /// Up or Down led off the cards: both belong to AVKit's controls again.
     @ObservationIgnored var leftEndScreenCards = false
 
+    // MARK: Picks
+
+    let quality: PlaybackQualityManager
+    let captions = CaptionsManager()
+    let audio: AudioTrackManager
+    let sponsorBlock = SponsorBlockSkipManager()
+
     // MARK: Playback
 
     var isLoading = false {
@@ -200,13 +207,26 @@ final class PlaybackSession {
     /// Watches the playing item for stalls (`PlaybackViewModel.observeStalls(of:for:)`).
     @ObservationIgnored var stallObserverTask: Task<Void, Never>?
 
-    init(of video: Video, generation: Int, api: any InnerTubeAPIProtocol) {
+    init(
+        of video: Video, generation: Int, api: any InnerTubeAPIProtocol, stage: PlayerStage,
+        environment: PlaybackEnvironment
+    ) {
         self.video = video
         self.generation = generation
         likeDislike = LikeDislikeController(
             api: api,
             logError: { msg in playerLog.error("[likeDislike] \(msg)") }
         )
+        quality = PlaybackQualityManager(player: stage, environment: environment)
+        audio = AudioTrackManager(player: stage.player)
+        sponsorBlock.player = stage.player
+    }
+
+    /// The load becomes the player's: its managers act on the player through `viewModel` until `end()`.
+    func attach(to viewModel: PlaybackViewModel) {
+        quality.delegate = viewModel
+        audio.delegate = viewModel
+        sponsorBlock.delegate = viewModel
     }
 
     /// Starts the load itself, also from a task `load()` has just ended (autoplay's).
@@ -328,6 +348,11 @@ final class PlaybackSession {
     /// The load is over and its item won't play again: ends all it still has running.
     func end() {
         cancelTasks()
+        quality.cancel()
+        quality.delegate = nil
+        captions.cancel()
+        audio.delegate = nil
+        sponsorBlock.delegate = nil
         forgetVisionOSAnswer()
         webMRemuxServer?.stop()
         webMRemuxServer = nil

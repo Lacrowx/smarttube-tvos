@@ -136,7 +136,7 @@ extension PlaybackViewModel {
             restoreProgressiveItem(progressive, for: load)
             // The picker keeps AndroidVR's list so a quality tap can retry.
             load.logStep(
-                "[upgrade] AndroidVR adaptive failed — \(availableFormats.count) formats visible in picker"
+                "[upgrade] AndroidVR adaptive failed — \(load.quality.availableFormats.count) formats visible in picker"
             )
         } catch {
             load.logStep("[upgrade] AndroidVR fetch failed: \(error)")

@@ -60,12 +60,12 @@ final class PlaybackQualityManager {
     /// Unlike `selectedFormat`, this is NOT cleared when a CDN/composition failure
     /// reverts `selectedFormat` to nil. It reflects user *intent*, used by the
     /// Stats for Nerds "Selected" row and by UI tests that verify selectFormat was called.
-    /// Cleared only when the user picks Auto or a new video loads.
+    /// Cleared only when the user picks Auto.
     var pendingQualityLabel: String = ""
     /// The user's quality pick for the *current video*, set by `selectFormat`.
     /// `nil` = no pick this video (the persisted default applies); `.auto` = the
     /// user explicitly chose Auto for this video. Unlike `selectedFormat`, this
-    /// survives CDN-failure reverts; cleared only by `reset()` on a new video.
+    /// survives CDN-failure reverts.
     var perVideoQuality: AppSettings.VideoQuality?
     var availableFormats: [VideoFormat] = []
     var hlsVariantURLs: [Int: URL] = [:]
@@ -86,7 +86,7 @@ final class PlaybackQualityManager {
 
     // MARK: - Cross-load HLS manifest cache
     //
-    // Delegated to HLSManifestCache.shared (SmartTubeCore). Survives reset() so
+    // Delegated to HLSManifestCache.shared (SmartTubeCore). Outlives the load so
     // a failed variant fetch still fills the quality menu. See HLSManifestCache.
 
     static func cachedHLSVariants(for videoId: String, source: String) -> [Int: URL]? {
@@ -111,24 +111,6 @@ final class PlaybackQualityManager {
     }
 
     // MARK: - Interface
-
-    func reset() {
-        selectedFormat = nil
-        pendingQualityLabel = ""
-        perVideoQuality = nil
-        availableFormats = []
-        hlsVariantURLs = [:]
-        hlsPlaybackUserAgent = InnerTubeClients.Web.userAgent
-        hlsPlaybackMaximumHeight = nil
-        hlsAllowedVideoCodecs = nil
-        nativeHLSProxyLoader = nil
-        audioRenditionProxyLoader = nil
-        hasAppliedH264Cap = false
-        qualityTask?.cancel()
-        qualityTask = nil
-        itemObserverTask?.cancel()
-        itemObserverTask = nil
-    }
 
     func cancel() {
         qualityTask?.cancel()

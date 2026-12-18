@@ -6,7 +6,9 @@ import Foundation
 
 extension PlaybackSession {
     convenience init(of video: Video = PlaybackSession.noVideo, generation: Int = 0) {
-        self.init(of: video, generation: generation, api: FakePlaybackAPI())
+        self.init(
+            of: video, generation: generation, api: FakePlaybackAPI(), stage: PlayerStage(),
+            environment: PlaybackEnvironment())
     }
 }
 
@@ -50,6 +52,12 @@ extension PlaybackViewModel {
         get { session.durationObserverTask }
         set { session.durationObserverTask = newValue }
     }
+
+    var qualityManager: PlaybackQualityManager { session.quality }
+    func reloadHLSItem(seekTo time: TimeInterval, quality: AppSettings.VideoQuality) async {
+        await session.quality.reloadHLSItem(seekTo: time, quality: quality)
+    }
+    func peakBitRate(for height: Int) -> Double { session.quality.peakBitRate(for: height) }
 
     var likeDislike: LikeDislikeController { session.likeDislike }
     func updateEndScreen(at time: TimeInterval) { session.updateEndScreen(at: time) }

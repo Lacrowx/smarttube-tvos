@@ -17,7 +17,7 @@ extension PlaybackViewModel {
             load.savedPositionToRestore = nil
             seek(to: pos)
         }
-        loadAudioTracks(from: item)
+        load.audio.loadAudioTracks(from: item)
         load.isLoading = false
     }
 

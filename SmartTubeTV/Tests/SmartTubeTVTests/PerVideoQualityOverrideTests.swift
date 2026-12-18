@@ -96,15 +96,26 @@ struct PerVideoQualityOverrideTests {
         #expect(mgr.effectiveQuality == .q480)
     }
 
-    @Test("reset() clears the per-video pick — next video starts at the default")
+    @Test("The next video starts at the default, without the last one's pick or H.264 cap (#136)")
     @MainActor
-    func resetClearsPerVideoPick() {
-        let (mgr, delegate) = makeManager(default: .q480)
-        mgr.selectFormat(makeFormat(height: 1080))
-        mgr.reset()
-        _ = delegate
-        #expect(mgr.perVideoQuality == nil)
-        #expect(mgr.effectiveQuality == .q480)
+    func nextVideoStartsAtTheDefault() async {
+        var settings = AppSettings()
+        settings.historyState = .disabled
+        settings.preferredQuality = .q480
+        let api = FakePlaybackAPI()
+        await api.hold("iOS next")
+        let vm = PlaybackViewModel(api: api, preloadCache: FakePreloadCache(), settings: settings)
+        vm.qualityManager.selectFormat(makeFormat(height: 1080))
+        vm.qualityManager.hasAppliedH264Cap = true
+        #expect(vm.qualityManager.effectiveQuality == .q1080)
+
+        vm.load(video: PlaybackFixtures.video("next"))
+
+        #expect(vm.qualityManager.perVideoQuality == nil)
+        #expect(vm.qualityManager.effectiveQuality == .q480)
+        #expect(!vm.qualityManager.hasAppliedH264Cap)
+        vm.close()
+        await api.release("iOS next")
     }
 
     @Test("setSelectedFormatForCurrentPreference prefers the per-video pick over the default")
