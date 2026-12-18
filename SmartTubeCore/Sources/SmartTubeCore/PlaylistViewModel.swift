@@ -89,10 +89,7 @@ public final class PlaylistViewModel {
         list.retry()
     }
 
-    /// Called as a card appears: the last card shown asks for the next page. With a filter
-    /// on (Hide Shorts), that need not be the last video fetched.
-    public func loadMoreIfNeeded(lastVideo: Video) {
-        guard lastVideo.id == displayedVideos.last?.id else { return }
+    public func loadMore() {
         list.loadNextPage()
     }
 

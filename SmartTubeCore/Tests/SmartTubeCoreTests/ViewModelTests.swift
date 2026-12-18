@@ -367,7 +367,7 @@ struct PlaylistViewModelTests {
         #expect(vm.videos[0].id == "vid_BBBBBBB")
     }
 
-    @Test("loadMoreIfNeeded appends next page when on last video")
+    @Test("loadMore appends the next page")
     func loadMoreAppendsNextPage() async {
         let mock = MockInnerTubeAPI()
         let page1Video = makeVideo("page1_AAAAA")
@@ -380,7 +380,7 @@ struct PlaylistViewModelTests {
         await waitForTasks(until: { vm.videos.count == 1 })
 
         mock.playlistVideosResult = VideoGroup(title: "PL", videos: [makeVideo("page2_BBBBB")])
-        vm.loadMoreIfNeeded(lastVideo: page1Video)
+        vm.loadMore()
         await waitForTasks(until: { vm.videos.count == 2 })
 
         #expect(vm.videos.count == 2)

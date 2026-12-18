@@ -48,13 +48,6 @@ public final class ChannelViewModel {
         list.loadNextPage()
     }
 
-    /// Called as a card appears: the last card shown asks for the next page. With a filter
-    /// on (Hide Shorts), that need not be the last video fetched.
-    public func loadMoreIfNeeded(lastVideo: Video) {
-        guard lastVideo.id == displayedVideos.last?.id else { return }
-        loadMore()
-    }
-
     func loadAsync(channelId: String) async {
         load(channelId: channelId)
         await list.task?.value

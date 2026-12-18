@@ -76,7 +76,7 @@ struct DuplicateVideosTests {
             NotificationCenter.default.post(name: .hideVideoFromFeed, object: nil, userInfo: ["videoId": hidden])
             return false
         }
-        vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
+        vm.loadMore()
         await waitForTasks { vm.videos.count == 3 }
 
         #expect(vm.videos.map(\.id) == ["a", "a", "c"])

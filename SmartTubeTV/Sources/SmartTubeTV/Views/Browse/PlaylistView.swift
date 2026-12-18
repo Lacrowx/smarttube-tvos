@@ -98,7 +98,7 @@ public struct PlaylistView: View {
             header
             VideoGrid(
                 videos: displayVideos, kind: .video(playlistId: playlistId), onSelect: play,
-                onNearEnd: { if let last = displayVideos.last { vm.loadMoreIfNeeded(lastVideo: last) } }
+                onNearEnd: { vm.loadMore() }
             )
             // Compact cards bring their own padding.
             .padding(.horizontal, store.settings.compactThumbnails ? 0 : nil)

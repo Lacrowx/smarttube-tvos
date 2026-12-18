@@ -27,7 +27,7 @@ struct PlaylistRetryTests {
         await waitForTasks { !vm.videos.isEmpty }
 
         mock.errorToThrow = APIError.httpError(500)
-        vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
+        vm.loadMore()
         await waitForTasks { vm.error != nil }
         #expect(vm.error != nil)
 
@@ -47,8 +47,8 @@ struct PlaylistRetryTests {
         vm.load(playlistId: "PL1")
         await waitForTasks { !vm.videos.isEmpty && !vm.isLoading }
 
-        vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
-        vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
+        vm.loadMore()
+        vm.loadMore()
         await waitForTasks { !vm.isLoading }
 
         #expect(mock.calls.filter { $0.args == ["PL1", "page2"] }.count == 1)
@@ -66,7 +66,7 @@ struct PlaylistRetryTests {
         await waitForTasks { !vm.videos.isEmpty && !vm.isLoading }
         #expect(!vm.isAwaitingContent)
 
-        vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
+        vm.loadMore()
         vm.load(playlistId: "PL1")
         await vm.fetchTask?.value
 
