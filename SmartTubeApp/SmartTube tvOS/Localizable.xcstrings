@@ -139,7 +139,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\"%@\" je dodan na vaš popis za reprodukciju Gledajte kasnije."
+            "value" : "„%@“ je dodan na vaš popis za reprodukciju Gledaj kasnije."
           }
         },
         "id" : {
@@ -181,7 +181,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„%@“ је додат на вашу плејлисту Гледајте касније."
+            "value" : "„%@“ је додат на вашу плејлисту Гледај касније."
           }
         },
         "tr" : {
@@ -233,7 +233,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\"%@\" je uklonjen s vašeg popisa za reprodukciju Gledajte kasnije."
+            "value" : "„%@“ je uklonjen s vašeg popisa za reprodukciju Gledaj kasnije."
           }
         },
         "id" : {
@@ -275,7 +275,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„%@“ је уклоњено са плејлисте Гледајте касније."
+            "value" : "„%@“ је уклоњен са плејлисте Гледај касније."
           }
         },
         "tr" : {
@@ -1156,13 +1156,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "%1$lld فيديو"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "Videos: %1$lld"
           }
         },
         "en" : {
@@ -1174,79 +1174,79 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "Vídeos: %1$lld"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "Vidéos : %1$lld"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "%1$lld वीडियो"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld video%@"
+            "value" : "Videozapisa: %1$lld"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "%1$lld video"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "%1$lld video"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "%1$lld 本の動画"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "동영상 %1$lld개"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "Vídeos: %1$lld"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "Видео: %1$lld"
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld видео%@"
+            "value" : "Видеа: %1$lld"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "%1$lld video"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld video%2$@"
+            "value" : "%1$lld 个视频"
           }
         }
       }
@@ -2243,7 +2243,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Oko"
+            "value" : "O aplikaciji"
           }
         },
         "id" : {
@@ -2285,7 +2285,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Абоут"
+            "value" : "О апликацији"
           }
         },
         "tr" : {
@@ -2498,7 +2498,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "إضافة إلى قائمة التشغيل"
+            "value" : "إضافة إلى قائمة الانتظار"
           }
         },
         "de" : {
@@ -3267,7 +3267,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jederzeit"
+            "value" : "Beliebiges Datum"
           }
         },
         "es" : {
@@ -5667,7 +5667,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otkazati"
+            "value" : "Odustani"
           }
         },
         "id" : {
@@ -5763,7 +5763,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opisi"
+            "value" : "Titlovi"
           }
         },
         "id" : {
@@ -5805,7 +5805,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Наслови"
+            "value" : "Титлови"
           }
         },
         "tr" : {
@@ -6807,7 +6807,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Na videozapisu odaberite „Ne preporučuj kanal“ kako biste njegov kanal sakrili u odjeljcima Dom, Pretplate i Pretraživanje."
+            "value" : "Na videozapisu odaberite „Ne preporučuj kanal“ kako biste njegov kanal sakrili u odjeljcima Početna, Pretplate i Pretraživanje."
           }
         },
         "id" : {
@@ -6871,7 +6871,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مسح قائمة التشغيل"
+            "value" : "مسح قائمة الانتظار"
           }
         },
         "de" : {
@@ -6943,7 +6943,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Цлеар Куеуе"
+            "value" : "Обриши ред"
           }
         },
         "tr" : {
@@ -6966,7 +6966,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هل تريد مسح قائمة التشغيل؟"
+            "value" : "هل تريد مسح قائمة الانتظار؟"
           }
         },
         "de" : {
@@ -7186,7 +7186,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zatvoriti"
+            "value" : "Zatvori"
           }
         },
         "id" : {
@@ -7897,7 +7897,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Повезивање са Гоогле-ом…"
+            "value" : "Повезивање са Google-ом…"
           }
         },
         "tr" : {
@@ -9337,7 +9337,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "قائمة التشغيل الحالية"
+            "value" : "قائمة الانتظار الحالية"
           }
         },
         "de" : {
@@ -9409,7 +9409,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Цуррент Куеуе"
+            "value" : "Тренутни ред"
           }
         },
         "tr" : {
@@ -9599,7 +9599,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ДеАрров"
+            "value" : "DeArrow"
           }
         },
         "tr" : {
@@ -10128,7 +10128,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Onesposobljeno"
+            "value" : "Onemogućeno"
           }
         },
         "id" : {
@@ -10292,7 +10292,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nicht gefällt"
+            "value" : "Gefällt mir nicht"
           }
         },
         "es" : {
@@ -10304,7 +10304,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déjà désaimé"
+            "value" : "Je n'aime pas"
           }
         },
         "hi" : {
@@ -10322,13 +10322,13 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sudah tidak disukai"
+            "value" : "Tidak disukai"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Già non apprezzato"
+            "value" : "Non mi piace"
           }
         },
         "ja" : {
@@ -10352,7 +10352,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Уже не понравилось"
+            "value" : "Не понравилось"
           }
         },
         "sr" : {
@@ -10382,7 +10382,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "رفض"
+            "value" : "إغلاق"
           }
         },
         "de" : {
@@ -10412,7 +10412,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Odbaciti"
+            "value" : "Odbaci"
           }
         },
         "id" : {
@@ -10684,7 +10684,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce vidéo ne me plaît pas"
+            "value" : "Cette vidéo ne me plaît pas"
           }
         },
         "hi" : {
@@ -10714,7 +10714,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この動画を評価しない"
+            "value" : "この動画は好みではない"
           }
         },
         "ko" : {
@@ -11024,7 +11024,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Омогући ДеАрров"
+            "value" : "Омогући DeArrow"
           }
         },
         "tr" : {
@@ -11120,7 +11120,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Омогући СпонсорБлоцк"
+            "value" : "Омогући SponsorBlock"
           }
         },
         "tr" : {
@@ -12317,7 +12317,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tangenta punila"
+            "value" : "Digresija"
           }
         },
         "id" : {
@@ -12359,7 +12359,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Тангента пунила"
+            "value" : "Дигресија"
           }
         },
         "tr" : {
@@ -12411,7 +12411,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slijedite"
+            "value" : "Prati"
           }
         },
         "id" : {
@@ -12453,7 +12453,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пратите"
+            "value" : "Прати"
           }
         },
         "tr" : {
@@ -12790,7 +12790,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "General"
+            "value" : "Općenito"
           }
         },
         "id" : {
@@ -12832,7 +12832,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "генерал"
+            "value" : "Опште"
           }
         },
         "tr" : {
@@ -13645,7 +13645,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sakrij kratke hlače"
+            "value" : "Sakrij Shorts"
           }
         },
         "id" : {
@@ -13687,7 +13687,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сакриј шортс"
+            "value" : "Сакриј Shorts"
           }
         },
         "tr" : {
@@ -13699,7 +13699,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隐藏短视频"
+            "value" : "隐藏 Shorts"
           }
         }
       }
@@ -13930,7 +13930,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Istaknuti"
+            "value" : "Istaknuti trenutak"
           }
         },
         "id" : {
@@ -13972,7 +13972,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Истакните"
+            "value" : "Истакнути тренутак"
           }
         },
         "tr" : {
@@ -15116,7 +15116,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Интерацтион Реминдер"
+            "value" : "Подсетник на интеракцију"
           }
         },
         "tr" : {
@@ -15170,7 +15170,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "sučelje"
+            "value" : "Sučelje"
           }
         },
         "id" : {
@@ -15302,13 +15302,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Вступление/Recap"
+            "value" : "Вступление/Краткое содержание"
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Интро/Рецап"
+            "value" : "Увод/Рекапитулација"
           }
         },
         "tr" : {
@@ -15320,7 +15320,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "简介/回顾"
+            "value" : "开场/回顾"
           }
         }
       }
@@ -15686,7 +15686,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Кореан"
+            "value" : "корејски"
           }
         },
         "tr" : {
@@ -16121,7 +16121,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kao"
+            "value" : "Sviđa mi se"
           }
         },
         "id" : {
@@ -16163,7 +16163,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Лике"
+            "value" : "Свиђа ми се"
           }
         },
         "tr" : {
@@ -16227,7 +16227,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Già apprezzato"
+            "value" : "Mi piace"
           }
         },
         "ja" : {
@@ -16251,7 +16251,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Уже понравилось"
+            "value" : "Понравилось"
           }
         },
         "sr" : {
@@ -16309,7 +16309,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ŽIVJETI"
+            "value" : "UŽIVO"
           }
         },
         "id" : {
@@ -16351,7 +16351,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ЛИВЕ"
+            "value" : "УЖИВО"
           }
         },
         "tr" : {
@@ -16405,7 +16405,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Učitavanje kanala..."
+            "value" : "Učitavanje kanala…"
           }
         },
         "id" : {
@@ -16501,7 +16501,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "učitavanje..."
+            "value" : "Učitavanje…"
           }
         },
         "id" : {
@@ -16734,7 +16734,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Лооп Видео"
+            "value" : "Понављање видеа"
           }
         },
         "tr" : {
@@ -16883,7 +16883,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Min. Duljina segmenta"
+            "value" : "Min. duljina segmenta"
           }
         },
         "id" : {
@@ -16925,7 +16925,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Мин. Дужина сегмента"
+            "value" : "Мин. дужина сегмента"
           }
         },
         "tr" : {
@@ -18539,7 +18539,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нема искључених канала"
+            "value" : "Нема изузетих канала"
           }
         },
         "tr" : {
@@ -19258,7 +19258,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Normalan"
+            "value" : "Normalna"
           }
         },
         "id" : {
@@ -19300,7 +19300,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нормално"
+            "value" : "Нормална"
           }
         },
         "tr" : {
@@ -20252,7 +20252,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Офф"
+            "value" : "Искључено"
           }
         },
         "tr" : {
@@ -20306,7 +20306,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "U REDU"
+            "value" : "U redu"
           }
         },
         "id" : {
@@ -20632,7 +20632,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Отворите канал"
+            "value" : "Отвори канал"
           }
         },
         "tr" : {
@@ -20875,7 +20875,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Samo izvorna pjesma"
+            "value" : "Samo izvorni zvučni zapis"
           }
         },
         "id" : {
@@ -20917,7 +20917,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Само оригинална песма"
+            "value" : "Само оригинални звучни запис"
           }
         },
         "tr" : {
@@ -20971,7 +20971,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro/krediti"
+            "value" : "Završetak/Odjavna špica"
           }
         },
         "id" : {
@@ -21007,13 +21007,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Концовка/Credits"
+            "value" : "Концовка/Титры"
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Оутро/Цредитс"
+            "value" : "Завршетак/Одјавна шпица"
           }
         },
         "tr" : {
@@ -21025,7 +21025,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "片尾/字幕"
+            "value" : "片尾/演职员表"
           }
         }
       }
@@ -21540,7 +21540,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Igraj dalje"
+            "value" : "Reproduciraj sljedeće"
           }
         },
         "id" : {
@@ -21582,7 +21582,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Плаи Нект"
+            "value" : "Пусти следеће"
           }
         },
         "tr" : {
@@ -21827,7 +21827,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Igrač"
+            "value" : "Player"
           }
         },
         "id" : {
@@ -21869,7 +21869,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Плаиер"
+            "value" : "Плејер"
           }
         },
         "tr" : {
@@ -21923,7 +21923,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Popis pjesama"
+            "value" : "Popis za reprodukciju"
           }
         },
         "id" : {
@@ -21965,7 +21965,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Плаилист"
+            "value" : "Плејлиста"
           }
         },
         "tr" : {
@@ -22019,7 +22019,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Popisi pjesama"
+            "value" : "Popisi za reprodukciju"
           }
         },
         "id" : {
@@ -22177,25 +22177,25 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تفضل برنامج الترميز H.264"
+            "value" : "تفضيل ترميز H.264"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bevorzugen Sie den H.264-Codec"
+            "value" : "H.264-Codec bevorzugen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prefiere el códec H.264"
+            "value" : "Preferir el códec H.264"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Préférez le codec H.264"
+            "value" : "Préférer le codec H.264"
           }
         },
         "hi" : {
@@ -22237,25 +22237,25 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prefira o codec H.264"
+            "value" : "Preferir o codec H.264"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Предпочитаю кодек H.264"
+            "value" : "Предпочитать кодек H.264"
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Преферирајте Х.264 кодек"
+            "value" : "Радије H.264 кодек"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "H.264 Codec'i tercih edin"
+            "value" : "H.264 Codec'ini Tercih Et"
           }
         },
         "zh-Hans" : {
@@ -22295,7 +22295,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "पसंदीदा ओडियो भाषा"
+            "value" : "पसंदीदा ऑडियो भाषा"
           }
         },
         "hr" : {
@@ -22587,7 +22587,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pregled/Hook"
+            "value" : "Pregled/Udica"
           }
         },
         "id" : {
@@ -22623,13 +22623,13 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Превью/Hook"
+            "value" : "Анонс/Зацепка"
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Преглед/Хоок"
+            "value" : "Преглед/Удица"
           }
         },
         "tr" : {
@@ -23350,7 +23350,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Osvježiti"
+            "value" : "Osvježi"
           }
         },
         "id" : {
@@ -24015,7 +24015,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ukloni iz Gledat ću kasnije"
+            "value" : "Ukloni iz Gledaj kasnije"
           }
         },
         "id" : {
@@ -24051,7 +24051,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Удалить из просмотра позже"
+            "value" : "Удалить из «Смотреть позже»"
           }
         },
         "sr" : {
@@ -24203,7 +24203,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uklonjeno iz Gledat ću kasnije"
+            "value" : "Uklonjeno iz Gledaj kasnije"
           }
         },
         "id" : {
@@ -24239,7 +24239,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Удален из просмотра позже"
+            "value" : "Удалено из «Смотреть позже»"
           }
         },
         "sr" : {
@@ -25101,7 +25101,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сачувај за гледање касније"
+            "value" : "Сачувај у Гледај касније"
           }
         },
         "tr" : {
@@ -25153,7 +25153,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spremljeno u Gledat ću kasnije"
+            "value" : "Spremljeno u Gledaj kasnije"
           }
         },
         "id" : {
@@ -25195,7 +25195,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сачувано за Гледање касније"
+            "value" : "Сачувано у Гледај касније"
           }
         },
         "tr" : {
@@ -25481,7 +25481,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Скенирајте КР код својим телефоном да бисте видели пројекат на ГитХуб-у."
+            "value" : "Скенирајте QR код својим телефоном да бисте видели пројекат на GitHub-у."
           }
         },
         "tr" : {
@@ -25958,7 +25958,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Тражи"
+            "value" : "Претрага"
           }
         },
         "tr" : {
@@ -26149,7 +26149,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Претражите ИоуТубе"
+            "value" : "Претражи YouTube"
           }
         },
         "tr" : {
@@ -26209,7 +26209,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "pretraživanje.filtar.tip"
+            "value" : "Vrsta"
           }
         },
         "id" : {
@@ -26251,7 +26251,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "сеарцх.филтер.типе"
+            "value" : "Врста"
           }
         },
         "tr" : {
@@ -26778,7 +26778,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "postavke"
+            "value" : "Postavke"
           }
         },
         "id" : {
@@ -26969,7 +26969,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kratke hlače"
+            "value" : "Shorts"
           }
         },
         "id" : {
@@ -27011,7 +27011,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Шортс"
+            "value" : "Shorts"
           }
         },
         "tr" : {
@@ -27160,7 +27160,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prikaži tost"
+            "value" : "Prikaži obavijest"
           }
         },
         "id" : {
@@ -27202,7 +27202,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Схов Тоаст"
+            "value" : "Прикажи обавештење"
           }
         },
         "tr" : {
@@ -27393,7 +27393,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Схуффле"
+            "value" : "Насумично"
           }
         },
         "tr" : {
@@ -27439,7 +27439,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "कतार फेंटें"
+            "value" : "कतार शफ़ल करें"
           }
         },
         "hr" : {
@@ -28154,13 +28154,13 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пријавите се на СмартТубе"
+            "value" : "Пријавите се на SmartTube"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SmartTube'ya Oturum Aç"
+            "value" : "SmartTube'da Oturum Aç"
           }
         },
         "zh-Hans" : {
@@ -28345,7 +28345,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пријавите се помоћу Гоогле-а"
+            "value" : "Пријавите се помоћу Google-а"
           }
         },
         "tr" : {
@@ -28494,7 +28494,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Odjavite se i ponovno se prijavite u postavke → Račun."
+            "value" : "Odjavite se i ponovno se prijavite u odjeljku Postavke → Račun."
           }
         },
         "id" : {
@@ -29160,7 +29160,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prijava Google računom u postavke → Račun omogućuje reprodukciju videozapisa kad YouTube ograničava ovu mrežu."
+            "value" : "Prijava Google računom u odjeljku Postavke → Račun omogućuje reprodukciju videozapisa kad YouTube ograničava ovu mrežu."
           }
         },
         "id" : {
@@ -29637,7 +29637,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preskoči — automatsko preskakanje. Prikaži tost — prikazuje gumb za preskakanje. Ništa — svira."
+            "value" : "Preskoči — preskače automatski. Prikaži obavijest — prikazuje gumb za preskakanje. Ništa — reproducira bez preskakanja."
           }
         },
         "id" : {
@@ -29679,7 +29679,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Прескочи — аутоматски прескаче. Прикажи здравицу — приказује дугме за прескакање. Ништа — игра се."
+            "value" : "Прескочи — прескаче аутоматски. Прикажи обавештење — приказује дугме за прескакање. Ништа — репродукује без прескакања."
           }
         },
         "tr" : {
@@ -29905,13 +29905,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temporizador de sueño"
+            "value" : "Temporizador de apagado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Minuterie de sommeil"
+            "value" : "Minuterie de mise en veille"
           }
         },
         "hi" : {
@@ -29965,7 +29965,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Слееп Тимер"
+            "value" : "Тајмер за искључивање"
           }
         },
         "tr" : {
@@ -30251,7 +30251,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "СмартТубе на ГитХуб-у"
+            "value" : "SmartTube на GitHub-у"
           }
         },
         "tr" : {
@@ -30305,7 +30305,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vrsta"
+            "value" : "Poredaj"
           }
         },
         "id" : {
@@ -30727,7 +30727,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "СпонсорБлоцк"
+            "value" : "SponsorBlock"
           }
         },
         "tr" : {
@@ -31058,7 +31058,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "बेवकूफों के लिए आँकड़े"
+            "value" : "नर्ड्स के लिए आँकड़े"
           }
         },
         "hr" : {
@@ -31082,7 +31082,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オタクのための統計"
+            "value" : "詳細統計情報"
           }
         },
         "ko" : {
@@ -31112,13 +31112,13 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İnekler için istatistikler"
+            "value" : "Meraklısına istatistikler"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "书呆子的统计数据"
+            "value" : "详细统计信息"
           }
         }
       }
@@ -31962,7 +31962,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Систем Дефаулт"
+            "value" : "Подразумевано у систему"
           }
         },
         "tr" : {
@@ -32573,7 +32573,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet Apple TV"
+            "value" : "Cette Apple TV"
           }
         },
         "hi" : {
@@ -32680,7 +32680,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ovaj Apple TV dekodira i AV1, koji možete odabrati u postavke → Igrač → Video kodek."
+            "value" : "Ovaj Apple TV dekodira i AV1, koji možete odabrati u odjeljku Postavke → Player → Video kodek."
           }
         },
         "id" : {
@@ -32722,7 +32722,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Овај Apple TV декодира и AV1, који можете изабрати у Подешавања → Плаиер → Видео кодек."
+            "value" : "Овај Apple TV декодира и AV1, који можете изабрати у Подешавања → Плејер → Видео кодек."
           }
         },
         "tr" : {
@@ -33581,7 +33581,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "данас"
+            "value" : "Данас"
           }
         },
         "tr" : {
@@ -35770,7 +35770,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Версион"
+            "value" : "Верзија"
           }
         },
         "tr" : {
@@ -36014,7 +36014,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Video kodek je postavljen na H.264. Za 4K i HDR odaberite VP9 u postavke → Igrač."
+            "value" : "Video kodek je postavljen na H.264. Za 4K i HDR odaberite VP9 u odjeljku Postavke → Player."
           }
         },
         "id" : {
@@ -36056,7 +36056,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Видео кодек је подешен на H.264. За 4K и HDR изаберите VP9 у Подешавања → Плаиер."
+            "value" : "Видео кодек је подешен на H.264. За 4K и HDR изаберите VP9 у Подешавања → Плејер."
           }
         },
         "tr" : {
@@ -36533,7 +36533,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Погледајте на ГитХуб-у"
+            "value" : "Погледајте на GitHub-у"
           }
         },
         "tr" : {
@@ -37010,7 +37010,7 @@
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Гледајте историју"
+            "value" : "Историја гледања"
           }
         },
         "tr" : {
