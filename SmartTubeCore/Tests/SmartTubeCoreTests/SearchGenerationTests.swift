@@ -70,4 +70,18 @@ struct SearchGenerationTests {
         #expect(mock.calls.filter { $0.method == "search" }.count == 1)
         #expect(vm.results.map(\.id) == ["catvid_AAAA"])
     }
+
+    @Test("Try Again on the empty page searches again, also right after the first search")
+    func emptySearchRunsAgain() async {
+        let mock = MockInnerTubeAPI()
+        let vm = SearchViewModel(api: mock, historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test")))
+
+        vm.query = "cats"
+        vm.search(recordHistory: false)
+        await vm.searchTask?.value
+        vm.search(recordHistory: false)
+        await vm.searchTask?.value
+
+        #expect(mock.calls.filter { $0.method == "search" }.count == 2)
+    }
 }

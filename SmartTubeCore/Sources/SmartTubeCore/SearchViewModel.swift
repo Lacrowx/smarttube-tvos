@@ -100,8 +100,11 @@ public final class SearchViewModel {
         let startedAt: Date
     }
 
+    /// A search that found nothing may run again: the empty page's Try Again asks for it.
     private func repeatsLastSearch(_ query: String) -> Bool {
-        guard error == nil, let searched, searched.query == query, searched.filter == filter else { return false }
+        guard error == nil, isLoading || !results.isEmpty || !channels.isEmpty || !playlists.isEmpty, let searched,
+            searched.query == query, searched.filter == filter
+        else { return false }
         return Date().timeIntervalSince(searched.startedAt) < Self.repeatWindow
     }
 
