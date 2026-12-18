@@ -209,14 +209,14 @@ struct AuthenticatedTrackingURLsTests {
     func statsURLUsesWWWHost() {
         // The server-supplied baseUrl often points at s.youtube.com, which is not the
         // host YouTube attributes authenticated pings on (Android rebuilds it too).
-        let url = InnerTubeAPI.statsURLForTesting("watchtime", session: Self.session(), params: ["docid": "abc123"])
+        let url = InnerTubeAPI.statsURL("watchtime", session: Self.session(), params: ["docid": "abc123"])
         #expect(url?.host == "www.youtube.com", "Stats ping must target www.youtube.com. Actual: \(url?.host ?? "nil")")
         #expect(url?.path == "/api/stats/watchtime")
     }
 
     @Test("stats pings carry ns, ver and the ei/vm/of session params")
     func statsURLCarriesSessionParams() {
-        let url = InnerTubeAPI.statsURLForTesting("playback", session: Self.session(), params: ["docid": "abc123"])
+        let url = InnerTubeAPI.statsURL("playback", session: Self.session(), params: ["docid": "abc123"])
         let items = URLComponents(url: url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
         #expect(value("ns") == "yt")
@@ -231,7 +231,7 @@ struct AuthenticatedTrackingURLsTests {
     func statsURLEncodesPlus() throws {
         let session = InnerTubeAPI.TrackingSession(
             eventId: "E", visitorMonitoring: "a+b", ofParam: "O", playlistId: nil)
-        let url = try #require(InnerTubeAPI.statsURLForTesting("playback", session: session, params: [:]))
+        let url = try #require(InnerTubeAPI.statsURL("playback", session: session, params: [:]))
         #expect(url.absoluteString.contains("vm=a%2Bb"))
     }
 

@@ -469,18 +469,14 @@ extension InnerTubeAPI {
         String(format: "%.3f", max(0, seconds))
     }
 
-    /// Builds and fires a YouTube stats ping, always against `www.youtube.com`.
+    /// The URL of a YouTube stats ping, always against `www.youtube.com`.
     ///
     /// The `baseUrl` in `playbackTracking` frequently points at `s.youtube.com`, which is
     /// widely blocked and — more importantly — is not the host Android authenticates against.
     /// Android's OkHttp interceptor only attaches the Bearer token and `X-Goog-Visitor-Id`
     /// to URLs prefixed `https://www.youtube.com/api/stats/`, so rebuilding the URL is what
     /// makes the ping account-attributable in the first place.
-    private func pingStatsEndpoint(
-        _ endpoint: String,
-        session: TrackingSession,
-        params: [String: String]
-    ) async {
+    static func statsURL(_ endpoint: String, session: TrackingSession, params: [String: String]) -> URL? {
         var comps = URLComponents(string: "https://www.youtube.com/api/stats/\(endpoint)")!
         var items = [
             URLQueryItem(name: "ns", value: "yt"),
@@ -497,7 +493,15 @@ extension InnerTubeAPI {
         }
         comps.queryItems = items
         comps.percentEncodedQuery = comps.percentEncodedQuery.map(Self.encodingPlus)
-        guard let url = comps.url else {
+        return comps.url
+    }
+
+    private func pingStatsEndpoint(
+        _ endpoint: String,
+        session: TrackingSession,
+        params: [String: String]
+    ) async {
+        guard let url = Self.statsURL(endpoint, session: session, params: params) else {
             tubeLog.error("pingStatsEndpoint: failed to build URL for \(endpoint, privacy: .public)")
             return
         }
@@ -557,29 +561,5 @@ extension InnerTubeAPI {
                 tubeLog.error("trackingPing: retry also failed — \(error.localizedDescription, privacy: .public)")
             }
         }
-    }
-
-    // MARK: - Test helpers (for AuthenticatedTrackingURLsTests)
-
-    static func statsURLForTesting(
-        _ endpoint: String, session: TrackingSession, params: [String: String]
-    ) -> URL? {
-        var comps = URLComponents(string: "https://www.youtube.com/api/stats/\(endpoint)")!
-        var items = [
-            URLQueryItem(name: "ns", value: "yt"),
-            URLQueryItem(name: "ver", value: "2"),
-        ]
-        items += params.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
-        items += [
-            URLQueryItem(name: "ei", value: session.eventId),
-            URLQueryItem(name: "vm", value: session.visitorMonitoring),
-            URLQueryItem(name: "of", value: session.ofParam),
-        ]
-        if let plid = session.playlistId {
-            items.append(URLQueryItem(name: "plid", value: plid))
-        }
-        comps.queryItems = items
-        comps.percentEncodedQuery = comps.percentEncodedQuery.map(Self.encodingPlus)
-        return comps.url
     }
 }
