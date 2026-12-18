@@ -22,71 +22,33 @@ extension InnerTubeAPI {
 
     /// `json` is a player response: its `endscreen.endscreenRenderer.elements`.
     nonisolated func parseEndCards(from json: [String: Any]) -> [EndCard] {
-        guard let endscreen = (json["endscreen"] as? [String: Any])?["endscreenRenderer"] as? [String: Any],
-            let elements = endscreen["elements"] as? [[String: Any]]
-        else {
-            tubeLog.notice("parseEndCards: no endscreen key in response (normal for iOS client)")
-            return []
-        }
-
-        return elements.compactMap { element -> EndCard? in
-            guard let renderer = element["endscreenElementRenderer"] as? [String: Any] else { return nil }
-
-            let styleRaw = renderer["style"] as? String ?? ""
-            let style = EndCard.Style(rawValue: styleRaw) ?? .unknown
-
-            let endpoint = renderer["endpoint"] as? [String: Any]
-            let watchEndpoint = endpoint?["watchEndpoint"] as? [String: Any]
-            let videoId = watchEndpoint?["videoId"] as? String
-            let playlistId = watchEndpoint?["playlistId"] as? String
-
-            let title = (renderer["title"] as? [String: Any]).flatMap { extractText($0) } ?? ""
-            let metadata = (renderer["metadata"] as? [String: Any]).flatMap { extractText($0) }
-
-            let thumbnailURL = ((renderer["image"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
-                .last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
-
-            // NSNumber bridges all JSON numbers (int or float). Use .intValue so both
-            // integer JSON numbers (e.g. 257357) and float ones (257357.0) are handled.
-            // Some API versions return startMs/endMs as quoted strings; fall back to that.
-            func parseInt(_ key: String) -> Int {
-                if let n = renderer[key] as? NSNumber { return n.intValue }
-                if let s = renderer[key] as? String { return Int(s) ?? 0 }
-                return 0
+        let elements = JSONNode(json)["endscreen", "endscreenRenderer", "elements"].list
+        return elements.compactMap { element in
+            let card = element["endscreenElementRenderer"]
+            guard card.object != nil else { return nil }
+            let watchEndpoint = card["endpoint", "watchEndpoint"]
+            /// Some answers have the times as strings.
+            func milliseconds(_ key: String) -> Int {
+                card[key].number?.intValue ?? card[key].string.flatMap { Int($0) } ?? 0
             }
-
-            // Position fields are always floats from the API (0–100 range).
-            func parseDouble(_ key: String, default def: Double) -> Double {
-                if let n = renderer[key] as? NSNumber { return n.doubleValue }
-                return def
+            /// In percent of the video's frame.
+            func position(_ key: String, default value: Double) -> Double {
+                card[key].number?.doubleValue ?? value
             }
-
-            let left = parseDouble("left", default: 0)
-            let top = parseDouble("top", default: 0)
-            let width = parseDouble("width", default: 20)
-            let aspectRatio = parseDouble("aspectRatio", default: 1.7778)
-            let startMs = parseInt("startMs")
-            let endMs = parseInt("endMs")
-            let id = renderer["id"] as? String ?? UUID().uuidString
-
-            tubeLog.notice(
-                "endCard id=\(id, privacy: .public) style=\(styleRaw, privacy: .public) videoId=\(videoId ?? "nil", privacy: .public) startMs=\(startMs, privacy: .public) endMs=\(endMs, privacy: .public)"
-            )
-
             return EndCard(
-                id: id,
-                style: style,
-                videoId: videoId,
-                title: title,
-                thumbnailURL: thumbnailURL,
-                left: left,
-                top: top,
-                width: width,
-                aspectRatio: aspectRatio,
-                startMs: startMs,
-                endMs: endMs,
-                playlistId: playlistId,
-                metadata: metadata
+                id: card["id"].string ?? UUID().uuidString,
+                style: card["style"].string.flatMap(EndCard.Style.init) ?? .unknown,
+                videoId: watchEndpoint["videoId"].string,
+                title: card["title"].text ?? "",
+                thumbnailURL: card["image", "thumbnails"].lastImageURL,
+                left: position("left", default: 0),
+                top: position("top", default: 0),
+                width: position("width", default: 20),
+                aspectRatio: position("aspectRatio", default: 1.7778),
+                startMs: milliseconds("startMs"),
+                endMs: milliseconds("endMs"),
+                playlistId: watchEndpoint["playlistId"].string,
+                metadata: card["metadata"].text
             )
         }
     }

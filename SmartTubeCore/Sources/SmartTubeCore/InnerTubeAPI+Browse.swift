@@ -11,9 +11,7 @@ extension InnerTubeAPI {
 
     /// `responseContext.visitorData` of a browse response, if any.
     static func responseVisitorData(_ response: [String: Any]) -> String? {
-        guard let ctx = response["responseContext"] as? [String: Any],
-            let vd = ctx["visitorData"] as? String, !vd.isEmpty
-        else { return nil }
+        guard let vd = JSONNode(response)["responseContext", "visitorData"].string, !vd.isEmpty else { return nil }
         return vd
     }
 

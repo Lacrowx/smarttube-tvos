@@ -44,26 +44,17 @@ extension InnerTubeAPI {
     nonisolated static func parseSubscribed(from json: [String: Any], channelId: String? = nil) -> Bool? {
         var fromButtons = Set<Bool>()
         var fromEntities = Set<Bool>()
-        func walk(_ obj: Any, depth: Int) {
-            guard depth < 50 else { return }
-            if let dict = obj as? [String: Any] {
-                if let button = dict["subscribeButtonRenderer"] as? [String: Any],
-                    let subscribed = button["subscribed"] as? Bool
-                {
-                    let owner = button["channelId"] as? String
-                    if channelId == nil || owner == nil || owner == channelId { fromButtons.insert(subscribed) }
-                }
-                if let entity = dict["subscriptionStateEntity"] as? [String: Any],
-                    let subscribed = entity["subscribed"] as? Bool
-                {
-                    fromEntities.insert(subscribed)
-                }
-                for value in dict.values { walk(value, depth: depth + 1) }
-            } else if let array = obj as? [Any] {
-                for item in array { walk(item, depth: depth + 1) }
+        JSONNode(json).forEachObject { object in
+            let button = object["subscribeButtonRenderer"]
+            if let subscribed = button["subscribed"].bool {
+                let owner = button["channelId"].string
+                if channelId == nil || owner == nil || owner == channelId { fromButtons.insert(subscribed) }
             }
+            if let subscribed = object["subscriptionStateEntity", "subscribed"].bool {
+                fromEntities.insert(subscribed)
+            }
+            return true
         }
-        walk(json, depth: 0)
         let answers = fromButtons.isEmpty ? fromEntities : fromButtons
         return answers.count == 1 ? answers.first : nil
     }

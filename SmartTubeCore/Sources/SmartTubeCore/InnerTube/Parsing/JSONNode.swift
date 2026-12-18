@@ -14,9 +14,9 @@ struct JSONNode {
         object = value as? [String: Any]
     }
 
-    subscript(_ path: String...) -> JSONNode {
-        path.reduce(self) { JSONNode($0.object?[$1]) }
-    }
+    subscript(_ key: String) -> JSONNode { JSONNode(object?[key]) }
+
+    subscript(_ path: String...) -> JSONNode { path.reduce(self) { $0[$1] } }
 
     /// Whether there is a value, of any type.
     var exists: Bool { value != nil }
@@ -24,6 +24,8 @@ struct JSONNode {
     var int: Int? { value as? Int }
     var double: Double? { value as? Double }
     var bool: Bool? { value as? Bool }
+    /// For a field YouTube sends as a whole number or a fraction: `int` reads only the first.
+    var number: NSNumber? { value as? NSNumber }
     var url: URL? { string.flatMap { URL(string: $0) } }
     /// The elements of an array.
     var list: [JSONNode] { (value as? [Any])?.map { JSONNode($0) } ?? [] }

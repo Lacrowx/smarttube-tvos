@@ -180,13 +180,7 @@ extension InnerTubeAPI {
             // don't send the /player request after that.
             try Task.checkCancellation()
             let data = try await send(profile: .tv, endpoint: "player", body: body)
-            guard
-                let tracking = data["playbackTracking"] as? [String: Any],
-                let pbStr = (tracking["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String,
-                let wtStr = (tracking["videostatsWatchtimeUrl"] as? [String: Any])?["baseUrl"] as? String,
-                let pbURL = URL(string: pbStr),
-                let wtURL = URL(string: wtStr)
-            else {
+            guard let tracking = PlayerAnswer(data).trackingURLs else {
                 tubeLog.notice(
                     "fetchAuthenticatedTrackingURLs: no tracking data in TV player response for \(videoId, privacy: .public)"
                 )
@@ -194,225 +188,12 @@ extension InnerTubeAPI {
             }
             tubeLog.notice(
                 "fetchAuthenticatedTrackingURLs: account-bound URLs obtained for \(videoId, privacy: .public)")
-            return PlaybackTrackingURLs(playbackURL: pbURL, watchtimeURL: wtURL)
+            return tracking
         } catch {
             tubeLog.error(
                 "fetchAuthenticatedTrackingURLs failed for \(videoId, privacy: .public): \(error, privacy: .public)")
             return nil
         }
-    }
-
-    // MARK: - Private player helpers
-
-    /// Classifies a `/player` response that has no streams.
-    /// - "Sign in to confirm you're not a bot" is YouTube's bot check on the network, sent as
-    ///   `LOGIN_REQUIRED`. It must become `ipBlocked`, checked before the sign-in rules: as
-    ///   `signInRequired` it skipped the blocked-network short-circuit, and opening one video
-    ///   sent ~40 `/player` requests from the blocked IP.
-    /// - Sign-in / age-gate next, so the caller shows "Sign In" not "Try Again".
-    /// - Other IP-block wording (VPN, proxy, …), then generic unavailable.
-    static func unplayableError(status: String, reason: String) -> APIError {
-        let lower = reason.lowercased()
-        if lower.contains("not a bot") {
-            return .ipBlocked(reason)
-        }
-        let signInStatuses: Set<String> = ["LOGIN_REQUIRED", "AGE_VERIFICATION_REQUIRED", "AGE_CHECK_REQUIRED"]
-        if signInStatuses.contains(status) {
-            return .signInRequired
-        }
-        let signInKeywords = ["sign in", "age-restricted", "age restricted", "18+", "age verification"]
-        if signInKeywords.contains(where: { lower.contains($0) }) {
-            return .signInRequired
-        }
-        let ipBlockKeywords = ["your ip", "ip address", "vpn", "proxy", "sign in to confirm"]
-        if ipBlockKeywords.contains(where: { lower.contains($0) }) || YouTubeText.mentionsBot(lower) {
-            return .ipBlocked(reason)
-        }
-        return .unavailable(reason)
-    }
-
-    nonisolated func parsePlayerInfo(
-        from json: [String: Any], videoId: String, acceptsSignatureCipher: Bool = false
-    ) throws -> PlayerInfo {
-        let videoDetails = json["videoDetails"] as? [String: Any]
-        let title = videoDetails?["title"] as? String ?? ""
-        let channelTitle = videoDetails?["author"] as? String ?? ""
-        let description = videoDetails?["shortDescription"] as? String
-        let durationStr = videoDetails?["lengthSeconds"] as? String
-        let duration = durationStr.flatMap { Double($0) }
-        let isLive = videoDetails?["isLiveContent"] as? Bool ?? false
-        let viewCount = (videoDetails?["viewCount"] as? String).flatMap { Int($0) }
-        let thumbURL = ((videoDetails?["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]])?
-            .last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
-
-        let streamingData = json["streamingData"] as? [String: Any]
-        let playabilityDict = json["playabilityStatus"] as? [String: Any]
-        let playabilityStatus = playabilityDict?["status"] as? String ?? "unknown"
-        let playabilityReason =
-            playabilityDict?["reason"] as? String
-            ?? (playabilityDict?["errorScreen"] as? [String: Any])
-            .flatMap { ($0["playerErrorMessageRenderer"] as? [String: Any])?["subreason"] as? [String: Any] }
-            .flatMap { extractText($0) }
-        tubeLog.notice(
-            "parsePlayerInfo id=\(videoId, privacy: .public) playability=\(playabilityStatus, privacy: .public) reason=\(playabilityReason ?? "nil", privacy: .public) hasStreamingData=\(streamingData != nil, privacy: .public)"
-        )
-        // Fail early for definitely-unplayable videos so callers don't waste work on
-        // related/SponsorBlock fetches. Mirrors Android playabilityStatus check.
-        if streamingData == nil, playabilityStatus != "OK" {
-            let reason = playabilityReason ?? String(localized: "This video is unavailable (\(playabilityStatus))")
-            tubeLog.error("❌ parsePlayerInfo: unplayable — \(reason, privacy: .public)")
-            throw Self.unplayableError(status: playabilityStatus, reason: reason)
-        }
-        var formats: [VideoFormat] = []
-
-        func parseFormats(_ raw: [[String: Any]]) -> [VideoFormat] {
-            raw.compactMap { f -> VideoFormat? in
-                guard f["itag"] is Int else { return nil }
-                let urlStr = f["url"] as? String
-                let url = urlStr.flatMap { URL(string: $0) }
-                let quality = f["qualityLabel"] as? String ?? f["quality"] as? String ?? "unknown"
-                let mimeType = f["mimeType"] as? String ?? ""
-                let width = f["width"] as? Int ?? 0
-                var height = f["height"] as? Int ?? 0
-                // SABR adaptive formats (TV auth) often omit the "height" JSON field even
-                // though qualityLabel is present (e.g. "720p60"). Derive height from the
-                // label so deduplicatedVideoFormats (which requires height > 0) includes them.
-                if height == 0 {
-                    let digits = quality.prefix(while: { $0.isNumber })
-                    if !digits.isEmpty { height = Int(digits) ?? 0 }
-                }
-                let fps = f["fps"] as? Int ?? 30
-                let bitrate = f["bitrate"] as? Int
-                return VideoFormat(
-                    label: quality, width: width, height: height, fps: fps, mimeType: mimeType, url: url,
-                    bitrate: bitrate, isOriginalAudio: Self.isOriginalAudio(format: f),
-                    signatureCipher: url == nil ? SignatureCipher(format: f) : nil)
-            }
-        }
-
-        if let f = streamingData?["formats"] as? [[String: Any]] {
-            formats += parseFormats(f)
-            // Log every muxed (video+audio) format so we can diagnose why only 360p plays.
-            let muxedSummary = f.compactMap { entry -> String? in
-                guard let itag = entry["itag"] as? Int else { return nil }
-                let q = entry["qualityLabel"] as? String ?? entry["quality"] as? String ?? "?"
-                let br = (entry["bitrate"] as? Int).map { "\($0 / 1000)kbps" } ?? "?"
-                let hasURL = entry["url"] is String ? "url=yes" : "url=no"
-                return "itag=\(itag) \(q) \(br) \(hasURL)"
-            }.joined(separator: "; ")
-            let muxedDisplay = muxedSummary.isEmpty ? "none" : muxedSummary
-            tubeLog.notice("muxedFormats for \(videoId, privacy: .public): [\(muxedDisplay, privacy: .public)]")
-        }
-        if let f = streamingData?["adaptiveFormats"] as? [[String: Any]] {
-            formats += parseFormats(f)
-        }
-        // Remove exact-duplicate entries that appear when a video has many audio tracks
-        // (e.g. multi-language uploads return the same itag repeated for each language
-        // variant, all with distinct URLs). Keep unique by URL string; fall back to
-        // index-based dedup for formats without a URL.
-        var seen = Set<String>()
-        formats = formats.filter { seen.insert($0.deduplicationKey).inserted }
-
-        let hlsURL = (streamingData?["hlsManifestUrl"] as? String).flatMap { URL(string: $0) }
-        let dashURL = (streamingData?["dashManifestUrl"] as? String).flatMap { URL(string: $0) }
-
-        // Diagnostics: log adaptive format heights and first URL param snapshot.
-        let adaptiveFormatsRaw = streamingData?["adaptiveFormats"] as? [[String: Any]] ?? []
-        let adaptiveHeights = adaptiveFormatsRaw.compactMap { $0["height"] as? Int }
-        let firstAdaptiveC =
-            adaptiveFormatsRaw.first(where: {
-                ($0["mimeType"] as? String)?.hasPrefix("video/") == true && $0["url"] != nil
-            }).flatMap { ($0["url"] as? String)?.components(separatedBy: "&").first(where: { $0.hasPrefix("c=") }) }
-            ?? "none"
-        let streamingKeys = streamingData.map { Array($0.keys.sorted().prefix(12)) } ?? []
-        tubeLog.notice(
-            "parsePlayerInfo id=\(videoId, privacy: .public) hls=\(hlsURL != nil, privacy: .public) dash=\(dashURL != nil, privacy: .public) totalFormats=\(formats.count, privacy: .public) adaptiveHeights=\(adaptiveHeights.prefix(8), privacy: .public) firstAdaptiveC=\(firstAdaptiveC, privacy: .public) streamingKeys=\(streamingKeys, privacy: .public)"
-        )
-
-        // Captions — parse from captions.playerCaptionsTracklistRenderer.captionTracks
-        let captionTracks: [CaptionTrack] = {
-            guard
-                let trackList = (json["captions"] as? [String: Any])
-                    .flatMap({ $0["playerCaptionsTracklistRenderer"] as? [String: Any] })
-                    .flatMap({ $0["captionTracks"] as? [[String: Any]] })
-            else { return [] }
-            return trackList.compactMap { track -> CaptionTrack? in
-                guard let baseUrlStr = track["baseUrl"] as? String,
-                    let rawURL = URL(string: baseUrlStr)
-                else { return nil }
-                // Force WebVTT format by appending fmt=vtt to the base URL
-                // Encoded items: decoded ones would turn a "%2B" in the signature into a "+",
-                // which the server reads as a space.
-                var comps = URLComponents(url: rawURL, resolvingAgainstBaseURL: false)
-                var items = comps?.percentEncodedQueryItems ?? []
-                items.removeAll { $0.name == "fmt" }
-                items.append(URLQueryItem(name: "fmt", value: "vtt"))
-                comps?.percentEncodedQueryItems = items
-                guard let baseURL = comps?.url else { return nil }
-                let languageCode = track["languageCode"] as? String ?? ""
-                let name =
-                    (track["name"] as? [String: Any]).flatMap { extractText($0) }
-                    ?? (track["nameTranslated"] as? [String: Any]).flatMap { extractText($0) }
-                    ?? languageCode
-                let vssId = track["vssId"] as? String ?? ""
-                let kind = track["kind"] as? String ?? ""
-                let isAuto = vssId.hasPrefix("a.") || kind == "asr"
-                let trackId = vssId.isEmpty ? languageCode : vssId
-                return CaptionTrack(
-                    id: trackId, baseURL: baseURL, name: name, languageCode: languageCode, isAutoGenerated: isAuto,
-                    isDubTranscript: CaptionTrack.isDubTranscriptURL(baseUrlStr))
-            }
-        }()
-        tubeLog.notice("parsePlayerInfo: captionTracks=\(captionTracks.count, privacy: .public)")
-
-        // Playback tracking — parse the stat URLs that must be pinged to record
-        // the view in YouTube's official watch history.
-        // Shape: playbackTracking.videostatsPlaybackUrl.baseUrl (String)
-        //        playbackTracking.videostatsWatchtimeUrl.baseUrl (String)
-        let trackingURLs: PlaybackTrackingURLs? = {
-            guard let tracking = json["playbackTracking"] as? [String: Any],
-                let playbackStr = (tracking["videostatsPlaybackUrl"] as? [String: Any])?["baseUrl"] as? String,
-                let watchtimeStr = (tracking["videostatsWatchtimeUrl"] as? [String: Any])?["baseUrl"] as? String,
-                let playbackURL = URL(string: playbackStr),
-                let watchtimeURL = URL(string: watchtimeStr)
-            else {
-                tubeLog.notice("parsePlayerInfo: no playbackTracking URLs in response")
-                return nil
-            }
-            tubeLog.notice("parsePlayerInfo: got playbackTracking URLs")
-            return PlaybackTrackingURLs(playbackURL: playbackURL, watchtimeURL: watchtimeURL)
-        }()
-
-        let video = Video(
-            id: videoId,
-            title: title,
-            channelTitle: channelTitle,
-            channelId: videoDetails?["channelId"] as? String,
-            description: description,
-            thumbnailURL: thumbURL,
-            duration: duration,
-            viewCount: viewCount,
-            isLive: isLive
-        )
-
-        guard hlsURL != nil || !formats.isEmpty else {
-            throw APIError.unavailable(String(localized: "This video is unavailable"))
-        }
-        // If streamingData is present but every format URL is nil, the server returned
-        // formats without URLs (SABR only) or cipher-protected ones this caller doesn't solve.
-        // Treat this as unavailable so the caller's fallback chain fires
-        // rather than surfacing a confusing "No stream URL" decoding error.
-        let hasAnyURL =
-            hlsURL != nil || formats.contains { $0.url != nil || acceptsSignatureCipher && $0.signatureCipher != nil }
-        if !hasAnyURL {
-            tubeLog.error("❌ parsePlayerInfo: streamingData present but all format URLs are nil (SABR only or cipher)")
-            throw APIError.missingStreamURLs
-        }
-        let endCards = parseEndCards(from: json)
-        tubeLog.notice("parsePlayerInfo: endCards=\(endCards.count, privacy: .public)")
-        return PlayerInfo(
-            video: video, formats: formats, hlsURL: hlsURL, dashURL: dashURL, captionTracks: captionTracks,
-            trackingURLs: trackingURLs, endCards: endCards)
     }
 
     // MARK: - Tracking URL helpers
@@ -424,26 +205,6 @@ extension InnerTubeAPI {
         let visitorMonitoring: String
         let ofParam: String
         let playlistId: String?
-    }
-
-    /// Original vs dubbed for one `adaptiveFormats` entry of a multi-language video, from its
-    /// `audioTrack` (display name, `audioIsDefault`) and `xtags` (base64 protobuf with
-    /// `acont=original` / `acont=dubbed-auto`). `nil` when the format has no `audioTrack`.
-    static func isOriginalAudio(format: [String: Any]) -> Bool? {
-        guard let track = format["audioTrack"] as? [String: Any] else { return nil }
-        let name = (track["displayName"] as? String ?? "").lowercased()
-        var tags = ""
-        if let xtags = format["xtags"] as? String {
-            let base64 =
-                xtags.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-                + String(repeating: "=", count: (4 - xtags.count % 4) % 4)
-            if let data = Data(base64Encoded: base64) {
-                tags = String(data: data, encoding: .isoLatin1) ?? ""
-            }
-        }
-        if name.contains("original") || tags.contains("original") { return true }
-        if name.contains("dubbed") || tags.contains("dubbed") { return false }
-        return track["audioIsDefault"] as? Bool
     }
 
     /// Extracts `ei`/`vm`/`of`/`plid` from the watchtime tracking URL.
