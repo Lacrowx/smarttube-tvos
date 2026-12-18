@@ -267,7 +267,7 @@ struct TVHomeSeeAllView: View {
         let videos = row?.videos ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text(row?.title ?? "")
+                Text(LocalizedStringKey(row?.title ?? ""))
                     .font(.title2.weight(.bold))
                 VideoGrid(
                     videos: videos, kind: row?.kind == .shorts ? .shorts : .video(),

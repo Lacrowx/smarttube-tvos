@@ -14,7 +14,7 @@ struct TVHomeRowsSettingsView: View {
                 Toggle("Featured Videos", isOn: Bindable(store).settings.tvShowFeatured)
                     .accessibilityIdentifier(AccessibilityID.settingsShowFeatured)
                 ForEach(HomeRowKind.switchable, id: \.self) { kind in
-                    Toggle(kind.settingsTitle, isOn: binding(for: kind))
+                    Toggle(LocalizedStringKey(kind.settingsTitle), isOn: binding(for: kind))
                         .accessibilityIdentifier(AccessibilityID.settingsHomeRow(kind.rawValue))
                 }
             }

@@ -24,7 +24,7 @@
 | `tr` | Turkish | 100% |
 | `zh-Hans` | Chinese (Simplified) | 100% |
 
-**Total keys: 352** (plus the empty key). All 351 that need translating are translated in all 15 languages. Check with
+**Total keys: 355** (plus the empty key). All 354 that need translating are translated in all 15 languages. Check with
 the coverage snippet at the end.
 
 The strings file lives in the app target, not in the SmartTubeTV package:

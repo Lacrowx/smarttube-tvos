@@ -91,7 +91,7 @@ struct TVHomeRowHeader: View {
     let title: String
 
     var body: some View {
-        Text(title)
+        Text(LocalizedStringKey(title))
             .font(.title3.weight(.semibold))
             .lineLimit(1)
             .padding(.leading, TVHomeRowView.horizontalInset)
