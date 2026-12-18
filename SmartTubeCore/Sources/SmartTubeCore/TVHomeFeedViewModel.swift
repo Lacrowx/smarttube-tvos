@@ -64,7 +64,10 @@ public final class TVHomeFeedViewModel {
         var historyPickIDs: Set<String> = []
         /// Related videos of the watch history, still to be mixed into `recommendations`.
         var historyPicks: ArraySlice<Video> = []
+        /// The watch history: this device's merged with `accountHistory`.
         var history: [Video] = []
+        /// The account's part of `history`, which stays when this device's is cleared.
+        var accountHistory: [Video] = []
         var shorts: [Video] = []
         var playlists: [PlaylistInfo] = []
     }
@@ -135,7 +138,10 @@ public final class TVHomeFeedViewModel {
         hasAuthToken = token != nil
         authToken = token
         await api.setAuthToken(token)
-        if hasAuthToken != wasSignedIn || loadedAt == nil || (tokenChanged && lastLoadFailed) { load() }
+        // The first load still under way, with this token: starting over would send every request
+        // a second time.
+        let isFirstLoad = loadedAt == nil && (!isLoading || tokenChanged)
+        if hasAuthToken != wasSignedIn || isFirstLoad || (tokenChanged && lastLoadFailed) { load() }
     }
 
     public func load() {
@@ -154,14 +160,16 @@ public final class TVHomeFeedViewModel {
             async let accountHistory = signedIn ? Self.history(api) : []
             async let recommendations = Self.recommendations(api, token: nil, trendingTopic: Self.trendingTopics[0])
             async let shorts = Self.shorts(api)
-            // Signed out too: what was watched on this device isn't recommended either.
-            let localVideos = await localHistory()
             let (subsResult, watched, recs) = await (subscriptions, accountHistory, recommendations)
+            // Signed out too: what was watched on this device isn't recommended either. Read last,
+            // so a history cleared while the feeds loaded is gone.
+            let localVideos = await localHistory()
             guard !Task.isCancelled else { return }
             let subs = subsResult ?? []
             lastLoadFailed = signedIn && subsResult == nil
             var next = Sources()
             next.subscriptions = subs
+            next.accountHistory = watched
             next.history = Self.merging(local: localVideos, account: watched)
             recommendationsToken = recs.token
             usedRelatedSeeds = []
@@ -214,14 +222,27 @@ public final class TVHomeFeedViewModel {
         Task {
             let local = await localHistory()
             guard generation == loadGeneration else { return }
-            sources.history = Self.merging(local: local, account: sources.history)
+            sources.history = Self.merging(local: local, account: sources.accountHistory)
             recompose()
             let account = await Self.history(api)
             // Read again: the player saves the final position as it closes, which can land
             // after the first read.
             let latest = await localHistory()
             guard generation == loadGeneration else { return }
-            sources.history = Self.merging(local: latest, account: account.isEmpty ? sources.history : account)
+            if !account.isEmpty { sources.accountHistory = account }
+            sources.history = Self.merging(local: latest, account: sources.accountHistory)
+            recompose()
+        }
+    }
+
+    /// This device's watch history was cleared: its videos leave Continue Watching at once. A
+    /// load under way reads the history only once its feeds are there.
+    private func dropClearedHistory() {
+        let generation = loadGeneration
+        Task {
+            let local = await localHistory()
+            guard generation == loadGeneration else { return }
+            sources.history = Self.merging(local: local, account: sources.accountHistory)
             recompose()
         }
     }
@@ -415,6 +436,11 @@ public final class TVHomeFeedViewModel {
                 owner.applySubscriptionChange(channelId: id, subscribed: subscribed)
             })
         observerTasks.append(
+            observeNotifications(named: .localWatchHistoryDidClear, for: self) { owner, note in
+                guard note.object as? LocalWatchHistoryStore === LocalWatchHistoryStore.shared else { return }
+                owner.dropClearedHistory()
+            })
+        observerTasks.append(
             observeNotifications(named: .accountDidChange, for: self) { owner, note in
                 owner.reloadForAccountChange(signedIn: note.userInfo?["signedIn"] as? Bool ?? false)
             })
@@ -449,6 +475,7 @@ public final class TVHomeFeedViewModel {
         sources.subscriptions.removeAll(where: shouldRemove)
         sources.recommendations.removeAll(where: shouldRemove)
         sources.history.removeAll(where: shouldRemove)
+        sources.accountHistory.removeAll(where: shouldRemove)
         sources.shorts.removeAll(where: shouldRemove)
         sources.historyPicks.removeAll(where: shouldRemove)
         recompose()
