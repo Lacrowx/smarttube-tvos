@@ -10,13 +10,16 @@ public enum HLSNChallenge {
     }
 
     /// `url` with its `n` query value replaced by its entry in `solutions`, or `url` unchanged.
+    /// The rest stays as it was encoded: decoding and encoding the query again turns the `%2B`
+    /// of a signature into a `+`, which the CDN reads as a space.
     public static func solvingQueryValue(in url: URL, with solutions: [String: String]) -> URL {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-            let items = components.queryItems,
-            let unsolved = items.first(where: { $0.name == "n" })?.value,
-            let solved = solutions[unsolved]
+            let unsolved = queryValue(in: url),
+            let solved = solutions[unsolved]?.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
         else { return url }
-        components.queryItems = items.map { $0.name == "n" ? URLQueryItem(name: "n", value: solved) : $0 }
+        components.percentEncodedQueryItems = components.percentEncodedQueryItems?.map {
+            $0.name == "n" ? URLQueryItem(name: "n", value: solved) : $0
+        }
         return components.url ?? url
     }
 }
