@@ -35,6 +35,9 @@ struct TVSearchView: View {
             }
         }
         .onSubmit(of: .search) { vm.search() }
+        .onChange(of: FeedFilter(store.settings, for: .search), initial: true) { _, feedFilter in
+            vm.feedFilter = feedFilter
+        }
         .task(id: vm.query) {
             await vm.updateSuggestions(for: vm.query)
             guard !vm.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
@@ -55,7 +58,7 @@ struct TVSearchView: View {
     // MARK: - Results
 
     @ViewBuilder private var content: some View {
-        let results = displayResults
+        let results = vm.displayedResults
         let hasResults = !results.isEmpty || !vm.channels.isEmpty || !vm.playlists.isEmpty
         if vm.isLoading && !hasResults {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
@@ -113,10 +116,6 @@ struct TVSearchView: View {
                 navigate?(.playlist(id: playlist.id, title: playlist.title))
             }
         }
-    }
-
-    private var displayResults: [Video] {
-        FeedFilter(store.settings, for: .search).apply(vm.results)
     }
 
     /// Plays from `video` on, the results becoming the queue.

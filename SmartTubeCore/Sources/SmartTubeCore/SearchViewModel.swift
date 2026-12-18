@@ -13,6 +13,10 @@ public final class SearchViewModel {
     public var query: String = ""
     public var filter: SearchFilter = .default
     public private(set) var results: [Video] = []
+    /// What Settings leave out (`FeedFilter`): `displayedResults` doesn't show it.
+    public var feedFilter = FeedFilter()
+    /// `results` as the grid shows them.
+    public var displayedResults: [Video] { feedFilter.apply(results) }
     /// The channels and playlists among the results (the Type filter can ask for only those).
     public private(set) var channels: [Channel] = []
     public private(set) var playlists: [PlaylistInfo] = []
@@ -129,20 +133,33 @@ public final class SearchViewModel {
         isLoading = true
         defer { if generation == searchGeneration { isLoading = false } }
         if continuationToken == nil { error = nil }
+        var token = continuationToken
+        var hiddenPages = 0
         do {
-            let group = try await retryWithBackoff(label: "SearchVM") {
-                try await api.search(query: query, continuationToken: continuationToken, filter: filter)
-            }
-            guard generation == searchGeneration else { return }
-            if continuationToken == nil { clearResults() }
-            results.appendNew(group.videos)
-            channels.appendNew(group.channels)
-            playlists.appendNew(group.playlists)
-            nextPageToken = group.nextPageToken
+            // A page that adds no card (all repeats, or all hidden by Settings) leaves the grid
+            // nothing new to ask for the next page with, so fetch on.
+            repeat {
+                let page = token
+                let group = try await retryWithBackoff(label: "SearchVM") {
+                    try await api.search(query: query, continuationToken: page, filter: filter)
+                }
+                guard generation == searchGeneration else { return }
+                if page == nil { clearResults() }
+                let shownBefore = shownCount
+                results.appendNew(group.videos)
+                channels.appendNew(group.channels)
+                playlists.appendNew(group.playlists)
+                nextPageToken = group.nextPageToken
+                guard shownCount == shownBefore else { return }
+                hiddenPages += 1
+                token = nextPageToken
+            } while token != nil && hiddenPages < VideoPaging.maxHiddenPagesInARow && !Task.isCancelled
         } catch {
             if !Task.isCancelled, generation == searchGeneration { self.error = error }
         }
     }
+
+    private var shownCount: Int { displayedResults.count + channels.count + playlists.count }
 
     private func clearResults() {
         results = []

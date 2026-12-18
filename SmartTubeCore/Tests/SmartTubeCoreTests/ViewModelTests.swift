@@ -38,6 +38,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     /// Thrown only by `fetchChannelVideos`, so a test can fail the Videos tab while Home succeeds.
     var channelVideosError: Error?
     var searchResult = VideoGroup(title: "Search", videos: [])
+    /// Later search pages, by the continuation token that fetches each.
+    var searchPagesByToken: [String: VideoGroup] = [:]
     var suggestionsResult: [String] = []
     var playlistVideosResult = VideoGroup(title: "Playlist", videos: [])
     /// Later pages of a playlist, by the continuation token that fetches each.
@@ -158,6 +160,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         calls.append(Call(method: "search", args: [query, continuationToken ?? "nil"]))
         if let e = errorToThrow { throw e }
         if let searchHandler { return await searchHandler(query) }
+        if let token = continuationToken, let page = searchPagesByToken[token] { return page }
         return searchResult
     }
 
