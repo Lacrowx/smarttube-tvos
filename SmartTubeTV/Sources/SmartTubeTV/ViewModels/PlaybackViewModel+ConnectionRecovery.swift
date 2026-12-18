@@ -100,7 +100,7 @@ extension PlaybackViewModel {
         if route?.isAV1 == true { return session.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
         guard let variant = hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
         var request = URLRequest(url: variant, timeoutInterval: 8)
-        request.setValue(InnerTubeClients.VisionOS.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))
         guard let (data, _) = try? await environment.http.data(for: request, over: .shared) else { return nil }
         let lines = String(bytes: data, encoding: .utf8)?.split(whereSeparator: \.isNewline) ?? []
         let segments = lines.filter { $0.hasPrefix("https://") }
@@ -112,7 +112,7 @@ extension PlaybackViewModel {
     /// Bits per second of a test download of up to 4 MB, 0 when it fails.
     nonisolated private static func downloadSpeed(of url: URL, in environment: PlaybackEnvironment) async -> Double {
         var request = URLRequest(url: url, timeoutInterval: 10)
-        request.setValue(InnerTubeClients.VisionOS.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))
         request.setValue("bytes=0-4194303", forHTTPHeaderField: "Range")
         let start = environment.clock.now()
         guard let (data, response) = try? await environment.http.data(for: request, over: .fresh),

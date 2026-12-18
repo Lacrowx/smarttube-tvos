@@ -76,8 +76,8 @@ extension PlaybackViewModel {
             URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
         let ua = InnerTubeClients.iOS.userAgent
-        let videoAsset = AVURLAsset(url: videoURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
-        let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
+        let videoAsset = AVURLAsset(url: videoURL, options: StreamHeaders(userAgent: ua).assetOptions)
+        let audioAsset = AVURLAsset(url: audioURL, options: StreamHeaders(userAgent: ua).assetOptions)
         playerLog.notice("[prefetch] pre-warming tracks for preferredQuality=\(maxH)p (itag=\(itag))")
         if let box = await loadTracks(video: videoAsset, audio: audioAsset, timeout: .seconds(60)),
             !box.video.isEmpty, !box.audio.isEmpty

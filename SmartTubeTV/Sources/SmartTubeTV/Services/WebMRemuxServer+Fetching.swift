@@ -40,7 +40,7 @@ extension WebMRemuxServer {
         func tryOnce(_ remaining: Duration) async -> (value: [UInt8]?, retry: Bool) {
             var request = URLRequest(
                 url: url, timeoutInterval: FreshURLRetry.requestTimeout(remaining: remaining, cap: 30))
-            request.setValue(client.userAgent, forHTTPHeaderField: "User-Agent")
+            request.setHeaders(StreamHeaders(userAgent: client.userAgent))
             request.setValue("bytes=\(start)-" + (end.map(String.init) ?? ""), forHTTPHeaderField: "Range")
             do {
                 let (data, response) = try await client.http.data(for: request, over: .shared)

@@ -8,7 +8,7 @@ private let readinessLog = Logger(subsystem: appSubsystem, category: "CDNReadine
 /// `/player` response the CDN still answers 403 for about 1.5 s, then 200.
 enum CDNReadiness {
 
-    private static let userAgent = InnerTubeClients.WebSafari.userAgent
+    private static let headers = StreamHeaders(userAgent: InnerTubeClients.WebSafari.userAgent)
 
     private static let requestTimeout: TimeInterval = 15
 
@@ -43,7 +43,7 @@ enum CDNReadiness {
         _ url: URL, timeout: TimeInterval, http: any MediaHTTP
     ) async -> (status: Int?, error: (any Error)?) {
         var request = URLRequest(url: url, timeoutInterval: timeout)
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setHeaders(headers)
         request.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
         do {
             let (_, response) = try await http.data(for: request, over: .readiness)

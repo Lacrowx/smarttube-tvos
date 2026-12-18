@@ -114,25 +114,15 @@ extension PlaybackViewModel {
         }
 
         session.lastAttemptedStreamURL = effectiveURL
-        // HLS requests carry Origin and Referer (browser-style headers).
-        let hlsUA = hlsPolicy.userAgent
-        var hlsHeaders: [String: String] = ["User-Agent": hlsUA]
-        if isHLSManifest {
-            hlsHeaders["Origin"] = "https://www.youtube.com"
-            hlsHeaders["Referer"] = "https://www.youtube.com/"
-        }
-
+        let headers = StreamHeaders(userAgent: hlsPolicy.userAgent, fromYouTubePage: isHLSManifest)
         let item: AVPlayerItem
         if applyHLSHints {
             // AVFoundation's native HLS sends our UA on manifest and segment requests.
-            let uaOpts: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": hlsHeaders]
-            let asset = qualityManager.makeHLSAsset(url: effectiveURL, options: uaOpts)
+            let asset = qualityManager.makeHLSAsset(url: effectiveURL, options: headers.assetOptions)
             playerLog.notice("[\(label)] HLS via AVURLAsset (native stack) url=\(effectiveURL.lastPathComponent)")
             item = AVPlayerItem(asset: asset)
         } else {
-            // Non-HLS (muxed / DASH): direct AVURLAsset with iOS UA headers.
-            let uaOpts: [String: Any] = ["AVURLAssetHTTPHeaderFieldsKey": hlsHeaders]
-            item = AVPlayerItem(asset: AVURLAsset(url: effectiveURL, options: uaOpts))
+            item = AVPlayerItem(asset: AVURLAsset(url: effectiveURL, options: headers.assetOptions))
         }
         item.audioTimePitchAlgorithm = .spectral
         // Short startup buffer; reset to system default after readyToPlay.
@@ -223,13 +213,13 @@ extension PlaybackViewModel {
 
         logStep("[\(label)/adaptive] videoItag=\(videoItag) client=\(clientParam) audioItag=\(audioItag)")
 
-        let assetHeaders: [String: String] = ["User-Agent": ua]
+        let headers = StreamHeaders(userAgent: ua)
 
         // Range 0-131071 covers the moov atom: the CDN serves small ranges (206) for SABR videos but stalls larger
         // reads; a stall times out at rqhProbeTimeout.
         if videoRqh && profile.exemptFromRqh {
             var probeReq = URLRequest(url: videoURL)
-            probeReq.setValue(ua, forHTTPHeaderField: "User-Agent")
+            probeReq.setHeaders(headers)
             probeReq.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
             probeReq.timeoutInterval = PlaybackTuning.rqhProbeTimeout / .seconds(1)
             if let (_, probeResp) = try? await environment.http.data(for: probeReq, over: .probe),
@@ -253,8 +243,8 @@ extension PlaybackViewModel {
             }
         }
 
-        let videoAsset = AVURLAsset(url: videoURL, options: ["AVURLAssetHTTPHeaderFieldsKey": assetHeaders])
-        let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": assetHeaders])
+        let videoAsset = AVURLAsset(url: videoURL, options: headers.assetOptions)
+        let audioAsset = AVURLAsset(url: audioURL, options: headers.assetOptions)
 
         do {
             // loadTracks can stall indefinitely when rqh=1 CDN URLs don't fail fast.

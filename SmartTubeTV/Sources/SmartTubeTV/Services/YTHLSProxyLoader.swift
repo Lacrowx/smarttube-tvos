@@ -78,15 +78,12 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         }
 
         var request = URLRequest(url: ScrubPreviews.variant(of: realURL) ?? realURL, timeoutInterval: 30)
-        request.setValue(ua, forHTTPHeaderField: "User-Agent")
         // All googlevideo.com requests (both manifest and segment CDN) need Origin/Referer
         // matching youtube.com so the CDN accepts the cross-origin request.
-        if let host = realURL.host, host.contains("googlevideo.com") {
-            request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
-            request.setValue("https://www.youtube.com/", forHTTPHeaderField: "Referer")
-        }
-        // googlevideo.com requests also carry the shared youtube.com cookies, if any.
-        if let host = realURL.host, host.contains("googlevideo.com") {
+        let isStreamServer = realURL.host?.contains("googlevideo.com") == true
+        request.setHeaders(StreamHeaders(userAgent: ua, fromYouTubePage: isStreamServer))
+        // They also carry the shared youtube.com cookies, if any.
+        if isStreamServer {
             let cookies = HTTPCookieStorage.shared.cookies(for: URL(string: "https://www.youtube.com")!) ?? []
             if !cookies.isEmpty {
                 let cookieHeader = cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")

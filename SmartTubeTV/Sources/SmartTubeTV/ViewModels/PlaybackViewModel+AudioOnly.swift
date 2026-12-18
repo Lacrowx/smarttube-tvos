@@ -94,11 +94,9 @@ extension PlaybackViewModel {
     private func tryLoadAudioURL(
         _ url: URL, userAgent: String, for video: Video, seekTo seekTime: TimeInterval = 0, liveToggle: Bool = false
     ) async -> Bool {
-        let opts: [String: Any] = [
-            "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": userAgent]
-        ]
-        return await tryLoadAudio(
-            AVURLAsset(url: url, options: opts), url: url, for: video, seekTo: seekTime, liveToggle: liveToggle)
+        await tryLoadAudio(
+            AVURLAsset(url: url, options: StreamHeaders(userAgent: userAgent).assetOptions), url: url, for: video,
+            seekTo: seekTime, liveToggle: liveToggle)
     }
 
     /// Checks that `asset` plays and replaces the current player item with it. Returns `true` on success.

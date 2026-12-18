@@ -259,7 +259,7 @@ extension PlaybackViewModel {
     /// Reads the init section and `sidx` index from the start of a DASH file.
     nonisolated private static func fetchDASHIndex(_ url: URL, http: any MediaHTTP) async -> DASHSegmentIndex? {
         var request = URLRequest(url: url, timeoutInterval: 5)
-        request.setValue(InnerTubeClients.VisionOS.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))
         request.setValue("bytes=0-262143", forHTTPHeaderField: "Range")
         guard let (data, response) = try? await http.data(for: request, over: .shared),
             let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)

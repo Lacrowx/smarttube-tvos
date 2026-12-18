@@ -43,15 +43,8 @@ extension PlaybackViewModel {
         // Browser UA plus Origin and Referer unlock the higher variants; direct files are signed for iOS.
         let isHLS = (info.hlsURL != nil && initialStreamURL == info.hlsURL)
         let initialUA = isHLS ? InnerTubeClients.Web.userAgent : InnerTubeClients.iOS.userAgent
-        var initialHeaders: [String: String] = ["User-Agent": initialUA]
-        if isHLS {
-            initialHeaders["Origin"] = "https://www.youtube.com"
-            initialHeaders["Referer"] = "https://www.youtube.com/"
-        }
-        let playerAsset = AVURLAsset(
-            url: initialStreamURL,
-            options: ["AVURLAssetHTTPHeaderFieldsKey": initialHeaders]
-        )
+        let headers = StreamHeaders(userAgent: initialUA, fromYouTubePage: isHLS)
+        let playerAsset = AVURLAsset(url: initialStreamURL, options: headers.assetOptions)
         let item = AVPlayerItem(asset: playerAsset)
         // .spectral gives the highest-quality pitch-preserving time-stretch at
         // non-1× speeds, reducing the tinny/phase artefacts audible on AirPods

@@ -20,8 +20,8 @@ extension PlaybackViewModel {
         let ua = InnerTubeClients.iOS.userAgent
         logStep("[quality/DASH] rebuilding composition — videoItag=\(videoItag) audioItag=\(audioItag) ua=iOS")
 
-        let videoAsset = AVURLAsset(url: videoURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
-        let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
+        let videoAsset = AVURLAsset(url: videoURL, options: StreamHeaders(userAgent: ua).assetOptions)
+        let audioAsset = AVURLAsset(url: audioURL, options: StreamHeaders(userAgent: ua).assetOptions)
 
         do {
             // Without a timeout rqh=1 CDN URLs hang the switch forever; same detached-task pattern as

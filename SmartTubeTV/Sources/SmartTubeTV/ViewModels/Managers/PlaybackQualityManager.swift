@@ -81,6 +81,9 @@ final class PlaybackQualityManager {
     var availableFormats: [VideoFormat] = []
     var hlsVariantURLs: [Int: URL] = [:]
     private var hlsPlaybackUserAgent = InnerTubeClients.Web.userAgent
+    private var playbackHeaders: StreamHeaders {
+        StreamHeaders(userAgent: hlsPlaybackUserAgent, fromYouTubePage: true)
+    }
     private var hlsPlaybackMaximumHeight: Int?
     private var hlsAllowedVideoCodecs: [String]?
     @ObservationIgnored private var nativeHLSProxyLoader: YTHLSProxyLoader?
@@ -203,21 +206,13 @@ final class PlaybackQualityManager {
             return
         }
         guard !Task.isCancelled else { return }
-        // Web-client manifests expect a browser context (Origin + Referer).
-        let uaOpts: [String: Any] = [
-            "AVURLAssetHTTPHeaderFieldsKey": [
-                "User-Agent": hlsPlaybackUserAgent,
-                "Origin": "https://www.youtube.com",
-                "Referer": "https://www.youtube.com/",
-            ]
-        ]
         // Always use the master HLS URL so EXT-X-MEDIA alternate audio renditions are
         // preserved after a quality switch. YouTube variant playlists at 480p+ are
         // video-only and have no EXT-X-MEDIA groups → silent audio when used directly.
         // Quality preference is applied as ABR hints (preferredMaximumResolution +
         // preferredPeakBitRate), which strongly guide AVPlayer without replacing the item.
         itemObserverTask?.cancel()
-        let asset = makeHLSAsset(url: hlsURL, options: uaOpts)
+        let asset = makeHLSAsset(url: hlsURL, options: playbackHeaders.assetOptions)
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .spectral
         // Reduce startup latency after a quality switch: play as soon as 2 s is buffered.
@@ -283,15 +278,7 @@ final class PlaybackQualityManager {
     func makeHLSAudioRenditionAsset(url: URL) -> AVURLAsset? {
         guard let proxyURL = url.proxyURL else { return nil }
         let loader = YTHLSProxyLoader(ua: hlsPlaybackUserAgent)
-        let asset = AVURLAsset(
-            url: proxyURL,
-            options: [
-                "AVURLAssetHTTPHeaderFieldsKey": [
-                    "User-Agent": hlsPlaybackUserAgent,
-                    "Origin": "https://www.youtube.com",
-                    "Referer": "https://www.youtube.com/",
-                ]
-            ])
+        let asset = AVURLAsset(url: proxyURL, options: playbackHeaders.assetOptions)
         asset.resourceLoader.setDelegate(loader, queue: .global(qos: .userInitiated))
         audioRenditionProxyLoader = loader
         return asset
@@ -434,10 +421,7 @@ final class PlaybackQualityManager {
     ) async -> [Int: URL] {
         var request = URLRequest(url: url)
         // Browser UA by default: the manifest CDN may serve only 360p to iOS-app UAs.
-        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        // Browser context headers (youtube.com origin), as the HLS proxy sends them.
-        request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
-        request.setValue("https://www.youtube.com/", forHTTPHeaderField: "Referer")
+        request.setHeaders(StreamHeaders(userAgent: userAgent, fromYouTubePage: true))
         request.timeoutInterval = 8
         guard let (data, _) = try? await environment.http.data(for: request, over: .shared),
             let text = String(data: data, encoding: .utf8)
@@ -470,14 +454,7 @@ final class PlaybackQualityManager {
     func reloadHLSItemH264Capped(seekTo time: TimeInterval) async {
         guard let hlsURL = delegate?.playerInfo?.hlsURL else { return }
         guard !Task.isCancelled else { return }
-        let uaOpts: [String: Any] = [
-            "AVURLAssetHTTPHeaderFieldsKey": [
-                "User-Agent": hlsPlaybackUserAgent,
-                "Origin": "https://www.youtube.com",
-                "Referer": "https://www.youtube.com/",
-            ]
-        ]
-        let asset = makeHLSAsset(url: hlsURL, options: uaOpts)
+        let asset = makeHLSAsset(url: hlsURL, options: playbackHeaders.assetOptions)
         let item = AVPlayerItem(asset: asset)
         item.audioTimePitchAlgorithm = .spectral
         item.preferredMaximumResolution = CGSize(width: 1920, height: 1080)
