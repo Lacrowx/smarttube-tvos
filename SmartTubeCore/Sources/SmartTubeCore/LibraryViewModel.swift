@@ -21,9 +21,6 @@ public enum LibraryError: LocalizedError {
 //
 // The Library tab: the account's (or, signed out, the followed channels') Subscriptions feed,
 // the watch history, the playlists and the subscribed channels. One section shows at a time.
-//
-// Every load gets a generation: the answer of a load or page that a newer load replaced is
-// dropped, and only the newest load ends `isLoading`.
 
 @MainActor
 @Observable
@@ -35,33 +32,36 @@ public final class LibraryViewModel {
 
     public private(set) var section: Section
     /// The section's videos (Subscriptions, History, Playlists as placeholder videos).
-    public private(set) var videos: [Video] = []
+    public var videos: [Video] { list.videos }
+    /// `videos` as the section shows them.
+    public var displayedVideos: [Video] { list.displayedVideos }
     /// The Channels section's channels.
-    public private(set) var channels: [Channel] = []
-    public private(set) var isLoading = false
+    public var channels: [Channel] { list.channels }
+    public var isLoading: Bool { list.loading != nil }
     /// When the section last finished loading; nil while it loads or before.
-    public private(set) var loadedAt: Date?
-    public var error: Error?
+    public var loadedAt: Date? { list.loadedAt }
+    public var error: Error? {
+        get { list.error }
+        set { list.error = newValue }
+    }
     /// Loading, or not loaded yet (the first load starts when the tab shows): a spinner, not
     /// the empty state.
-    public var isAwaitingContent: Bool { isLoading || (loadedAt == nil && error == nil) }
+    public var isAwaitingContent: Bool { list.isAwaitingContent }
     /// What Settings leave out (`FeedFilter`): `displayedVideos` doesn't show it.
-    public var filter = FeedFilter()
-
-    /// `videos` as the section shows them.
-    public var displayedVideos: [Video] { filter.apply(videos) }
+    public var filter: FeedFilter {
+        get { list.filter }
+        set { list.filter = newValue }
+    }
 
     private let api: any InnerTubeAPIProtocol
     private let localHistory: LocalWatchHistoryStore
     private let localSubscriptions: LocalSubscriptionStore
     private let subscriptionState: SubscriptionStateStore
-    private var nextPageToken: String?
+    private let list = PagedList(name: "Library")
     private var hasAuthToken = false
     /// Settings › History off: the History section shows nothing.
     private var historyEnabled = true
-    private var generation = 0
-    private(set) var loadTask: Task<Void, Never>?  // internal for tests
-    private var pageTask: Task<Void, Never>?
+    var loadTask: Task<Void, Never>? { list.task }  // internal for tests
     private var enrichTask: Task<Void, Never>?
     private var observerTasks: [Task<Void, Never>] = []
 
@@ -98,20 +98,20 @@ public final class LibraryViewModel {
 
     /// Loads the section afresh; whatever an earlier load or page still fetches is dropped.
     public func reload() {
-        generation += 1
-        loadTask?.cancel()
-        pageTask?.cancel()
-        pageTask = nil
-        enrichTask?.cancel()
-        videos = []
-        channels = []
-        nextPageToken = nil
-        loadedAt = nil
-        error = nil
-        isLoading = true
-        let generation = generation
         let section = section
-        loadTask = Task { await load(section, generation: generation) }
+        list.load { [weak self] token in
+            guard let self else { throw CancellationError() }
+            guard let token else { return try await withTimeout { try await self.firstPage(of: section) } }
+            return try await nextPage(of: section, token: token)
+        }
+        enrichTask?.cancel()
+        guard section == .channels, hasAuthToken else { return }
+        let load = list.task
+        enrichTask = Task {
+            await load?.value
+            guard !Task.isCancelled, loadedAt != nil else { return }
+            await enrichChannelAvatars()
+        }
     }
 
     /// Signs in or out. Signing in reloads; signing out reloads the sections whose content
@@ -136,49 +136,10 @@ public final class LibraryViewModel {
 
     /// Called as the end of the list nears: fetches the next page, if there is one.
     public func loadMore() {
-        guard nextPageToken != nil, pageTask == nil, !isLoading else { return }
-        let generation = generation
-        let section = section
-        isLoading = true
-        pageTask = Task {
-            await fetchNextPages(section, generation: generation)
-            guard generation == self.generation else { return }
-            pageTask = nil
-            isLoading = false
-        }
+        list.loadNextPage()
     }
 
     // MARK: - Fetching
-
-    private struct Content {
-        var videos: [Video] = []
-        var nextPageToken: String?
-        var channels: [Channel] = []
-    }
-
-    private func load(_ section: Section, generation: Int) async {
-        defer { if generation == self.generation { isLoading = false } }
-        do {
-            let content = try await withTimeout { try await self.fetch(section) }
-            guard generation == self.generation, !Task.isCancelled else { return }
-            videos = content.videos
-            nextPageToken = content.nextPageToken
-            channels = content.channels
-            loadedAt = Date()
-            if section == .channels, hasAuthToken {
-                subscriptionState.updateList(channelIds: channels.map(\.id))
-                enrichTask = Task { await enrichChannelAvatars(generation: generation) }
-            }
-            // A first page the filter hides entirely shows no card to ask for more.
-            if displayedVideos.isEmpty, nextPageToken != nil {
-                await fetchNextPages(section, generation: generation)
-            }
-        } catch {
-            guard generation == self.generation, !Task.isCancelled else { return }
-            libraryLog.error("\(section.rawValue) failed: \(String(describing: error))")
-            self.error = error
-        }
-    }
 
     private func withTimeout<T: Sendable>(_ operation: @escaping @MainActor () async throws -> T) async throws -> T {
         try await withThrowingTaskGroup(of: T.self) { group in
@@ -193,17 +154,17 @@ public final class LibraryViewModel {
         }
     }
 
-    private func fetch(_ section: Section) async throws -> Content {
+    private func firstPage(of section: Section) async throws -> VideoGroup {
         switch section {
         case .subscriptions:
             if hasAuthToken {
                 let group = try await api.fetchSubscriptions(continuationToken: nil)
-                return Content(videos: Self.newestFirst(group.videos), nextPageToken: group.nextPageToken)
+                return VideoGroup(videos: Self.newestFirst(group.videos), nextPageToken: group.nextPageToken)
             }
             let local = await LocalSubscriptionFeedService.shared.fetchFeed(store: localSubscriptions, api: api)
-            return Content(videos: Self.newestFirst(local))
+            return VideoGroup(videos: Self.newestFirst(local))
         case .history:
-            guard historyEnabled else { return Content() }
+            guard historyEnabled else { return VideoGroup() }
             // #150: YouTube doesn't reliably credit watches to the account for device-code
             // sign-in, so this device's history comes first, then the account's. Without the
             // account's, this device's still shows; with neither, the section failed to load.
@@ -212,11 +173,11 @@ public final class LibraryViewModel {
                 let remote = try await api.fetchHistory(continuationToken: nil)
                 var videos = local
                 videos.appendNew(remote.videos)
-                return Content(videos: videos, nextPageToken: remote.nextPageToken)
+                return VideoGroup(videos: videos, nextPageToken: remote.nextPageToken)
             } catch {
                 guard !local.isEmpty else { throw error }
                 libraryLog.error("account history failed: \(String(describing: error))")
-                return Content(videos: local)
+                return VideoGroup(videos: local)
             }
         case .playlists:
             let playlists = try await api.fetchUserPlaylists()
@@ -227,13 +188,16 @@ public final class LibraryViewModel {
                     channelTitle: playlist.videoCount.map { "\($0) videos" } ?? "",
                     thumbnailURL: playlist.thumbnailURL, playlistId: playlist.id)
             }
-            return Content(videos: videos)
+            return VideoGroup(videos: videos)
         case .channels:
             if hasAuthToken {
-                return Content(channels: try await api.fetchSubscribedChannels())
+                let channels = try await api.fetchSubscribedChannels()
+                try Task.checkCancellation()
+                subscriptionState.updateList(channelIds: channels.map(\.id))
+                return Self.page(of: channels)
             }
             let local = await localSubscriptions.allChannelsSortedBySubscriptionDate()
-            return Content(channels: local.map { $0.toChannel() })
+            return Self.page(of: local.map { $0.toChannel() })
         }
     }
 
@@ -245,30 +209,17 @@ public final class LibraryViewModel {
         return unique.sorted { ($0.publishedAt ?? .distantPast) > ($1.publishedAt ?? .distantPast) }
     }
 
-    /// Fetches the next page, and the one after while a page adds no shown video (no card
-    /// would appear to ask for more).
-    private func fetchNextPages(_ section: Section, generation: Int) async {
-        var hiddenPages = 0
-        while let token = nextPageToken, !Task.isCancelled {
-            do {
-                let group = try await retryWithBackoff(label: "LibraryVM[\(section.rawValue)]") {
-                    switch section {
-                    case .history: return try await self.api.fetchHistory(continuationToken: token)
-                    default: return try await self.api.fetchSubscriptions(continuationToken: token)
-                    }
-                }
-                guard generation == self.generation, !Task.isCancelled else { return }
-                let shownBefore = displayedVideos.count
-                videos.appendNew(group.videos)
-                nextPageToken = group.nextPageToken
-                guard displayedVideos.count == shownBefore else { return }
-                hiddenPages += 1
-                if hiddenPages >= VideoPaging.maxHiddenPagesInARow { return }
-            } catch {
-                guard generation == self.generation, !Task.isCancelled else { return }
-                libraryLog.error("\(section.rawValue) page failed: \(String(describing: error))")
-                self.error = error
-                return
+    private static func page(of channels: [Channel]) -> VideoGroup {
+        var page = VideoGroup()
+        page.channels = channels
+        return page
+    }
+
+    private func nextPage(of section: Section, token: String) async throws -> VideoGroup {
+        try await retryWithBackoff(label: "LibraryVM[\(section.rawValue)]") {
+            switch section {
+            case .history: try await api.fetchHistory(continuationToken: token)
+            default: try await api.fetchSubscriptions(continuationToken: token)
             }
         }
     }
@@ -277,7 +228,7 @@ public final class LibraryViewModel {
 
     /// The subscription list has no avatars: each channel's About tab gives one. Requests run
     /// at once; avatars are filled in as they arrive.
-    private func enrichChannelAvatars(generation: Int) async {
+    private func enrichChannelAvatars() async {
         let missing = channels.filter { $0.thumbnailURL == nil }.map(\.id)
         guard !missing.isEmpty else { return }
         let api = self.api
@@ -286,9 +237,9 @@ public final class LibraryViewModel {
                 group.addTask { (channelId, try? await api.fetchChannelThumbnailURL(channelId: channelId)) }
             }
             for await (channelId, url) in group {
-                guard generation == self.generation, !Task.isCancelled else { return }
+                guard !Task.isCancelled else { return }
                 guard let url, let index = channels.firstIndex(where: { $0.id == channelId }) else { continue }
-                channels[index].thumbnailURL = url
+                list.channels[index].thumbnailURL = url
             }
         }
     }
@@ -296,16 +247,6 @@ public final class LibraryViewModel {
     // MARK: - Changes made elsewhere in the app
 
     private func observeChanges() {
-        observerTasks.append(
-            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
-                guard let videoId = note.userInfo?["videoId"] as? String else { return }
-                owner.videos.removeAll { $0.id == videoId }
-            })
-        observerTasks.append(
-            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
-                guard let channelId = note.userInfo?["channelId"] as? String else { return }
-                owner.videos.removeAll { $0.channelId == channelId }
-            })
         observerTasks.append(
             observeNotifications(named: .accountDidChange, for: self) { owner, note in
                 owner.reloadForAccountChange(signedIn: note.userInfo?["signedIn"] as? Bool ?? false)
@@ -347,13 +288,13 @@ public final class LibraryViewModel {
         switch section {
         case .channels:
             if !subscribed {
-                channels.removeAll { $0.id == channelId }
+                list.channels.removeAll { $0.id == channelId }
             } else if var channel, !channels.contains(where: { $0.id == channelId }) {
                 channel.isSubscribed = true
-                channels.insert(channel, at: 0)
+                list.channels.insert(channel, at: 0)
             }
         case .subscriptions where !subscribed:
-            videos.removeAll { $0.channelId == channelId }
+            list.removeVideos { $0.channelId == channelId }
         default:
             break
         }
@@ -368,7 +309,7 @@ public final class LibraryViewModel {
             reload()
             return
         }
-        channels.removeAll { $0.id == channelId }
-        videos.removeAll { $0.channelId == channelId }
+        list.channels.removeAll { $0.id == channelId }
+        list.removeVideos { $0.channelId == channelId }
     }
 }
