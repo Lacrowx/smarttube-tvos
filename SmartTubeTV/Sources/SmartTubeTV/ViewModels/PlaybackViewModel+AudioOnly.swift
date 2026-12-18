@@ -136,7 +136,7 @@ extension PlaybackViewModel {
                 case .failed:
                     let err = item.error?.logDescription ?? "nil"
                     audioOnlyLog.error("❌ Audio-only AVPlayerItem failed: \(err)")
-                    await self.audioOnlyItemFailed(liveToggle: liveToggle)
+                    await self.audioOnlyItemFailed(startedAt: seekTime, liveToggle: liveToggle)
                 case .unknown:
                     audioOnlyLog.notice("Audio-only: AVPlayerItem status unknown (loading)")
                 @unknown default:
@@ -147,15 +147,16 @@ extension PlaybackViewModel {
             guard let self, item.status == .unknown, item === self.player.currentItem, self.isCurrentLoad(video)
             else { return }
             audioOnlyLog.error("❌ Audio-only AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout)")
-            await self.audioOnlyItemFailed(liveToggle: liveToggle)
+            await self.audioOnlyItemFailed(startedAt: seekTime, liveToggle: liveToggle)
         }
 
         audioOnlyLog.notice("Audio-only: loaded \(url.logDescription)")
         return true
     }
 
-    /// The audio-only item failed: back to the video's stream where audio stopped.
-    private func audioOnlyItemFailed(liveToggle: Bool) async {
+    /// The audio-only item failed: back to the video's stream where audio stopped, or at
+    /// `startTime` when it never played.
+    func audioOnlyItemFailed(startedAt startTime: TimeInterval, liveToggle: Bool) async {
         route?.audioOnly = false
         // Only reset isAudioOnlyMode when this is NOT a live toggle.
         // On liveToggle, the overlay stays visible with HLS audio underneath.
@@ -164,23 +165,34 @@ extension PlaybackViewModel {
         }
         // The audio item replaced the video's: back to that where audio stopped, as
         // turning audio-only off does.
-        await returnToVideo(at: currentTime)
+        await returnToVideo(at: currentTime > 0 ? currentTime : startTime)
     }
 
     /// Puts the video's own item back in place of the audio item, at `time`: whatever route
     /// played it (another source's streams, VP9 or AV1 have no HLS to reload), at its quality.
-    /// Only without that item (it failed) does YouTube's HLS stream reload.
+    /// Only without that item (it failed) does YouTube's HLS stream reload. An item replaced
+    /// before it was ready still has to end the load and leave its fast-start quality.
     private func returnToVideo(at time: TimeInterval) async {
         guard let videoItem = session.videoItemBeforeAudioOnly, videoItem.status != .failed else {
-            await reloadHLSItem(seekTo: time, quality: effectiveQuality)
+            if isLoading {
+                session.savedPositionToRestore = time
+                reloadAfterPrimaryFailure(error: session.videoItemBeforeAudioOnly?.error)
+            } else {
+                await reloadHLSItem(seekTo: time, quality: effectiveQuality)
+            }
             return
         }
         session.videoItemBeforeAudioOnly = nil
         isSwappingItem = true
         player.replaceCurrentItem(with: videoItem)
         isSwappingItem = false
-        if time > 0.5 { seek(to: time) }
         if isPlaying { player.rate = Float(effectivePlaybackSpeed) }
+        guard !awaitsQualityRamp(videoItem) else {
+            session.savedPositionToRestore = time
+            observeRegularItem(videoItem)
+            return
+        }
+        if time > 0.5 { seek(to: time) }
         loadAudioTracks(from: videoItem)
     }
 

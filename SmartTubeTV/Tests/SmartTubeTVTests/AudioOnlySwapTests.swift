@@ -85,5 +85,47 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.player.currentItem === videoItem)
             #expect(vm.route?.stream == .webM(hdr: false))
         }
+
+        /// A player whose regular item was replaced by the audio file before it was ready.
+        private func playerStillLoading(videoItem: AVPlayerItem?, api: FakePlaybackAPI) -> PlaybackViewModel {
+            let vm = PlaybackFixtures.player(api: api)
+            vm.currentVideo = first
+            vm.playerInfo = PlaybackFixtures.streamlessInfo(first.id, from: "iOS")
+            vm.route = PlaybackRoute(.regular(hls: true))
+            vm.route?.audioOnly = true
+            vm.isAudioOnlyMode = true
+            vm.isLoading = true
+            vm.session.videoItemBeforeAudioOnly = videoItem
+            return vm
+        }
+
+        @Test(
+            "An audio file that fails before the video was ready: the video ends the load, at its position",
+            .timeLimit(.minutes(1)))
+        func failedAudioEndsTheLoad() async throws {
+            let videoItem = AVPlayerItem(url: try PlaybackFixtures.localAudioFile(seconds: 20))
+            videoItem.preferredMaximumResolution = CGSize(width: 640, height: 360)
+            let vm = playerStillLoading(videoItem: videoItem, api: FakePlaybackAPI())
+
+            await vm.audioOnlyItemFailed(startedAt: 12, liveToggle: false)
+            try #require(vm.player.currentItem === videoItem)
+            await waitUntil { !vm.isLoading && vm.currentTime >= 12 }
+
+            #expect(!vm.isAudioOnlyMode)
+            vm.close()
+        }
+
+        @Test("An audio file that fails when the video's stream failed too reloads the video")
+        func failedAudioWithoutVideoItemReloads() async {
+            let api = FakePlaybackAPI()
+            let vm = playerStillLoading(videoItem: nil, api: api)
+
+            await vm.audioOnlyItemFailed(startedAt: 12, liveToggle: false)
+            await vm.session.exhaustiveRetryTask?.value
+
+            #expect(await !api.requests.isEmpty)
+            #expect(vm.error != nil)
+            #expect(!vm.isLoading)
+        }
     }
 }

@@ -11,6 +11,14 @@ private let playerLog = AppLogger(category: "Player")
 // `reloadInPlace`.
 
 extension PlaybackViewModel {
+    /// The quality cap of the fast start, until the first frame is ready.
+    private static let fastStartResolution = CGSize(width: 640, height: 360)
+
+    /// Whether `item` still has the fast start's cap: `observeRegularItem` never saw it ready.
+    func awaitsQualityRamp(_ item: AVPlayerItem) -> Bool {
+        item.preferredMaximumResolution == Self.fastStartResolution
+    }
+
     /// Plays `streamURL`, the preferred stream of the load's answer `info` for `video`.
     func startRegularStream(video: Video, info: PlayerInfo, streamURL: URL) async {
         // For initial load always use the master HLS manifest so that AVPlayer
@@ -58,8 +66,8 @@ extension PlaybackViewModel {
             // Fast-start: cap initial ABR at 360p so AVPlayer picks a low-bitrate
             // variant for the first segment → first frame on screen as quickly as
             // possible. After .readyToPlay the hint is upgraded to the user's
-            // preferred quality (see itemObserverTask ramp below).
-            item.preferredMaximumResolution = CGSize(width: 640, height: 360)
+            // preferred quality (see `observeRegularItem`).
+            item.preferredMaximumResolution = Self.fastStartResolution
             item.preferredPeakBitRate = peakBitRate(for: 360)
             let target = initialMaxH > 0 ? "\(initialMaxH)p" : "Auto"
             playerLog.notice("[fast-start] initial ABR hint → 360p (preferred target: \(target))")
@@ -67,6 +75,26 @@ extension PlaybackViewModel {
         // Install the item before wiring the observer, or statusStream may fire with stale state.
         player.replaceCurrentItem(with: item)
         duration = info.video.duration ?? 0
+        observeRegularItem(item)
+
+        // Commands are removed in suspend()/stop().
+        setupRemoteCommandCenter()
+        // Re-activate the audio session. stop() calls setActive(false) to release
+        // the session to other apps; without this call on the next load() the player
+        // starts silently because AVFoundation cannot acquire the inactive session.
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            playerLog.notice("[loadAsync] AVAudioSession activated before playback")
+        } catch {
+            playerLog.error("[loadAsync] AVAudioSession setActive(true) failed: \(error.localizedDescription)")
+        }
+        // Audio-only swap, stall watch, rate and Phase 2: the same for every route.
+        await didStartPlayback(item, video: video, info: info, route: PlaybackRoute(.regular(hls: isHLS)))
+    }
+
+    /// Ends the load once `item` is ready and then lifts its fast-start quality cap; reloads the
+    /// video when the item fails or never becomes ready.
+    func observeRegularItem(_ item: AVPlayerItem) {
         itemObserverTask?.cancel()
         itemObserverTask = Task { [weak self] in
             for await status in item.statusStream(timeout: PlaybackTuning.itemStatusTimeout) {
@@ -96,13 +124,14 @@ extension PlaybackViewModel {
                     // dismissed it before buffering completed on slow networks (#53).
                     self.itemBecameReady(item)
                     // Upgrade the ABR hints after the first frame; a hint update, no item replacement.
-                    if info.hlsURL != nil {
+                    if self.awaitsQualityRamp(item) {
                         let targetMaxH = self.settings.preferredQuality.maxHeight
+                        let session = self.session
                         Task { [weak self, weak readyItem = item] in
                             try? await Task.sleep(for: PlaybackTuning.fastStartRampDelay)
                             guard let self, !Task.isCancelled else { return }
-                            self.session.timeToHighQualityMs = Int(
-                                Date().timeIntervalSince(self.session.videoLoadStartedAt) * 1000)
+                            session.timeToHighQualityMs = Int(
+                                Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
                             // Reset to system default so scrubbing has a comfortable
                             // forward buffer after the first frame is on screen.
                             readyItem?.preferredForwardBufferDuration = 0
@@ -136,25 +165,11 @@ extension PlaybackViewModel {
             playerLog.error("❌ AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout) — reloading")
             self.reloadAfterPrimaryFailure(error: AVPlayerItem.statusTimeoutError)
         }
-
-        // Commands are removed in suspend()/stop().
-        setupRemoteCommandCenter()
-        // Re-activate the audio session. stop() calls setActive(false) to release
-        // the session to other apps; without this call on the next load() the player
-        // starts silently because AVFoundation cannot acquire the inactive session.
-        do {
-            try AVAudioSession.sharedInstance().setActive(true)
-            playerLog.notice("[loadAsync] AVAudioSession activated before playback")
-        } catch {
-            playerLog.error("[loadAsync] AVAudioSession setActive(true) failed: \(error.localizedDescription)")
-        }
-        // Audio-only swap, stall watch, rate and Phase 2: the same for every route.
-        await didStartPlayback(item, video: video, info: info, route: PlaybackRoute(.regular(hls: isHLS)))
     }
 
     /// The regular path's item failed or never became ready: reload the video with fresh
     /// URLs where it stopped.
-    private func reloadAfterPrimaryFailure(error: Error?) {
+    func reloadAfterPrimaryFailure(error: Error?) {
         guard let video = currentVideo else {
             self.error = error
             return
