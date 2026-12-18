@@ -11,39 +11,33 @@ private let searchLog = Logger(subsystem: appSubsystem, category: "Search")
 public final class SearchViewModel {
 
     public var query: String = ""
-    public var filter: SearchFilter = .default
-    public private(set) var results: [Video] = []
+    public var filter: SearchFilter = .default { didSet { updateListFilter() } }
     /// What Settings leave out (`FeedFilter`): `displayedResults` doesn't show it.
-    public var feedFilter = FeedFilter()
-    /// `results` as the grid shows them. Picking the Shorts type asks for Shorts, so Hide Shorts
-    /// doesn't apply to it.
-    public var displayedResults: [Video] {
-        var shown = feedFilter
-        if filter.type == .shorts { shown.hidesShorts = false }
-        return shown.apply(results)
-    }
+    public var feedFilter = FeedFilter() { didSet { updateListFilter() } }
+    public var results: [Video] { list.videos }
+    /// `results` as the grid shows them.
+    public var displayedResults: [Video] { list.displayedVideos }
     /// The channels and playlists among the results (the Type filter can ask for only those).
-    public private(set) var channels: [Channel] = []
-    public private(set) var playlists: [PlaylistInfo] = []
+    public var channels: [Channel] { list.channels }
+    public var playlists: [PlaylistInfo] { list.playlists }
     public private(set) var suggestions: [String] = []
     public private(set) var history: [SearchHistoryEntry] = []
-    public private(set) var isLoading: Bool = false
-    public var error: Error?
+    public var isLoading: Bool { list.loading != nil }
+    public var error: Error? {
+        get { list.error }
+        set { list.error = newValue }
+    }
 
     private let api: any InnerTubeAPIProtocol
     private let historyStore: SearchHistoryStore
-    private var nextPageToken: String?
-    private(set) var searchTask: Task<Void, Never>?  // internal for tests
-    /// Bumped by every new search: a replaced search may still answer, and must then leave
-    /// the results, page token and spinner to the newer one.
-    private var searchGeneration = 0
+    private let list = PagedList(name: "Search")
+    var searchTask: Task<Void, Never>? { list.task }  // internal for tests
     /// What the results shown or loading are for, and when that search started.
     private var searched: StartedSearch?
     /// Submitting a query runs it again moments after the typing debounce did, or the other way
     /// round. A repeat within this window keeps the results; a later one refreshes them.
     private static let repeatWindow: TimeInterval = 5 * 60
     private var suggestTask: Task<Void, Never>?
-    private var hideObserverTasks: [Task<Void, Never>] = []
 
     private static let recommendedTerms: [String] = [
         "new music", "news today", "cooking recipes", "travel vlog",
@@ -56,7 +50,6 @@ public final class SearchViewModel {
         self.historyStore = historyStore
         suggestions = Self.recommendedTerms
         Task { await loadHistory() }
-        observeFeedHideNotifications()
     }
 
     /// Call from `.task(id: query)` in the view to debounce live suggestions.
@@ -87,11 +80,7 @@ public final class SearchViewModel {
             Task { await recordSearch(trimmed) }
         }
         guard !repeatsLastSearch(trimmed) else { return }
-        searched = StartedSearch(query: trimmed, filter: filter, startedAt: Date())
-        clearResults()
-        searchTask?.cancel()
-        searchGeneration += 1
-        searchTask = Task { await performSearch(query: trimmed, filter: filter) }
+        startSearch(trimmed)
     }
 
     private struct StartedSearch {
@@ -102,7 +91,7 @@ public final class SearchViewModel {
 
     /// A search that found nothing may run again: the empty page's Try Again asks for it.
     private func repeatsLastSearch(_ query: String) -> Bool {
-        guard error == nil, isLoading || !results.isEmpty || !channels.isEmpty || !playlists.isEmpty, let searched,
+        guard error == nil, isLoading || !list.isEmpty, let searched,
             searched.query == query, searched.filter == filter
         else { return false }
         return Date().timeIntervalSince(searched.startedAt) < Self.repeatWindow
@@ -121,70 +110,30 @@ public final class SearchViewModel {
 
     public func applyFilter(_ newFilter: SearchFilter) {
         filter = newFilter
-        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        searched = StartedSearch(query: query.trimmingCharacters(in: .whitespaces), filter: filter, startedAt: Date())
-        clearResults()
-        searchTask?.cancel()
-        searchGeneration += 1
-        searchTask = Task { await performSearch(query: query, filter: filter) }
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        startSearch(trimmed)
     }
 
     public func loadMore() {
-        guard let token = nextPageToken, !isLoading else { return }
-        // Set before the task runs: the grid's last two lines can both ask in one layout pass.
-        isLoading = true
-        searchTask = Task { await performSearch(query: query, continuationToken: token, filter: filter) }
+        list.loadNextPage()
     }
 
-    private func performSearch(query: String, continuationToken: String? = nil, filter: SearchFilter = .default) async {
-        let generation = searchGeneration
-        isLoading = true
-        defer { if generation == searchGeneration { isLoading = false } }
-        if continuationToken == nil { error = nil }
-        var token = continuationToken
-        var hiddenPages = 0
-        do {
-            // A page that adds no card to the grid that asks for pages (all repeats, all hidden by
-            // Settings, or only cards of a kind shown above it) leaves it nothing new to ask with,
-            // so fetch on.
-            repeat {
-                let page = token
-                let group = try await retryWithBackoff(label: "SearchVM") {
-                    try await api.search(query: query, continuationToken: page, filter: filter)
-                }
-                guard generation == searchGeneration else { return }
-                if page == nil { clearResults() }
-                let pagingBefore = pagingGrid
-                results.appendNew(group.videos)
-                channels.appendNew(group.channels)
-                playlists.appendNew(group.playlists)
-                nextPageToken = group.nextPageToken
-                guard pagingGrid == pagingBefore else { return }
-                hiddenPages += 1
-                token = nextPageToken
-            } while token != nil && hiddenPages < VideoPaging.maxHiddenPagesInARow && !Task.isCancelled
-        } catch {
-            if !Task.isCancelled, generation == searchGeneration { self.error = error }
+    private func startSearch(_ query: String) {
+        let filter = filter
+        searched = StartedSearch(query: query, filter: filter, startedAt: Date())
+        list.load { [api] token in
+            try await retryWithBackoff(label: "SearchVM") {
+                try await api.search(query: query, continuationToken: token, filter: filter)
+            }
         }
     }
 
-    /// The grid that asks for the next page and how many cards it has: the last kind of result
-    /// shown (`TVSearchView` lists channels, then playlists, then videos).
-    private enum PagingGrid: Equatable { case videos(Int), playlists(Int), channels(Int), none }
-
-    private var pagingGrid: PagingGrid {
-        let videos = displayedResults.count
-        if videos > 0 { return .videos(videos) }
-        if !playlists.isEmpty { return .playlists(playlists.count) }
-        if !channels.isEmpty { return .channels(channels.count) }
-        return .none
-    }
-
-    private func clearResults() {
-        results = []
-        channels = []
-        playlists = []
-        nextPageToken = nil
+    /// Picking the Shorts type asks for Shorts, so Hide Shorts doesn't apply to it.
+    private func updateListFilter() {
+        var shown = feedFilter
+        if filter.type == .shorts { shown.hidesShorts = false }
+        list.filter = shown
     }
 
     private func fetchSuggestions(for query: String) {
@@ -205,20 +154,5 @@ public final class SearchViewModel {
                 if !Task.isCancelled { suggestions = Self.recommendedTerms }
             }
         }
-    }
-
-    // MARK: - Feed hide handling
-
-    private func observeFeedHideNotifications() {
-        hideObserverTasks.append(
-            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
-                guard let videoId = note.userInfo?["videoId"] as? String else { return }
-                owner.results.removeAll { $0.id == videoId }
-            })
-        hideObserverTasks.append(
-            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
-                guard let channelId = note.userInfo?["channelId"] as? String else { return }
-                owner.results.removeAll { $0.channelId == channelId }
-            })
     }
 }

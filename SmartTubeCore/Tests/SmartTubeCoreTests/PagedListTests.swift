@@ -314,4 +314,50 @@ struct PagedListTests {
 
         #expect(list.videos.map(\.id) == [kept])
     }
+
+    // MARK: Its owners
+
+    @Test("a screen that closes releases its view model, though the list keeps its way to fetch")
+    func ownersAreReleased() async {
+        let mock = MockInnerTubeAPI()
+        let store = SearchHistoryStore(suiteName: scratchSuiteName("test"))
+
+        await expectReleased {
+            ChannelViewModel(api: mock)
+        } load: {
+            await $0.loadAsync(channelId: "UC1")
+        }
+        await expectReleased {
+            LibraryViewModel(api: mock)
+        } load: {
+            $0.reload()
+            await $0.loadTask?.value
+        }
+        await expectReleased {
+            PlaylistViewModel(api: mock)
+        } load: {
+            $0.load(playlistId: "PL1")
+            await $0.fetchTask?.value
+        }
+        await expectReleased {
+            SearchViewModel(api: mock, historyStore: store)
+        } load: {
+            $0.query = "q"
+            $0.search(recordHistory: false)
+            await $0.searchTask?.value
+        }
+    }
+
+    private func expectReleased<Owner: AnyObject>(
+        _ make: () -> Owner, load: (Owner) async -> Void, sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+        weak var released: Owner?
+        do {
+            let owner = make()
+            released = owner
+            await load(owner)
+        }
+        // A task it started can still hold it for a moment.
+        await waitForTasks(sourceLocation: sourceLocation) { released == nil }
+    }
 }
