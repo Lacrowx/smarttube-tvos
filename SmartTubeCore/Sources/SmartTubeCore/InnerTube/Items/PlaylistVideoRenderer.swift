@@ -1,90 +1,32 @@
 import Foundation
-import os
 
-private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
-
-extension InnerTubeAPI {
-    // MARK: – WEB playlistVideoRenderer parser (BUG-012 fix)
-    // Playlist video items use shortBylineText/shortViewCountText instead of
-    // ownerText/viewCountText which parseVideoRenderer expects.
-    nonisolated func parsePlaylistVideoRenderer(_ r: [String: Any]) -> Video? {
-        guard let videoId = r["videoId"] as? String else { return nil }
-        // Drop members-only videos here too: this renderer serves the same feeds as parseTileRenderer.
-        if isMembersOnlyVideo(
-            overlays: r["thumbnailOverlays"] as? [[String: Any]], badges: r["badges"] as? [[String: Any]]
-        ) {
-            tubeLog.notice("parsePlaylistVideoRenderer: dropping members-only video id=\(videoId, privacy: .public)")
-            return nil
+/// A WEB `playlistVideoRenderer`: an entry of a playlist. It names its channel and views in
+/// `shortBylineText` and `shortViewCountText`, where a `videoRenderer` has `ownerText` and `viewCountText`.
+enum PlaylistVideoRenderer {
+    static func video(in entry: JSONNode) throws(DroppedItem) -> Video {
+        guard let id = entry["videoId"].string else { throw .noVideoID }
+        let overlays = ThumbnailOverlays(entry["thumbnailOverlays"])
+        guard !overlays.hasMembershipBadge, !MetadataBadges(entry["badges"]).isMembersOnly else {
+            throw .membersOnly
         }
-        // The playlist-entry token needed to remove this exact item via ACTION_REMOVE_VIDEO
-        // (see InnerTubeAPI+Social.swift's removeFromWatchLater — #122).
-        let setVideoId = r["setVideoId"] as? String
-        let title = (r["title"] as? [String: Any]).flatMap { extractText($0) } ?? ""
-
-        let channelTitle =
-            (r["shortBylineText"] as? [String: Any]).flatMap { extractText($0) }
-            ?? (r["ownerText"] as? [String: Any]).flatMap { extractText($0) }
-            ?? ""
-
-        // channelId: from shortBylineText or ownerText runs[0].navigationEndpoint.browseEndpoint.browseId
-        let channelId: String? = {
-            let sourceKey = r["shortBylineText"] != nil ? "shortBylineText" : "ownerText"
-            guard let runs = (r[sourceKey] as? [String: Any])?["runs"] as? [[String: Any]],
-                let first = runs.first,
-                let nav = first["navigationEndpoint"] as? [String: Any],
-                let browse = nav["browseEndpoint"] as? [String: Any]
-            else { return nil }
-            return browse["browseId"] as? String
-        }()
-
-        let thumbnails = (r["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
-        let thumbURL = thumbnails?.last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
-
-        let lengthText = (r["lengthText"] as? [String: Any]).flatMap { extractText($0) }
-        let duration = lengthText.flatMap(YouTubeText.duration)
-
-        let viewCountText =
-            (r["shortViewCountText"] as? [String: Any]).flatMap { extractText($0) }
-            ?? (r["viewCountText"] as? [String: Any]).flatMap { extractText($0) }
-        let viewCount = viewCountText.flatMap(YouTubeText.number) ?? r["viewCount"] as? Int
-
-        let watchProgress: Double? = (r["thumbnailOverlays"] as? [[String: Any]])?
-            .compactMap {
-                ($0["thumbnailOverlayResumePlaybackRenderer"] as? [String: Any])
-                    .flatMap { $0["percentDurationWatched"] as? Double }
-            }
-            .first.map { $0 / 100.0 }
-
-        // isShort: apply same 4 signals as parseVideoRenderer (BUG-019 fix).
-        // playlistVideoRenderer items appear in Home, Subscriptions, and History feeds
-        // and previously had isShort hard-coded to false, bypassing all hideShorts filtering.
-        let isShort = isShortVideoRenderer(r, duration: duration)
-        if isShort {
-            tubeLog.debug(
-                "playlistVideoRenderer isShort=true id=\(videoId, privacy: .public) duration=\(Int(duration ?? -1))")
-        }
-
-        let publishedTimeText: String? = (r["publishedTimeText"] as? [String: Any]).flatMap { extractText($0) }
-        let publishedAt: Date? = publishedTimeText.flatMap(YouTubeText.relativeDate)
-        tubeLog.debug(
-            "playlistVideoRenderer id=\(videoId, privacy: .public) publishedTimeText='\(publishedTimeText ?? "nil", privacy: .public)'"
-        )
-
+        let byline = entry["shortBylineText"].exists ? entry["shortBylineText"] : entry["ownerText"]
+        let duration = entry["lengthText"].text.flatMap(YouTubeText.duration)
+        let views = entry["shortViewCountText"].text ?? entry["viewCountText"].text
+        let age = entry["publishedTimeText"].text
         return Video(
-            id: videoId,
-            title: title,
-            channelTitle: channelTitle,
-            channelId: channelId,
-            thumbnailURL: thumbURL,
+            id: id,
+            title: entry["title"].text ?? "",
+            channelTitle: entry["shortBylineText"].text ?? entry["ownerText"].text ?? "",
+            channelId: byline.bylineChannelId,
+            thumbnailURL: entry["thumbnail", "thumbnails"].lastImageURL,
             duration: duration,
-            viewCount: viewCount,
-            publishedAt: publishedAt,
-            publishedTimeText: publishedTimeText,
-            isLive: false,
-            isShort: isShort,
-            watchProgress: watchProgress,
-            setVideoId: setVideoId,
-            badges: []
+            viewCount: views.flatMap(YouTubeText.number) ?? entry["viewCount"].int,
+            publishedAt: age.flatMap(YouTubeText.relativeDate),
+            publishedTimeText: age,
+            isShort: VideoRenderer.isShort(entry, duration: duration),
+            watchProgress: overlays.watchProgress,
+            // Removing this entry needs its own token (#122).
+            setVideoId: entry["setVideoId"].string
         )
     }
 }

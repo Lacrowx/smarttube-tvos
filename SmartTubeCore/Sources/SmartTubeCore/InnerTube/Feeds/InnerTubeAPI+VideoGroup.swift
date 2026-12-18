@@ -149,8 +149,8 @@ extension InnerTubeAPI {
                     return
                 }
 
-                if let (key, video) = videoItem(in: dict) {
-                    if var video {
+                if let (key, result) = Self.videoItem(in: JSONNode(dict)) {
+                    if var video = try? result.get() {
                         if video.publishedAt == nil { video.publishedAt = currentSectionDate }
                         videos.append(video)
                         rendererHits[key, default: 0] += 1
@@ -160,8 +160,8 @@ extension InnerTubeAPI {
                 } else if let renderer = dict["richItemRenderer"] as? [String: Any],
                     let content = renderer["content"] as? [String: Any]
                 {
-                    if let (key, video) = videoItem(in: content) {
-                        if var video {
+                    if let (key, result) = Self.videoItem(in: JSONNode(content)) {
+                        if var video = try? result.get() {
                             if video.publishedAt == nil { video.publishedAt = currentSectionDate }
                             videos.append(video)
                             rendererHits["richItem/\(key)", default: 0] += 1

@@ -43,7 +43,7 @@ extension InnerTubeAPI {
         body["playlistId"] = "WL"
         body["actions"] = [["addedVideoId": videoId, "action": "ACTION_ADD_VIDEO"]]
         let response = try await send(profile: .tv, endpoint: "browse/edit_playlist", body: body)
-        let setVideoId = Self.findPlaylistEntryToken(in: response)
+        let setVideoId = TileRenderer.playlistEntryToken(in: JSONNode(response))
         tubeLog.notice(
             "addToWatchLater videoId=\(videoId, privacy: .public) setVideoId=\(setVideoId ?? "nil", privacy: .public)")
         return setVideoId
@@ -347,7 +347,7 @@ extension InnerTubeAPI {
                 // Collect any *Renderer keys for diagnostics
                 for k in dict.keys where k.hasSuffix("Renderer") { rendererKeysFound.insert(k) }
                 if dict["reelShelfRenderer"] != nil { return }
-                if let (_, video) = videoItem(in: dict), let video {
+                if let (_, result) = Self.videoItem(in: JSONNode(dict)), let video = try? result.get() {
                     if seenIDs.insert(video.id).inserted { videos.append(video) }
                 } else {
                     for value in dict.values { walk(value, depth: depth + 1) }

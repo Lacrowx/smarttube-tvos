@@ -10,7 +10,7 @@ public enum VideoAge {
     private static let day: TimeInterval = 86_400
 
     /// The steps YouTube uses (days up to a week, weeks up to a month, months up to a year), with
-    /// the unit lengths `InnerTubeAPI.parseRelativeDate` gives its texts, so a date parsed from
+    /// the unit lengths `YouTubeText.relativeDate` gives its texts, so a date parsed from
     /// "2 years ago" reads "2 years ago" again.
     static func components(publishedAt: Date, now: Date) -> DateComponents {
         let elapsed = max(now.timeIntervalSince(publishedAt), minute)

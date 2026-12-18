@@ -347,40 +347,11 @@ extension InnerTubeAPI {
         var channels: [Channel] = []
         var seen = Set<String>()
 
-        func channelFromTile(_ tile: [String: Any]) -> Channel? {
-            guard (tile["contentType"] as? String) == "TILE_CONTENT_TYPE_VIDEO" else { return nil }
-            let onSelectCommand = tile["onSelectCommand"] as? [String: Any]
-            let navigationEndpoint = tile["navigationEndpoint"] as? [String: Any]
-            let watchEndpoint: [String: Any]? = {
-                if let ep = onSelectCommand?["watchEndpoint"] as? [String: Any] { return ep }
-                if let inner = onSelectCommand?["innertubeCommand"] as? [String: Any],
-                    let ep = inner["watchEndpoint"] as? [String: Any]
-                {
-                    return ep
-                }
-                if let ep = navigationEndpoint?["watchEndpoint"] as? [String: Any] { return ep }
-                return nil
-            }()
-            let channelId = Self.tileChannelId(tile, watchEndpoint: watchEndpoint)
-            guard let channelId, !channelId.isEmpty else { return nil }
-
-            let tileMetadata = (tile["metadata"] as? [String: Any])?["tileMetadataRenderer"] as? [String: Any]
-            let channelTitle: String = {
-                guard let lines = tileMetadata?["lines"] as? [[String: Any]],
-                    let firstLine = lines.first,
-                    let lineRenderer = firstLine["lineRenderer"] as? [String: Any],
-                    let items = lineRenderer["items"] as? [[String: Any]],
-                    let firstItem = items.first,
-                    let lineItemRenderer = firstItem["lineItemRenderer"] as? [String: Any],
-                    let text = lineItemRenderer["text"] as? [String: Any]
-                else { return "" }
-                // For collab videos the author line contains multiple runs (e.g.
-                // "Inequality Media and Robert Reich"). Pick only the run whose
-                // browseId matches channelId so the subscribed channel name is
-                // shown instead of the joined collab string (#118).
-                return extractText(text, matchingChannelId: channelId) ?? ""
-            }()
-            return Channel(id: channelId, title: channelTitle)
+        func channelFromTile(_ tile: JSONNode) -> Channel? {
+            guard tile["contentType"].string == "TILE_CONTENT_TYPE_VIDEO" else { return nil }
+            let renderer = TileRenderer(tile)
+            guard let channelId = renderer.channelId, !channelId.isEmpty else { return nil }
+            return Channel(id: channelId, title: renderer.channelLine.text(ofChannel: channelId) ?? "")
         }
 
         var tileDumped = false
@@ -402,7 +373,7 @@ extension InnerTubeAPI {
                             )
                         }
                     }
-                    if let channel = channelFromTile(tile) {
+                    if let channel = channelFromTile(JSONNode(tile)) {
                         if seen.insert(channel.id).inserted {
                             channels.append(channel)
                         }

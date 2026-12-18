@@ -23,7 +23,7 @@ struct LockupFirstRowTests {
                 ]
             ],
         ]
-        return try #require(InnerTubeAPI().parseLockupViewModel(lockup)).channelTitle
+        return try LockupViewModel.video(in: JSONNode(lockup)).channelTitle
     }
 
     @Test(

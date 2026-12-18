@@ -43,13 +43,13 @@ extension InnerTubeAPI {
             }
             var videos: [Video] = []
             if let dict = obj as? [String: Any] {
-                if let (_, item) = videoItem(in: dict) {
-                    if let item { videos.append(item) }
+                if let (_, result) = Self.videoItem(in: JSONNode(dict)) {
+                    if let item = try? result.get() { videos.append(item) }
                 } else if let ri = dict["richItemRenderer"] as? [String: Any],
                     let content = ri["content"] as? [String: Any]
                 {
-                    if let (_, item) = videoItem(in: content) {
-                        if let item { videos.append(item) }
+                    if let (_, result) = Self.videoItem(in: JSONNode(content)) {
+                        if let item = try? result.get() { videos.append(item) }
                     } else if content["continuationItemRenderer"] != nil {
                         // A shelf's own "more" entry; the feed's token is read by `walk`.
                     } else {

@@ -6,13 +6,8 @@
 130 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Feeds/InnerTubeAPI+HomeRows.swift parseVideoGroupRows
 142 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Feeds/InnerTubeAPI+VideoGroup.swift parseVideoGroup
 116 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Feeds/InnerTubeAPI+VideoGroup.swift walk
-76 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Items/LockupViewModel.swift parseLockupViewModel
-62 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Items/PlaylistVideoRenderer.swift parsePlaylistVideoRenderer
-196 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Items/TileRenderer.swift parseTileRenderer
-100 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Items/VideoRenderer.swift parseVideoRenderer
 71 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Channel.swift parseChannel
 68 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Channel.swift parseGuideChannels
-66 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Channel.swift parseSubscribedChannels
 147 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Player.swift parsePlayerInfo
 102 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Playlists.swift parsePlaylists
 80 SmartTubeTV/Sources/SmartTubeTV/Services/YTHLSProxyLoader.swift resourceLoader

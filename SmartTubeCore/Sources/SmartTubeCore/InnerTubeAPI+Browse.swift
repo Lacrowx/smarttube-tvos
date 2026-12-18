@@ -182,7 +182,7 @@ extension InnerTubeAPI {
 
         // Search "#shorts" with the YouTube Shorts duration filter (EgIYAQ== / sp=EgIYAQ%3D%3D).
         // WEB client videoRenderer items in search results rarely carry reelWatchEndpoint or
-        // the SHORTS overlay style, so parseVideoRenderer leaves isShort=false for most of them
+        // the SHORTS overlay style, so `VideoRenderer` leaves isShort=false for most of them
         // even though they are genuine Shorts. Since the duration:short filter guarantees
         // every result is ≤ 4 min and we searched for "#shorts", we treat any video that fits
         // `ShortsLength` as a Short and override isShort in-place (`shortsFromSearch`).

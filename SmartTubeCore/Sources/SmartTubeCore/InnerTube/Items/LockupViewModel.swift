@@ -3,130 +3,87 @@ import os
 
 private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
-extension InnerTubeAPI {
-    // MARK: – WEB lockupViewModel parser (Android LockupItem methodology)
-    // Mirrors: LockupItem.getVideoId(), getTitle(), getThumbnails() in CommonHelper.kt
-    nonisolated func parseLockupViewModel(_ lockup: [String: Any]) -> Video? {
-        // videoId: rendererContext.commandContext.onTap.innertubeCommand.{watchEndpoint|reelWatchEndpoint}.videoId
-        // Shorts use reelWatchEndpoint; regular videos use watchEndpoint.
-        guard let rendererContext = lockup["rendererContext"] as? [String: Any],
-            let commandContext = rendererContext["commandContext"] as? [String: Any],
-            let onTap = commandContext["onTap"] as? [String: Any],
-            let innertubeCommand = onTap["innertubeCommand"] as? [String: Any]
-        else { return nil }
+/// A WEB `lockupViewModel`: a video on Home, a channel page, a playlist or below a video. (Android: LockupItem.)
+struct LockupViewModel {
+    private let watchEndpoint: JSONNode
+    private let reelEndpoint: JSONNode
+    private let metadata: JSONNode
+    private let thumbnail: JSONNode
+    private let rows: [JSONNode]
 
-        let reelEndpoint = innertubeCommand["reelWatchEndpoint"] as? [String: Any]
-        let watchEndpoint = innertubeCommand["watchEndpoint"] as? [String: Any]
-        guard
-            let videoId = reelEndpoint?["videoId"] as? String
-                ?? watchEndpoint?["videoId"] as? String
-        else { return nil }
-        // Playlists and Mixes are lockups too: their watchEndpoint opens the first video of
-        // the list. They are not videos ("Mix – …" cards in Related and search).
-        let thumbVM = (lockup["contentImage"] as? [String: Any])?["thumbnailViewModel"] as? [String: Any]
-        if reelEndpoint == nil,
-            !Self.isVideoLockup(lockup, watchEndpoint: watchEndpoint, hasVideoThumbnail: thumbVM != nil)
-        {
-            tubeLog.debug("lockupViewModel skipped: not a video id=\(videoId, privacy: .public)")
-            return nil
+    private init(_ lockup: JSONNode) {
+        let command = lockup["rendererContext", "commandContext", "onTap", "innertubeCommand"]
+        watchEndpoint = command["watchEndpoint"]
+        reelEndpoint = command["reelWatchEndpoint"]
+        metadata = lockup["metadata", "lockupMetadataViewModel"]
+        thumbnail = lockup["contentImage", "thumbnailViewModel"]
+        rows = metadata["metadata", "contentMetadataViewModel", "metadataRows"].list
+    }
+
+    static func video(in lockup: JSONNode) throws(DroppedItem) -> Video {
+        let item = LockupViewModel(lockup)
+        guard let id = item.reelEndpoint["videoId"].string ?? item.watchEndpoint["videoId"].string
+        else { throw .noVideoID }
+        // Playlists and Mixes are lockups too: their watchEndpoint opens the first video of the list.
+        guard item.isShort || item.isVideo(contentType: lockup["contentType"].string) else {
+            throw DroppedItem(lockup["contentType"].string ?? "a playlist")
         }
+        return item.video(id: id)
+    }
 
-        // title: metadata.lockupMetadataViewModel.title
-        // The field may be a TextViewModel ({"content": "…"}) in newer API responses,
-        // or a legacy runs/simpleText dict handled by extractText.
-        let lockupMeta = (lockup["metadata"] as? [String: Any])?["lockupMetadataViewModel"] as? [String: Any]
-        let title: String = {
-            guard let titleDict = lockupMeta?["title"] as? [String: Any] else { return "" }
-            return titleDict["content"] as? String ?? extractText(titleDict) ?? ""
-        }()
+    /// `contentType` says so when present; without it, a watchEndpoint into a playlist with a
+    /// collection thumbnail (no plain video thumbnail) is a playlist or Mix.
+    private func isVideo(contentType: String?) -> Bool {
+        if let contentType { return contentType == "LOCKUP_CONTENT_TYPE_VIDEO" }
+        return !watchEndpoint["playlistId"].exists || thumbnail.object != nil
+    }
 
-        // channelTitle + channelId: metadata.lockupMetadataViewModel.metadata.contentMetadataViewModel.metadataRows
+    /// Only the endpoint counts here. #41 suspects Shorts that arrive as plain videos; a portrait
+    /// thumbnail would show one, so that is logged.
+    private var isShort: Bool { reelEndpoint.object != nil }
+
+    private func video(id: String) -> Video {
         // The first row names the channel, except on a channel's own Videos tab: there it is the counts.
-        let metaContentVM = (lockupMeta?["metadata"] as? [String: Any])?["contentMetadataViewModel"] as? [String: Any]
-        let metaRows = metaContentVM?["metadataRows"] as? [[String: Any]] ?? []
-        let firstRowTexts = metaRows.first.map(lockupRowTexts) ?? []
-        let namesChannel = !firstRowTexts.contains(where: Self.isCountsText)
-        let counts = metaRows.dropFirst(namesChannel ? 1 : 0).flatMap(lockupRowTexts)
-
-        let channelTitle = namesChannel ? firstRowTexts.first ?? "" : ""
-
-        // channelId: watchEndpoint.channelId (primary) or reelWatchEndpoint.channelId or
-        // lockupMetadataViewModel.metadata.contentMetadataViewModel.metadataRows[].metadataParts[]
-        //   .text.commandRuns[].onTap.innertubeCommand.browseEndpoint.browseId (fallback), or the
-        // channel avatar's tap command (related videos).
-        let channelId: String? =
-            (watchEndpoint?["channelId"] as? String)
-            ?? (reelEndpoint?["channelId"] as? String)
-            ?? {
-                for row in metaRows {
-                    guard let parts = row["metadataParts"] as? [[String: Any]] else { continue }
-                    for part in parts {
-                        guard let text = part["text"] as? [String: Any],
-                            let commandRuns = text["commandRuns"] as? [[String: Any]]
-                        else { continue }
-                        for run in commandRuns {
-                            let onTap = run["onTap"] as? [String: Any]
-                            if let id = Self.channelBrowseId(in: onTap?["innertubeCommand"]) { return id }
-                        }
-                    }
-                }
-                let avatar = (lockupMeta?["image"] as? [String: Any])?["decoratedAvatarViewModel"] as? [String: Any]
-                let avatarContext = (avatar?["rendererContext"] as? [String: Any])?["commandContext"] as? [String: Any]
-                return Self.channelBrowseId(in: (avatarContext?["onTap"] as? [String: Any])?["innertubeCommand"])
-            }()
-
-        // thumbnail: contentImage.thumbnailViewModel.image.thumbnails
-        let thumbnails = (thumbVM?["image"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
-        let thumbURL = thumbnails?.last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
-
-        // duration: the length badge on the thumbnail, contentImage.thumbnailViewModel.overlays,
-        // as thumbnailOverlayBadgeViewModel.thumbnailBadges[] or (newer)
-        // thumbnailBottomOverlayViewModel.badges[], each a thumbnailBadgeViewModel whose text
-        // is "12:34". Badges like "LIVE" don't parse as a duration and are skipped.
-
-        // isShort: only reelWatchEndpoint counts here (parseVideoRenderer has four signals). #41 suspects Shorts
-        // arriving via watchEndpoint; unguarded heuristics need a live sample, so portrait fall-throughs are logged.
-        let isShort = reelEndpoint != nil
-        if isShort {
-            tubeLog.debug("lockupViewModel isShort=true id=\(videoId, privacy: .public) signal=reelWatchEndpoint")
-        } else {
-            // Only log the suspicious case (portrait thumbnail but not flagged as a
-            // Short) rather than every regular video — keeps this from flooding the
-            // log while still catching #41's likely failure mode.
-            let isVerticalThumbnail =
-                thumbnails?.contains {
-                    let w = ($0["width"] as? Int) ?? 0
-                    let h = ($0["height"] as? Int) ?? 0
-                    return h > w && w > 0
-                } ?? false
-            if isVerticalThumbnail {
-                tubeLog.debug(
-                    "lockupViewModel isShort=false but has portrait thumbnail (#41 diagnostic) id=\(videoId, privacy: .public) thumbDims=\(thumbnails?.map { "\($0["width"] ?? 0)x\($0["height"] ?? 0)" }.joined(separator: ",") ?? "nil", privacy: .public)"
-                )
-            }
-        }
-
+        let firstRow = rows.first.map(Self.texts) ?? []
+        let namesChannel = !firstRow.contains(where: Self.isCountsText)
+        let counts = rows.dropFirst(namesChannel ? 1 : 0).flatMap(Self.texts)
         let age = counts.first { YouTubeText.relativeDate($0) != nil }.map(YouTubeText.spellingOutRelativeDate)
-
+        let badges = badges
+        let images = thumbnail["image", "thumbnails"]
+        if !isShort, images.hasPortraitImage {
+            tubeLog.debug("lockup \(id, privacy: .public) is no Short but has a portrait thumbnail (#41)")
+        }
         return Video(
-            id: videoId, title: title, channelTitle: channelTitle, channelId: channelId,
-            thumbnailURL: thumbURL, duration: (thumbVM?["overlays"]).flatMap { lockupBadgeDuration(in: $0) },
-            // "N views" or a compact count.
+            id: id,
+            title: metadata["title"].content ?? "",
+            channelTitle: namesChannel ? firstRow.first ?? "" : "",
+            channelId: channelId,
+            thumbnailURL: images.lastImageURL,
+            // "LIVE" and the like are no duration.
+            duration: badges.lazy.compactMap { $0.text.flatMap(YouTubeText.duration) }.first,
             viewCount: counts.lazy.compactMap(YouTubeText.viewCount).first,
             publishedAt: age.flatMap(YouTubeText.relativeDate),
             publishedTimeText: age,
-            isLive: (thumbVM?["overlays"]).map { lockupBadgeIsLive(in: $0) } ?? false, isShort: isShort, badges: []
+            isLive: badges.contains(where: \.isLive),
+            isShort: isShort
         )
     }
 
-    nonisolated private func lockupRowTexts(_ row: [String: Any]) -> [String] {
-        let parts = row["metadataParts"] as? [[String: Any]] ?? []
-        return parts.compactMap { part in
-            (part["text"] as? [String: Any]).flatMap { $0["content"] as? String ?? extractText($0) }
-        }
+    /// In the endpoint, behind a name in the metadata, or behind the channel's avatar (related videos).
+    private var channelId: String? {
+        watchEndpoint["channelId"].string ?? reelEndpoint["channelId"].string
+            ?? rows.lazy.flatMap { $0["metadataParts"].list }.flatMap { $0["text", "commandRuns"].list }
+            .compactMap { $0["onTap", "innertubeCommand"].channelId }.first
+            ?? metadata[
+                "image", "decoratedAvatarViewModel", "rendererContext", "commandContext", "onTap", "innertubeCommand"
+            ].channelId
     }
 
-    /// Whether a text in a lockup's metadata is "365K views", "1 month ago" or, before it starts,
+    private static func texts(ofRow row: JSONNode) -> [String] {
+        row["metadataParts"].list.compactMap { $0["text"].content }
+    }
+
+    /// Whether a text in the metadata is "365K views", "1 month ago" or, before it starts,
     /// "Scheduled for 12/18/26, 10:00 PM", and not a channel name.
     private static func isCountsText(_ text: String) -> Bool {
         let pattern =
@@ -134,42 +91,26 @@ extension InnerTubeAPI {
         return text.range(of: pattern, options: .regularExpression) != nil
     }
 
-    /// Whether a (non-Shorts) lockup is a video. `contentType` says so when present; without
-    /// it, a watchEndpoint into a playlist with a collection thumbnail (no plain video
-    /// thumbnail) is a playlist or Mix.
-    static func isVideoLockup(_ lockup: [String: Any], watchEndpoint: [String: Any]?, hasVideoThumbnail: Bool) -> Bool {
-        if let contentType = lockup["contentType"] as? String {
-            return contentType == "LOCKUP_CONTENT_TYPE_VIDEO"
-        }
-        return watchEndpoint?["playlistId"] == nil || hasVideoThumbnail
+    // MARK: - The thumbnail's badges
+
+    private struct Badge {
+        let text: String?
+        let isLive: Bool
     }
 
-    /// The first `thumbnailBadgeViewModel.text` under a lockup's thumbnail overlays that parses
-    /// as a duration ("12:34", "1:02:03").
-    nonisolated func lockupBadgeDuration(in obj: Any) -> TimeInterval? {
-        lockupThumbnailBadges(in: obj).lazy.compactMap { badge in
-            (badge["text"] as? String).flatMap { YouTubeText.duration($0.trimmingCharacters(in: .whitespaces)) }
-        }.first
-    }
-
-    /// `true` when a lockup's thumbnail overlays carry the LIVE badge.
-    nonisolated func lockupBadgeIsLive(in obj: Any) -> Bool {
-        lockupThumbnailBadges(in: obj).contains {
-            ($0["badgeStyle"] as? String) == "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE"
-                || ($0["text"] as? String)?.trimmingCharacters(in: .whitespaces).uppercased() == "LIVE"
+    /// In `thumbnailOverlayBadgeViewModel.thumbnailBadges[]` or (newer)
+    /// `thumbnailBottomOverlayViewModel.badges[]`.
+    private var badges: [Badge] {
+        var badges: [Badge] = []
+        thumbnail["overlays"].forEachObject { object in
+            let badge = object["thumbnailBadgeViewModel"]
+            guard badge.object != nil else { return true }
+            let text = badge["text"].string?.trimmingCharacters(in: .whitespaces)
+            let isLive =
+                badge["badgeStyle"].string == "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE" || text?.uppercased() == "LIVE"
+            badges.append(Badge(text: text, isLive: isLive))
+            return false
         }
-    }
-
-    /// Every `thumbnailBadgeViewModel` under a lockup's thumbnail overlays, in order.
-    nonisolated private func lockupThumbnailBadges(in obj: Any, depth: Int = 0) -> [[String: Any]] {
-        guard depth < 8 else { return [] }
-        if let dict = obj as? [String: Any] {
-            if let badge = dict["thumbnailBadgeViewModel"] as? [String: Any] { return [badge] }
-            return dict.values.flatMap { lockupThumbnailBadges(in: $0, depth: depth + 1) }
-        }
-        if let array = obj as? [Any] {
-            return array.flatMap { lockupThumbnailBadges(in: $0, depth: depth + 1) }
-        }
-        return []
+        return badges
     }
 }

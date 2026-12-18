@@ -19,12 +19,9 @@ public struct FeedbackPanelRef: Hashable, Codable, Sendable {
 
     /// Reads the reference from a TV `tileRenderer`'s `onLongPressCommand`.
     public static func parse(fromTile tile: [String: Any]) -> FeedbackPanelRef? {
-        guard
-            let endpoint = (tile["onLongPressCommand"] as? [String: Any])?["showEngagementPanelEndpoint"]
-                as? [String: Any],
-            let panelId = (endpoint["identifier"] as? [String: Any])?["tag"] as? String,
-            let params = (endpoint["globalConfiguration"] as? [String: Any])?["params"] as? String,
-            !panelId.isEmpty, !params.isEmpty
+        let endpoint = JSONNode(tile)["onLongPressCommand", "showEngagementPanelEndpoint"]
+        guard let panelId = endpoint["identifier", "tag"].string, !panelId.isEmpty,
+            let params = endpoint["globalConfiguration", "params"].string, !params.isEmpty
         else { return nil }
         return FeedbackPanelRef(panelId: panelId, params: params)
     }
@@ -48,46 +45,25 @@ public struct FeedbackPanelTokens: Equatable, Sendable {
 
     /// Parses `content.engagementPanelSectionListRenderer.content.listViewModel.listItems`.
     public static func parse(panelResponse json: [String: Any]) -> FeedbackPanelTokens {
-        let listPath = ["content", "engagementPanelSectionListRenderer", "content", "listViewModel"]
-        let items = dictionary(json, at: listPath)?["listItems"] as? [[String: Any]] ?? []
-        let commandPath = ["listItemViewModel", "rendererContext", "commandContext", "onTap", "innertubeCommand"]
+        let list = JSONNode(json)["content", "engagementPanelSectionListRenderer", "content", "listViewModel"]
         var tokens = FeedbackPanelTokens()
-        for item in items {
-            guard let command = dictionary(item, at: commandPath) else { continue }
-            if let token = (command["feedbackEndpoint"] as? [String: Any])?["feedbackToken"] as? String {
+        for item in list["listItems"].list {
+            let command = item["listItemViewModel", "rendererContext", "commandContext", "onTap", "innertubeCommand"]
+            if let token = command.feedbackToken {
                 tokens.notInterested = tokens.notInterested ?? token
-            } else if let popup = command["openPopupAction"], let token = firstFeedbackToken(in: popup) {
+            } else if let token = command["openPopupAction"].find(\.feedbackToken) {
                 tokens.dontRecommendChannel = tokens.dontRecommendChannel ?? token
             } else {
-                let executor = command["commandExecutorCommand"] as? [String: Any]
-                let commands = executor?["commands"] as? [[String: Any]] ?? [command]
-                tokens.channelId =
-                    tokens.channelId ?? commands.lazy.compactMap { InnerTubeAPI.channelBrowseId(in: $0) }.first
+                let several = command["commandExecutorCommand", "commands"]
+                let commands = several.exists ? several.list : [command]
+                tokens.channelId = tokens.channelId ?? commands.lazy.compactMap(\.channelId).first
             }
         }
         return tokens
     }
+}
 
-    private static func dictionary(_ root: [String: Any], at path: [String]) -> [String: Any]? {
-        var current: [String: Any]? = root
-        for key in path { current = current?[key] as? [String: Any] }
-        return current
-    }
-
-    private static func firstFeedbackToken(in value: Any, depth: Int = 0) -> String? {
-        guard depth < 20 else { return nil }
-        if let dict = value as? [String: Any] {
-            if let token = (dict["feedbackEndpoint"] as? [String: Any])?["feedbackToken"] as? String {
-                return token
-            }
-            for child in dict.values {
-                if let token = firstFeedbackToken(in: child, depth: depth + 1) { return token }
-            }
-        } else if let array = value as? [Any] {
-            for child in array {
-                if let token = firstFeedbackToken(in: child, depth: depth + 1) { return token }
-            }
-        }
-        return nil
-    }
+extension JSONNode {
+    /// A command: the token of the feedback it sends.
+    fileprivate var feedbackToken: String? { self["feedbackEndpoint", "feedbackToken"].string }
 }
