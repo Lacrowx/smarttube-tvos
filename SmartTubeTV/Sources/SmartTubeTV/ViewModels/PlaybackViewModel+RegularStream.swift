@@ -57,7 +57,7 @@ extension PlaybackViewModel {
             // possible. After .readyToPlay the hint is upgraded to the user's
             // preferred quality (see `rampQuality`).
             item.preferredMaximumResolution = Self.fastStartResolution
-            item.preferredPeakBitRate = load.quality.peakBitRate(for: 360)
+            item.preferredPeakBitRate = PlaybackQualityManager.peakBitRate(for: 360)
             let target = initialMaxH > 0 ? "\(initialMaxH)p" : "Auto"
             playerLog.notice("[fast-start] initial ABR hint → 360p (preferred target: \(target))")
         }
@@ -104,8 +104,7 @@ extension PlaybackViewModel {
             load.timeToHighQualityMs = Int(Date().timeIntervalSince(load.videoLoadStartedAt) * 1000)
             // The system's own buffer again, so scrubbing has enough lookahead.
             item?.preferredForwardBufferDuration = 0
-            item?.preferredMaximumResolution = height.map { CGSize(width: $0 * 4, height: $0) } ?? .zero
-            item?.preferredPeakBitRate = height.map { load.quality.peakBitRate(for: $0) } ?? 0
+            item?.capQuality(at: height)
             playerLog.notice(
                 "[fast-start] ABR ramp → \(height.map { "\($0)p" } ?? "Auto (unconstrained)") + buffer unconstrained")
         }

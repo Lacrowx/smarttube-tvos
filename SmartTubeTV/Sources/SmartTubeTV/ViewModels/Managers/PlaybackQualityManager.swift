@@ -69,13 +69,9 @@ final class PlaybackQualityManager {
     var perVideoQuality: AppSettings.VideoQuality?
     var availableFormats: [VideoFormat] = []
     var hlsVariantURLs: [Int: URL] = [:]
-    private var hlsPlaybackUserAgent = InnerTubeClients.Web.userAgent
-    private var playbackHeaders: StreamHeaders {
-        StreamHeaders(userAgent: hlsPlaybackUserAgent, fromYouTubePage: true)
-    }
-    private var hlsPlaybackMaximumHeight: Int?
-    private var hlsAllowedVideoCodecs: [String]?
-    @ObservationIgnored private var nativeHLSProxyLoader: YTHLSProxyLoader?
+    /// How the current HLS stream is played.
+    private var hlsPolicy = HLSPlaybackPolicy.webPage
+    @ObservationIgnored private var hlsProxy: YTHLSProxyLoader?
     @ObservationIgnored private var audioRenditionProxyLoader: YTHLSProxyLoader?
     var hasAppliedH264Cap: Bool = false
     @ObservationIgnored var qualityTask: Task<Void, Never>?
@@ -189,8 +185,10 @@ final class PlaybackQualityManager {
             return
         }
         guard !Task.isCancelled else { return }
-        let item = AVPlayerItem(asset: makeHLSAsset(url: hlsURL, options: playbackHeaders.assetOptions))
-        applyABRHints(to: item, cap: hlsPlaybackMaximumHeight.map { min(maximumHeight ?? $0, $0) } ?? maximumHeight)
+        let (asset, proxy) = hlsPolicy.makeAsset(url: hlsURL)
+        hlsProxy = proxy
+        let item = AVPlayerItem(asset: asset)
+        item.capQuality(at: hlsPolicy.cappedHeight(requested: maximumHeight))
         delegate?.isQualityChangePending = true
         delegate?.qualityItemWillPlay(from: hlsURL)
         player.install(item, startupBuffer: 2, clock: environment.clock)
@@ -223,47 +221,26 @@ final class PlaybackQualityManager {
         }
     }
 
-    func configureHLSPlayback(
-        userAgent: String,
-        maximumHeight: Int?,
-        allowedVideoCodecs: [String]?
-    ) {
-        hlsPlaybackUserAgent = userAgent
-        hlsPlaybackMaximumHeight = maximumHeight
-        hlsAllowedVideoCodecs = allowedVideoCodecs
-        nativeHLSProxyLoader = nil
+    /// The HLS stream that is about to play.
+    func adopt(_ hls: PreparedStream.HLS) {
+        hlsPolicy = hls.policy
+        hlsProxy = hls.proxy
+        if !hls.variants.isEmpty { hlsVariantURLs = hls.variants }
+        setSelectedFormatForCurrentPreference()
     }
 
     /// Master manifest the HLS proxy last served to AVFoundation, if the proxy is in use.
-    var currentHLSMultivariantManifest: String? { nativeHLSProxyLoader?.lastMultivariantManifest }
+    var currentHLSMultivariantManifest: String? { hlsProxy?.lastMultivariantManifest }
 
     /// An asset for an audio rendition playlist of the current HLS stream, requested as the
     /// stream's own playlists are. It gets its own proxy: the resource loader holds its delegate
     /// weakly, and the video item's proxy must outlive a rendition that fails to open.
     func makeHLSAudioRenditionAsset(url: URL) -> AVURLAsset? {
         guard let proxyURL = url.proxyURL else { return nil }
-        let loader = YTHLSProxyLoader(ua: hlsPlaybackUserAgent)
-        let asset = AVURLAsset(url: proxyURL, options: playbackHeaders.assetOptions)
+        let loader = YTHLSProxyLoader(ua: hlsPolicy.userAgent)
+        let asset = AVURLAsset(url: proxyURL, options: hlsPolicy.headers.assetOptions)
         asset.resourceLoader.setDelegate(loader, queue: .global(qos: .userInitiated))
         audioRenditionProxyLoader = loader
-        return asset
-    }
-
-    func makeHLSAsset(url: URL, options: [String: Any]) -> AVURLAsset {
-        guard let allowedVideoCodecs = hlsAllowedVideoCodecs,
-            let proxyURL = url.proxyURL
-        else {
-            nativeHLSProxyLoader = nil
-            return AVURLAsset(url: url, options: options)
-        }
-        let loader = YTHLSProxyLoader(
-            ua: hlsPlaybackUserAgent,
-            maximumVideoHeight: hlsPlaybackMaximumHeight,
-            allowedVideoCodecs: allowedVideoCodecs
-        )
-        let asset = AVURLAsset(url: proxyURL, options: options)
-        asset.resourceLoader.setDelegate(loader, queue: .global(qos: .userInitiated))
-        nativeHLSProxyLoader = loader
         return asset
     }
 
@@ -397,22 +374,5 @@ final class PlaybackQualityManager {
         let variants = parseHLSMasterManifest(text, baseURL: url.deletingLastPathComponent())
         playerLog.notice("HLS manifest parsed: heights=\(variants.keys.sorted().reversed())")
         return variants
-    }
-
-    /// Caps an HLS item's ABR at `cap` lines, or removes every constraint for Auto (`nil`).
-    private func applyABRHints(to item: AVPlayerItem, cap: Int?) {
-        if let cap {
-            let h = CGFloat(cap)
-            let peakBR = peakBitRate(for: cap)
-            item.preferredMaximumResolution = CGSize(width: h * 4, height: h)
-            item.preferredPeakBitRate = peakBR
-            playerLog.notice(
-                "Quality → \(cap)p via HLS master + ABR hints (maxRes=\(Int(h * 4))x\(cap) peakBR=\(Int(peakBR / 1_000_000))Mbps)"
-            )
-        } else {
-            item.preferredMaximumResolution = .zero
-            item.preferredPeakBitRate = 0
-            playerLog.notice("Quality → Auto via HLS master (ABR unconstrained: .zero / 0)")
-        }
     }
 }

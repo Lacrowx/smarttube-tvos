@@ -6,7 +6,9 @@ private let playerLog = AppLogger(category: "Player")
 // MARK: - Playing what a route prepares
 
 extension PlaybackViewModel {
-    var routeContext: RouteContext { RouteContext(settings: settings, environment: environment) }
+    var routeContext: RouteContext {
+        RouteContext(settings: settings, environment: environment, preloadCache: preloadCache)
+    }
 
     /// Plays `route`'s stream for the load: true once it plays and the load's second phase has begun.
     func play(_ route: any StreamRoute, for load: PlaybackSession) async -> Bool {
@@ -33,6 +35,9 @@ extension PlaybackViewModel {
             let isExpected = error is StreamUnavailable
             load.logStep("\(isExpected ? "⚠️" : "❌") [\(label)] \(error)", failed: !isExpected)
         }
+        if !Task.isCancelled, case .attempt(let attempt) = route.route.stream {
+            HLSManifestCache.shared.invalidate(for: load.video.id, source: attempt.manifestCacheSource)
+        }
         return false
     }
 
@@ -42,6 +47,7 @@ extension PlaybackViewModel {
         guard isCurrentLoad(load) else { return .superseded }
         load.playerInfo = stream.info
         load.quality.availableFormats = stream.formats
+        if let hls = stream.hls { load.quality.adopt(hls) }
         load.captions.availableCaptions = stream.info.captionTracks
         autoApplyCaptionPreference(tracks: stream.info.captionTracks, to: load)
         load.lastAttemptedStreamURL = stream.url

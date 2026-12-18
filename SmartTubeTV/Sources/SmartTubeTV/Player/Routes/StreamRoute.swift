@@ -23,6 +23,10 @@ struct StreamUnavailable: Error, CustomStringConvertible {
 struct RouteContext {
     let settings: AppSettings
     let environment: PlaybackEnvironment
+    let preloadCache: any PlaybackPreloadCache
+
+    /// Whether VP9 is chosen over H.264 where there is both.
+    @MainActor var allowsVP9: Bool { settings.tvVideoCodec != .h264 && environment.decoders.vp9() }
 }
 
 /// An item ready for the player and what belongs to it. The load keeps it while its item is the
@@ -37,12 +41,26 @@ final class PreparedStream {
     let url: URL?
     /// What the quality menu offers with it.
     let formats: [VideoFormat]
+    /// How an HLS stream of YouTube's is played; nil for the others.
+    let hls: HLS?
 
-    init(item: AVPlayerItem, route: PlaybackRoute, info: PlayerInfo, url: URL?, formats: [VideoFormat]) {
+    struct HLS {
+        let policy: HLSPlaybackPolicy
+        /// Its variant playlists by height, where known.
+        let variants: [Int: URL]
+        /// Serves the filtered playlists (the asset holds it weakly).
+        let proxy: YTHLSProxyLoader?
+    }
+
+    init(
+        item: AVPlayerItem, route: PlaybackRoute, info: PlayerInfo, url: URL?, formats: [VideoFormat],
+        hls: HLS? = nil
+    ) {
         self.item = item
         self.route = route
         self.info = info
         self.url = url
         self.formats = formats
+        self.hls = hls
     }
 }

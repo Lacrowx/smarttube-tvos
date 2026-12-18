@@ -196,7 +196,9 @@ extension PlaybackViewModel {
 
         if let hlsURL = info.hlsURL {
             playerLog.notice("[\(label)] Trying HLS")
-            if await attemptURL(hlsURL, for: load, info: info, attempt: attempt.using(.hls)) { return true }
+            if await play(HLSRoute(attempt: attempt.using(.hls), info: info, playlist: hlsURL), for: load) {
+                return true
+            }
             playerLog.notice("[\(label)] HLS failed — trying adaptive composition")
         }
 
@@ -236,40 +238,15 @@ extension PlaybackViewModel {
                 // A background prefetch may have stored an HLS URL in the cache while adaptive
                 // was running (confirmed in logs: hls=true stored mid-retry for LSMQ3U1Thzw).
                 // Check before falling through to muxed — HLS gives us multi-audio track support.
-                let freshCachedInfo = await preloadCache.consume(videoId: load.video.id).playerInfo
-                if let freshCachedInfo, let freshHLSURL = freshCachedInfo.hlsURL, freshHLSURL != info.hlsURL {
-                    load.logStep("[\(label)] HLS URL appeared in cache after adaptive failed — trying HLS")
-                    if await attemptURL(
-                        freshHLSURL, for: load, info: freshCachedInfo,
-                        attempt: attempt.lateHLS)
-                    {
-                        return true
-                    }
-                }
+                if await play(LateHLSRoute(attempt: attempt, info: info), for: load) { return true }
                 playerLog.notice("[\(label)] Adaptive composition failed — trying muxed")
             }
         }
 
         if !skipMuxed, let muxedURL = info.bestMuxedDownloadURL {
-            // Guard: TVHTML5 SABR-protocol URLs serve binary data, not a standard MP4 container.
-            // AVPlayer returns -11828 (AVFoundationErrorDomain "Cannot Open") for these.
-            if muxedURL.absoluteString.contains("c=TVHTML5") {
-                load.logStep("[\(label)] Skipping SABR muxed URL (c=TVHTML5) — not a playable MP4")
-            } else {
-                playerLog.notice("[\(label)] Trying muxed")
-                let muxedItag =
-                    muxedURL.absoluteString
-                    .components(separatedBy: "&")
-                    .first(where: { $0.contains("itag=") })
-                    .flatMap { $0.components(separatedBy: "=").last } ?? "?"
-                let muxedBitrate =
-                    info.formats.first(where: { $0.url == muxedURL })?.bitrate.map { "\($0/1000)kbps" } ?? "?"
-                playerLog.notice(
-                    "[\(label)] muxed candidate: itag=\(muxedItag) bitrate=\(muxedBitrate) url=\(muxedURL.logDescription)"
-                )
-                if await attemptURL(muxedURL, for: load, info: info, attempt: attempt.using(.muxed)) { return true }
-                playerLog.notice("[\(label)] Muxed failed — no more alternatives for this client")
-            }
+            let file = ProgressiveRoute(attempt: attempt.using(.muxed), info: info, file: muxedURL)
+            if await play(file, for: load) { return true }
+            playerLog.notice("[\(label)] Muxed failed — no more alternatives for this client")
         }
 
         return false

@@ -1,3 +1,4 @@
+import AVFoundation
 import SmartTubeCore
 import VideoToolbox
 
@@ -8,6 +9,11 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
     let filtersMasterManifest: Bool
     /// Video codecs the master manifest is filtered to (substring of `CODECS`); `nil` = no filter.
     let allowedVideoCodecs: [String]?
+
+    /// The load's own HLS stream: as served, asked for like a browser does.
+    static let webPage = Self(
+        userAgent: InnerTubeClients.Web.userAgent, maximumHeight: nil, filtersMasterManifest: false,
+        allowedVideoCodecs: nil)
 
     /// - Parameters:
     ///   - allowsVP9: keep SDR VP9 (`vp09.00`) variants and drop the 1080p H.264 cap.
@@ -53,6 +59,22 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
 
     /// Whether AV1 can be hardware-decoded (the tvOS "AV1" Video Codec choice).
     static var av1DecoderAvailable: Bool { VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1) }
+
+    var headers: StreamHeaders { StreamHeaders(userAgent: userAgent, fromYouTubePage: true) }
+
+    /// The asset of the playlist at `url`, and the proxy that filters it when only some codecs are
+    /// allowed. Keep the proxy as long as the asset plays: the resource loader holds it weakly.
+    @MainActor
+    func makeAsset(url: URL) -> (asset: AVURLAsset, proxy: YTHLSProxyLoader?) {
+        guard let allowedVideoCodecs, let proxyURL = url.proxyURL else {
+            return (AVURLAsset(url: url, options: headers.assetOptions), nil)
+        }
+        let proxy = YTHLSProxyLoader(
+            ua: userAgent, maximumVideoHeight: maximumHeight, allowedVideoCodecs: allowedVideoCodecs)
+        let asset = AVURLAsset(url: proxyURL, options: headers.assetOptions)
+        asset.resourceLoader.setDelegate(proxy, queue: .global(qos: .userInitiated))
+        return (asset, proxy)
+    }
 
     func cappedHeight(requested: Int?) -> Int? {
         guard let maximumHeight else { return requested }

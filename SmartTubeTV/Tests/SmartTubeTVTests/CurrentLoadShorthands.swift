@@ -57,7 +57,7 @@ extension PlaybackViewModel {
     func reloadHLSItem(seekTo time: TimeInterval, quality: AppSettings.VideoQuality) async {
         await session.quality.reloadHLSItem(seekTo: time, quality: quality)
     }
-    func peakBitRate(for height: Int) -> Double { session.quality.peakBitRate(for: height) }
+    func peakBitRate(for height: Int) -> Double { PlaybackQualityManager.peakBitRate(for: height) }
 
     var likeDislike: LikeDislikeController { session.likeDislike }
     func updateEndScreen(at time: TimeInterval) { session.updateEndScreen(at: time) }

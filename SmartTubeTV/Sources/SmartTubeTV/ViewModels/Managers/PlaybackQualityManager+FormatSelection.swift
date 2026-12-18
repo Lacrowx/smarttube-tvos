@@ -102,10 +102,18 @@ extension PlaybackQualityManager {
         360: 1_500_000,
     ]
 
-    func peakBitRate(for height: Int) -> Double {
-        if let exact = Self.bitRateCaps[height] { return exact }
-        let sortedKeys = Self.bitRateCaps.keys.sorted()
+    static func peakBitRate(for height: Int) -> Double {
+        if let exact = bitRateCaps[height] { return exact }
+        let sortedKeys = bitRateCaps.keys.sorted()
         let lower = sortedKeys.last(where: { $0 <= height }) ?? sortedKeys.first ?? 480
-        return Self.bitRateCaps[lower] ?? 4_000_000
+        return bitRateCaps[lower] ?? 4_000_000
+    }
+}
+
+extension AVPlayerItem {
+    /// Keeps AVPlayer to the HLS variants of at most `height` lines; nil for Auto, every variant.
+    func capQuality(at height: Int?) {
+        preferredMaximumResolution = height.map { CGSize(width: $0 * 4, height: $0) } ?? .zero
+        preferredPeakBitRate = height.map { PlaybackQualityManager.peakBitRate(for: $0) } ?? 0
     }
 }
