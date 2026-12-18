@@ -109,8 +109,7 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
                 // Let video play briefly so pre-warm has time to warm the next cards.
                 assertStays(playerTitle, for: 3, "The player must stay open while the video plays")
 
-                remote.press(.menu)
-                XCTAssertTrue(playerTitle.waitForNonExistence(timeout: 10), "Menu must close the player")
+                XCTAssertTrue(closePlayer(playerTitle), "Menu must close the player")
 
                 // The next card along, which the video just played pre-warmed.
                 guard let card = focusUnopenedVideoCard(opened: openedCards) else {
@@ -167,11 +166,14 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
             "Expected \(videoIDs.count) timing entries, got \(timings.count)")
     }
 
-    /// Focuses a video card on Home that no earlier run opened, moving right along its row.
+    /// Focuses a video card on Home that no earlier run opened, moving right along its row, or
+    /// down at the end of a line of a grid.
     private func focusUnopenedVideoCard(opened: Set<String>) -> String? {
         guard var card = focusVideoCard(in: app) else { return nil }
         while opened.contains(card) {
-            guard press(.right, in: app), let next = focusVideoCard(in: app) else { return nil }
+            guard press(.right, in: app) || press(.down, in: app), let next = focusVideoCard(in: app) else {
+                return nil
+            }
             card = next
         }
         return card

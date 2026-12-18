@@ -81,9 +81,7 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
     func testPlayerDoesNotCrashAfterMenuDismiss() throws {
         try waitForPlayer()
 
-        remote.press(.menu)
-
-        XCTAssertTrue(titleLabel.waitForNonExistence(timeout: 8), "Menu must close the player")
+        XCTAssertTrue(closePlayer(titleLabel), "Menu must close the player")
         XCTAssertTrue(
             homeFeed.waitForExistence(timeout: 8),
             "home.feed must reappear after pressing Menu in the player — "
@@ -94,9 +92,7 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
     func testSecondVideoPlaysAfterFirst() throws {
         try waitForPlayer()
 
-        remote.press(.menu)
-
-        guard titleLabel.waitForNonExistence(timeout: 8), homeFeed.waitForExistence(timeout: 8) else {
+        guard closePlayer(titleLabel), homeFeed.waitForExistence(timeout: 8) else {
             try captureAndFail("home.feed did not reappear after dismissing first player", in: app)
         }
 

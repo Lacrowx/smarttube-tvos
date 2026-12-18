@@ -120,6 +120,17 @@ extension XCTestCase {
         return card.exists ? card.identifier : nil
     }
 
+    /// Presses Back until the player whose title is `title` closes. Every video starts with the
+    /// transport bar showing, and Back while it shows only hides it, so a second press can be
+    /// needed. Returns false if the player is still open after two presses.
+    func closePlayer(_ title: XCUIElement, timeout: TimeInterval = 4) -> Bool {
+        for _ in 0..<2 {
+            XCUIRemote.shared.press(.menu)
+            if title.waitForNonExistence(timeout: timeout) { return true }
+        }
+        return false
+    }
+
     func assertStays(
         _ element: XCUIElement,
         for duration: TimeInterval,
