@@ -109,6 +109,7 @@ struct TVHomeGridLines: View {
     @Binding var age: RecommendedAge
     let onSelectVideo: (Video) -> Void
     var onNearEnd: (() -> Void)?
+    var onHeaderFocus: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 32) {
@@ -118,6 +119,7 @@ struct TVHomeGridLines: View {
         // Full width, so Up and Down reach the button from every column.
         .frame(maxWidth: .infinity, alignment: .leading)
         .focusSection()
+        .onFocusEnter(onHeaderFocus)
         if row.videos.isEmpty {
             Text("No recommendations this recent yet.")
                 .foregroundStyle(.secondary)

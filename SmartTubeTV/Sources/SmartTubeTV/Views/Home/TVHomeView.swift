@@ -36,7 +36,10 @@ struct TVHomeView: View {
 
     var body: some View {
         let thumbnails = ThumbnailOptions(store.settings)
+        // Without featured videos, the sign-in banner or the first row is at the top.
+        let topRowID = vm.feed.featured.isEmpty && auth.isSignedIn ? vm.feed.rows.first?.id : nil
         return ScrollViewReader { proxy in
+            let scrollToTop = { withAnimation { proxy.scrollTo(Self.topID, anchor: .top) } }
             ScrollView(.vertical) {
                 // The stack is its own scroll anchor: a view above it, even an empty one, added
                 // the scroll view's spacing and left a strip above the artwork.
@@ -45,7 +48,7 @@ struct TVHomeView: View {
                         TVFeaturedView(
                             items: vm.feed.featured,
                             onPlay: { play($0) },
-                            onFocusEnter: { withAnimation { proxy.scrollTo(Self.topID, anchor: .top) } },
+                            onFocusEnter: scrollToTop,
                             isPaused: player?.video != nil)
                     }
                     // Below the featured video, not above it: Down from the tab bar then reaches
@@ -53,6 +56,7 @@ struct TVHomeView: View {
                     // shows below the artwork.
                     if !auth.isSignedIn {
                         signInBanner
+                            .onFocusEnter(vm.feed.featured.isEmpty ? scrollToTop : nil)
                     }
                     ForEach(vm.feed.rows) { row in
                         if row.kind == .recommended {
@@ -60,7 +64,8 @@ struct TVHomeView: View {
                                 row: row,
                                 age: Bindable(store).settings.tvRecommendedAge,
                                 onSelectVideo: { play($0) },
-                                onNearEnd: { vm.loadMoreRecommended() })
+                                onNearEnd: { vm.loadMoreRecommended() },
+                                onHeaderFocus: row.id == topRowID ? scrollToTop : nil)
                         } else {
                             TVHomeRowView(
                                 row: row, thumbnails: thumbnails,
@@ -69,6 +74,7 @@ struct TVHomeView: View {
                                 onSeeAll: seeAllAction(for: row)
                             )
                             .equatable()
+                            .onFocusEnter(row.id == topRowID ? scrollToTop : nil)
                         }
                     }
                 }
@@ -93,7 +99,7 @@ struct TVHomeView: View {
                     isManualRefresh = true
                     vm.load()
                 } else {
-                    withAnimation { proxy.scrollTo(Self.topID, anchor: .top) }
+                    scrollToTop()
                 }
             }
             // A first paint can take well under a second: keep the badge up long enough to read.
@@ -221,6 +227,30 @@ struct TVHomeView: View {
         } else {
             player?.play(video)
         }
+    }
+}
+
+// MARK: - Focus at the top
+
+extension View {
+    /// Runs `action` when focus moves into this view. For whatever is at the top of Home: coming
+    /// back up, tvOS scrolls only until the focused card shows, and the tab bar, which moves with
+    /// the scroll view, stays partly off the screen.
+    func onFocusEnter(_ action: (() -> Void)?) -> some View {
+        modifier(FocusEnterModifier(action: action))
+    }
+}
+
+private struct FocusEnterModifier: ViewModifier {
+    let action: (() -> Void)?
+    @FocusState private var isFocused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focused($isFocused)
+            .onChange(of: isFocused) { _, focused in
+                if focused { action?() }
+            }
     }
 }
 
