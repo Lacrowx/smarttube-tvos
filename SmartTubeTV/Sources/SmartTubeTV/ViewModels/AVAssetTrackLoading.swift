@@ -8,8 +8,9 @@ import AVFoundation
 struct LoadedTracks: @unchecked Sendable {
     let video: [AVAssetTrack]
     let audio: [AVAssetTrack]
-    /// A track doesn't keep its asset alive, and can't be composed without it.
-    let assets: [AVURLAsset]
+    /// Kept because a track doesn't keep its asset alive, and can't be composed without it.
+    let videoAsset: AVURLAsset
+    let audioAsset: AVURLAsset
 }
 
 /// Where a composition's tracks come from.
@@ -44,7 +45,8 @@ extension LoadedTracks {
                 async let video = videoAsset.loadTracks(withMediaType: .video)
                 async let audio = audioAsset.loadTracks(withMediaType: .audio)
                 let (loadedVideo, loadedAudio) = try await (video, audio)
-                return LoadedTracks(video: loadedVideo, audio: loadedAudio, assets: [videoAsset, audioAsset])
+                return LoadedTracks(
+                    video: loadedVideo, audio: loadedAudio, videoAsset: videoAsset, audioAsset: audioAsset)
             }()
             continuation.yield(tracks)
             continuation.finish()

@@ -1,4 +1,4 @@
-@preconcurrency import AVFoundation
+import AVFoundation
 import SmartTubeCore
 import os
 
@@ -147,123 +147,56 @@ extension PlaybackViewModel {
         for video: Video, info: PlayerInfo, attempt: StreamAttempt
     ) async -> Bool {
         let label = attempt.description
-        let videoItag =
-            URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
-        let audioItag =
-            URLComponents(url: audioURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
-        let videoRqh = videoURL.absoluteString.contains("rqh=1") || videoURL.absoluteString.contains("/rqh/1")
-
-        // The files are signed for the client that answered: fetch them with its user agent.
         let profile = attempt.profile
-        let clientParam = profile.name
-        let ua = profile.userAgent
+        // The files are signed for the client that answered: fetch them with its user agent.
+        let files = CompositionFiles(video: videoURL, audio: audioURL, userAgent: profile.userAgent)
+        logStep("[\(label)] composing \(files.logDescription)")
 
-        // Skip every rqh=1 stream except an exempt client's (probed below).
-        if videoRqh && !profile.exemptFromRqh {
-            logStep("[\(label)/adaptive] skipping rqh=1 (client=\(clientParam)) — not exempt")
-            return false
-        }
-
-        logStep("[\(label)/adaptive] videoItag=\(videoItag) client=\(clientParam) audioItag=\(audioItag)")
-
-        let headers = StreamHeaders(userAgent: ua)
-
-        // Range 0-131071 covers the moov atom: the CDN serves small ranges (206) for SABR videos but stalls larger
-        // reads; a stall times out at rqhProbeTimeout.
-        if videoRqh && profile.exemptFromRqh {
-            var probeReq = URLRequest(url: videoURL)
-            probeReq.setHeaders(headers)
-            probeReq.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
-            probeReq.timeoutInterval = PlaybackTuning.rqhProbeTimeout / .seconds(1)
-            if let (_, probeResp) = try? await environment.http.data(for: probeReq, over: .probe),
-                let http = probeResp as? HTTPURLResponse
-            {
-                if http.statusCode == 403 || http.statusCode == 401 {
-                    logStep(
-                        "❌ [\(label)/adaptive] rqh=1 probe: HTTP \(http.statusCode) — CDN enforcing rqh, skipping composition"
-                    )
-                    return false
-                }
-                playerLog.notice(
-                    "[\(label)/adaptive] rqh=1 probe: HTTP \(http.statusCode) 128KB delivered — moov atom accessible, proceeding"
-                )
-            } else {
-                // A stall predicts a loadTracks failure (moov atom not accessible): bail now.
-                logStep(
-                    "⚠️ [\(label)/adaptive] rqh=1 probe: timeout after 1.5s (128KB stall) — CDN enforcing SABR, skipping composition"
-                )
+        if videoURL.absoluteString.contains("rqh=1") || videoURL.absoluteString.contains("/rqh/1") {
+            guard profile.exemptFromRqh else {
+                logStep("[\(label)] skipping rqh=1 (client=\(profile.name)) — not exempt")
                 return false
             }
+            guard await servesFirstBytes(of: files, label: label) else { return false }
         }
-
-        let videoAsset = AVURLAsset(url: videoURL, options: headers.assetOptions)
-        let audioAsset = AVURLAsset(url: audioURL, options: headers.assetOptions)
-
         do {
-            // loadTracks can stall indefinitely when rqh=1 CDN URLs don't fail fast.
-            // Detached tasks avoid main-actor scheduling pressure that made withThrowingTaskGroup unreliable.
-            let vTracks: [AVAssetTrack]
-            let aTracks: [AVAssetTrack]
-            do {
-                // Exempt clients get a shorter timeout: their bytes=0-0 probe passes but loadTracks stalls;
-                // fast files load in ~0.4 s.
-                let timeout =
-                    profile.exemptFromRqh
-                    ? PlaybackTuning.rqhExemptTrackLoadTimeout : PlaybackTuning.compositionTrackLoadTimeout
-                if let box = await loadTracks(video: videoAsset, audio: audioAsset, timeout: timeout) {
-                    vTracks = box.video
-                    aTracks = box.audio
-                } else {
-                    let reason = "timed out after \(timeout.components.seconds)s or loadTracks failed"
-                    logStep("❌ [\(label)/adaptive] loadTracks \(reason) (rqh=\(videoRqh))", failed: true)
-                    return false
-                }
-            }
-
-            guard let sourceVideoTrack = vTracks.first,
-                let sourceAudioTrack = aTracks.first
-            else {
-                logStep("❌ [\(label)/adaptive] no tracks in remote assets (rqh=\(videoRqh))", failed: true)
-                return false
-            }
-
-            let videoDuration = try await videoAsset.load(.duration)
-            let timeRange = CMTimeRange(start: .zero, duration: videoDuration)
-            let composition = AVMutableComposition()
-
-            guard
-                let compVideo = composition.addMutableTrack(
-                    withMediaType: .video,
-                    preferredTrackID: kCMPersistentTrackID_Invalid),
-                let compAudio = composition.addMutableTrack(
-                    withMediaType: .audio,
-                    preferredTrackID: kCMPersistentTrackID_Invalid)
-            else {
-                logStep("❌ [\(label)/adaptive] could not add composition tracks", failed: true)
-                return false
-            }
-
-            try compVideo.insertTimeRange(timeRange, of: sourceVideoTrack, at: .zero)
-            try compAudio.insertTimeRange(timeRange, of: sourceAudioTrack, at: .zero)
-
-            playerLog.notice("✅ [\(label)/adaptive] composition built — testing playback for \(video.id)")
+            // Exempt clients get a shorter timeout: their probe passes but the track load can stall;
+            // fast files load in ~0.4 s.
+            let timeout =
+                profile.exemptFromRqh
+                ? PlaybackTuning.rqhExemptTrackLoadTimeout : PlaybackTuning.compositionTrackLoadTimeout
+            let composition = try await composition(of: files, timeout: timeout)
             // Written only now: the probe and track loads above may outlast this video's load.
             guard isCurrentLoad(video) else { return false }
             adoptCompositionInfo(info, label: label)
             session.lastAttemptedStreamURL = videoURL
-            let compositeItem = AVPlayerItem(asset: composition)
             return await playPreparedItem(
-                compositeItem, for: video, info: info, route: PlaybackRoute(.attempt(attempt)))
+                AVPlayerItem(asset: composition), for: video, info: info, route: PlaybackRoute(.attempt(attempt)))
         } catch {
-            logStep("❌ [\(label)/adaptive] setup failed: \(error.logDescription)", failed: true)
+            guard isCurrentLoad(video) else { return false }
+            logStep("❌ [\(label)] \(error)", failed: true)
             return false
         }
     }
 
-    func loadTracks(video: AVURLAsset, audio: AVURLAsset, timeout: Duration) async -> LoadedTracks? {
-        await environment.tracks.load(video: video, audio: audio, timeout: timeout, clock: environment.clock)
+    /// Whether the CDN delivers the start of an rqh=1 video file, where its track list is. It answers
+    /// small ranges but stalls larger reads; a stall times out at `rqhProbeTimeout` and predicts a
+    /// stalled track load.
+    private func servesFirstBytes(of files: CompositionFiles, label: String) async -> Bool {
+        var request = URLRequest(url: files.video, timeoutInterval: PlaybackTuning.rqhProbeTimeout / .seconds(1))
+        request.setHeaders(StreamHeaders(userAgent: files.userAgent))
+        request.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
+        let response = try? await environment.http.data(for: request, over: .probe).1
+        guard let status = (response as? HTTPURLResponse)?.statusCode else {
+            logStep("⚠️ [\(label)] rqh=1 probe: no answer in time — skipping composition")
+            return false
+        }
+        guard status != 403, status != 401 else {
+            logStep("❌ [\(label)] rqh=1 probe: HTTP \(status) — skipping composition")
+            return false
+        }
+        playerLog.notice("[\(label)] rqh=1 probe: HTTP \(status) — proceeding")
+        return true
     }
 
     /// The player answer, quality menu and captions of a composition about to play.
@@ -277,7 +210,7 @@ extension PlaybackViewModel {
             availableFormats = newFormats
         }
         playerLog.notice(
-            "[\(label)/adaptive] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
+            "[\(label)] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
         )
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)

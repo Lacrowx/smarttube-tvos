@@ -1,4 +1,3 @@
-@preconcurrency import AVFoundation
 import SmartTubeCore
 import os
 
@@ -71,21 +70,12 @@ extension PlaybackViewModel {
             )?.url,
             let audioURL = info.bestAdaptiveAudioURL
         else { return }
-        if AVAssetTrackCache.shared.tracks(video: videoURL, audio: audioURL) != nil { return }
-        let itag =
-            URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
-        let ua = InnerTubeClients.iOS.userAgent
-        let videoAsset = AVURLAsset(url: videoURL, options: StreamHeaders(userAgent: ua).assetOptions)
-        let audioAsset = AVURLAsset(url: audioURL, options: StreamHeaders(userAgent: ua).assetOptions)
-        playerLog.notice("[prefetch] pre-warming tracks for preferredQuality=\(maxH)p (itag=\(itag))")
-        if let box = await loadTracks(video: videoAsset, audio: audioAsset, timeout: .seconds(60)),
-            !box.video.isEmpty, !box.audio.isEmpty
-        {
-            AVAssetTrackCache.shared.store(box, video: videoURL, audio: audioURL)
-            playerLog.notice("⚡ [prefetch] tracks cached for preferredQuality=\(maxH)p (itag=\(itag))")
-        } else {
-            playerLog.notice("[prefetch] track prefetch timed out/failed for preferredQuality=\(maxH)p")
+        let files = CompositionFiles(video: videoURL, audio: audioURL, userAgent: InnerTubeClients.iOS.userAgent)
+        do {
+            try await loadTracks(of: files, timeout: .seconds(60), cached: true)
+            playerLog.notice("⚡ [prefetch] tracks cached for \(maxH)p: \(files.logDescription)")
+        } catch {
+            playerLog.notice("[prefetch] no tracks for \(maxH)p: \(error)")
         }
     }
 }

@@ -1,8 +1,5 @@
-@preconcurrency import AVFoundation
+import AVFoundation
 import SmartTubeCore
-import os
-
-private let playerLog = AppLogger(category: "Player")
 
 // MARK: - Quality switch for DASH/MP4-only videos
 
@@ -10,125 +7,31 @@ extension PlaybackViewModel {
     /// Like `attemptComposition` but a mid-playback swap: leaves playerInfo/availableFormats alone, no launchPhase2.
     func rebuildCompositionForQuality(videoURL: URL, audioURL: URL, seekTo: TimeInterval) async {
         guard let video = currentVideo else { return }
-        let videoItag =
-            URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
-        let audioItag =
-            URLComponents(url: audioURL, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
+        let label = "quality/DASH"
         // The iOS UA works for Android-signed URLs too; the Android UA caused HTTP 403.
-        let ua = InnerTubeClients.iOS.userAgent
-        logStep("[quality/DASH] rebuilding composition — videoItag=\(videoItag) audioItag=\(audioItag) ua=iOS")
-
-        let videoAsset = AVURLAsset(url: videoURL, options: StreamHeaders(userAgent: ua).assetOptions)
-        let audioAsset = AVURLAsset(url: audioURL, options: StreamHeaders(userAgent: ua).assetOptions)
-
+        let files = CompositionFiles(video: videoURL, audio: audioURL, userAgent: InnerTubeClients.iOS.userAgent)
+        logStep("[\(label)] composing \(files.logDescription)")
         do {
-            // Without a timeout rqh=1 CDN URLs hang the switch forever; same detached-task pattern as
-            // attemptComposition.
-            let vTracks: [AVAssetTrack]
-            let aTracks: [AVAssetTrack]
-            let cached = AVAssetTrackCache.shared.tracks(video: videoURL, audio: audioURL)
-            if let cached, !cached.video.isEmpty, !cached.audio.isEmpty {
-                vTracks = cached.video
-                aTracks = cached.audio
-                playerLog.notice("⚡ [quality/DASH] loadTracks cache hit (itag=\(videoItag)) — skipping CDN round-trip")
-            } else {
-                do {
-                    if let box = await loadTracks(video: videoAsset, audio: audioAsset, timeout: .seconds(10)) {
-                        vTracks = box.video
-                        aTracks = box.audio
-                        AVAssetTrackCache.shared.store(box, video: videoURL, audio: audioURL)
-                    } else {
-                        guard isCurrentLoad(video) else { return }
-                        logStep("❌ [quality/DASH] loadTracks timed out after 10s — reloading", failed: true)
-                        failQualityRebuild(video: video, error: nil)
-                        return
-                    }
-                }
-            }
-
-            guard let sourceVideoTrack = vTracks.first,
-                let sourceAudioTrack = aTracks.first
-            else {
-                guard isCurrentLoad(video) else { return }
-                logStep("❌ [quality/DASH] no tracks in remote assets — reloading", failed: true)
-                failQualityRebuild(video: video, error: nil)
-                return
-            }
-
-            let videoDuration = try await videoAsset.load(.duration)
-            let timeRange = CMTimeRange(start: .zero, duration: videoDuration)
-            let composition = AVMutableComposition()
-
-            guard
-                let compVideo = composition.addMutableTrack(
-                    withMediaType: .video,
-                    preferredTrackID: kCMPersistentTrackID_Invalid),
-                let compAudio = composition.addMutableTrack(
-                    withMediaType: .audio,
-                    preferredTrackID: kCMPersistentTrackID_Invalid)
-            else {
-                logStep("❌ [quality/DASH] could not add composition tracks", failed: true)
-                selectedFormat = nil
-                if statsForNerdsVisible { updateStatsSnapshot() }
-                return
-            }
-
-            try compVideo.insertTimeRange(timeRange, of: sourceVideoTrack, at: .zero)
-            try compAudio.insertTimeRange(timeRange, of: sourceAudioTrack, at: .zero)
-            playerLog.notice("✅ [quality/DASH] composition built — swapping item")
-            // The track loads above may outlast this video's load.
+            let composition = try await composition(of: files, timeout: .seconds(10), cached: true)
+            // The track loads may outlast this video's load.
             guard isCurrentLoad(video) else { return }
             session.lastAttemptedStreamURL = videoURL
-            let compositeItem = AVPlayerItem(asset: composition)
             isQualityChangePending = true
-            isSwappingItem = true
-            stage.replaceCurrentItem(with: compositeItem)
-            isSwappingItem = false
-            itemObserverTask?.cancel()
-
-            for await status in environment.statusStream(of: compositeItem) {
-                switch status {
-                case .readyToPlay:
-                    guard isCurrentLoad(video) else { return }
-                    let size = compositeItem.presentationSize
-                    let benchVid = self.currentVideo?.id ?? "nil"
-                    let benchTitle = self.currentVideo?.title ?? "nil"
-                    playerLog.notice("[benchmark] readyToPlay — quality/DASH — videoId=\(benchVid) title=\(benchTitle)")
-                    logStep(
-                        "✅ [quality/DASH] readyToPlay — presentationSize=\(Int(size.width))x\(Int(size.height))")
-                    isQualityChangePending = false
-                    // Use currentTime (preserved by time observer freeze) instead of seekTo
-                    // to honour any user seek that occurred during the DASH rebuild transition.
-                    let seekTarget = currentTime > 0 ? currentTime : seekTo
-                    playerLog.notice(
-                        "[quality/DASH] readyToPlay — seekTarget=\(seekTarget)s (currentTime=\(currentTime)s savedSeekTo=\(seekTo)s)"
-                    )
-                    if seekTarget > 0 { seek(to: seekTarget) }
-                    loadAudioTracks(from: compositeItem)
-                    resumeAfterQualityChange()
-                    return
-                case .failed:
-                    let itemError = compositeItem.error
-                    let errStr = itemError.map { "\($0)" } ?? "nil"
-                    logStep("❌ [quality/DASH] item failed: \(errStr) — reloading", failed: true)
-                    guard isCurrentLoad(video) else { return }
-                    failQualityRebuild(video: video, error: itemError)
-                    return
-                case .unknown:
-                    continue
-                @unknown default:
-                    continue
-                }
+            let item = AVPlayerItem(asset: composition)
+            let outcome = await install(item, for: video)
+            switch outcome {
+            case .ready:
+                logStep("✅ [\(label)] ready")
+                qualityItemDidBecomeReady(item, seekTo: seekTo)
+            case .failed, .timedOut:
+                logFailure(outcome, label: label)
+                failQualityRebuild(video: video, error: outcome.error)
+            case .superseded:
+                return
             }
-            // Neither ready nor failed by the deadline: the switch failed.
-            guard isCurrentLoad(video) else { return }
-            logStep("❌ [quality/DASH] item never became ready — reloading", failed: true)
-            failQualityRebuild(video: video, error: AVPlayerItem.statusTimeoutError)
         } catch {
-            logStep("❌ [quality/DASH] composition build error: \(error) — reloading", failed: true)
             guard isCurrentLoad(video) else { return }
+            logStep("❌ [\(label)] \(error) — reloading", failed: true)
             failQualityRebuild(video: video, error: error)
         }
     }
