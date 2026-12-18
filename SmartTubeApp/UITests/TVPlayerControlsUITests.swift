@@ -72,8 +72,7 @@ final class TVNativePlayerUITests: XCTestCase {
         // AVKit keeps the menu buttons in the accessibility tree while the bar is hidden, so
         // wait until one of them has focus.
         for _ in 0..<3 where !focusedMenuButton.exists {
-            remote.press(.select)
-            _ = cell("More").waitForExistence(timeout: 5)
+            // Up, not Select: with the bar still up, Select can press Like, which changes a real account.
             remote.press(.up)
             _ = focusedMenuButton.waitForExistence(timeout: 3)
             // Signed in, Previous/Next Video sit left of the menus and can take the focus.
