@@ -46,7 +46,7 @@ enum CDNReadiness {
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("bytes=0-1023", forHTTPHeaderField: "Range")
         do {
-            let (_, response) = try await http.data(for: request, over: .ephemeral)
+            let (_, response) = try await http.data(for: request, over: .readiness)
             return ((response as? HTTPURLResponse)?.statusCode, nil)
         } catch {
             return (nil, error)

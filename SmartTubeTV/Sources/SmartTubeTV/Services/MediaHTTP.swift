@@ -4,8 +4,11 @@ import Foundation
 enum MediaConnections: Sendable {
     /// The app's shared ones.
     case shared
-    /// Kept apart from the shared ones, without cookies or a cache on disk.
-    case ephemeral
+    /// The checks whether a new address is served yet: apart from the others, without cookies or a
+    /// cache on disk.
+    case readiness
+    /// The probes of a file's first bytes, kept apart in the same way.
+    case probe
     /// A new one, closed after the request: a speed test must not reuse one that got stuck slow.
     case fresh
 }
@@ -17,13 +20,15 @@ protocol MediaHTTP: Sendable {
 }
 
 struct URLSessionMediaHTTP: MediaHTTP {
-    /// One session for all: a session per request is never freed.
-    private static let ephemeral = URLSession(configuration: .ephemeral)
+    /// One session for each use: a session per request is never freed.
+    private static let readiness = URLSession(configuration: .ephemeral)
+    private static let probe = URLSession(configuration: .ephemeral)
 
     func data(for request: URLRequest, over connections: MediaConnections) async throws -> (Data, URLResponse) {
         switch connections {
         case .shared: return try await URLSession.shared.data(for: request)
-        case .ephemeral: return try await Self.ephemeral.data(for: request)
+        case .readiness: return try await Self.readiness.data(for: request)
+        case .probe: return try await Self.probe.data(for: request)
         case .fresh:
             let session = URLSession(configuration: .ephemeral)
             defer { session.finishTasksAndInvalidate() }

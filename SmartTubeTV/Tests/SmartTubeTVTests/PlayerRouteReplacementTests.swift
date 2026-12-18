@@ -99,7 +99,7 @@ extension CurrentQueueStoreSharedSuites {
             await player.vm.session.exhaustiveRetryTask?.value
 
             #expect(
-                player.http.requests == [.init(url: probed, range: "bytes=0-131071", connections: .ephemeral)])
+                player.http.requests == [.init(url: probed, range: "bytes=0-131071", connections: .probe)])
             #expect(player.vm.route?.description == (status == 206 ? "AndroidVR[1]" : nil))
             #expect(player.statuses.items.count == (status == 206 ? 1 : 0))
             player.vm.close()
