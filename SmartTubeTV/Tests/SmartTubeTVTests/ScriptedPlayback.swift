@@ -122,9 +122,11 @@ final class ScriptedClock: @unchecked Sendable {
         PlaybackClock(now: { self.lock.withLock { self.time } }, sleep: { await self.sleep($0) })
     }
 
+    func advance(by duration: Duration) { lock.withLock { time = time.advanced(by: duration) } }
+
     private func sleep(_ duration: Duration) async {
         guard !passing.contains(duration) else {
-            lock.withLock { time = time.advanced(by: duration) }
+            advance(by: duration)
             return
         }
         let (forever, continuation) = AsyncStream.makeStream(of: Void.self)
@@ -193,6 +195,7 @@ final class ScriptedPlayer {
     let api = FakePlaybackAPI()
     let cache = FakePreloadCache()
     let statuses: ScriptedItemStatuses
+    let clock: ScriptedClock
     let http = ScriptedMediaHTTP()
     let tracks = ScriptedTracks()
     let vm: PlaybackViewModel
@@ -206,14 +209,22 @@ final class ScriptedPlayer {
         passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout]
     ) {
         statuses = ScriptedItemStatuses(items)
+        clock = ScriptedClock(passing: passing)
         vm = PlaybackFixtures.player(
             api: api, cache: cache,
             environment: PlaybackEnvironment(
-                itemStatuses: statuses, clock: ScriptedClock(passing: passing).clock, http: http,
+                itemStatuses: statuses, clock: clock.clock, http: http,
                 decoders: VideoDecoders(vp9: { decoding.contains(.vp9) }, av1: { decoding.contains(.av1) }),
                 tracks: tracks))
         vm.settings.tvVideoCodec = decoding.first ?? .h264
         vm.player.isMuted = true
+    }
+
+    /// `currentTime` stays what the test sets, although the item plays on. Call it before the load.
+    func stopTimeUpdates() {
+        guard let observer = vm.timeObserver else { return }
+        vm.player.removeTimeObserver(observer)
+        vm.timeObserver = nil
     }
 
     /// The fallback sources' requests, in the cascade's order.

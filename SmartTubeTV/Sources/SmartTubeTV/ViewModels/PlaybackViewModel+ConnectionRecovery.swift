@@ -51,6 +51,13 @@ extension PlaybackViewModel {
             bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
             transferSeconds: events.reduce(0) { $0 + max(0, $1.transferDuration) },
             playingBitrate: events.last?.indicatedBitrate ?? 0)
+        recoverIfStuckSlow(after: reading, of: item, for: video, now: now)
+    }
+
+    /// Reloads `video` when its `item`'s next `reading` shows that the connection got stuck.
+    func recoverIfStuckSlow(
+        after reading: ThroughputDropDetector.Reading, of item: AVPlayerItem, for video: Video, now: Date
+    ) {
         guard connectionWatch.detector.isStuckSlow(after: reading) else { return }
         connectionWatch.attempts += 1
         connectionWatch.lastAttempt = now

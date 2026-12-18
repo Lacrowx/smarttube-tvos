@@ -20,6 +20,7 @@ extension CurrentQueueStoreSharedSuites {
             _ route: PlayerRoute, then: [ScriptedItemStatuses.Outcome] = [], passing: Set<Duration> = []
         ) async throws -> ScriptedPlayer {
             let player = ScriptedPlayer(items: [.ready] + then, decoding: route.codecs, passing: passing)
+            player.stopTimeUpdates()
             try await route.prepare(player, videoId: videoId)
             player.vm.load(video: video)
             await player.vm.session.loadTask?.value
