@@ -114,6 +114,21 @@ struct SearchPagingTests {
         #expect(searchTokens(mock) == ["nil", "p2"])
     }
 
+    @Test("with Hide Shorts, a search for the Shorts type still shows its Shorts")
+    func shortsTypeShowsShortsDespiteHideShorts() async {
+        let mock = MockInnerTubeAPI()
+        mock.searchResult = group([video("s1", short: true), video("s2", short: true)], next: "p2")
+        let vm = viewModel(mock)
+        vm.feedFilter = FeedFilter(hidesShorts: true)
+        vm.query = "q"
+
+        vm.applyFilter(SearchFilter(type: .shorts))
+        await vm.searchTask?.value
+
+        #expect(vm.displayedResults.map(\.id) == ["s1", "s2"])
+        #expect(searchTokens(mock) == ["nil"])
+    }
+
     @Test("pages that add no card fetch on at most five in a row")
     func stopsAfterLimit() async {
         let mock = MockInnerTubeAPI()

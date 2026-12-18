@@ -15,8 +15,13 @@ public final class SearchViewModel {
     public private(set) var results: [Video] = []
     /// What Settings leave out (`FeedFilter`): `displayedResults` doesn't show it.
     public var feedFilter = FeedFilter()
-    /// `results` as the grid shows them.
-    public var displayedResults: [Video] { feedFilter.apply(results) }
+    /// `results` as the grid shows them. Picking the Shorts type asks for Shorts, so Hide Shorts
+    /// doesn't apply to it.
+    public var displayedResults: [Video] {
+        var shown = feedFilter
+        if filter.type == .shorts { shown.hidesShorts = false }
+        return shown.apply(results)
+    }
     /// The channels and playlists among the results (the Type filter can ask for only those).
     public private(set) var channels: [Channel] = []
     public private(set) var playlists: [PlaylistInfo] = []
