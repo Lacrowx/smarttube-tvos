@@ -16,3 +16,21 @@ public func observeNotifications<Owner: AnyObject & Sendable>(
         }
     }
 }
+
+/// "Not Interested" and "Don't Recommend Channel": calls `remove` with what tells the videos that
+/// leave every open feed.
+@MainActor
+func observeFeedHides<Owner: AnyObject & Sendable>(
+    for owner: Owner, _ remove: @escaping @MainActor (Owner, _ isHidden: (Video) -> Bool) -> Void
+) -> [Task<Void, Never>] {
+    [
+        observeNotifications(named: .hideVideoFromFeed, for: owner) { owner, note in
+            guard let videoId = note.userInfo?["videoId"] as? String else { return }
+            remove(owner) { $0.id == videoId }
+        },
+        observeNotifications(named: .hideChannelFromFeed, for: owner) { owner, note in
+            guard let channelId = note.userInfo?["channelId"] as? String else { return }
+            remove(owner) { $0.channelId == channelId }
+        },
+    ]
+}
