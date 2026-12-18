@@ -85,6 +85,35 @@ struct SearchPagingTests {
         #expect(vm.displayedResults.map(\.id) == ["v2"])
     }
 
+    @Test("a page that adds a playlist but no video fetches on, as only the video grid asks for pages")
+    func skipsPageAddingOnlyAPlaylist() async {
+        let mock = MockInnerTubeAPI()
+        mock.searchResult = group([video("v1")], next: "p2")
+        var playlistOnly = group([video("v1")], next: "p3")
+        playlistOnly.playlists = [PlaylistInfo(id: "PLp", title: "P")]
+        mock.searchPagesByToken = ["p2": playlistOnly, "p3": group([video("v3")])]
+        let vm = viewModel(mock)
+
+        await searchAndLoadMore(vm)
+
+        #expect(vm.displayedResults.map(\.id) == ["v1", "v3"])
+        #expect(searchTokens(mock) == ["nil", "p2", "p3"])
+    }
+
+    @Test("a page that adds the first video stops there, as the new video grid asks for pages")
+    func stopsWhenVideosFirstAppear() async {
+        let mock = MockInnerTubeAPI()
+        var channelOnly = group([], next: "p2")
+        channelOnly.channels = [Channel(id: "UCc", title: "C")]
+        mock.searchResult = channelOnly
+        mock.searchPagesByToken = ["p2": group([video("v2")], next: "p3")]
+        let vm = viewModel(mock)
+
+        await searchAndLoadMore(vm)
+
+        #expect(searchTokens(mock) == ["nil", "p2"])
+    }
+
     @Test("pages that add no card fetch on at most five in a row")
     func stopsAfterLimit() async {
         let mock = MockInnerTubeAPI()

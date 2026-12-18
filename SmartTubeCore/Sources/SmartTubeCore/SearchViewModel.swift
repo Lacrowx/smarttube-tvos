@@ -136,8 +136,9 @@ public final class SearchViewModel {
         var token = continuationToken
         var hiddenPages = 0
         do {
-            // A page that adds no card (all repeats, or all hidden by Settings) leaves the grid
-            // nothing new to ask for the next page with, so fetch on.
+            // A page that adds no card to the grid that asks for pages (all repeats, all hidden by
+            // Settings, or only cards of a kind shown above it) leaves it nothing new to ask with,
+            // so fetch on.
             repeat {
                 let page = token
                 let group = try await retryWithBackoff(label: "SearchVM") {
@@ -145,12 +146,12 @@ public final class SearchViewModel {
                 }
                 guard generation == searchGeneration else { return }
                 if page == nil { clearResults() }
-                let shownBefore = shownCount
+                let pagingBefore = pagingGrid
                 results.appendNew(group.videos)
                 channels.appendNew(group.channels)
                 playlists.appendNew(group.playlists)
                 nextPageToken = group.nextPageToken
-                guard shownCount == shownBefore else { return }
+                guard pagingGrid == pagingBefore else { return }
                 hiddenPages += 1
                 token = nextPageToken
             } while token != nil && hiddenPages < VideoPaging.maxHiddenPagesInARow && !Task.isCancelled
@@ -159,7 +160,17 @@ public final class SearchViewModel {
         }
     }
 
-    private var shownCount: Int { displayedResults.count + channels.count + playlists.count }
+    /// The grid that asks for the next page and how many cards it has: the last kind of result
+    /// shown (`TVSearchView` lists channels, then playlists, then videos).
+    private enum PagingGrid: Equatable { case videos(Int), playlists(Int), channels(Int), none }
+
+    private var pagingGrid: PagingGrid {
+        let videos = displayedResults.count
+        if videos > 0 { return .videos(videos) }
+        if !playlists.isEmpty { return .playlists(playlists.count) }
+        if !channels.isEmpty { return .channels(channels.count) }
+        return .none
+    }
 
     private func clearResults() {
         results = []
