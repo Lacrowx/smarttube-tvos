@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 
@@ -115,6 +116,49 @@ extension CurrentQueueStoreSharedSuites {
             await staleTask.value
 
             #expect(nested.value == false)
+        }
+
+        @Test("A reload for a replaced load writes nothing and asks nobody")
+        func staleReloadWritesNothing() async {
+            let api = FakePlaybackAPI()
+            let vm = PlaybackFixtures.player(api: api)
+            let video = PlaybackFixtures.video("v")
+            vm.currentVideo = video
+            vm.currentTime = 30
+            vm.session.generation = 2
+            vm.session.savedPositionToRestore = 600
+
+            await vm.task(forLoad: 1) {
+                await vm.retryWith403Recovery(video: video, originalError: nil)
+                await vm.reloadInPlace(video: video, originalError: nil)
+            }.value
+
+            #expect(vm.session.savedPositionToRestore == 600)
+            #expect(await api.requests.isEmpty)
+        }
+
+        @Test("A fallback that started for a replaced load starts no upgrade for the next one")
+        func staleStartIsNoStart() async throws {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let first = PlaybackFixtures.video("first")
+            let info = PlaybackFixtures.streamlessInfo(first.id, from: "AndroidVR")
+            let route = PlaybackRoute(.attempt(StreamAttempt(.androidVR, .cascade(pass: 1))))
+            let parked = AVPlayerItem(asset: AVMutableComposition())
+            vm.currentVideo = first
+            vm.player.replaceCurrentItem(with: parked)
+            vm.session.generation = 2
+            let started = Box()
+
+            await vm.task(forLoad: 1) {
+                started.value = await vm.didStartPlayback(parked, video: first, info: info, route: route)
+            }.value
+            #expect(started.value == true, "stopped, but the item is still the player's")
+
+            vm.player.replaceCurrentItem(with: AVPlayerItem(asset: AVMutableComposition()))
+            await vm.task(forLoad: 1) {
+                started.value = await vm.didStartPlayback(parked, video: first, info: info, route: route)
+            }.value
+            #expect(started.value == false)
         }
 
         @Test("A new load stops the last item's status and duration observers")

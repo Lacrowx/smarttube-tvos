@@ -44,4 +44,37 @@ struct ProgressiveUpgradeTests {
 
         #expect(vm.player.currentItem === newer)
     }
+
+    @Test("An upgrade that fails after the next video started keeps that video's resume position")
+    func lateFailureKeepsNextVideosPosition() async throws {
+        let api = FakePlaybackAPI()
+        let first = PlaybackFixtures.video("first")
+        let noMedia = URL(fileURLWithPath: "/dev/null")
+        let formats = [
+            VideoFormat(
+                label: "1080p", width: 1920, height: 1080, fps: 30, mimeType: "video/mp4; codecs=\"avc1.640028\"",
+                url: noMedia),
+            VideoFormat(
+                label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"mp4a.40.2\"",
+                url: noMedia),
+        ]
+        await api.answer(
+            .androidVR, for: first.id,
+            with: .success(
+                PlayerInfo(
+                    video: first, formats: formats, hlsURL: nil, dashURL: nil, captionTracks: [], trackingURLs: nil,
+                    endCards: [])))
+        let vm = PlaybackFixtures.player(api: api)
+        vm.currentVideo = first
+        let upgrade = vm.loadBoundTask { await vm.upgradeToAdaptive(video: first) }
+        // Set just before the upgrade opens its files.
+        await waitUntil { vm.isQualityChangePending }
+
+        vm.currentVideo = PlaybackFixtures.video("second")
+        vm.session = PlaybackSession(generation: vm.session.generation + 1)
+        vm.session.savedPositionToRestore = 600
+        await upgrade.value
+
+        #expect(vm.session.savedPositionToRestore == 600)
+    }
 }

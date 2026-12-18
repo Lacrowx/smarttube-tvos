@@ -55,13 +55,14 @@ extension PlaybackViewModel {
     /// reloads where it stopped. The quality change ends whatever the outcome. Runs as the load's
     /// retry, so a new load, `stop()` and `suspend()` end it, and it never runs beside another.
     func recoverFailedQualitySwitch(video: Video, error: Error?) {
+        let hold = positionHoldTicket
         session.exhaustiveRetryTask?.cancel()
         session.exhaustiveRetryTask = loadBoundTask { [weak self] in
             guard let self else { return }
             await preloadCache.invalidatePlayerInfo(for: video.id)
             HLSManifestCache.shared.invalidate(for: video.id)
             await retryWith403Recovery(video: video, originalError: error)
-            isQualityChangePending = false
+            endPositionHold(hold)
         }
     }
 }

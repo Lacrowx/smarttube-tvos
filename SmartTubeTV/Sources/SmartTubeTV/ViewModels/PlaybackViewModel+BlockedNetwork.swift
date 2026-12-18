@@ -209,6 +209,8 @@ extension PlaybackViewModel {
             server.stop()
             return false
         }
+        // A failure puts the resume position back into this load's session, not a later one's.
+        let session = self.session
         playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)

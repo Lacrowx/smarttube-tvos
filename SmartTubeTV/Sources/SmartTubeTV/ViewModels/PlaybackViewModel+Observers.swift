@@ -38,18 +38,20 @@ extension PlaybackViewModel {
     }
 
     /// Drops every cached stream URL for `videoId` (player responses, HLS variants) so the next
-    /// attempt fetches fresh ones.
+    /// attempt fetches fresh ones. The session's answers go before the first await, and only
+    /// `videoId`'s: a later load's are its own.
     func invalidateStreamCaches(for videoId: String) async {
-        await preloadCache.invalidatePlayerInfo(for: videoId)
+        if session.tvCodecInfoFetch?.videoId == videoId { forgetVisionOSAnswer() }
+        if session.tvSignInAdaptive?.videoId == videoId { session.tvSignInAdaptive = nil }
         HLSManifestCache.shared.invalidate(for: videoId)
-        forgetVisionOSAnswer()
-        session.tvSignInAdaptive = nil
+        await preloadCache.invalidatePlayerInfo(for: videoId)
         playerLog.notice("[recovery] invalidated cached stream URLs for \(videoId)")
     }
 
     /// Reloads `video` after a playback error with fresh stream URLs, resuming
     /// where it stopped instead of from the top (as SmartTube for Android reloads in place).
     func reloadInPlace(video: Video, originalError: Error?) async {
+        guard isCurrentLoad(video) else { return }
         let isLive = playerInfo?.video.isLive ?? video.isLive
         session.savedPositionToRestore = ReloadPosition.resume(
             current: currentTime, pending: session.savedPositionToRestore, isLive: isLive)

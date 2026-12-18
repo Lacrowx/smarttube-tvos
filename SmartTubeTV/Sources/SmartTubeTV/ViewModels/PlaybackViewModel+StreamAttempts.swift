@@ -176,7 +176,10 @@ extension PlaybackViewModel {
                         hasError: false
                     )
                 }
-                await didStartPlayback(item, video: video, info: info, route: PlaybackRoute(.attempt(attempt)))
+                guard
+                    await didStartPlayback(
+                        item, video: video, info: info, route: PlaybackRoute(.attempt(attempt)))
+                else { return false }
                 startQualityPrefetch(video: video, info: info)
                 return true
             case .failed:
@@ -380,7 +383,8 @@ extension PlaybackViewModel {
                         hasError: false
                     )
                 }
-                await didStartPlayback(compositeItem, video: video, info: info, route: route)
+                guard await didStartPlayback(compositeItem, video: video, info: info, route: route)
+                else { return false }
                 startQualityPrefetch(video: video, info: info)
                 return true
             case .failed:

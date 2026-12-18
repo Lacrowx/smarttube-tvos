@@ -19,4 +19,17 @@ struct StreamCacheInvalidationTests {
         #expect(vm.session.tvCodecInfoFetch == nil)
         #expect(vm.session.tvSignInAdaptive == nil)
     }
+
+    @Test("A reload of the last video that ends late keeps the next video's answers")
+    func keepsAnotherVideosAnswers() async {
+        let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+        let failure = Result<PlayerInfo, any Error>.failure(URLError(.badServerResponse))
+        vm.session.tvCodecInfoFetch = ("next", Task { failure })
+        vm.session.tvSignInAdaptive = ("next", nil)
+
+        await vm.invalidateStreamCaches(for: "last")
+
+        #expect(vm.session.tvCodecInfoFetch?.videoId == "next")
+        #expect(vm.session.tvSignInAdaptive?.videoId == "next")
+    }
 }

@@ -14,8 +14,10 @@ extension PlaybackViewModel {
     /// Starts playing `item`, the player's new item for `video` from the answer `info` on
     /// `route`: records the route, swaps in the audio-only stream when that mode is on, watches
     /// the playing item for stalls, sets the rate and starts the second loading phase (once per
-    /// load, with the data the load found prefetched).
-    func didStartPlayback(_ item: AVPlayerItem, video: Video, info: PlayerInfo, route: PlaybackRoute) async {
+    /// load, with the data the load found prefetched). False once another load took the player
+    /// over during the audio-only swap: the route must then drop what it prepared.
+    @discardableResult
+    func didStartPlayback(_ item: AVPlayerItem, video: Video, info: PlayerInfo, route: PlaybackRoute) async -> Bool {
         self.route = route
         // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure. The
         // audio starts where the load resumes: the saved position `item` hasn't applied yet,
@@ -23,7 +25,8 @@ extension PlaybackViewModel {
         await loadAudioOnlyItemIfEnabled(seekTo: session.savedPositionToRestore ?? currentTime)
         // The audio stream took the position over; `item`, now replaced, never applies it.
         if self.route?.audioOnly == true { session.savedPositionToRestore = nil }
-        guard isCurrentLoad(video) else { return }
+        // Stopped meanwhile, `item` stays parked for a re-open and keeps its route's helpers.
+        guard isCurrentLoad(video) else { return player.currentItem === item }
         observeStalls(of: player.currentItem ?? item)
         syncDefaultRateWithEffectiveSpeed()
         if session.startsPaused {
@@ -38,6 +41,7 @@ extension PlaybackViewModel {
         // unconditional call would cancel a timer a tap during loading started.
         if controlsVisible { scheduleControlsHide() }
         launchPhase2(video: video, info: info)
+        return true
     }
 
     /// Watches `item` for playback stalls (#193), counting them per item: logs each one and,

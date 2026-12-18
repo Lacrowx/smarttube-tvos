@@ -32,6 +32,7 @@ extension PlaybackViewModel {
 
             // Evict the stale cache entry so each pass gets fresh signed URLs.
             await preloadCache.invalidatePlayerInfo(for: video.id)
+            guard isCurrentLoad(video) else { return }
             if pass > 1 { forgetVisionOSAnswer() }
 
             var sawNetworkError = false
@@ -83,6 +84,7 @@ extension PlaybackViewModel {
         guard info.bestMuxedDownloadURL != nil, isCurrentLoad(video) else { return false }
         retryStatusMessage = "Using fallback stream\u{2026}"
         guard await tryAllStreams(video: video, info: info, attempt: attempt) else { return false }
+        guard isCurrentLoad(video) else { return true }
         // The progressive file is low quality: try AndroidVR again in the background.
         session.backgroundUpgradeTask?.cancel()
         session.backgroundUpgradeTask = loadBoundTask { [weak self] in
@@ -116,6 +118,9 @@ extension PlaybackViewModel {
         do {
             let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: video.id)
             guard isCurrentLoad(video) else { return }
+            // The load that asked: the track loads below ignore cancellation, so a later load may
+            // have replaced `session` by the time they give up.
+            let session = self.session
             let vrPos = currentTime
             if vrPos > 0.5 { session.savedPositionToRestore = vrPos }
             let progressive = player.currentItem
@@ -160,6 +165,7 @@ extension PlaybackViewModel {
     /// Kept for the `PlaybackQualityManagerDelegate` protocol.
     /// Quality-switch 403 errors start a fresh fallback cascade.
     func retryWith403Recovery(video: Video, originalError: Error?) async {
+        guard isCurrentLoad(video) else { return }
         playerLog.notice("403 recovery (quality switch) — exhaustive retry for \(video.id)")
         // Without a seek target the new item would start at t=0.
         let pos = currentTime
