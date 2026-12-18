@@ -6,4 +6,3 @@
 80 SmartTubeTV/Sources/SmartTubeTV/Player/Streams/YTHLSProxyLoader.swift resourceLoader
 67 SmartTubeTV/Sources/SmartTubeTV/Player/Stage/PlaybackViewModel+Observers.swift setupRateObserver
 80 SmartTubeTV/Sources/SmartTubeTV/Player/Features/PlaybackViewModel+StatsForNerds.swift updateStatsSnapshot
-66 SmartTubeTV/Sources/SmartTubeTV/Views/Player/TVNativePlayerView.swift moreMenu
