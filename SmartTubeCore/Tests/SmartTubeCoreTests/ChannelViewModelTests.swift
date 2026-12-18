@@ -100,6 +100,16 @@ struct ChannelViewModelTests {
         #expect(vm.error == nil)
     }
 
+    @Test("A Home page without videos is not paged on with the Home token")
+    func homeFallbackIsNotPaged() async {
+        let (vm, mock) = await loadedVM(home: [], videosTab: VideoGroup(videos: []))
+        await vm.loadMoreAsync()
+
+        #expect(mock.calls.map(\.method) == ["fetchChannel", "fetchChannelVideos"])
+        #expect(vm.error == nil)
+        #expect(!vm.isLoading)
+    }
+
     @Test("Leaving the page stops its load; the next visit starts it again, a later one keeps the videos")
     func leavingStopsTheLoad() async {
         let mock = MockInnerTubeAPI()

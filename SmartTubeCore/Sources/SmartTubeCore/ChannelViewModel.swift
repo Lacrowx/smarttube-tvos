@@ -79,8 +79,9 @@ public final class ChannelViewModel {
     /// stopped the list after the first page (#138). The Videos tab is paged instead, and Home
     /// is there for the header and the Shorts shelf.
     private func firstPage(of channelId: String) async throws -> VideoGroup {
-        let (channel, home) = try await api.fetchChannel(channelId: channelId)
+        var (channel, home) = try await api.fetchChannel(channelId: channelId)
         try Task.checkCancellation()
+        home.nextPageToken = nil
         self.channel = channel
         let videosTab = try? await videosTab(of: channel, page: nil)
         try Task.checkCancellation()
