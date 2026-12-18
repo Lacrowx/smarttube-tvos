@@ -68,6 +68,7 @@ public final class LocalWatchHistoryStore {
     public func clear() {
         entries = []
         persist()
+        NotificationCenter.default.post(name: .localWatchHistoryDidClear, object: self)
     }
 
     /// Videos in the History tab's shape: local entries first (newest first).

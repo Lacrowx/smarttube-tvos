@@ -214,6 +214,41 @@ struct LibraryViewModelTests {
         #expect(vm.displayedVideos.map(\.id) == ["v2"])
     }
 
+    // MARK: Changes on this device
+
+    @Test("signed out, the open Channels section follows a follow and an unfollow")
+    func localFollows() async {
+        let store = LocalSubscriptionStore(suiteName: scratchSuiteName("library-follows"))
+        await store.follow(LocalChannel(id: "UCa", title: "A", thumbnailURL: nil))
+        let vm = LibraryViewModel(api: MockInnerTubeAPI(), section: .channels, localSubscriptions: store)
+        vm.loadIfNeeded()
+        await waitForTasks(until: { vm.channels.map(\.id) == ["UCa"] && !vm.isLoading })
+
+        await store.follow(LocalChannel(id: "UCb", title: "B", thumbnailURL: nil))
+        await waitForTasks(until: { vm.channels.count == 2 && !vm.isLoading })
+        #expect(Set(vm.channels.map(\.id)) == ["UCa", "UCb"])
+
+        let load = vm.loadTask
+        await store.unfollow(channelId: "UCa")
+        await waitForTasks(until: { vm.channels.count == 1 })
+        #expect(vm.channels.map(\.id) == ["UCb"])
+        #expect(vm.loadTask == load, "an unfollowed channel leaves in place, without a reload")
+    }
+
+    @Test("clearing this device's history empties the open History section")
+    func clearedHistory() async {
+        let history = emptyLocalHistory()
+        history.record(video("local_AAAAA"))
+        let vm = LibraryViewModel(api: MockInnerTubeAPI(), section: .history, localHistory: history)
+        vm.loadIfNeeded()
+        await waitForTasks(until: { !vm.videos.isEmpty && !vm.isLoading })
+
+        history.clear()
+        await waitForTasks(until: { vm.videos.isEmpty && !vm.isLoading })
+
+        #expect(vm.videos.isEmpty)
+    }
+
     // MARK: Replaced loads
 
     @Test("a replaced load neither shows its answer nor ends the newer load's spinner")

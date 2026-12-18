@@ -55,12 +55,19 @@ public actor LocalSubscriptionStore: UserDefaultsBackedStore {
         guard channels[channel.id] == nil else { return }
         channels[channel.id] = channel
         persist()
+        postChange(channelId: channel.id, followed: true)
     }
 
     /// Unfollows a channel by ID. No-op if the channel is not currently followed.
     public func unfollow(channelId: String) {
-        channels.removeValue(forKey: channelId)
+        guard channels.removeValue(forKey: channelId) != nil else { return }
         persist()
+        postChange(channelId: channelId, followed: false)
+    }
+
+    private func postChange(channelId: String, followed: Bool) {
+        NotificationCenter.default.post(
+            name: .localSubscriptionsDidChange, object: self, userInfo: ["channelId": channelId, "followed": followed])
     }
 
     /// A channel's name and thumbnail as an RSS refresh found them.

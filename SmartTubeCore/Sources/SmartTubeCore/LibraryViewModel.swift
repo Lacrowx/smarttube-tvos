@@ -53,6 +53,7 @@ public final class LibraryViewModel {
 
     private let api: any InnerTubeAPIProtocol
     private let localHistory: LocalWatchHistoryStore
+    private let localSubscriptions: LocalSubscriptionStore
     private let subscriptionState: SubscriptionStateStore
     private var nextPageToken: String?
     private var hasAuthToken = false
@@ -69,11 +70,13 @@ public final class LibraryViewModel {
     public init(
         api: any InnerTubeAPIProtocol, section: Section = .subscriptions,
         localHistory: LocalWatchHistoryStore = .shared,
+        localSubscriptions: LocalSubscriptionStore = .shared,
         subscriptionState: SubscriptionStateStore = .shared
     ) {
         self.api = api
         self.section = section
         self.localHistory = localHistory
+        self.localSubscriptions = localSubscriptions
         self.subscriptionState = subscriptionState
         observeChanges()
     }
@@ -194,7 +197,8 @@ public final class LibraryViewModel {
                 let group = try await api.fetchSubscriptions(continuationToken: nil)
                 return Content(videos: Self.newestFirst(group.videos), nextPageToken: group.nextPageToken)
             }
-            return Content(videos: Self.newestFirst(await LocalSubscriptionFeedService.shared.fetchFeed(api: api)))
+            let local = await LocalSubscriptionFeedService.shared.fetchFeed(store: localSubscriptions, api: api)
+            return Content(videos: Self.newestFirst(local))
         case .history:
             guard historyEnabled else { return Content() }
             // #150: YouTube doesn't reliably credit watches to the account for device-code
@@ -218,7 +222,7 @@ public final class LibraryViewModel {
             if hasAuthToken {
                 return Content(channels: try await api.fetchSubscribedChannels())
             }
-            let local = await LocalSubscriptionStore.shared.allChannelsSortedBySubscriptionDate()
+            let local = await localSubscriptions.allChannelsSortedBySubscriptionDate()
             return Content(channels: local.map { $0.toChannel() })
         }
     }
@@ -303,6 +307,20 @@ public final class LibraryViewModel {
                     channelId: channelId, subscribed: note.userInfo?["subscribed"] as? Bool ?? false,
                     channel: note.userInfo?["channel"] as? Channel)
             })
+        observerTasks.append(
+            observeNotifications(named: .localSubscriptionsDidChange, for: self) { owner, note in
+                guard note.object as? LocalSubscriptionStore === owner.localSubscriptions,
+                    let channelId = note.userInfo?["channelId"] as? String
+                else { return }
+                owner.applyLocalSubscriptionChange(
+                    channelId: channelId, followed: note.userInfo?["followed"] as? Bool ?? false)
+            })
+        observerTasks.append(
+            observeNotifications(named: .localWatchHistoryDidClear, for: self) { owner, note in
+                guard owner.section == .history, note.object as? LocalWatchHistoryStore === owner.localHistory
+                else { return }
+                owner.reload()
+            })
     }
 
     /// Another account, or none. It changes in Settings, where Library doesn't see the token
@@ -329,5 +347,18 @@ public final class LibraryViewModel {
         default:
             break
         }
+    }
+
+    /// The same for a channel followed or unfollowed on this device, signed out: an unfollowed
+    /// one leaves in place, a followed one needs its videos fetched.
+    private func applyLocalSubscriptionChange(channelId: String, followed: Bool) {
+        guard !hasAuthToken, section == .channels || section == .subscriptions else { return }
+        // The list being loaded may have been read before the change.
+        guard !followed, !isLoading else {
+            reload()
+            return
+        }
+        channels.removeAll { $0.id == channelId }
+        videos.removeAll { $0.channelId == channelId }
     }
 }
