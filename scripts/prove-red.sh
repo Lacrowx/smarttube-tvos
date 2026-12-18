@@ -63,7 +63,8 @@ run() { # <package> <log>, runs the suites in $tmp/<package>.suites
         if [[ "$package" == SmartTubeCore ]]; then args+=(--filter "SmartTubeCoreTests\\.$s/"); else args+=("-only-testing:SmartTubeTVTests/$s"); fi
     done <"$tmp/$package.suites"
     if [[ "$package" == SmartTubeCore ]]; then
-        (cd "$wt/SmartTubeCore" && swift test "${args[@]}") >"$log" 2>&1 || true
+        # One test at a time, so a crash ends the run inside the test that caused it.
+        (cd "$wt/SmartTubeCore" && swift test --no-parallel "${args[@]}") >"$log" 2>&1 || true
     else
         (cd "$wt/SmartTubeTV" && xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name=$sim" \
             -derivedDataPath "$tmp/derived-data" "${args[@]}") >"$log" 2>&1 || true
@@ -72,6 +73,18 @@ run() { # <package> <log>, runs the suites in $tmp/<package>.suites
 
 tests_matching() { # <log> <outcome>
     grep -v 'Test run with' "$1" | LC_ALL=C sed -nE "s/^.*Test (.*) $2.*/\1/p" | sort -u
+}
+
+crashed_tests() { # <log>: the tests a crash ended, by name; nothing when the log shows none
+    if grep -q 'Restarting after unexpected exit, crash' "$1"; then
+        # xcodebuild reruns the rest, so the log ends in a passing run; its summary lists the crash.
+        sed -n '/^Failing tests:/,/^$/p' "$1" | LC_ALL=C sed -nE 's/^[[:space:]]+[A-Za-z_][A-Za-z0-9_]*\.([A-Za-z_][A-Za-z0-9_]*\(.*\))$/\1/p' | sort -u
+    elif grep -qE 'Fatal error|exited with unexpected signal' "$1"; then
+        # swift test runs one test at a time here, so the crash is in the one that never finished.
+        comm -23 <(grep -v -e 'Test case passing' -e 'Test run started' "$1" | tests_matching /dev/stdin 'started\.') \
+            <(tests_matching "$1" '(passed|failed) after')
+    fi
+    return 0
 }
 
 is_new() { # <test as Swift Testing prints it>: "display name", or name(labels:)
@@ -119,27 +132,29 @@ for package in "${packages[@]}"; do
     after="$tmp/$package.after.log"
     echo
     echo "$package: $(paste -sd ' ' "$tmp/$package.suites")"
-    if grep -q 'Test run with' "$before"; then
-        red="$(tests_matching "$before" 'recorded an issue')"
-        while IFS= read -r test; do
-            is_new "$test" && echo "  new, but passes without the change, so it doesn't guard it: $test"
-        done < <(tests_matching "$before" 'passed after')
-        if [[ -n "$red" ]]; then
-            sed 's/^/  fails without the change, so it guards it: /' <<<"$red"
-        else
-            echo "  No test fails without the change."
-            proven=0
-        fi
+    red="$(tests_matching "$before" 'recorded an issue')"
+    crashed="$(crashed_tests "$before")"
+    while IFS= read -r test; do
+        is_new "$test" && echo "  new, but passes without the change, so it doesn't guard it: $test"
+    done < <(tests_matching "$before" 'passed after')
+    if [[ -n "$red$crashed" ]]; then
+        [[ -z "$red" ]] || sed 's/^/  fails without the change, so it guards it: /' <<<"$red"
+        [[ -z "$crashed" ]] || sed 's/^/  crashes without the change, so it guards it: /' <<<"$crashed"
+    elif grep -q 'Test run with' "$before"; then
+        echo "  No test fails without the change."
+        proven=0
     elif grep -qE '\.swift:[0-9]+:[0-9]+: error:' "$before"; then
         echo "  Without the change the tests don't build, so they can't show that they fail without it:"
         grep -m3 -E '\.swift:[0-9]+:[0-9]+: error:' "$before" | sed -E 's|^.*/||; s|^|    |'
         echo "  They use something the change adds. Add that first, see the test fail, then fix."
         proven=0
     else
-        echo "  The tests crash without the change, so they guard it:"
+        # A build that fails some other way, a simulator that doesn't start: no test said anything.
+        echo "  Without the change the run ended before any test had a result, so it shows nothing:"
         tail -3 "$before" | sed 's/^/    /'
+        proven=0
     fi
-    if grep -q 'Test run with .* passed after' "$after"; then
+    if grep -q 'Test run with .* passed after' "$after" && [[ -z "$(crashed_tests "$after")" ]]; then
         echo "  With the change: all pass."
     else
         echo "  With the change they don't all pass:"

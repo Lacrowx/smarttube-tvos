@@ -1,4 +1,4 @@
-> status: current (2026-12-17)
+> status: current (2026-12-18)
 
 # How to run tests
 
@@ -56,5 +56,8 @@ passing full run clears the list: `just test-core`, `just test-tv`, `just test-u
 against its parent). In a throwaway worktree it runs the changed unit test suites on the code
 from before the change, then with the change. It passes when at least one test fails (or
 crashes) without the change and all pass with it, and names new tests that already passed
-without it. When the tests don't build without the change because they use something it adds,
-it can't show red: add that first, see the test fail, then fix. UI tests are not checked.
+without it. A crash counts only when the log names the test it happened in (SmartTubeCore runs
+one test at a time for that); a run that ends before any test has a result, such as a build that
+fails or a simulator that doesn't start, shows nothing. When the tests don't build without the
+change because they use something it adds, it can't show red: add that first, see the test
+fail, then fix. UI tests are not checked.
