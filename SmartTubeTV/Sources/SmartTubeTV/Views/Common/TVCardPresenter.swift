@@ -13,14 +13,17 @@ import SwiftUI
 final class TVCardPresenter {
     struct PlaylistPickerRequest: Identifiable {
         let id = UUID()
-        let mode: PlaylistPickerSheet.Mode
+        let mode: PlaylistActions.Mode
         let video: Video
         let sourcePlaylistId: String?
-        let onFinished: (Result<PlaylistInfo, Error>) -> Void
     }
 
     var alert: DownloadAlertItem?
     var playlistPicker: PlaylistPickerRequest?
+
+    func show(_ outcome: PlaylistActions.Outcome) {
+        alert = DownloadAlertItem(title: outcome.title, message: outcome.message)
+    }
 }
 
 extension View {
@@ -36,7 +39,7 @@ extension View {
             .sheet(item: $presenter.playlistPicker) { request in
                 PlaylistPickerSheet(
                     mode: request.mode, video: request.video, sourcePlaylistId: request.sourcePlaylistId, api: api,
-                    onFinished: request.onFinished)
+                    onFinished: { presenter.show($0) })
             }
     }
 }

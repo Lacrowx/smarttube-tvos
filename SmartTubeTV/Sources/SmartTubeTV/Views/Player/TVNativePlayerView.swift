@@ -628,31 +628,14 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             }
         }
 
-        /// The same request and bookkeeping as the video card's "Save to Watch Later".
         private func saveToWatchLater() {
             guard let vm, let video else { return }
-            Task { [weak self] in
-                do {
-                    try await WatchLaterMembershipStore.shared.save(video, api: vm.api)
-                    self?.showNotice(String(localized: "Saved to Watch Later"))
-                } catch {
-                    nativeLog.error("[native] save to Watch Later failed: \(error.localizedDescription)")
-                    self?.showNotice(String(localized: "Could Not Save"), error: error)
-                }
-            }
+            Task { show(await PlaylistActions(api: vm.api).saveToWatchLater(video)) }
         }
 
         private func removeFromWatchLater(entryToken: String) {
             guard let vm, let video else { return }
-            Task { [weak self] in
-                do {
-                    try await WatchLaterMembershipStore.shared.remove(video, entryToken: entryToken, api: vm.api)
-                    self?.showNotice(String(localized: "Removed from Watch Later"))
-                } catch {
-                    nativeLog.error("[native] remove from Watch Later failed: \(error.localizedDescription)")
-                    self?.showNotice(String(localized: "Could Not Remove"), error: error)
-                }
-            }
+            Task { show(await PlaylistActions(api: vm.api).removeFromWatchLater(video, entryToken: entryToken)) }
         }
 
         /// The video card's playlist picker, presented over the player (a SwiftUI sheet can't be:
@@ -662,17 +645,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             let page = UIHostingController<PlaylistPickerSheet?>(rootView: nil)
             page.rootView = PlaylistPickerSheet(
                 mode: .save, video: video, sourcePlaylistId: nil, api: api,
-                onFinished: { [weak self] result in
-                    switch result {
-                    case .success(let playlist):
-                        let added = String(localized: "Added to Playlist")
-                        self?.showNotice(added + ": " + playlist.title)
-                    case .failure(let error):
-                        nativeLog.error("[native] save to playlist failed: \(error.localizedDescription)")
-                        self?.showNotice(
-                            String(localized: "Could Not Add to Playlist"), error: error)
-                    }
-                },
+                onFinished: { [weak self] in self?.show($0) },
                 close: { [weak page] in
                     // Only this page: dismiss on a controller that isn't presented would close the player.
                     guard let page, page.presentingViewController != nil else { return }
@@ -684,8 +657,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         }
 
         /// The result of a Watch Later or playlist action, in a toast over the video.
-        private func showNotice(_ text: String, error: (any Error)? = nil) {
-            overlayModel.notice = [text, error?.localizedDescription].compactMap { $0 }.joined(separator: ": ")
+        private func show(_ outcome: PlaylistActions.Outcome) {
+            overlayModel.notice = outcome.notice
         }
 
         /// Presents `page` from the player once nothing else is: AVKit's info panel (or a closing

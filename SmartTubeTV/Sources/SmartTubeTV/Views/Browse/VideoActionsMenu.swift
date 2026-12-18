@@ -132,26 +132,9 @@ struct VideoActionsMenu: View {
 
     private var removeFromWatchLaterButton: some View {
         Button(role: .destructive) {
-            // Removal is keyed by setVideoId (the playlist-entry token), not the video ID
-            // (#122). A video saved this session may be listed before YouTube indexed it,
-            // without its own token; use the one returned when it was saved.
-            let watchLater = WatchLaterMembershipStore.shared
-            guard let setVideoId = watchLater.entryToken(for: video, listedInWatchLater: true) else {
-                showAlert(
-                    String(localized: "Could Not Remove"),
-                    String(localized: "Missing playlist entry information for \"\(video.title)\"."))
-                return
-            }
+            let entryToken = WatchLaterMembershipStore.shared.entryToken(for: video, listedInWatchLater: true)
             Task {
-                do {
-                    try await watchLater.remove(video, entryToken: setVideoId, api: api)
-                    showAlert(
-                        String(localized: "Removed from Watch Later"),
-                        String(
-                            localized: "\"\(video.title)\" was removed from your Watch Later playlist."))
-                } catch {
-                    showAlert(String(localized: "Could Not Remove"), error.localizedDescription)
-                }
+                presenter?.show(await PlaylistActions(api: api).removeFromWatchLater(video, entryToken: entryToken))
             }
         } label: {
             Label("Remove from Watch Later", systemImage: AppSymbol.watchLater)
@@ -159,39 +142,14 @@ struct VideoActionsMenu: View {
     }
 
     private func saveToWatchLater() {
-        Task {
-            do {
-                try await WatchLaterMembershipStore.shared.save(video, api: api)
-                showAlert(
-                    String(localized: "Saved to Watch Later"),
-                    String(
-                        localized: "\"\(video.title)\" was added to your Watch Later playlist."))
-            } catch {
-                showAlert(String(localized: "Could Not Save"), error.localizedDescription)
-            }
-        }
+        Task { presenter?.show(await PlaylistActions(api: api).saveToWatchLater(video)) }
     }
 
     // MARK: - Playlists
 
-    private func showPlaylistPicker(_ mode: PlaylistPickerSheet.Mode) {
-        let video = video
-        let presenter = presenter
+    private func showPlaylistPicker(_ mode: PlaylistActions.Mode) {
         presenter?.playlistPicker = TVCardPresenter.PlaylistPickerRequest(
-            mode: mode, video: video, sourcePlaylistId: playlistId,
-            onFinished: { result in
-                switch result {
-                case .success(let playlist):
-                    presenter?.alert = DownloadAlertItem(
-                        title: String(localized: "Added to Playlist"),
-                        message: String(
-                            localized: "\"\(video.title)\" was added to \"\(playlist.title)\"."))
-                case .failure(let error):
-                    presenter?.alert = DownloadAlertItem(
-                        title: String(localized: "Could Not Update Playlist"),
-                        message: error.localizedDescription)
-                }
-            })
+            mode: mode, video: video, sourcePlaylistId: playlistId)
     }
 
     // MARK: - Feedback

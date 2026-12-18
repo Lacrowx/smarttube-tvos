@@ -11,23 +11,14 @@ private let pickerLog = AppLogger(category: "PlaylistPicker")
 // and performs the add (copy, save) or add+remove (move).
 
 struct PlaylistPickerSheet: View {
-    enum Mode: Identifiable {
-        case copy
-        case move
-        /// The player's "Save to Playlist…": adds, like `copy`.
-        case save
-
-        var id: Self { self }
-    }
-
-    let mode: Mode
+    let mode: PlaylistActions.Mode
     let video: Video
     /// The playlist this card is currently being browsed from, if any. Excluded from the
     /// destination list (copying/moving a video into the playlist it's already in is a no-op),
     /// and required (along with the video's entry token) for `.move` to know what to remove from.
     let sourcePlaylistId: String?
     let api: any InnerTubeAPIProtocol
-    let onFinished: (Result<PlaylistInfo, Error>) -> Void
+    let onFinished: (PlaylistActions.Outcome) -> Void
     /// Closes the picker when it isn't a SwiftUI sheet (the player presents it from UIKit,
     /// where `dismiss` can't reach it). Back closes it too.
     var close: (@MainActor () -> Void)?
@@ -112,25 +103,9 @@ struct PlaylistPickerSheet: View {
 
     private func select(_ playlist: PlaylistInfo) {
         isSubmitting = true
-        let entryToken = WatchLaterMembershipStore.shared.entryToken(movingOutOf: sourcePlaylistId, video)
         Task {
-            do {
-                if mode == .move, entryToken == nil {
-                    throw APIError.unavailable(
-                        String(localized: "Missing playlist entry information for \"\(video.title)\"."))
-                }
-                try await api.addToPlaylist(playlistId: playlist.id, videoId: video.id)
-                if playlist.id == "WL" { WatchLaterMembershipStore.shared.markSaved(video, setVideoId: nil) }
-                if mode == .move, let sourcePlaylistId, let entryToken {
-                    try await api.removeFromPlaylist(playlistId: sourcePlaylistId, setVideoId: entryToken)
-                    if sourcePlaylistId == "WL" {
-                        WatchLaterMembershipStore.shared.markRemoved(video.id, entryToken: entryToken)
-                    }
-                }
-                onFinished(.success(playlist))
-            } catch {
-                onFinished(.failure(error))
-            }
+            onFinished(
+                await PlaylistActions(api: api).add(video, to: playlist, mode: mode, source: sourcePlaylistId))
             finish()
         }
     }

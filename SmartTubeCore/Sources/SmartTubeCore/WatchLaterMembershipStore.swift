@@ -84,8 +84,7 @@ public final class WatchLaterMembershipStore {
 
 // MARK: - Saving and removing
 //
-// The video card's context menu and the player's More menu both save and remove through these,
-// so the request and the bookkeeping above stay in one place.
+// Used by `PlaylistActions`, so the request and the bookkeeping above stay in one place.
 
 extension WatchLaterMembershipStore {
     /// The playlist-entry token that removes `video` from Watch Later (removal is keyed by it,
