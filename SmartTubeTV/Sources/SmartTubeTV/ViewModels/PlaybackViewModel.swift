@@ -276,6 +276,8 @@ public final class PlaybackViewModel {
     /// The rate observer then treats rate changes as the user's play/pause and only syncs
     /// `isPlaying`, instead of treating a pause as a stall and resuming playback.
     var transportIsSystemOwned: Bool = false
+    /// `handleBackground()` paused a playing video: `handleForeground()` plays it again.
+    @ObservationIgnored var resumesInForeground = false
     /// The `player.defaultRate` this app last set (Remember Speed per Channel): any other
     /// value comes from Apple's speed menu. See `PlaybackViewModel+ChannelSpeed.swift`.
     @ObservationIgnored var appliedDefaultRate: Float = 0

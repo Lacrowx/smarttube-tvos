@@ -36,14 +36,17 @@ extension PlaybackViewModel {
     /// Call when the app returns to the foreground and this PlayerView is the visible one.
     /// Resumes only if it was playing before the background transition.
     public func handleForeground() {
+        let resumes = resumesInForeground
+        resumesInForeground = false
         guard player.currentItem != nil else { return }
         do {
             try AVAudioSession.sharedInstance().setActive(true)
         } catch {
             playerLog.error("AVAudioSession reactivation failed: \(error.localizedDescription)")
         }
-        // isPlaying follows player.rate via KVO, so this fires only after a background pause.
-        if isPlaying && player.rate == 0 {
+        // `handleBackground()` paused it, or the system did and `isPlaying` stayed true.
+        if resumes || isPlaying, player.rate == 0 {
+            isPlaying = true
             player.rate = Float(effectivePlaybackSpeed)
             playerLog.notice("[handleForeground] resumed player after foreground transition")
         }
@@ -54,9 +57,14 @@ extension PlaybackViewModel {
     public func handleBackground() {
         // Nothing may start playing in the background.
         cancelUpNext()
+        // Apple's player owns its play/pause: it stays paused on return.
+        resumesInForeground = isPlaying && !transportIsSystemOwned
         guard isPlaying else { return }
+        // Before the pause: the rate observer takes a drop while `isPlaying` for a stall and
+        // restarts the video, here in the background.
+        isPlaying = false
         player.pause()
-        // isPlaying is synced to false by the rate KVO observer.
+        updateNowPlayingPlayback()
         playerLog.notice("[handleBackground] paused")
     }
 

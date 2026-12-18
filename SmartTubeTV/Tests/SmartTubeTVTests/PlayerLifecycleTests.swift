@@ -51,4 +51,40 @@ struct PlayerLifecycleTests {
 
         #expect(hadItem == true)
     }
+
+    @Test("A video paused by going to the background is no stall, and plays again on return")
+    func backgroundPause() throws {
+        let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+        vm.player.replaceCurrentItem(with: AVPlayerItem(url: try PlaybackFixtures.localAudioFile(seconds: 5)))
+        vm.player.rate = 1
+        vm.isPlaying = true
+
+        vm.handleBackground()
+        #expect(vm.player.rate == 0)
+        #expect(!vm.rateDropIsUnexpected(newRate: 0))
+
+        vm.handleForeground()
+        #expect(vm.player.rate == 1)
+        #expect(vm.isPlaying)
+        vm.close()
+    }
+
+    @Test("Apple's player stays paused after the background, and so does a video stopped there")
+    func backgroundPauseThatStays() throws {
+        let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+        vm.player.replaceCurrentItem(with: AVPlayerItem(url: try PlaybackFixtures.localAudioFile(seconds: 5)))
+        vm.transportIsSystemOwned = true
+        vm.isPlaying = true
+        vm.handleBackground()
+        vm.handleForeground()
+        #expect(vm.player.rate == 0)
+
+        vm.transportIsSystemOwned = false
+        vm.isPlaying = true
+        vm.handleBackground()
+        vm.stop()
+        vm.handleForeground()
+        #expect(vm.player.rate == 0)
+        vm.close()
+    }
 }

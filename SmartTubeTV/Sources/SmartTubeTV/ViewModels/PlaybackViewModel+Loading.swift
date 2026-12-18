@@ -465,6 +465,7 @@ extension PlaybackViewModel {
         // Keep the parked item so a same-video re-open can reuse it; load() clears it for another video.
         parkedVideoId = currentVideo?.id
         isPlaying = false
+        resumesInForeground = false
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         } catch {
