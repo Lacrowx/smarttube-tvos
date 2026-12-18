@@ -65,7 +65,7 @@ extension PlaybackViewModel {
 
         guard isCurrentLoad(video) else { return }
         playerLog.error("❌ All fallback clients failed for \(video.id)")
-        error = APIError.unavailable("Unable to play this video")
+        error = APIError.unavailable(String(localized: "Unable to play this video"))
         isLoading = false
     }
 
@@ -82,7 +82,7 @@ extension PlaybackViewModel {
             return await tryAllStreams(video: video, info: info, attempt: attempt, skipMuxed: true)
         }
         guard info.bestMuxedDownloadURL != nil, isCurrentLoad(video) else { return false }
-        retryStatusMessage = "Using fallback stream\u{2026}"
+        retryStatusMessage = String(localized: "Using fallback stream\u{2026}")
         guard await tryAllStreams(video: video, info: info, attempt: attempt) else { return false }
         guard isCurrentLoad(video) else { return true }
         // The progressive file is low quality: try AndroidVR again in the background.

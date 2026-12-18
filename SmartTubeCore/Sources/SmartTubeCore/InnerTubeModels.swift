@@ -54,8 +54,12 @@ extension Comment {
     /// count empty when there are none.
     public var countsLine: String? {
         var parts: [String] = []
-        if !likeCount.isEmpty { parts.append(likeCount == "1" ? "1 like" : "\(likeCount) likes") }
-        if !replyCount.isEmpty { parts.append(replyCount == "1" ? "1 reply" : "\(replyCount) replies") }
+        if !likeCount.isEmpty {
+            parts.append(likeCount == "1" ? String(localized: "1 like") : String(localized: "\(likeCount) likes"))
+        }
+        if !replyCount.isEmpty {
+            parts.append(replyCount == "1" ? String(localized: "1 reply") : String(localized: "\(replyCount) replies"))
+        }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
@@ -252,22 +256,26 @@ public enum APIError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .httpError(let code): return "HTTP error \(code)"
-        case .decodingError(let msg): return "Decoding error: \(msg)"
-        case .notAuthenticated: return "You are not signed in"
+        case .httpError(let code): return String(localized: "HTTP error \(code)")
+        case .decodingError(let msg): return String(localized: "Decoding error: \(msg)")
+        case .notAuthenticated: return String(localized: "You are not signed in")
         case .unavailable(let reason): return reason
-        case .invalidURL(let endpoint): return "Could not build URL for endpoint: \(endpoint)"
+        case .invalidURL(let endpoint): return String(localized: "Could not build URL for endpoint: \(endpoint)")
         case .ipBlocked:
             return
-                "YouTube is temporarily blocking this network. Disable your VPN, try a different VPN server, or wait a few minutes and retry."
+                String(
+                    localized:
+                        "YouTube is temporarily blocking this network. Disable your VPN, try a different VPN server, or wait a few minutes and retry."
+                )
         case .signInRequired:
-            return "This video is age-restricted or requires sign in to watch."
+            return String(localized: "This video is age-restricted or requires sign in to watch.")
         }
     }
 
     /// YouTube answered "OK" but none of the formats has a URL this client can play.
     static let missingStreamURLs = APIError.unavailable(missingStreamURLsReason)
-    private static let missingStreamURLsReason = "YouTube sent no playable stream for this video. Try again."
+    private static let missingStreamURLsReason = String(
+        localized: "YouTube sent no playable stream for this video. Try again.")
 
     public var isMissingStreamURLs: Bool {
         if case .unavailable(Self.missingStreamURLsReason) = self { true } else { false }

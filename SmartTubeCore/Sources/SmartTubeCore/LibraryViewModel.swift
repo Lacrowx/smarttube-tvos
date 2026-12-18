@@ -12,7 +12,7 @@ public enum LibraryError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .timeout:
-            return "The feed took too long to load. Check your connection and try again."
+            return String(localized: "The feed took too long to load. Check your connection and try again.")
         }
     }
 }

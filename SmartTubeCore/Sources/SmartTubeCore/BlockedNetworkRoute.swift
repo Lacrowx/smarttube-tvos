@@ -18,6 +18,6 @@ public enum BlockedNetworkRoute: Sendable, Equatable {
 
     /// The message shown when playback starts on this route.
     public var notice: String {
-        "Network blocked by YouTube · playing with the TV sign-in: \(label)"
+        String(localized: "Network blocked by YouTube · playing with the TV sign-in: \(label)")
     }
 }

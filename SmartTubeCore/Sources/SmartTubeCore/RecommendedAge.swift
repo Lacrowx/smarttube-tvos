@@ -10,11 +10,11 @@ public enum RecommendedAge: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .anyTime: return "Any Time"
-        case .sevenDays: return "7 Days"
-        case .thirtyDays: return "30 Days"
-        case .threeMonths: return "3 Months"
-        case .oneYear: return "1 Year"
+        case .anyTime: return String(localized: "Any Time")
+        case .sevenDays: return String(localized: "7 Days")
+        case .thirtyDays: return String(localized: "30 Days")
+        case .threeMonths: return String(localized: "3 Months")
+        case .oneYear: return String(localized: "1 Year")
         }
     }
 

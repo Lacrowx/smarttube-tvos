@@ -15,15 +15,16 @@ public enum AuthError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .cancelled: return "Sign-in was cancelled"
+        case .cancelled: return String(localized: "Sign-in was cancelled")
         case .missingCode: return "OAuth code was missing from callback"
-        case .tokenExchangeFailed: return "Failed to exchange code for tokens"
-        case .notSignedIn: return "You are not signed in"
+        case .tokenExchangeFailed: return String(localized: "Failed to exchange code for tokens")
+        case .notSignedIn: return String(localized: "You are not signed in")
         case .configurationError: return "OAuth credentials could not be obtained"
-        case .deviceCodeRequestFailed: return "Could not start sign-in. Check your internet connection."
-        case .authorizationPending: return "Waiting for authorisation…"
-        case .slowDown: return "Too many requests — slowing down"
-        case .deviceCodeExpired: return "The sign-in code expired. Please try again."
+        case .deviceCodeRequestFailed:
+            return String(localized: "Could not start sign-in. Check your internet connection.")
+        case .authorizationPending: return String(localized: "Waiting for authorisation…")
+        case .slowDown: return String(localized: "Too many requests — slowing down")
+        case .deviceCodeExpired: return String(localized: "The sign-in code expired. Please try again.")
         }
     }
 }

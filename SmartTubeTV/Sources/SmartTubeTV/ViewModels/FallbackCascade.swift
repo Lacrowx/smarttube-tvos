@@ -134,6 +134,8 @@ enum FallbackCascade {
 
     /// The status text shown under the spinner while a pass runs.
     static func statusMessage(pass: Int) -> String {
-        pass == 1 ? "Trying alternative sources\u{2026}" : "Retrying (\(pass)/\(maxPasses))\u{2026}"
+        pass == 1
+            ? String(localized: "Trying alternative sources\u{2026}")
+            : String(localized: "Retrying (\(pass)/\(maxPasses))\u{2026}")
     }
 }

@@ -148,12 +148,12 @@ public struct AppSettings: Codable, Equatable {
         public func pickerLabel(vp9Supported: Bool, av1Supported: Bool = false) -> String {
             let plays = playbackOrder(vp9Supported: vp9Supported, av1Supported: av1Supported).first ?? .h264
             switch (self, plays) {
-            case (.h264, _): return "H.264 (up to 1080p)"
-            case (.vp9, .vp9): return "VP9 (up to 4K)"
-            case (.vp9, _): return "VP9 (not supported, plays H.264)"
-            case (.av1, .av1): return "AV1 (up to 4K, experimental)"
-            case (.av1, .vp9): return "AV1 (not supported, plays VP9)"
-            case (.av1, _): return "AV1 (not supported, plays H.264)"
+            case (.h264, _): return String(localized: "H.264 (up to 1080p)")
+            case (.vp9, .vp9): return String(localized: "VP9 (up to 4K)")
+            case (.vp9, _): return String(localized: "VP9 (not supported, plays H.264)")
+            case (.av1, .av1): return String(localized: "AV1 (up to 4K, experimental)")
+            case (.av1, .vp9): return String(localized: "AV1 (not supported, plays VP9)")
+            case (.av1, _): return String(localized: "AV1 (not supported, plays H.264)")
             }
         }
     }
@@ -193,9 +193,9 @@ public struct AppSettings: Codable, Equatable {
 
         public var pickerLabel: String {
             switch self {
-            case .matchVideo: return "Match each video"
-            case .hdr10SDRVideosInSDR: return "HDR10 (SDR videos in SDR)"
-            case .hdr10Always: return "Always HDR10"
+            case .matchVideo: return String(localized: "Match each video")
+            case .hdr10SDRVideosInSDR: return String(localized: "HDR10 (SDR videos in SDR)")
+            case .hdr10Always: return String(localized: "Always HDR10")
             }
         }
     }

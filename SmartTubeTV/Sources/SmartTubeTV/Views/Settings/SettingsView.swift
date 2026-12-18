@@ -95,7 +95,7 @@ public struct SettingsView: View {
             if auth.isSignedIn {
                 HStack {
                     AvatarImage(url: auth.accountAvatarURL, size: 64)
-                    Text(auth.accountName ?? "Unknown")
+                    Text(auth.accountName ?? String(localized: "Unknown"))
                 }
                 NavigationLink(value: SettingsRoute.channelSwitcher) {
                     LabeledContent("Channel", value: auth.activeChannel?.name ?? "")
@@ -105,7 +105,7 @@ public struct SettingsView: View {
                 destructiveRow("Sign Out") { confirmSignOut = true }
                     .accessibilityIdentifier("settings.signOutButton")
                     .confirmationDialog(
-                        "Sign out of \(auth.accountName ?? "your account")?", isPresented: $confirmSignOut,
+                        signOutQuestion, isPresented: $confirmSignOut,
                         titleVisibility: .visible
                     ) {
                         Button("Sign Out", role: .destructive) { auth.signOut() }
@@ -137,7 +137,7 @@ public struct SettingsView: View {
                 "Default Quality", selection: $store.settings.preferredQuality,
                 options: AppSettings.VideoQuality.allCases
             ) { quality in
-                Text(quality.rawValue.capitalized)
+                Text(LocalizedStringKey(quality.rawValue.capitalized))
             }
             .accessibilityIdentifier("settings.preferredQualityPicker")
 
@@ -194,6 +194,11 @@ public struct SettingsView: View {
         case "original"?: return Text("Original Track Only")
         case let other?: return Text(verbatim: other)  // verbatim: a language code we have no name for
         }
+    }
+
+    private var signOutQuestion: LocalizedStringKey {
+        guard let name = auth.accountName else { return "Sign out of your account?" }
+        return "Sign out of \(name)?"
     }
 
     // MARK: - General

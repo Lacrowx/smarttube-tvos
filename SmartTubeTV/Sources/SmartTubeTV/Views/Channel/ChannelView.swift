@@ -54,7 +54,7 @@ private struct ChannelPage: View {
                 content
             }
         }
-        .navigationTitle(vm.channel?.title ?? "Channel")
+        .navigationTitle(vm.channel?.title ?? String(localized: "Channel"))
         // Only the first time: coming back from the player must keep the loaded videos (and
         // with them focus and scroll position).
         .onAppear { if vm.channel == nil, !vm.isLoading { vm.load(channelId: channelId) } }
@@ -105,7 +105,7 @@ private struct ChannelPage: View {
                             Button {
                                 filter = tab
                             } label: {
-                                Text(tab.rawValue).font(.headline)
+                                Text(LocalizedStringKey(tab.rawValue)).font(.headline)
                             }
                             .buttonStyle(.tvChip(isSelected: filter == tab))
                             .accessibilityAddTraits(filter == tab ? [.isSelected] : [])

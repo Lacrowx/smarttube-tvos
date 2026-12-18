@@ -7,7 +7,13 @@ public enum PlaybackBlockGuidance {
     /// - Parameter signedIn: the TV is signed in with Google (device code).
     public static func message(signedIn: Bool) -> String {
         signedIn
-            ? "YouTube is still blocking playback. Sign out and sign in again in Settings → Account, then open the video again."
-            : "YouTube is blocking playback on this network. Sign in with Google in Settings → Account, then open the video again."
+            ? String(
+                localized:
+                    "YouTube is still blocking playback. Sign out and sign in again in Settings → Account, then open the video again."
+            )
+            : String(
+                localized:
+                    "YouTube is blocking playback on this network. Sign in with Google in Settings → Account, then open the video again."
+            )
     }
 }

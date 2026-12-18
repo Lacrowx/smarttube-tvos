@@ -194,7 +194,7 @@ struct TVFeaturedView: View {
     private func metadata(_ video: Video) -> String {
         [
             video.channelTitle,
-            video.publishedTimeText ?? "",
+            video.localizedAge ?? "",
             video.formattedDuration,
             video.formattedViewCount,
         ]

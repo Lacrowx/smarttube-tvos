@@ -259,7 +259,7 @@ extension InnerTubeAPI {
         // Fail early for definitely-unplayable videos so callers don't waste work on
         // related/SponsorBlock fetches. Mirrors Android playabilityStatus check.
         if streamingData == nil, playabilityStatus != "OK" {
-            let reason = playabilityReason ?? "This video is unavailable (\(playabilityStatus))"
+            let reason = playabilityReason ?? String(localized: "This video is unavailable (\(playabilityStatus))")
             tubeLog.error("❌ parsePlayerInfo: unplayable — \(reason, privacy: .public)")
             throw Self.unplayableError(status: playabilityStatus, reason: reason)
         }
@@ -396,7 +396,7 @@ extension InnerTubeAPI {
         )
 
         guard hlsURL != nil || !formats.isEmpty else {
-            throw APIError.unavailable("This video is unavailable")
+            throw APIError.unavailable(String(localized: "This video is unavailable"))
         }
         // If streamingData is present but every format URL is nil, the server returned
         // formats without URLs (SABR only) or cipher-protected ones this caller doesn't solve.

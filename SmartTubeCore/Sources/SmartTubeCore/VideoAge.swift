@@ -39,3 +39,11 @@ public enum VideoAge {
         return formatter.localizedString(from: components(publishedAt: publishedAt, now: now))
     }
 }
+
+extension Video {
+    /// The age in the app's language where YouTube gave one; its own text is always English.
+    public var localizedAge: String? {
+        guard let publishedTimeText, !publishedTimeText.isEmpty else { return nil }
+        return publishedAt.flatMap { VideoAge.label(publishedAt: $0) } ?? publishedTimeText
+    }
+}

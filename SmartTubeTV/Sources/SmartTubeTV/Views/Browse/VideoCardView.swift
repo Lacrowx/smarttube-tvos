@@ -294,31 +294,24 @@ public struct VideoCardView: View {
             guard let date = video.publishedAt else { return nil }
             let cal = Calendar.current
             if cal.isDateInToday(date) {
-                return "Scheduled: Today, \(Self.timeFormatter.string(from: date))"
+                return String(localized: "Scheduled: Today, \(Self.timeFormatter.string(from: date))")
             }
             if cal.isDateInTomorrow(date) {
-                return "Scheduled: Tomorrow, \(Self.timeFormatter.string(from: date))"
+                return String(localized: "Scheduled: Tomorrow, \(Self.timeFormatter.string(from: date))")
             }
-            return "Scheduled: \(Self.dateTimeFormatter.string(from: date))"
+            return String(localized: "Scheduled: \(Self.dateTimeFormatter.string(from: date))")
         }
         guard let date = video.publishedAt else { return nil }
         let now = Date()
         let elapsed = now.timeIntervalSince(date)
-        if elapsed < 86_400 { return "Today" }
+        if elapsed < 86_400 { return String(localized: "Today") }
         let days = Int(elapsed / 86_400)
         // For recent videos (<7 days) always compute fresh relative label — avoids
         // showing a stale "2 hours ago" from a cached `publishedTimeText`.
-        if days < 7 { return days == 1 ? "1 day ago" : "\(days) days ago" }
-        // For older videos, prefer the raw API text (e.g. "2 years ago", "3 months ago").
+        if days < 7 { return VideoAge.label(publishedAt: date, now: now) }
+        // For older videos, keep YouTube's steps ("2 years ago", "3 months ago").
         // Formatting an approximate publishedAt as "May 12" looks precise but can be weeks off.
-        if let raw = video.publishedTimeText, !raw.isEmpty {
-            let cleaned = raw.replacingOccurrences(
-                of: #"^(Streamed|Premiered|Started)\s+"#,
-                with: "",
-                options: .regularExpression
-            ).trimmingCharacters(in: .whitespaces)
-            if !cleaned.isEmpty { return cleaned }
-        }
+        if let age = video.localizedAge { return age }
         // Fallback: format the computed Date (exact for RSS feed videos, approximate for others).
         let sameYear = Calendar.current.component(.year, from: date) == Calendar.current.component(.year, from: now)
         return sameYear

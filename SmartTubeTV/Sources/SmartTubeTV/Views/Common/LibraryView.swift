@@ -36,6 +36,15 @@ public struct LibraryView: View {
             case .channels: String(localized: "Channels")
             }
         }
+        /// Whole sentences: the section's name can't be put into one in every language.
+        var signInPrompt: LocalizedStringKey {
+            switch self {
+            case .subscriptions: "Sign in to see your subscriptions"
+            case .history: "Sign in to see your history"
+            case .playlists: "Sign in to see your playlists"
+            case .channels: "Sign in to see your channels"
+            }
+        }
         /// The settings this section's videos follow.
         var feed: FeedFilter.Feed {
             switch self {
@@ -258,7 +267,7 @@ public struct LibraryView: View {
     private var segmentSignInPrompt: some View {
         EmptyStateView(
             symbol: AppSymbol.personCircleQuestion,
-            title: "Sign in to see your \(selectedSection.title.lowercased())"
+            title: selectedSection.signInPrompt
         ) {
             NavigationLink("Sign In", value: AppRoute.signIn)
                 .primaryActionButtonStyle()
