@@ -113,6 +113,19 @@ struct LocalSubscriptionFeedServiceTests {
         #expect(videos.map(\.id).contains("vid-innertube"))
     }
 
+    @Test("Videos from the InnerTube fallback get the followed channel's name")
+    func fallbackNamesTheChannel() async {
+        let store = makeStore()
+        let api = MockInnerTubeAPI()
+        api.channelVideosResult = VideoGroup(videos: [Video(id: "vid-unnamed", title: "V", channelTitle: "")])
+        await store.follow(LocalChannel(id: "UCunnamed", title: "Followed"))
+
+        let videos = await failingRSSService().fetchFeed(store: store, cache: makeCache(), api: api)
+
+        #expect(videos.map(\.channelTitle) == ["Followed"])
+        #expect(videos.map(\.channelId) == ["UCunnamed"])
+    }
+
     private func failingRSSService() -> LocalSubscriptionFeedService {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [AlwaysFailURLProtocol.self]

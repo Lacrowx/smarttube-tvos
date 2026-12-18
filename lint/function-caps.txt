@@ -7,7 +7,7 @@
 68 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Channel.swift parseGuideChannels
 66 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Channel.swift parseSubscribedChannels
 130 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+HomeRows.swift parseVideoGroupRows
-102 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Lockup.swift parseLockupViewModel
+76 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Lockup.swift parseLockupViewModel
 147 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Player.swift parsePlayerInfo
 102 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Playlists.swift parsePlaylists
 62 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+VideoRenderers.swift parsePlaylistVideoRenderer

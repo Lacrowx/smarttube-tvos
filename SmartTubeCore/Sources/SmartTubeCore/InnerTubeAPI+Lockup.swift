@@ -41,18 +41,14 @@ extension InnerTubeAPI {
         }()
 
         // channelTitle + channelId: metadata.lockupMetadataViewModel.metadata.contentMetadataViewModel.metadataRows
-        // The first row typically contains the channel name with a browseEndpoint for the channel.
+        // The first row names the channel, except on a channel's own Videos tab: there it is the counts.
         let metaContentVM = (lockupMeta?["metadata"] as? [String: Any])?["contentMetadataViewModel"] as? [String: Any]
         let metaRows = metaContentVM?["metadataRows"] as? [[String: Any]] ?? []
+        let firstRowTexts = metaRows.first.map(lockupRowTexts) ?? []
+        let namesChannel = !firstRowTexts.contains(where: Self.isCountsText)
+        let counts = metaRows.dropFirst(namesChannel ? 1 : 0).flatMap(lockupRowTexts)
 
-        let channelTitle: String = {
-            guard let firstRow = metaRows.first,
-                let parts = firstRow["metadataParts"] as? [[String: Any]],
-                let firstPart = parts.first,
-                let text = firstPart["text"] as? [String: Any]
-            else { return "" }
-            return text["content"] as? String ?? extractText(text) ?? ""
-        }()
+        let channelTitle = namesChannel ? firstRowTexts.first ?? "" : ""
 
         // channelId: watchEndpoint.channelId (primary) or reelWatchEndpoint.channelId or
         // lockupMetadataViewModel.metadata.contentMetadataViewModel.metadataRows[].metadataParts[]
@@ -110,39 +106,31 @@ extension InnerTubeAPI {
             }
         }
 
-        let publishedTimeText: String? = {
-            for row in metaRows.dropFirst() {
-                guard let parts = row["metadataParts"] as? [[String: Any]] else { continue }
-                for part in parts {
-                    guard let text = part["text"] as? [String: Any],
-                        let str = text["content"] as? String ?? extractText(text)
-                    else { continue }
-                    if parseRelativeDate(str) != nil { return spellingOutRelativeDate(str) }
-                }
-            }
-            return nil
-        }()
+        let publishedTimeText = counts.first { parseRelativeDate($0) != nil }.map { spellingOutRelativeDate($0) }
 
         return Video(
             id: videoId, title: title, channelTitle: channelTitle, channelId: channelId,
             thumbnailURL: thumbURL, duration: (thumbVM?["overlays"]).flatMap { lockupBadgeDuration(in: $0) },
-            viewCount: {
-                // Row 1 often holds "N views" or a compact count.
-                for row in metaRows.dropFirst() {
-                    guard let parts = row["metadataParts"] as? [[String: Any]] else { continue }
-                    for part in parts {
-                        guard let text = part["text"] as? [String: Any],
-                            let str = text["content"] as? String ?? extractText(text)
-                        else { continue }
-                        if let count = extractViewCount(str) { return count }
-                    }
-                }
-                return nil
-            }(),
+            // "N views" or a compact count.
+            viewCount: counts.lazy.compactMap { self.extractViewCount($0) }.first,
             publishedAt: publishedTimeText.flatMap { parseRelativeDate($0) },
             publishedTimeText: publishedTimeText,
             isLive: (thumbVM?["overlays"]).map { lockupBadgeIsLive(in: $0) } ?? false, isShort: isShort, badges: []
         )
+    }
+
+    nonisolated private func lockupRowTexts(_ row: [String: Any]) -> [String] {
+        let parts = row["metadataParts"] as? [[String: Any]] ?? []
+        return parts.compactMap { part in
+            (part["text"] as? [String: Any]).flatMap { $0["content"] as? String ?? extractText($0) }
+        }
+    }
+
+    /// Whether a text in a lockup's metadata is "365K views" or "1 month ago", and not a channel name.
+    private static func isCountsText(_ text: String) -> Bool {
+        let pattern =
+            #"(?i)^((\d[\d.,]*\s?[KMB]?|No) (views?|watching|waiting)|(Streamed |Premiered )?\d+ ?[a-z]+ ago)$"#
+        return text.range(of: pattern, options: .regularExpression) != nil
     }
 
     /// Whether a (non-Shorts) lockup is a video. `contentType` says so when present; without

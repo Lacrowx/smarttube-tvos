@@ -207,7 +207,8 @@ public struct LocalSubscriptionFeedService: Sendable {
     private static func fetchViaInnerTube(channel: LocalChannel, api: any InnerTubeAPIProtocol) async -> [Video]? {
         do {
             let group = try await api.fetchChannelVideos(channelId: channel.id, continuationToken: nil)
-            return group.videos.isEmpty ? nil : group.videos
+            let videos = group.videos.named(after: Channel(id: channel.id, title: channel.title))
+            return videos.isEmpty ? nil : videos
         } catch {
             return nil
         }

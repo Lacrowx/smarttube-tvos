@@ -75,6 +75,18 @@ struct RecordedAnswerTests {
         expectNoProblem()
     }
 
+    @Test("A channel's Videos tab: the cards name no channel, so their first row is the views and the date")
+    func channelVideos() async throws {
+        let page = try await api("channel-videos").fetchChannelVideos(channelId: "UCx")
+
+        #expect(page.videos.map(\.channelTitle) == ["", "", ""])
+        #expect(page.videos.map(\.viewCount) == [365_000, 21_000, 14_000])
+        #expect(page.videos.map(\.publishedTimeText) == ["1 month ago", "1 month ago", "1 month ago"])
+        #expect(page.videos.map(\.duration) == [1_681, 280, 7_482])
+        #expect(page.nextPageToken == "token AV")
+        expectNoProblem()
+    }
+
     @Test("Playlist")
     func playlist() async throws {
         let playlist = try await api("playlist").fetchPlaylistVideos(playlistId: "PL1")

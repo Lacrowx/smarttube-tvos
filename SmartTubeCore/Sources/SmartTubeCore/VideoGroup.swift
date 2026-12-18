@@ -69,6 +69,19 @@ public struct Channel: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
+extension [Video] {
+    /// With `channel` filled in where a video names none: the cards of a channel's Videos tab don't.
+    func named(after channel: Channel) -> [Video] {
+        map { video in
+            guard video.channelTitle.isEmpty else { return video }
+            var named = video
+            named.channelTitle = channel.title
+            named.channelId = video.channelId ?? channel.id
+            return named
+        }
+    }
+}
+
 // MARK: - PlaylistInfo
 
 public struct PlaylistInfo: Identifiable, Hashable, Codable, Sendable {

@@ -48,10 +48,10 @@ public final class ChannelViewModel {
             }
             videos = []
             if let grid, !grid.videos.isEmpty {
-                videos.appendNew(grid.videos)
+                videos.appendNew(grid.videos.named(after: ch))
                 nextPageToken = grid.nextPageToken
                 // No card shows, so none would ask for the next page.
-                if displayedVideos.isEmpty { try await fetchNextPages(channelId: ch.id) }
+                if displayedVideos.isEmpty { try await fetchNextPages(of: ch) }
             } else {
                 // No Videos tab (or the request failed): show what Home has, as before.
                 videos.appendNew(home.videos)
@@ -76,25 +76,25 @@ public final class ChannelViewModel {
     }
 
     func loadMoreAsync() async {
-        guard let id = channel?.id, nextPageToken != nil, !isLoading else { return }
+        guard let channel, nextPageToken != nil, !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         do {
-            try await fetchNextPages(channelId: id)
+            try await fetchNextPages(of: channel)
         } catch {
             self.error = error
         }
     }
 
     /// Fetches the next page, and the one after while a page adds no shown video.
-    private func fetchNextPages(channelId: String) async throws {
+    private func fetchNextPages(of channel: Channel) async throws {
         var hiddenPages = 0
         while let token = nextPageToken {
             let group = try await retryWithBackoff(label: "ChannelVM") {
-                try await api.fetchChannelVideos(channelId: channelId, continuationToken: token)
+                try await api.fetchChannelVideos(channelId: channel.id, continuationToken: token)
             }
             let shownBefore = displayedVideos.count
-            videos.appendNew(group.videos)
+            videos.appendNew(group.videos.named(after: channel))
             nextPageToken = group.nextPageToken
             guard displayedVideos.count == shownBefore else { return }
             hiddenPages += 1
