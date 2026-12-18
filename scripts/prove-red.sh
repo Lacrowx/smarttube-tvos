@@ -14,12 +14,12 @@ trap 'git worktree remove --force "$wt" >/dev/null 2>&1 || true; rm -rf "$tmp"' 
 
 if [[ -n "$commit" ]]; then
     base="$(git rev-parse "$commit^")"
-    changed() { git diff --name-only "$base" "$commit"; }
+    changed() { git diff --name-only --no-renames "$base" "$commit"; }
     in_change() { git cat-file -e "$commit:$1" 2>/dev/null; }
     from_change() { git show "$commit:$1"; }
 else
     base="$(git rev-parse HEAD)"
-    changed() { git diff --name-only HEAD; git ls-files --others --exclude-standard; }
+    changed() { git diff --name-only --no-renames HEAD; git ls-files --others --exclude-standard; }
     in_change() { [[ -e "$1" ]]; }
     from_change() { cat "$1"; }
 fi
