@@ -162,3 +162,45 @@ struct HistoryParsingTests {
         #expect(!video.isShort)
     }
 }
+
+// MARK: - Helpers
+
+private func makeTileResponse(
+    videoId: String,
+    useInnertubeWrapper: Bool,
+    useNavigation: Bool
+) -> [String: Any] {
+    let onSelectCommand: [String: Any]
+    if useInnertubeWrapper {
+        onSelectCommand = ["innertubeCommand": ["watchEndpoint": ["videoId": videoId]]]
+    } else if !useNavigation {
+        onSelectCommand = ["watchEndpoint": ["videoId": videoId]]
+    } else {
+        onSelectCommand = [:]
+    }
+
+    var tileRenderer: [String: Any] = [
+        "contentType": "TILE_CONTENT_TYPE_VIDEO",
+        "onSelectCommand": onSelectCommand,
+        "metadata": ["tileMetadataRenderer": ["title": ["simpleText": "Test Video"]]],
+    ]
+    if useNavigation {
+        tileRenderer["navigationEndpoint"] = ["watchEndpoint": ["videoId": videoId]]
+    }
+
+    return [
+        "contents": [
+            "sectionListRenderer": [
+                "contents": [
+                    [
+                        "itemSectionRenderer": [
+                            "contents": [
+                                ["tileRenderer": tileRenderer]
+                            ]
+                        ]
+                    ]
+                ]
+            ]
+        ]
+    ]
+}
