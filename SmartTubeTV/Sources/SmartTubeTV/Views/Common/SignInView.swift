@@ -31,7 +31,11 @@ public struct SignInView: View {
         }
         .alert("Sign-In Failed", isPresented: $showError, presenting: auth.error) { _ in
             Button("Try Again") { Task { await auth.beginSignIn() } }
-            Button("Cancel", role: .cancel) { auth.error = nil }
+            // The failed sign-in left no code to show, only a spinner with nothing to press.
+            Button("Cancel", role: .cancel) {
+                auth.error = nil
+                dismiss()
+            }
         } message: { err in
             Text(err.localizedDescription)
         }
