@@ -23,7 +23,10 @@ extension PlaybackViewModel {
         guard !Task.isCancelled else { return }
         await showRelatedVideos(nextInfo?.relatedVideos ?? [], of: load)
         guard !Task.isCancelled else { return }
-        apply(nextInfo, to: load)
+        if let nextInfo { apply(nextInfo, to: load) }
+        if hasAuthToken {
+            Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
+        }
         // `hasNext` is settled now: without this the Next button only shows when it was already
         // true at the start (playlist videos).
         updateNowPlayingInfo()
@@ -68,8 +71,8 @@ extension PlaybackViewModel {
         }
         let fetched = await sponsorBlock.fetchSegments(videoId: videoId, categories: categories)
         await preloadCache.store(sponsorSegments: fetched, for: videoId)
-        guard !Task.isCancelled else { return }
-        applySponsorSegments(fetched ?? [], to: load)
+        guard let fetched, !Task.isCancelled else { return }
+        applySponsorSegments(fetched, to: load)
         playerLog.notice(
             "[sponsorBlock] phase2 applied \(load.sponsorBlock.sponsorSegments.count) segments for \(videoId)")
     }
@@ -99,19 +102,18 @@ extension PlaybackViewModel {
         return cachedNext
     }
 
-    /// Shows `related`, or what a search for the title finds when there are none, and settles
-    /// whether there is a next video.
+    /// Shows `related`, or, when there are none and the load shows none yet, what a search for the
+    /// title finds; and settles whether there is a next video.
     private func showRelatedVideos(_ related: [Video], of load: PlaybackSession) async {
         if !related.isEmpty {
             load.fetchedRelatedVideos = related.filter { $0.id != load.video.id }
-            load.hasNext = !relatedVideos(of: load).isEmpty
-        } else if !load.video.title.isEmpty {
+        } else if load.fetchedRelatedVideos.isEmpty, !load.video.title.isEmpty {
             let found = try? await api.search(query: load.video.title)
             guard !Task.isCancelled else { return }
             let others = (found?.videos ?? []).filter { $0.id != load.video.id }
             load.fetchedRelatedVideos = Array(others.prefix(InnerTubeClients.maxVideoResults))
-            load.hasNext = !relatedVideos(of: load).isEmpty
         }
+        load.hasNext = !relatedVideos(of: load).isEmpty
         // The queue goes on even without related videos.
         if !load.hasNext, load.video.playlistId == CurrentQueueStore.playlistID,
             let index = load.video.playlistIndex
@@ -122,18 +124,15 @@ extension PlaybackViewModel {
         }
     }
 
-    private func apply(_ nextInfo: NextInfo?, to load: PlaybackSession) {
-        if let status = nextInfo?.likeStatus { load.likeDislike.setLikeStatus(status) }
-        load.likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
-        load.publishedAt = nextInfo?.publishedAt
-        load.nextTitle = nextInfo?.title
-        load.nextDescription = nextInfo?.description
-        load.reportedSubscription = nextInfo?.isSubscribed
-        if hasAuthToken {
-            Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
-        }
-        if let chapters = nextInfo?.chapters, !chapters.isEmpty { load.chapters = chapters }
-        playerLog.notice("[chapters] \(nextInfo?.chapters.count ?? -1) for \(load.video.id)")
+    private func apply(_ nextInfo: NextInfo, to load: PlaybackSession) {
+        load.likeDislike.setLikeStatus(nextInfo.likeStatus)
+        load.likeDislike.beginCounts(youTubeLikes: nextInfo.likeCount)
+        load.publishedAt = nextInfo.publishedAt
+        load.nextTitle = nextInfo.title
+        load.nextDescription = nextInfo.description
+        load.reportedSubscription = nextInfo.isSubscribed
+        if !nextInfo.chapters.isEmpty { load.chapters = nextInfo.chapters }
+        playerLog.notice("[chapters] \(nextInfo.chapters.count) for \(load.video.id)")
     }
 
     // MARK: - End cards

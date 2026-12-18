@@ -83,6 +83,30 @@ extension CurrentQueueStoreSharedSuites {
             await vm.session.loadTask?.value
         }
 
+        @Test("A re-opened video keeps what it showed when the requests fail this time")
+        func failedRequestsKeepWhatIsThere() async {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            let video = PlaybackFixtures.video("v")
+            vm.currentVideo = video
+            let load = vm.session
+            load.fetchedRelatedVideos = [PlaybackFixtures.video("related")]
+            load.chapters = [Chapter(title: "Intro", startTime: 0)]
+            load.nextTitle = "English title"
+            load.publishedAt = Date(timeIntervalSince1970: 1_000)
+            load.likeDislike.beginCounts(youTubeLikes: 12)
+
+            await vm.loadAsyncPhase2(
+                video: video, cached: await FakePreloadCache().consume(videoId: "v"),
+                info: PlaybackFixtures.streamlessInfo("v", from: "iOS"), tracking: nil, sponsorCached: true)
+
+            #expect(load.fetchedRelatedVideos.map(\.id) == ["related"])
+            #expect(load.hasNext)
+            #expect(load.chapters.map(\.title) == ["Intro"])
+            #expect(load.nextTitle == "English title")
+            #expect(load.publishedAt == Date(timeIntervalSince1970: 1_000))
+            #expect(load.likeDislike.voteCounts?.likes == 12)
+        }
+
         @Test("Related videos from a search that ends after the next load started are dropped")
         func staleSearchResultsAreDropped() async {
             let api = FakePlaybackAPI()
