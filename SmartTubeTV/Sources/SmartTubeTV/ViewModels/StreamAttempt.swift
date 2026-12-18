@@ -22,7 +22,7 @@ struct StreamAttempt: Equatable, Sendable, CustomStringConvertible {
         /// An HLS playlist the preload cache received while the composition ran: "/HLS-late".
         case lateHLS
         /// Separate video and audio files composed into one item. Labelled like the whole
-        /// answer; its log lines add "/adaptive".
+        /// answer.
         case composition
         /// The progressive (muxed) file: "/muxed".
         case muxed

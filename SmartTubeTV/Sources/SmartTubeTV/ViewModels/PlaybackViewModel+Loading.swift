@@ -52,7 +52,7 @@ extension PlaybackViewModel {
             // The parked item plays on, so its session (route, answers) stays, under a new
             // generation: tasks still running for the last load must not write this one's state.
             session.generation &+= 1
-            session.restartClock()
+            session.reopen()
             logStep("re-opened the parked item")
             parkedVideoId = nil
             currentVideo = video

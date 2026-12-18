@@ -97,7 +97,9 @@ final class PlaybackSession {
     }
 
     /// The parked item is re-opened: the start latency is measured again from now.
-    func restartClock() {
+    func reopen() {
+        // A reload the close cut short kept it for an item that never came.
+        savedPositionToRestore = nil
         videoLoadStartedAt = Date()
         timeToPlayMs = 0
         timeToHighQualityMs = 0

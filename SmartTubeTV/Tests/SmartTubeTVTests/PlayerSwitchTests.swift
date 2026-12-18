@@ -335,6 +335,59 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
+        /// Closes the video while `work` is held, opens it again, then lets the old work go on with
+        /// `release`: the video must play on as if that had never been.
+        private func reopen(
+            _ player: ScriptedPlayer, during work: Task<Void, Never>?, release: () async -> Void
+        ) async {
+            let vm = player.vm
+            let item = vm.player.currentItem
+            let items = player.statuses.items.count
+            let formats = vm.availableFormats.map(\.label)
+            let route = vm.route?.description
+            vm.stop()
+            // The player's news of the pause comes a moment later.
+            await waitUntil { vm.player.timeControlStatus == .paused }
+            for _ in 0..<20 { await Task.yield() }
+            vm.load(video: video)
+            let asked = await player.playerRequests(for: videoId)
+            await release()
+            await work?.value
+
+            #expect(vm.player.currentItem === item && player.statuses.items.count == items)
+            #expect(vm.isPlaying && vm.player.rate == 1)
+            #expect(!vm.isLoading && !vm.isQualityChangePending)
+            #expect(vm.availableFormats.map(\.label) == formats)
+            #expect(vm.route?.description == route)
+            #expect(vm.session.savedPositionToRestore == nil)
+            #expect(vm.error == nil)
+            #expect(await player.playerRequests(for: videoId) == asked)
+            vm.close()
+        }
+
+        @Test("A reload from before the video was closed changes nothing once it is open again")
+        func reopenDuringReload() async throws {
+            let player = try await playing(.composition)
+            await player.api.hold("VisionOS \(videoId)")
+            try failMidPlay(player)
+            let reload = player.vm.session.exhaustiveRetryTask
+
+            await player.api.requestArrived("VisionOS \(videoId)")
+
+            await reopen(player, during: reload) { await player.api.release("VisionOS \(videoId)") }
+        }
+
+        @Test("Nor does a quality pick from before")
+        func reopenDuringQualitySwitch() async throws {
+            let (player, lower) = try await playingFiles()
+            await player.tracks.gate.hold("tracks 2")
+            player.vm.selectFormat(lower)
+            let pick = player.vm.qualityManager.qualityTask
+            await player.tracks.gate.arrival(at: "tracks 2")
+
+            await reopen(player, during: pick) { await player.tracks.gate.release("tracks 2") }
+        }
+
         @Test("One whose item failed meanwhile, or was never ready, is loaded anew", arguments: [true, false])
         func reopenWithoutAReadyItem(hadPlayed: Bool) async throws {
             let player = ScriptedPlayer(items: [hadPlayed ? .ready : .neverReady, .ready], passing: [])
