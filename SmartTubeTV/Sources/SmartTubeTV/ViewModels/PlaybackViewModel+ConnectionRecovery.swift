@@ -82,10 +82,10 @@ extension PlaybackViewModel {
             load.logStep("[recovery] \(mirror.host() ?? "?") isn't faster: \(Int(speed / 1000)) kbit/s")
             return
         }
-        guard !Task.isCancelled, isPlaying, player.currentItem === item else { return }
+        guard !Task.isCancelled, load.isPlaying, player.currentItem === item else { return }
         load.logStep("[recovery] \(host) → \(mirror.host() ?? "?") at \(Int(speed / 1000)) kbit/s")
         StreamHosts.shared.markSlow(host)
-        load.savedPositionToRestore = currentTime
+        load.savedPositionToRestore = load.currentTime
         load.videoLoadStartedAt = Date()
         // Keeps the position while the new item isn't ready.
         let hold = beginPositionHold()

@@ -53,7 +53,7 @@ extension PlaybackViewModel {
         for load: PlaybackSession, seekTo seekTime: TimeInterval = 0, liveToggle: Bool = false
     ) async {
         guard isAudioOnlyMode else { return }
-        guard let info = playerInfo else { return }
+        guard let info = load.playerInfo else { return }
 
         // Live streams have no adaptive audio-only URL. Leave HLS path untouched.
         guard !info.video.isLive else {
@@ -129,9 +129,9 @@ extension PlaybackViewModel {
             load.logStep("✅ [audio-only] ready")
             if startTime > 0 { seek(to: startTime) }
             player.rate = Float(effectivePlaybackSpeed)
-            isPlaying = true
+            load.isPlaying = true
             loadAudioTracks(from: item)
-            isLoading = false
+            load.isLoading = false
         case .failed, .timedOut:
             logFailure(outcome, label: "audio-only", in: load)
             await audioOnlyItemFailed(of: load, startedAt: startTime, liveToggle: liveToggle)
@@ -151,7 +151,7 @@ extension PlaybackViewModel {
         }
         // The audio item replaced the video's: back to that where audio stopped, as
         // turning audio-only off does.
-        await returnToVideo(of: load, at: currentTime > 0 ? currentTime : startTime)
+        await returnToVideo(of: load, at: load.currentTime > 0 ? load.currentTime : startTime)
     }
 
     /// Puts the video's own item back in place of the audio item, at `time`: whatever route
@@ -162,7 +162,7 @@ extension PlaybackViewModel {
         guard let videoItem = load.videoItemBeforeAudioOnly,
             environment.itemStatuses.status(of: videoItem) != .failed
         else {
-            if isLoading {
+            if load.isLoading {
                 load.savedPositionToRestore = time
                 reloadAfterPrimaryFailure(of: load, error: load.videoItemBeforeAudioOnly?.error)
             } else {
@@ -172,7 +172,7 @@ extension PlaybackViewModel {
         }
         load.videoItemBeforeAudioOnly = nil
         guard awaitsQualityRamp(videoItem) else {
-            putBack(videoItem, at: time, playing: isPlaying)
+            putBack(videoItem, at: time, playing: load.isPlaying)
             loadAudioTracks(from: videoItem)
             return
         }
@@ -181,7 +181,7 @@ extension PlaybackViewModel {
         install(videoItem, for: load) { [weak self] in
             self?.regularItem(videoItem, for: load, label: label, became: $0)
         }
-        if isPlaying { player.rate = Float(effectivePlaybackSpeed) }
+        if load.isPlaying { player.rate = Float(effectivePlaybackSpeed) }
     }
 
     /// Fetches player info with the android_vr client and retries loading the audio URL.

@@ -32,8 +32,6 @@ extension PlaybackViewModel {
         isClosed = false
         // A pick (a related video, Previous) replaces the countdown to the recommendation.
         cancelUpNext()
-        loadOriginalTitle(of: video.id)
-        loadDeArrowTitle(of: video.id)
         // Cancel the previous load's tasks so we never have two concurrent API fetches for
         // the same (or different) video running at the same time.
         session.cancelTasks()
@@ -50,6 +48,7 @@ extension PlaybackViewModel {
             logStep("re-opened the parked item")
             parkedVideoId = nil
             currentVideo = video
+            loadTitles(of: session)
             isLoading = false
             isPlaying = false
             videoEnded = false
@@ -70,9 +69,10 @@ extension PlaybackViewModel {
             isPlaying = true
             return
         }
-        session.end()
-        let previousVideo = currentVideo
-        session = PlaybackSession(of: video, generation: session.generation &+ 1)
+        let last = session
+        last.end()
+        session = PlaybackSession(of: video, generation: last.generation &+ 1, api: api)
+        loadTitles(of: session)
         // Different video or parked item expired — clear parked state and tear down old item.
         if parkedVideoId != nil {
             stage.removeItem()
@@ -82,12 +82,10 @@ extension PlaybackViewModel {
         // Report watchtime for the video being replaced before tearing it down.
         // This is the only opportunity when switching via load() directly (e.g. autoplay),
         // since stop()/suspend() are not called in that path.
-        if settings.historyState == .enabled, duration > 0 {
-            let pos = self.currentTime
-            let dur = self.duration
+        if settings.historyState == .enabled, last.duration > 0 {
             let flush = tracker.transition(
                 to: video.id, cpn: InnerTubeAPI.generateCPN(),
-                flushPosition: pos, flushDuration: dur)
+                flushPosition: last.currentTime, flushDuration: last.duration)
             Task { await flush() }
         } else {
             tracker.transition(
@@ -105,39 +103,16 @@ extension PlaybackViewModel {
         // is not visible while the next video is loading.
         player.pause()
         stage.removeItem()
-        isPlaying = false
-        videoEnded = false
-        wasPlayingBeforeSuspend = false
-        currentTime = 0
-        duration = 0
-        error = nil
-        playerInfo = nil
-        publishedAt = nil
-        nextTitle = nil
-        nextDescription = nil
-        // The last video's vote and like count go now, not when this one's arrive.
-        likeDislike.setLikeStatus(.none)
-        likeDislike.beginCounts(youTubeLikes: nil)
         controlsVisible = false
         controlsTimer?.cancel()
-        chapters = []
-        // Next, shuffle and Related must not use the last video's list while this one loads,
-        // nor after its load fails; a queue with a next item turns Next back on below.
-        relatedVideos = []
-        hasNext = false
         sponsorBlockManager.reset()
         captionsManager.reset()
         audioManager.reset()
-        endCards = []
 
         // A reload of the same video is no step back.
-        if addingCurrentToHistory, let previousVideo, previousVideo.id != video.id {
-            history.append(previousVideo)
+        if addingCurrentToHistory, last.hasVideo, last.video.id != video.id {
+            history.append(last.video)
         }
-        // Lets checkWrongVideoOnFirstPlay() detect a stale task swapping currentVideo before readyToPlay.
-        intendedVideoId = video.id
-        intendedVideoTitle = video.title
-        pendingWrongVideoCheck = true
         hasPrevious = !history.isEmpty
         qualityManager.reset()
         AVAssetTrackCache.shared.clear()
@@ -162,7 +137,7 @@ extension PlaybackViewModel {
         // Re-establish rateObserver: suspend() invalidates it and load() may run without resume().
         setupRateObserver()
         setupPlaybackFailureObservers()
-        isLoading = true
+        load.isLoading = true
         // isLoading = false is set in the .readyToPlay observer so the spinner stays until the first frame is ready
         // (#53).
         playerLog.notice(
@@ -258,7 +233,7 @@ extension PlaybackViewModel {
                 playerLog.notice("[loadAsync] superseded: discarding playerInfo for \(load.video.id)")
                 return
             }
-            playerInfo = info
+            load.playerInfo = info
             load.iOSAnswered = !isVisionOSInfo && !load.blockedWithoutHLS
             availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
             load.logStep(
@@ -383,7 +358,7 @@ extension PlaybackViewModel {
         } catch {
             // A load replaced or stopped meanwhile leaves the spinner and error to the next one.
             guard isCurrentLoad(load) else { return }
-            isLoading = false
+            load.isLoading = false
             // Ignore CancellationError — it is expected when stop() or a new load()
             // cancels an in-flight loadTask. Surfacing it would show a spurious error
             // banner on the next video open.
@@ -426,7 +401,7 @@ extension PlaybackViewModel {
                     await self?.exhaustiveRetry(for: load, originalError: error)
                 }
             } else {
-                self.error = error
+                load.error = error
             }
         }
     }

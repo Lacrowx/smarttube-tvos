@@ -11,13 +11,86 @@ private let playerLog = AppLogger(category: "Player")
 @MainActor
 @Observable
 final class PlaybackSession {
-    /// What the player opened; without an ID before the first load.
+    /// What the player opened; `noVideo` before the first load.
     var video: Video
+    static let noVideo = Video(id: "", title: "", channelTitle: "")
+    var hasVideo: Bool { !video.id.isEmpty }
     /// The number its log lines and journal entries carry (`LoadGeneration`): one more than the
     /// load before it, and again one more when its parked item is re-opened.
     @ObservationIgnored var generation: Int
     /// What plays the video (`PlaybackRoute`); nil until a route's item starts.
     var route: PlaybackRoute?
+
+    // MARK: On screen
+
+    /// The answer that plays, or is about to.
+    var playerInfo: PlayerInfo? {
+        // A video opened from the Top Shelf was recorded in the device history by ID alone.
+        didSet { if let video = playerInfo?.video { LocalWatchHistoryStore.shared.fillIn(video) } }
+    }
+    /// When the video was published, from its `/next` response. The `Video` the player
+    /// was opened with may not know (opened from the Top Shelf, or a history entry).
+    var publishedAt: Date?
+    /// The title and description from the `/next` response, in English like the feeds' titles.
+    var nextTitle: String?
+    var nextDescription: String?
+    /// The title the video was uploaded with, once `OriginalTitles` has it (see `displayTitle`).
+    var originalTitle: String?
+    var chapters: [Chapter] = []
+    /// The related videos as fetched, also those Settings hide.
+    var fetchedRelatedVideos: [Video] = []
+    var hasNext = false
+    /// The account's vote and the video's like count.
+    let likeDislike: LikeDislikeController
+    /// What the signed-in `/next` response said about subscribing to the video's channel.
+    var reportedSubscription: Bool?
+    /// The video's end-screen cards; `endScreenCards` are the ones the player offers now.
+    var endCards: [EndCard] = [] {
+        didSet { updateEndScreen(at: currentTime) }
+    }
+    /// Playback has reached the creator's end screen (kept here so that views showing the cards
+    /// don't redraw on every time tick).
+    private(set) var endScreenStarted = false
+    /// The end card the remote has highlighted in the end-screen bubble.
+    var endScreenPick: Int?
+    /// Up or Down led off the cards: both belong to AVKit's controls again.
+    @ObservationIgnored var leftEndScreenCards = false
+
+    // MARK: Playback
+
+    var isLoading = false {
+        didSet { if !isLoading { retryStatusMessage = nil } }
+    }
+    /// Short user-facing message shown under the loading spinner when the player
+    /// enters the multi-phase stream-negotiation fallback chain. `nil` while the
+    /// fast path is still in-flight or after loading completes.
+    var retryStatusMessage: String?
+    var isPlaying = false {
+        didSet {
+            #if DEBUG
+            // Cross-process Darwin notification for UI-test timing.
+            // XCTDarwinNotificationExpectation in TVVideoPlaybackBenchmarkUITests receives
+            // this within ~1 ms when playback starts, bypassing XCTest's ~1.2 s
+            // accessibility-settle delay. Debug builds only: nothing else listens.
+            guard isPlaying, !oldValue else { return }
+            CFNotificationCenterPostNotification(
+                CFNotificationCenterGetDarwinNotifyCenter(),
+                CFNotificationName("com.void.smarttube.player.ready" as CFString),
+                nil, nil, true
+            )
+            #endif
+        }
+    }
+    var videoEnded = false
+    var currentTime: TimeInterval = 0
+    var duration: TimeInterval = 0
+    /// True if playback was active when `suspend()` was last called.
+    /// Used by `PlayerView.onAppear` to decide whether to resume after a
+    /// sheet dismissal — prevents overriding an intentional user pause.
+    var wasPlayingBeforeSuspend = false
+    var error: Error? {
+        didSet { if let error { log(error) } }
+    }
 
     // MARK: Progress
 
@@ -127,9 +200,13 @@ final class PlaybackSession {
     /// Watches the playing item for stalls (`PlaybackViewModel.observeStalls(of:for:)`).
     @ObservationIgnored var stallObserverTask: Task<Void, Never>?
 
-    init(of video: Video = Video(id: "", title: "", channelTitle: ""), generation: Int = 0) {
+    init(of video: Video, generation: Int, api: any InnerTubeAPIProtocol) {
         self.video = video
         self.generation = generation
+        likeDislike = LikeDislikeController(
+            api: api,
+            logError: { msg in playerLog.error("[likeDislike] \(msg)") }
+        )
     }
 
     /// Starts the load itself, also from a task `load()` has just ended (autoplay's).
@@ -179,6 +256,54 @@ final class PlaybackSession {
     func forgetVisionOSAnswer() {
         tvCodecInfoFetch?.cancel()
         tvCodecInfoFetch = nil
+    }
+
+    /// Notes where playback is: whether the creator's end screen shows.
+    func updateEndScreen(at time: TimeInterval) {
+        let started = !EndScreen.cards(endCards, at: time).isEmpty
+        guard started != endScreenStarted else { return }
+        endScreenStarted = started
+        endScreenPick = nil
+        leftEndScreenCards = false
+    }
+
+    private func log(_ error: Error) {
+        let nsError = error as NSError
+        // Transient connectivity errors are expected in poor-network conditions and are
+        // not actionable. Logging them as errors flooded the log — skip them.
+        //   -1    = unknown (generic network failure, same signal as below)
+        //   -999  = request cancelled (AVPlayer or URLSession cancelled in-flight
+        //           request — user navigated away or a superseded task was cancelled)
+        //   -1001 = request timed out (slow server or poor connectivity)
+        //   -1005 = network connection lost
+        //   -1009 = device offline
+        //   -1202 = invalid/untrusted certificate (SSL inspection proxy, user-side issue)
+        let transientCodes = [-1, -999, -1001, -1005, -1009, -1202]
+        guard !(nsError.domain == NSURLErrorDomain && transientCodes.contains(nsError.code)) else {
+            return
+        }
+        // APIError.unavailable means YouTube's server returned a known-unplayable status
+        // (bot-detection, rate-limit, private/members-only, region block, cipher-protected
+        // URLs). These are never app bugs — don't log them as player errors.
+        // Pattern-match directly on the type rather than relying on NSError.code
+        // (which shifts when enum cases are reordered).
+        // APIError.ipBlocked is logged in the loading path — skip double-logging here.
+        if let apiError = error as? APIError {
+            if case .unavailable = apiError { return }
+            if case .ipBlocked = apiError { return }
+        }
+        playerLog.logError(
+            error,
+            context: [
+                "video_id": video.id,
+                "video_title": video.title,
+                "stream_url": playingStreamURL?.logDescription ?? "none",
+                "error_message": error.localizedDescription,
+                "error_domain": nsError.domain,
+                "error_code": "\(nsError.code)",
+                "retry_attempts": "\(retryAttempts)",
+                "current_time": "\(Int(currentTime))s",
+            ])
     }
 
     /// The parked item is re-opened: the start latency is measured again from now, and a reload

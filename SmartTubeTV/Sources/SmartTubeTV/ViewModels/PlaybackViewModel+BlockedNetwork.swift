@@ -215,7 +215,7 @@ extension PlaybackViewModel {
             server.stop()
             return false
         }
-        playerInfo = info
+        load.playerInfo = info
         availableCaptions = info.captionTracks
         autoApplyCaptionPreference(tracks: info.captionTracks)
         load.lastAttemptedStreamURL = ladder.first?.url

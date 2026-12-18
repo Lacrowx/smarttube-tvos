@@ -8,27 +8,25 @@ extension PlaybackViewModel {
         if settings.deArrowEnabled, let title = current.deArrowTitle ?? deArrow.cached(current.id)?.title {
             return title
         }
-        if let originalTitle, originalTitle.videoId == current.id { return originalTitle.title }
+        if let originalTitle = session.originalTitle { return originalTitle }
         if let cached = OriginalTitles.shared.cached(current.id) { return cached }
         if !current.title.isEmpty { return current.title }
         return nextTitle ?? playerInfo?.video.title ?? ""
     }
 
-    func loadOriginalTitle(of videoId: String) {
-        guard OriginalTitles.shared.cached(videoId) == nil else { return }
-        Task {
-            guard let title = await OriginalTitles.shared.load(videoId) else { return }
-            originalTitle = (videoId, title)
+    func loadTitles(of load: PlaybackSession) {
+        let videoId = load.video.id
+        if OriginalTitles.shared.cached(videoId) == nil {
+            Task {
+                guard let title = await OriginalTitles.shared.load(videoId) else { return }
+                load.originalTitle = title
+            }
         }
-    }
-
-    func loadDeArrowTitle(of videoId: String) {
         guard settings.deArrowEnabled else { return }
         Task {
-            guard let title = await deArrow.branding(for: videoId)?.title, !isClosed, currentVideo?.id == videoId
-            else { return }
-            currentVideo?.deArrowTitle = title
-            updateNowPlayingInfo()
+            guard let title = await deArrow.branding(for: videoId)?.title else { return }
+            load.video.deArrowTitle = title
+            if isCurrentLoad(load) { updateNowPlayingInfo() }
         }
     }
 }

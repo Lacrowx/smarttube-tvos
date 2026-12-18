@@ -18,7 +18,7 @@ extension PlaybackViewModel {
             seek(to: pos)
         }
         loadAudioTracks(from: item)
-        isLoading = false
+        load.isLoading = false
     }
 
     /// Takes `item`'s duration: the API metadata may be missing or wrong, and a duration of 0
@@ -27,12 +27,12 @@ extension PlaybackViewModel {
     private func adoptDuration(of item: AVPlayerItem, for load: PlaybackSession) {
         let itemDuration = item.duration.seconds
         if itemDuration.isFinite && itemDuration > 0 {
-            let previous = duration
-            duration = itemDuration
+            let previous = load.duration
+            load.duration = itemDuration
             playerLog.notice(
                 "[duration] updated from AVPlayerItem: \(String(format: "%.1f", itemDuration))s (was \(String(format: "%.1f", previous))s from metadata)"
             )
-        } else if duration == 0 {
+        } else if load.duration == 0 {
             load.durationObserverTask?.cancel()
             // Holds neither the view model nor the item while waiting: a live stream never
             // reports a duration, and this must not keep a closed player alive.
@@ -40,8 +40,8 @@ extension PlaybackViewModel {
                 guard let durations = item?.firstValidDurationStream else { return }
                 for await seconds in durations {
                     guard let self, let item, !Task.isCancelled, item === self.player.currentItem else { return }
-                    let previous = self.duration
-                    self.duration = seconds
+                    let previous = load.duration
+                    load.duration = seconds
                     playerLog.notice(
                         "[duration] deferred KVO update: \(String(format: "%.1f", seconds))s (was \(String(format: "%.1f", previous))s)"
                     )

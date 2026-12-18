@@ -36,7 +36,7 @@ extension PlaybackViewModel {
             playerLog.notice("[\(label)] another load came for \(load.video.id) — leaving the player alone")
             return false
         }
-        playerInfo = info
+        load.playerInfo = info
         // Never reduce quality options for adaptive/HLS streams — preserve the richest set seen.
         // Exception: the muxed fallback always resets availableFormats to
         // the muxed-only formats. This prevents stale rqh=1-blocked adaptive formats from

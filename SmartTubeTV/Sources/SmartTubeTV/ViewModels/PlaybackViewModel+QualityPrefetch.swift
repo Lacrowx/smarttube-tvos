@@ -31,11 +31,11 @@ extension PlaybackViewModel {
                 playerLog.notice("[prefetch] AndroidVR returned no adaptive audio — playerInfo not upgraded")
                 return
             }
-            guard playerInfo?.bestAdaptiveAudioURL == nil else {
+            guard load.playerInfo?.bestAdaptiveAudioURL == nil else {
                 playerLog.notice("[prefetch] playerInfo already upgraded or video changed — discarding prefetch result")
                 return
             }
-            playerInfo = vrInfo
+            load.playerInfo = vrInfo
             let vrFormats = PlaybackQualityManager.deduplicatedVideoFormats(vrInfo.formats)
             let maxCurrentH = availableFormats.map(\.height).max() ?? 0
             let maxVRH = vrFormats.map(\.height).max() ?? 0

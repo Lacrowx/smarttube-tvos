@@ -24,7 +24,7 @@ extension PlaybackViewModel {
                 // or a stale value. currentTime is restored by qualityItemDidBecomeReady.
                 guard !self.isQualityChangePending else { return }
                 self.currentTime = seconds
-                self.updateEndScreen(at: seconds)
+                self.session.updateEndScreen(at: seconds)
                 self.checkSponsorSkip(at: seconds)
                 self.updateCaptionCue(for: seconds)
                 if self.statsForNerdsVisible { self.updateStatsSnapshot() }
@@ -52,9 +52,9 @@ extension PlaybackViewModel {
     /// where it stopped instead of from the top (as SmartTube for Android reloads in place).
     func reloadInPlace(for load: PlaybackSession, originalError: Error?) async {
         guard isCurrentLoad(load) else { return }
-        let isLive = playerInfo?.video.isLive ?? load.video.isLive
+        let isLive = load.playerInfo?.video.isLive ?? load.video.isLive
         load.savedPositionToRestore = ReloadPosition.resume(
-            current: currentTime, pending: load.savedPositionToRestore, isLive: isLive)
+            current: load.currentTime, pending: load.savedPositionToRestore, isLive: isLive)
         if let position = load.savedPositionToRestore {
             load.logStep("[recovery] reload resumes at \(Int(position))s for \(load.video.id)")
         }

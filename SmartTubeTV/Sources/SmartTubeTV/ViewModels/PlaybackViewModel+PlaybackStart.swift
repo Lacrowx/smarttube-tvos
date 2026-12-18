@@ -25,7 +25,7 @@ extension PlaybackViewModel {
         // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure. The
         // audio starts where the load resumes: the saved position `item` hasn't applied yet,
         // else where `item` already is.
-        await loadAudioOnlyItemIfEnabled(for: load, seekTo: load.savedPositionToRestore ?? currentTime)
+        await loadAudioOnlyItemIfEnabled(for: load, seekTo: load.savedPositionToRestore ?? load.currentTime)
         // The audio stream took the position over; `item`, now replaced, never applies it.
         if load.route?.audioOnly == true { load.savedPositionToRestore = nil }
         // Stopped meanwhile, `item` stays parked for a re-open and keeps its route's helpers.
@@ -34,10 +34,10 @@ extension PlaybackViewModel {
         syncDefaultRateWithEffectiveSpeed()
         if load.startsPaused {
             load.startsPaused = false
-            isPlaying = false
+            load.isPlaying = false
         } else {
             player.rate = Float(effectivePlaybackSpeed)
-            isPlaying = true
+            load.isPlaying = true
         }
         updateNowPlayingInfo()
         // Only reschedule the auto-hide timer when controls are already visible: an
@@ -69,7 +69,7 @@ extension PlaybackViewModel {
     }
 
     private func logStall(of load: PlaybackSession) {
-        let t = Int(currentTime)
+        let t = Int(load.currentTime)
         load.logStep(
             "[stall] AVPlayerItemPlaybackStalled at t=\(t)s stall#\(load.stallCount) video=\(load.video.id)"
         )
@@ -84,7 +84,7 @@ extension PlaybackViewModel {
                 "video_id": load.video.id,
                 "stall_at_time": String(t),
                 "stall_count": String(load.stallCount),
-                "video_duration": String(Int(duration)),
+                "video_duration": String(Int(load.duration)),
                 "stall_trigger": "AVPlayerItemPlaybackStalled",
             ])
     }

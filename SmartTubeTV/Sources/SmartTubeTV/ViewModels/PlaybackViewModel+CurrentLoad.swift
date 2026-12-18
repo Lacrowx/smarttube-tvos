@@ -1,3 +1,4 @@
+import Foundation
 import SmartTubeCore
 
 // MARK: - What belongs to the current load
@@ -8,8 +9,8 @@ import SmartTubeCore
 extension PlaybackViewModel {
     /// The current load's video; nil before the first load.
     var currentVideo: Video? {
-        get { session.video.id.isEmpty ? nil : session.video }
-        set { session.video = newValue ?? PlaybackSession().video }
+        get { session.hasVideo ? session.video : nil }
+        set { session.video = newValue ?? PlaybackSession.noVideo }
     }
 
     /// What plays the current video (`PlaybackRoute`); nil until a route's item starts.
@@ -29,5 +30,83 @@ extension PlaybackViewModel {
             if newValue, !session.isQualityChangePending { session.playsAfterQualityChange = player.rate != 0 }
             session.isQualityChangePending = newValue
         }
+    }
+
+    // MARK: What the screen shows
+
+    public internal(set) var playerInfo: PlayerInfo? {
+        get { session.playerInfo }
+        set { session.playerInfo = newValue }
+    }
+    public var publishedAt: Date? { session.publishedAt }
+    var nextTitle: String? { session.nextTitle }
+    var nextDescription: String? { session.nextDescription }
+    public internal(set) var chapters: [Chapter] {
+        get { session.chapters }
+        set { session.chapters = newValue }
+    }
+    /// What Related shows, and Next, shuffle and autoplay pick from.
+    public internal(set) var relatedVideos: [Video] {
+        get { relatedVideos(of: session) }
+        set { session.fetchedRelatedVideos = newValue }
+    }
+    func relatedVideos(of load: PlaybackSession) -> [Video] {
+        FeedFilter(settings, for: .related).apply(load.fetchedRelatedVideos)
+    }
+    public internal(set) var hasNext: Bool {
+        get { session.hasNext }
+        set { session.hasNext = newValue }
+    }
+    public var hasNextChapter: Bool {
+        chapters.contains { $0.startTime > currentTime }
+    }
+    public var likeStatus: LikeStatus { session.likeDislike.likeStatus }
+    public func like() { session.likeDislike.like(videoId: currentVideo?.id) }
+    public func dislike() { session.likeDislike.dislike(videoId: currentVideo?.id) }
+    /// The like count for the player's Like action; `nil` when unknown.
+    var voteCounts: VideoVoteCounts? { session.likeDislike.voteCounts }
+    public internal(set) var endCards: [EndCard] {
+        get { session.endCards }
+        set { session.endCards = newValue }
+    }
+    var endScreenPick: Int? {
+        get { session.endScreenPick }
+        set { session.endScreenPick = newValue }
+    }
+    var leftEndScreenCards: Bool {
+        get { session.leftEndScreenCards }
+        set { session.leftEndScreenCards = newValue }
+    }
+
+    // MARK: Playback
+
+    public internal(set) var isLoading: Bool {
+        get { session.isLoading }
+        set { session.isLoading = newValue }
+    }
+    public var retryStatusMessage: String? { session.retryStatusMessage }
+    public internal(set) var isPlaying: Bool {
+        get { session.isPlaying }
+        set { session.isPlaying = newValue }
+    }
+    public internal(set) var videoEnded: Bool {
+        get { session.videoEnded }
+        set { session.videoEnded = newValue }
+    }
+    public internal(set) var currentTime: TimeInterval {
+        get { session.currentTime }
+        set { session.currentTime = newValue }
+    }
+    public internal(set) var duration: TimeInterval {
+        get { session.duration }
+        set { session.duration = newValue }
+    }
+    public internal(set) var wasPlayingBeforeSuspend: Bool {
+        get { session.wasPlayingBeforeSuspend }
+        set { session.wasPlayingBeforeSuspend = newValue }
+    }
+    public var error: Error? {
+        get { session.error }
+        set { session.error = newValue }
     }
 }

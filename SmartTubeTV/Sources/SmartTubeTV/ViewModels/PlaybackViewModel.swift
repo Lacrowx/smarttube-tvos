@@ -28,52 +28,6 @@ public final class PlaybackViewModel {
 
     // MARK: - State
 
-    public internal(set) var playerInfo: PlayerInfo? {
-        // A video opened from the Top Shelf was recorded in the device history by ID alone.
-        didSet { if let video = playerInfo?.video { LocalWatchHistoryStore.shared.fillIn(video) } }
-    }
-    /// When the playing video was published, from its `/next` response. The `Video` the player
-    /// was opened with may not know (opened from the Top Shelf, or a history entry).
-    public internal(set) var publishedAt: Date?
-    /// The title and description from the `/next` response, in English like the feeds' titles.
-    var nextTitle: String?
-    var nextDescription: String?
-    public internal(set) var isLoading: Bool = false {
-        didSet { if !isLoading { retryStatusMessage = nil } }
-    }
-    /// Short user-facing message shown under the loading spinner when the player
-    /// enters the multi-phase stream-negotiation fallback chain. `nil` while the
-    /// fast path is still in-flight or after loading completes.
-    public internal(set) var retryStatusMessage: String?
-    /// Video ID (and title) that `load(video:)` was last called with. Compared against
-    /// `currentVideo.id` when `isPlaying` fires for the first time in each load cycle
-    /// to detect a wrong-video outcome.
-    var intendedVideoId: String?
-    var intendedVideoTitle: String?
-    /// Set to `true` at the start of each `load()` and cleared on the first
-    /// `isPlaying = true` of that load cycle so the check fires exactly once.
-    var pendingWrongVideoCheck: Bool = false
-    public internal(set) var isPlaying: Bool = false {
-        didSet {
-            guard isPlaying, !oldValue else { return }
-            #if DEBUG
-            // Cross-process Darwin notification for UI-test timing.
-            // XCTDarwinNotificationExpectation in TVVideoPlaybackBenchmarkUITests receives
-            // this within ~1 ms when playback starts, bypassing XCTest's ~1.2 s
-            // accessibility-settle delay. Debug builds only: nothing else listens.
-            CFNotificationCenterPostNotification(
-                CFNotificationCenterGetDarwinNotifyCenter(),
-                CFNotificationName("com.void.smarttube.player.ready" as CFString),
-                nil, nil, true
-            )
-            #endif
-            checkWrongVideoOnFirstPlay()
-        }
-    }
-    public internal(set) var videoEnded: Bool = false
-    public internal(set) var currentTime: TimeInterval = 0
-    public internal(set) var duration: TimeInterval = 0
-
     // MARK: - Forwarding computed properties (views unchanged)
 
     public internal(set) var availableFormats: [VideoFormat] {
@@ -113,106 +67,19 @@ public final class PlaybackViewModel {
         get { audioManager.selectedAudioTrack }
         set { audioManager.selectedAudioTrack = newValue }
     }
-    /// The related videos as fetched, also those Settings hide.
-    private var fetchedRelatedVideos: [Video] = []
-    /// What Related shows, and Next, shuffle and autoplay pick from.
-    public internal(set) var relatedVideos: [Video] {
-        get { FeedFilter(settings, for: .related).apply(fetchedRelatedVideos) }
-        set { fetchedRelatedVideos = newValue }
-    }
-    public internal(set) var chapters: [Chapter] = []
     public internal(set) var hasPrevious: Bool = false
-    public internal(set) var hasNext: Bool = false
-    public var error: Error? {
-        didSet {
-            guard let error else { return }
-            let nsError = error as NSError
-            // Transient connectivity errors are expected in poor-network conditions and are
-            // not actionable. Logging them as errors flooded the log — skip them.
-            //   -1    = unknown (generic network failure, same signal as below)
-            //   -999  = request cancelled (AVPlayer or URLSession cancelled in-flight
-            //           request — user navigated away or a superseded task was cancelled)
-            //   -1001 = request timed out (slow server or poor connectivity)
-            //   -1005 = network connection lost
-            //   -1009 = device offline
-            //   -1202 = invalid/untrusted certificate (SSL inspection proxy, user-side issue)
-            let transientCodes = [-1, -999, -1001, -1005, -1009, -1202]
-            guard !(nsError.domain == NSURLErrorDomain && transientCodes.contains(nsError.code)) else {
-                return
-            }
-            // APIError.unavailable means YouTube's server returned a known-unplayable status
-            // (bot-detection, rate-limit, private/members-only, region block, cipher-protected
-            // URLs). These are never app bugs — don't log them as player errors.
-            // Pattern-match directly on the type rather than relying on NSError.code
-            // (which shifts when enum cases are reordered).
-            // APIError.ipBlocked is logged in the loading path — skip double-logging here.
-            if let apiError = error as? APIError {
-                if case .unavailable = apiError { return }
-                if case .ipBlocked = apiError { return }
-            }
-            playerLog.logError(
-                error,
-                context: [
-                    "video_id": currentVideo?.id ?? "unknown",
-                    "video_title": currentVideo?.title ?? "unknown",
-                    "stream_url": session.playingStreamURL?.logDescription ?? "none",
-                    "error_message": error.localizedDescription,
-                    "error_domain": nsError.domain,
-                    "error_code": "\(nsError.code)",
-                    "retry_attempts": "\(session.retryAttempts)",
-                    "current_time": "\(Int(currentTime))s",
-                ])
-        }
-    }
     public var controlsVisible: Bool = false
-    let likeDislike: LikeDislikeController
     let comments: CommentsController
-    public var likeStatus: LikeStatus { likeDislike.likeStatus }
-    public func like() { likeDislike.like(videoId: currentVideo?.id) }
-    public func dislike() { likeDislike.dislike(videoId: currentVideo?.id) }
-    /// The like count for the player's Like action; `nil` when unknown.
-    var voteCounts: VideoVoteCounts? { likeDislike.voteCounts }
-    /// What the signed-in `/next` response said about subscribing to this video's channel.
-    var reportedSubscription: (videoId: String, subscribed: Bool)?
     public internal(set) var statsForNerdsVisible: Bool = false
     public internal(set) var statsSnapshot: StatsForNerdsSnapshot = .empty
-    /// The video's end-screen cards; `endScreenCards` are the ones the player offers now.
-    public internal(set) var endCards: [EndCard] = [] {
-        didSet {
-            updateEndScreen(at: currentTime)
-            #if DEBUG
-            seekToEndScreenIfTesting()
-            #endif
-        }
-    }
-    /// Playback has reached the creator's end screen (kept here so that views showing the cards
-    /// don't redraw on every time tick).
-    var endScreenStarted = false
-    /// The end card the remote has highlighted in the end-screen bubble.
-    var endScreenPick: Int?
-    /// Up or Down led off the cards: both belong to AVKit's controls again.
-    @ObservationIgnored var leftEndScreenCards = false
     /// When `true`, the player loads only the audio-only adaptive stream and displays
     /// the video thumbnail in place of the player layer. Updated from `AppSettings.audioOnlyMode`.
     public var isAudioOnlyMode: Bool = false
-
-    // MARK: - Audio tracks (forwarded to AudioTrackManager)
-
-    /// True if playback was active when `suspend()` was last called.
-    /// Used by `PlayerView.onAppear` to decide whether to resume after a
-    /// sheet dismissal — prevents overriding an intentional user pause.
-    public internal(set) var wasPlayingBeforeSuspend: Bool = false
-
-    public var hasNextChapter: Bool {
-        chapters.contains { $0.startTime > currentTime }
-    }
 
     // MARK: - History
 
     /// Oldest first.
     var history: [Video] = []
-    /// The title a video was uploaded with, once `OriginalTitles` has it (see `displayTitle`).
-    var originalTitle: (videoId: String, title: String)?
 
     // MARK: - AVPlayer
 
@@ -236,7 +103,7 @@ public final class PlaybackViewModel {
     /// player script (to solve `n`) and the CDN. Nil in the app.
     @ObservationIgnored var tvSignInFormatsForTesting: ((String) async -> PlayerInfo?)?
     /// The state of the current load (`PlaybackSession`), replaced by every `load()`.
-    var session = PlaybackSession()
+    var session: PlaybackSession
     /// `close()` ran and no `load()` since: no task may write state any more.
     @ObservationIgnored var isClosed = false
     var endObserverTask: Task<Void, Never>?
@@ -350,10 +217,7 @@ public final class PlaybackViewModel {
         self.captionsManager = cam
         self.qualityManager = aqm
         self.audioManager = atm
-        self.likeDislike = LikeDislikeController(
-            api: api,
-            logError: { msg in playerLog.error("[likeDislike] \(msg)") }
-        )
+        self.session = PlaybackSession(of: PlaybackSession.noVideo, generation: 0, api: api)
         self.comments = CommentsController(api: api)
 
         player.allowsExternalPlayback = true
@@ -399,11 +263,11 @@ public final class PlaybackViewModel {
         hideObserverTasks = [
             observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
                 guard let videoId = note.userInfo?["videoId"] as? String else { return }
-                owner.fetchedRelatedVideos.removeAll { $0.id == videoId }
+                owner.session.fetchedRelatedVideos.removeAll { $0.id == videoId }
             },
             observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
                 guard let channelId = note.userInfo?["channelId"] as? String else { return }
-                owner.fetchedRelatedVideos.removeAll { $0.channelId == channelId }
+                owner.session.fetchedRelatedVideos.removeAll { $0.channelId == channelId }
             },
         ]
     }
@@ -481,21 +345,6 @@ extension PlaybackViewModel: QualityEventHandler {
 
     func qualitySelectDASHFormat(videoURL: URL, audioURL: URL, seekTo: TimeInterval) async {
         await rebuildCompositionForQuality(videoURL: videoURL, audioURL: audioURL, seekTo: seekTo)
-    }
-
-    // MARK: - Wrong-video detection
-
-    /// Fires once per load() when isPlaying first turns true; logs a mismatch with intendedVideoId.
-    private func checkWrongVideoOnFirstPlay() {
-        guard pendingWrongVideoCheck else { return }
-        pendingWrongVideoCheck = false
-        guard let intended = intendedVideoId,
-            let active = currentVideo,
-            active.id != intended
-        else { return }
-        playerLog.error(
-            "[WrongVideo] MISMATCH at readyToPlay — intended=\(intended) (\((intendedVideoTitle ?? intended).prefix(60))) active=\(active.id) (\(active.title.prefix(60)))"
-        )
     }
 }
 

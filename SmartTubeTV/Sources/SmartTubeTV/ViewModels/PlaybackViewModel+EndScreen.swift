@@ -7,7 +7,7 @@ extension PlaybackViewModel {
     /// The creator's end cards the player offers now: none before the end screen starts, or
     /// with Settings › End Cards off.
     var endScreenCards: [EndCard] {
-        guard settings.endCardsEnabled, endScreenStarted else { return [] }
+        guard settings.endCardsEnabled, session.endScreenStarted else { return [] }
         return EndScreen.offered(endCards)
     }
 
@@ -40,12 +40,12 @@ extension PlaybackViewModel {
         return countsDown ? upNextCountdownSeconds : 0
     }
 
-    func updateEndScreen(at time: TimeInterval) {
-        let started = !EndScreen.cards(endCards, at: time).isEmpty
-        guard started != endScreenStarted else { return }
-        endScreenStarted = started
-        endScreenPick = nil
-        leftEndScreenCards = false
+    /// Keeps the cards for `load`'s end screen.
+    func show(_ cards: [EndCard], of load: PlaybackSession) {
+        load.endCards = cards
+        #if DEBUG
+        if load === session { seekToEndScreenIfTesting() }
+        #endif
     }
 
     /// Left and Right on the remote: the first press highlights the first or last card; Left past

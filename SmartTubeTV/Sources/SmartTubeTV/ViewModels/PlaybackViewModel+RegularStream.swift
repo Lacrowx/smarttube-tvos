@@ -61,7 +61,7 @@ extension PlaybackViewModel {
             let target = initialMaxH > 0 ? "\(initialMaxH)p" : "Auto"
             playerLog.notice("[fast-start] initial ABR hint → 360p (preferred target: \(target))")
         }
-        duration = info.video.duration ?? 0
+        load.duration = info.video.duration ?? 0
         let label = PlaybackRoute(.regular(hls: isHLS)).description
         install(item, for: load) { [weak self] in self?.regularItem(item, for: load, label: label, became: $0) }
 

@@ -4,6 +4,12 @@ import Foundation
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
+extension PlaybackSession {
+    convenience init(of video: Video = PlaybackSession.noVideo, generation: Int = 0) {
+        self.init(of: video, generation: generation, api: FakePlaybackAPI())
+    }
+}
+
 // The load path gets its load passed along. Most tests have one load, the player's: these pass it.
 extension PlaybackViewModel {
     @discardableResult
@@ -44,6 +50,9 @@ extension PlaybackViewModel {
         get { session.durationObserverTask }
         set { session.durationObserverTask = newValue }
     }
+
+    var likeDislike: LikeDislikeController { session.likeDislike }
+    func updateEndScreen(at time: TimeInterval) { session.updateEndScreen(at: time) }
 
     func exhaustiveRetry(video: Video, originalError: Error?) async {
         await exhaustiveRetry(for: session, originalError: originalError)

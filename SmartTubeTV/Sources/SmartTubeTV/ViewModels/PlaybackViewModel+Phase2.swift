@@ -71,43 +71,42 @@ extension PlaybackViewModel {
         guard !Task.isCancelled else { return }
 
         if let nextInfo, !nextInfo.relatedVideos.isEmpty {
-            relatedVideos = nextInfo.relatedVideos.filter { $0.id != load.video.id }
-            hasNext = !relatedVideos.isEmpty
+            load.fetchedRelatedVideos = nextInfo.relatedVideos.filter { $0.id != load.video.id }
+            load.hasNext = !relatedVideos(of: load).isEmpty
         } else {
             let fallbackQuery = load.video.title.isEmpty ? nil : load.video.title
             if let query = fallbackQuery {
                 let searched = try? await api.search(query: query)
-                // A later load may have started while the search ran: these aren't its videos.
-                guard !Task.isCancelled, currentVideo?.id == load.video.id else { return }
-                relatedVideos =
+                guard !Task.isCancelled else { return }
+                load.fetchedRelatedVideos =
                     searched?.videos.filter { $0.id != load.video.id }.prefix(InnerTubeClients.maxVideoResults).map {
                         $0
                     } ?? []
-                hasNext = !relatedVideos.isEmpty
+                load.hasNext = !relatedVideos(of: load).isEmpty
             }
         }
         // If the related-videos fetch resolved hasNext=false but this is a queue
         // video that still has a subsequent item, restore hasNext=true so the
         // next button stays enabled for queue playback.
-        if !hasNext,
+        if !load.hasNext,
             load.video.playlistId == CurrentQueueStore.playlistID,
             let idx = load.video.playlistIndex
         {
             let queueHasNext = await CurrentQueueStore.shared.videoAt(index: idx + 1) != nil
-            guard !Task.isCancelled, currentVideo?.id == load.video.id else { return }
-            hasNext = queueHasNext
+            guard !Task.isCancelled else { return }
+            load.hasNext = queueHasNext
         }
-        if let status = nextInfo?.likeStatus { likeDislike.setLikeStatus(status) }
-        likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
-        publishedAt = nextInfo?.publishedAt
-        nextTitle = nextInfo?.title
-        nextDescription = nextInfo?.description
-        reportedSubscription = nextInfo?.isSubscribed.map { (load.video.id, $0) }
+        if let status = nextInfo?.likeStatus { load.likeDislike.setLikeStatus(status) }
+        load.likeDislike.beginCounts(youTubeLikes: nextInfo?.likeCount)
+        load.publishedAt = nextInfo?.publishedAt
+        load.nextTitle = nextInfo?.title
+        load.nextDescription = nextInfo?.description
+        load.reportedSubscription = nextInfo?.isSubscribed
         if hasAuthToken {
             Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
         }
         if let ch = nextInfo?.chapters, !ch.isEmpty {
-            chapters = ch
+            load.chapters = ch
             playerLog.notice("[chapters] applied \(ch.count) chapters for \(load.video.id)")
         } else {
             playerLog.notice(
@@ -124,24 +123,23 @@ extension PlaybackViewModel {
         guard !Task.isCancelled else { return }
 
         if !settings.endCardsEnabled {
-            endCards = []
+            show([], of: load)
         } else if let cachedCards = cached.endCards, !cached.staleFields.contains(.endCards) {
             playerLog.notice("cache HIT: endCards (skipping network)")
-            endCards = cachedCards
+            show(cachedCards, of: load)
         } else if let staleCards = cached.endCards, cached.staleFields.contains(.endCards) {
             playerLog.notice("SWR: endCards stale — using cached, revalidating in background")
-            endCards = staleCards
+            show(staleCards, of: load)
             let videoId = load.video.id
             Task(priority: .background) { [weak self, api = self.api, preloadCache = self.preloadCache] in
                 guard let fresh = try? await api.fetchEndCards(videoId: videoId) else { return }
                 await preloadCache.store(endCards: fresh, for: videoId)
                 // The cached list can be outdated or empty: the fresh one is for this video too.
-                guard let self, self.currentVideo?.id == videoId else { return }
-                self.endCards = fresh
+                self?.show(fresh, of: load)
                 playerLog.notice("endCards: \(fresh.count) from the watch page (revalidated)")
             }
         } else if !info.endCards.isEmpty {
-            endCards = info.endCards
+            show(info.endCards, of: load)
             playerLog.notice("endCards: \(info.endCards.count) from primary response")
             await preloadCache.store(endCards: info.endCards, for: load.video.id)
         } else {
@@ -151,8 +149,7 @@ extension PlaybackViewModel {
                 do {
                     let webCards = try await api.fetchEndCards(videoId: videoId)
                     await preloadCache.store(endCards: webCards, for: videoId)
-                    guard let self, self.currentVideo?.id == videoId else { return }
-                    self.endCards = webCards
+                    self?.show(webCards, of: load)
                     playerLog.notice("endCards: \(webCards.count) from the watch page")
                 } catch {
                     playerLog.error("endCards fetch failed: \(error.localizedDescription)")
@@ -171,7 +168,7 @@ extension PlaybackViewModel {
         // Only the video autoplay will play next: none with shuffle or loop, or from a queue.
         let autoplaysFirstRelated = settings.autoplayEnabled && !settings.shuffleEnabled && !settings.loopEnabled
         guard autoplaysFirstRelated, load.video.playlistId != CurrentQueueStore.playlistID,
-            let nextId = relatedVideos.first?.id
+            let nextId = relatedVideos(of: load).first?.id
         else { return }
         let (sponsorCats, deArrowEnabled, token) = (
             settings.activeSponsorCategories, settings.deArrowEnabled, currentAuthToken

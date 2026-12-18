@@ -26,8 +26,8 @@ extension PlaybackViewModel {
         passes: while true {
             guard isCurrentLoad(load) else { return }
             load.retryAttempts = pass
-            isLoading = true
-            retryStatusMessage = FallbackCascade.statusMessage(pass: pass)
+            load.isLoading = true
+            load.retryStatusMessage = FallbackCascade.statusMessage(pass: pass)
             load.logStep("Fallback pass \(pass)/\(FallbackCascade.maxPasses) for \(load.video.id)")
 
             // Evict the stale cache entry so each pass gets fresh signed URLs.
@@ -47,8 +47,8 @@ extension PlaybackViewModel {
                     if FallbackCascade.stopsCascade(error), !blocksOnlyVisionOS {
                         load.logStep(
                             "❌ blocked network reported by \(String(describing: source)) — \(error)", failed: true)
-                        self.error = error
-                        isLoading = false
+                        load.error = error
+                        load.isLoading = false
                         return
                     }
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
@@ -66,8 +66,8 @@ extension PlaybackViewModel {
 
         guard isCurrentLoad(load) else { return }
         load.logStep("❌ All fallback clients failed for \(load.video.id)", failed: true)
-        error = APIError.unavailable(String(localized: "Unable to play this video"))
-        isLoading = false
+        load.error = APIError.unavailable(String(localized: "Unable to play this video"))
+        load.isLoading = false
     }
 
     /// Asks one fallback client for the video and tries to play its answer. Returns whether a
@@ -84,7 +84,7 @@ extension PlaybackViewModel {
             return await tryAllStreams(for: load, info: info, attempt: attempt, skipMuxed: true)
         }
         guard info.bestMuxedDownloadURL != nil, isCurrentLoad(load) else { return false }
-        retryStatusMessage = String(localized: "Using fallback stream\u{2026}")
+        load.retryStatusMessage = String(localized: "Using fallback stream\u{2026}")
         guard await tryAllStreams(for: load, info: info, attempt: attempt) else { return false }
         guard isCurrentLoad(load) else { return true }
         // The progressive file is low quality: try AndroidVR again in the background.
@@ -120,7 +120,7 @@ extension PlaybackViewModel {
         do {
             let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: load.video.id)
             guard isCurrentLoad(load) else { return }
-            let vrPos = currentTime
+            let vrPos = load.currentTime
             if vrPos > 0.5 { load.savedPositionToRestore = vrPos }
             let progressive = player.currentItem
             // Keeps the position while the new item loads.
@@ -162,7 +162,7 @@ extension PlaybackViewModel {
         guard isCurrentLoad(load) else { return }
         load.logStep("403 recovery (quality switch) — exhaustive retry for \(load.video.id)")
         // Without a seek target the new item would start at t=0.
-        let pos = currentTime
+        let pos = load.currentTime
         if pos > 0 {
             load.savedPositionToRestore = pos
         }

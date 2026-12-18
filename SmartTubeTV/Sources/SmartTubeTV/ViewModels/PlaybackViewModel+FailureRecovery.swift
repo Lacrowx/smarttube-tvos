@@ -104,9 +104,9 @@ extension PlaybackViewModel {
         // The failed URLs may stay refused, so every path below must fetch new ones.
         await invalidateStreamCaches(for: load)
         guard isCurrentLoad(load) else { return }
-        let isLive = playerInfo?.video.isLive ?? load.video.isLive
+        let isLive = load.playerInfo?.video.isLive ?? load.video.isLive
         load.savedPositionToRestore = ReloadPosition.resume(
-            current: currentTime, pending: load.savedPositionToRestore, isLive: isLive)
+            current: load.currentTime, pending: load.savedPositionToRestore, isLive: isLive)
         // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality. They
         // play VisionOS's answer, unless the network is blocked.
         if !load.refusedSources.contains(.visionOS) || load.blockedWithoutHLS,
