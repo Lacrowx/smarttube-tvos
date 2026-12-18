@@ -430,4 +430,34 @@ struct CurrentQueueStoreTests {
         let result = await store.remainingVideos(after: 0)
         #expect(result.isEmpty)
     }
+
+    // MARK: - entry(for:)
+
+    @Test("entry(for:): a video listed on the queue's page plays at its place, wherever it moved")
+    func entryForListedVideo() async {
+        let store = makeStore()
+        // The same video twice: the index tells the entries apart.
+        await store.replaceAll(with: ["aaa11111111", "bbb22222222", "aaa11111111"].map { makeVideo(id: $0) })
+        var listed = makeVideo(id: "aaa11111111")
+        listed.playlistIndex = 2
+        #expect(await store.entry(for: listed).playlistIndex == 2)
+
+        await store.replaceAll(with: ["ccc33333333", "aaa11111111"].map { makeVideo(id: $0) })
+        let moved = await store.entry(for: listed)
+        #expect(moved.playlistIndex == 1)
+        #expect(moved.playlistId == CurrentQueueStore.playlistID)
+        #expect(await store.videos.count == 2)
+    }
+
+    @Test("entry(for:): a video no longer in the queue plays on its own")
+    func entryForRemovedVideo() async {
+        let store = makeStore()
+        var listed = makeVideo(id: "aaa11111111")
+        listed.playlistId = CurrentQueueStore.playlistID
+        listed.playlistIndex = 0
+        let single = await store.entry(for: listed)
+        #expect(single.id == "aaa11111111")
+        #expect(single.playlistId == nil)
+        #expect(single.playlistIndex == nil)
+    }
 }

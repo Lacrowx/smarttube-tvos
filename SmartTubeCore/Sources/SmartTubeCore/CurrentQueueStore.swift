@@ -131,6 +131,22 @@ public actor CurrentQueueStore: UserDefaultsBackedStore {
         return copy
     }
 
+    /// The queue's entry for `video` as a page listed it, which may be out of date: at the index
+    /// it was listed with if it is still there, else the first with its ID. A video no longer in
+    /// the queue comes back without a place in it.
+    public func entry(for video: Video) -> Video {
+        if let index = video.playlistIndex, let listed = videoAt(index: index), listed.id == video.id {
+            return listed
+        }
+        if let index = videos.firstIndex(where: { $0.id == video.id }), let moved = videoAt(index: index) {
+            return moved
+        }
+        var single = video
+        single.playlistId = nil
+        single.playlistIndex = nil
+        return single
+    }
+
     /// Returns all queue videos after `index`, each tagged with `playlistId` and `playlistIndex`.
     /// Used by shuffle logic in `PlaybackViewModel` to pick a random remaining video.
     public func remainingVideos(after index: Int) -> [Video] {

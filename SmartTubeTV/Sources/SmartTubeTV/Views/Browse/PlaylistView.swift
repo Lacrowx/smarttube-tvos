@@ -111,8 +111,13 @@ public struct PlaylistView: View {
 
     private var displayVideos: [Video] { vm.displayedVideos }
 
-    /// Plays from `video` on, the page's videos becoming the queue.
+    /// Plays from `video` on, the page's videos becoming the queue. The queue's own page plays
+    /// on in it as it is: it may hold videos the page hides.
     private func play(_ video: Video) {
+        if playlistId == CurrentQueueStore.playlistID {
+            player?.playFromQueue(video)
+            return
+        }
         let videos = displayVideos
         player?.play(video, queue: videos, at: videos.firstIndex { $0.gridID == video.gridID } ?? 0)
     }

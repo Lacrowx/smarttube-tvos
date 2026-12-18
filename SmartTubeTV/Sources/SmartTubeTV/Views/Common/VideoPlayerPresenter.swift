@@ -24,6 +24,11 @@ final class VideoPlayerPresenter {
             self.video = await CurrentQueueStore.shared.videoAt(index: position) ?? video
         }
     }
+
+    /// Plays a video of the Queue, which stays as it is.
+    func playFromQueue(_ video: Video) {
+        Task { self.video = await CurrentQueueStore.shared.entry(for: video) }
+    }
 }
 
 extension EnvironmentValues {
