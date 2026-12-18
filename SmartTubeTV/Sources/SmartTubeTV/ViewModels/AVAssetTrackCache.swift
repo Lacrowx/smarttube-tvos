@@ -8,32 +8,23 @@ final class AVAssetTrackCache: @unchecked Sendable {
     static let shared = AVAssetTrackCache()
     private init() {}
 
+    private struct Files: Hashable {
+        let video: URL
+        let audio: URL
+    }
+
     private let lock = NSLock()
-    private var videoMap: [URL: [AVAssetTrack]] = [:]
-    private var audioMap: [URL: [AVAssetTrack]] = [:]
+    private var loaded: [Files: LoadedTracks] = [:]
 
-    func videoTracks(for url: URL) -> [AVAssetTrack]? {
-        lock.withLock { videoMap[url] }
+    func tracks(video: URL, audio: URL) -> LoadedTracks? {
+        lock.withLock { loaded[Files(video: video, audio: audio)] }
     }
 
-    func audioTracks(for url: URL) -> [AVAssetTrack]? {
-        lock.withLock { audioMap[url] }
-    }
-
-    func store(
-        videoTracks vt: [AVAssetTrack], audioTracks at: [AVAssetTrack],
-        videoURL: URL, audioURL: URL
-    ) {
-        lock.withLock {
-            videoMap[videoURL] = vt
-            audioMap[audioURL] = at
-        }
+    func store(_ tracks: LoadedTracks, video: URL, audio: URL) {
+        lock.withLock { loaded[Files(video: video, audio: audio)] = tracks }
     }
 
     func clear() {
-        lock.withLock {
-            videoMap.removeAll()
-            audioMap.removeAll()
-        }
+        lock.withLock { loaded.removeAll() }
     }
 }

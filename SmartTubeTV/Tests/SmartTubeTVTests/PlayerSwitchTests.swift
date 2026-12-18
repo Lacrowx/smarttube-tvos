@@ -159,6 +159,22 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
+        @Test("Going back to a quality picked before composes it again, without loading its tracks anew")
+        func fileSwitchBack() async throws {
+            let (player, lower) = try await playingFiles(then: [.ready, .ready, .ready])
+            let vm = player.vm
+            for (number, format) in [(2, lower), (3, nil), (4, lower)] {
+                vm.selectFormat(format)
+                let item = try await player.statuses.item(number)
+                await waitUntil { !vm.isQualityChangePending }
+                #expect(vm.player.currentItem === item)
+                // A switch that fails reloads the video, through "iOS[1]".
+                #expect(vm.route?.description == "iOS")
+            }
+            #expect(player.tracks.loads == 3)
+            vm.close()
+        }
+
         @Test(
             "A composition for a picked quality that doesn't play reloads the video",
             arguments: [ScriptedItemStatuses.Outcome.failed, .neverReady])

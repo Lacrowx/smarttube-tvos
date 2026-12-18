@@ -170,7 +170,10 @@ final class ScriptedTracks: TrackSource, @unchecked Sendable {
     let gate = Gate()
     private let lock = NSLock()
     private var timesOut = false
-    private var loads = 0
+    private var started = 0
+
+    /// How many loads there were.
+    var loads: Int { lock.withLock { started } }
 
     func timeOut() { lock.withLock { timesOut = true } }
 
@@ -178,8 +181,8 @@ final class ScriptedTracks: TrackSource, @unchecked Sendable {
         video: AVURLAsset, audio: AVURLAsset, timeout: Duration, clock: PlaybackClock
     ) async -> LoadedTracks? {
         let number = lock.withLock {
-            loads += 1
-            return loads
+            started += 1
+            return started
         }
         await gate.pass("tracks \(number)")
         guard !lock.withLock({ timesOut }) else { return nil }

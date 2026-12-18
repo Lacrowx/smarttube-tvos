@@ -71,7 +71,7 @@ extension PlaybackViewModel {
             )?.url,
             let audioURL = info.bestAdaptiveAudioURL
         else { return }
-        if AVAssetTrackCache.shared.videoTracks(for: videoURL) != nil { return }
+        if AVAssetTrackCache.shared.tracks(video: videoURL, audio: audioURL) != nil { return }
         let itag =
             URLComponents(url: videoURL, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
@@ -82,9 +82,7 @@ extension PlaybackViewModel {
         if let box = await loadTracks(video: videoAsset, audio: audioAsset, timeout: .seconds(60)),
             !box.video.isEmpty, !box.audio.isEmpty
         {
-            AVAssetTrackCache.shared.store(
-                videoTracks: box.video, audioTracks: box.audio,
-                videoURL: videoURL, audioURL: audioURL)
+            AVAssetTrackCache.shared.store(box, video: videoURL, audio: audioURL)
             playerLog.notice("⚡ [prefetch] tracks cached for preferredQuality=\(maxH)p (itag=\(itag))")
         } else {
             playerLog.notice("[prefetch] track prefetch timed out/failed for preferredQuality=\(maxH)p")

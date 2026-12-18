@@ -28,20 +28,17 @@ extension PlaybackViewModel {
             // attemptComposition.
             let vTracks: [AVAssetTrack]
             let aTracks: [AVAssetTrack]
-            let cachedV = AVAssetTrackCache.shared.videoTracks(for: videoURL)
-            let cachedA = AVAssetTrackCache.shared.audioTracks(for: audioURL)
-            if let cv = cachedV, let ca = cachedA, !cv.isEmpty, !ca.isEmpty {
-                vTracks = cv
-                aTracks = ca
+            let cached = AVAssetTrackCache.shared.tracks(video: videoURL, audio: audioURL)
+            if let cached, !cached.video.isEmpty, !cached.audio.isEmpty {
+                vTracks = cached.video
+                aTracks = cached.audio
                 playerLog.notice("⚡ [quality/DASH] loadTracks cache hit (itag=\(videoItag)) — skipping CDN round-trip")
             } else {
                 do {
                     if let box = await loadTracks(video: videoAsset, audio: audioAsset, timeout: .seconds(10)) {
                         vTracks = box.video
                         aTracks = box.audio
-                        AVAssetTrackCache.shared.store(
-                            videoTracks: vTracks, audioTracks: aTracks,
-                            videoURL: videoURL, audioURL: audioURL)
+                        AVAssetTrackCache.shared.store(box, video: videoURL, audio: audioURL)
                     } else {
                         guard isCurrentLoad(video) else { return }
                         logStep("❌ [quality/DASH] loadTracks timed out after 10s — reloading", failed: true)
