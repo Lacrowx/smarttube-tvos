@@ -285,7 +285,8 @@ public final class TVHomeFeedViewModel {
 
     private func recompose() {
         var rows = enabledRows
-        if hideShorts { rows.remove(.shorts) }
+        // Whatever was saved while Home Rows had a Shorts switch, Hide Shorts decides.
+        if hideShorts { rows.remove(.shorts) } else { rows.insert(.shorts) }
         feed = HomeFeedComposer.compose(
             HomeFeedInput(
                 subscriptions: sources.subscriptions,

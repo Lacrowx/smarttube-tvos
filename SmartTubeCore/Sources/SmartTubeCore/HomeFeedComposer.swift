@@ -15,6 +15,10 @@ public enum HomeRowKind: String, CaseIterable, Codable, Sendable {
     /// Last: an endless grid that loads more as it scrolls.
     case recommended
 
+    /// The rows with a switch in Settings › Home Rows. Not Shorts: Hide Shorts turns them off
+    /// everywhere, and a second switch for the row alone left people looking for the other one.
+    public static let switchable = allCases.filter { $0 != .shorts }
+
     /// Shown in Settings › Home rows.
     public var settingsTitle: String {
         switch self {

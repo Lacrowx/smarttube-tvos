@@ -206,6 +206,7 @@ public struct AppSettings: Codable, Equatable {
     public var tvShowFeatured: Bool
 
     /// tvOS: the rows shown on Home (Settings › Home & Feeds › Home Rows). All by default.
+    /// `hideShorts` alone decides about the Shorts row.
     public var tvHomeRows: Set<HomeRowKind>
 
     /// tvOS: how old the videos in Home's Recommended for You may be.
