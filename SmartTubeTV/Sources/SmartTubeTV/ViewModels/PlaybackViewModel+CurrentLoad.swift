@@ -45,9 +45,9 @@ extension PlaybackViewModel {
         get { session.playerInfo }
         set { session.playerInfo = newValue }
     }
-    public var publishedAt: Date? { session.publishedAt }
-    var nextTitle: String? { session.nextTitle }
-    var nextDescription: String? { session.nextDescription }
+    public var publishedAt: Date? { session.nextInfo?.publishedAt }
+    var nextTitle: String? { session.nextInfo?.title }
+    var nextDescription: String? { session.nextInfo?.description }
     public internal(set) var chapters: [Chapter] {
         get { session.chapters }
         set { session.chapters = newValue }

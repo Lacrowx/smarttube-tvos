@@ -91,8 +91,8 @@ extension CurrentQueueStoreSharedSuites {
             let load = vm.session
             load.fetchedRelatedVideos = [PlaybackFixtures.video("related")]
             load.chapters = [Chapter(title: "Intro", startTime: 0)]
-            load.nextTitle = "English title"
-            load.publishedAt = Date(timeIntervalSince1970: 1_000)
+            load.nextInfo = NextInfo(
+                relatedVideos: [], likeStatus: .none, chapters: [], title: "English title")
             load.likeDislike.beginCounts(youTubeLikes: 12)
 
             await vm.loadAsyncPhase2(
@@ -102,8 +102,7 @@ extension CurrentQueueStoreSharedSuites {
             #expect(load.fetchedRelatedVideos.map(\.id) == ["related"])
             #expect(load.hasNext)
             #expect(load.chapters.map(\.title) == ["Intro"])
-            #expect(load.nextTitle == "English title")
-            #expect(load.publishedAt == Date(timeIntervalSince1970: 1_000))
+            #expect(load.nextInfo?.title == "English title")
             #expect(load.likeDislike.voteCounts?.likes == 12)
         }
 

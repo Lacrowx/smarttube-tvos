@@ -62,7 +62,7 @@ extension PlaybackViewModel {
         connectionWatch.attempts += 1
         connectionWatch.lastAttempt = now
         // Cancelled like any other retry when another video loads or the player closes.
-        load.retry { await self.reloadFromMirror(for: load, item: item) }
+        load.run(.retry) { await self.reloadFromMirror(for: load, item: item) }
     }
 
     private func reloadFromMirror(for load: PlaybackSession, item: AVPlayerItem) async {
@@ -86,7 +86,7 @@ extension PlaybackViewModel {
         load.logStep("[recovery] \(host) → \(mirror.host() ?? "?") at \(Int(speed / 1000)) kbit/s")
         StreamHosts.shared.markSlow(host)
         load.savedPositionToRestore = load.currentTime
-        load.videoLoadStartedAt = Date()
+        load.startLatency.startedAt = Date()
         // Keeps the position while the new item isn't ready.
         let hold = beginPositionHold()
         defer { load.endPositionHold(hold) }

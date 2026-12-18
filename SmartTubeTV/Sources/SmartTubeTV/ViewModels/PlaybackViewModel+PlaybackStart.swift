@@ -52,11 +52,10 @@ extension PlaybackViewModel {
     /// a seek to the current position, up to three times per item.
     func observeStalls(of item: AVPlayerItem, for load: PlaybackSession) {
         load.stallCount = 0
-        load.stallObserverTask?.cancel()
         // Registered now, so a stall right after the start isn't missed.
         let stalls = NotificationCenter.default.notifications(
             named: AVPlayerItem.playbackStalledNotification, object: item)
-        load.stallObserverTask = load.run { [weak self, weak item] in
+        load.run(.stalls) { [weak self, weak item] in
             for await _ in stalls {
                 guard let self, let item, !Task.isCancelled, item === self.player.currentItem else { return }
                 load.stallCount += 1
@@ -132,8 +131,7 @@ extension PlaybackViewModel {
         let tracking =
             load.trackingInputs
             ?? TrackingInputs(cached: cached.trackingURLs ?? nil, accountBound: nil)
-        load.phase2Task?.cancel()
-        load.phase2Task = load.run(priority: .utility) { [weak self] in
+        load.run(.phase2, priority: .utility) { [weak self] in
             await self?.loadAsyncPhase2(
                 for: load, cached: cached, info: info, tracking: tracking, sponsorCached: sponsorCached)
         }

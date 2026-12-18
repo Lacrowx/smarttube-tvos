@@ -101,7 +101,7 @@ extension PlaybackViewModel {
         let height = settings.preferredQuality.maxHeight
         Task { [weak item, clock = environment.clock] in
             await clock.sleep(PlaybackTuning.fastStartRampDelay)
-            load.timeToHighQualityMs = Int(Date().timeIntervalSince(load.videoLoadStartedAt) * 1000)
+            load.startLatency.toHighQualityMs = load.startLatency.elapsedMs
             // The system's own buffer again, so scrubbing has enough lookahead.
             item?.preferredForwardBufferDuration = 0
             item?.capQuality(at: height)
@@ -113,6 +113,6 @@ extension PlaybackViewModel {
     /// The regular path's item failed or never became ready: reload the video with fresh
     /// URLs where it stopped.
     func reloadAfterPrimaryFailure(of load: PlaybackSession, error: Error?) {
-        load.retry { await self.reloadInPlace(for: load, originalError: error) }
+        load.run(.retry) { await self.reloadInPlace(for: load, originalError: error) }
     }
 }

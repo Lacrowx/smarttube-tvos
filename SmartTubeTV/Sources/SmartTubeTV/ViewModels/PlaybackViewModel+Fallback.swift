@@ -49,7 +49,7 @@ extension PlaybackViewModel {
                 } catch {
                     guard !Task.isCancelled else { return nil }
                     // VisionOS is refused more often than iOS (compare the VP9/AV1 path).
-                    let blocksOnlyVisionOS = source == .visionOS && load.iOSAnswered
+                    let blocksOnlyVisionOS = source == .visionOS && load.answerSource == .iOS
                     if FallbackCascade.stopsCascade(error), !blocksOnlyVisionOS {
                         load.logStep(
                             "❌ blocked network reported by \(String(describing: source)) — \(error)", failed: true)
@@ -89,8 +89,7 @@ extension PlaybackViewModel {
         load.retryStatusMessage = String(localized: "Using fallback stream\u{2026}")
         guard await playStreams(of: info, attempt, progressive: true, for: load) else { return false }
         // The progressive file is low quality: try AndroidVR again in the background.
-        load.backgroundUpgradeTask?.cancel()
-        load.backgroundUpgradeTask = load.run { [weak self] in
+        load.run(.upgrade) { [weak self] in
             await self?.backgroundQualityUpgrade(for: load)
         }
         return true

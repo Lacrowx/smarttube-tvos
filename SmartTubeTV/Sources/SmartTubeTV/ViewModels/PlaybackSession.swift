@@ -5,6 +5,21 @@ import SmartTubeCore
 
 private let playerLog = AppLogger(category: "Player")
 
+/// How long a load took to start, for Stats for Nerds.
+struct StartLatency {
+    /// When `load()` started the load, or re-opened the parked item, or a reload began.
+    var startedAt = Date()
+    /// Elapsed ms to the first `readyToPlay` (low-quality fast-start frame); 0 = not yet measured.
+    var toPlayMs = 0
+    /// Elapsed ms to the quality-ramp task firing (readyToPlay +
+    /// `PlaybackTuning.fastStartRampDelay`); 0 = not yet measured.
+    var toHighQualityMs = 0
+    /// Cache hit/miss summary set at load time (e.g. "pi:HIT").
+    var cacheStatus = ""
+
+    var elapsedMs: Int { Int(Date().timeIntervalSince(startedAt) * 1000) }
+}
+
 /// The state of one `load()`, and what its tasks work on: they get it passed along, so a task that
 /// outlives the load can only change what nobody shows any more. The next load replaces it as a
 /// whole. `stop()` cancels its tasks; the same-video re-open of a parked item keeps it.
@@ -28,12 +43,10 @@ final class PlaybackSession {
         // A video opened from the Top Shelf was recorded in the device history by ID alone.
         didSet { if let video = playerInfo?.video { LocalWatchHistoryStore.shared.fillIn(video) } }
     }
-    /// When the video was published, from its `/next` response. The `Video` the player
-    /// was opened with may not know (opened from the Top Shelf, or a history entry).
-    var publishedAt: Date?
-    /// The title and description from the `/next` response, in English like the feeds' titles.
-    var nextTitle: String?
-    var nextDescription: String?
+    /// The `/next` response: the title and description in English like the feeds' titles, when the
+    /// video was published (the `Video` the player was opened with may not know), and whether the
+    /// account subscribes to its channel. What else it has is in the properties below.
+    var nextInfo: NextInfo?
     /// The title the video was uploaded with, once `OriginalTitles` has it (see `displayTitle`).
     var originalTitle: String?
     var chapters: [Chapter] = []
@@ -42,8 +55,6 @@ final class PlaybackSession {
     var hasNext = false
     /// The account's vote and the video's like count.
     let likeDislike: LikeDislikeController
-    /// What the signed-in `/next` response said about subscribing to the video's channel.
-    var reportedSubscription: Bool?
     /// The video's end-screen cards; `endScreenCards` are the ones the player offers now.
     var endCards: [EndCard] = [] {
         didSet { updateEndScreen(at: currentTime) }
@@ -96,7 +107,7 @@ final class PlaybackSession {
     /// sheet dismissal — prevents overriding an intentional user pause.
     var wasPlayingBeforeSuspend = false
     var error: Error? {
-        didSet { if let error { log(error) } }
+        didSet { if let error { logPlayerError(error, of: self) } }
     }
 
     // MARK: Progress
@@ -104,16 +115,7 @@ final class PlaybackSession {
     /// What this load did so far (`logStep`).
     var timeline = LoadTimeline()
 
-    /// When `load()` started this load (or re-opened the parked item): the start latency's origin.
-    @ObservationIgnored var videoLoadStartedAt = Date()
-    /// Elapsed ms from `load()` to the first `readyToPlay` (low-quality fast-start frame);
-    /// 0 = not yet measured.
-    @ObservationIgnored var timeToPlayMs = 0
-    /// Elapsed ms from `load()` to the quality-ramp task firing (readyToPlay +
-    /// `PlaybackTuning.fastStartRampDelay`); 0 = not yet measured.
-    @ObservationIgnored var timeToHighQualityMs = 0
-    /// Cache hit/miss summary set at load time (e.g. "pi:HIT").
-    @ObservationIgnored var cacheStatusSummary = ""
+    @ObservationIgnored var startLatency = StartLatency()
     /// Fallback passes run (0 = no retry yet), set by `exhaustiveRetry`.
     @ObservationIgnored var retryAttempts = 0
     /// The last video stream URL handed to AVPlayer (primary or fallback).
@@ -157,9 +159,11 @@ final class PlaybackSession {
     @ObservationIgnored var tvCodecInfoFetch: Task<Result<PlayerInfo, any Error>, Never>?
     /// The TV sign-in's answer after a network block, so the AV1 and VP9 paths share one request.
     @ObservationIgnored var tvSignInAdaptive: TVSignInAnswer?
+    /// Where the load's answer came from; nil until it is there.
+    @ObservationIgnored var answerSource: LoadAnswer.Source?
     /// After a network block the video came through the TV sign-in's Samsung TV request, which
     /// has no HLS stream: only the AV1 byte-range and VP9 WebM paths can play it, at any height.
-    @ObservationIgnored var blockedWithoutHLS = false
+    var blockedWithoutHLS: Bool { answerSource == .tvSignIn }
     /// What the preload cache held for the video loading now, for Phase 2 on any route.
     @ObservationIgnored var prefetched: CachedVideoData?
     /// The tracking URLs of the video loading now (cached, or the account-bound request), kept
@@ -169,9 +173,6 @@ final class PlaybackSession {
     @ObservationIgnored var startedPhase2 = false
     /// `suspend()` stopped this load, a reload or a quality change before its item played.
     @ObservationIgnored var stoppedBySuspend = false
-    /// This load's iOS request (or the cached answer of one) got the video: a VisionOS block
-    /// after that is that client's, not the network's.
-    @ObservationIgnored var iOSAnswered = false
     /// A reload of a video whose item failed while paused: the new item stays paused.
     @ObservationIgnored var startsPaused = false
     /// The clients whose stream failed mid-play once; a second failure puts the client in
@@ -190,26 +191,32 @@ final class PlaybackSession {
     /// Whether the running task may still change the player for this load: it is not cancelled, and the
     /// load has not ended.
     var isCurrent: Bool { !Task.isCancelled && !hasEnded }
-    /// Every task started with `run`.
-    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
-    /// The load itself (`loadAsync`).
-    @ObservationIgnored var loadTask: Task<Void, Never>?
-    /// The fallback cascade or a reload; cancelled by a retry, a new load or `stop()`.
-    @ObservationIgnored var exhaustiveRetryTask: Task<Void, Never>?
-    /// The AndroidVR upgrade after the Android progressive file started.
-    @ObservationIgnored var backgroundUpgradeTask: Task<Void, Never>?
-    /// The second loading phase: related videos, end cards, tracking URLs, neighbour prefetch.
-    @ObservationIgnored var phase2Task: Task<Void, Never>?
-    /// Fetches AndroidVR's answer after the progressive file started, or pre-warms the tracks
-    /// of the preferred quality.
-    @ObservationIgnored var prefetchTask: Task<Void, Never>?
-    /// Waits for what becomes of the item a route put in the player and went on
-    /// (`PlaybackViewModel.install(_:for:then:)`).
-    @ObservationIgnored var itemObserverTask: Task<Void, Never>?
-    /// Watches for the duration of an HLS item that has none yet when it is ready.
-    @ObservationIgnored var durationObserverTask: Task<Void, Never>?
-    /// Watches the playing item for stalls (`PlaybackViewModel.observeStalls(of:for:)`).
-    @ObservationIgnored var stallObserverTask: Task<Void, Never>?
+    /// What a load has running at most one of: starting another ends it.
+    enum Work {
+        /// The load itself (`loadAsync`).
+        case load
+        /// The fallback cascade or a reload.
+        case retry
+        /// The AndroidVR upgrade after the Android progressive file started.
+        case upgrade
+        /// The second loading phase: related videos, end cards, tracking URLs, neighbour prefetch.
+        case phase2
+        /// Fetches AndroidVR's answer after the progressive file started, or pre-warms the tracks
+        /// of the preferred quality.
+        case prefetch
+        /// Waits for what becomes of the item a route put in the player and went on
+        /// (`PlaybackViewModel.install(_:for:startupBuffer:adopt:then:)`).
+        case itemOutcome
+        /// Watches for the duration of an HLS item that has none yet when it is ready.
+        case duration
+        /// Watches the playing item for stalls (`PlaybackViewModel.observeStalls(of:for:)`).
+        case stalls
+    }
+    /// The last task of each kind, also once it is finished.
+    @ObservationIgnored var work: [Work: Task<Void, Never>] = [:]
+    /// The other tasks that still run.
+    @ObservationIgnored private(set) var otherTasks: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored private var lastTaskNumber = 0
 
     init(
         of video: Video, generation: Int, api: any InnerTubeAPIProtocol, stage: PlayerStage
@@ -233,18 +240,29 @@ final class PlaybackSession {
 
     /// Starts the load itself, also from a task `load()` has just ended (autoplay's).
     func start(_ operation: @escaping @MainActor () async -> Void) {
-        loadTask = task(operation)
+        work[.load] = task(operation)
     }
 
     /// Starts a task that works for this load and ends with it. Started once the load has ended, or
     /// from a task of the load that was cancelled, it is cancelled too.
+    /// - Parameter kind: ends the last task of that kind, which may be the one running now.
     @discardableResult
     func run(
-        priority: TaskPriority? = nil, _ operation: @escaping @MainActor () async -> Void
+        _ kind: Work? = nil, priority: TaskPriority? = nil, _ operation: @escaping @MainActor () async -> Void
     ) -> Task<Void, Never> {
-        let task = task(priority: priority, operation)
+        lastTaskNumber += 1
+        let number = lastTaskNumber
+        let task = task(priority: priority) { [weak self] in
+            await operation()
+            self?.otherTasks[number] = nil
+        }
         if Task.isCancelled || hasEnded { task.cancel() }
-        tasks.append(task)
+        if let kind {
+            work[kind]?.cancel()
+            work[kind] = task
+        } else {
+            otherTasks[number] = task
+        }
         return task
     }
 
@@ -254,13 +272,6 @@ final class PlaybackSession {
         Task(priority: priority) { @MainActor [label] in
             await LoadGeneration.$current.withValue(label) { await operation() }
         }
-    }
-
-    /// Runs `operation` as the load's retry or reload, in place of the one under way.
-    func retry(_ operation: @escaping @MainActor () async -> Void) {
-        let retry = run(operation)
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = retry
     }
 
     /// Waits for what becomes of `item`, which the player got for this load.
@@ -294,45 +305,6 @@ final class PlaybackSession {
         leftEndScreenCards = false
     }
 
-    private func log(_ error: Error) {
-        let nsError = error as NSError
-        // Transient connectivity errors are expected in poor-network conditions and are
-        // not actionable. Logging them as errors flooded the log — skip them.
-        //   -1    = unknown (generic network failure, same signal as below)
-        //   -999  = request cancelled (AVPlayer or URLSession cancelled in-flight
-        //           request — user navigated away or a superseded task was cancelled)
-        //   -1001 = request timed out (slow server or poor connectivity)
-        //   -1005 = network connection lost
-        //   -1009 = device offline
-        //   -1202 = invalid/untrusted certificate (SSL inspection proxy, user-side issue)
-        let transientCodes = [-1, -999, -1001, -1005, -1009, -1202]
-        guard !(nsError.domain == NSURLErrorDomain && transientCodes.contains(nsError.code)) else {
-            return
-        }
-        // APIError.unavailable means YouTube's server returned a known-unplayable status
-        // (bot-detection, rate-limit, private/members-only, region block, cipher-protected
-        // URLs). These are never app bugs — don't log them as player errors.
-        // Pattern-match directly on the type rather than relying on NSError.code
-        // (which shifts when enum cases are reordered).
-        // APIError.ipBlocked is logged in the loading path — skip double-logging here.
-        if let apiError = error as? APIError {
-            if case .unavailable = apiError { return }
-            if case .ipBlocked = apiError { return }
-        }
-        playerLog.logError(
-            error,
-            context: [
-                "video_id": video.id,
-                "video_title": video.title,
-                "stream_url": playingStreamURL?.logDescription ?? "none",
-                "error_message": error.localizedDescription,
-                "error_domain": nsError.domain,
-                "error_code": "\(nsError.code)",
-                "retry_attempts": "\(retryAttempts)",
-                "current_time": "\(Int(currentTime))s",
-            ])
-    }
-
     /// Ends the hold `ticket` began, unless a later reload or quality change has set the flag
     /// since: a cancelled reload must not end its successor's hold.
     func endPositionHold(_ ticket: Int) {
@@ -348,15 +320,9 @@ final class PlaybackSession {
         // What is stopped here before its item played never finishes: returning starts it again.
         stoppedBySuspend = isLoading || isQualityChangePending
         // Late @Observable writes crash ("No Observable object of type SettingsStore found") after dismiss.
-        loadTask?.cancel()
-        loadTask = nil
-        exhaustiveRetryTask?.cancel()
-        exhaustiveRetryTask = nil
         // Each of these can start playback under the page: the upgrade and a quality switch
         // replace the item, the item's own handlers start a reload.
-        backgroundUpgradeTask?.cancel()
-        prefetchTask?.cancel()
-        itemObserverTask?.cancel()
+        for kind in [Work.load, .retry, .upgrade, .prefetch, .itemOutcome] { work[kind]?.cancel() }
         cancelChange()
     }
 
@@ -381,10 +347,7 @@ final class PlaybackSession {
         startedPhase2 = false
         // A reload the close cut short kept it for an item that never came.
         savedPositionToRestore = nil
-        videoLoadStartedAt = Date()
-        timeToPlayMs = 0
-        timeToHighQualityMs = 0
-        cacheStatusSummary = ""
+        startLatency = StartLatency()
         isLoading = false
         videoEnded = false
         error = nil
@@ -413,11 +376,7 @@ final class PlaybackSession {
 
     /// Cancels every task this load started.
     func cancelTasks() {
-        let named = [
-            loadTask, exhaustiveRetryTask, backgroundUpgradeTask, phase2Task, prefetchTask, itemObserverTask,
-            durationObserverTask, stallObserverTask,
-        ]
-        for task in tasks + named.compactMap(\.self) { task.cancel() }
-        tasks = []
+        for task in Array(work.values) + Array(otherTasks.values) { task.cancel() }
+        otherTasks = [:]
     }
 }

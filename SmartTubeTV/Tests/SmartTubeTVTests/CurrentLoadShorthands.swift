@@ -8,6 +8,20 @@ extension PlaybackSession {
     convenience init(of video: Video = PlaybackSession.noVideo, generation: Int = 0) {
         self.init(of: video, generation: generation, api: FakePlaybackAPI(), stage: PlayerStage())
     }
+
+    var loadTask: Task<Void, Never>? { work[.load] }
+    var exhaustiveRetryTask: Task<Void, Never>? {
+        get { work[.retry] }
+        set { work[.retry] = newValue }
+    }
+    var backgroundUpgradeTask: Task<Void, Never>? {
+        get { work[.upgrade] }
+        set { work[.upgrade] = newValue }
+    }
+    var phase2Task: Task<Void, Never>? {
+        get { work[.phase2] }
+        set { work[.phase2] = newValue }
+    }
 }
 
 // The load path gets its load passed along. Most tests have one load, the player's: these pass it.
@@ -36,12 +50,12 @@ extension PlaybackViewModel {
     func endPositionHold(_ ticket: Int) { session.endPositionHold(ticket) }
 
     var itemObserverTask: Task<Void, Never>? {
-        get { session.itemObserverTask }
-        set { session.itemObserverTask = newValue }
+        get { session.work[.itemOutcome] }
+        set { session.work[.itemOutcome] = newValue }
     }
     var durationObserverTask: Task<Void, Never>? {
-        get { session.durationObserverTask }
-        set { session.durationObserverTask = newValue }
+        get { session.work[.duration] }
+        set { session.work[.duration] = newValue }
     }
 
     func isCurrentLoad(_ load: PlaybackSession) -> Bool { load.isCurrent }

@@ -91,8 +91,8 @@ extension PlaybackViewModel {
         // the second signal of this same failure a no-op.
         let hold = beginPositionHold()
         load.startsPaused = !wasPlaying
-        load.videoLoadStartedAt = Date()
-        load.retry { [weak self] in
+        load.startLatency.startedAt = Date()
+        load.run(.retry) { [weak self] in
             guard let self else { return }
             await self.reloadAfterFailure(for: load, error: error)
             load.endPositionHold(hold)

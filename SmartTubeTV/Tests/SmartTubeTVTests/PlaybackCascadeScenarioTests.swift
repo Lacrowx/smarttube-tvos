@@ -186,7 +186,7 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api)
             let video = PlaybackFixtures.video(videoId)
             vm.currentVideo = video
-            vm.session.iOSAnswered = true
+            vm.session.answerSource = .iOS
 
             await vm.exhaustiveRetry(video: video, originalError: nil)
 

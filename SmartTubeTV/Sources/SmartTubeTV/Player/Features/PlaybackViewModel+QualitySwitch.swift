@@ -191,7 +191,7 @@ extension PlaybackViewModel {
         load.quality.selectedFormat = nil
         if statsForNerdsVisible { updateStatsSnapshot() }
         let hold = load.positionHoldTicket
-        load.retry { [weak self] in
+        load.run(.retry) { [weak self] in
             guard let self else { return }
             await preloadCache.invalidatePlayerInfo(for: load.video.id)
             HLSManifestCache.shared.invalidate(for: load.video.id)

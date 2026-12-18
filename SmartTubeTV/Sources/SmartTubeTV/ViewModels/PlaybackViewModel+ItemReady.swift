@@ -32,10 +32,9 @@ extension PlaybackViewModel {
                 "[duration] updated from AVPlayerItem: \(String(format: "%.1f", itemDuration))s (was \(String(format: "%.1f", previous))s from metadata)"
             )
         } else if load.duration == 0 {
-            load.durationObserverTask?.cancel()
             // Holds neither the view model nor the item while waiting: a live stream never
             // reports a duration, and this must not keep a closed player alive.
-            load.durationObserverTask = load.run { [weak self, weak item] in
+            load.run(.duration) { [weak self, weak item] in
                 guard let durations = item?.firstValidDurationStream else { return }
                 for await seconds in durations {
                     guard let self, let item, !Task.isCancelled, item === self.player.currentItem else { return }

@@ -22,7 +22,7 @@ extension PlaybackViewModel {
         adopt: () -> Void = {}
     ) async -> InstallOutcome {
         guard put(item, in: load, startupBuffer: startupBuffer, adopt: adopt) else { return .superseded }
-        load.itemObserverTask?.cancel()
+        load.work[.itemOutcome]?.cancel()
         return await load.outcome(of: item, in: environment)
     }
 
@@ -34,14 +34,11 @@ extension PlaybackViewModel {
     ) {
         guard put(item, in: load, startupBuffer: startupBuffer, adopt: adopt) else { return }
         // Not `self`: an item that stays silent must not keep a closed player alive.
-        let observer = load.run { [weak self, environment] in
+        load.run(.itemOutcome) { [weak self, environment] in
             let outcome = await load.outcome(of: item, in: environment)
             guard self?.player.currentItem === item else { return }
             await handle(outcome)
         }
-        // Last: the observer it replaces may be the task running now.
-        load.itemObserverTask?.cancel()
-        load.itemObserverTask = observer
     }
 
     /// Whether the player got `item`.
@@ -63,8 +60,8 @@ extension PlaybackViewModel {
 
     /// A load's `item` is ready: shows it at the load's position and notes how long it took.
     func loadedItemBecameReady(_ item: AVPlayerItem, for load: PlaybackSession, label: String) {
-        let elapsedMs = Int(Date().timeIntervalSince(load.videoLoadStartedAt) * 1000)
-        load.timeToPlayMs = elapsedMs
+        let elapsedMs = load.startLatency.elapsedMs
+        load.startLatency.toPlayMs = elapsedMs
         load.logStep("✅ [\(label)] ready after \(elapsedMs) ms")
         playerLog.notice("[benchmark] readyToPlay — \(label) — videoId=\(load.video.id) title=\(load.video.title)")
         if elapsedMs > 4_000 {

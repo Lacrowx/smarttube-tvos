@@ -120,10 +120,7 @@ extension PlaybackViewModel {
     private func apply(_ nextInfo: NextInfo, to load: PlaybackSession) {
         load.likeDislike.setLikeStatus(nextInfo.likeStatus)
         load.likeDislike.beginCounts(youTubeLikes: nextInfo.likeCount)
-        load.publishedAt = nextInfo.publishedAt
-        load.nextTitle = nextInfo.title
-        load.nextDescription = nextInfo.description
-        load.reportedSubscription = nextInfo.isSubscribed
+        load.nextInfo = nextInfo
         if !nextInfo.chapters.isEmpty { load.chapters = nextInfo.chapters }
         playerLog.notice("[chapters] \(nextInfo.chapters.count) for \(load.video.id)")
     }

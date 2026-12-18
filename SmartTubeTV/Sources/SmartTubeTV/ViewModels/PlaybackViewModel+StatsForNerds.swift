@@ -106,9 +106,9 @@ extension PlaybackViewModel {
             droppedFrames: droppedFrames,
             stalls: stalls,
             pendingQualityLabel: session.quality.pendingQualityLabel,
-            timeToPlayMs: session.timeToPlayMs,
-            timeToHighQualityMs: session.timeToHighQualityMs,
-            cacheStatus: session.cacheStatusSummary,
+            timeToPlayMs: session.startLatency.toPlayMs,
+            timeToHighQualityMs: session.startLatency.toHighQualityMs,
+            cacheStatus: session.startLatency.cacheStatus,
             streamURL: session.playingStreamURL.map {
                 let host = $0.host ?? ""
                 let components = $0.pathComponents.filter { $0 != "/" }.prefix(3)

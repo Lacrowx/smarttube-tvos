@@ -81,7 +81,7 @@ extension PlaybackViewModel {
         let verdict =
             "playerInfo=\(cached.playerInfo != nil) nextInfo=\(cached.nextInfo != nil) sponsor=\(cached.sponsorSegments != nil) endCards=\(cached.endCards != nil) tracking=\(cached.trackingURLs != nil) complete=\(cached.isComplete)"
         load.logStep("cache \(cached.playerInfo == nil ? "miss" : "hit") — \(verdict)")
-        load.cacheStatusSummary = "pi:\(cached.playerInfo != nil ? "HIT" : "MISS")"
+        load.startLatency.cacheStatus = "pi:\(cached.playerInfo != nil ? "HIT" : "MISS")"
         // Applied before Phase 2 so the player screen shows the override at once.
         if settings.deArrowEnabled, let deArrow = cached.deArrowBranding {
             load.video.deArrowTitle = deArrow.title
@@ -139,8 +139,7 @@ extension PlaybackViewModel {
 
     private func apply(_ answer: LoadAnswer, to load: PlaybackSession) {
         let info = answer.info
-        load.blockedWithoutHLS = answer.source == .tvSignIn
-        load.iOSAnswered = answer.source == .iOS
+        load.answerSource = answer.source
         load.playerInfo = info
         load.quality.availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
         load.logStep(
@@ -261,7 +260,7 @@ extension PlaybackViewModel {
         }
         load.logStep(
             "⚠️ \(error.localizedDescription) from primary client — routing to exhaustiveRetry for fallback clients")
-        load.retry { [weak self] in
+        load.run(.retry) { [weak self] in
             await self?.exhaustiveRetry(for: load, originalError: error)
         }
     }
