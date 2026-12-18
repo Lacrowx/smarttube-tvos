@@ -108,6 +108,18 @@ extension XCTestCase {
         return app.descendants(matching: .any).matching(moved).firstMatch.waitForExistence(timeout: timeout)
     }
 
+    /// Moves focus down Home until a regular video card has it, as which rows come first
+    /// (Continue Watching, Shorts, Playlists) depends on the account and its history. Returns the
+    /// card's identifier, or nil when no press reaches one.
+    func focusVideoCard(in app: XCUIApplication, maxPresses: Int = 8) -> String? {
+        let card = app.focusedElement(prefix: "video.card.")
+        for _ in 0..<maxPresses {
+            if card.exists { return card.identifier }
+            guard press(.down, in: app) else { return nil }
+        }
+        return card.exists ? card.identifier : nil
+    }
+
     func assertStays(
         _ element: XCUIElement,
         for duration: TimeInterval,

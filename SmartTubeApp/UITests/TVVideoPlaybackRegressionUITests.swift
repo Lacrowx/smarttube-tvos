@@ -34,8 +34,13 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         element(identifier: "home.feed")
     }
 
-    private func waitForVideoCards(timeout: TimeInterval = 20) -> Bool {
-        let predicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+    /// Home's video rows are lazy: below the screen they have no cards until Home scrolls, so
+    /// what shows that the feed loaded is the featured video or any card.
+    private func waitForHomeContent(timeout: TimeInterval = 20) -> Bool {
+        let predicate = NSPredicate(
+            format:
+                "identifier == 'home.featured' OR identifier BEGINSWITH 'video.card.' OR identifier BEGINSWITH 'shorts.card.'"
+        )
         let cards = app.descendants(matching: .any).matching(predicate)
         let exp = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"),
@@ -43,16 +48,18 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
         return XCTWaiter().wait(for: [exp], timeout: timeout) == .completed
     }
 
-    /// Navigates from Home into the player. Skips the test if Home content doesn't load (network unavailable).
+    /// Navigates from Home into the player on a regular video. Skips the test if Home content doesn't load
+    /// (network unavailable).
     private func waitForPlayer(timeout: TimeInterval = 20) throws {
         guard homeFeed.waitForExistence(timeout: 15) else {
             try captureAndFail("home.feed did not appear — app failed to launch", in: app)
         }
-        guard waitForVideoCards(timeout: 20) else {
-            try captureAndSkip("No video cards loaded — network unavailable or feed empty", in: app)
+        guard waitForHomeContent(timeout: 20) else {
+            try captureAndSkip("Home showed nothing — network unavailable or feed empty", in: app)
         }
-        press(.down, in: app)
-        press(.down, in: app)
+        guard focusVideoCard(in: app) != nil else {
+            try captureAndFail("Home loaded, but moving down never focused a video card", in: app)
+        }
         remote.press(.select)
         guard titleLabel.waitForExistence(timeout: timeout) else {
             try captureAndFail(
@@ -93,8 +100,10 @@ final class TVVideoPlaybackRegressionUITests: XCTestCase {
             try captureAndFail("home.feed did not reappear after dismissing first player", in: app)
         }
 
-        press(.down, in: app)
-        press(.down, in: app)
+        press(.right, in: app)
+        guard focusVideoCard(in: app) != nil else {
+            try captureAndFail("No video card took focus after the first player closed", in: app)
+        }
         remote.press(.select)
 
         guard titleLabel.waitForExistence(timeout: 15) else {
