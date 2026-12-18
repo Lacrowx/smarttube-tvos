@@ -74,6 +74,29 @@ struct PlaylistRetryTests {
         #expect(!vm.isLoading)
     }
 
+    @Test("A replaced load that finishes late leaves the newer load's spinner on")
+    func replacedLoadKeepsSpinner() async {
+        let mock = MockInnerTubeAPI()
+        mock.playlistVideosResult = group(["a1"])
+        let gate = Gate()
+        mock.feedGate = { _, _ in await gate.wait() }
+        let vm = PlaylistViewModel(api: mock)
+        vm.load(playlistId: "PL1")
+        await waitForTasks { gate.waiting == 1 }
+        let replaced = vm.fetchTask
+        vm.load(playlistId: "PL1", refresh: true)
+        await waitForTasks { gate.waiting == 2 }
+
+        gate.release(0)
+        await replaced?.value
+        #expect(vm.isLoading)
+        #expect(vm.videos.isEmpty)
+
+        gate.release(1)
+        await waitForTasks { !vm.isLoading }
+        #expect(vm.videos.map(\.id) == ["a1"])
+    }
+
     @Test("Retry after a failed first load loads the playlist")
     func retryFirstLoad() async {
         let mock = MockInnerTubeAPI()

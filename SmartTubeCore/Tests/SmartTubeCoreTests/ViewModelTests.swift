@@ -172,6 +172,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     func fetchPlaylistVideos(playlistId: String, continuationToken: String?) async throws -> VideoGroup {
         calls.append(Call(method: "fetchPlaylistVideos", args: [playlistId, continuationToken ?? "nil"]))
+        await feedGate?("fetchPlaylistVideos", continuationToken)
         if let e = errorToThrow { throw e }
         if let token = continuationToken, let page = playlistPagesByToken[token] { return page }
         return playlistVideosResult

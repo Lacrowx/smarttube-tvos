@@ -306,19 +306,3 @@ struct LibraryViewModelTests {
         #expect(vm.videos.map(\.id) == ["new"])
     }
 }
-
-/// Holds requests until a test releases them.
-@MainActor
-private final class Gate {
-    private var continuations: [CheckedContinuation<Void, Never>?] = []
-    var waiting: Int { continuations.count }
-
-    func wait() async {
-        await withCheckedContinuation { continuations.append($0) }
-    }
-
-    func release(_ index: Int) {
-        continuations[index]?.resume()
-        continuations[index] = nil
-    }
-}

@@ -50,6 +50,7 @@ public final class PlaylistViewModel {
 
     private var playlistId: String = ""
     private var nextPageToken: String?
+    private var generation = 0
     private(set) var fetchTask: Task<Void, Never>?  // internal for tests
     private let api: any InnerTubeAPIProtocol
     private let queueLoader: any QueuedPlaylistLoader
@@ -71,7 +72,7 @@ public final class PlaylistViewModel {
         // Back on the page: the list stays, and so does a next page still loading.
         if !refresh, self.playlistId == playlistId, !videos.isEmpty { return }
         fetchTask?.cancel()
-        fetchTask = Task {
+        startLoading {
             if let queuedVideos = await self.queueLoader.loadQueuedVideos(for: playlistId) {
                 self.videos = queuedVideos
                 self.hasLoaded = true
@@ -96,7 +97,7 @@ public final class PlaylistViewModel {
             load(playlistId: playlistId, refresh: true)
             return
         }
-        fetchTask = Task { await fetch() }
+        startLoading { await self.fetch() }
     }
 
     /// Called as a card appears: the last card shown asks for the next page. With a filter
@@ -105,9 +106,20 @@ public final class PlaylistViewModel {
         guard let last = displayedVideos.last, last.id == lastVideo.id,
             nextPageToken != nil, !isLoading
         else { return }
-        // Set before the task runs: the grid's last two lines can both ask in one layout pass.
+        startLoading { await self.fetch() }
+    }
+
+    /// Runs `work` as the newest load, the only one that may end `isLoading`: one it replaced can
+    /// finish later. `isLoading` is set before the task runs, since the grid's last two lines can
+    /// both ask for the next page in one layout pass.
+    private func startLoading(_ work: @escaping @MainActor () async -> Void) {
+        generation += 1
+        let generation = generation
         isLoading = true
-        fetchTask = Task { await fetch() }
+        fetchTask = Task {
+            await work()
+            if generation == self.generation { isLoading = false }
+        }
     }
 
     /// Watch Later shows the videos added last first. YouTube lists it in the order they were
@@ -137,11 +149,7 @@ public final class PlaylistViewModel {
     /// Fetches the next page, and the one after while a page adds no shown video (no card
     /// would appear to ask for more).
     private func fetch() async {
-        isLoading = true
-        defer {
-            isLoading = false
-            if !Task.isCancelled { hasLoaded = true }
-        }
+        defer { if !Task.isCancelled { hasLoaded = true } }
         do {
             var hiddenPages = 0
             repeat {
