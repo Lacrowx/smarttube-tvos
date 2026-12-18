@@ -76,4 +76,21 @@ struct HomeContinuationTokenTests {
         let rows = InnerTubeAPI().parseVideoGroupRowsForTesting(response)
         #expect(rows.last(where: { $0.nextPageToken != nil })?.nextPageToken == "SHELF-ONLY")
     }
+    @Test("Home's shelves and the flat feed take the token from the same places")
+    func sameRuleForBothParsers() throws {
+        let shelf: [String: Any] = [
+            "richShelfRenderer": ["contents": [["videoRenderer": ["videoId": "v"]], continuationItem("SHELF-MORE")]]
+        ]
+        let asNeighbour: [String: Any] = ["gridRenderer": ["continuations": continuation("FEED"), "items": [shelf]]]
+        let asLastItem: [String: Any] = ["richGridRenderer": ["contents": [shelf, continuationItem("FEED")]]]
+
+        for response in [asNeighbour, asLastItem] {
+            #expect(InnerTubeAPI().parseVideoGroupRowsForTesting(response).last?.nextPageToken == "FEED")
+            #expect(try InnerTubeAPI().parseVideoGroupForTesting(response, title: nil).nextPageToken == "FEED")
+        }
+    }
+
+    private func continuationItem(_ token: String) -> [String: Any] {
+        ["continuationItemRenderer": ["continuationEndpoint": ["continuationCommand": ["token": token]]]]
+    }
 }

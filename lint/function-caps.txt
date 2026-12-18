@@ -3,9 +3,6 @@
 # Don't add functions or raise a cap: split the function instead.
 # Lower a cap when its function shrinks; drop the line once it is at 60 lines or fewer.
 68 SmartTubeCore/Sources/SmartTubeCore/HomeFeedComposer.swift compose
-130 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Feeds/InnerTubeAPI+HomeRows.swift parseVideoGroupRows
-142 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Feeds/InnerTubeAPI+VideoGroup.swift parseVideoGroup
-116 SmartTubeCore/Sources/SmartTubeCore/InnerTube/Feeds/InnerTubeAPI+VideoGroup.swift walk
 71 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Channel.swift parseChannel
 68 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Channel.swift parseGuideChannels
 147 SmartTubeCore/Sources/SmartTubeCore/InnerTubeAPI+Player.swift parsePlayerInfo

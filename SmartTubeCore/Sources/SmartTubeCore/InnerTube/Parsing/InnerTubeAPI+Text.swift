@@ -9,22 +9,4 @@ extension InnerTubeAPI {
         }
         return nil
     }
-
-    nonisolated func extractSectionTitle(from header: [String: Any]) -> String? {
-        let rendererKeys = [
-            "tileGroupHeaderRenderer",
-            "itemSectionHeaderRenderer",
-            "richSectionHeaderRenderer",
-            "sectionHeaderRenderer",
-        ]
-        for key in rendererKeys {
-            if let renderer = header[key] as? [String: Any],
-                let titleObj = renderer["title"] as? [String: Any],
-                let text = extractText(titleObj)
-            {
-                return text
-            }
-        }
-        return nil
-    }
 }
