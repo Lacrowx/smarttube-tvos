@@ -61,8 +61,19 @@ public struct VideoCardView: View {
         }
     }
 
+    /// A playlist listed among videos (Library, Recommended): a video's actions would fail on it.
+    private var isPlaylist: Bool { video.playlistId == video.id }
+
     /// The saved progress and the context menu.
-    private func cardBehaviour(_ content: some View) -> some View {
+    @ViewBuilder private func cardBehaviour(_ content: some View) -> some View {
+        if isPlaylist {
+            content
+        } else {
+            videoCardBehaviour(content)
+        }
+    }
+
+    private func videoCardBehaviour(_ content: some View) -> some View {
         Group {
             content
         }
@@ -102,7 +113,7 @@ public struct VideoCardView: View {
             .buttonStyle(.borderless)
             .focused($isFocused)
         )
-        .loadsChannelForMenu(of: video, isFocused: isFocused)
+        .loadsChannelForMenu(of: video, isFocused: isFocused && !isPlaylist)
         .onAppear { feedLog.info("[feed] id=\(self.video.id) title=\(self.video.title)") }
         .onChange(of: isFocused) { _, newValue in
             focusLog.info("[VideoCard] isFocused=\(newValue) id=\(self.video.id)")
@@ -226,7 +237,7 @@ public struct VideoCardView: View {
         } else {
             // Playlist placeholders and Shorts must not get /vi/<id>/ URLs: the chain would end on a grey
             // placeholder or swap portrait for landscape.
-            let highRes = thumbnails.highResolution && video.playlistId != video.id && !video.isShort
+            let highRes = thumbnails.highResolution && !isPlaylist && !video.isShort
             let fallbacks = highRes ? video.highResThumbnailFallbackURLs : video.thumbnailFallbackURLs
             let primary = deArrowThumbnailURL ?? (highRes ? video.maxResThumbnailURL : video.thumbnailURL)
             ThumbnailImage(
