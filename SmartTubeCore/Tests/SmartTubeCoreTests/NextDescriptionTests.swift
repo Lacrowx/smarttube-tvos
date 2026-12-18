@@ -43,6 +43,22 @@ struct NextDescriptionTests {
         #expect(InnerTubeAPI().parseTitle(from: ["contents": [:]]) == nil)
     }
 
+    @Test func listsChaptersFromTwoPanelsOnce() {
+        func marker(_ title: String, _ seconds: Int) -> [String: Any] {
+            [
+                "macroMarkersListItemRenderer": [
+                    "title": ["simpleText": title], "onTap": ["watchEndpoint": ["startTimeSeconds": seconds]],
+                ]
+            ]
+        }
+        let list: [String: Any] = ["contents": [marker("Intro", 0), marker("Part two", 90)]]
+        let panel: [String: Any] = [
+            "engagementPanelSectionListRenderer": ["content": ["macroMarkersListRenderer": list]]
+        ]
+        let chapters = InnerTubeAPI().parseChapters(from: ["engagementPanels": [panel, panel]])
+        #expect(chapters.map(\.title) == ["Intro", "Part two"])
+    }
+
     @Test func readsThePrimaryInfoTitle() {
         let json = nextResponse(secondaryInfo: [:])
         #expect(InnerTubeAPI().parseTitle(from: json) == "Title")

@@ -369,6 +369,8 @@ extension InnerTubeAPI {
     /// Each item carries a `title` text object and either
     ///   - `onTap.watchEndpoint.startTimeSeconds` (Int) — preferred, or
     ///   - `timeDescription` text object — fallback (parsed via `parseDuration`).
+    /// Two panels carry the same list (the chapters one and the description's), so each start
+    /// time counts once.
     nonisolated func parseChapters(from json: [String: Any]) -> [Chapter] {
         var chapters: [Chapter] = []
         func walk(_ obj: Any, depth: Int = 0) {
@@ -404,7 +406,8 @@ extension InnerTubeAPI {
             }
         }
         walk(json)
-        return chapters.sorted { $0.startTime < $1.startTime }
+        var seen: Set<TimeInterval> = []
+        return chapters.sorted { $0.startTime < $1.startTime }.filter { seen.insert($0.startTime).inserted }
     }
 
     /// Finds the comments continuation token inside the `engagementPanels` of a
