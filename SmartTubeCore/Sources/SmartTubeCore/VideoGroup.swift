@@ -12,6 +12,9 @@ public struct VideoGroup: Identifiable, Sendable {
     /// `.row` renders as a horizontal scrolling shelf (home feed rows);
     /// `.grid` renders as the default adaptive vertical grid.
     public var layout: Layout
+    /// Search results only: the channels and playlists among them.
+    public var channels: [Channel] = []
+    public var playlists: [PlaylistInfo] = []
 
     public enum Layout: Sendable {
         case grid

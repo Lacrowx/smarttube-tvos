@@ -11,9 +11,11 @@ struct TVSearchView: View {
     @Environment(SearchViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
     @Environment(\.videoPlayer) private var player
+    @Environment(\.navigate) private var navigate
 
     private static let keystrokeDebounce: Duration = .milliseconds(600)
     private static let historySuggestionCount = 5
+    private static let channelColumns = 6
 
     var body: some View {
         @Bindable var vm = vm
@@ -54,11 +56,21 @@ struct TVSearchView: View {
 
     @ViewBuilder private var content: some View {
         let results = displayResults
-        if vm.isLoading && results.isEmpty {
+        let hasResults = !results.isEmpty || !vm.channels.isEmpty || !vm.playlists.isEmpty
+        if vm.isLoading && !hasResults {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
-        } else if !results.isEmpty {
-            VideoGrid(videos: results, onSelect: { play($0, from: results) }, onNearEnd: vm.loadMore)
-                .accessibilityIdentifier(AccessibilityID.searchResults)
+        } else if hasResults {
+            // The last kind of result shown loads the next page.
+            if !vm.channels.isEmpty {
+                channelResults(loadsMore: results.isEmpty && vm.playlists.isEmpty)
+            }
+            if !vm.playlists.isEmpty {
+                playlistResults(loadsMore: results.isEmpty)
+            }
+            if !results.isEmpty {
+                VideoGrid(videos: results, onSelect: { play($0, from: results) }, onNearEnd: vm.loadMore)
+                    .accessibilityIdentifier(AccessibilityID.searchResults)
+            }
             if vm.isLoading {
                 ProgressView().frame(maxWidth: .infinity).padding()
             }
@@ -82,6 +94,24 @@ struct TVSearchView: View {
                     .primaryActionButtonStyle()
             }
             .padding(.top, 60)
+        }
+    }
+
+    private func channelResults(loadsMore: Bool) -> some View {
+        TVCardGrid(
+            items: vm.channels, columns: Self.channelColumns, onNearEnd: loadsMore ? { vm.loadMore() } : nil
+        ) { channel, width in
+            TVChannelCard(channel: channel, width: width) { navigate?(.channel(id: channel.id)) }
+        }
+    }
+
+    private func playlistResults(loadsMore: Bool) -> some View {
+        TVCardGrid(
+            items: vm.playlists, columns: VideoCardKind.video().columns, onNearEnd: loadsMore ? { vm.loadMore() } : nil
+        ) { playlist, width in
+            TVPlaylistCard(playlist: playlist, width: width) {
+                navigate?(.playlist(id: playlist.id, title: playlist.title))
+            }
         }
     }
 

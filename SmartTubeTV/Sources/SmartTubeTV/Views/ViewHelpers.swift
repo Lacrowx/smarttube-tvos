@@ -266,4 +266,5 @@ enum AccessibilityID {
     static func videoCard(_ videoId: String) -> String { "video.card.\(videoId)" }
     static func shortsCard(_ videoId: String) -> String { "shorts.card.\(videoId)" }
     static func playlistCard(_ playlistId: String) -> String { "playlist.card.\(playlistId)" }
+    static func channelCard(_ channelId: String) -> String { "channel.card.\(channelId)" }
 }

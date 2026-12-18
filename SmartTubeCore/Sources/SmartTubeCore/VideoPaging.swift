@@ -19,11 +19,11 @@ public enum VideoPaging {
     }
 }
 
-extension Array where Element == Video {
-    /// Appends the videos not already in the list, keeping the first of each (a later page
+extension Array where Element: Identifiable {
+    /// Appends the items not already in the list, keeping the first of each (a later page
     /// can repeat one, and SwiftUI lists need unique IDs).
-    mutating func appendNew(_ videos: [Video]) {
+    mutating func appendNew(_ items: [Element]) {
         var seen = Set(map(\.id))
-        append(contentsOf: videos.filter { seen.insert($0.id).inserted })
+        append(contentsOf: items.filter { seen.insert($0.id).inserted })
     }
 }

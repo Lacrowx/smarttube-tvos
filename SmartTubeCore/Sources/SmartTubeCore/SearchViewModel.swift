@@ -13,6 +13,9 @@ public final class SearchViewModel {
     public var query: String = ""
     public var filter: SearchFilter = .default
     public private(set) var results: [Video] = []
+    /// The channels and playlists among the results (the Type filter can ask for only those).
+    public private(set) var channels: [Channel] = []
+    public private(set) var playlists: [PlaylistInfo] = []
     public private(set) var suggestions: [String] = []
     public private(set) var history: [SearchHistoryEntry] = []
     public private(set) var isLoading: Bool = false
@@ -76,8 +79,7 @@ public final class SearchViewModel {
         }
         guard !repeatsLastSearch(trimmed) else { return }
         searched = StartedSearch(query: trimmed, filter: filter, startedAt: Date())
-        results = []
-        nextPageToken = nil
+        clearResults()
         searchTask?.cancel()
         searchGeneration += 1
         searchTask = Task { await performSearch(query: trimmed, filter: filter) }
@@ -109,8 +111,7 @@ public final class SearchViewModel {
         filter = newFilter
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         searched = StartedSearch(query: query.trimmingCharacters(in: .whitespaces), filter: filter, startedAt: Date())
-        results = []
-        nextPageToken = nil
+        clearResults()
         searchTask?.cancel()
         searchGeneration += 1
         searchTask = Task { await performSearch(query: query, filter: filter) }
@@ -133,12 +134,21 @@ public final class SearchViewModel {
                 try await api.search(query: query, continuationToken: continuationToken, filter: filter)
             }
             guard generation == searchGeneration else { return }
-            if continuationToken == nil { results = [] }
+            if continuationToken == nil { clearResults() }
             results.appendNew(group.videos)
+            channels.appendNew(group.channels)
+            playlists.appendNew(group.playlists)
             nextPageToken = group.nextPageToken
         } catch {
             if !Task.isCancelled, generation == searchGeneration { self.error = error }
         }
+    }
+
+    private func clearResults() {
+        results = []
+        channels = []
+        playlists = []
+        nextPageToken = nil
     }
 
     private func fetchSuggestions(for query: String) {

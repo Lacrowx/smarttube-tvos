@@ -22,7 +22,7 @@ struct SearchFilterTests {
     @Test("Active filter encodes to a non-nil, non-empty string")
     func activeFilterEncodesParams() {
         var filter = SearchFilter()
-        filter.sortOrder = .rating
+        filter.sortOrder = .viewCount
         let params = filter.encodedParams()
         #expect(params != nil)
         #expect(params?.isEmpty == false)
@@ -31,10 +31,10 @@ struct SearchFilterTests {
     @Test("Two different filters produce different encoded params")
     func distinctFiltersProduceDifferentParams() {
         var f1 = SearchFilter()
-        f1.sortOrder = .rating
+        f1.sortOrder = .viewCount
 
         var f2 = SearchFilter()
-        f2.sortOrder = .viewCount
+        f2.duration = .long
 
         #expect(f1.encodedParams() != f2.encodedParams())
     }
@@ -88,7 +88,7 @@ struct SearchFilterCombinedParamsTests {
     @Test("Encoded params are valid base64")
     func encodedParamsAreBase64() throws {
         var filter = SearchFilter()
-        filter.sortOrder = .rating
+        filter.sortOrder = .viewCount
         let params = try #require(filter.encodedParams())
         let data = Data(base64Encoded: params, options: .ignoreUnknownCharacters)
         #expect(data != nil, "encodedParams() must produce a valid base64 string")
@@ -127,5 +127,48 @@ struct SearchFilterCombinedParamsTests {
             }
         }
         #expect(seen.count == nonDefault.count, "Each sort order should produce unique params")
+    }
+}
+
+// MARK: - SearchFilterYouTubeParamsTests
+
+/// The params YouTube's own search filter menu sends (WEB, 2026-12). The older duration values
+/// came back empty or with the wrong lengths.
+@Suite("Search Filter matches YouTube's filter menu")
+struct SearchFilterYouTubeParamsTests {
+
+    @Test(
+        "Each duration encodes as YouTube's own",
+        arguments: [
+            (SearchFilter.Duration.short, "EgIYBA=="),
+            (.medium, "EgIYBQ=="),
+            (.long, "EgIYAg=="),
+        ])
+    func durationParams(duration: SearchFilter.Duration, params: String) {
+        #expect(SearchFilter(duration: duration).encodedParams() == params)
+    }
+
+    @Test(
+        "Each type encodes as YouTube's own",
+        arguments: [
+            (SearchFilter.VideoType.video, "EgIQAQ=="),
+            (.shorts, "EgIQCQ=="),
+            (.channel, "EgIQAg=="),
+            (.playlist, "EgIQAw=="),
+            (.movie, "EgIQBA=="),
+        ])
+    func typeParams(type: SearchFilter.VideoType, params: String) {
+        #expect(SearchFilter(type: type).encodedParams() == params)
+    }
+
+    @Test("Sorting offers only what YouTube still sorts by")
+    func sortOrders() {
+        #expect(SearchFilter.SortOrder.allCases == [.relevance, .viewCount])
+        #expect(SearchFilter(sortOrder: .viewCount).encodedParams() == "CAM=")
+    }
+
+    @Test("Upload date and duration together encode as YouTube's own")
+    func combinedParams() {
+        #expect(SearchFilter(uploadDate: .today, duration: .long).encodedParams() == "EgQIAhgC")
     }
 }

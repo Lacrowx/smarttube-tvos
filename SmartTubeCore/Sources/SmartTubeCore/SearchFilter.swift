@@ -21,17 +21,15 @@ public struct SearchFilter: Sendable, Equatable {
 
     // MARK: - Nested enums (mirror Android Constants)
 
+    /// YouTube's search ignores the sorts by rating (1) and by upload date (2), and its own
+    /// filter menu no longer offers them.
     public enum SortOrder: Int, CaseIterable, Sendable {
         case relevance = 0  // default — no param emitted
-        case rating = 1
-        case uploadDate = 2
         case viewCount = 3
 
         public var label: String {
             switch self {
             case .relevance: return "Relevance"
-            case .rating: return "Rating"
-            case .uploadDate: return "Upload date"
             case .viewCount: return "View count"
             }
         }
@@ -60,6 +58,7 @@ public struct SearchFilter: Sendable, Equatable {
     public enum VideoType: Int, CaseIterable, Sendable {
         case any = 0  // default — no param emitted
         case video = 1
+        case shorts = 9
         case channel = 2
         case playlist = 3
         case movie = 4
@@ -68,6 +67,7 @@ public struct SearchFilter: Sendable, Equatable {
             switch self {
             case .any: return "Any type"
             case .video: return "Video"
+            case .shorts: return "Shorts"
             case .channel: return "Channel"
             case .playlist: return "Playlist"
             case .movie: return "Movie"
@@ -75,17 +75,19 @@ public struct SearchFilter: Sendable, Equatable {
         }
     }
 
+    /// The values of YouTube's own filter menu. The older ones answer differently now: 1 (under
+    /// 4 minutes) finds nothing and 2 means over 20 minutes.
     public enum Duration: Int, CaseIterable, Sendable {
         case any = 0  // default — no param emitted
-        case short = 1  // < 4 min
-        case medium = 2  // 4 – 20 min
-        case long = 3  // > 20 min
+        case short = 4
+        case medium = 5
+        case long = 2
 
         public var label: String {
             switch self {
             case .any: return "Any duration"
-            case .short: return "Under 4 minutes"
-            case .medium: return "4 – 20 minutes"
+            case .short: return "Under 3 minutes"
+            case .medium: return "3 – 20 minutes"
             case .long: return "Over 20 minutes"
             }
         }

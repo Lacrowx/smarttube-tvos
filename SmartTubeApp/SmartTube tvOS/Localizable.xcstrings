@@ -1350,98 +1350,98 @@
       "extractionState" : "manual",
       "shouldTranslate" : false
     },
-    "4 – 20 minutes" : {
-      "comment" : "Duration filter option",
+    "3 – 20 minutes" : {
+      "comment" : "Duration search filter option",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20 دقائق"
+            "value" : "3 – 20 دقائق"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20 Minuten"
+            "value" : "3 – 20 Minuten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20 minutos"
+            "value" : "3 – 20 minutos"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20 minutes"
+            "value" : "3 – 20 minutes"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20 मिनट"
+            "value" : "3 – 20 मिनट"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20 minuta"
+            "value" : "3 – 20 minuta"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20 menit"
+            "value" : "3 – 20 menit"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20 minuti"
+            "value" : "3 – 20 minuti"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4〜20分"
+            "value" : "3〜20分"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20분"
+            "value" : "3 – 20분"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20 minutos"
+            "value" : "3 – 20 minutos"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "От 4 до 20 минут"
+            "value" : "От 3 до 20 минут"
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4-20 минута"
+            "value" : "3-20 минута"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 – 20 dakika"
+            "value" : "3 – 20 dakika"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4–20 分钟"
+            "value" : "3–20 分钟"
           }
         }
       }
@@ -20177,102 +20177,6 @@
         }
       }
     },
-    "Rating" : {
-      "comment" : "Search sort order option",
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التقييم"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bewertung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valoración"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Note"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "रेटिंग"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ocjena"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Penilaian"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valutazione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "評価順"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "평점"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avaliação"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "По рейтингу"
-          }
-        },
-        "sr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Оцена"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puan"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "评分"
-          }
-        }
-      }
-    },
     "Recommended" : {
       "comment" : "Search suggestions section header when query is empty",
       "extractionState" : "manual",
@@ -29514,98 +29418,98 @@
         }
       }
     },
-    "Under 4 minutes" : {
+    "Under 3 minutes" : {
       "comment" : "Duration search filter option",
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أقل من 4 دقائق"
+            "value" : "أقل من 3 دقائق"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unter 4 Minuten"
+            "value" : "Unter 3 Minuten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menos de 4 minutos"
+            "value" : "Menos de 3 minutos"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Moins de 4 minutes"
+            "value" : "Moins de 3 minutes"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 मिनट से कम"
+            "value" : "3 मिनट से कम"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Manje od 4 minute"
+            "value" : "Manje od 3 minute"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di bawah 4 menit"
+            "value" : "Di bawah 3 menit"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meno di 4 minuti"
+            "value" : "Meno di 3 minuti"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4分未満"
+            "value" : "3分未満"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4분 미만"
+            "value" : "3분 미만"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menos de 4 minutos"
+            "value" : "Menos de 3 minutos"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "До 4 минут"
+            "value" : "До 3 минут"
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Испод 4 минута"
+            "value" : "Испод 3 минута"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 dakikadan kısa"
+            "value" : "3 dakikadan kısa"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4 分钟以内"
+            "value" : "3 分钟以内"
           }
         }
       }

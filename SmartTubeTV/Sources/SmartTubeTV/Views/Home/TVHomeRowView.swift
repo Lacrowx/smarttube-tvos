@@ -174,7 +174,7 @@ struct TVSeeAllCard: View {
 
 // MARK: - Playlist card
 
-private struct TVPlaylistCard: View {
+struct TVPlaylistCard: View {
     let playlist: PlaylistInfo
     let width: CGFloat
     let action: () -> Void
