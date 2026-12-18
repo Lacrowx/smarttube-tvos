@@ -36,7 +36,7 @@ secrets-check:
 doc-links:
     cd {{root}} && scripts/check-doc-links.sh
 
-# Swift files: 600 lines max unless lint/size-caps.txt gives the file its own cap
+# Swift files: 400 lines max (tests 600) unless lint/size-caps.txt gives the file its own cap
 size-caps:
     cd {{root}} && scripts/check-size-caps.sh
 

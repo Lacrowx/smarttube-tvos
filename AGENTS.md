@@ -20,7 +20,7 @@ Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, sp
 - `just prove-red [commit]` — shows that a fix's new or changed unit tests fail without it and pass with it (working tree, or a commit).
 - To run the app in the Simulator and look at a change: the `verify` skill (`.claude/skills/verify/SKILL.md`).
 - `just format` — swift-format in place. `just lint` — SwiftLint against the committed baseline
-  (`just lint-baseline` rewrites it and refuses to let it grow). `just size-caps` — Swift files max 600 lines
+  (`just lint-baseline` rewrites it and refuses to let it grow). `just size-caps` — Swift files max 400 lines, tests 600,
   unless `lint/size-caps.txt` gives a file its own cap; raise a cap only with a reason in the commit message.
   `just function-caps` — functions max 60 lines; the longer ones in `lint/function-caps.txt` may only shrink.
 

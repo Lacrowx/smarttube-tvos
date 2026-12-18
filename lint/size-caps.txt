@@ -1,4 +1,4 @@
-# Per-file line caps for Swift files over the 600-line default; checked by
+# Per-file line caps for Swift files over the default (400 lines, tests 600); checked by
 # `just size-caps` (scripts/check-size-caps.sh). Format: `<max lines> <path>`.
 # Raise a cap only in the commit that needs it, and say why in the message.
 # Lower a cap (or drop the line) when a file shrinks.
