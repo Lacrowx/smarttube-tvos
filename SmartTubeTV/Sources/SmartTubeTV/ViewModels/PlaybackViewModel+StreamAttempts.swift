@@ -18,7 +18,7 @@ extension PlaybackViewModel {
     /// `statusStream` finishes after `.readyToPlay`, `.failed` or `PlaybackTuning.itemStatusTimeout`.
     func attemptURL(_ url: URL, for video: Video, info: PlayerInfo, attempt: StreamAttempt) async -> Bool {
         let label = attempt.description
-        playerLog.notice("[\(label)]: \(url.logDescription)")
+        logStep("[\(label)] trying \(url.logDescription)")
 
         let isHLSManifest = attempt.isHLS
         let hlsPolicy = HLSPlaybackPolicy.resolve(
@@ -165,7 +165,7 @@ extension PlaybackViewModel {
             case .readyToPlay:
                 guard isCurrentLoad(video) else { return false }
                 playerLog.notice("[benchmark] readyToPlay — \(label) — videoId=\(video.id) title=\(video.title)")
-                playerLog.notice("✅ [\(label)] readyToPlay")
+                logStep("✅ [\(label)] ready")
                 itemBecameReady(item)
                 session.timeToPlayMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
                 if session.timeToPlayMs > 4_000 {
@@ -186,11 +186,8 @@ extension PlaybackViewModel {
                 let err = item.error?.logDescription ?? "nil"
                 let nsErr = item.error as? NSError
                 let failURL = (nsErr?.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.logDescription
-                playerLog.error("❌ [\(label)] AVPlayerItem failed: \(err)")
+                logStep("❌ [\(label)] item failed: \(err) at \(failURL ?? "?")", failed: true)
                 HLSManifestCache.shared.invalidate(for: video.id, source: attempt.manifestCacheSource)
-                if let failURL {
-                    playerLog.error("❌ [\(label)] failing URL: \(failURL)")
-                }
                 return false
             case .unknown:
                 continue
@@ -198,6 +195,7 @@ extension PlaybackViewModel {
                 continue
             }
         }
+        logStep("❌ [\(label)] item never became ready", failed: true)
         return false
     }
 
@@ -221,11 +219,11 @@ extension PlaybackViewModel {
 
         // Skip every rqh=1 stream except an exempt client's (probed below).
         if videoRqh && !profile.exemptFromRqh {
-            playerLog.notice("[\(label)/adaptive] skipping rqh=1 (client=\(clientParam)) — not exempt")
+            logStep("[\(label)/adaptive] skipping rqh=1 (client=\(clientParam)) — not exempt")
             return false
         }
 
-        playerLog.notice("[\(label)/adaptive] videoItag=\(videoItag) client=\(clientParam) audioItag=\(audioItag)")
+        logStep("[\(label)/adaptive] videoItag=\(videoItag) client=\(clientParam) audioItag=\(audioItag)")
 
         let assetHeaders: [String: String] = ["User-Agent": ua]
 
@@ -240,7 +238,7 @@ extension PlaybackViewModel {
                 let http = probeResp as? HTTPURLResponse
             {
                 if http.statusCode == 403 || http.statusCode == 401 {
-                    playerLog.notice(
+                    logStep(
                         "❌ [\(label)/adaptive] rqh=1 probe: HTTP \(http.statusCode) — CDN enforcing rqh, skipping composition"
                     )
                     return false
@@ -250,7 +248,7 @@ extension PlaybackViewModel {
                 )
             } else {
                 // A stall predicts a loadTracks failure (moov atom not accessible): bail now.
-                playerLog.notice(
+                logStep(
                     "⚠️ [\(label)/adaptive] rqh=1 probe: timeout after 1.5s (128KB stall) — CDN enforcing SABR, skipping composition"
                 )
                 return false
@@ -276,7 +274,7 @@ extension PlaybackViewModel {
                     aTracks = box.audio
                 } else {
                     let reason = "timed out after \(timeout.components.seconds)s or loadTracks failed"
-                    playerLog.error("❌ [\(label)/adaptive] loadTracks \(reason) (rqh=\(videoRqh))")
+                    logStep("❌ [\(label)/adaptive] loadTracks \(reason) (rqh=\(videoRqh))", failed: true)
                     return false
                 }
             }
@@ -284,7 +282,7 @@ extension PlaybackViewModel {
             guard let sourceVideoTrack = vTracks.first,
                 let sourceAudioTrack = aTracks.first
             else {
-                playerLog.error("❌ [\(label)/adaptive] no tracks in remote assets (rqh=\(videoRqh))")
+                logStep("❌ [\(label)/adaptive] no tracks in remote assets (rqh=\(videoRqh))", failed: true)
                 return false
             }
 
@@ -300,7 +298,7 @@ extension PlaybackViewModel {
                     withMediaType: .audio,
                     preferredTrackID: kCMPersistentTrackID_Invalid)
             else {
-                playerLog.error("❌ [\(label)/adaptive] could not add composition tracks")
+                logStep("❌ [\(label)/adaptive] could not add composition tracks", failed: true)
                 return false
             }
 
@@ -316,11 +314,7 @@ extension PlaybackViewModel {
             return await playPreparedItem(
                 compositeItem, for: video, info: info, route: PlaybackRoute(.attempt(attempt)))
         } catch {
-            let nsErr = error as NSError
-            let httpStatus = (nsErr.userInfo[NSUnderlyingErrorKey] as? NSError)?.code == -12660 ? 403 : nsErr.code
-            playerLog.error(
-                "❌ [\(label)/adaptive] setup failed: domain=\(nsErr.domain) code=\(nsErr.code) httpStatus=\(httpStatus)"
-            )
+            logStep("❌ [\(label)/adaptive] setup failed: \(error.logDescription)", failed: true)
             return false
         }
     }
@@ -372,7 +366,7 @@ extension PlaybackViewModel {
                 guard isCurrentLoad(video) else { return false }
                 playerLog.notice(
                     "[benchmark] readyToPlay — \(label)/adaptive — videoId=\(video.id) title=\(video.title)")
-                playerLog.notice("✅ [\(label)/adaptive] readyToPlay")
+                logStep("✅ [\(label)/adaptive] ready")
                 itemBecameReady(compositeItem)
                 session.timeToPlayMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
                 if session.timeToPlayMs > 4_000 {
@@ -388,12 +382,8 @@ extension PlaybackViewModel {
                 startQualityPrefetch(video: video, info: info)
                 return true
             case .failed:
-                let nsErr = compositeItem.error as? NSError
-                let httpStatus =
-                    (nsErr?.userInfo[NSUnderlyingErrorKey] as? NSError)?.code == -12660 ? 403 : (nsErr?.code ?? -1)
-                playerLog.error(
-                    "❌ [\(label)/adaptive] AVPlayerItem failed: domain=\(nsErr?.domain ?? "?") code=\(nsErr?.code ?? -1) httpStatus=\(httpStatus)"
-                )
+                let err = compositeItem.error?.logDescription ?? "nil"
+                logStep("❌ [\(label)/adaptive] item failed: \(err)", failed: true)
                 return false
             case .unknown:
                 continue
@@ -401,6 +391,7 @@ extension PlaybackViewModel {
                 continue
             }
         }
+        logStep("❌ [\(label)/adaptive] item never became ready", failed: true)
         return false
     }
 }

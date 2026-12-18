@@ -193,7 +193,7 @@ extension PlaybackViewModel {
         guard session.blockedWithoutHLS || ladder.contains(where: { $0.nominalHeight > 1080 }), !ladder.isEmpty,
             let audio
         else {
-            blockedLog.notice("[\(label, privacy: .public)] no VP9 above 1080p or no MP4 audio")
+            logStep("[\(label)] no VP9 above 1080p or no MP4 audio")
             return false
         }
         guard
@@ -201,7 +201,7 @@ extension PlaybackViewModel {
                 ladder: ladder, hdr: hdr, audio: audio, userAgent: InnerTubeClients.MWEB.userAgent),
             let playlistURL = await server.start(atSeconds: session.savedPositionToRestore)
         else {
-            blockedLog.error("[\(label, privacy: .public)] server could not start")
+            logStep("[\(label)] server could not start", failed: true)
             return false
         }
         // Preparing the server may outlast this video's load.
@@ -233,7 +233,7 @@ extension PlaybackViewModel {
             webMRemuxServer = nil
         }
         session.savedPositionToRestore = resumePosition
-        blockedLog.notice("[\(label, privacy: .public)] failed")
+        logStep("[\(label)] failed")
         return false
     }
 }

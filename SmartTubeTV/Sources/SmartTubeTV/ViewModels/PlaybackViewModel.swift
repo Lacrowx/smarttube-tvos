@@ -470,6 +470,7 @@ extension PlaybackViewModel: QualityEventHandler {
     }
 
     func qualityItemWillPlay(from url: URL) {
+        logStep("[quality] trying \(url.logDescription)")
         session.lastAttemptedStreamURL = url
     }
 
@@ -478,7 +479,7 @@ extension PlaybackViewModel: QualityEventHandler {
         isQualityChangePending = false
         // currentTime holds the preserved position or the user's seek during the load; `time` is the fallback
         let seekTarget = currentTime > 0 ? currentTime : time
-        playerLog.notice(
+        logStep(
             "[quality] readyToPlay — seekTarget=\(seekTarget)s (currentTime=\(currentTime)s savedTime=\(time)s)")
         if seekTarget > 0 { seek(to: seekTarget) }
         resumeAfterQualityChange()
@@ -495,18 +496,18 @@ extension PlaybackViewModel: QualityEventHandler {
         switch action {
         case .retry403Recovery:
             if let video = currentVideo {
-                playerLog.notice("Quality-switch 403 — invalidating cache and re-fetching player info")
+                logStep("Quality-switch 403 — invalidating cache and re-fetching player info")
                 qualityManager.selectedFormat = nil
                 recoverFailedQualitySwitch(video: video, error: error)
             } else {
                 isQualityChangePending = false
             }
         case .revertToAuto:
-            playerLog.notice("Quality-switch failed — reverting selectedFormat to Auto")
+            logStep("Quality-switch failed — reverting selectedFormat to Auto")
             qualityManager.selectedFormat = nil
             await qualityManager.reloadHLSItem(seekTo: currentTime, quality: .auto)
         case .retryWithH264Cap:
-            playerLog.notice("Auto HLS Cannot Decode — retrying with H.264 bitrate cap")
+            logStep("Auto HLS Cannot Decode — retrying with H.264 bitrate cap")
             qualityManager.hasAppliedH264Cap = true
             await qualityManager.reloadHLSItemH264Capped(seekTo: currentTime)
         case .fail(let e):

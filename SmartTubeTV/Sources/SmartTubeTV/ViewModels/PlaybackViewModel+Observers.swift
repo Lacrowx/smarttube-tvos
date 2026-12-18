@@ -56,7 +56,7 @@ extension PlaybackViewModel {
         session.savedPositionToRestore = ReloadPosition.resume(
             current: currentTime, pending: session.savedPositionToRestore, isLive: isLive)
         if let position = session.savedPositionToRestore {
-            playerLog.notice("[recovery] reload resumes at \(Int(position))s for \(video.id)")
+            logStep("[recovery] reload resumes at \(Int(position))s for \(video.id)")
         }
         // The failed or stalling stream URLs are likely throttled or expired, so the retry
         // must not reuse them from a cache.
@@ -118,7 +118,7 @@ extension PlaybackViewModel {
                 if self.followSystemTransport(rate: newRate) { return }
                 if self.rateDropIsUnexpected(newRate: newRate) {
                     self.isPlaying = false
-                    playerLog.notice("[rateObserver] player.rate→0 while isPlaying=true — syncing isPlaying=false")
+                    self.logStep("[rateObserver] player.rate→0 while isPlaying=true — syncing isPlaying=false")
                     self.session.stallCount += 1
                     let t = Int(self.currentTime)
                     let stallError = NSError(

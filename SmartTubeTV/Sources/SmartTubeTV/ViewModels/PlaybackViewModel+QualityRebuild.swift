@@ -18,7 +18,7 @@ extension PlaybackViewModel {
             .queryItems?.first(where: { $0.name == "itag" })?.value ?? "?"
         // The iOS UA works for Android-signed URLs too; the Android UA caused HTTP 403.
         let ua = InnerTubeClients.iOS.userAgent
-        playerLog.notice("[quality/DASH] rebuilding composition — videoItag=\(videoItag) audioItag=\(audioItag) ua=iOS")
+        logStep("[quality/DASH] rebuilding composition — videoItag=\(videoItag) audioItag=\(audioItag) ua=iOS")
 
         let videoAsset = AVURLAsset(url: videoURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
         let audioAsset = AVURLAsset(url: audioURL, options: ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": ua]])
@@ -44,8 +44,7 @@ extension PlaybackViewModel {
                             videoURL: videoURL, audioURL: audioURL)
                     } else {
                         guard isCurrentLoad(video) else { return }
-                        playerLog.error(
-                            "❌ [quality/DASH] loadTracks timed out after 10s — triggering 403 recovery retry")
+                        logStep("❌ [quality/DASH] loadTracks timed out after 10s — reloading", failed: true)
                         failQualityRebuild(video: video, error: nil)
                         return
                     }
@@ -56,7 +55,7 @@ extension PlaybackViewModel {
                 let sourceAudioTrack = aTracks.first
             else {
                 guard isCurrentLoad(video) else { return }
-                playerLog.error("❌ [quality/DASH] no tracks in remote assets — triggering 403 recovery retry")
+                logStep("❌ [quality/DASH] no tracks in remote assets — reloading", failed: true)
                 failQualityRebuild(video: video, error: nil)
                 return
             }
@@ -73,7 +72,7 @@ extension PlaybackViewModel {
                     withMediaType: .audio,
                     preferredTrackID: kCMPersistentTrackID_Invalid)
             else {
-                playerLog.error("❌ [quality/DASH] could not add composition tracks")
+                logStep("❌ [quality/DASH] could not add composition tracks", failed: true)
                 selectedFormat = nil
                 if statsForNerdsVisible { updateStatsSnapshot() }
                 return
@@ -100,7 +99,7 @@ extension PlaybackViewModel {
                     let benchVid = self.currentVideo?.id ?? "nil"
                     let benchTitle = self.currentVideo?.title ?? "nil"
                     playerLog.notice("[benchmark] readyToPlay — quality/DASH — videoId=\(benchVid) title=\(benchTitle)")
-                    playerLog.notice(
+                    logStep(
                         "✅ [quality/DASH] readyToPlay — presentationSize=\(Int(size.width))x\(Int(size.height))")
                     isQualityChangePending = false
                     // Use currentTime (preserved by time observer freeze) instead of seekTo
@@ -116,7 +115,7 @@ extension PlaybackViewModel {
                 case .failed:
                     let itemError = compositeItem.error
                     let errStr = itemError.map { "\($0)" } ?? "nil"
-                    playerLog.error("❌ [quality/DASH] AVPlayerItem failed: \(errStr) — triggering 403 recovery retry")
+                    logStep("❌ [quality/DASH] item failed: \(errStr) — reloading", failed: true)
                     guard isCurrentLoad(video) else { return }
                     failQualityRebuild(video: video, error: itemError)
                     return
@@ -128,10 +127,10 @@ extension PlaybackViewModel {
             }
             // Neither ready nor failed by the deadline: the switch failed.
             guard isCurrentLoad(video) else { return }
-            playerLog.error("❌ [quality/DASH] item not ready after \(PlaybackTuning.itemStatusTimeout) — 403 recovery")
+            logStep("❌ [quality/DASH] item never became ready — reloading", failed: true)
             failQualityRebuild(video: video, error: AVPlayerItem.statusTimeoutError)
         } catch {
-            playerLog.error("❌ [quality/DASH] composition build error: \(error) — triggering 403 recovery retry")
+            logStep("❌ [quality/DASH] composition build error: \(error) — reloading", failed: true)
             guard isCurrentLoad(video) else { return }
             failQualityRebuild(video: video, error: error)
         }

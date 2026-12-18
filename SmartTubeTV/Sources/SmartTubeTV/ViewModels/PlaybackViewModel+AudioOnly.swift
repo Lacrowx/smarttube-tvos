@@ -67,7 +67,7 @@ extension PlaybackViewModel {
         {
             if await tryLoadAudio(asset, url: url, for: video, seekTo: seekTime, liveToggle: liveToggle) { return }
             guard swapsToAudio(for: video) else { return }
-            audioOnlyLog.notice("Audio-only: HLS audio rendition failed, trying the adaptive audio URL")
+            logStep("Audio-only: HLS audio rendition failed, trying the adaptive audio URL")
         }
 
         // Attempt 2: iOS client URL (already in memory, zero extra network cost).
@@ -76,7 +76,7 @@ extension PlaybackViewModel {
                 url, userAgent: InnerTubeClients.iOS.userAgent, for: video, seekTo: seekTime, liveToggle: liveToggle)
             if success { return }
             guard swapsToAudio(for: video) else { return }
-            audioOnlyLog.notice("Audio-only: iOS client URL failed, retrying with android_vr")
+            logStep("Audio-only: iOS client URL failed, retrying with android_vr")
         }
 
         // Attempt 3: android_vr client — no PO Token required for unauthenticated users.
@@ -127,7 +127,7 @@ extension PlaybackViewModel {
                     audioOnlyLog.notice(
                         "[benchmark] readyToPlay — audio-only — videoId=\(self.currentVideo?.id ?? "nil") title=\(self.currentVideo?.title ?? "nil")"
                     )
-                    audioOnlyLog.notice("✅ Audio-only AVPlayerItem readyToPlay")
+                    self.logStep("✅ Audio-only AVPlayerItem readyToPlay")
                     if seekTime > 0 { self.seek(to: seekTime) }
                     self.player.rate = Float(self.effectivePlaybackSpeed)
                     self.isPlaying = true
@@ -136,7 +136,7 @@ extension PlaybackViewModel {
                     self.isLoading = false
                 case .failed:
                     let err = item.error?.logDescription ?? "nil"
-                    audioOnlyLog.error("❌ Audio-only AVPlayerItem failed: \(err)")
+                    self.logStep("❌ Audio-only AVPlayerItem failed: \(err)", failed: true)
                     await self.audioOnlyItemFailed(startedAt: seekTime, liveToggle: liveToggle)
                 case .unknown:
                     audioOnlyLog.notice("Audio-only: AVPlayerItem status unknown (loading)")
@@ -147,7 +147,7 @@ extension PlaybackViewModel {
             // Neither ready nor failed by the deadline: handled as a failure.
             guard let self, item.status == .unknown, item === self.player.currentItem, self.isCurrentLoad(video)
             else { return }
-            audioOnlyLog.error("❌ Audio-only AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout)")
+            self.logStep("❌ Audio-only AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout)", failed: true)
             await self.audioOnlyItemFailed(startedAt: seekTime, liveToggle: liveToggle)
         }
 
@@ -227,10 +227,10 @@ extension PlaybackViewModel {
         if liveToggle {
             // Live toggle: keep overlay showing with HLS audio underneath.
             // Don't reset isAudioOnlyMode — the user's preference stays.
-            audioOnlyLog.notice("Audio-only: all attempts failed (live toggle) — overlay stays, HLS audio continues")
+            logStep("Audio-only: all attempts failed (live toggle) — overlay stays, HLS audio continues")
         } else {
             // New video load: silently fall back to HLS video.
-            audioOnlyLog.notice("Audio-only: all attempts failed, falling back to HLS")
+            logStep("Audio-only: all attempts failed, falling back to HLS")
             isAudioOnlyMode = false
         }
     }

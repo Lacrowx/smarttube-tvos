@@ -1,8 +1,5 @@
 @preconcurrency import AVFoundation
 import SmartTubeCore
-import os
-
-private let playerLog = AppLogger(category: "Player")
 
 // tvOS-only playback of VP9/AV1 up to 4K, chosen in Settings › Playback › Video Codec.
 // Runs before the regular fallback cascade in `PlaybackViewModel+Fallback.swift`.
@@ -68,7 +65,7 @@ extension PlaybackViewModel {
                 av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
             : tvCodecPlaybackOrder
         if order.first != choice, choice != .h264 {
-            playerLog.notice(
+            logStep(
                 "[VisionOS] \(choice.rawValue) not decodable on this device — trying \(order.map(\.rawValue))")
         }
         guard !order.isEmpty else { return false }
@@ -88,7 +85,7 @@ extension PlaybackViewModel {
         case .failure(APIError.ipBlocked):
             return await tryUHDWithTVSignIn(video: video, order: order)
         case .failure:
-            playerLog.notice("[VisionOS] player request failed — falling back")
+            logStep("[VisionOS] player request failed — falling back")
             return false
         }
         for codec in order {
@@ -110,7 +107,7 @@ extension PlaybackViewModel {
     private func tryUHDWithTVSignIn(video: Video, order: [AppSettings.TVVideoCodec]) async -> Bool {
         guard !order.isEmpty else { return false }
         guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(videoId: video.id) else {
-            playerLog.notice("[VisionOS] blocked and no TV sign-in formats — falling back")
+            logStep("[VisionOS] blocked and no TV sign-in formats — falling back")
             return false
         }
         if HLSPlaybackPolicy.av1DecoderAvailable, !Self.forcesWebMRemux,
@@ -119,7 +116,7 @@ extension PlaybackViewModel {
             return true
         }
         if order.contains(.vp9), await tryWebMRemuxPlayback(video: video, info: signedInInfo) { return true }
-        playerLog.notice("[VisionOS] blocked — falling back")
+        logStep("[VisionOS] blocked — falling back")
         return false
     }
 
@@ -131,7 +128,7 @@ extension PlaybackViewModel {
         {
             return true
         }
-        playerLog.notice("[VisionOS/VP9] failed — falling back")
+        logStep("[VisionOS/VP9] failed — falling back")
         return false
     }
 
@@ -152,7 +149,7 @@ extension PlaybackViewModel {
             let audio = info.formats.first(where: { $0.url == audioURL }),
             let audioCodec = DASHToHLS.codecs(fromMimeType: audio.mimeType)
         else {
-            playerLog.notice("[VisionOS/AV1] no AV1 above 1080p for \(video.id) — falling back")
+            logStep("[VisionOS/AV1] no AV1 above 1080p for \(video.id) — falling back")
             return false
         }
 
@@ -168,7 +165,7 @@ extension PlaybackViewModel {
             return result
         }
         guard let audioIndex = indexes[audioURL] else {
-            playerLog.notice("[VisionOS/AV1] audio index unavailable — falling back")
+            logStep("[VisionOS/AV1] audio index unavailable — falling back")
             return false
         }
         var playlists = await Self.av1MediaPlaylists(
@@ -178,14 +175,14 @@ extension PlaybackViewModel {
             (session.blockedWithoutHLS || format.nominalHeight > 1080) && format.url.map { indexes[$0] != nil } == true
         }
         guard indexedUHD else {
-            playerLog.notice("[VisionOS/AV1] UHD index unavailable — falling back")
+            logStep("[VisionOS/AV1] UHD index unavailable — falling back")
             return false
         }
         playlists.texts["master.m3u8"] = DASHToHLS.multivariantPlaylist(
             variants: playlists.variants, audioURI: "audio.m3u8", audioCodec: audioCodec,
             audioPeakBitrate: audioIndex.peakBitrate, audioAverageBitrate: audioIndex.averageBitrate,
             previews: playlists.previews)
-        playerLog.notice(
+        logStep(
             "[VisionOS/AV1] DASH→HLS variants=\(playlists.variants.map { "\($0.height)p \($0.videoRange)" }) hdrDisplay=\(hdrOK) audio=\(audio.mimeType) previews=\(playlists.previews != nil)"
         )
 
@@ -210,7 +207,7 @@ extension PlaybackViewModel {
             return true
         }
         if player.currentItem === item { av1PlaylistLoader = nil }
-        playerLog.notice("[VisionOS/AV1] failed — falling back")
+        logStep("[VisionOS/AV1] failed — falling back")
         return false
     }
 

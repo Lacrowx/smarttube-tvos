@@ -21,12 +21,11 @@
 72 SmartTubeTV/Sources/SmartTubeTV/ViewModels/Managers/PlaybackQualityManager.swift reloadDASHItem
 82 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Fallback.swift tryAllStreams
 117 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift load
-202 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift loadAsync
+198 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Loading.swift loadAsync
 67 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Observers.swift setupRateObserver
 141 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+Phase2.swift loadAsyncPhase2
-112 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+QualityRebuild.swift rebuildCompositionForQuality
-61 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+RegularStream.swift observeRegularItem
+111 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+QualityRebuild.swift rebuildCompositionForQuality
 80 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+StatsForNerds.swift updateStatsSnapshot
-96 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+StreamAttempts.swift attemptComposition
-158 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+StreamAttempts.swift attemptURL
+92 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+StreamAttempts.swift attemptComposition
+156 SmartTubeTV/Sources/SmartTubeTV/ViewModels/PlaybackViewModel+StreamAttempts.swift attemptURL
 66 SmartTubeTV/Sources/SmartTubeTV/Views/Player/TVNativePlayerView.swift moreMenu

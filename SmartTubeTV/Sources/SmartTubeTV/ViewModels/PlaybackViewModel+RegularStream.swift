@@ -38,7 +38,7 @@ extension PlaybackViewModel {
             initialMaxH = 0  // unconstrained — resolved to .zero / 0 below
             playerLog.notice("Initial quality Auto — unconstrained (no resolution/bitrate cap)")
         }
-        playerLog.notice("Starting AVPlayer with: \(initialStreamURL.logDescription)")
+        logStep("[primary] trying \(initialStreamURL.logDescription)")
         session.lastAttemptedStreamURL = initialStreamURL
         // Browser UA plus Origin and Referer unlock the higher variants; direct files are signed for iOS.
         let isHLS = (info.hlsURL != nil && initialStreamURL == info.hlsURL)
@@ -104,9 +104,7 @@ extension PlaybackViewModel {
                 case .readyToPlay:
                     let elapsedMs = Int(Date().timeIntervalSince(self.session.videoLoadStartedAt) * 1000)
                     self.session.timeToPlayMs = elapsedMs
-                    playerLog.notice(
-                        "✅ AVPlayerItem readyToPlay — video=\(self.currentVideo?.id ?? "nil") rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue) isAudioOnlyMode=\(self.isAudioOnlyMode)"
-                    )
+                    self.logStep("✅ [primary] ready after \(elapsedMs) ms")
                     playerLog.notice(
                         "[benchmark] readyToPlay in \(elapsedMs) ms since load() — videoId=\(self.currentVideo?.id ?? "nil") title=\(self.currentVideo?.title ?? "nil")"
                     )
@@ -150,7 +148,7 @@ extension PlaybackViewModel {
                     }
                 case .failed:
                     let err = item.error?.logDescription ?? "nil"
-                    playerLog.error("❌ AVPlayerItem failed: \(err)")
+                    self.logStep("❌ AVPlayerItem failed: \(err)", failed: true)
                     self.reloadAfterPrimaryFailure(error: item.error)
                 case .unknown:
                     playerLog.notice("AVPlayerItem status: unknown (loading)")
@@ -162,7 +160,7 @@ extension PlaybackViewModel {
             // replaced the item meanwhile has its own handling.
             guard let self, !Task.isCancelled, item.status == .unknown, item === self.player.currentItem
             else { return }
-            playerLog.error("❌ AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout) — reloading")
+            self.logStep("❌ AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout) — reloading", failed: true)
             self.reloadAfterPrimaryFailure(error: AVPlayerItem.statusTimeoutError)
         }
     }

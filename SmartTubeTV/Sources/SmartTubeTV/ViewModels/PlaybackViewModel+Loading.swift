@@ -49,11 +49,11 @@ extension PlaybackViewModel {
             let parkedItem = player.currentItem,
             parkedItem.status == .readyToPlay
         {
-            playerLog.notice("[fix12] same-video re-open — reusing parked AVPlayerItem for \(video.id)")
             // The parked item plays on, so its session (route, answers) stays, under a new
             // generation: tasks still running for the last load must not write this one's state.
             session.generation &+= 1
             session.restartClock()
+            logStep("re-opened the parked item")
             parkedVideoId = nil
             currentVideo = video
             isLoading = false
@@ -206,11 +206,7 @@ extension PlaybackViewModel {
             // scenarios are immediately visible in the device log.
             let cacheVerdict =
                 "playerInfo=\(cached.playerInfo != nil) nextInfo=\(cached.nextInfo != nil) sponsor=\(cached.sponsorSegments != nil) endCards=\(cached.endCards != nil) tracking=\(cached.trackingURLs != nil) complete=\(cached.isComplete)"
-            if cached.playerInfo != nil {
-                playerLog.notice("PREFETCH_HIT: \(video.id) — \(cacheVerdict)")
-            } else {
-                playerLog.notice("PREFETCH_MISS: \(video.id) — \(cacheVerdict)")
-            }
+            logStep("cache \(cached.playerInfo == nil ? "miss" : "hit") — \(cacheVerdict)")
             self.session.cacheStatusSummary = "pi:\(cached.playerInfo != nil ? "HIT" : "MISS")"
 
             // Applied before Phase 2 so the player screen shows the override at once.
@@ -246,7 +242,7 @@ extension PlaybackViewModel {
                     if case APIError.ipBlocked(let reason) = error {
                         // An IP block: every extra /player call can extend it, so no retries; try the TV
                         // sign-in, else report the block.
-                        playerLog.error("⚠️ iOS client detected IP block — reason: \(reason)")
+                        logStep("⚠️ iOS client detected IP block — reason: \(reason)", failed: true)
                         // Feed prefetches would keep asking from the same blocked network,
                         // and the parallel tracking request has not reached /player yet.
                         authTrackingTask?.cancel()
@@ -277,8 +273,8 @@ extension PlaybackViewModel {
             playerInfo = info
             session.iOSAnswered = !isVisionOSInfo && !session.blockedWithoutHLS
             availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
-            playerLog.notice(
-                "[loadAsync] availableFormats after initial dedup: raw=\(info.formats.count) deduped=\(availableFormats.count) maxH=\(availableFormats.map(\.height).max() ?? 0)"
+            logStep(
+                "answer: \(info.formats.count) formats, \(availableFormats.count) in the menu, up to \(availableFormats.map(\.height).max() ?? 0)p, HLS \(info.hlsURL == nil ? "no" : "yes")"
             )
             availableCaptions = info.captionTracks
             autoApplyCaptionPreference(tracks: info.captionTracks)
@@ -378,19 +374,19 @@ extension PlaybackViewModel {
                 // attemptComposition has a rqh=1 guard and returns false immediately if blocked;
                 // in that case (or if AVPlayer 403s) we fall through to exhaustiveRetry.
                 if !info.formats.isEmpty {
-                    playerLog.notice("⚠️ adaptive-only iOS response — trying adaptive composition (c=IOS may be rqh=0)")
+                    logStep("⚠️ adaptive-only iOS response — trying adaptive composition (c=IOS may be rqh=0)")
                     let attempt = StreamAttempt(.iOS, .firstChoice)
                     if await tryAllStreams(video: video, info: info, attempt: attempt, skipMuxed: true) { return }
-                    playerLog.notice("⚠️ iOS adaptive composition failed — retrying exhaustively")
+                    logStep("⚠️ iOS adaptive composition failed — retrying exhaustively")
                     await exhaustiveRetry(video: video, originalError: nil)
                     return
                 }
-                playerLog.error("❌ No stream URL after successful parse (should not happen)")
+                logStep("❌ No stream URL after successful parse (should not happen)", failed: true)
                 throw APIError.decodingError("No stream URL")
             }
             // Muxed-only (360p) answers go through exhaustiveRetry so AndroidVR adaptive is tried before settling.
             if info.hlsURL == nil {
-                playerLog.notice(
+                logStep(
                     "⚠️ iOS response: no HLS — routing to exhaustiveRetry for adaptive quality before muxed fallback")
                 await exhaustiveRetry(video: video, originalError: nil)
                 return
@@ -404,7 +400,7 @@ extension PlaybackViewModel {
             // cancels an in-flight loadTask. Surfacing it would show a spurious error
             // banner on the next video open.
             guard !(error is CancellationError) else { return }
-            playerLog.error("❌ loadAsync error: \(String(describing: error))")
+            logStep("❌ loadAsync error: \(String(describing: error))", failed: true)
             // signInRequired from the primary iOS client can be a false-positive when
             // the user's auth session is broken (Multilogin INVALID_TOKENS): YouTube
             // returns LOGIN_REQUIRED even for public content. Route to exhaustiveRetry
@@ -435,7 +431,7 @@ extension PlaybackViewModel {
                 shouldRetryWithFallback = false
             }
             if shouldRetryWithFallback {
-                playerLog.notice(
+                logStep(
                     "⚠️ \(error.localizedDescription) from primary client — routing to exhaustiveRetry for fallback clients"
                 )
                 session.exhaustiveRetryTask?.cancel()

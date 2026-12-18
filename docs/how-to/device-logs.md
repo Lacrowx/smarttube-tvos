@@ -47,6 +47,12 @@ grep <relevant-tag> /tmp/capture.log
 A cabled connection is more stable than wireless for repeated `xcodebuild test` runs against a
 physical device.
 
+## What a video's load did
+
+Every load keeps a timeline: what it found cached, which client it asked, what it tried and how that ended.
+Stats for Nerds shows the last steps, the playback dump (`--debug-dump-playback`, Debug builds) all of them,
+and in the log `[load 12 · <video ID>]` marks every line of one load. In code, `logStep` adds a step.
+
 ## What YouTube answered
 
 The app keeps a journal of its last 200 YouTube requests (`ResponseJournal`): endpoint, client, status,

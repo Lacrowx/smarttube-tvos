@@ -213,7 +213,7 @@ struct TVNativeControlsOverlay: View {
                 .opacity(showsControls ? 1 : 0)
                 .animation(.easeInOut(duration: 0.35), value: showsControls)
             if vm.statsForNerdsVisible {
-                StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
+                StatsForNerdsOverlay(snapshot: vm.statsSnapshot, steps: vm.timelineLines)
             }
             if model.transportBarVisible, let control = model.focusedControl {
                 focusedControlLabel(control)

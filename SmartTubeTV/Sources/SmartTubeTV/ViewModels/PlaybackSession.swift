@@ -17,6 +17,9 @@ final class PlaybackSession {
 
     // MARK: Progress
 
+    /// What this load did so far (`PlaybackViewModel.logStep`).
+    var timeline = LoadTimeline()
+
     /// When `load()` started this load (or re-opened the parked item): the start latency's origin.
     @ObservationIgnored var videoLoadStartedAt = Date()
     /// Elapsed ms from `load()` to the first `readyToPlay` (low-quality fast-start frame);

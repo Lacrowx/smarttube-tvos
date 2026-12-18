@@ -37,7 +37,7 @@ extension PlaybackViewModel {
         task(for: LoadGeneration(number: generation, videoId: currentVideo?.id ?? ""), priority: priority, operation)
     }
 
-    private var currentLoad: LoadGeneration {
+    var currentLoad: LoadGeneration {
         LoadGeneration(number: session.generation, videoId: currentVideo?.id ?? "")
     }
 

@@ -19,6 +19,7 @@ extension PlaybackViewModel {
     @discardableResult
     func didStartPlayback(_ item: AVPlayerItem, video: Video, info: PlayerInfo, route: PlaybackRoute) async -> Bool {
         self.route = route
+        logStep("playing through \(route)")
         // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure. The
         // audio starts where the load resumes: the saved position `item` hasn't applied yet,
         // else where `item` already is.
@@ -67,7 +68,7 @@ extension PlaybackViewModel {
 
     private func logStall() {
         let t = Int(currentTime)
-        playerLog.notice(
+        logStep(
             "[stall] AVPlayerItemPlaybackStalled at t=\(t)s stall#\(session.stallCount) video=\(currentVideo?.id ?? "unknown")"
         )
         let stallError = NSError(

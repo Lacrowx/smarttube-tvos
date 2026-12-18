@@ -76,11 +76,11 @@ extension PlaybackViewModel {
         let failure = "[recovery] \(trigger) at \(Int(currentTime))s (\(reason)): \(video.id)"
         guard failureRecovery.shouldReload(videoId: video.id, now: Date()) else {
             let reloads = PlaybackFailureRecovery.maximumReloads
-            playerLog.error("\(failure) already reloaded \(reloads) times, leaving it stopped")
+            logStep("\(failure) already reloaded \(reloads) times, leaving it stopped", failed: true)
             return
         }
         noteMidPlayFailure(of: route?.answeringSource)
-        playerLog.notice("\(failure) reloading where it stopped")
+        logStep("\(failure) reloading where it stopped")
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
         let hold = beginPositionHold()
@@ -118,7 +118,7 @@ extension PlaybackViewModel {
         guard let source else { return }
         if session.sourcesFailedMidPlay.insert(source).inserted { return }
         session.refusedSources.insert(source)
-        playerLog.notice("[recovery] \(source.profile.name) refused again — the reload asks another source")
+        logStep("[recovery] \(source.profile.name) refused again — the reload asks another source")
     }
 
     /// One error-log entry for the device log: status, domain, comment, server and itag.

@@ -6,7 +6,7 @@ import Foundation
 //
 // Debug-only: with `--debug-dump-playback`, writes what AVPlayer reports about the current item
 // (status, error log with HTTP status per request, access log) plus the view model's route and
-// formats to Library/Caches/playback-dump.txt, `delay` after the player screen opens.
+// formats and the load's timeline to Library/Caches/playback-dump.txt, `delay` after the player screen opens.
 @MainActor
 enum PlaybackDiagnosticsDump {
     static var isRequested: Bool {
@@ -54,6 +54,7 @@ enum PlaybackDiagnosticsDump {
             } else {
                 lines.append("no current item")
             }
+            lines += vm.timelineLines
             let text = lines.joined(separator: "\n") + "\n"
             if let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first {
                 try? text.write(

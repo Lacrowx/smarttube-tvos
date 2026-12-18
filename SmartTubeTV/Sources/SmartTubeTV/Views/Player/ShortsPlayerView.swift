@@ -73,7 +73,7 @@ public struct ShortsPlayerView: View {
                 }
 
                 if vm.statsForNerdsVisible {
-                    StatsForNerdsOverlay(snapshot: vm.statsSnapshot)
+                    StatsForNerdsOverlay(snapshot: vm.statsSnapshot, steps: vm.timelineLines)
                         .transition(.opacity)
                         .animation(.easeInOut(duration: 0.2), value: vm.statsForNerdsVisible)
                 }

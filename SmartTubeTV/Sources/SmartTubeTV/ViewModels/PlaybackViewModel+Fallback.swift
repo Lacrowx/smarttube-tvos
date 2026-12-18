@@ -28,7 +28,7 @@ extension PlaybackViewModel {
             session.retryAttempts = pass
             isLoading = true
             retryStatusMessage = FallbackCascade.statusMessage(pass: pass)
-            playerLog.notice("Fallback pass \(pass)/\(FallbackCascade.maxPasses) for \(video.id)")
+            logStep("Fallback pass \(pass)/\(FallbackCascade.maxPasses) for \(video.id)")
 
             // Evict the stale cache entry so each pass gets fresh signed URLs.
             await preloadCache.invalidatePlayerInfo(for: video.id)
@@ -45,16 +45,16 @@ extension PlaybackViewModel {
                     // VisionOS is refused more often than iOS (compare the VP9/AV1 path).
                     let blocksOnlyVisionOS = source == .visionOS && session.iOSAnswered
                     if FallbackCascade.stopsCascade(error), !blocksOnlyVisionOS {
-                        playerLog.error("❌ blocked network reported by \(String(describing: source)) — \(error)")
+                        logStep("❌ blocked network reported by \(String(describing: source)) — \(error)", failed: true)
                         self.error = error
                         isLoading = false
                         return
                     }
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
-                    playerLog.notice("[\(String(describing: source))] player request failed: \(error)")
+                    logStep("[\(String(describing: source))] player request failed: \(error)")
                 }
                 guard ContinuousClock.now < deadline else {
-                    playerLog.error("❌ fallback cascade out of time after \(String(describing: source))")
+                    logStep("❌ fallback cascade out of time after \(String(describing: source))", failed: true)
                     break passes
                 }
             }
@@ -64,7 +64,7 @@ extension PlaybackViewModel {
         }
 
         guard isCurrentLoad(video) else { return }
-        playerLog.error("❌ All fallback clients failed for \(video.id)")
+        logStep("❌ All fallback clients failed for \(video.id)", failed: true)
         error = APIError.unavailable(String(localized: "Unable to play this video"))
         isLoading = false
     }
@@ -131,17 +131,17 @@ extension PlaybackViewModel {
             if await tryAllStreams(
                 video: video, info: vrInfo, attempt: StreamAttempt(.androidVR, .upgrade), skipMuxed: true)
             {
-                playerLog.notice("[upgrade] ✅ quality upgrade via AndroidVR adaptive complete")
+                logStep("[upgrade] ✅ quality upgrade via AndroidVR adaptive complete")
                 return
             }
             session.savedPositionToRestore = nil
             restoreProgressiveItem(progressive, generation: generation)
             // The picker keeps AndroidVR's list so a quality tap can retry.
-            playerLog.notice(
+            logStep(
                 "[upgrade] AndroidVR adaptive failed — \(availableFormats.count) formats visible in picker"
             )
         } catch {
-            playerLog.notice("[upgrade] AndroidVR fetch failed: \(error)")
+            logStep("[upgrade] AndroidVR fetch failed: \(error)")
         }
 
         playerLog.notice("[upgrade] no quality upgrade available — staying on muxed stream")
@@ -153,7 +153,7 @@ extension PlaybackViewModel {
     func restoreProgressiveItem(_ progressive: AVPlayerItem?, generation: Int) {
         guard let progressive, player.currentItem !== progressive, session.generation == generation else { return }
         let position = progressive.currentTime().seconds
-        playerLog.notice("[upgrade] back to the progressive file at \(Int(position))s")
+        logStep("[upgrade] back to the progressive file at \(Int(position))s")
         isSwappingItem = true
         player.replaceCurrentItem(with: progressive)
         isSwappingItem = false
@@ -166,7 +166,7 @@ extension PlaybackViewModel {
     /// Quality-switch 403 errors start a fresh fallback cascade.
     func retryWith403Recovery(video: Video, originalError: Error?) async {
         guard isCurrentLoad(video) else { return }
-        playerLog.notice("403 recovery (quality switch) — exhaustive retry for \(video.id)")
+        logStep("403 recovery (quality switch) — exhaustive retry for \(video.id)")
         // Without a seek target the new item would start at t=0.
         let pos = currentTime
         if pos > 0 {
@@ -214,7 +214,7 @@ extension PlaybackViewModel {
             // will stall for 60 s then return -11828 "Cannot Open". Skip composition entirely
             // and let exhaustiveRetry try the next fallback client instead.
             if info.containsSabrFormats {
-                playerLog.notice(
+                logStep(
                     "[\(label)] All adaptive video URLs are SABR (c=TVHTML5) — skipping loadTracks stall, falling through"
                 )
                 // Guard: if every adaptive video URL has rqh=1, AVURLAsset.loadTracks stalls
@@ -236,7 +236,7 @@ extension PlaybackViewModel {
                     }
                     playerLog.notice("[\(label)] rqh=1 adaptive composition failed — falling through")
                 } else {
-                    playerLog.notice(
+                    logStep(
                         "[\(label)] All adaptive video URLs are rqh=1 — skipping 8 s loadTracks stall, falling through")
                 }
             } else {
@@ -252,7 +252,7 @@ extension PlaybackViewModel {
                 // Check before falling through to muxed — HLS gives us multi-audio track support.
                 let freshCachedInfo = await preloadCache.consume(videoId: video.id).playerInfo
                 if let freshCachedInfo, let freshHLSURL = freshCachedInfo.hlsURL, freshHLSURL != info.hlsURL {
-                    playerLog.notice("[\(label)] HLS URL appeared in cache after adaptive failed — trying HLS")
+                    logStep("[\(label)] HLS URL appeared in cache after adaptive failed — trying HLS")
                     if await attemptURL(
                         freshHLSURL, for: video, info: freshCachedInfo,
                         attempt: attempt.lateHLS)
@@ -268,7 +268,7 @@ extension PlaybackViewModel {
             // Guard: TVHTML5 SABR-protocol URLs serve binary data, not a standard MP4 container.
             // AVPlayer returns -11828 (AVFoundationErrorDomain "Cannot Open") for these.
             if muxedURL.absoluteString.contains("c=TVHTML5") {
-                playerLog.notice("[\(label)] Skipping SABR muxed URL (c=TVHTML5) — not a playable MP4")
+                logStep("[\(label)] Skipping SABR muxed URL (c=TVHTML5) — not a playable MP4")
             } else {
                 playerLog.notice("[\(label)] Trying muxed")
                 let muxedItag =

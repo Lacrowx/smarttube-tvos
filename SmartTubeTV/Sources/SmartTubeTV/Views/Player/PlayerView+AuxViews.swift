@@ -10,7 +10,10 @@ import UIKit
 
 struct StatsForNerdsOverlay: View {
     let snapshot: StatsForNerdsSnapshot
+    /// What the load did so far (`PlaybackViewModel.timelineLines`); the last ones are shown.
+    let steps: [String]
 
+    private static let shownSteps = 8
     private static let contentWidth: CGFloat = 680
     /// The glass included: what the player's title keeps clear of.
     static let panelWidth = contentWidth + 2 * TVCornerRadius.panelPadding
@@ -43,6 +46,13 @@ struct StatsForNerdsOverlay: View {
             }
             row("Cache", snapshot.cacheStatus.isEmpty ? "—" : snapshot.cacheStatus)
             smallRow("Stream URL", snapshot.streamURL.isEmpty ? "—" : snapshot.streamURL)
+            Divider().padding(.vertical, 2)
+            ForEach(Array(steps.suffix(Self.shownSteps).enumerated()), id: \.offset) { _, step in
+                Text(step)
+                    .foregroundStyle(.secondary)
+                    .font(.system(.caption2, design: .monospaced))
+                    .lineLimit(1)
+            }
             Text("Press Back to hide")
                 .foregroundStyle(.tertiary)
                 .font(.system(.caption2, design: .monospaced))

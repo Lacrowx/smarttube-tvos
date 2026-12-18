@@ -1,8 +1,5 @@
 import AVFoundation
 import SmartTubeCore
-import os
-
-private let recoveryLog = AppLogger(category: "ConnectionRecovery")
 
 // MARK: - Recovering from a connection stuck slow
 //
@@ -65,21 +62,21 @@ extension PlaybackViewModel {
     private func reloadFromMirror(video: Video, item: AVPlayerItem) async {
         let slowSpeed = connectionWatch.detector.speed
         let bestBitrate = connectionWatch.detector.bestBitrate
-        recoveryLog.notice(
+        logStep(
             "[recovery] \(video.id) stuck at \(Int(slowSpeed / 1000)) kbit/s, had \(Int(bestBitrate / 1000)) kbit/s video"
         )
         guard let url = await currentStreamFileURL(), let host = url.host(), let mirror = StreamHosts.mirror(of: url)
         else {
-            recoveryLog.notice("[recovery] no other server for \(video.id)")
+            logStep("[recovery] no other server for \(video.id)")
             return
         }
         let speed = await Self.downloadSpeed(of: mirror)
         guard speed > max(bestBitrate, slowSpeed * 2) else {
-            recoveryLog.notice("[recovery] \(mirror.host() ?? "?") isn't faster: \(Int(speed / 1000)) kbit/s")
+            logStep("[recovery] \(mirror.host() ?? "?") isn't faster: \(Int(speed / 1000)) kbit/s")
             return
         }
         guard !Task.isCancelled, isPlaying, player.currentItem === item else { return }
-        recoveryLog.notice("[recovery] \(host) → \(mirror.host() ?? "?") at \(Int(speed / 1000)) kbit/s")
+        logStep("[recovery] \(host) → \(mirror.host() ?? "?") at \(Int(speed / 1000)) kbit/s")
         StreamHosts.shared.markSlow(host)
         session.savedPositionToRestore = currentTime
         session.videoLoadStartedAt = Date()
