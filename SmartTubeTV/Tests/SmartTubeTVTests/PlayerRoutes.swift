@@ -90,7 +90,7 @@ enum PlayerRoute: CaseIterable, Sendable {
             await api.answer(.tvSignIn, for: videoId, with: ScriptedMedia.answer(videoId, formats: formats))
             player.vm.hasAuthToken = true
             player.vm.tvSignInFormatsForTesting = { id in
-                try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: id, signatureTimestamp: 0)
+                try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
         case .audioOnly:
             await api.answer(

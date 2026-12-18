@@ -35,10 +35,10 @@ final class PlaybackCheckModel {
         guard network != .running else { return }
         network = .running
         let check = PlaybackCheck.Network(
-            streams: { try await api.fetchPlayerInfoVisionOS(videoId: $0) },
+            streams: { try await api.fetchPlayerInfo(videoId: $0, client: .visionOS) },
             backups: [
-                { try await api.fetchPlayerInfoIOSGoogleApp(videoId: $0) },
-                { try await api.fetchPlayerInfoIOSProducer(videoId: $0) },
+                { try await api.fetchPlayerInfo(videoId: $0, client: .iOSGoogleApp) },
+                { try await api.fetchPlayerInfo(videoId: $0, client: .iOSProducer) },
             ],
             usesIPv4: { await api.playerRequestsUseIPv4() },
             signedInStreams: signedIn ? Self.signedInStreams(api: api) : nil)
@@ -55,8 +55,8 @@ final class PlaybackCheckModel {
         return { videoId in
             for identity in order {
                 guard let player = try? await NChallengeSolver.shared.currentPlayer(identity.playerVariant),
-                    let info = try? await identity.fetch(
-                        api, videoId: videoId, signatureTimestamp: player.signatureTimestamp)
+                    let info = try? await api.fetchPlayerInfo(
+                        videoId: videoId, client: identity.client(signatureTimestamp: player.signatureTimestamp))
                 else { continue }
                 if !info.formats.isEmpty { return true }
             }

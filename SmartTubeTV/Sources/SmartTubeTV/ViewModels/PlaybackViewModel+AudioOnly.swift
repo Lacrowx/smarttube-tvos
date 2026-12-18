@@ -203,7 +203,7 @@ extension PlaybackViewModel {
             audioOnlyLog.notice("Audio-only: blocked network — not asking android_vr")
         } else {
             do {
-                let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: load.video.id)
+                let vrInfo = try await api.fetchPlayerInfo(videoId: load.video.id, client: .androidVR)
                 if let url = vrInfo.bestAdaptiveAudioURL, swapsToAudio(for: load) {
                     let success = await tryLoadAudioURL(
                         url, userAgent: InnerTubeClients.AndroidVR.userAgent, for: load, seekTo: seekTime,

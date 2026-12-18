@@ -8,7 +8,7 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
     case visionOS
     /// VisionOS's VP9 HLS ladder from the Google app's client.
     case iOSGoogleApp
-    /// VisionOS's VP9 HLS ladder from YouTube Studio's client (`fetchPlayerInfoIOSProducer`).
+    /// VisionOS's VP9 HLS ladder from YouTube Studio's client.
     case iOSProducer
     case androidVR
     case iOS
@@ -19,10 +19,10 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
     struct Profile: Sendable {
         /// The client's name in log labels and the HLS variant cache: "VisionOS", "AndroidVR", …
         let name: String
-        /// The player request.
-        let fetch: @Sendable (_ api: any InnerTubeAPIProtocol, _ videoId: String) async throws -> PlayerInfo
+        /// The player request's client.
+        let client: PlayerClient
         /// Whether the cascade's first pass takes the answer the load already asked for
-        /// (`PlaybackViewModel.visionOSInfo(videoId:)`) instead of sending `fetch` again.
+        /// (`PlaybackViewModel.visionOSInfo(videoId:)`) instead of asking again.
         let reusesLoadAnswer: Bool
         /// The user agent its adaptive files are fetched with: they are signed for this client.
         let userAgent: String
@@ -51,7 +51,7 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
         case .visionOS:
             Profile(
                 name: "VisionOS",
-                fetch: { api, videoId in try await api.fetchPlayerInfoVisionOS(videoId: videoId) },
+                client: .visionOS,
                 reusesLoadAnswer: true,
                 userAgent: InnerTubeClients.VisionOS.userAgent,
                 hls: .codecFiltered(
@@ -61,7 +61,7 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
         case .iOSGoogleApp:
             Profile(
                 name: "iOSGoogleApp",
-                fetch: { api, videoId in try await api.fetchPlayerInfoIOSGoogleApp(videoId: videoId) },
+                client: .iOSGoogleApp,
                 reusesLoadAnswer: false,
                 userAgent: InnerTubeClients.IOSGoogleApp.userAgent,
                 hls: .codecFiltered(
@@ -71,7 +71,7 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
         case .iOSProducer:
             Profile(
                 name: "iOSProducer",
-                fetch: { api, videoId in try await api.fetchPlayerInfoIOSProducer(videoId: videoId) },
+                client: .iOSProducer,
                 reusesLoadAnswer: false,
                 userAgent: InnerTubeClients.IOSProducer.userAgent,
                 hls: .codecFiltered(
@@ -81,7 +81,7 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
         case .androidVR:
             Profile(
                 name: "AndroidVR",
-                fetch: { api, videoId in try await api.fetchPlayerInfoAndroidVR(videoId: videoId) },
+                client: .androidVR,
                 reusesLoadAnswer: false,
                 userAgent: InnerTubeClients.AndroidVR.userAgent,
                 hls: .asServed(userAgent: InnerTubeClients.iOS.userAgent),
@@ -89,7 +89,7 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
         case .iOS:
             Profile(
                 name: "iOS",
-                fetch: { api, videoId in try await api.fetchPlayerInfo(videoId: videoId) },
+                client: .iOS,
                 reusesLoadAnswer: false,
                 userAgent: InnerTubeClients.iOS.userAgent,
                 hls: .asServed(userAgent: InnerTubeClients.iOS.userAgent),
@@ -97,7 +97,7 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
         case .androidProgressive:
             Profile(
                 name: "Android",
-                fetch: { api, videoId in try await api.fetchPlayerInfoAndroid(videoId: videoId) },
+                client: .android,
                 reusesLoadAnswer: false,
                 userAgent: InnerTubeClients.Android.userAgent,
                 hls: .asServed(userAgent: InnerTubeClients.iOS.userAgent),

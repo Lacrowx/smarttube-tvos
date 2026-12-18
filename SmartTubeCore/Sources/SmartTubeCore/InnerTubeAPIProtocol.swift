@@ -60,14 +60,7 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func removeFromWatchLater(setVideoId: String) async throws
 
     // MARK: Playback (the player's stream requests, tracking and video actions)
-    func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo
-    func fetchPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo
-    func fetchPlayerInfoIOSGoogleApp(videoId: String) async throws -> PlayerInfo
-    func fetchPlayerInfoIOSProducer(videoId: String) async throws -> PlayerInfo
-    func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo
-    func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo
-    func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo
-    func fetchPlayerInfoTVDowngradedSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo
+    func fetchPlayerInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo
     func fetchEndCards(videoId: String) async throws -> [EndCard]
     func fetchAuthenticatedTrackingURLs(videoId: String) async -> PlaybackTrackingURLs?
     // swiftlint:disable:next function_parameter_count
@@ -114,7 +107,7 @@ public extension InnerTubeAPIProtocol {
         videoId: String, withoutURLs visionOS: @Sendable () async -> Result<PlayerInfo, any Error>
     ) async throws -> (info: PlayerInfo, isVisionOS: Bool) {
         do {
-            return (try await fetchPlayerInfo(videoId: videoId), false)
+            return (try await fetchPlayerInfo(videoId: videoId, client: .iOS), false)
         } catch let error as APIError where error.isMissingStreamURLs {
             protocolLog.notice("iOS answer has no URLs for \(videoId, privacy: .public) — using VisionOS")
             switch await visionOS() {

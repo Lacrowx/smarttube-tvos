@@ -79,7 +79,8 @@ extension PlaybackViewModel {
         let profile = source.profile
         let info =
             profile.reusesLoadAnswer
-            ? try await visionOSInfo(for: load).get() : try await profile.fetch(api, load.video.id)
+            ? try await visionOSInfo(for: load).get()
+            : try await api.fetchPlayerInfo(videoId: load.video.id, client: profile.client)
         if profile.cacheable { await preloadCache.store(playerInfo: info, for: load.video.id) }
         let attempt = StreamAttempt(source, .cascade(pass: pass))
         guard profile.playsProgressiveFile else {
@@ -118,7 +119,7 @@ extension PlaybackViewModel {
         // Useful when muxed (360p) is playing and AndroidVR can deliver 1080p+ via adaptive
         // composition. The 2s loadTracks timeout applies — if CDN stalls we bail quickly.
         do {
-            let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: load.video.id)
+            let vrInfo = try await api.fetchPlayerInfo(videoId: load.video.id, client: .androidVR)
             guard !Task.isCancelled else { return }
             let vrPos = load.currentTime
             if vrPos > 0.5 { load.savedPositionToRestore = vrPos }

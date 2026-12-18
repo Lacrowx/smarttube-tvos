@@ -3,76 +3,9 @@ import os
 
 private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
-// MARK: - Player endpoints and playback tracking
+// MARK: - Playback tracking
 
 extension InnerTubeAPI {
-
-    // MARK: - Player stream URLs
-
-    public func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo {
-        try await withIPv4Fallback {
-            let body = playerBody(.iOS, videoId: videoId)
-            let data = try await send(profile: .iOS, endpoint: "player", body: body)
-            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
-        }
-    }
-
-    /// Fetches player info using the Android client (a playback fallback). Its CDN URLs
-    /// are signed with `c=ANDROID` and load with a standard Android UA; unlike
-    /// TVHTML5-signed URLs, they do not require session cookies.
-    public func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo {
-        try await withIPv4Fallback {
-            let body = playerBody(.android, videoId: videoId)
-            let data = try await send(profile: .android, endpoint: "player", body: body)
-            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
-        }
-    }
-
-    /// Fetches player info using the Android VR (Oculus) client.
-    /// Uses the Android VR transport (nameID=28, Oculus UA, www.youtube.com)
-    /// so YouTube identifies the request as an Oculus Quest client — not a Web client.
-    /// Per yt-dlp (May 2026): android_vr returns `hlsManifestUrl` (no rqh=1 required)
-    /// when the request includes `html5Preference: HTML5_PREF_WANTS` — yt-dlp injects
-    /// this via `_generate_player_context` for ALL clients. Without it, YouTube returns
-    /// `serverAbrStreamingUrl` (SABR only, not AVPlayer-compatible).
-    public func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo {
-        // As yt-dlp's _generate_player_context: html5Preference, visitorData in the client too,
-        // and the sts when known (android_vr has REQUIRE_JS_PLAYER=False, so nil is fine).
-        try await withIPv4Fallback {
-            let sts = await fetchSignatureTimestampIfNeeded()
-            let body = playerBody(
-                .androidVR, videoId: videoId, visitorDataInClient: true, wantsHTML5: true, signatureTimestamp: sts)
-            let data = try await send(profile: .androidVR, endpoint: "player", body: body)
-            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
-        }
-    }
-
-    /// Fetches player data using current yt-dlp's primary JS-less visionOS client.
-    /// The watch-page seed downloads a full HTML page, so a seeded session is reused until
-    /// `visitorData` changes (network switch, browse response) or YouTube rejects it.
-    public func fetchPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo {
-        let reusingSession = visitorData != nil && visitorData == visionOSSeededVisitorData
-        if !reusingSession {
-            await seedVisionOSSession(videoId: videoId)
-        }
-        do {
-            return try await requestPlayerInfoVisionOS(videoId: videoId)
-        } catch let error where reusingSession && !Task.isCancelled {
-            // A refused network refuses the new session too: asking again only adds requests.
-            if case APIError.ipBlocked = error { throw error }
-            tubeLog.notice("VisionOS reused session failed (\(error.localizedDescription)) — reseeding")
-            await seedVisionOSSession(videoId: videoId)
-            return try await requestPlayerInfoVisionOS(videoId: videoId)
-        }
-    }
-
-    private func requestPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo {
-        try await withIPv4Fallback {
-            let body = playerBody(.visionOS, videoId: videoId, visitorDataInClient: true, wantsHTML5: true)
-            let data = try await send(profile: .visionOS, endpoint: "player", body: body)
-            return try await parsed(data) { try self.parsePlayerInfo(from: $0, videoId: videoId) }
-        }
-    }
 
     // MARK: - Playback Tracking (Watch History)
 

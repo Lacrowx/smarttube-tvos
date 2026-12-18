@@ -24,7 +24,7 @@ extension PlaybackViewModel {
     private func fetchAndCacheAdaptivePlayerInfo(for load: PlaybackSession, muxedInfo: PlayerInfo) async {
         playerLog.notice("[prefetch] muxed fallback — fetching AndroidVR playerInfo in background")
         do {
-            let vrInfo = try await api.fetchPlayerInfoAndroidVR(videoId: load.video.id)
+            let vrInfo = try await api.fetchPlayerInfo(videoId: load.video.id, client: .androidVR)
             guard !Task.isCancelled else { return }
             guard vrInfo.bestAdaptiveAudioURL != nil else {
                 playerLog.notice("[prefetch] AndroidVR returned no adaptive audio — playerInfo not upgraded")

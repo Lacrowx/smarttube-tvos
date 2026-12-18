@@ -72,7 +72,7 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api, cache: cache)
             vm.hasAuthToken = true
             vm.tvSignInFormatsForTesting = { id in
-                try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: id, signatureTimestamp: 0)
+                try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
 
             vm.load(video: PlaybackFixtures.video(videoId))
@@ -97,7 +97,7 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api)
             vm.hasAuthToken = true
             vm.tvSignInFormatsForTesting = { id in
-                try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: id, signatureTimestamp: 0)
+                try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
             vm.load(video: PlaybackFixtures.video(videoId))
             let replacedLoad = vm.session.loadTask

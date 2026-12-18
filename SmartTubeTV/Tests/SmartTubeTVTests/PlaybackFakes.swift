@@ -15,6 +15,19 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
         case iOS, visionOS = "VisionOS", iOSGoogleApp = "iOSGoogleApp", iOSProducer = "iOSProducer"
         case androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
         case tvDowngraded = "TVDowngraded"
+
+        init(_ client: PlayerClient) {
+            switch client {
+            case .iOS: self = .iOS
+            case .visionOS: self = .visionOS
+            case .iOSGoogleApp: self = .iOSGoogleApp
+            case .iOSProducer: self = .iOSProducer
+            case .androidVR: self = .androidVR
+            case .android: self = .android
+            case .tvSamsung: self = .tvSignIn
+            case .tvDowngraded: self = .tvDowngraded
+            }
+        }
     }
 
     private(set) var requests: [String] = []
@@ -64,23 +77,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
 
     // MARK: Playback
 
-    func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo { try await respond(.iOS, videoId) }
-    func fetchPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo { try await respond(.visionOS, videoId) }
-    func fetchPlayerInfoIOSGoogleApp(videoId: String) async throws -> PlayerInfo {
-        try await respond(.iOSGoogleApp, videoId)
-    }
-    func fetchPlayerInfoIOSProducer(videoId: String) async throws -> PlayerInfo {
-        try await respond(.iOSProducer, videoId)
-    }
-    func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo {
-        try await respond(.androidVR, videoId)
-    }
-    func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo { try await respond(.android, videoId) }
-    func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
-        try await respond(.tvSignIn, videoId)
-    }
-    func fetchPlayerInfoTVDowngradedSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
-        try await respond(.tvDowngraded, videoId)
+    func fetchPlayerInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo {
+        try await respond(Client(client), videoId)
     }
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         await record("next \(videoId)")

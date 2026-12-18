@@ -28,7 +28,7 @@ struct TVSignInIdentityTests {
         await api.answer(.tvSignIn, with: .success(PlaybackFixtures.streamlessInfo("v", from: "Samsung")))
         await api.answer(.tvDowngraded, with: .success(PlaybackFixtures.streamlessInfo("v", from: "Cobalt")))
         for identity in TVSignInIdentity.allCases {
-            let info = try await identity.fetch(api, videoId: "v", signatureTimestamp: 0)
+            let info = try await api.fetchPlayerInfo(videoId: "v", client: identity.client(signatureTimestamp: 0))
             #expect(info.video.title == identity.rawValue)
         }
         #expect(await api.requests == ["TVSignIn v", "TVDowngraded v"])

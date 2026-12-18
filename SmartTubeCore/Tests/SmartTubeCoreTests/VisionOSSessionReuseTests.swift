@@ -74,8 +74,8 @@ struct VisionOSSessionReuseTests {
         VisionOSStubURLProtocol.reset()
         let api = makeStubbedAPI()
 
-        _ = try await api.fetchPlayerInfoVisionOS(videoId: "video-a")
-        _ = try await api.fetchPlayerInfoVisionOS(videoId: "video-b")
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
+        _ = try await api.fetchPlayerInfo(videoId: "video-b", client: .visionOS)
 
         #expect(VisionOSStubURLProtocol.watchPageLoads == 1)
         #expect(VisionOSStubURLProtocol.playerRequests == 2)
@@ -85,10 +85,10 @@ struct VisionOSSessionReuseTests {
     func reseedsWhenReusedSessionIsRejected() async throws {
         VisionOSStubURLProtocol.reset()
         let api = makeStubbedAPI()
-        _ = try await api.fetchPlayerInfoVisionOS(videoId: "video-a")
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
 
         VisionOSStubURLProtocol.rejectNextPlayerRequests = 1
-        _ = try await api.fetchPlayerInfoVisionOS(videoId: "video-b")
+        _ = try await api.fetchPlayerInfo(videoId: "video-b", client: .visionOS)
 
         #expect(VisionOSStubURLProtocol.watchPageLoads == 2)
         #expect(VisionOSStubURLProtocol.playerRequests == 3)
@@ -99,11 +99,13 @@ struct VisionOSSessionReuseTests {
     func keepsSessionWhenNetworkIsBotChecked() async throws {
         VisionOSStubURLProtocol.reset()
         let api = makeStubbedAPI()
-        _ = try await api.fetchPlayerInfoVisionOS(videoId: "video-a")
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
 
         VisionOSStubURLProtocol.rejectNextPlayerRequests = 2
         VisionOSStubURLProtocol.rejectionReason = "Sign in to confirm you’re not a bot"
-        let error = await #expect(throws: APIError.self) { try await api.fetchPlayerInfoVisionOS(videoId: "video-b") }
+        let error = await #expect(throws: APIError.self) {
+            try await api.fetchPlayerInfo(videoId: "video-b", client: .visionOS)
+        }
 
         guard case .ipBlocked = error else {
             Issue.record("expected ipBlocked, got \(String(describing: error))")
@@ -117,11 +119,11 @@ struct VisionOSSessionReuseTests {
     func reseedsAfterVisitorDataChange() async throws {
         VisionOSStubURLProtocol.reset()
         let api = makeStubbedAPI()
-        _ = try await api.fetchPlayerInfoVisionOS(videoId: "video-a")
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
 
         await api.updateVisitorData(
             InnerTubeAPI.responseVisitorData(["responseContext": ["visitorData": "from-browse"]]))
-        _ = try await api.fetchPlayerInfoVisionOS(videoId: "video-b")
+        _ = try await api.fetchPlayerInfo(videoId: "video-b", client: .visionOS)
 
         #expect(VisionOSStubURLProtocol.watchPageLoads == 2)
     }

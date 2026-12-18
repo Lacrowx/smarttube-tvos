@@ -113,7 +113,7 @@ struct UnauthorizedRefreshTests {
         await api.setTokenRefresher { _ in await counter.next() }
 
         // The stub answers `{}`, which has no streams; only the requests matter here.
-        _ = try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: "vid", signatureTimestamp: 20437)
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .tvSamsung(signatureTimestamp: 20437))
 
         #expect(await counter.calls == 1)
         #expect(StatusQueueURLProtocol.recordedAuthHeaders() == ["Bearer stale-token", "Bearer fresh-token"])

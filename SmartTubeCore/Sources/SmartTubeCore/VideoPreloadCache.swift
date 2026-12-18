@@ -307,7 +307,7 @@ public actor VideoPreloadCache {
         let task = Task<PlayerInfo?, Never>(priority: .userInitiated) {
             let result: PlayerInfo?
             do {
-                result = try await self.api.fetchPlayerInfo(videoId: videoId)
+                result = try await self.api.fetchPlayerInfo(videoId: videoId, client: .iOS)
             } catch APIError.ipBlocked {
                 self.pauseForNetworkBlock()
                 result = nil

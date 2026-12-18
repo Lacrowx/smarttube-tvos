@@ -7,16 +7,7 @@ import Foundation
 // The feed view model tests never play a video: every stream request fails.
 
 extension MockInnerTubeAPI {
-    func fetchPlayerInfo(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
-    func fetchPlayerInfoVisionOS(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
-    func fetchPlayerInfoIOSGoogleApp(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
-    func fetchPlayerInfoIOSProducer(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
-    func fetchPlayerInfoAndroidVR(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
-    func fetchPlayerInfoAndroid(videoId: String) throws -> PlayerInfo { throw APIError.unavailable("mock") }
-    func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) throws -> PlayerInfo {
-        throw APIError.unavailable("mock")
-    }
-    func fetchPlayerInfoTVDowngradedSignedIn(videoId: String, signatureTimestamp: Int) throws -> PlayerInfo {
+    func fetchPlayerInfo(videoId: String, client: PlayerClient) throws -> PlayerInfo {
         throw APIError.unavailable("mock")
     }
     func fetchEndCards(videoId: String) throws -> [EndCard] { [] }

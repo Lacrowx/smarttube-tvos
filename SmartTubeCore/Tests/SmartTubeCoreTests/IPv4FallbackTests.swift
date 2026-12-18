@@ -107,12 +107,12 @@ struct IPv4FallbackTests {
     func servedOverIPv4() async throws {
         let api = makeAPI(ipv6: .botCheck, ipv4: .served)
 
-        let info = try await api.fetchPlayerInfo(videoId: "v")
+        let info = try await api.fetchPlayerInfo(videoId: "v", client: .iOS)
         #expect(info.formats.first?.url?.absoluteString == "https://example.com/401")
         #expect(IPv6StubURLProtocol.requests == 1)
         #expect(IPv4StubURLProtocol.requests == 1)
 
-        _ = try await api.fetchPlayerInfoAndroid(videoId: "v")
+        _ = try await api.fetchPlayerInfo(videoId: "v", client: .android)
         #expect(IPv6StubURLProtocol.requests == 1)
         #expect(IPv4StubURLProtocol.requests == 2)
     }
@@ -121,11 +121,11 @@ struct IPv4FallbackTests {
     func blockedOverBoth() async {
         let api = makeAPI(ipv6: .botCheck, ipv4: .botCheck)
 
-        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v") }
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v", client: .iOS) }
         #expect(IPv6StubURLProtocol.requests == 1)
         #expect(IPv4StubURLProtocol.requests == 1)
 
-        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v") }
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v", client: .iOS) }
         #expect(IPv6StubURLProtocol.requests == 2)
         #expect(IPv4StubURLProtocol.requests == 1)
     }
@@ -134,10 +134,10 @@ struct IPv4FallbackTests {
     func ipv4Unreachable() async {
         let api = makeAPI(ipv6: .botCheck, ipv4: .unreachable)
 
-        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v") }
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v", client: .iOS) }
         #expect(IPv4StubURLProtocol.requests == 1)
 
-        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v") }
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v", client: .iOS) }
         #expect(IPv6StubURLProtocol.requests == 2)
         #expect(IPv4StubURLProtocol.requests == 1)
     }
@@ -145,11 +145,11 @@ struct IPv4FallbackTests {
     @Test("IPv4 first, then IPv4 unreachable: asks IPv6 again and reports its block")
     func preferredIPv4Unreachable() async throws {
         let api = makeAPI(ipv6: .botCheck, ipv4: .served)
-        _ = try await api.fetchPlayerInfo(videoId: "v")
+        _ = try await api.fetchPlayerInfo(videoId: "v", client: .iOS)
         #expect(await api.playerRequestsUseIPv4())
 
         IPv4StubURLProtocol.answerValue = .unreachable
-        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v") }
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v", client: .iOS) }
         #expect(IPv6StubURLProtocol.requests == 2)
         #expect(IPv4StubURLProtocol.requests == 3)
         #expect(await api.playerRequestsUseIPv4() == false)
@@ -159,7 +159,7 @@ struct IPv4FallbackTests {
     func servedOverIPv6() async throws {
         let api = makeAPI(ipv6: .served, ipv4: .served)
 
-        _ = try await api.fetchPlayerInfo(videoId: "v")
+        _ = try await api.fetchPlayerInfo(videoId: "v", client: .iOS)
         #expect(IPv6StubURLProtocol.requests == 1)
         #expect(IPv4StubURLProtocol.requests == 0)
     }
@@ -169,7 +169,7 @@ struct IPv4FallbackTests {
         let api = makeAPI(ipv6: .botCheck, ipv4: .served)
         await api.setPathHasIPv6(false)
 
-        await #expect(throws: APIError.self) { try await api.fetchPlayerInfo(videoId: "v") }
+        await #expect(throws: APIError.self) { try await api.fetchPlayerInfo(videoId: "v", client: .iOS) }
         #expect(IPv4StubURLProtocol.requests == 0)
     }
 }

@@ -129,8 +129,8 @@ struct RecordedAnswerTests {
 
     @Test("Player answers with stream addresses, up to 4K")
     func playable() async throws {
-        let vr = try await api("player-androidvr").fetchPlayerInfoAndroidVR(videoId: "v")
-        let vision = try await api("player-visionos").fetchPlayerInfoVisionOS(videoId: "v")
+        let vr = try await api("player-androidvr").fetchPlayerInfo(videoId: "v", client: .androidVR)
+        let vision = try await api("player-visionos").fetchPlayerInfo(videoId: "v", client: .visionOS)
 
         #expect(vr.formats.count == 29)
         #expect(vision.formats.count == 32)
@@ -150,10 +150,10 @@ struct RecordedAnswerTests {
     @Test("Player answers that list formats without addresses count as unavailable")
     func withoutAddresses() async throws {
         await #expect(throws: APIError.self) {
-            try await api("player-ios").fetchPlayerInfo(videoId: "v")
+            try await api("player-ios").fetchPlayerInfo(videoId: "v", client: .iOS)
         }
         await #expect(throws: APIError.self) {
-            try await api("player-android").fetchPlayerInfoAndroid(videoId: "v")
+            try await api("player-android").fetchPlayerInfo(videoId: "v", client: .android)
         }
     }
 }

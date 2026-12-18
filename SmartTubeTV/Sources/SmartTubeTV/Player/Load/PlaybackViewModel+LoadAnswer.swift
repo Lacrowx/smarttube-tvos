@@ -126,7 +126,7 @@ extension PlaybackViewModel {
             // and the parallel tracking request has not reached /player yet.
             load.trackingInputs?.accountBound?.cancel()
             await preloadCache.pauseForNetworkBlock()
-            // The TV sign-in still gets adaptive formats (see fetchPlayerInfoTVSamsungSignedIn);
+            // The TV sign-in still gets adaptive formats (see `PlayerClient.tvSamsung`);
             // that is the only way to play.
             guard let info = await adaptivePlayerInfoWithTVSignIn(for: load) else {
                 throw APIError.ipBlocked(reason)

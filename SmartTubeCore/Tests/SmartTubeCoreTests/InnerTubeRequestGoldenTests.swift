@@ -110,7 +110,7 @@ struct InnerTubeRequestGoldenTests {
     @Test("iOS /player")
     func iOSPlayer() async throws {
         let api = await makeAPI(token: "tv-token")
-        _ = try? await api.fetchPlayerInfo(videoId: "vid")
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .iOS)
         typealias Client = InnerTubeClients.iOS
         let osVersion = Client.currentOSVersionString.replacingOccurrences(of: "_", with: ".")
         try expectLines(
@@ -128,7 +128,7 @@ struct InnerTubeRequestGoldenTests {
     @Test("Android /player")
     func androidPlayer() async throws {
         let api = await makeAPI(token: "tv-token")
-        _ = try? await api.fetchPlayerInfoAndroid(videoId: "vid")
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .android)
         typealias Client = InnerTubeClients.Android
         try expectLines(
             onlyRequest(),
@@ -145,7 +145,7 @@ struct InnerTubeRequestGoldenTests {
     @Test("Android VR /player")
     func androidVRPlayer() async throws {
         let api = await makeAPI(token: "tv-token")
-        _ = try? await api.fetchPlayerInfoAndroidVR(videoId: "vid")
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .androidVR)
         typealias Client = InnerTubeClients.AndroidVR
         let userAgent = Client.userAgent.replacingOccurrences(of: "/", with: "\\/")
         try expectLines(
@@ -165,7 +165,7 @@ struct InnerTubeRequestGoldenTests {
     @Test("VisionOS /player")
     func visionOSPlayer() async throws {
         let api = await makeAPI(token: "tv-token")
-        _ = try? await api.fetchPlayerInfoVisionOS(videoId: "vid")
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .visionOS)
         typealias Client = InnerTubeClients.VisionOS
         let userAgent = Client.userAgent.replacingOccurrences(of: "/", with: "\\/")
         try expectLines(
@@ -185,7 +185,7 @@ struct InnerTubeRequestGoldenTests {
     @Test("YouTube Studio for iOS /player")
     func iOSProducerPlayer() async throws {
         let api = await makeAPI(token: "tv-token")
-        _ = try? await api.fetchPlayerInfoIOSProducer(videoId: "vid")
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .iOSProducer)
         typealias Client = InnerTubeClients.IOSProducer
         try expectLines(
             onlyRequest(),
@@ -204,7 +204,7 @@ struct InnerTubeRequestGoldenTests {
     @Test("Google app for iOS /player")
     func iOSGoogleAppPlayer() async throws {
         let api = await makeAPI(token: "tv-token")
-        _ = try? await api.fetchPlayerInfoIOSGoogleApp(videoId: "vid")
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .iOSGoogleApp)
         typealias Client = InnerTubeClients.IOSGoogleApp
         try expectLines(
             onlyRequest(),
@@ -221,7 +221,7 @@ struct InnerTubeRequestGoldenTests {
     @Test("Samsung TV /player with the TV sign-in")
     func tvSamsungPlayer() async throws {
         let api = await makeAPI(token: "tv-token", pageId: "page-1")
-        _ = try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: "vid", signatureTimestamp: 20437)
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .tvSamsung(signatureTimestamp: 20437))
         typealias Client = InnerTubeClients.TVSamsung
         let userAgent = Client.userAgent.replacingOccurrences(of: "/", with: "\\/")
         try expectLines(
@@ -241,7 +241,7 @@ struct InnerTubeRequestGoldenTests {
     @Test("Generic Cobalt TV /player with the TV sign-in")
     func tvDowngradedPlayer() async throws {
         let api = await makeAPI(token: "tv-token", pageId: "page-1")
-        _ = try? await api.fetchPlayerInfoTVDowngradedSignedIn(videoId: "vid", signatureTimestamp: 20_796_001)
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .tvDowngraded(signatureTimestamp: 20_796_001))
         typealias Client = InnerTubeClients.TVDowngraded
         let userAgent = Client.userAgent.replacingOccurrences(of: "/", with: "\\/")
         try expectLines(

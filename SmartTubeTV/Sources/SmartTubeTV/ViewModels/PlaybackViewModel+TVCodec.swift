@@ -38,7 +38,7 @@ extension PlaybackViewModel {
         api: any InnerTubeAPIProtocol, videoId: String
     ) async -> Result<PlayerInfo, any Error> {
         do {
-            return .success(try await api.fetchPlayerInfoVisionOS(videoId: videoId))
+            return .success(try await api.fetchPlayerInfo(videoId: videoId, client: .visionOS))
         } catch {
             return .failure(error)
         }

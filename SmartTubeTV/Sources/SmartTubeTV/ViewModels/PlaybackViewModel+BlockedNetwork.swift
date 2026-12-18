@@ -8,8 +8,8 @@ private let blockedLog = Logger(subsystem: appSubsystem, category: "BlockedNetwo
 // MARK: - Playback on a blocked network
 //
 // When YouTube answers "Sign in to confirm you're not a bot", the TV clients with the TV
-// sign-in still get adaptive formats with direct URLs (`fetchPlayerInfoTVSamsungSignedIn`,
-// `fetchPlayerInfoTVDowngradedSignedIn`). Their `n`, and the scrambled signature some videos
+// sign-in still get adaptive formats with direct URLs (`PlayerClient.tvSamsung`,
+// `.tvDowngraded`). Their `n`, and the scrambled signature some videos
 // carry, are solved with `NChallengeSolver`.
 
 /// A TV identity the TV sign-in route asks for formats.
@@ -25,12 +25,10 @@ enum TVSignInIdentity: String, CaseIterable, Sendable {
         }
     }
 
-    func fetch(_ api: any InnerTubeAPIProtocol, videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
+    func client(signatureTimestamp: Int) -> PlayerClient {
         switch self {
-        case .samsung:
-            try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: videoId, signatureTimestamp: signatureTimestamp)
-        case .downgraded:
-            try await api.fetchPlayerInfoTVDowngradedSignedIn(videoId: videoId, signatureTimestamp: signatureTimestamp)
+        case .samsung: .tvSamsung(signatureTimestamp: signatureTimestamp)
+        case .downgraded: .tvDowngraded(signatureTimestamp: signatureTimestamp)
         }
     }
 
@@ -81,7 +79,9 @@ extension PlaybackViewModel {
             }
             if let info = await solvedAdaptivePlayerInfo(
                 videoId: videoId, route: "TV sign-in (\(identity.rawValue))", variant: identity.playerVariant,
-                fetch: { sts in try await identity.fetch(api, videoId: videoId, signatureTimestamp: sts) })
+                fetch: {
+                    try await api.fetchPlayerInfo(videoId: videoId, client: identity.client(signatureTimestamp: $0))
+                })
             {
                 Self.preferredTVSignInIdentity = identity
                 return info
