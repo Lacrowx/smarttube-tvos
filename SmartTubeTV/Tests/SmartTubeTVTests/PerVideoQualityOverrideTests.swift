@@ -24,6 +24,7 @@ private final class MockQualityDelegate: QualityContext, QualityEventHandler {
     var currentTime: TimeInterval = 0
     var isSwappingItem = false
     var isQualityChangePending = false
+    func qualityItemWillPlay(from url: URL) {}
     func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo: TimeInterval) {}
     func qualityItemDidFail(error: Error?, quality: AppSettings.VideoQuality, hasAppliedH264Cap: Bool) async {}
     func qualitySelectDASHFormat(videoURL: URL, audioURL: URL, seekTo: TimeInterval) async {}

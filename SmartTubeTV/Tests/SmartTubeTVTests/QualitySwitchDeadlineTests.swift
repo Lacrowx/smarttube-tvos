@@ -22,6 +22,7 @@ private final class FailureRecordingDelegate: QualityContext, QualityEventHandle
     var isSwappingItem = false
     var isQualityChangePending = false
     var failures: [NSError] = []
+    func qualityItemWillPlay(from url: URL) {}
     func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo: TimeInterval) {}
     func qualityItemDidFail(error: Error?, quality: AppSettings.VideoQuality, hasAppliedH264Cap: Bool) {
         failures.append((error as? NSError) ?? NSError(domain: "none", code: 0))

@@ -116,6 +116,7 @@ extension PlaybackViewModel {
         // Replace the current item BEFORE setting up the observer.
         if route?.audioOnly != true { session.videoItemBeforeAudioOnly = player.currentItem }
         route?.audioOnly = true
+        session.audioOnlyStreamURL = url
         player.replaceCurrentItem(with: item)
         itemObserverTask?.cancel()
         itemObserverTask = loadBoundTask { [weak self] in

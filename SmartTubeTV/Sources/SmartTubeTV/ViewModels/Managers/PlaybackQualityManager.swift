@@ -29,6 +29,8 @@ protocol QualityContext: AnyObject {
 /// coordinator-level action (seek, audio-track load, error recovery).
 @MainActor
 protocol QualityEventHandler: AnyObject {
+    /// Called right before a quality-switch `AVPlayerItem` replaces the current one.
+    func qualityItemWillPlay(from url: URL)
     /// Called when a quality-switch `AVPlayerItem` becomes `.readyToPlay`.
     /// The coordinator must seek to `seekTo` (if > 0), restart playback if the video was playing,
     /// and load audio tracks.
@@ -255,6 +257,7 @@ final class PlaybackQualityManager {
             await self?.failSwitchIfNotReady(item, quality: quality)
         }
         delegate?.isQualityChangePending = true
+        delegate?.qualityItemWillPlay(from: hlsURL)
         delegate?.isSwappingItem = true
         player.replaceCurrentItem(with: item)
         delegate?.isSwappingItem = false
@@ -503,6 +506,7 @@ final class PlaybackQualityManager {
             }
             await self?.failSwitchIfNotReady(item, quality: .auto)
         }
+        delegate?.qualityItemWillPlay(from: hlsURL)
         delegate?.isSwappingItem = true
         player.replaceCurrentItem(with: item)
         delegate?.isSwappingItem = false

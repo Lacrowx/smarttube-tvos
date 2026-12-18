@@ -108,7 +108,7 @@ extension PlaybackViewModel {
             timeToPlayMs: session.timeToPlayMs,
             timeToHighQualityMs: session.timeToHighQualityMs,
             cacheStatus: session.cacheStatusSummary,
-            streamURL: session.lastAttemptedStreamURL.map {
+            streamURL: session.playingStreamURL.map {
                 let host = $0.host ?? ""
                 let components = $0.pathComponents.filter { $0 != "/" }.prefix(3)
                 let path = components.isEmpty ? "" : "/" + components.joined(separator: "/")

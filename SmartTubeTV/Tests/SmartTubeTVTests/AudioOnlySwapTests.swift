@@ -86,6 +86,21 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.route?.stream == .webM(hdr: false))
         }
 
+        @Test("The stream named in the logs is the audio file's while it plays, then the video's again")
+        func loggedStreamFollowsTheSwap() async throws {
+            let api = FakePlaybackAPI()
+            let (vm, swap) = try await playerSwappingToAudio(api: api)
+            let videoURL = try #require(URL(string: "https://example.com/video.mp4"))
+            vm.session.lastAttemptedStreamURL = videoURL
+            vm.player.replaceCurrentItem(with: AVPlayerItem(url: try PlaybackFixtures.localAudioFile(seconds: 1)))
+            await api.release("AndroidVR \(first.id)")
+            await swap.value
+            #expect(vm.session.playingStreamURL?.lastPathComponent == "audio.m4a")
+
+            vm.toggleAudioOnlyLive()
+            #expect(vm.session.playingStreamURL == videoURL)
+        }
+
         /// A player whose regular item was replaced by the audio file before it was ready.
         private func playerStillLoading(videoItem: AVPlayerItem?, api: FakePlaybackAPI) -> PlaybackViewModel {
             let vm = PlaybackFixtures.player(api: api)

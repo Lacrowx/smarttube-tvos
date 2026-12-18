@@ -29,9 +29,13 @@ final class PlaybackSession {
     @ObservationIgnored var cacheStatusSummary = ""
     /// Fallback passes run (0 = no retry yet), set by `exhaustiveRetry`.
     @ObservationIgnored var retryAttempts = 0
-    /// The last stream URL handed to AVPlayer (primary or fallback), added to logged player
-    /// errors so the exact URL that failed is visible.
+    /// The last video stream URL handed to AVPlayer (primary or fallback).
     @ObservationIgnored var lastAttemptedStreamURL: URL?
+    /// The stream of the audio-only item. Apart from the video's, which plays on once audio-only ends.
+    @ObservationIgnored var audioOnlyStreamURL: URL?
+    /// The stream the player is on, added to logged player errors so the exact URL that failed
+    /// is visible.
+    var playingStreamURL: URL? { route?.audioOnly == true ? audioOnlyStreamURL : lastAttemptedStreamURL }
     /// Position to seek to once the next item is ready.
     @ObservationIgnored var savedPositionToRestore: TimeInterval?
     /// `AVPlayerItemPlaybackStalled` (or rate→0) events of the playing item.

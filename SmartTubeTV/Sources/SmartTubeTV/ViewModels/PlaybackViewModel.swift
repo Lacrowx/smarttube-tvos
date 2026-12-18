@@ -155,7 +155,7 @@ public final class PlaybackViewModel {
                 context: [
                     "video_id": currentVideo?.id ?? "unknown",
                     "video_title": currentVideo?.title ?? "unknown",
-                    "stream_url": session.lastAttemptedStreamURL?.logDescription ?? "none",
+                    "stream_url": session.playingStreamURL?.logDescription ?? "none",
                     "error_message": error.localizedDescription,
                     "error_domain": nsError.domain,
                     "error_code": "\(nsError.code)",
@@ -467,6 +467,10 @@ extension PlaybackViewModel: QualityContext {}
 extension PlaybackViewModel: QualityEventHandler {
     func loadAudioTracks(from item: AVPlayerItem) {
         audioManager.loadAudioTracks(from: item)
+    }
+
+    func qualityItemWillPlay(from url: URL) {
+        session.lastAttemptedStreamURL = url
     }
 
     func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo time: TimeInterval) {
