@@ -190,64 +190,58 @@ final class PlaybackQualityManager {
         }
     }
 
+    /// Loads the HLS stream again, capped at `quality`.
     func reloadHLSItem(seekTo time: TimeInterval, quality: AppSettings.VideoQuality) async {
+        switchHLSItem(seekTo: time, quality: quality, maximumHeight: quality.maxHeight)
+    }
+
+    /// The last try for Auto: at most 1080p, which every device decodes as H.264.
+    func reloadHLSItemH264Capped(seekTo time: TimeInterval) async {
+        switchHLSItem(seekTo: time, quality: .auto, maximumHeight: 1080)
+    }
+
+    /// Always the master playlist: YouTube's variant playlists have no alternate audio, so their
+    /// 480p and up would be silent. Hints on the item set the quality.
+    private func switchHLSItem(
+        seekTo time: TimeInterval, quality: AppSettings.VideoQuality, maximumHeight: Int?
+    ) {
         guard let hlsURL = delegate?.playerInfo?.hlsURL else {
-            playerLog.error(
-                "[quality] reloadHLSItem: playerInfo.hlsURL is nil — video is DASH/MP4 only, HLS quality switch not possible"
-            )
+            playerLog.error("[quality] no HLS stream to switch to \(quality)")
             return
         }
         guard !Task.isCancelled else { return }
-        // Always use the master HLS URL so EXT-X-MEDIA alternate audio renditions are
-        // preserved after a quality switch. YouTube variant playlists at 480p+ are
-        // video-only and have no EXT-X-MEDIA groups → silent audio when used directly.
-        // Quality preference is applied as ABR hints (preferredMaximumResolution +
-        // preferredPeakBitRate), which strongly guide AVPlayer without replacing the item.
-        itemObserverTask?.cancel()
-        let asset = makeHLSAsset(url: hlsURL, options: playbackHeaders.assetOptions)
-        let item = AVPlayerItem(asset: asset)
-        item.audioTimePitchAlgorithm = .spectral
-        // Reduce startup latency after a quality switch: play as soon as 2 s is buffered.
-        item.preferredForwardBufferDuration = 2.0
-        Task { [weak item, clock = environment.clock] in
-            await clock.sleep(PlaybackTuning.startupBufferResetDelay)
-            item?.preferredForwardBufferDuration = 0
-        }
-        let requestedCap = quality.maxHeight
-        let effectiveCap =
-            hlsPlaybackMaximumHeight.map { min(requestedCap ?? $0, $0) }
-            ?? requestedCap
-        applyABRHints(to: item, cap: effectiveCap)
-        itemObserverTask = Task { [weak self, environment = self.environment, deadline = itemReadyDeadline] in
-            for await status in environment.statusStream(of: item, timeout: deadline) {
-                guard let self, !Task.isCancelled else { return }
-                switch status {
-                case .readyToPlay:
-                    let size = item.presentationSize
-                    playerLog.notice(
-                        "✅ Quality-switch readyToPlay — presentationSize=\(Int(size.width))x\(Int(size.height))")
-                    self.delegate?.qualityItemDidBecomeReady(item, seekTo: time)
-                case .failed:
-                    let err = item.error?.logDescription ?? "nil"
-                    playerLog.error("❌ Quality-switch AVPlayerItem failed: \(err)")
-                    await self.delegate?.qualityItemDidFail(
-                        error: item.error,
-                        quality: quality,
-                        hasAppliedH264Cap: self.hasAppliedH264Cap
-                    )
-                case .unknown:
-                    break
-                @unknown default:
-                    break
-                }
-            }
-            await self?.failSwitchIfNotReady(item, quality: quality)
-        }
+        let item = AVPlayerItem(asset: makeHLSAsset(url: hlsURL, options: playbackHeaders.assetOptions))
+        applyABRHints(to: item, cap: hlsPlaybackMaximumHeight.map { min(maximumHeight ?? $0, $0) } ?? maximumHeight)
         delegate?.isQualityChangePending = true
         delegate?.qualityItemWillPlay(from: hlsURL)
-        delegate?.isSwappingItem = true
-        player.replaceCurrentItem(with: item)
-        delegate?.isSwappingItem = false
+        player.install(item, startupBuffer: 2, clock: environment.clock)
+        itemObserverTask?.cancel()
+        itemObserverTask = Task { [weak self, environment, deadline = itemReadyDeadline] in
+            let outcome = await environment.outcome(of: item, timeout: deadline) { !Task.isCancelled }
+            await self?.switchedItem(item, became: outcome, quality: quality, seekTo: time)
+        }
+    }
+
+    private func switchedItem(
+        _ item: AVPlayerItem, became outcome: InstallOutcome, quality: AppSettings.VideoQuality,
+        seekTo time: TimeInterval
+    ) async {
+        if let failure = outcome.failure { playerLog.error("❌ [quality] \(failure)") }
+        switch outcome {
+        case .ready:
+            delegate?.qualityItemDidBecomeReady(item, seekTo: time)
+        case .failed(let error):
+            await delegate?.qualityItemDidFail(error: error, quality: quality, hasAppliedH264Cap: hasAppliedH264Cap)
+        case .timedOut:
+            // Handled like refused addresses: fresh ones and a reload where it stopped
+            // (`.retry403Recovery`).
+            let refused = NSError(
+                domain: NSURLErrorDomain, code: NSURLErrorNoPermissionsToReadFile,
+                userInfo: [NSLocalizedDescriptionKey: "Quality switch timed out — re-fetching player info"])
+            await delegate?.qualityItemDidFail(error: refused, quality: quality, hasAppliedH264Cap: hasAppliedH264Cap)
+        case .superseded:
+            break
+        }
     }
 
     func configureHLSPlayback(
@@ -441,54 +435,5 @@ final class PlaybackQualityManager {
             item.preferredPeakBitRate = 0
             playerLog.notice("Quality → Auto via HLS master (ABR unconstrained: .zero / 0)")
         }
-    }
-
-    func reloadHLSItemH264Capped(seekTo time: TimeInterval) async {
-        guard let hlsURL = delegate?.playerInfo?.hlsURL else { return }
-        guard !Task.isCancelled else { return }
-        let asset = makeHLSAsset(url: hlsURL, options: playbackHeaders.assetOptions)
-        let item = AVPlayerItem(asset: asset)
-        item.audioTimePitchAlgorithm = .spectral
-        item.preferredMaximumResolution = CGSize(width: 1920, height: 1080)
-        item.preferredPeakBitRate = peakBitRate(for: 1080)
-        itemObserverTask?.cancel()
-        itemObserverTask = Task { [weak self, environment = self.environment, deadline = itemReadyDeadline] in
-            for await status in environment.statusStream(of: item, timeout: deadline) {
-                guard let self, !Task.isCancelled else { return }
-                switch status {
-                case .readyToPlay:
-                    self.delegate?.qualityItemDidBecomeReady(item, seekTo: time)
-                    playerLog.notice("✅ H.264-capped AVPlayerItem readyToPlay")
-                case .failed:
-                    let err = item.error?.logDescription ?? "nil"
-                    playerLog.error("❌ H.264-capped AVPlayerItem also failed: \(err)")
-                    await self.delegate?.qualityItemDidFail(
-                        error: item.error,
-                        quality: .auto,
-                        hasAppliedH264Cap: self.hasAppliedH264Cap
-                    )
-                case .unknown:
-                    break
-                @unknown default:
-                    break
-                }
-            }
-            await self?.failSwitchIfNotReady(item, quality: .auto)
-        }
-        delegate?.qualityItemWillPlay(from: hlsURL)
-        delegate?.isSwappingItem = true
-        player.replaceCurrentItem(with: item)
-        delegate?.isSwappingItem = false
-    }
-
-    /// A switch whose item stayed neither ready nor failed past `itemReadyDeadline` fails like a
-    /// refused one: fresh stream URLs and a reload where it stopped (`.retry403Recovery`).
-    private func failSwitchIfNotReady(_ item: AVPlayerItem, quality: AppSettings.VideoQuality) async {
-        guard !Task.isCancelled, environment.itemStatuses.status(of: item) == .unknown else { return }
-        playerLog.error("❌ Quality-switch item not ready after \(itemReadyDeadline) — re-fetching player info")
-        let timedOut = NSError(
-            domain: NSURLErrorDomain, code: NSURLErrorNoPermissionsToReadFile,
-            userInfo: [NSLocalizedDescriptionKey: "Quality switch timed out — re-fetching player info"])
-        await delegate?.qualityItemDidFail(error: timedOut, quality: quality, hasAppliedH264Cap: hasAppliedH264Cap)
     }
 }
