@@ -33,7 +33,7 @@ struct JSONNode {
     // MARK: - Search
 
     /// How far down a search looks. The deepest recorded answer has 47 levels.
-    private static let searchDepth = 60
+    static let searchDepth = 60
 
     /// Shows `visit` every object from here down, outermost first; it returns whether to look inside.
     func forEachObject(_ visit: (JSONNode) -> Bool) {

@@ -78,16 +78,13 @@ extension InnerTubeAPI {
     nonisolated func parseRelatedVideos(from json: [String: Any]) -> [Video] {
         var videos: [Video] = []
         var seen = Set<String>()
-        var report = ParseReport()
         JSONNode(json).forEachObject { object in
             if object["reelShelfRenderer"].exists { return false }
-            guard let (key, result) = Self.videoItem(in: object) else { return true }
-            report.add(key, result)
+            guard let (_, result) = Self.videoItem(in: object) else { return true }
             guard let video = try? result.get() else { return true }
             if seen.insert(video.id).inserted { videos.append(video) }
             return false
         }
-        tubeLog.notice("related videos: \(report.description, privacy: .public)")
         return Array(videos.prefix(25))
     }
 

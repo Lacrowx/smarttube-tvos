@@ -74,9 +74,11 @@ extension InnerTubeAPI {
     private func fetchWebNextParts(videoId: String) async throws -> WebNextParts {
         var body = makeBody(client: .web)
         body["videoId"] = videoId
-        let data = try await send(profile: .web, endpoint: "next", body: body)
-        let parts = try await parsed(data) { json in
-            WebNextParts(
+        let answer = try await sendRecorded(profile: .web, endpoint: "next", body: body)
+        let entry = answer.entry
+        let parts = try await parsed(answer.json) { json in
+            self.reportItems(in: json, entry: entry)
+            return WebNextParts(
                 relatedVideos: self.parseRelatedVideos(from: json), chapters: self.parseChapters(from: json),
                 likeCount: Self.parseLikeCount(from: json), publishedAt: self.parsePublishedDate(from: json),
                 commentsContinuation: self.parseCommentsContinuationToken(from: json),

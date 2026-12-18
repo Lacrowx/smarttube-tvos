@@ -239,7 +239,8 @@ extension InnerTubeAPI {
     }
 
     /// `parsed` for a feed. An answer that holds `items` while `parse` finds none, or can't read
-    /// it, is reported to the journal: otherwise it looks like an empty feed.
+    /// it, is reported to the journal: otherwise it looks like an empty feed. So are videos in a
+    /// form the app doesn't know (`reportItems`).
     nonisolated func parsedFeed<T: Sendable>(
         _ answer: sending Answer, of items: FeedItems, isEmpty: @Sendable (T) -> Bool,
         _ parse: @Sendable ([String: Any]) throws -> T
@@ -251,15 +252,23 @@ extension InnerTubeAPI {
             journal.report(.unreadable(String(describing: error)), for: answer.entry)
             throw error
         }
-        guard isEmpty(feed) else { return feed }
-        let missed = items.count(in: answer.json)
+        let missed = isEmpty(feed) ? items.count(in: answer.json) : 0
         if missed > 0 {
             let problem = ResponseJournal.Problem.gaveNothing(missed)
             tubeLog.error("❌ answer \(answer.entry, privacy: .public) \(problem.description, privacy: .public)")
             journal.report(problem, for: answer.entry)
+        } else if items == .videos {
+            reportItems(in: answer.json, entry: answer.entry)
         }
         return feed
     }
 
     // swiftlint:enable async_without_await
+
+    /// Logs what the app understands of the videos in an answer, and tells the journal what it doesn't.
+    nonisolated func reportItems(in json: [String: Any], entry: Int) {
+        let report = ParseReport(of: JSONNode(json))
+        tubeLog.notice("answer \(entry, privacy: .public): \(report.description, privacy: .public)")
+        if let what = report.notUnderstood { journal.report(.notUnderstood(what), for: entry) }
+    }
 }

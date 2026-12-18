@@ -1,7 +1,4 @@
 import Foundation
-import os
-
-private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
 /// Reads the WEB Home feed as rows: each shelf, and the feed's own grid items (signed-out Home
 /// lists them between the shelves).
@@ -9,15 +6,8 @@ struct HomeShelvesParser {
     private(set) var shelves: [VideoGroup] = []
     private(set) var gridVideos: [Video] = []
     private(set) var nextPage = NextPage()
-    private(set) var report = ParseReport()
 
     private static let shelfRenderers = [("richShelfRenderer", "contents"), ("reelShelfRenderer", "items")]
-
-    /// Ads and promotions.
-    private static let adRenderers: Set<String> = [
-        "adSlotRenderer", "adRenderer", "promotedSparklesVideoRenderer", "promotedVideoRenderer",
-        "adBreakServiceRenderer", "movingThumbnailRenderer",
-    ]
 
     init(_ answer: JSONNode) { read(answer) }
 
@@ -35,7 +25,7 @@ struct HomeShelvesParser {
             if !nextPage.isInShelf { gridVideos += videos(in: answer) }
         } else if let section = answer["richSectionRenderer", "content"].object {
             // A section's token pages the section.
-            if isAd(section) { return }
+            if Self.isAd(section) { return }
             nextPage.enterShelf()
             for value in object.values { read(JSONNode(value)) }
             nextPage.leaveShelf()
@@ -44,21 +34,18 @@ struct HomeShelvesParser {
         }
     }
 
-    private mutating func isAd(_ object: [String: Any]) -> Bool {
-        guard let ad = object.keys.first(where: Self.adRenderers.contains) else { return false }
-        report.addDropped(ad, reason: "ad")
-        return true
+    private static func isAd(_ object: [String: Any]) -> Bool {
+        object.keys.contains(where: FeedItems.adRenderers.contains)
     }
 
-    private mutating func videos(in contents: JSONNode) -> [Video] {
+    private func videos(in contents: JSONNode) -> [Video] {
         var videos: [Video] = []
         contents.forEachObject { node in
-            if let (key, result) = InnerTubeAPI.videoItem(in: node) {
-                report.add(key, result)
+            if let (_, result) = InnerTubeAPI.videoItem(in: node) {
                 if let video = try? result.get() { videos.append(video) }
                 return false
             }
-            return node["continuationItemRenderer"].object == nil && !isAd(node.object ?? [:])
+            return node["continuationItemRenderer"].object == nil && !Self.isAd(node.object ?? [:])
         }
         return videos
     }
@@ -82,7 +69,6 @@ extension InnerTubeAPI {
         guard !rows.isEmpty else {
             return (try? parseVideoGroup(from: json, title: Self.homeFeedTitle)).map { [$0] } ?? []
         }
-        tubeLog.notice("Home shelves: \(home.report.description, privacy: .public)")
         if !home.gridVideos.isEmpty {
             rows.insert(VideoGroup(title: Self.homeFeedTitle, videos: home.gridVideos, layout: .row), at: 0)
         }

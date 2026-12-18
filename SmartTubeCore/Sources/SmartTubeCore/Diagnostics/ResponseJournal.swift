@@ -39,6 +39,8 @@ public final class ResponseJournal: Sendable {
         case unreadable(String)
         /// The answer held this many items and the parser found none.
         case gaveNothing(Int)
+        /// The parser found items, but didn't understand everything: `ParseReport.notUnderstood`.
+        case notUnderstood(String)
 
         var description: String {
             switch self {
@@ -47,6 +49,7 @@ public final class ResponseJournal: Sendable {
             case .apiError(let message): "error object: \(message)"
             case .unreadable(let reason): "unreadable: \(reason)"
             case .gaveNothing(let items): "held \(items) items, parser found none"
+            case .notUnderstood(let what): what
             }
         }
     }
@@ -131,11 +134,18 @@ public final class ResponseJournal: Sendable {
         return id
     }
 
-    /// The parser found the answer `id` broken: its body is kept after all.
+    /// The parser found the answer `id` broken: its body is kept after all. One is enough of those
+    /// with the same `notUnderstood`: every answer of a feed has it until the parser is fixed, and
+    /// they would push the other bodies out.
     func report(_ problem: Problem, for id: Int) {
         withEntries { entries, state in
             guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
             entries[index].problem = problem.description
+            if case .notUnderstood = problem,
+                entries.contains(where: { $0.hasBody && $0.problem == problem.description })
+            {
+                return
+            }
             guard let recent = state.recentBodies.firstIndex(where: { $0.id == id }) else { return }
             entries[index].hasBody = true
             state.unwrittenBodies.append((entries[index], state.recentBodies.remove(at: recent).body))

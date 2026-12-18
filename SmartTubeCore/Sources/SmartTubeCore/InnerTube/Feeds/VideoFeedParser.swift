@@ -8,7 +8,6 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 struct VideoFeedParser {
     private(set) var videos: [Video] = []
     private(set) var nextPage = NextPage()
-    private(set) var report = ParseReport()
     /// History lists its tiles in sections named "Today", "Yesterday", "This week": the closest date
     /// for a tile that names none itself.
     private var sectionDate: Date?
@@ -44,7 +43,7 @@ struct VideoFeedParser {
             return
         }
         nextPage.note(in: node)
-        if readContainer(node, depth: depth) || readItem(in: node, prefix: "") || readRichItem(node, depth: depth)
+        if readContainer(node, depth: depth) || readItem(in: node) || readRichItem(node, depth: depth)
             || node["continuationItemRenderer"].exists
         {
             return
@@ -103,9 +102,8 @@ struct VideoFeedParser {
 
     // MARK: - Items
 
-    private mutating func readItem(in node: JSONNode, prefix: String) -> Bool {
-        guard let (key, result) = InnerTubeAPI.videoItem(in: node) else { return false }
-        report.add(prefix + key, result)
+    private mutating func readItem(in node: JSONNode) -> Bool {
+        guard let (_, result) = InnerTubeAPI.videoItem(in: node) else { return false }
         if var video = try? result.get() {
             video.publishedAt = video.publishedAt ?? sectionDate
             videos.append(video)
@@ -116,7 +114,7 @@ struct VideoFeedParser {
     private mutating func readRichItem(_ node: JSONNode, depth: Int) -> Bool {
         let content = node["richItemRenderer", "content"]
         guard let keys = content.object?.keys else { return false }
-        if readItem(in: content, prefix: "richItem/") { return true }
+        if readItem(in: content) { return true }
         if let token = NextPage.token(in: content), !token.isEmpty {
             nextPage.note(in: content)
             return true
@@ -137,7 +135,7 @@ extension InnerTubeAPI {
     nonisolated func parseVideoGroup(from json: [String: Any], title: String?) throws -> VideoGroup {
         let feed = VideoFeedParser(JSONNode(json))
         tubeLog.notice(
-            "feed '\(title ?? "nil", privacy: .public)': \(feed.videos.count, privacy: .public) videos, \(feed.videos.filter(\.isShort).count, privacy: .public) of them Shorts, next page: \(feed.nextPage.token != nil ? "yes" : "no", privacy: .public); \(feed.report.description, privacy: .public)"
+            "feed '\(title ?? "nil", privacy: .public)': \(feed.videos.count, privacy: .public) videos, \(feed.videos.filter(\.isShort).count, privacy: .public) of them Shorts, next page: \(feed.nextPage.token != nil ? "yes" : "no", privacy: .public)"
         )
         return VideoGroup(title: title, videos: feed.videos, nextPageToken: feed.nextPage.token)
     }

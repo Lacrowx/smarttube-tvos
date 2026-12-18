@@ -58,7 +58,7 @@ and in the log `[load 12 · <video ID>]` marks every line of one load. In code, 
 The app keeps a journal of its last 200 YouTube requests (`ResponseJournal`): endpoint, client, status,
 size, duration and, for a video's requests, the load's number, the same one the log lines start with
 (`[load 12 · <video ID>]`). The answer itself is kept when something was wrong with it (an HTTP error, an
-`error` object, or items the parser found none of), or for every request while **Settings → Playback Check
+`error` object, items the parser found none of, or cards it didn't understand), or for every request while **Settings → Playback Check
 → Record YouTube Answers** is on.
 
 ```bash

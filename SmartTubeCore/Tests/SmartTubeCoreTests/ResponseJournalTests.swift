@@ -79,6 +79,17 @@ struct ResponseJournalTests {
         #expect(journal.entries.first?.problem == "held 3 items, parser found none")
     }
 
+    @Test("one answer is enough of those whose parser didn't understand the same")
+    func sameReportTwice() {
+        let journal = ResponseJournal(folder: nil)
+        for what in ["unknown: aRenderer", "unknown: aRenderer", "unknown: bRenderer"] {
+            let id = journal.call("browse", client: "TV").answered(status: 200, body: body)
+            journal.report(.notUnderstood(what), for: id)
+        }
+        #expect(journal.entries.map(\.problem) == ["unknown: aRenderer", "unknown: aRenderer", "unknown: bRenderer"])
+        #expect(journal.entries.map(\.hasBody) == [true, false, true])
+    }
+
     // MARK: Limits
 
     @Test("the next run goes on after the entries of the last")
@@ -126,6 +137,20 @@ struct ResponseJournalTests {
         let feed = try await answeringAPI(journal, answer: brokenFeed).fetchSubscriptions()
         #expect(feed.videos.isEmpty)
         #expect(journal.entries.map(\.problem) == ["held 2 items, parser found none"])
+    }
+
+    @Test("an unknown card between known ones is reported, and the known ones still shown")
+    func unknownCard() async throws {
+        let answer = #"""
+            {"contents": [
+                {"videoRenderer": {"videoId": "a", "title": {"simpleText": "A"}, "thumbnail": {"thumbnails": [{"url": "https://i/a"}]}}},
+                {"newCardViewModel": {"videoId": "b", "image": {"sources": [{"url": "https://i/b"}]}}}
+            ]}
+            """#
+        let journal = ResponseJournal(folder: nil)
+        let feed = try await answeringAPI(journal, answer: answer).fetchHistory()
+        #expect(feed.videos.map(\.id) == ["a"])
+        #expect(journal.entries.map(\.problem) == ["unknown: newCardViewModel"])
     }
 
     @Test("an empty feed is no problem")

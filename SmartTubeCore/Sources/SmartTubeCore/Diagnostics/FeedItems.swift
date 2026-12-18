@@ -3,9 +3,20 @@
 enum FeedItems: Sendable {
     case videos, playlists, channels
 
-    /// Parts of an answer that link to an item the feed doesn't list: a channel page's trailer, and
-    /// the signed-in account's own channel.
-    private static let besideTheFeed: Set<String> = ["channelVideoPlayerRenderer", "guideAccountEntryRenderer"]
+    /// Parts of an answer that link to an item the feed doesn't list: a channel page's trailer, a
+    /// playlist's own picture, the signed-in account's channel, and below a video its description,
+    /// chapters, info cards and WEB's end screen.
+    static let besideTheFeed: Set<String> = [
+        "channelVideoPlayerRenderer", "guideAccountEntryRenderer", "videoSecondaryInfoRenderer",
+        "endScreenVideoRenderer", "playlistSidebarPrimaryInfoRenderer", "macroMarkersListItemRenderer",
+        "compactInfocardRenderer",
+    ]
+
+    /// Ads and promotions.
+    static let adRenderers: Set<String> = [
+        "adSlotRenderer", "adRenderer", "promotedSparklesVideoRenderer", "promotedVideoRenderer",
+        "adBreakServiceRenderer", "movingThumbnailRenderer",
+    ]
 
     /// The distinct items `json` links to.
     func count(in json: [String: Any]) -> Int {

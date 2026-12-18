@@ -112,6 +112,7 @@ struct RecordedAnswerTests {
         #expect(info.relatedVideos.map(\.viewCount) == [1_500_000, 2_800_000, 90_000_000])
         #expect(info.relatedVideos.map(\.publishedTimeText) == ["10 days ago", "9 years ago", "2 years ago"])
         #expect(info.relatedVideos.allSatisfy { !$0.channelTitle.isEmpty && $0.channelId != nil })
+        #expect(journal.entries.compactMap(\.problem) == [])
     }
 
     @Test("Comments, one from a channel without a handle")
