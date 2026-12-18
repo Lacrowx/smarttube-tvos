@@ -219,6 +219,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         /// Down; Select opens it.
         private var endScreenShortcuts: [TVNativePressShortcut] = []
         private var focusObservation: Task<Void, Never>?
+        /// Back closes Stats for Nerds before it closes the player.
+        private var statsShortcut: TVNativePressShortcut?
 
         func attach(controller: AVPlayerViewController, player: AVPlayer) {
             self.controller = controller
@@ -230,6 +232,11 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
                 nativeLog.notice("[native] Up → next chapter")
                 vm.skipToNextChapter()
             }
+            statsShortcut = TVNativePressShortcut(.menu, on: controller.view) { [weak self] in
+                self?.vm?.toggleStatsForNerds()
+            }
+            // Also while the transport bar shows: the stats close before the controls do.
+            statsShortcut?.receivesPress = { true }
             selectShortcut = TVNativePressShortcut(.select, on: controller.view) { [weak self] in
                 self?.selectTarget?()
             }
@@ -284,6 +291,7 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
             selectShortcut?.isEnabled =
                 state.endScreenPick != nil || state.upNextVideoId != nil || state.skipSegment != nil
             for shortcut in endScreenShortcuts { shortcut.isEnabled = state.endScreenPickCount > 0 }
+            statsShortcut?.isEnabled = state.statsVisible
             segmentStrip.spans = state.segmentMarkers
             // AVKit may build or rebuild its progress bar at any time; a no-op while attached.
             segmentStrip.attach(in: controller.view)

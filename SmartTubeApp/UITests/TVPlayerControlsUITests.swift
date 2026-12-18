@@ -143,6 +143,42 @@ final class TVNativePlayerUITests: XCTestCase {
         let channel = app.descendants(matching: .any).matching(identifier: "channel.view").firstMatch
         XCTAssertTrue(channel.waitForExistence(timeout: 15), "The channel page did not open")
     }
+
+    /// Turns Stats for Nerds on from the More menu; the transport bar still shows afterwards.
+    private func showStatsForNerds() throws -> XCUIElement {
+        try showMenuButtons()
+        try openMenu("More")
+        XCTAssertTrue(cell("Stats for Nerds").waitForExistence(timeout: 5), "More menu has no Stats for Nerds row")
+        XCTAssertTrue(press(.down, untilFocused: "Stats for Nerds", limit: 8), "Focus did not reach Stats for Nerds")
+        remote.press(.select)
+        let stats = app.descendants(matching: .any).matching(identifier: "player.statsForNerds").firstMatch
+        XCTAssertTrue(stats.waitForExistence(timeout: 5), "Stats for Nerds did not show")
+        return stats
+    }
+
+    /// Back hides Stats for Nerds and leaves the video playing; the next Back closes the player.
+    func testBackHidesStatsForNerdsBeforeClosingThePlayer() throws {
+        let stats = try showStatsForNerds()
+        XCTAssertTrue(focusedMenuButton.waitForNonExistence(timeout: 20), "The transport bar did not hide")
+
+        remote.press(.menu)
+        XCTAssertTrue(stats.waitForNonExistence(timeout: 5), "Back did not hide Stats for Nerds")
+        let title = app.staticTexts["player.titleLabel"].firstMatch
+        XCTAssertTrue(title.exists, "Back closed the player instead of hiding Stats for Nerds")
+
+        remote.press(.menu)
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "The second Back did not close the player")
+    }
+
+    /// With the controls showing, Back hides Stats for Nerds first and leaves the controls up.
+    func testBackHidesStatsForNerdsBeforeTheControls() throws {
+        let stats = try showStatsForNerds()
+        XCTAssertTrue(focusedMenuButton.waitForExistence(timeout: 5), "The transport bar is not showing")
+
+        remote.press(.menu)
+        XCTAssertTrue(stats.waitForNonExistence(timeout: 5), "Back did not hide Stats for Nerds")
+        XCTAssertTrue(focusedMenuButton.exists, "Back hid the controls instead of Stats for Nerds")
+    }
 }
 
 // MARK: - TVEndScreenUITests

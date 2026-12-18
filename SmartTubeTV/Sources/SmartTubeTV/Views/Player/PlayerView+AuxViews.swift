@@ -43,13 +43,15 @@ struct StatsForNerdsOverlay: View {
             }
             row("Cache", snapshot.cacheStatus.isEmpty ? "—" : snapshot.cacheStatus)
             smallRow("Stream URL", snapshot.streamURL.isEmpty ? "—" : snapshot.streamURL)
-            Text("Hide with More › Stats for Nerds")
+            Text("Press Back to hide")
                 .foregroundStyle(.tertiary)
                 .font(.system(.caption2, design: .monospaced))
                 .padding(.top, 4)
         }
         .frame(width: Self.contentWidth, alignment: .leading)
         .glassPanel()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.playerStatsForNerds)
         .padding(TVNativeControlsOverlay.titleSafeInsets)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         // Title-safe insets from the screen's edges, not from the safe area.
