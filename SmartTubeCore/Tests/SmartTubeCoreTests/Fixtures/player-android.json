@@ -1,0 +1,1432 @@
+{
+ "frameworkUpdates": {
+  "elementUpdate": {
+   "updates": [
+    {
+     "templateUpdate": {
+      "serializedTemplateConfig": "serializedTemplateConfig A",
+      "templateType": "TEMPLATE_TYPE_EKO",
+      "identifier": "identifier B",
+      "resourceTag": "resourceTag C",
+      "dependencies": [
+       "dependencies D"
+      ]
+     }
+    },
+    {
+     "fragmentUpdate": {
+      "identifier": "dependencies D",
+      "fragmentBytes": "fragmentBytes E"
+     }
+    },
+    {
+     "themeUpdate": {
+      "resourceTag": "6795636279214793520",
+      "identifier": "identifier F",
+      "themeBytes": "themeBytes G"
+     }
+    },
+    {
+     "capabilitiesUpdate": {
+      "identifier": "identifier H",
+      "resourceTag": "resourceTag I",
+      "capabilitiesBytes": "capabilitiesBytes J"
+     }
+    },
+    {
+     "staticDataResources": {
+      "resources": [
+       {
+        "identifier": "identifier F"
+       },
+       {
+        "identifier": "identifier H"
+       }
+      ]
+     }
+    },
+    {
+     "resourceStatusInResponseCheck": {
+      "resourceStatuses": [
+       {
+        "identifier": "identifier B",
+        "status": "ELEMENTS_RESOURCE_STATUS_ATTACHED"
+       }
+      ],
+      "serverBuildLabel": "serverBuildLabel K"
+     }
+    }
+   ],
+   "metadata": {
+    "servingCreationDate": {
+     "seconds": "1797613488",
+     "nanos": 51908857
+    }
+   }
+  },
+  "entityBatchUpdate": {
+   "timestamp": {
+    "nanos": 52209311,
+    "seconds": "1797613488"
+   },
+   "mutations": [
+    {
+     "payload": {
+      "offlineabilityEntity": {
+       "commandWrapper": {
+        "command": {
+         "innertubeCommand": {
+          "ypcGetOfflineUpsellEndpoint": {
+           "params": "params L"
+          }
+         }
+        }
+       },
+       "addToOfflineButtonState": "ADD_TO_OFFLINE_BUTTON_STATE_ENABLED",
+       "racyCheckOk": true,
+       "key": "key M",
+       "contentCheckOk": true
+      }
+     },
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "entityKey": "key M"
+    }
+   ]
+  }
+ },
+ "videoDetails": {
+  "isLiveContent": false,
+  "isOwnerViewing": false,
+  "lengthSeconds": "635",
+  "isCrawlable": true,
+  "keywords": [
+   "keywords N",
+   "keywords O",
+   "4K"
+  ],
+  "shortDescription": "shortDescription P",
+  "viewCount": "23706898",
+  "videoId": "video000001",
+  "isUnpluggedCorpus": false,
+  "author": "author Q",
+  "title": "title R",
+  "allowRatings": true,
+  "isPrivate": false,
+  "channelId": "UCchannel000000000000001",
+  "isTvfilmVideo": false,
+  "thumbnail": {
+   "thumbnails": [
+    {
+     "width": 120,
+     "height": 90,
+     "url": "https://i.ytimg.com/vi_webp/video000001/default.webp"
+    },
+    {
+     "url": "https://i.ytimg.com/vi_webp/video000001/mqdefault.webp",
+     "width": 320,
+     "height": 180
+    },
+    {
+     "url": "https://i.ytimg.com/vi_webp/video000001/hqdefault.webp",
+     "height": 360,
+     "width": 480
+    }
+   ]
+  }
+ },
+ "storyboards": {
+  "playerStoryboardSpecRenderer": {
+   "spec": "https://example.invalid/1",
+   "recommendedLevel": 3,
+   "fineScrubbingRecommendedLevel": 2
+  }
+ },
+ "streamingData": {
+  "adaptiveFormats": [
+   {
+    "qualityLabel": "2160p60",
+    "qualityOrdinal": "QUALITY_ORDINAL_2160P",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "quality": "hd2160",
+    "fps": 60,
+    "contentLength": "1468852876",
+    "itag": 315,
+    "approxDurationMs": "634566",
+    "bitrate": 26529656,
+    "height": 2160,
+    "width": 3840,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "averageBitrate": 18517889,
+    "projectionType": "RECTANGULAR"
+   },
+   {
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "qualityOrdinal": "QUALITY_ORDINAL_2160P",
+    "fps": 60,
+    "approxDurationMs": "634566",
+    "averageBitrate": 8844395,
+    "qualityLabel": "2160p60",
+    "width": 3840,
+    "quality": "hd2160",
+    "itag": 401,
+    "height": 2160,
+    "bitrate": 14778824,
+    "contentLength": "701544095",
+    "mimeType": "video/mp4; codecs=\"av01.0.13M.08\"",
+    "projectionType": "RECTANGULAR"
+   },
+   {
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "itag": 308,
+    "bitrate": 13188954,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "qualityLabel": "1440p60",
+    "contentLength": "521880793",
+    "projectionType": "RECTANGULAR",
+    "width": 2560,
+    "fps": 60,
+    "averageBitrate": 6579372,
+    "approxDurationMs": "634566",
+    "quality": "hd1440",
+    "qualityOrdinal": "QUALITY_ORDINAL_1440P",
+    "height": 1440
+   },
+   {
+    "qualityLabel": "1440p60",
+    "itag": 400,
+    "averageBitrate": 4110766,
+    "approxDurationMs": "634566",
+    "height": 1440,
+    "mimeType": "video/mp4; codecs=\"av01.0.12M.08\"",
+    "qualityOrdinal": "QUALITY_ORDINAL_1440P",
+    "fps": 60,
+    "width": 2560,
+    "projectionType": "RECTANGULAR",
+    "quality": "hd1440",
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "bitrate": 7029953,
+    "contentLength": "326069088"
+   },
+   {
+    "height": 1080,
+    "width": 1920,
+    "mimeType": "video/mp4; codecs=\"avc1.64002A\"",
+    "bitrate": 6731967,
+    "approxDurationMs": "634566",
+    "fps": 60,
+    "itag": 299,
+    "averageBitrate": 3557822,
+    "qualityLabel": "1080p60",
+    "quality": "hd1080",
+    "qualityOrdinal": "QUALITY_ORDINAL_1080P",
+    "contentLength": "282209171",
+    "projectionType": "RECTANGULAR"
+   },
+   {
+    "fps": 60,
+    "bitrate": 5117752,
+    "approxDurationMs": "634566",
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "contentLength": "260930709",
+    "averageBitrate": 3289564,
+    "qualityLabel": "1080p60",
+    "qualityOrdinal": "QUALITY_ORDINAL_1080P",
+    "itag": 303,
+    "height": 1080,
+    "quality": "hd1080",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "width": 1920,
+    "projectionType": "RECTANGULAR"
+   },
+   {
+    "contentLength": "135906768",
+    "bitrate": 3356214,
+    "quality": "hd1080",
+    "qualityOrdinal": "QUALITY_ORDINAL_1080P",
+    "projectionType": "RECTANGULAR",
+    "mimeType": "video/mp4; codecs=\"av01.0.09M.08\"",
+    "qualityLabel": "1080p60",
+    "width": 1920,
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "fps": 60,
+    "approxDurationMs": "634566",
+    "itag": 399,
+    "height": 1080,
+    "averageBitrate": 1713382
+   },
+   {
+    "bitrate": 3489032,
+    "qualityLabel": "720p60",
+    "quality": "hd720",
+    "height": 720,
+    "width": 1280,
+    "mimeType": "video/mp4; codecs=\"avc1.4D4020\"",
+    "averageBitrate": 2016896,
+    "qualityOrdinal": "QUALITY_ORDINAL_720P",
+    "fps": 60,
+    "itag": 298,
+    "projectionType": "RECTANGULAR",
+    "approxDurationMs": "634566",
+    "contentLength": "159981757"
+   },
+   {
+    "averageBitrate": 1618258,
+    "qualityLabel": "720p60",
+    "projectionType": "RECTANGULAR",
+    "quality": "hd720",
+    "width": 1280,
+    "height": 720,
+    "qualityOrdinal": "QUALITY_ORDINAL_720P",
+    "contentLength": "128361513",
+    "bitrate": 2844991,
+    "fps": 60,
+    "approxDurationMs": "634566",
+    "itag": 302,
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "mimeType": "video/webm; codecs=\"vp9\""
+   },
+   {
+    "itag": 398,
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "fps": 60,
+    "contentLength": "69635267",
+    "mimeType": "video/mp4; codecs=\"av01.0.08M.08\"",
+    "width": 1280,
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 877894,
+    "qualityLabel": "720p60",
+    "bitrate": 1752178,
+    "height": 720,
+    "quality": "hd720",
+    "approxDurationMs": "634566",
+    "qualityOrdinal": "QUALITY_ORDINAL_720P"
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "fps": 30,
+    "approxDurationMs": "634566",
+    "width": 854,
+    "averageBitrate": 405673,
+    "qualityLabel": "480p",
+    "quality": "large",
+    "itag": 135,
+    "qualityOrdinal": "QUALITY_ORDINAL_480P",
+    "mimeType": "video/mp4; codecs=\"avc1.4D401F\"",
+    "height": 480,
+    "contentLength": "32178329",
+    "bitrate": 1129343
+   },
+   {
+    "width": 854,
+    "fps": 30,
+    "qualityLabel": "480p",
+    "itag": 244,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "approxDurationMs": "634566",
+    "projectionType": "RECTANGULAR",
+    "contentLength": "41033461",
+    "qualityOrdinal": "QUALITY_ORDINAL_480P",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "height": 480,
+    "bitrate": 876478,
+    "averageBitrate": 517310,
+    "quality": "large"
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "itag": 397,
+    "mimeType": "video/mp4; codecs=\"av01.0.04M.08\"",
+    "contentLength": "26421747",
+    "qualityLabel": "480p",
+    "height": 480,
+    "fps": 30,
+    "width": 854,
+    "averageBitrate": 333100,
+    "qualityOrdinal": "QUALITY_ORDINAL_480P",
+    "bitrate": 636127,
+    "approxDurationMs": "634566",
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "quality": "large"
+   },
+   {
+    "qualityLabel": "360p",
+    "fps": 30,
+    "qualityOrdinal": "QUALITY_ORDINAL_360P",
+    "averageBitrate": 250177,
+    "quality": "medium",
+    "bitrate": 648111,
+    "width": 640,
+    "height": 360,
+    "projectionType": "RECTANGULAR",
+    "highReplication": true,
+    "approxDurationMs": "634566",
+    "contentLength": "19844234",
+    "mimeType": "video/mp4; codecs=\"avc1.4D401E\"",
+    "itag": 134
+   },
+   {
+    "contentLength": "25547214",
+    "projectionType": "RECTANGULAR",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "approxDurationMs": "634566",
+    "bitrate": 506268,
+    "quality": "medium",
+    "fps": 30,
+    "width": 640,
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "qualityLabel": "360p",
+    "qualityOrdinal": "QUALITY_ORDINAL_360P",
+    "height": 360,
+    "averageBitrate": 322074,
+    "itag": 243
+   },
+   {
+    "itag": 396,
+    "height": 360,
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 193894,
+    "width": 640,
+    "mimeType": "video/mp4; codecs=\"av01.0.01M.08\"",
+    "fps": 30,
+    "qualityOrdinal": "QUALITY_ORDINAL_360P",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "qualityLabel": "360p",
+    "quality": "medium",
+    "bitrate": 366327,
+    "approxDurationMs": "634566",
+    "contentLength": "15379821"
+   },
+   {
+    "fps": 30,
+    "mimeType": "video/mp4; codecs=\"avc1.4D4015\"",
+    "contentLength": "9826041",
+    "averageBitrate": 123877,
+    "width": 426,
+    "projectionType": "RECTANGULAR",
+    "itag": 133,
+    "approxDurationMs": "634566",
+    "quality": "small",
+    "bitrate": 245271,
+    "height": 240,
+    "qualityOrdinal": "QUALITY_ORDINAL_240P",
+    "qualityLabel": "240p"
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "quality": "small",
+    "itag": 242,
+    "contentLength": "10529818",
+    "qualityOrdinal": "QUALITY_ORDINAL_240P",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "height": 240,
+    "averageBitrate": 132749,
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "width": 426,
+    "approxDurationMs": "634566",
+    "qualityLabel": "240p",
+    "fps": 30,
+    "bitrate": 204954
+   },
+   {
+    "qualityOrdinal": "QUALITY_ORDINAL_240P",
+    "bitrate": 174441,
+    "fps": 30,
+    "quality": "small",
+    "height": 240,
+    "projectionType": "RECTANGULAR",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "averageBitrate": 94584,
+    "mimeType": "video/mp4; codecs=\"av01.0.00M.08\"",
+    "itag": 395,
+    "contentLength": "7502521",
+    "qualityLabel": "240p",
+    "approxDurationMs": "634566",
+    "width": 426
+   },
+   {
+    "fps": 30,
+    "qualityLabel": "144p",
+    "approxDurationMs": "634566",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "qualityOrdinal": "QUALITY_ORDINAL_144P",
+    "averageBitrate": 57253,
+    "contentLength": "4541422",
+    "mimeType": "video/mp4; codecs=\"avc1.4D400C\"",
+    "height": 144,
+    "width": 256,
+    "bitrate": 111324,
+    "itag": 160
+   },
+   {
+    "itag": 278,
+    "height": 144,
+    "fps": 30,
+    "quality": "tiny",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "averageBitrate": 69025,
+    "contentLength": "5475167",
+    "qualityLabel": "144p",
+    "projectionType": "RECTANGULAR",
+    "bitrate": 105718,
+    "approxDurationMs": "634566",
+    "width": 256,
+    "qualityOrdinal": "QUALITY_ORDINAL_144P",
+    "mimeType": "video/webm; codecs=\"vp9\""
+   },
+   {
+    "mimeType": "video/mp4; codecs=\"av01.0.00M.08\"",
+    "projectionType": "RECTANGULAR",
+    "height": 144,
+    "qualityLabel": "144p",
+    "itag": 394,
+    "fps": 30,
+    "quality": "tiny",
+    "approxDurationMs": "634566",
+    "contentLength": "4479962",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "averageBitrate": 56479,
+    "width": 256,
+    "bitrate": 86719,
+    "qualityOrdinal": "QUALITY_ORDINAL_144P"
+   },
+   {
+    "approxDurationMs": "634599",
+    "qualityOrdinal": "QUALITY_ORDINAL_144P_SAVER",
+    "contentLength": "2140203",
+    "projectionType": "RECTANGULAR",
+    "qualityLabel": "144p",
+    "averageBitrate": 26980,
+    "fps": 15,
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "width": 256,
+    "quality": "tiny",
+    "height": 144,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "itag": 598,
+    "bitrate": 39842
+   },
+   {
+    "bitrate": 50452,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "quality": "tiny",
+    "audioChannels": 2,
+    "contentLength": "3871021",
+    "loudnessDb": -4.709999,
+    "audioSampleRate": "22050",
+    "approxDurationMs": "634694",
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "averageBitrate": 48792,
+    "itag": 139,
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "projectionType": "RECTANGULAR"
+   },
+   {
+    "averageBitrate": 48792,
+    "audioSampleRate": "22050",
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "contentLength": "3871021",
+    "isDrc": true,
+    "quality": "tiny",
+    "loudnessDb": -5.1100006,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "audioChannels": 2,
+    "bitrate": 50450,
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "approxDurationMs": "634694",
+    "xtags": "CggKA2RyYxIBMQ",
+    "projectionType": "RECTANGULAR",
+    "itag": 139
+   },
+   {
+    "itag": 140,
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "contentLength": "10271496",
+    "audioSampleRate": "44100",
+    "loudnessDb": -4.709999,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "audioChannels": 2,
+    "approxDurationMs": "634624",
+    "bitrate": 130992,
+    "highReplication": true,
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "projectionType": "RECTANGULAR",
+    "quality": "tiny",
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "averageBitrate": 129481
+   },
+   {
+    "xtags": "CggKA2RyYxIBMQ",
+    "projectionType": "RECTANGULAR",
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "highReplication": true,
+    "approxDurationMs": "634624",
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "loudnessDb": -5.1100006,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "averageBitrate": 129481,
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "isDrc": true,
+    "contentLength": "10271496",
+    "bitrate": 130990,
+    "quality": "tiny",
+    "audioChannels": 2,
+    "itag": 140,
+    "audioSampleRate": "44100"
+   },
+   {
+    "quality": "tiny",
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "audioChannels": 2,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "loudnessDb": -4.709999,
+    "itag": 249,
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 49587,
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 58390,
+    "audioSampleRate": "48000",
+    "contentLength": "3933552",
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "approxDurationMs": "634601"
+   },
+   {
+    "xtags": "CggKA2RyYxIBMQ",
+    "isDrc": true,
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "audioChannels": 2,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "averageBitrate": 49865,
+    "bitrate": 58128,
+    "contentLength": "3955554",
+    "loudnessDb": -5.1100006,
+    "projectionType": "RECTANGULAR",
+    "approxDurationMs": "634601",
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "itag": 249,
+    "quality": "tiny",
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "audioSampleRate": "48000"
+   },
+   {
+    "bitrate": 144306,
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "approxDurationMs": "634601",
+    "audioSampleRate": "48000",
+    "contentLength": "10206682",
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "averageBitrate": 128668,
+    "projectionType": "RECTANGULAR",
+    "quality": "tiny",
+    "audioChannels": 2,
+    "loudnessDb": -4.709999,
+    "itag": 251,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN"
+   },
+   {
+    "audioChannels": 2,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "xtags": "CggKA2RyYxIBMQ",
+    "isDrc": true,
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "bitrate": 144327,
+    "loudnessDb": -5.1100006,
+    "contentLength": "10267329",
+    "projectionType": "RECTANGULAR",
+    "itag": 251,
+    "approxDurationMs": "634601",
+    "averageBitrate": 129433,
+    "audioSampleRate": "48000",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "quality": "tiny",
+    "audioQuality": "AUDIO_QUALITY_MEDIUM"
+   },
+   {
+    "audioSampleRate": "24000",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "itag": 256,
+    "projectionType": "RECTANGULAR",
+    "contentLength": "15479228",
+    "approxDurationMs": "634709",
+    "bitrate": 196702,
+    "averageBitrate": 195103,
+    "loudnessDb": -5.1399994,
+    "quality": "tiny",
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "audioChannels": 6,
+    "trackAbsoluteLoudnessLkfs": -19.14,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN"
+   },
+   {
+    "bitrate": 389665,
+    "quality": "tiny",
+    "audioQuality": "AUDIO_QUALITY_HIGH",
+    "trackAbsoluteLoudnessLkfs": -19.14,
+    "audioChannels": 6,
+    "projectionType": "RECTANGULAR",
+    "itag": 258,
+    "loudnessDb": -5.1399994,
+    "audioSampleRate": "48000",
+    "averageBitrate": 387853,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "approxDurationMs": "634624",
+    "contentLength": "30767611"
+   },
+   {
+    "loudnessDb": -12.139999,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "projectionType": "RECTANGULAR",
+    "quality": "tiny",
+    "approxDurationMs": "634592",
+    "audioQuality": "AUDIO_QUALITY_HIGH",
+    "bitrate": 385274,
+    "audioSampleRate": "48000",
+    "averageBitrate": 384105,
+    "mimeType": "audio/mp4; codecs=\"ec-3\"",
+    "audioChannels": 6,
+    "contentLength": "30468811",
+    "trackAbsoluteLoudnessLkfs": -26.14,
+    "itag": 328
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "audioSampleRate": "48000",
+    "trackAbsoluteLoudnessLkfs": -26.14,
+    "loudnessDb": -12.139999,
+    "contentLength": "30468809",
+    "bitrate": 385273,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "audioChannels": 6,
+    "quality": "tiny",
+    "audioQuality": "AUDIO_QUALITY_HIGH",
+    "mimeType": "audio/mp4; codecs=\"ac-3\"",
+    "approxDurationMs": "634592",
+    "itag": 380,
+    "averageBitrate": 384105
+   },
+   {
+    "averageBitrate": 30792,
+    "audioChannels": 2,
+    "itag": 599,
+    "audioQuality": "AUDIO_QUALITY_ULTRALOW",
+    "audioSampleRate": "22050",
+    "quality": "tiny",
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "projectionType": "RECTANGULAR",
+    "bitrate": 32512,
+    "approxDurationMs": "634694",
+    "contentLength": "2442959",
+    "loudnessDb": -4.709999,
+    "trackAbsoluteLoudnessLkfs": -18.71
+   },
+   {
+    "isDrc": true,
+    "audioQuality": "AUDIO_QUALITY_ULTRALOW",
+    "audioChannels": 2,
+    "audioSampleRate": "22050",
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "itag": 599,
+    "quality": "tiny",
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "xtags": "CggKA2RyYxIBMQ",
+    "projectionType": "RECTANGULAR",
+    "loudnessDb": -5.1100006,
+    "averageBitrate": 30792,
+    "contentLength": "2442959",
+    "approxDurationMs": "634694",
+    "bitrate": 32519
+   },
+   {
+    "loudnessDb": -4.709999,
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 33850,
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "approxDurationMs": "634601",
+    "audioChannels": 2,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "quality": "tiny",
+    "audioSampleRate": "48000",
+    "bitrate": 40726,
+    "audioQuality": "AUDIO_QUALITY_ULTRALOW",
+    "contentLength": "2685219",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "itag": 600
+   },
+   {
+    "xtags": "CggKA2RyYxIBMQ",
+    "audioSampleRate": "48000",
+    "contentLength": "2701168",
+    "itag": 600,
+    "loudnessDb": -5.1100006,
+    "quality": "tiny",
+    "averageBitrate": 34051,
+    "isDrc": true,
+    "approxDurationMs": "634601",
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "audioChannels": 2,
+    "projectionType": "RECTANGULAR",
+    "bitrate": 40556,
+    "audioQuality": "AUDIO_QUALITY_ULTRALOW",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN"
+   }
+  ],
+  "metadataFormats": [
+   {}
+  ],
+  "expiresInSeconds": "21540",
+  "serverAbrStreamingUrl": "https://stream.example.invalid/videoplayback?source=youtube&rqh=1&c=ANDROID&n=1"
+ },
+ "playbackTracking": {
+  "videostatsDelayplayUrl": {
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLplaylist000000000001"
+    }
+   ],
+   "baseUrl": "https://stream.example.invalid/api/stats/delayplay?docid=video000001&n=2"
+  },
+  "videostatsWatchtimeUrl": {
+   "baseUrl": "https://stream.example.invalid/api/stats/watchtime?docid=video000001&n=3",
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLplaylist000000000001"
+    }
+   ]
+  },
+  "atrUrl": {
+   "baseUrl": "https://stream.example.invalid/api/stats/atr?c=ANDROID&docid=video000001&n=4",
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLplaylist000000000001"
+    }
+   ],
+   "elapsedMediaTimeSeconds": 3
+  },
+  "engageUrl": {
+   "baseUrl": "https://stream.example.invalid/api/stats/engage?docid=video000001&n=5",
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    }
+   ]
+  },
+  "videostatsPlaybackUrl": {
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLplaylist000000000001"
+    }
+   ],
+   "baseUrl": "https://stream.example.invalid/api/stats/playback?docid=video000001&n=6"
+  },
+  "videostatsScheduledFlushWalltimeSeconds": [
+   10,
+   20,
+   30
+  ],
+  "qoeUrl": {
+   "baseUrl": "https://stream.example.invalid/api/stats/qoe?docid=video000001&n=7",
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLplaylist000000000001"
+    }
+   ]
+  },
+  "videostatsDefaultFlushIntervalSeconds": 300,
+  "ptrackingUrl": {
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLplaylist000000000001"
+    }
+   ],
+   "baseUrl": "https://example.invalid/2"
+  }
+ },
+ "playerSettingsMenuData": {},
+ "onResponseReceivedActions": [
+  {
+   "startEomFlowCommand": {
+    "consentMoment": "CONSENT_MOMENT_INITIAL",
+    "eomFlowRenderer": {
+     "webViewRenderer": {
+      "firstPartyHostNameAllowList": [
+       "firstPartyHostNameAllowList S"
+      ],
+      "url": {
+       "privateDoNotAccessOrElseTrustedResourceUrlWrappedValue": "https://example.invalid/3"
+      },
+      "onFailureCommand": {
+       "updateEomStateCommand": {
+        "mobileEomFlowState": {
+         "updatedVisitorData": "removed",
+         "isError": true
+        }
+       }
+      },
+      "webViewEntityKey": "webViewEntityKey T",
+      "webToNativeMessageMap": [
+       {
+        "value": {
+         "updateEomStateCommand": {
+          "hack": true
+         }
+        },
+        "key": "update_eom_state_command"
+       },
+       {
+        "key": "sign_in_endpoint",
+        "value": {
+         "signInEndpoint": {
+          "hack": true
+         }
+        }
+       }
+      ],
+      "openInBrowserUrls": [
+       "https://example.invalid/4",
+       "https://example.invalid/5"
+      ],
+      "webViewUseCase": "WEB_VIEW_USE_CASE_EOM_CONSENT"
+     }
+    }
+   }
+  }
+ ],
+ "playerCueRangeSet": [
+  {
+   "cueRangeSetIdentifier": "PLplaylist000000000002",
+   "playerCueRanges": [
+    {
+     "duration": {
+      "seconds": "2"
+     },
+     "onEnter": [
+      {
+       "command": {
+        "elementsCommand": {
+         "performOnceCommand": {
+          "command": {
+           "innertubeCommand": {
+            "logFirebaseEventCommand": {
+             "name": "name U"
+            }
+           }
+          },
+          "identifier": "name U"
+         }
+        }
+       }
+      }
+     ],
+     "id": "name U",
+     "playbackRelativePosition": {
+      "streamTimeMs": "90000"
+     }
+    }
+   ]
+  }
+ ],
+ "adBreakHeartbeatParams": "adBreakHeartbeatParams V",
+ "playabilityStatus": {
+  "pictureInPicture": {
+   "pictureInPictureRenderer": {
+    "playableInPip": true,
+    "pictureInPictureStyleConfig": {
+     "enableScrubbing": true,
+     "enableNavigationControls": true
+    },
+    "pictureInPicturePlayability": "PICTURE_IN_PICTURE_PLAYABILITY_ALL"
+   }
+  },
+  "status": "OK",
+  "playableInEmbed": true,
+  "contextParams": "contextParams W",
+  "offlineability": {
+   "buttonRenderer": {
+    "serviceEndpoint": {
+     "ypcGetOfflineUpsellEndpoint": {
+      "params": "params L"
+     }
+    }
+   }
+  },
+  "miniplayer": {
+   "miniplayerRenderer": {
+    "playbackMode": "PLplaylist000000000003",
+    "enableStashedPlayback": false
+   }
+  }
+ },
+ "playerOverlayLayerRenderers": [
+  {
+   "playerOverlayLayerRenderer": {
+    "layerPriority": 8,
+    "featurePlayerOverlayRenderers": [
+     {
+      "featurePlayerOverlayRenderer": {
+       "overlayIdentifier": "overlayIdentifier X",
+       "content": {
+        "elementRenderer": {
+         "newElement": {
+          "properties": {
+           "identifierProperties": {
+            "identifier": "identifier B",
+            "uniqueLoggingIdentifier": "1797613488011978126"
+           }
+          },
+          "type": {
+           "componentType": {
+            "model": {
+             "featuredChannelWatermarkOverlayModel": {
+              "environment": {
+               "platformName": "PLplaylist000000000004"
+              },
+              "playerOverlayStateEntityKey": "playerOverlayStateEntityKey Y",
+              "playerLayoutStateEntityKey": "playerLayoutStateEntityKey Z",
+              "playerTimeEntityKey": "playerTimeEntityKey AA",
+              "context": {
+               "shoppingAppContext": {
+                "experiments": {
+                 "enableMetadataRearrangementForFeaturedProductBanner": true,
+                 "enableProductStickerTwoStepSessionDismissal": true,
+                 "enableUnifyShortsAndVodBannerInconsistencies": true,
+                 "disableProductPreviewPositionTransition": true
+                }
+               },
+               "channelsContext": {
+                "experimentFlags": {
+                 "enableViewPronounsOnMainApp": true
+                }
+               },
+               "clientCapabilitiesKey": "identifier H",
+               "typographyContext": {},
+               "reelsPlayerContext": {
+                "experiments": {
+                 "enableShortsDelhiIcons": true,
+                 "enableShortsPlayerOverlayElementization": true,
+                 "disableGrowHeightAnimationForSuggestedAction": true,
+                 "enableSuggestedActionDynamicHeight": true,
+                 "enableDefaultAnimationsForReelMetapanel": true,
+                 "updateTitleSizeTo14dp": true,
+                 "enableReelsElementsActionBarDarkerShadows": true,
+                 "enableRhsAnimatedLikeIconNonTsComponent": true
+                }
+               },
+               "themeKey": "themeKey AB",
+               "staticDeviceEnvDataContext": {
+                "platformName": "PLplaylist000000000004",
+                "clientName": "clientName AC"
+               },
+               "mainAppAdaptiveContext": {
+                "experiments": {
+                 "adaptiveAnimatedLikePosts": true
+                },
+                "animationDecisions": [
+                 {
+                  "value": "ANIMATION_DECISION_ON",
+                  "key": 5
+                 },
+                 {
+                  "value": "ANIMATION_DECISION_ON",
+                  "key": 3
+                 },
+                 {
+                  "value": "ANIMATION_DECISION_ON",
+                  "key": 1
+                 }
+                ]
+               },
+               "adsContext": {
+                "experimentFlags": {
+                 "enableResponsiveAdsOnMobileHome": true,
+                 "enableFixFohMetadataOnTap": true,
+                 "enablePartnershipAdsInStream": true,
+                 "enableCompactSurveyA11yFix": true,
+                 "enableMinWindowHeightGateOnReelsAdFlexCard": true,
+                 "enableCohesiveSeleneSurveyWithOrganic": true,
+                 "enableFeedCompactSurveyA11yFix": true,
+                 "enableAdButtonTransitionOnShow": true,
+                 "enableSwapCarouselAndMetadataForImageInfeedLayouts": true,
+                 "enableCompactWidthAdButtonGroup": true,
+                 "enableAdsUniversalEnvelopeLayoutA11yId": true,
+                 "enableShortsImageAdDarkScrimFix": true,
+                 "enableAdsEnvelopeToggleButtonFix": true,
+                 "enableAiDisclosureForAdTextImageInnertube": true,
+                 "enableEngagementHeaderA11yFocusOrderFix": true,
+                 "reelsAdButtonLargeDelaySeconds": 3,
+                 "enablePivotButtonAndKeepRhsAndThreeDotsPositionOnElements": true,
+                 "enableFixAdsEnvelopeAdvertiserNameSize": true,
+                 "enableDarkInstreamCompactSurveyInLightMode": true,
+                 "stickyBottomCtaLandscapeEp": true,
+                 "enablePivotButtonOnElements": true,
+                 "stickyBottomCtaShoppingLandscapeEp": true,
+                 "enableReelsProgressiveCta": true,
+                 "reelsAdButtonLargeColorDelaySeconds": 4,
+                 "enableWatchWhileFeedMutationAnimation": true,
+                 "enableWrappedSponsoredBadgeFoldable": true,
+                 "enableWatchWhileClickToPlayIconAdButtonGroupFix": true,
+                 "disableShortsImageAdsTooltip": true,
+                 "enablePanelCarouselCardImageLockupButtonA11yFix": true,
+                 "enableFixAdAvatarMonogramFontSize": true,
+                 "enableConditionalRenderingForDelayedDescription": true,
+                 "simplifyReelsAdFlexCardTransition": true,
+                 "enableRtlFlipForImageAdsOnIos": true,
+                 "enableProgressiveCtaA11yFixes": true,
+                 "enableEngagementHeaderFocusableA11yFix": true,
+                 "enableFeedCompactSurveyColorSampling": true,
+                 "reelsAdButtonExpandedDelaySeconds": 9,
+                 "enableConditionalRenderingForDelayedFeedAdExtension": true,
+                 "enableFeedCompactSurvey": true,
+                 "reelsAdFlexCardClickCloseDelaySeconds": 1,
+                 "enableFixMiniAppAdCompanionBannerPopulator": true,
+                 "enablePanelCarouselAdAvatarLockupRtlFix": true,
+                 "enableFeedAdMetadataHeadlineA11yFix": true,
+                 "enableProgressiveUiOnFeedAds": true,
+                 "enableCardifiedBasicImmersive": true,
+                 "enableCarouselAdCardIndexA11yScrollFix": true
+                }
+               },
+               "mainAppContext": {
+                "clientName": "clientName AC",
+                "experiments": {
+                 "useDarkerPaletteBgColorForServer": true,
+                 "enableCreatorDetailsShelfM2": true,
+                 "enableLearningConceptContextualDefinitions": true,
+                 "enableModernTypeComponentsServer": true,
+                 "useAmsterdamColorsForServerLongTail": true,
+                 "scrollIntoVisibleAreaInBottomSheets": true,
+                 "playlistPageHeaderUgpEnableTopBarAnimation": true,
+                 "enableVmListItemMigration": true,
+                 "enableRoundedBadgesForServer": true,
+                 "enableBookmarkSaveIcon": true,
+                 "enableCinematicContainer": true,
+                 "enableCollabAvatarStackMasking": true,
+                 "enableBlocksErrorRecoveryForElementsPlaylistPicker": true,
+                 "enableControllerEagerInit": true,
+                 "androidEnableUseReliableWorkingRange": true,
+                 "enableAmsterdamFitAndFinish": true,
+                 "showDownloadBadgeOnLockupMetadata": true,
+                 "enableModernTypePostBaServer": true,
+                 "enablePremiumQualityBadgeOnServer": true,
+                 "enableModernChipsV1": true,
+                 "enableRoundedThumbs": true,
+                 "androidOfflinePlaylistHeader": true,
+                 "enableIconButtonMigrationPhase2": true,
+                 "enablePlayerDisclosureA11yFix": true,
+                 "enableModernButtons": true,
+                 "enableBuenosAiresListOptionPattern": true,
+                 "enableDescriptionVerticalFadedScrim": true,
+                 "enableResponsiveAvatarRowBreakpoint": 840,
+                 "showVideoCollaborators": true,
+                 "liveChatUseImprovedVisibilityStyle": true,
+                 "enableXlAvatarStackOverlapOverride": true,
+                 "enableEntityBasedEngagementPanelHeader": true,
+                 "enablePlaylistFeedMigrationM3Features": true,
+                 "enableStation": true,
+                 "enableIconButtonMigration": true,
+                 "enableBuenosAiresPlayerOverflowMenuItemElementStyle": true,
+                 "bannerTextIconDarkThemeBackgroundColor": "BANNER_TEXT_ICON_DARK_THEME_BACKGROUND_COLOR_CLEAR",
+                 "enableLearningConceptGfeedback": true,
+                 "enableListItemIconContentRefactor": true,
+                 "enableButtonIconDelhiSize": true,
+                 "enableChevronOnShelfHeader": true,
+                 "enableModernListItem": true,
+                 "enableModernSnackbar": true,
+                 "enableTextDialogModernization": true,
+                 "androidEnableSectionsForegroundChangeSets": true,
+                 "enableBlockDataSourceInitialElements": true,
+                 "enableModernSavingServer": true,
+                 "enableModernDialog": true,
+                 "enableAvatarStackStandardizedBorderWidth": true
+                }
+               }
+              },
+              "playerControlsVisibilityEntityKey": "playerControlsVisibilityEntityKey AD",
+              "data": {
+               "watermark": {
+                "contentMode": "CONTENT_MODE_SCALE_ASPECT_FIT",
+                "sources": [
+                 {
+                  "url": "https://example.invalid/6",
+                  "height": 40,
+                  "width": 40
+                 }
+                ]
+               },
+               "startTimeMs": "0",
+               "endTimeMs": "635000"
+              }
+             }
+            },
+            "templateConfig": {
+             "uriTemplateConfig": {
+              "uri": "identifier B"
+             }
+            },
+            "subscriptionConfig": {
+             "themeSubscriptionConfig": {
+              "mappings": [
+               {
+                "resultPath": [
+                 2
+                ],
+                "identifier": "themeKey AB"
+               }
+              ],
+              "resultField": 512176697
+             },
+             "environmentSubscriptionConfig": {
+              "subscription": {
+               "environmentDataFilter": [
+                "SUBSCRIPTION_DEVICE_ORIENTATION"
+               ]
+              },
+              "environmentDataField": 4,
+              "resultField": 512176697
+             },
+             "dataStoreSubscriptionConfig": {
+              "mappings": [
+               {
+                "resultPath": [
+                 6
+                ],
+                "identifier": "playerControlsVisibilityEntityKey AD",
+                "resultField": 6
+               },
+               {
+                "resultField": 9,
+                "resultPath": [
+                 9
+                ],
+                "identifier": "playerTimeEntityKey AA"
+               },
+               {
+                "resultField": 11,
+                "resultPath": [
+                 11
+                ],
+                "identifier": "playerLayoutStateEntityKey Z"
+               }
+              ],
+              "resultField": 512176697
+             },
+             "blocksSignalSubscriptionConfig": {
+              "modelExtension": 512176697,
+              "mappings": [
+               {
+                "setup": {
+                 "methodId": -83403030,
+                 "blockId": 639035103
+                },
+                "resultPath": [
+                 15
+                ]
+               }
+              ]
+             },
+             "capabilitiesSubscriptionConfig": {
+              "mappings": {
+               "resultPath": [
+                5
+               ],
+               "identifier": "identifier H"
+              },
+              "resultField": 512176697
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "priorityInLayer": -39
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "responseContext": {
+  "visitorData": "removed",
+  "rolloutToken": "removed",
+  "maxAgeSeconds": 0,
+  "responseId": "responseId AE"
+ },
+ "captions": {
+  "playerCaptionsTracklistRenderer": {
+   "defaultTranslationSourceTrackIndices": [
+    0
+   ],
+   "audioTracks": [
+    {
+     "captionTrackIndices": [
+      0
+     ]
+    }
+   ],
+   "defaultAudioTrackIndex": 0,
+   "translationLanguages": [
+    {
+     "languageCode": "ar",
+     "languageName": {
+      "runs": [
+       {
+        "text": "text AF"
+       }
+      ]
+     }
+    },
+    {
+     "languageCode": "zh-Hant",
+     "languageName": {
+      "runs": [
+       {
+        "text": "text AG"
+       }
+      ]
+     }
+    },
+    {
+     "languageCode": "nl",
+     "languageName": {
+      "runs": [
+       {
+        "text": "text AH"
+       }
+      ]
+     }
+    }
+   ],
+   "captionTracks": [
+    {
+     "vssId": "a.en",
+     "languageCode": "en",
+     "isTranslatable": true,
+     "trackName": "",
+     "kind": "asr",
+     "name": {
+      "runs": [
+       {
+        "text": "text AI"
+       }
+      ]
+     },
+     "baseUrl": "https://example.invalid/7"
+    }
+   ]
+  }
+ }
+}

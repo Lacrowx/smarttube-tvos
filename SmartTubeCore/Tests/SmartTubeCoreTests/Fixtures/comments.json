@@ -1,0 +1,1607 @@
+{
+ "responseContext": {
+  "responseId": "responseId A",
+  "visitorData": "removed"
+ },
+ "onResponseReceivedEndpoints": [
+  {
+   "reloadContinuationItemsCommand": {
+    "slot": "RELOAD_CONTINUATION_SLOT_HEADER",
+    "continuationItems": [
+     {
+      "commentsHeaderRenderer": {
+       "createRenderer": {
+        "commentSimpleboxRenderer": {
+         "disabledTextUrl": "https://example.invalid/1",
+         "authorThumbnail": {
+          "accessibility": {
+           "accessibilityData": {
+            "label": "label B"
+           }
+          },
+          "thumbnails": [
+           {
+            "width": 48,
+            "url": "https://example.invalid/2",
+            "height": 48
+           },
+           {
+            "width": 88,
+            "height": 88,
+            "url": "https://example.invalid/3"
+           },
+           {
+            "height": 176,
+            "width": 176,
+            "url": "https://example.invalid/4"
+           }
+          ]
+         },
+         "disabledText": "disabledText C",
+         "emojiPicker": {
+          "emojiPickerRenderer": {
+           "categories": [
+            {
+             "emojiPickerCategoryRenderer": {
+              "categoryType": "CATEGORY_TYPE_GLOBAL",
+              "title": {
+               "simpleText": "simpleText D"
+              },
+              "emojiIds": [
+               "emojiIds E",
+               "emojiIds F",
+               "emojiIds G"
+              ],
+              "categoryId": "UCchannel000000000000001"
+             }
+            },
+            {
+             "emojiPickerCategoryRenderer": {
+              "imageLoadingLazy": true,
+              "categoryId": "categoryId H",
+              "emojiIds": [
+               "😀",
+               "😃",
+               "😄"
+              ],
+              "categoryType": "CATEGORY_TYPE_UNICODE",
+              "title": {
+               "simpleText": "simpleText I"
+              }
+             }
+            },
+            {
+             "emojiPickerCategoryRenderer": {
+              "imageLoadingLazy": true,
+              "categoryType": "CATEGORY_TYPE_UNICODE",
+              "categoryId": "categoryId J",
+              "emojiIds": [
+               "🐵",
+               "🐒",
+               "🦍"
+              ],
+              "title": {
+               "simpleText": "simpleText K"
+              }
+             }
+            },
+            {
+             "emojiPickerCategoryRenderer": {
+              "categoryId": "categoryId L",
+              "imageLoadingLazy": true,
+              "title": {
+               "simpleText": "simpleText M"
+              },
+              "categoryType": "CATEGORY_TYPE_UNICODE",
+              "emojiIds": [
+               "🍇",
+               "🍈",
+               "🍉"
+              ]
+             }
+            }
+           ],
+           "skinToneGenericLabel": "skinToneGenericLabel N",
+           "skinToneMediumDarkLabel": "skinToneMediumDarkLabel O",
+           "skinToneLightLabel": "skinToneLightLabel P",
+           "skinToneDarkLabel": "skinToneDarkLabel Q",
+           "clearSearchLabel": "clearSearchLabel R",
+           "searchNoResultsText": {
+            "runs": [
+             {
+              "text": "text S"
+             }
+            ]
+           },
+           "pickSkinToneText": {
+            "runs": [
+             {
+              "text": "text T"
+             }
+            ]
+           },
+           "searchPlaceholderText": {
+            "runs": [
+             {
+              "text": "text U"
+             }
+            ]
+           },
+           "skinToneMediumLabel": "skinToneMediumLabel V",
+           "categoryButtons": [
+            {
+             "emojiPickerCategoryButtonRenderer": {
+              "icon": {
+               "iconType": "VIDEO_YOUTUBE"
+              },
+              "tooltip": "simpleText D",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "simpleText D"
+               }
+              },
+              "categoryId": "UCchannel000000000000001"
+             }
+            },
+            {
+             "emojiPickerCategoryButtonRenderer": {
+              "categoryId": "categoryId H",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "simpleText I"
+               }
+              },
+              "icon": {
+               "iconType": "EMOJI_PEOPLE"
+              },
+              "targetId": "emoji-picker-category-button-people",
+              "tooltip": "simpleText I"
+             }
+            },
+            {
+             "emojiPickerCategoryButtonRenderer": {
+              "categoryId": "categoryId J",
+              "accessibility": {
+               "accessibilityData": {
+                "label": "simpleText K"
+               }
+              },
+              "tooltip": "simpleText K",
+              "icon": {
+               "iconType": "EMOJI_NATURE"
+              }
+             }
+            },
+            {
+             "emojiPickerCategoryButtonRenderer": {
+              "accessibility": {
+               "accessibilityData": {
+                "label": "simpleText M"
+               }
+              },
+              "categoryId": "categoryId L",
+              "tooltip": "simpleText M",
+              "icon": {
+               "iconType": "EMOJI_FOOD"
+              }
+             }
+            }
+           ],
+           "id": "id W",
+           "skinToneMediumLightLabel": "skinToneMediumLightLabel X"
+          }
+         },
+         "avatarSize": "SIMPLEBOX_AVATAR_SIZE_TYPE_DEFAULT",
+         "placeholderText": {
+          "runs": [
+           {
+            "text": "text Y"
+           }
+          ]
+         },
+         "prepareAccountEndpoint": {
+          "modalEndpoint": {
+           "modal": {
+            "modalWithTitleAndButtonRenderer": {
+             "title": {
+              "runs": [
+               {
+                "text": "text Z"
+               }
+              ]
+             },
+             "content": {
+              "runs": [
+               {
+                "text": "text AA"
+               }
+              ]
+             },
+             "button": {
+              "buttonRenderer": {
+               "navigationEndpoint": {
+                "signInEndpoint": {
+                 "hack": true
+                }
+               },
+               "style": "STYLE_MONO_FILLED",
+               "text": {
+                "simpleText": "simpleText AB"
+               },
+               "size": "SIZE_DEFAULT",
+               "isDisabled": false
+              }
+             }
+            }
+           }
+          }
+         },
+         "emojiButton": {
+          "buttonRenderer": {
+           "icon": {
+            "iconType": "EMOJI"
+           },
+           "size": "SIZE_SMALL",
+           "accessibilityData": {
+            "accessibilityData": {
+             "label": "label AC"
+            }
+           }
+          }
+         }
+        }
+       },
+       "unicodeEmojisUrl": "https://example.invalid/5",
+       "customEmojis": [
+        {
+         "image": {
+          "thumbnails": [
+           {
+            "height": 24,
+            "width": 24,
+            "url": "https://example.invalid/6"
+           },
+           {
+            "height": 48,
+            "width": 48,
+            "url": "https://example.invalid/7"
+           }
+          ],
+          "accessibility": {
+           "accessibilityData": {
+            "label": "label AD"
+           }
+          }
+         },
+         "emojiId": "emojiId AE",
+         "searchTerms": [
+          "label AD"
+         ],
+         "shortcuts": [
+          "shortcuts AF"
+         ],
+         "isCustomEmoji": true
+        },
+        {
+         "image": {
+          "accessibility": {
+           "accessibilityData": {
+            "label": "label AG"
+           }
+          },
+          "thumbnails": [
+           {
+            "url": "https://example.invalid/8",
+            "width": 24,
+            "height": 24
+           },
+           {
+            "height": 48,
+            "width": 48,
+            "url": "https://example.invalid/9"
+           }
+          ]
+         },
+         "shortcuts": [
+          "shortcuts AH"
+         ],
+         "isCustomEmoji": true,
+         "searchTerms": [
+          "label AG"
+         ],
+         "emojiId": "emojiId AI"
+        },
+        {
+         "isCustomEmoji": true,
+         "shortcuts": [
+          "shortcuts AJ"
+         ],
+         "emojiId": "emojiId AK",
+         "searchTerms": [
+          "searchTerms AL"
+         ],
+         "image": {
+          "accessibility": {
+           "accessibilityData": {
+            "label": "searchTerms AL"
+           }
+          },
+          "thumbnails": [
+           {
+            "width": 24,
+            "height": 24,
+            "url": "https://example.invalid/10"
+           },
+           {
+            "url": "https://example.invalid/11",
+            "height": 48,
+            "width": 48
+           }
+          ]
+         }
+        }
+       ],
+       "showSeparator": true
+      }
+     }
+    ],
+    "targetId": "engagement-panel-comments-section"
+   }
+  },
+  {
+   "reloadContinuationItemsCommand": {
+    "slot": "RELOAD_CONTINUATION_SLOT_BODY",
+    "continuationItems": [
+     {
+      "commentThreadRenderer": {
+       "isModeratedElqComment": false,
+       "replies": {
+        "commentRepliesRenderer": {
+         "targetId": "targetId AM",
+         "hideReplies": {
+          "buttonRenderer": {
+           "iconPosition": "BUTTON_ICON_POSITION_TYPE_LEFT_OF_TEXT",
+           "text": {
+            "runs": [
+             {
+              "text": "21 replies"
+             }
+            ]
+           },
+           "icon": {
+            "iconType": "COLLAPSE"
+           }
+          }
+         },
+         "viewReplies": {
+          "buttonRenderer": {
+           "icon": {
+            "iconType": "EXPAND"
+           },
+           "iconPosition": "BUTTON_ICON_POSITION_TYPE_LEFT_OF_TEXT",
+           "text": {
+            "runs": [
+             {
+              "text": "21 replies"
+             }
+            ]
+           }
+          }
+         },
+         "contents": [
+          {
+           "continuationItemRenderer": {
+            "continuationEndpoint": {
+             "continuationCommand": {
+              "token": "token AN",
+              "request": "CONTINUATION_REQUEST_TYPE_WATCH_NEXT"
+             }
+            },
+            "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN"
+           }
+          }
+         ]
+        }
+       },
+       "commentViewModel": {
+        "commentViewModel": {
+         "inlineRepliesKey": "inlineRepliesKey AO",
+         "toolbarStateKey": "toolbarStateKey AP",
+         "commentId": "commentId AQ",
+         "toolbarSurfaceKey": "toolbarSurfaceKey AR",
+         "commentSurfaceKey": "commentSurfaceKey AS",
+         "sharedKey": "sharedKey AT",
+         "rendererContext": {
+          "loggingContext": {}
+         },
+         "sharedSurfaceKey": "sharedSurfaceKey AU",
+         "commentKey": "commentKey AV"
+        }
+       },
+       "renderingPriority": "RENDERING_PRIORITY_UNKNOWN"
+      }
+     },
+     {
+      "commentThreadRenderer": {
+       "isModeratedElqComment": false,
+       "renderingPriority": "RENDERING_PRIORITY_UNKNOWN",
+       "replies": {
+        "commentRepliesRenderer": {
+         "hideReplies": {
+          "buttonRenderer": {
+           "text": {
+            "runs": [
+             {
+              "text": "16 replies"
+             }
+            ]
+           },
+           "icon": {
+            "iconType": "COLLAPSE"
+           },
+           "iconPosition": "BUTTON_ICON_POSITION_TYPE_LEFT_OF_TEXT"
+          }
+         },
+         "targetId": "targetId AW",
+         "viewReplies": {
+          "buttonRenderer": {
+           "iconPosition": "BUTTON_ICON_POSITION_TYPE_LEFT_OF_TEXT",
+           "icon": {
+            "iconType": "EXPAND"
+           },
+           "text": {
+            "runs": [
+             {
+              "text": "16 replies"
+             }
+            ]
+           }
+          }
+         },
+         "contents": [
+          {
+           "continuationItemRenderer": {
+            "continuationEndpoint": {
+             "continuationCommand": {
+              "token": "token AX",
+              "request": "CONTINUATION_REQUEST_TYPE_WATCH_NEXT"
+             }
+            },
+            "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN"
+           }
+          }
+         ]
+        }
+       },
+       "commentViewModel": {
+        "commentViewModel": {
+         "toolbarStateKey": "toolbarStateKey AY",
+         "commentKey": "commentKey AZ",
+         "commentSurfaceKey": "commentSurfaceKey BA",
+         "inlineRepliesKey": "inlineRepliesKey AO",
+         "toolbarSurfaceKey": "toolbarSurfaceKey BB",
+         "rendererContext": {
+          "loggingContext": {}
+         },
+         "sharedKey": "sharedKey AT",
+         "commentId": "commentId BC",
+         "sharedSurfaceKey": "sharedSurfaceKey AU"
+        }
+       }
+      }
+     },
+     {
+      "commentThreadRenderer": {
+       "commentViewModel": {
+        "commentViewModel": {
+         "rendererContext": {
+          "loggingContext": {}
+         },
+         "toolbarStateKey": "toolbarStateKey BD",
+         "sharedKey": "sharedKey AT",
+         "toolbarSurfaceKey": "toolbarSurfaceKey BE",
+         "inlineRepliesKey": "inlineRepliesKey AO",
+         "commentKey": "commentKey BF",
+         "commentId": "commentId BG",
+         "sharedSurfaceKey": "sharedSurfaceKey AU",
+         "commentSurfaceKey": "commentSurfaceKey BH"
+        }
+       },
+       "isModeratedElqComment": false,
+       "replies": {
+        "commentRepliesRenderer": {
+         "viewReplies": {
+          "buttonRenderer": {
+           "icon": {
+            "iconType": "EXPAND"
+           },
+           "iconPosition": "BUTTON_ICON_POSITION_TYPE_LEFT_OF_TEXT",
+           "text": {
+            "runs": [
+             {
+              "text": "12 replies"
+             }
+            ]
+           }
+          }
+         },
+         "contents": [
+          {
+           "continuationItemRenderer": {
+            "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+            "continuationEndpoint": {
+             "continuationCommand": {
+              "token": "token BI",
+              "request": "CONTINUATION_REQUEST_TYPE_WATCH_NEXT"
+             }
+            }
+           }
+          }
+         ],
+         "targetId": "targetId BJ",
+         "hideReplies": {
+          "buttonRenderer": {
+           "iconPosition": "BUTTON_ICON_POSITION_TYPE_LEFT_OF_TEXT",
+           "icon": {
+            "iconType": "COLLAPSE"
+           },
+           "text": {
+            "runs": [
+             {
+              "text": "12 replies"
+             }
+            ]
+           }
+          }
+         }
+        }
+       },
+       "renderingPriority": "RENDERING_PRIORITY_UNKNOWN"
+      }
+     },
+     {
+      "commentThreadRenderer": {
+       "renderingPriority": "RENDERING_PRIORITY_UNKNOWN",
+       "commentViewModel": {
+        "commentViewModel": {
+         "commentKey": "commentKey BK",
+         "toolbarStateKey": "toolbarStateKey BL",
+         "commentSurfaceKey": "commentSurfaceKey BM",
+         "commentId": "commentId BN",
+         "sharedSurfaceKey": "sharedSurfaceKey AU",
+         "inlineRepliesKey": "inlineRepliesKey AO",
+         "toolbarSurfaceKey": "toolbarSurfaceKey BO",
+         "rendererContext": {
+          "loggingContext": {}
+         },
+         "sharedKey": "sharedKey AT"
+        }
+       },
+       "isModeratedElqComment": false
+      }
+     },
+     {
+      "continuationItemRenderer": {
+       "continuationEndpoint": {
+        "continuationCommand": {
+         "request": "CONTINUATION_REQUEST_TYPE_WATCH_NEXT",
+         "token": "token BP"
+        }
+       },
+       "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN"
+      }
+     }
+    ],
+    "targetId": "engagement-panel-comments-section"
+   }
+  }
+ ],
+ "frameworkUpdates": {
+  "entityBatchUpdate": {
+   "mutations": [
+    {
+     "entityKey": "sharedKey AT",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "payload": {
+      "commentSharedEntityPayload": {
+       "experiments": {
+        "enablePersistentCommentComposer": false,
+        "useRoundedCornersForSmartReplies": true,
+        "translateButtonStyle": "TRANSLATE_BUTTON_STYLE_WITH_LANGUAGE"
+       },
+       "commentEnvironment": {
+        "platformName": "PLplaylist000000000001"
+       },
+       "clientName": "clientName BQ",
+       "key": "sharedKey AT",
+       "toolbarShared": {
+        "blockButtonA11y": "blockButtonA11y BR",
+        "cancelButtonLabel": "cancelButtonLabel BS",
+        "heartedTooltipA11y": "heartedTooltipA11y BT",
+        "menuButtonA11y": "menuButtonA11y BU",
+        "undislikeButtonA11y": "undislikeButtonA11y BV",
+        "replyButtonA11y": "replyButtonA11y BW",
+        "dislikeReplyButtonA11y": "dislikeReplyButtonA11y BX",
+        "spamButtonA11y": "spamButtonA11y BY",
+        "dislikeCommentButtonA11y": "dislikeCommentButtonA11y BZ",
+        "removeButtonA11y": "removeButtonA11y CA",
+        "unheartButtonA11y": "unheartButtonA11y CB",
+        "heartButtonA11y": "heartButtonA11y CC",
+        "unlikeButtonA11y": "unlikeButtonA11y CD",
+        "heartedTooltipCommand": {
+         "tooltipCommand": {
+          "hintRenderer": {
+           "content": {
+            "bubbleHintRenderer": {
+             "isVisible": true,
+             "detailsText": {
+              "runs": [
+               {
+                "text": "heartedTooltipA11y BT",
+                "textColor": 4294967295
+               }
+              ]
+             }
+            }
+           },
+           "suggestedPosition": {
+            "type": "HINT_SUGGESTED_POSITION_TYPE_ABOVE"
+           },
+           "dwellTimeMs": "1500"
+          }
+         }
+        },
+        "approveButtonA11y": "approveButtonA11y CE"
+       },
+       "strings": {
+        "discardDialogAction": "discardDialogAction CF",
+        "smartRepliesAiDisclaimer": "smartRepliesAiDisclaimer CG",
+        "discardDialogCancel": "discardDialogCancel CH",
+        "translatingText": "translatingText CI",
+        "discardDialogTitle": "discardDialogTitle CJ",
+        "shortReplyThumbnailA11y": "shortReplyThumbnailA11y CK",
+        "collapseText": "collapseText CL",
+        "viewAllRepliesButtonA11y": "viewAllRepliesButtonA11y CM",
+        "replyButtonText": "replyButtonA11y BW",
+        "seeOriginalText": "seeOriginalText CN",
+        "expandText": "expandText CO"
+       },
+       "capabilities": {
+        "supportsIndicatorPadding": false,
+        "supportsUpdate": false,
+        "supportsIndicatorTouchExpansion": false,
+        "supportsClickableSpanIncrease": false,
+        "supportsTooltipCommand": false,
+        "supportsLogGestureCommand": false,
+        "supportsSubstitute": false
+       },
+       "environment": {
+        "platformName": "PLplaylist000000000001",
+        "formFactor": "SMALL_FORM_FACTOR"
+       }
+      }
+     }
+    },
+    {
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "entityKey": "commentKey AV",
+     "payload": {
+      "commentEntityPayload": {
+       "author": {
+        "displayName": "@handle1",
+        "channelId": "UCchannel000000000000002",
+        "isVerified": false,
+        "channelCommand": {
+         "innertubeCommand": {
+          "browseEndpoint": {
+           "canonicalBaseUrl": "/@handle1",
+           "browseId": "UCchannel000000000000002"
+          }
+         }
+        },
+        "avatarThumbnailUrl": "https://example.invalid/12",
+        "isCurrentUser": false,
+        "isArtist": false,
+        "isCreator": false
+       },
+       "properties": {
+        "toolbarStateKey": "toolbarStateKey AP",
+        "publishedTime": "7 years ago",
+        "replyLevel": 0,
+        "translateButtonEntityKey": "translateButtonEntityKey CP",
+        "authorButtonA11y": "@handle1",
+        "content": {
+         "content": "content CQ"
+        },
+        "commentId": "commentId AQ"
+       },
+       "key": "commentKey AV",
+       "toolbar": {
+        "engagementToolbarStyle": {
+         "value": "ENGAGEMENT_TOOLBAR_STYLE_VALUE_DEFAULT"
+        },
+        "likeButtonA11y": "likeButtonA11y CR",
+        "likeCountA11y": "2.7K likes",
+        "heartActiveTooltip": "heartedTooltipA11y BT",
+        "likeCountNotliked": "2.7K",
+        "likeInactiveTooltip": "likeInactiveTooltip CS",
+        "likeCountLiked": "2.7K",
+        "replyCountA11y": "21 replies",
+        "dislikeActiveTooltip": "undislikeButtonA11y BV",
+        "replyCount": "21",
+        "likeActiveTooltip": "unlikeButtonA11y CD",
+        "dislikeInactiveTooltip": "dislikeInactiveTooltip CT"
+       },
+       "readMoreLogging": {}
+      }
+     }
+    },
+    {
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "entityKey": "commentSurfaceKey AS",
+     "payload": {
+      "commentSurfaceEntityPayload": {
+       "key": "commentSurfaceKey AS",
+       "logTapCommand": {
+        "logGestureCommand": {
+         "gestureType": "GESTURE_EVENT_TYPE_LOG_GENERIC_CLICK"
+        }
+       },
+       "composerDraftEntityKey": "composerDraftEntityKey CU",
+       "relativeNestingLevel": 0,
+       "avatar": {
+        "avatarViewModel": {
+         "avatarImageSize": "AVATAR_SIZE_40",
+         "image": {
+          "processor": {
+           "borderImageProcessor": {
+            "circular": true
+           }
+          },
+          "sources": [
+           {
+            "url": "https://example.invalid/12",
+            "width": 88,
+            "height": 88
+           }
+          ]
+         },
+         "accessibilityText": "@handle1",
+         "endpoint": {
+          "innertubeCommand": {
+           "browseEndpoint": {
+            "canonicalBaseUrl": "/@handle1",
+            "browseId": "UCchannel000000000000002"
+           }
+          }
+         }
+        }
+       },
+       "inlineReadMoreButton": {
+        "isExpanded": false
+       },
+       "viewRepliesTooltipData": {
+        "tooltipCommand": {
+         "tooltipCommand": {
+          "hintRenderer": {
+           "suggestedPosition": {
+            "type": "HINT_SUGGESTED_POSITION_TYPE_BELOW"
+           },
+           "content": {
+            "bubbleHintRenderer": {
+             "text": {
+              "simpleText": "simpleText CV"
+             },
+             "isVisible": true
+            }
+           },
+           "dismissStrategy": {
+            "type": "DISMISS_ON_TAP_ONLY"
+           },
+           "hintCap": {
+            "impressionCap": "1"
+           }
+          }
+         }
+        },
+        "viewRepliesTooltipIdentifier": "viewRepliesTooltipIdentifier CW"
+       },
+       "publishedTimeCommand": {
+        "innertubeCommand": {
+         "watchEndpoint": {
+          "videoId": "video000001",
+          "params": "params CX",
+          "playerParams": "playerParams CY"
+         }
+        }
+       },
+       "commentClickOpensComposer": true
+      }
+     }
+    },
+    {
+     "entityKey": "translateButtonEntityKey CP",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "payload": {
+      "triStateButtonStateEntityPayload": {
+       "stateIdentifier": "TRI_STATE_IDENTIFIER_UNTOGGLED_STATE",
+       "key": "translateButtonEntityKey CP"
+      }
+     }
+    },
+    {
+     "payload": {
+      "engagementToolbarSurfaceEntityPayload": {
+       "likeCommand": {
+        "innertubeCommand": {}
+       },
+       "undislikeCommand": {
+        "innertubeCommand": {}
+       },
+       "dislikeCommand": {
+        "innertubeCommand": {}
+       },
+       "isEngagementToolbar": true,
+       "key": "toolbarSurfaceKey AR",
+       "menuCommand": {
+        "innertubeCommand": {
+         "menuEndpoint": {
+          "menu": {
+           "menuRenderer": {
+            "accessibility": {
+             "accessibilityData": {
+              "label": "menuButtonA11y BU"
+             }
+            },
+            "items": [
+             {
+              "menuNavigationItemRenderer": {
+               "navigationEndpoint": {
+                "showEngagementPanelEndpoint": {
+                 "identifier": {
+                  "tag": "tag CZ"
+                 },
+                 "engagementPanelPresentationConfigs": {
+                  "engagementPanelPopupPresentationConfig": {
+                   "popupType": "PANEL_POPUP_TYPE_DIALOG"
+                  }
+                 },
+                 "globalConfiguration": {
+                  "params": "params DA"
+                 }
+                }
+               },
+               "icon": {
+                "iconType": "FLAG"
+               },
+               "text": {
+                "runs": [
+                 {
+                  "text": "text DB"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       },
+       "replyCommand": {
+        "innertubeCommand": {
+         "modalEndpoint": {
+          "modal": {
+           "modalWithTitleAndButtonRenderer": {
+            "content": {
+             "runs": [
+              {
+               "text": "text AA"
+              }
+             ]
+            },
+            "button": {
+             "buttonRenderer": {
+              "isDisabled": false,
+              "size": "SIZE_DEFAULT",
+              "text": {
+               "simpleText": "simpleText AB"
+              },
+              "style": "STYLE_MONO_FILLED",
+              "navigationEndpoint": {
+               "signInEndpoint": {
+                "hack": true
+               }
+              }
+             }
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text Z"
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "unlikeCommand": {
+        "innertubeCommand": {}
+       },
+       "prepareAccountCommand": {
+        "innertubeCommand": {
+         "modalEndpoint": {
+          "modal": {
+           "modalWithTitleAndButtonRenderer": {
+            "content": {
+             "runs": [
+              {
+               "text": "text AA"
+              }
+             ]
+            },
+            "button": {
+             "buttonRenderer": {
+              "size": "SIZE_DEFAULT",
+              "isDisabled": false,
+              "text": {
+               "simpleText": "simpleText AB"
+              },
+              "style": "STYLE_MONO_FILLED",
+              "navigationEndpoint": {
+               "signInEndpoint": {
+                "hack": true
+               }
+              }
+             }
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text Z"
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "entityKey": "toolbarSurfaceKey AR",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE"
+    },
+    {
+     "payload": {
+      "engagementToolbarStateEntityPayload": {
+       "likeState": "TOOLBAR_LIKE_STATE_INDIFFERENT",
+       "key": "toolbarStateKey AP",
+       "heartState": "TOOLBAR_HEART_STATE_UNHEARTED"
+      }
+     },
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "entityKey": "toolbarStateKey AP"
+    },
+    {
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "entityKey": "commentKey AZ",
+     "payload": {
+      "commentEntityPayload": {
+       "key": "commentKey AZ",
+       "properties": {
+        "content": {
+         "content": "content DC"
+        },
+        "toolbarStateKey": "toolbarStateKey AY",
+        "replyLevel": 0,
+        "translateButtonEntityKey": "translateButtonEntityKey DD",
+        "commentId": "commentId BC",
+        "authorButtonA11y": "",
+        "publishedTime": "2 years ago"
+       },
+       "readMoreLogging": {},
+       "author": {
+        "avatarThumbnailUrl": "https://example.invalid/13",
+        "isArtist": false,
+        "displayName": "",
+        "channelId": "UCchannel000000000000003",
+        "isCreator": false,
+        "isVerified": true,
+        "isCurrentUser": false,
+        "channelCommand": {
+         "innertubeCommand": {
+          "browseEndpoint": {
+           "canonicalBaseUrl": "/14",
+           "browseId": "UCchannel000000000000003"
+          }
+         }
+        },
+        "innerBadgeA11y": "innerBadgeA11y DE"
+       },
+       "toolbar": {
+        "likeButtonA11y": "likeButtonA11y DF",
+        "likeCountLiked": "2K",
+        "likeCountNotliked": "2K",
+        "engagementToolbarStyle": {
+         "value": "ENGAGEMENT_TOOLBAR_STYLE_VALUE_DEFAULT"
+        },
+        "replyCount": "16",
+        "likeActiveTooltip": "unlikeButtonA11y CD",
+        "heartActiveTooltip": "heartedTooltipA11y BT",
+        "replyCountA11y": "16 replies",
+        "dislikeInactiveTooltip": "dislikeInactiveTooltip CT",
+        "likeInactiveTooltip": "likeInactiveTooltip CS",
+        "likeCountA11y": "2K likes",
+        "dislikeActiveTooltip": "undislikeButtonA11y BV"
+       }
+      }
+     }
+    },
+    {
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "payload": {
+      "commentSurfaceEntityPayload": {
+       "inlineReadMoreButton": {
+        "isExpanded": false
+       },
+       "key": "commentSurfaceKey BA",
+       "avatar": {
+        "avatarViewModel": {
+         "endpoint": {
+          "innertubeCommand": {
+           "browseEndpoint": {
+            "browseId": "UCchannel000000000000003",
+            "canonicalBaseUrl": "/14"
+           }
+          }
+         },
+         "image": {
+          "sources": [
+           {
+            "height": 88,
+            "width": 88,
+            "url": "https://example.invalid/13"
+           }
+          ],
+          "processor": {
+           "borderImageProcessor": {
+            "circular": true
+           }
+          }
+         },
+         "avatarImageSize": "AVATAR_SIZE_40",
+         "accessibilityText": ""
+        }
+       },
+       "publishedTimeCommand": {
+        "innertubeCommand": {
+         "watchEndpoint": {
+          "videoId": "video000001",
+          "params": "params DG"
+         }
+        }
+       },
+       "logTapCommand": {
+        "logGestureCommand": {
+         "gestureType": "GESTURE_EVENT_TYPE_LOG_GENERIC_CLICK"
+        }
+       },
+       "commentClickOpensComposer": true,
+       "relativeNestingLevel": 0,
+       "composerDraftEntityKey": "composerDraftEntityKey CU"
+      }
+     },
+     "entityKey": "commentSurfaceKey BA"
+    },
+    {
+     "payload": {
+      "triStateButtonStateEntityPayload": {
+       "stateIdentifier": "TRI_STATE_IDENTIFIER_UNTOGGLED_STATE",
+       "key": "translateButtonEntityKey DD"
+      }
+     },
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "entityKey": "translateButtonEntityKey DD"
+    },
+    {
+     "entityKey": "toolbarSurfaceKey BB",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "payload": {
+      "engagementToolbarSurfaceEntityPayload": {
+       "dislikeCommand": {
+        "innertubeCommand": {}
+       },
+       "prepareAccountCommand": {
+        "innertubeCommand": {
+         "modalEndpoint": {
+          "modal": {
+           "modalWithTitleAndButtonRenderer": {
+            "content": {
+             "runs": [
+              {
+               "text": "text AA"
+              }
+             ]
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text Z"
+              }
+             ]
+            },
+            "button": {
+             "buttonRenderer": {
+              "navigationEndpoint": {
+               "signInEndpoint": {
+                "hack": true
+               }
+              },
+              "isDisabled": false,
+              "style": "STYLE_MONO_FILLED",
+              "size": "SIZE_DEFAULT",
+              "text": {
+               "simpleText": "simpleText AB"
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "unlikeCommand": {
+        "innertubeCommand": {}
+       },
+       "isEngagementToolbar": true,
+       "menuCommand": {
+        "innertubeCommand": {
+         "menuEndpoint": {
+          "menu": {
+           "menuRenderer": {
+            "accessibility": {
+             "accessibilityData": {
+              "label": "menuButtonA11y BU"
+             }
+            },
+            "items": [
+             {
+              "menuNavigationItemRenderer": {
+               "navigationEndpoint": {
+                "showEngagementPanelEndpoint": {
+                 "globalConfiguration": {
+                  "params": "params DH"
+                 },
+                 "engagementPanelPresentationConfigs": {
+                  "engagementPanelPopupPresentationConfig": {
+                   "popupType": "PANEL_POPUP_TYPE_DIALOG"
+                  }
+                 },
+                 "identifier": {
+                  "tag": "tag CZ"
+                 }
+                }
+               },
+               "icon": {
+                "iconType": "FLAG"
+               },
+               "text": {
+                "runs": [
+                 {
+                  "text": "text DB"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       },
+       "undislikeCommand": {
+        "innertubeCommand": {}
+       },
+       "key": "toolbarSurfaceKey BB",
+       "likeCommand": {
+        "innertubeCommand": {}
+       },
+       "replyCommand": {
+        "innertubeCommand": {
+         "modalEndpoint": {
+          "modal": {
+           "modalWithTitleAndButtonRenderer": {
+            "title": {
+             "runs": [
+              {
+               "text": "text Z"
+              }
+             ]
+            },
+            "content": {
+             "runs": [
+              {
+               "text": "text AA"
+              }
+             ]
+            },
+            "button": {
+             "buttonRenderer": {
+              "navigationEndpoint": {
+               "signInEndpoint": {
+                "hack": true
+               }
+              },
+              "text": {
+               "simpleText": "simpleText AB"
+              },
+              "size": "SIZE_DEFAULT",
+              "style": "STYLE_MONO_FILLED",
+              "isDisabled": false
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "entityKey": "toolbarStateKey AY",
+     "payload": {
+      "engagementToolbarStateEntityPayload": {
+       "key": "toolbarStateKey AY",
+       "likeState": "TOOLBAR_LIKE_STATE_INDIFFERENT",
+       "heartState": "TOOLBAR_HEART_STATE_UNHEARTED"
+      }
+     },
+     "type": "ENTITY_MUTATION_TYPE_REPLACE"
+    },
+    {
+     "payload": {
+      "commentEntityPayload": {
+       "key": "commentKey BF",
+       "properties": {
+        "toolbarStateKey": "toolbarStateKey BD",
+        "commentId": "commentId BG",
+        "publishedTime": "7 years ago",
+        "authorButtonA11y": "@handle2",
+        "replyLevel": 0,
+        "content": {
+         "content": "content DI"
+        },
+        "translateButtonEntityKey": "translateButtonEntityKey DJ"
+       },
+       "toolbar": {
+        "likeCountLiked": "785",
+        "engagementToolbarStyle": {
+         "value": "ENGAGEMENT_TOOLBAR_STYLE_VALUE_DEFAULT"
+        },
+        "likeButtonA11y": "likeButtonA11y DK",
+        "likeInactiveTooltip": "likeInactiveTooltip CS",
+        "likeActiveTooltip": "unlikeButtonA11y CD",
+        "likeCountA11y": "784 likes",
+        "likeCountNotliked": "784",
+        "dislikeInactiveTooltip": "dislikeInactiveTooltip CT",
+        "replyCountA11y": "12 replies",
+        "dislikeActiveTooltip": "undislikeButtonA11y BV",
+        "replyCount": "12",
+        "heartActiveTooltip": "heartedTooltipA11y BT"
+       },
+       "author": {
+        "channelCommand": {
+         "innertubeCommand": {
+          "browseEndpoint": {
+           "browseId": "UCchannel000000000000004",
+           "canonicalBaseUrl": "/@handle2"
+          }
+         }
+        },
+        "avatarThumbnailUrl": "https://example.invalid/15",
+        "channelId": "UCchannel000000000000004",
+        "isVerified": false,
+        "isCurrentUser": false,
+        "isCreator": false,
+        "isArtist": false,
+        "displayName": "@handle2"
+       },
+       "readMoreLogging": {}
+      }
+     },
+     "entityKey": "commentKey BF",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE"
+    },
+    {
+     "payload": {
+      "commentSurfaceEntityPayload": {
+       "logTapCommand": {
+        "logGestureCommand": {
+         "gestureType": "GESTURE_EVENT_TYPE_LOG_GENERIC_CLICK"
+        }
+       },
+       "composerDraftEntityKey": "composerDraftEntityKey CU",
+       "key": "commentSurfaceKey BH",
+       "publishedTimeCommand": {
+        "innertubeCommand": {
+         "watchEndpoint": {
+          "params": "params DL",
+          "videoId": "video000001"
+         }
+        }
+       },
+       "inlineReadMoreButton": {
+        "isExpanded": false
+       },
+       "relativeNestingLevel": 0,
+       "commentClickOpensComposer": true,
+       "avatar": {
+        "avatarViewModel": {
+         "accessibilityText": "@handle2",
+         "image": {
+          "processor": {
+           "borderImageProcessor": {
+            "circular": true
+           }
+          },
+          "sources": [
+           {
+            "height": 88,
+            "url": "https://example.invalid/15",
+            "width": 88
+           }
+          ]
+         },
+         "avatarImageSize": "AVATAR_SIZE_40",
+         "endpoint": {
+          "innertubeCommand": {
+           "browseEndpoint": {
+            "browseId": "UCchannel000000000000004",
+            "canonicalBaseUrl": "/@handle2"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "entityKey": "commentSurfaceKey BH",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE"
+    },
+    {
+     "entityKey": "translateButtonEntityKey DJ",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "payload": {
+      "triStateButtonStateEntityPayload": {
+       "key": "translateButtonEntityKey DJ",
+       "stateIdentifier": "TRI_STATE_IDENTIFIER_UNTOGGLED_STATE"
+      }
+     }
+    },
+    {
+     "payload": {
+      "engagementToolbarSurfaceEntityPayload": {
+       "isEngagementToolbar": true,
+       "menuCommand": {
+        "innertubeCommand": {
+         "menuEndpoint": {
+          "menu": {
+           "menuRenderer": {
+            "accessibility": {
+             "accessibilityData": {
+              "label": "menuButtonA11y BU"
+             }
+            },
+            "items": [
+             {
+              "menuNavigationItemRenderer": {
+               "icon": {
+                "iconType": "FLAG"
+               },
+               "navigationEndpoint": {
+                "showEngagementPanelEndpoint": {
+                 "engagementPanelPresentationConfigs": {
+                  "engagementPanelPopupPresentationConfig": {
+                   "popupType": "PANEL_POPUP_TYPE_DIALOG"
+                  }
+                 },
+                 "identifier": {
+                  "tag": "tag CZ"
+                 },
+                 "globalConfiguration": {
+                  "params": "params DM"
+                 }
+                }
+               },
+               "text": {
+                "runs": [
+                 {
+                  "text": "text DB"
+                 }
+                ]
+               }
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       },
+       "key": "toolbarSurfaceKey BE",
+       "undislikeCommand": {
+        "innertubeCommand": {}
+       },
+       "replyCommand": {
+        "innertubeCommand": {
+         "modalEndpoint": {
+          "modal": {
+           "modalWithTitleAndButtonRenderer": {
+            "content": {
+             "runs": [
+              {
+               "text": "text AA"
+              }
+             ]
+            },
+            "button": {
+             "buttonRenderer": {
+              "size": "SIZE_DEFAULT",
+              "text": {
+               "simpleText": "simpleText AB"
+              },
+              "isDisabled": false,
+              "navigationEndpoint": {
+               "signInEndpoint": {
+                "hack": true
+               }
+              },
+              "style": "STYLE_MONO_FILLED"
+             }
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text Z"
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "dislikeCommand": {
+        "innertubeCommand": {}
+       },
+       "prepareAccountCommand": {
+        "innertubeCommand": {
+         "modalEndpoint": {
+          "modal": {
+           "modalWithTitleAndButtonRenderer": {
+            "button": {
+             "buttonRenderer": {
+              "isDisabled": false,
+              "size": "SIZE_DEFAULT",
+              "navigationEndpoint": {
+               "signInEndpoint": {
+                "hack": true
+               }
+              },
+              "style": "STYLE_MONO_FILLED",
+              "text": {
+               "simpleText": "simpleText AB"
+              }
+             }
+            },
+            "title": {
+             "runs": [
+              {
+               "text": "text Z"
+              }
+             ]
+            },
+            "content": {
+             "runs": [
+              {
+               "text": "text AA"
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       "likeCommand": {
+        "innertubeCommand": {}
+       },
+       "unlikeCommand": {
+        "innertubeCommand": {}
+       }
+      }
+     },
+     "entityKey": "toolbarSurfaceKey BE",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE"
+    },
+    {
+     "entityKey": "toolbarStateKey BD",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "payload": {
+      "engagementToolbarStateEntityPayload": {
+       "heartState": "TOOLBAR_HEART_STATE_UNHEARTED",
+       "likeState": "TOOLBAR_LIKE_STATE_INDIFFERENT",
+       "key": "toolbarStateKey BD"
+      }
+     }
+    },
+    {
+     "entityKey": "entityKey DN",
+     "payload": {
+      "commentSurfaceEntityPayload": {
+       "logTapCommand": {
+        "logGestureCommand": {
+         "gestureType": "GESTURE_EVENT_TYPE_LOG_GENERIC_CLICK"
+        }
+       },
+       "composerDraftEntityKey": "composerDraftEntityKey CU",
+       "commentClickOpensComposer": true,
+       "publishedTimeCommand": {
+        "innertubeCommand": {
+         "watchEndpoint": {
+          "videoId": "video000001",
+          "params": "params DO"
+         }
+        }
+       },
+       "avatar": {
+        "avatarViewModel": {
+         "image": {
+          "sources": [
+           {
+            "width": 88,
+            "url": "https://example.invalid/16",
+            "height": 88
+           }
+          ],
+          "processor": {
+           "borderImageProcessor": {
+            "circular": true
+           }
+          }
+         },
+         "avatarImageSize": "AVATAR_SIZE_40",
+         "endpoint": {
+          "innertubeCommand": {
+           "browseEndpoint": {
+            "canonicalBaseUrl": "/@handle3",
+            "browseId": "UCchannel000000000000005"
+           }
+          }
+         },
+         "accessibilityText": "@handle3"
+        }
+       },
+       "inlineReadMoreButton": {
+        "isExpanded": false
+       },
+       "relativeNestingLevel": 0,
+       "key": "entityKey DN"
+      }
+     },
+     "type": "ENTITY_MUTATION_TYPE_REPLACE"
+    }
+   ],
+   "timestamp": {
+    "seconds": "1797613487",
+    "nanos": 829532440
+   }
+  }
+ }
+}

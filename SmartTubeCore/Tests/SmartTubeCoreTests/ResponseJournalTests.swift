@@ -3,35 +3,6 @@ import Testing
 
 @testable import SmartTubeCore
 
-/// Answers the request to each host path with the test's own response; each test uses its own host.
-private final class AnsweringURLProtocol: URLProtocol, @unchecked Sendable {
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var answers: [String: (status: Int, body: String)] = [:]
-
-    static func answer(_ key: String, status: Int, body: String) {
-        lock.withLock { answers[key] = (status, body) }
-    }
-
-    override static func canInit(with request: URLRequest) -> Bool { true }
-    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-
-    override func startLoading() {
-        guard let url = request.url, let key = request.value(forHTTPHeaderField: "X-Test") else { return }
-        guard let answer = Self.lock.withLock({ Self.answers[key] }),
-            let response = HTTPURLResponse(
-                url: url, statusCode: answer.status, httpVersion: "HTTP/1.1", headerFields: nil)
-        else {
-            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
-            return
-        }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(answer.body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
-    }
-
-    override func stopLoading() {}
-}
-
 @Suite("Response journal")
 struct ResponseJournalTests {
     private let folder = FileManager.default.temporaryDirectory.appending(
@@ -44,16 +15,6 @@ struct ResponseJournalTests {
             let data = try (Data(contentsOf: file) as NSData).decompressed(using: .zlib)
             result[file.lastPathComponent] = String(bytes: data as Data, encoding: .utf8)
         }
-    }
-
-    /// An API whose requests all get `answer`; nil fails them.
-    private func api(_ journal: ResponseJournal, status: Int = 200, answer: String?) -> InnerTubeAPI {
-        let key = UUID().uuidString
-        if let answer { AnsweringURLProtocol.answer(key, status: status, body: answer) }
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [AnsweringURLProtocol.self]
-        configuration.httpAdditionalHeaders = ["X-Test": key]
-        return InnerTubeAPI(authToken: "token", session: URLSession(configuration: configuration), journal: journal)
     }
 
     // MARK: What is kept
@@ -162,7 +123,7 @@ struct ResponseJournalTests {
     @Test("a feed whose items the parser doesn't know is reported, not just empty")
     func unknownItems() async throws {
         let journal = ResponseJournal(folder: nil)
-        let feed = try await api(journal, answer: brokenFeed).fetchSubscriptions()
+        let feed = try await answeringAPI(journal, answer: brokenFeed).fetchSubscriptions()
         #expect(feed.videos.isEmpty)
         #expect(journal.entries.map(\.problem) == ["held 2 items, parser found none"])
     }
@@ -170,14 +131,14 @@ struct ResponseJournalTests {
     @Test("an empty feed is no problem")
     func emptyFeed() async throws {
         let journal = ResponseJournal(folder: nil)
-        _ = try await api(journal, answer: #"{"contents":{}}"#).fetchHistory()
+        _ = try await answeringAPI(journal, answer: #"{"contents":{}}"#).fetchHistory()
         #expect(journal.entries.map(\.problem) == [nil])
     }
 
     @Test("an error object in a 200 answer is recorded, and the answer still used")
     func errorObject() async throws {
         let journal = ResponseJournal(folder: nil)
-        _ = try await api(journal, answer: #"{"error":{"message":"Nope"}}"#).fetchHistory()
+        _ = try await answeringAPI(journal, answer: #"{"error":{"message":"Nope"}}"#).fetchHistory()
         #expect(journal.entries.map(\.problem) == ["error object: Nope"])
     }
 
@@ -185,9 +146,9 @@ struct ResponseJournalTests {
     func failures() async {
         let journal = ResponseJournal(folder: nil)
         await #expect(throws: APIError.self) {
-            try await api(journal, status: 500, answer: "{}").fetchHistory()
+            try await answeringAPI(journal, status: 500, answer: "{}").fetchHistory()
         }
-        await #expect(throws: URLError.self) { try await api(journal, answer: nil).fetchHistory() }
+        await #expect(throws: URLError.self) { try await answeringAPI(journal, answer: nil).fetchHistory() }
         #expect(journal.entries.map(\.status) == [500, nil])
         #expect(journal.entries.map(\.problem) == ["HTTP error", "no answer: NSURLErrorDomain -1009"])
     }

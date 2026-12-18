@@ -1,0 +1,763 @@
+{
+ "storyboards": {
+  "playerStoryboardSpecRenderer": {
+   "recommendedLevel": 2,
+   "spec": "https://example.invalid/1"
+  }
+ },
+ "captions": {
+  "playerCaptionsTracklistRenderer": {
+   "captionTracks": [
+    {
+     "baseUrl": "https://example.invalid/2",
+     "isTranslatable": true,
+     "languageCode": "en",
+     "vssId": "a.en",
+     "trackName": "",
+     "kind": "asr",
+     "name": {
+      "runs": [
+       {
+        "text": "text A"
+       }
+      ]
+     }
+    }
+   ],
+   "translationLanguages": [
+    {
+     "languageCode": "ab",
+     "languageName": {
+      "runs": [
+       {
+        "text": "text B"
+       }
+      ]
+     }
+    },
+    {
+     "languageCode": "aa",
+     "languageName": {
+      "runs": [
+       {
+        "text": "text C"
+       }
+      ]
+     }
+    },
+    {
+     "languageName": {
+      "runs": [
+       {
+        "text": "text D"
+       }
+      ]
+     },
+     "languageCode": "af"
+    }
+   ],
+   "audioTracks": [
+    {
+     "captionTrackIndices": [
+      0
+     ]
+    }
+   ],
+   "defaultAudioTrackIndex": 0
+  }
+ },
+ "streamingData": {
+  "hlsManifestUrl": "https://stream.example.invalid/hls/index.m3u8?source=youtube&rqh=5&itag=0&n=1",
+  "aspectRatio": 1.7777778,
+  "adaptiveFormats": [
+   {
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "itag": 315,
+    "bitrate": 26529656,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "qualityLabel": "2160p60",
+    "contentLength": "1468852876",
+    "projectionType": "RECTANGULAR",
+    "width": 3840,
+    "fps": 60,
+    "averageBitrate": 18517889,
+    "approxDurationMs": "634566",
+    "quality": "hd2160",
+    "qualityOrdinal": "QUALITY_ORDINAL_2160P",
+    "url": "https://stream.example.invalid/videoplayback?itag=315&source=youtube&mime=video%2Fwebm&rqh=1&clen=1468852876&dur=634.566&c=VISIONOS&n=2",
+    "height": 2160
+   },
+   {
+    "qualityLabel": "2160p60",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "quality": "hd2160",
+    "qualityOrdinal": "QUALITY_ORDINAL_2160P",
+    "fps": 60,
+    "contentLength": "701544095",
+    "itag": 401,
+    "url": "https://stream.example.invalid/videoplayback?itag=401&source=youtube&mime=video%2Fmp4&rqh=1&clen=701544095&dur=634.566&c=VISIONOS&n=3",
+    "approxDurationMs": "634566",
+    "bitrate": 14778824,
+    "height": 2160,
+    "width": 3840,
+    "mimeType": "video/mp4; codecs=\"av01.0.13M.08\"",
+    "averageBitrate": 8844395,
+    "projectionType": "RECTANGULAR"
+   },
+   {
+    "itag": 308,
+    "height": 1440,
+    "width": 2560,
+    "averageBitrate": 6579372,
+    "projectionType": "RECTANGULAR",
+    "url": "https://stream.example.invalid/videoplayback?itag=308&source=youtube&mime=video%2Fwebm&rqh=1&clen=521880793&dur=634.566&c=VISIONOS&n=4",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "fps": 60,
+    "qualityLabel": "1440p60",
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "qualityOrdinal": "QUALITY_ORDINAL_1440P",
+    "quality": "hd1440",
+    "bitrate": 13188954,
+    "approxDurationMs": "634566",
+    "contentLength": "521880793"
+   },
+   {
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "projectionType": "RECTANGULAR",
+    "quality": "hd1440",
+    "url": "https://stream.example.invalid/videoplayback?itag=400&source=youtube&mime=video%2Fmp4&rqh=1&clen=326069088&dur=634.566&c=VISIONOS&n=5",
+    "qualityLabel": "1440p60",
+    "width": 2560,
+    "mimeType": "video/mp4; codecs=\"av01.0.12M.08\"",
+    "bitrate": 7029953,
+    "fps": 60,
+    "averageBitrate": 4110766,
+    "contentLength": "326069088",
+    "qualityOrdinal": "QUALITY_ORDINAL_1440P",
+    "height": 1440,
+    "approxDurationMs": "634566",
+    "itag": 400
+   },
+   {
+    "contentLength": "282209171",
+    "bitrate": 6731967,
+    "quality": "hd1080",
+    "qualityOrdinal": "QUALITY_ORDINAL_1080P",
+    "url": "https://stream.example.invalid/videoplayback?itag=299&source=youtube&mime=video%2Fmp4&rqh=1&clen=282209171&dur=634.566&c=VISIONOS&n=6",
+    "mimeType": "video/mp4; codecs=\"avc1.64002A\"",
+    "qualityLabel": "1080p60",
+    "width": 1920,
+    "projectionType": "RECTANGULAR",
+    "fps": 60,
+    "approxDurationMs": "634566",
+    "itag": 299,
+    "height": 1080,
+    "averageBitrate": 3557822
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "width": 1920,
+    "qualityLabel": "1080p60",
+    "height": 1080,
+    "contentLength": "260930709",
+    "bitrate": 5117752,
+    "fps": 60,
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "qualityOrdinal": "QUALITY_ORDINAL_1080P",
+    "quality": "hd1080",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "approxDurationMs": "634566",
+    "itag": 303,
+    "averageBitrate": 3289564,
+    "url": "https://stream.example.invalid/videoplayback?itag=303&source=youtube&mime=video%2Fwebm&rqh=1&clen=260930709&dur=634.566&c=VISIONOS&n=7"
+   },
+   {
+    "width": 1920,
+    "fps": 60,
+    "qualityOrdinal": "QUALITY_ORDINAL_1080P",
+    "itag": 399,
+    "quality": "hd1080",
+    "url": "https://stream.example.invalid/videoplayback?itag=399&source=youtube&mime=video%2Fmp4&rqh=1&clen=135906768&dur=634.566&c=VISIONOS&n=8",
+    "height": 1080,
+    "mimeType": "video/mp4; codecs=\"av01.0.09M.08\"",
+    "projectionType": "RECTANGULAR",
+    "bitrate": 3356214,
+    "approxDurationMs": "634566",
+    "contentLength": "135906768",
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "qualityLabel": "1080p60",
+    "averageBitrate": 1713382
+   },
+   {
+    "bitrate": 3489032,
+    "width": 1280,
+    "height": 720,
+    "qualityOrdinal": "QUALITY_ORDINAL_720P",
+    "itag": 298,
+    "quality": "hd720",
+    "fps": 60,
+    "mimeType": "video/mp4; codecs=\"avc1.4D4020\"",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 2016896,
+    "qualityLabel": "720p60",
+    "contentLength": "159981757",
+    "url": "https://stream.example.invalid/videoplayback?itag=298&source=youtube&mime=video%2Fmp4&rqh=1&clen=159981757&dur=634.566&c=VISIONOS&n=9",
+    "approxDurationMs": "634566"
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 1618258,
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "height": 720,
+    "approxDurationMs": "634566",
+    "qualityLabel": "720p60",
+    "width": 1280,
+    "url": "https://stream.example.invalid/videoplayback?itag=302&source=youtube&mime=video%2Fwebm&rqh=1&clen=128361513&dur=634.566&c=VISIONOS&n=10",
+    "qualityOrdinal": "QUALITY_ORDINAL_720P",
+    "quality": "hd720",
+    "fps": 60,
+    "bitrate": 2844991,
+    "contentLength": "128361513",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "itag": 302
+   },
+   {
+    "width": 1280,
+    "url": "https://stream.example.invalid/videoplayback?itag=398&source=youtube&mime=video%2Fmp4&rqh=1&clen=69635267&dur=634.566&c=VISIONOS&n=11",
+    "height": 720,
+    "contentLength": "69635267",
+    "itag": 398,
+    "fps": 60,
+    "quality": "hd720",
+    "averageBitrate": 877894,
+    "approxDurationMs": "634566",
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "bitrate": 1752178,
+    "projectionType": "RECTANGULAR",
+    "mimeType": "video/mp4; codecs=\"av01.0.08M.08\"",
+    "qualityLabel": "720p60",
+    "qualityOrdinal": "QUALITY_ORDINAL_720P"
+   },
+   {
+    "averageBitrate": 405673,
+    "quality": "large",
+    "approxDurationMs": "634566",
+    "mimeType": "video/mp4; codecs=\"avc1.4D401F\"",
+    "qualityLabel": "480p",
+    "height": 480,
+    "contentLength": "32178329",
+    "width": 854,
+    "qualityOrdinal": "QUALITY_ORDINAL_480P",
+    "url": "https://stream.example.invalid/videoplayback?itag=135&source=youtube&mime=video%2Fmp4&rqh=1&clen=32178329&dur=634.566&c=VISIONOS&n=12",
+    "itag": 135,
+    "fps": 30,
+    "bitrate": 1129343,
+    "projectionType": "RECTANGULAR"
+   },
+   {
+    "url": "https://stream.example.invalid/videoplayback?itag=244&source=youtube&mime=video%2Fwebm&rqh=1&clen=41033461&dur=634.566&c=VISIONOS&n=13",
+    "averageBitrate": 517310,
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "qualityOrdinal": "QUALITY_ORDINAL_480P",
+    "height": 480,
+    "approxDurationMs": "634566",
+    "width": 854,
+    "contentLength": "41033461",
+    "itag": 244,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "bitrate": 876478,
+    "quality": "large",
+    "qualityLabel": "480p",
+    "projectionType": "RECTANGULAR",
+    "fps": 30
+   },
+   {
+    "averageBitrate": 333100,
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "url": "https://stream.example.invalid/videoplayback?itag=397&source=youtube&mime=video%2Fmp4&rqh=1&clen=26421747&dur=634.566&c=VISIONOS&n=14",
+    "height": 480,
+    "approxDurationMs": "634566",
+    "itag": 397,
+    "quality": "large",
+    "qualityOrdinal": "QUALITY_ORDINAL_480P",
+    "bitrate": 636127,
+    "fps": 30,
+    "projectionType": "RECTANGULAR",
+    "mimeType": "video/mp4; codecs=\"av01.0.04M.08\"",
+    "width": 854,
+    "contentLength": "26421747",
+    "qualityLabel": "480p"
+   },
+   {
+    "height": 360,
+    "width": 640,
+    "url": "https://stream.example.invalid/videoplayback?itag=134&source=youtube&mime=video%2Fmp4&rqh=1&clen=19844234&dur=634.566&c=VISIONOS&n=15",
+    "mimeType": "video/mp4; codecs=\"avc1.4D401E\"",
+    "highReplication": true,
+    "bitrate": 648111,
+    "approxDurationMs": "634566",
+    "fps": 30,
+    "itag": 134,
+    "averageBitrate": 250177,
+    "qualityLabel": "360p",
+    "quality": "medium",
+    "qualityOrdinal": "QUALITY_ORDINAL_360P",
+    "contentLength": "19844234",
+    "projectionType": "RECTANGULAR"
+   },
+   {
+    "itag": 243,
+    "fps": 30,
+    "contentLength": "25547214",
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "height": 360,
+    "qualityOrdinal": "QUALITY_ORDINAL_360P",
+    "width": 640,
+    "approxDurationMs": "634566",
+    "bitrate": 506268,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "url": "https://stream.example.invalid/videoplayback?itag=243&source=youtube&mime=video%2Fwebm&rqh=1&clen=25547214&dur=634.566&c=VISIONOS&n=16",
+    "projectionType": "RECTANGULAR",
+    "quality": "medium",
+    "qualityLabel": "360p",
+    "averageBitrate": 322074
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "url": "https://stream.example.invalid/videoplayback?itag=396&source=youtube&mime=video%2Fmp4&rqh=1&clen=15379821&dur=634.566&c=VISIONOS&n=17",
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "approxDurationMs": "634566",
+    "height": 360,
+    "qualityOrdinal": "QUALITY_ORDINAL_360P",
+    "fps": 30,
+    "width": 640,
+    "averageBitrate": 193894,
+    "mimeType": "video/mp4; codecs=\"av01.0.01M.08\"",
+    "contentLength": "15379821",
+    "bitrate": 366327,
+    "quality": "medium",
+    "itag": 396,
+    "qualityLabel": "360p"
+   },
+   {
+    "quality": "small",
+    "qualityOrdinal": "QUALITY_ORDINAL_240P",
+    "itag": 133,
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 123877,
+    "mimeType": "video/mp4; codecs=\"avc1.4D4015\"",
+    "height": 240,
+    "bitrate": 245271,
+    "width": 426,
+    "url": "https://stream.example.invalid/videoplayback?itag=133&source=youtube&mime=video%2Fmp4&rqh=1&clen=9826041&dur=634.566&c=VISIONOS&n=18",
+    "fps": 30,
+    "contentLength": "9826041",
+    "qualityLabel": "240p",
+    "approxDurationMs": "634566"
+   },
+   {
+    "width": 426,
+    "qualityLabel": "240p",
+    "height": 240,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "averageBitrate": 132749,
+    "bitrate": 204954,
+    "contentLength": "10529818",
+    "projectionType": "RECTANGULAR",
+    "approxDurationMs": "634566",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "itag": 242,
+    "quality": "small",
+    "url": "https://stream.example.invalid/videoplayback?itag=242&source=youtube&mime=video%2Fwebm&rqh=1&clen=10529818&dur=634.566&c=VISIONOS&n=19",
+    "qualityOrdinal": "QUALITY_ORDINAL_240P",
+    "fps": 30
+   },
+   {
+    "width": 426,
+    "bitrate": 174441,
+    "approxDurationMs": "634566",
+    "mimeType": "video/mp4; codecs=\"av01.0.00M.08\"",
+    "contentLength": "7502521",
+    "averageBitrate": 94584,
+    "projectionType": "RECTANGULAR",
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "quality": "small",
+    "fps": 30,
+    "url": "https://stream.example.invalid/videoplayback?itag=395&source=youtube&mime=video%2Fmp4&rqh=1&clen=7502521&dur=634.566&c=VISIONOS&n=20",
+    "itag": 395,
+    "qualityLabel": "240p",
+    "height": 240,
+    "qualityOrdinal": "QUALITY_ORDINAL_240P"
+   },
+   {
+    "qualityOrdinal": "QUALITY_ORDINAL_144P",
+    "width": 256,
+    "url": "https://stream.example.invalid/videoplayback?itag=160&source=youtube&mime=video%2Fmp4&rqh=1&clen=4541422&dur=634.566&c=VISIONOS&n=21",
+    "height": 144,
+    "bitrate": 111324,
+    "itag": 160,
+    "qualityLabel": "144p",
+    "projectionType": "RECTANGULAR",
+    "contentLength": "4541422",
+    "approxDurationMs": "634566",
+    "averageBitrate": 57253,
+    "mimeType": "video/mp4; codecs=\"avc1.4D400C\"",
+    "fps": 30,
+    "quality": "tiny"
+   },
+   {
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "itag": 278,
+    "url": "https://stream.example.invalid/videoplayback?itag=278&source=youtube&mime=video%2Fwebm&rqh=1&clen=5475167&dur=634.566&c=VISIONOS&n=22",
+    "projectionType": "RECTANGULAR",
+    "contentLength": "5475167",
+    "approxDurationMs": "634566",
+    "bitrate": 105718,
+    "width": 256,
+    "averageBitrate": 69025,
+    "qualityLabel": "144p",
+    "fps": 30,
+    "quality": "tiny",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "height": 144,
+    "qualityOrdinal": "QUALITY_ORDINAL_144P"
+   },
+   {
+    "bitrate": 86719,
+    "quality": "tiny",
+    "itag": 394,
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 56479,
+    "qualityOrdinal": "QUALITY_ORDINAL_144P",
+    "width": 256,
+    "mimeType": "video/mp4; codecs=\"av01.0.00M.08\"",
+    "fps": 30,
+    "contentLength": "4479962",
+    "url": "https://stream.example.invalid/videoplayback?itag=394&source=youtube&mime=video%2Fmp4&rqh=1&clen=4479962&dur=634.566&c=VISIONOS&n=23",
+    "qualityLabel": "144p",
+    "approxDurationMs": "634566",
+    "height": 144,
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    }
+   },
+   {
+    "url": "https://stream.example.invalid/videoplayback?itag=139&source=youtube&mime=audio%2Fmp4&rqh=1&clen=3871021&dur=634.694&c=VISIONOS&n=24",
+    "loudnessDb": -4.709999,
+    "audioSampleRate": "22050",
+    "itag": 139,
+    "projectionType": "RECTANGULAR",
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "approxDurationMs": "634694",
+    "averageBitrate": 48792,
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50452,
+    "audioChannels": 2,
+    "quality": "tiny",
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "contentLength": "3871021"
+   },
+   {
+    "bitrate": 50450,
+    "quality": "tiny",
+    "xtags": "CggKA2RyYxIBMQ",
+    "url": "https://stream.example.invalid/videoplayback?itag=139&source=youtube&mime=audio%2Fmp4&rqh=1&clen=3871021&dur=634.694&c=VISIONOS&n=25",
+    "audioChannels": 2,
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "audioSampleRate": "22050",
+    "averageBitrate": 48792,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "contentLength": "3871021",
+    "approxDurationMs": "634694",
+    "loudnessDb": -5.1100006,
+    "projectionType": "RECTANGULAR",
+    "itag": 139,
+    "isDrc": true
+   },
+   {
+    "audioChannels": 2,
+    "averageBitrate": 129481,
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "audioSampleRate": "44100",
+    "url": "https://stream.example.invalid/videoplayback?itag=140&source=youtube&mime=audio%2Fmp4&rqh=1&clen=10271496&dur=634.624&c=VISIONOS&n=26",
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "contentLength": "10271496",
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "highReplication": true,
+    "bitrate": 130992,
+    "approxDurationMs": "634624",
+    "itag": 140,
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "loudnessDb": -4.709999
+   },
+   {
+    "itag": 140,
+    "audioSampleRate": "44100",
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "contentLength": "10271496",
+    "isDrc": true,
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "highReplication": true,
+    "averageBitrate": 129481,
+    "projectionType": "RECTANGULAR",
+    "bitrate": 130990,
+    "audioChannels": 2,
+    "url": "https://stream.example.invalid/videoplayback?itag=140&source=youtube&mime=audio%2Fmp4&rqh=1&clen=10271496&dur=634.624&c=VISIONOS&n=27",
+    "quality": "tiny",
+    "loudnessDb": -5.1100006,
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "xtags": "CggKA2RyYxIBMQ",
+    "approxDurationMs": "634624"
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "loudnessDb": -4.709999,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "approxDurationMs": "634601",
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "url": "https://stream.example.invalid/videoplayback?itag=249&source=youtube&mime=audio%2Fwebm&rqh=1&clen=3933552&dur=634.601&c=VISIONOS&n=28",
+    "averageBitrate": 49587,
+    "audioSampleRate": "48000",
+    "quality": "tiny",
+    "itag": 249,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "contentLength": "3933552",
+    "audioChannels": 2,
+    "bitrate": 58390
+   },
+   {
+    "url": "https://stream.example.invalid/videoplayback?itag=249&source=youtube&mime=audio%2Fwebm&rqh=1&clen=3955554&dur=634.601&c=VISIONOS&n=29",
+    "itag": 249,
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "audioChannels": 2,
+    "approxDurationMs": "634601",
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "audioSampleRate": "48000",
+    "contentLength": "3955554",
+    "projectionType": "RECTANGULAR",
+    "isDrc": true,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "loudnessDb": -5.1100006,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "bitrate": 58128,
+    "xtags": "CggKA2RyYxIBMQ",
+    "averageBitrate": 49865,
+    "quality": "tiny"
+   },
+   {
+    "quality": "tiny",
+    "loudnessDb": -4.709999,
+    "itag": 250,
+    "audioChannels": 2,
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "projectionType": "RECTANGULAR",
+    "contentLength": "5188673",
+    "audioSampleRate": "48000",
+    "averageBitrate": 65410,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "bitrate": 76129,
+    "approxDurationMs": "634601",
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "url": "https://stream.example.invalid/videoplayback?itag=250&source=youtube&mime=audio%2Fwebm&rqh=1&clen=5188673&dur=634.601&c=VISIONOS&n=30"
+   },
+   {
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "averageBitrate": 65809,
+    "quality": "tiny",
+    "bitrate": 75820,
+    "audioChannels": 2,
+    "audioSampleRate": "48000",
+    "url": "https://stream.example.invalid/videoplayback?itag=250&source=youtube&mime=audio%2Fwebm&rqh=1&clen=5220363&dur=634.601&c=VISIONOS&n=31",
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "approxDurationMs": "634601",
+    "projectionType": "RECTANGULAR",
+    "contentLength": "5220363",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "isDrc": true,
+    "xtags": "CggKA2RyYxIBMQ",
+    "itag": 250,
+    "loudnessDb": -5.1100006
+   },
+   {
+    "contentLength": "10206682",
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "projectionType": "RECTANGULAR",
+    "audioSampleRate": "48000",
+    "approxDurationMs": "634601",
+    "bitrate": 144306,
+    "quality": "tiny",
+    "audioChannels": 2,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "url": "https://stream.example.invalid/videoplayback?itag=251&source=youtube&mime=audio%2Fwebm&rqh=1&clen=10206682&dur=634.601&c=VISIONOS&n=32",
+    "averageBitrate": 128668,
+    "loudnessDb": -4.709999,
+    "itag": 251
+   },
+   {
+    "averageBitrate": 129433,
+    "loudnessDb": -5.1100006,
+    "xtags": "CggKA2RyYxIBMQ",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 144327,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "isDrc": true,
+    "trackAbsoluteLoudnessLkfs": -19.11,
+    "audioChannels": 2,
+    "url": "https://stream.example.invalid/videoplayback?itag=251&source=youtube&mime=audio%2Fwebm&rqh=1&clen=10267329&dur=634.601&c=VISIONOS&n=33",
+    "contentLength": "10267329",
+    "quality": "tiny",
+    "approxDurationMs": "634601",
+    "projectionType": "RECTANGULAR",
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "itag": 251,
+    "audioSampleRate": "48000"
+   }
+  ],
+  "serverAbrStreamingUrl": "https://stream.example.invalid/videoplayback?source=youtube&rqh=1&c=VISIONOS&n=34",
+  "expiresInSeconds": "21540"
+ },
+ "playbackTracking": {
+  "videostatsDelayplayUrl": {
+   "baseUrl": "https://stream.example.invalid/api/stats/delayplay?docid=video000001&n=35"
+  },
+  "videostatsWatchtimeUrl": {
+   "baseUrl": "https://stream.example.invalid/api/stats/watchtime?docid=video000001&n=36"
+  },
+  "atrUrl": {
+   "elapsedMediaTimeSeconds": 5,
+   "baseUrl": "https://stream.example.invalid/api/stats/atr?c=VISIONOS&docid=video000001&n=37"
+  },
+  "videostatsPlaybackUrl": {
+   "baseUrl": "https://stream.example.invalid/api/stats/playback?docid=video000001&n=38"
+  },
+  "videostatsScheduledFlushWalltimeSeconds": [
+   10,
+   20,
+   30
+  ],
+  "videostatsDefaultFlushIntervalSeconds": 300,
+  "qoeUrl": {
+   "baseUrl": "https://stream.example.invalid/api/stats/qoe?docid=video000001&n=39"
+  },
+  "ptrackingUrl": {
+   "baseUrl": "https://example.invalid/3"
+  }
+ },
+ "responseContext": {
+  "responseId": "responseId E",
+  "maxAgeSeconds": 0
+ },
+ "adBreakHeartbeatParams": "adBreakHeartbeatParams F",
+ "videoDetails": {
+  "keywords": [
+   "keywords G",
+   "keywords H",
+   "4K"
+  ],
+  "shortDescription": "shortDescription I",
+  "allowRatings": true,
+  "isLiveContent": false,
+  "thumbnail": {
+   "thumbnails": [
+    {
+     "url": "https://i.ytimg.com/vi/video000001/mqdefault.jpg",
+     "height": 180,
+     "width": 320
+    },
+    {
+     "width": 1280,
+     "url": "https://i.ytimg.com/vi/video000001/hq720.jpg",
+     "height": 720
+    }
+   ]
+  },
+  "isOwnerViewing": false,
+  "isTvfilmVideo": false,
+  "author": "author J",
+  "isCrawlable": true,
+  "isUnpluggedCorpus": false,
+  "title": "title K",
+  "videoId": "video000001",
+  "isPrivate": false,
+  "viewCount": "23706898",
+  "lengthSeconds": "635",
+  "channelId": "UCchannel000000000000001"
+ },
+ "playabilityStatus": {
+  "playableInEmbed": true,
+  "status": "OK"
+ }
+}

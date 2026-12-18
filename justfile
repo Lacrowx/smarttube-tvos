@@ -84,6 +84,10 @@ test-ui-one id:
 pull-journal from="tv":
     cd {{root}} && scripts/pull-journal.py "{{from}}" "{{sim}}"
 
+# turn an entry `just pull-journal` marks as kept into a cleaned test fixture: `just fixture 42 subscriptions`
+fixture entry name:
+    cd {{root}} && scripts/make-fixture.py "{{entry}}" "{{name}}"
+
 # show that the change's new or changed unit tests fail without it and pass with it: `just prove-red` (working tree) or `just prove-red <commit>`
 prove-red commit="":
     cd {{root}} && scripts/prove-red.sh "{{sim}}" {{commit}}

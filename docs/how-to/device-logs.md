@@ -70,6 +70,17 @@ It copies the journal to `~/DevTemp/smarttube/journal`, unpacks the answers and 
 tokens are never in it, and session IDs, account names and IP addresses are removed, but the answers show
 what was watched: keep them out of the repository.
 
+To turn an answer the app got wrong into a test, make a fixture of it:
+
+```bash
+just fixture 42 subscriptions
+```
+
+It writes `SmartTubeCore/Tests/SmartTubeCoreTests/Fixtures/subscriptions.json`: the same structure with
+made-up texts, IDs and links, and long lists cut to a few items of each kind. It prints the texts it kept
+(counts, dates, words the parsers look for). Read those and the file before committing it, above all when
+the answer was a signed-in one. `RecordedAnswerTests` shows how a test uses a fixture.
+
 ## `AGENT-POST-RUN-CHECK` marker
 
 Tests that require log inspection after every run carry a structured comment block at the top of

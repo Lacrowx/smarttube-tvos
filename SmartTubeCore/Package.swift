@@ -21,6 +21,7 @@ let package = Package(
             name: "SmartTubeCoreTests",
             dependencies: ["SmartTubeCore"],
             path: "Tests/SmartTubeCoreTests",
+            resources: [.copy("Fixtures")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]
