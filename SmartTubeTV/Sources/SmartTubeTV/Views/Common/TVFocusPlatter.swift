@@ -28,6 +28,16 @@ extension View {
     }
 }
 
+/// The system toggle with its label in the label colour (`platterLabelColor`), not the accent
+/// colour a toggle gives its label.
+struct PlatterLabelToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        // `.automatic`: the inner toggle would otherwise take this style again.
+        Toggle(isOn: configuration.$isOn) { configuration.label.platterLabelColor() }
+            .toggleStyle(.automatic)
+    }
+}
+
 private struct PlatterLabelColor: ViewModifier {
     @Environment(\.isFocused) private var isFocused
 

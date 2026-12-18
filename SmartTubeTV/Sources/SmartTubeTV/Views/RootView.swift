@@ -89,6 +89,7 @@ struct MainTVTabView: View {
                                 \.openSettingsChoice, OpenSettingsChoiceAction { settingsPath.append(.choice($0)) }
                             )
                             .id(settingsStackID)
+                            .toggleStyle(PlatterLabelToggleStyle())
                     } else {
                         NavigationStack(path: path(for: section)) {
                             destination(for: section).appRoutes(path(for: section))

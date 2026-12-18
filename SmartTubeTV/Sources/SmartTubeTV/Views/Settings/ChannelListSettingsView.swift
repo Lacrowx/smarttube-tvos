@@ -29,6 +29,7 @@ struct ChannelListSettingsView: View {
                             channels.removeValue(forKey: channelId)
                         } label: {
                             Text(verbatim: channelTitle.isEmpty ? channelId : channelTitle)  // verbatim: a name
+                                .platterLabelColor()
                         }
                         .accessibilityIdentifier(AccessibilityID.settingsChannelRow(channelId))
                     }

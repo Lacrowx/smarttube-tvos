@@ -23,7 +23,9 @@ struct PlaybackCheckSections: View {
                     if model.network == .running { ProgressView() }
                 } label: {
                     Label(
-                        model.network == .idle ? "Check YouTube" : "Check Again", systemImage: AppSymbol.playbackCheck)
+                        model.network == .idle ? "Check YouTube" : "Check Again", systemImage: AppSymbol.playbackCheck
+                    )
+                    .platterLabelColor()
                 }
             }
             .disabled(model.network == .running)
@@ -50,18 +52,21 @@ private struct FindingRow: View {
         Button {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                LabeledContent(LocalizedStringKey(finding.title)) {
+                LabeledContent {
                     HStack(spacing: 12) {
                         Text(finding.value)
                         if let symbol {
                             Image(systemName: symbol).foregroundStyle(color)
                         }
                     }
+                } label: {
+                    Text(LocalizedStringKey(finding.title)).platterLabelColor()
                 }
                 if let detail = finding.detail {
                     Text(detail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .platterLabelColor()
                 }
             }
         }

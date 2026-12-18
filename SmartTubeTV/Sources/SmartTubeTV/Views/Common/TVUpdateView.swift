@@ -233,6 +233,7 @@ private struct TVUpdateCheckRow: View {
                 }
             } label: {
                 Label("Check for Updates", systemImage: AppSymbol.update)
+                    .platterLabelColor()
             }
         }
         .accessibilityIdentifier(AccessibilityID.settingsCheckForUpdates)

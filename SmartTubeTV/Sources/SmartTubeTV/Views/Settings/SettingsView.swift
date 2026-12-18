@@ -73,10 +73,10 @@ public struct SettingsView: View {
     var parentalControlsSection: some View {
         Section {
             if store.settings.settingsPINHash == nil {
-                Button("Set PIN") { parentalControlsSheetMode = .set }
+                settingsButton("Set PIN") { parentalControlsSheetMode = .set }
                     .accessibilityIdentifier("settings.setPINButton")
             } else {
-                Button("Change PIN") { parentalControlsSheetMode = .change }
+                settingsButton("Change PIN") { parentalControlsSheetMode = .change }
                     .accessibilityIdentifier("settings.changePINButton")
                 destructiveRow("Remove PIN") { parentalControlsSheetMode = .remove }
                     .accessibilityIdentifier("settings.removePINButton")
@@ -112,7 +112,7 @@ public struct SettingsView: View {
                         Button("Cancel", role: .cancel) {}
                     }
             } else {
-                Button("Sign in with Google") { showSignIn = true }
+                settingsButton("Sign in with Google") { showSignIn = true }
                     .accessibilityIdentifier("settings.signInButton")
                     .sheet(isPresented: $showSignIn) { SignInView() }
             }
@@ -378,6 +378,7 @@ public struct SettingsView: View {
                 showGithubQR = true
             } label: {
                 Label("View on GitHub", systemImage: AppSymbol.sourceCode)
+                    .platterLabelColor()
             }
             // It also removes the PIN, the excluded and blocked channels and the speeds per channel.
             destructiveRow("Reset All Settings") { confirmReset = true }
@@ -396,6 +397,11 @@ public struct SettingsView: View {
     }
 
     // MARK: - Helpers
+
+    /// An action row, its label in the label colour like a toggle's, not in the accent colour.
+    private func settingsButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).platterLabelColor() }
+    }
 
     /// A destructive action row. On tvOS the red label would sit on the white focus platter
     /// (pink on white), so it is red only while unfocused.
