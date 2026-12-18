@@ -406,8 +406,7 @@ extension InnerTubeAPI {
             }
         }
         walk(json)
-        var seen: Set<TimeInterval> = []
-        return chapters.sorted { $0.startTime < $1.startTime }.filter { seen.insert($0.startTime).inserted }
+        return chapters.sorted { $0.startTime < $1.startTime }.oncePerStartTime()
     }
 
     /// Finds the comments continuation token inside the `engagementPanels` of a

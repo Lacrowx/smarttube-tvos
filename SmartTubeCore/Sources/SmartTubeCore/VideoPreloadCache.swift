@@ -340,8 +340,10 @@ public actor VideoPreloadCache {
     public func consume(videoId: String) -> CachedVideoData {
         // Warm up from disk. Disk entries use storedAt: .distantPast so SWR treats them as stale and revalidates.
         if nextInfoCache[videoId] == nil,
-            let fromDisk = disk.load(NextInfo.self, videoId: videoId, dataType: "nextInfo")
+            var fromDisk = disk.load(NextInfo.self, videoId: videoId, dataType: "nextInfo")
         {
+            // Up to 6.1.1 Beta 1 each chapter was saved twice, and files here have no expiry.
+            fromDisk.chapters = fromDisk.chapters.oncePerStartTime()
             nextInfoCache[videoId] = CacheEntry(value: fromDisk, storedAt: .distantPast, ttl: Self.nextInfoTTL)
         }
         if endCardsCache[videoId] == nil,

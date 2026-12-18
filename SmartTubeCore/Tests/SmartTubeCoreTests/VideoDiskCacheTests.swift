@@ -42,6 +42,20 @@ final class VideoDiskCacheTests {
         #expect(loaded?.likeStatus == .like)
     }
 
+    @Test("Chapters an earlier version saved twice come back once")
+    func doubledChaptersComeBackOnce() async {
+        let disk = makeTempCache()
+        let chapters = [("Intro", 0.0), ("Intro", 0.0), ("Quiz", 90.0), ("Quiz", 90.0), ("Quiz", 300.0)]
+            .map { Chapter(title: $0.0, startTime: $0.1) }
+        disk.store(
+            NextInfo(relatedVideos: [], likeStatus: .none, chapters: chapters), videoId: "v1", dataType: "nextInfo")
+        disk.waitForWrites()
+
+        let cached = await VideoPreloadCache(disk: disk, monitorsNetworkPath: false).consume(videoId: "v1")
+
+        #expect(cached.nextInfo?.chapters.map(\.startTime) == [0, 90, 300])
+    }
+
     @Test("SponsorSegments round-trip through disk")
     func sponsorSegmentsRoundTrip() {
         let cache = makeTempCache()

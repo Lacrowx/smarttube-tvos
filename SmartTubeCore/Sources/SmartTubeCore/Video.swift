@@ -151,6 +151,13 @@ public struct Chapter: Identifiable, Hashable, Sendable, Codable {
     }
 }
 
+extension [Chapter] {
+    func oncePerStartTime() -> [Chapter] {
+        var seen: Set<TimeInterval> = []
+        return filter { seen.insert($0.startTime).inserted }
+    }
+}
+
 // MARK: - Convenience helpers
 
 public extension Video {

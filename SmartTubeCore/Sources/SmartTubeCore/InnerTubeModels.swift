@@ -14,7 +14,7 @@ public enum LikeStatus: Sendable, Codable {
 public struct NextInfo: Sendable, Codable {
     public let relatedVideos: [Video]
     public let likeStatus: LikeStatus
-    public let chapters: [Chapter]
+    public var chapters: [Chapter]
     /// Whether the account subscribes to the video's channel, when the signed-in response says;
     /// `nil` signed out or when it doesn't (see `InnerTubeAPI.parseSubscribed`).
     public var isSubscribed: Bool?
