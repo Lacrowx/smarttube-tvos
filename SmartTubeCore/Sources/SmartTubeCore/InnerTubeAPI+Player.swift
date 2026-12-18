@@ -48,7 +48,8 @@ extension InnerTubeAPI {
             "cpn": cpn,
         ]
         if final { params["final"] = "1" }
-        await pingStatsEndpoint("playback", session: session, params: params)
+        await pingStatsEndpoint(
+            "playback", session: session, params: params, visitorData: trackingURLs?.visitorData)
         tubeLog.notice(
             "reportPlaybackStarted: videoId=\(videoId, privacy: .public) cpn=\(cpn.prefix(4), privacy: .public)… cmt=\(Int(startPosition))s final=\(final, privacy: .public)"
         )
@@ -86,7 +87,8 @@ extension InnerTubeAPI {
             "cpn": cpn,
         ]
         if final { params["final"] = "1" }
-        await pingStatsEndpoint("watchtime", session: session, params: params)
+        await pingStatsEndpoint(
+            "watchtime", session: session, params: params, visitorData: trackingURLs?.visitorData)
         tubeLog.notice(
             "reportWatchtime: videoId=\(videoId, privacy: .public) st=\(Int(segmentStart))s et=\(Int(segmentEnd))s final=\(final, privacy: .public)"
         )
@@ -107,13 +109,14 @@ extension InnerTubeAPI {
         }
         do {
             let sts = await fetchSignatureTimestampIfNeeded()
+            let visitorData = homeVisitorData
             let body = playerBody(
-                .tv, videoId: videoId, visitorDataInClient: true, wantsHTML5: true, signatureTimestamp: sts)
+                .tv, videoId: videoId, visitorData: visitorData, wantsHTML5: true, signatureTimestamp: sts)
             // The caller cancels this when the player request finds the network blocked;
             // don't send the /player request after that.
             try Task.checkCancellation()
             let data = try await send(profile: .tv, endpoint: "player", body: body)
-            guard let tracking = PlayerAnswer(data).trackingURLs else {
+            guard var tracking = PlayerAnswer(data).trackingURLs else {
                 tubeLog.notice(
                     "fetchAuthenticatedTrackingURLs: no tracking data in TV player response for \(videoId, privacy: .public)"
                 )
@@ -121,6 +124,7 @@ extension InnerTubeAPI {
             }
             tubeLog.notice(
                 "fetchAuthenticatedTrackingURLs: account-bound URLs obtained for \(videoId, privacy: .public)")
+            tracking.visitorData = visitorData
             return tracking
         } catch {
             tubeLog.error(
@@ -193,7 +197,8 @@ extension InnerTubeAPI {
     private func pingStatsEndpoint(
         _ endpoint: String,
         session: TrackingSession,
-        params: [String: String]
+        params: [String: String],
+        visitorData: String?
     ) async {
         guard let url = Self.statsURL(endpoint, session: session, params: params) else {
             tubeLog.error("pingStatsEndpoint: failed to build URL for \(endpoint, privacy: .public)")
@@ -207,8 +212,8 @@ extension InnerTubeAPI {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             activeChannel.apply(to: &request)
         }
-        if let vd = visitorData {
-            request.setValue(vd, forHTTPHeaderField: "X-Goog-Visitor-Id")
+        if let visitorData = visitorData ?? homeVisitorData {
+            request.setValue(visitorData, forHTTPHeaderField: "X-Goog-Visitor-Id")
         }
         await sendTrackingRequest(request, url: url)
     }

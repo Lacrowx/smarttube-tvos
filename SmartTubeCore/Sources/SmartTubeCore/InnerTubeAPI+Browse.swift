@@ -20,7 +20,7 @@ extension InnerTubeAPI {
     /// specific device/session.
     func updateVisitorData(_ value: String?) {
         guard let value else { return }
-        visitorData = value
+        homeVisitorData = value
     }
 
     // MARK: - Home
@@ -32,8 +32,8 @@ extension InnerTubeAPI {
         let isAuth = authToken != nil
         var body = makeBody(
             client: isAuth ? .tv : .web,
-            continuationToken: continuationToken,
-            includeVisitorData: true)
+            continuationToken: continuationToken)
+        body["visitorData"] = homeVisitorData
         if continuationToken == nil {
             body["browseId"] = "FEwhat_to_watch"
         }

@@ -15,18 +15,28 @@ extension InnerTubeAPI {
         }
     }
 
-    private func requestPlayerInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo {
-        guard !client.isSignedIn else { return try await sendPlayerRequest(videoId: videoId, client: client) }
-        return try await withIPv4Fallback { try await sendPlayerRequest(videoId: videoId, client: client) }
+    /// Asks in the session the app has, read once, so a session change doesn't mix two in a request.
+    private func requestPlayerInfo(
+        videoId: String, client: PlayerClient, in session: WatchPageSession? = nil
+    ) async throws -> PlayerInfo {
+        guard !client.isSignedIn else {
+            return try await sendPlayerRequest(videoId: videoId, client: client, visitorData: nil)
+        }
+        let visitorData = client.wantsHTML5 ? (session ?? playerSession)?.visitorData ?? homeVisitorData : nil
+        return try await withIPv4Fallback {
+            try await sendPlayerRequest(videoId: videoId, client: client, visitorData: visitorData)
+        }
     }
 
-    private func sendPlayerRequest(videoId: String, client: PlayerClient) async throws -> PlayerInfo {
+    private func sendPlayerRequest(
+        videoId: String, client: PlayerClient, visitorData: String?
+    ) async throws -> PlayerInfo {
         // androidVR sends the timestamp when it is known, but plays without it.
         let timestamp = client == .androidVR ? await fetchSignatureTimestampIfNeeded() : client.signatureTimestamp
         let body = playerBody(
-            client.profile, videoId: videoId, visitorDataInClient: client.wantsHTML5 && !client.isSignedIn,
-            wantsHTML5: client.wantsHTML5, signatureTimestamp: timestamp)
-        let data = try await send(profile: client.profile, endpoint: "player", body: body)
+            client.profile, videoId: videoId, visitorData: visitorData, wantsHTML5: client.wantsHTML5,
+            signatureTimestamp: timestamp)
+        let data = try await send(profile: client.profile, endpoint: "player", body: body, visitorData: visitorData)
         return try await parsed(data) {
             try self.parsePlayerInfo(from: $0, videoId: videoId, acceptsSignatureCipher: client.isSignedIn)
         }
@@ -34,22 +44,36 @@ extension InnerTubeAPI {
 
     // MARK: - visionOS's session
 
-    /// visionOS needs the session of a watch page, a full HTML download, so a seeded one is reused until
-    /// `visitorData` changes (network switch, browse response) or YouTube rejects it.
+    /// visionOS needs the session of a watch page, a full HTML download, so a seeded one is reused
+    /// until it gets old, the network changes or YouTube rejects it.
     private func fetchPlayerInfoWithSeededSession(videoId: String) async throws -> PlayerInfo {
-        let reusingSession = visitorData != nil && visitorData == visionOSSeededVisitorData
-        if !reusingSession {
-            await seedVisionOSSession(videoId: videoId)
+        guard let session = playerSession, session.isFresh else {
+            let change = networkChanges
+            keep(await seededWatchPageSession(videoId: videoId), loadedAt: change)
+            return try await requestPlayerInfo(videoId: videoId, client: .visionOS)
         }
         do {
-            return try await requestPlayerInfo(videoId: videoId, client: .visionOS)
-        } catch let error where reusingSession && !Task.isCancelled {
+            return try await requestPlayerInfo(videoId: videoId, client: .visionOS, in: session)
+        } catch let error where !Task.isCancelled {
             // A refused network refuses the new session too: asking again only adds requests.
-            if case APIError.ipBlocked = error { throw error }
-            tubeLog.notice("VisionOS reused session failed (\(error.localizedDescription)) — reseeding")
-            await seedVisionOSSession(videoId: videoId)
-            return try await requestPlayerInfo(videoId: videoId, client: .visionOS)
+            if case APIError.ipBlocked = error {
+                playerSession?.wasBlocked = true
+                throw error
+            }
+            tubeLog.notice("player session failed (\(error.localizedDescription)) — trying a new one")
+            let change = networkChanges
+            let newSession = await seededWatchPageSession(videoId: videoId)
+            let info = try await requestPlayerInfo(videoId: videoId, client: .visionOS, in: newSession)
+            // Kept only now that it did better: an unavailable video fails in any session, and the
+            // old one still works for the others.
+            keep(newSession, loadedAt: change)
+            return info
         }
+    }
+
+    /// A page that didn't load, or loaded before the network changed, replaces nothing.
+    private func keep(_ session: WatchPageSession?, loadedAt change: Int) {
+        if let session, change == networkChanges { playerSession = session }
     }
 
     // MARK: - iOSProducer's manifest

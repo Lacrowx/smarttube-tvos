@@ -33,20 +33,18 @@ extension InnerTubeAPI {
 
     // MARK: - YouTube webpage session seeding
 
-    /// Establishes the same anonymous YouTube session that current yt-dlp creates
+    /// The same anonymous YouTube session that current yt-dlp creates
     /// before its JS-less VisionOS player request. The watch-page response seeds
     /// youtube.com cookies and exposes visitorData required to avoid false
     /// `LOGIN_REQUIRED` bot-detection responses on otherwise public videos.
-    func seedVisionOSSession(videoId: String) async {
-        guard let html = try? await loadWatchPage(videoId: videoId) else { return }
-
-        if let value = extractYouTubeVisitorData(from: html) {
-            visitorData = value
-            visionOSSeededVisitorData = value
-            tubeLog.notice("VisionOS session seeded (visitorData len=\(value.count, privacy: .public))")
-            return
+    func seededWatchPageSession(videoId: String) async -> WatchPageSession? {
+        guard let html = try? await loadWatchPage(videoId: videoId) else { return nil }
+        guard let value = extractYouTubeVisitorData(from: html) else {
+            tubeLog.notice("player session: watch page loaded without visitorData")
+            return nil
         }
-        tubeLog.notice("VisionOS session watch page loaded without visitorData")
+        tubeLog.notice("player session seeded (visitorData len=\(value.count, privacy: .public))")
+        return WatchPageSession(visitorData: value)
     }
 
     /// The anonymous watch page for `videoId`, with the consent cookie.
@@ -75,29 +73,23 @@ extension InnerTubeAPI {
 
     // MARK: - Body builders
 
-    func makeBody(
-        client profile: ClientProfile, continuationToken: String? = nil, includeVisitorData: Bool = false
-    ) -> [String: Any] {
+    func makeBody(client profile: ClientProfile, continuationToken: String? = nil) -> [String: Any] {
         var body: [String: Any] = ["context": profile.context]
         if let token = continuationToken {
             body["continuation"] = token
         }
-        if includeVisitorData, let visitor = visitorData {
-            body["visitorData"] = visitor
-        }
         return body
     }
 
-    /// A `/player` body: the profile's context (with the stored `visitorData` in its client
-    /// when `visitorDataInClient`), the video, the content checks, and — when `wantsHTML5` —
+    /// A `/player` body: the profile's context (with `visitorData` in its client), the video, the content checks, and — when `wantsHTML5` —
     /// `playbackContext.contentPlaybackContext` with `html5Preference` and the
     /// `signatureTimestamp` when known.
     func playerBody(
-        _ profile: ClientProfile, videoId: String, visitorDataInClient: Bool = false, wantsHTML5: Bool = false,
+        _ profile: ClientProfile, videoId: String, visitorData: String? = nil, wantsHTML5: Bool = false,
         signatureTimestamp: Int? = nil
     ) -> [String: Any] {
         var context = profile.context
-        if visitorDataInClient, let visitorData, var client = context["client"] as? [String: Any] {
+        if let visitorData, var client = context["client"] as? [String: Any] {
             client["visitorData"] = visitorData
             context["client"] = client
         }
@@ -115,8 +107,10 @@ extension InnerTubeAPI {
     /// Sends `body` to `endpoint` as `profile`'s client and returns the JSON response.
     /// A 401 on a request that carried the TV sign-in asks `tokenRefresher` for a new token
     /// and retries once with it.
-    func send(profile: ClientProfile, endpoint: String, body: [String: Any]) async throws -> sending [String: Any] {
-        try await sendRecorded(profile: profile, endpoint: endpoint, body: body).json
+    func send(
+        profile: ClientProfile, endpoint: String, body: [String: Any], visitorData: String? = nil
+    ) async throws -> sending [String: Any] {
+        try await sendRecorded(profile: profile, endpoint: endpoint, body: body, visitorData: visitorData).json
     }
 
     /// A JSON answer and its entry in the journal.
@@ -126,7 +120,9 @@ extension InnerTubeAPI {
     }
 
     /// `send`, for a caller that tells the journal what its parser made of the answer (`parsedFeed`).
-    func sendRecorded(profile: ClientProfile, endpoint: String, body: [String: Any]) async throws -> sending Answer {
+    func sendRecorded(
+        profile: ClientProfile, endpoint: String, body: [String: Any], visitorData: String? = nil
+    ) async throws -> sending Answer {
         let token: String?
         switch profile.auth {
         case .none: token = nil
@@ -137,7 +133,8 @@ extension InnerTubeAPI {
         }
         let bodyData = try JSONSerialization.data(withJSONObject: body)
         do {
-            return try await sendOnce(profile: profile, endpoint: endpoint, body: bodyData, token: token)
+            return try await sendOnce(
+                profile: profile, endpoint: endpoint, body: bodyData, token: token, visitorData: visitorData)
         } catch APIError.httpError(401) where token != nil {
             guard let rejected = token, let refresher = tokenRefresher, let fresh = await refresher(rejected) else {
                 throw APIError.httpError(401)
@@ -146,14 +143,17 @@ extension InnerTubeAPI {
                 "/\(endpoint, privacy: .public) [\(profile.label, privacy: .public)] 401 — retrying once with a refreshed token"
             )
             authToken = fresh
-            return try await sendOnce(profile: profile, endpoint: endpoint, body: bodyData, token: fresh)
+            return try await sendOnce(
+                profile: profile, endpoint: endpoint, body: bodyData, token: fresh, visitorData: visitorData)
         }
     }
 
     /// The request `send` makes: the profile's host, key (unless signed in) and headers, the
-    /// stored `visitorData` header when the profile sends one, and the Bearer token with the
+    /// `visitorData` header when the profile sends one, and the Bearer token with the
     /// selected Brand Account.
-    func makeRequest(profile: ClientProfile, endpoint: String, body: Data, token: String?) throws -> URLRequest {
+    func makeRequest(
+        profile: ClientProfile, endpoint: String, body: Data, token: String?, visitorData: String? = nil
+    ) throws -> URLRequest {
         guard
             var comps = URLComponents(
                 url: profile.baseURL.appendingPathComponent(endpoint), resolvingAgainstBaseURL: false)
@@ -181,9 +181,10 @@ extension InnerTubeAPI {
     }
 
     private func sendOnce(
-        profile: ClientProfile, endpoint: String, body: Data, token: String?
+        profile: ClientProfile, endpoint: String, body: Data, token: String?, visitorData: String?
     ) async throws -> sending Answer {
-        let request = try makeRequest(profile: profile, endpoint: endpoint, body: body, token: token)
+        let request = try makeRequest(
+            profile: profile, endpoint: endpoint, body: body, token: token, visitorData: visitorData)
         let label = "\(LoadGeneration.logPrefix)/\(endpoint) [\(profile.label)]"
         let call = journal.call(endpoint, client: profile.label)
         tubeLog.notice("POST \(label, privacy: .public) auth=\(token != nil ? "yes" : "no", privacy: .public)")

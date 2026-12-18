@@ -15,10 +15,12 @@ public actor InnerTubeAPI {
     // MARK: - Configuration
 
     let session: URLSession
-    var visitorData: String?
-    /// The `visitorData` the last VisionOS watch-page seed produced. While it still equals
-    /// `visitorData`, VisionOS requests reuse that session instead of loading the page again.
-    var visionOSSeededVisitorData: String?
+    /// The session of the Home feed, from its latest answer. The signed-in stats requests use it too.
+    var homeVisitorData: String?
+    /// The session of the signed-out player requests.
+    var playerSession: WatchPageSession?
+    /// Goes up with each network change: a session loaded before one is tied to the old address.
+    var networkChanges = 0
     var authToken: String?
     /// Asked for a new token when a signed-in TV request comes back 401 with the token it
     /// carried (`setTokenRefresher`).
@@ -57,14 +59,14 @@ public actor InnerTubeAPI {
     /// (`fetchComments` uses it instead of fetching `/next` again).
     var commentsTokens: [String: (token: String, fetchedAt: Date)] = [:]
 
-    /// The current visitor data identifier (from the most recent InnerTube response). Tests read it.
-    func currentVisitorData() -> String? { visitorData }
+    /// The player requests' session. Tests read it.
+    func currentVisitorData() -> String? { playerSession?.visitorData }
 
     // MARK: - Network path monitoring
     //
-    // Resets `visitorData` when the network path changes (VPN connect/disconnect,
-    // WiFi switch, cellular handover). A fresh visitorData is issued on the next
-    // browse request and is tied to the new IP context, avoiding UNPLAYABLE responses
+    // Resets the sessions when the network path changes (VPN connect/disconnect,
+    // WiFi switch, cellular handover). Fresh ones are issued on the next
+    // requests and are tied to the new IP context, avoiding UNPLAYABLE responses
     // caused by session/IP mismatch after a network transition.
     nonisolated private let pathMonitor = NWPathMonitor()
     private var lastPathStatus: NWPath.Status?
@@ -117,7 +119,7 @@ public actor InnerTubeAPI {
     // MARK: - Private: Network path handler
 
     private func handlePathUpdate(_ path: NWPath) {
-        // Only reset visitorData when transitioning between satisfied states
+        // Only reset the sessions when transitioning between satisfied states
         // (e.g. VPN connect, WiFi switch). Ignore transient unsatisfied -> satisfied
         // on first start by comparing to the previously recorded status.
         let prev = lastPathStatus
@@ -125,7 +127,9 @@ public actor InnerTubeAPI {
         pathHasIPv6 = path.supportsIPv6
         pathHasIPv4 = path.supportsIPv4
         guard path.status == .satisfied, prev == .satisfied else { return }
-        visitorData = nil
+        homeVisitorData = nil
+        playerSession = nil
+        networkChanges += 1
         ipv4PreferredUntil = nil
         ipv4SkippedUntil = nil
         tubeLog.notice("visitorData cleared — network path changed (VPN/WiFi transition)")

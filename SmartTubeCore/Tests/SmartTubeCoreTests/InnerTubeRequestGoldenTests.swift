@@ -66,7 +66,7 @@ private final class GoldenURLProtocol: URLProtocol, @unchecked Sendable {
 }
 
 extension InnerTubeAPI {
-    fileprivate func setVisitorDataForGoldenTests(_ value: String?) { visitorData = value }
+    fileprivate func setVisitorDataForGoldenTests(_ value: String?) { homeVisitorData = value }
 }
 
 @Suite("InnerTube requests per client", .serialized)

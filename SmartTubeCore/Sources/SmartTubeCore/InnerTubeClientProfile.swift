@@ -39,7 +39,7 @@ struct ClientProfile: Sendable {
     let compactResponse: Bool
     /// User agent, client name and version, Origin.
     let headers: [String: String]
-    /// Sends the stored `visitorData` as `X-Goog-Visitor-Id`.
+    /// Sends its `visitorData` as `X-Goog-Visitor-Id`.
     let sendsVisitorIdHeader: Bool
     let auth: Auth
     let client: [String: ContextValue]

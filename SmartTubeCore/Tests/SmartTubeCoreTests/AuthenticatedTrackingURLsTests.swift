@@ -198,6 +198,31 @@ struct AuthenticatedTrackingURLsTests {
         #expect(auth == "Bearer fake-token")
     }
 
+    @Test("a ping goes out in the session its addresses came from, also after Home has a new one")
+    func pingKeepsItsSession() async {
+        let address = "https://www.youtube.com/api/stats/watchtime?ei=E&vm=V&of=O"
+        StubURLProtocol.responses = [
+            "youtube.com/": (200, Data("\"STS\":12345".utf8)),
+            "youtubei/v1/player": (
+                200,
+                Data(
+                    #"{"playbackTracking": {"videostatsPlaybackUrl": {"baseUrl": "\#(address)"}, "videostatsWatchtimeUrl": {"baseUrl": "\#(address)"}}}"#
+                        .utf8)
+            ),
+            "api/stats/playback": (200, Data()),
+        ]
+        StubURLProtocol.capturedHeaders = [:]
+        let api = makeAPI()
+        await api.updateVisitorData("at-load")
+        let urls = await api.fetchAuthenticatedTrackingURLs(videoId: "v")
+        await api.updateVisitorData("after-refresh")
+
+        await api.reportPlaybackStarted(
+            videoId: "v", cpn: "cpn", trackingURLs: urls, lengthSeconds: 10, startPosition: 0)
+
+        #expect(StubURLProtocol.capturedHeaders["api/stats/playback"]?["X-Goog-Visitor-Id"] == "at-load")
+    }
+
     // MARK: - Stats URL construction (Android parity)
 
     private static func session() -> InnerTubeAPI.TrackingSession {

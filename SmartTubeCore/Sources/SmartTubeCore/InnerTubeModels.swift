@@ -116,6 +116,14 @@ public struct PlaybackTrackingURLs: Sendable {
     public let playbackURL: URL
     /// Fire periodically during playback and on stop — records watched intervals.
     public let watchtimeURL: URL
+    /// The session of the signed-in request that got these addresses; the pings to them carry it too.
+    /// nil for a signed-out answer's, which YouTube credits to nobody.
+    var visitorData: String?
+
+    public init(playbackURL: URL, watchtimeURL: URL) {
+        self.playbackURL = playbackURL
+        self.watchtimeURL = watchtimeURL
+    }
 }
 
 public struct PlayerInfo: Sendable {

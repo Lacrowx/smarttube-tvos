@@ -11,15 +11,20 @@ import Testing
 private final class VisionOSStubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var watchPageLoads = 0
     nonisolated(unsafe) static var playerRequests = 0
+    /// The session each player request came in.
+    nonisolated(unsafe) static var visitors: [String?] = []
     /// Player requests to answer with LOGIN_REQUIRED before answering normally again.
     nonisolated(unsafe) static var rejectNextPlayerRequests = 0
     nonisolated(unsafe) static var rejectionReason = "Sign in to confirm"
+    nonisolated(unsafe) static var watchPageHasSession = true
 
     static func reset() {
         watchPageLoads = 0
         playerRequests = 0
+        visitors = []
         rejectNextPlayerRequests = 0
         rejectionReason = "Sign in to confirm"
+        watchPageHasSession = true
     }
 
     override static func canInit(with request: URLRequest) -> Bool { true }
@@ -31,10 +36,12 @@ private final class VisionOSStubURLProtocol: URLProtocol, @unchecked Sendable {
         let contentType: String
         if url.path == "/watch" {
             Self.watchPageLoads += 1
-            body = Data(#"<script>ytcfg.set({"VISITOR_DATA":"visitor-\#(Self.watchPageLoads)"});</script>"#.utf8)
+            let key = Self.watchPageHasSession ? "VISITOR_DATA" : "OTHER"
+            body = Data(#"<script>ytcfg.set({"\#(key)":"visitor-\#(Self.watchPageLoads)"});</script>"#.utf8)
             contentType = "text/html"
         } else {
             Self.playerRequests += 1
+            Self.visitors.append(request.value(forHTTPHeaderField: "X-Goog-Visitor-Id"))
             let json: [String: Any]
             if Self.rejectNextPlayerRequests > 0 {
                 Self.rejectNextPlayerRequests -= 1
@@ -115,8 +122,8 @@ struct VisionOSSessionReuseTests {
         #expect(VisionOSStubURLProtocol.playerRequests == 2)
     }
 
-    @Test("reseeds when visitorData has changed since the seed")
-    func reseedsAfterVisitorDataChange() async throws {
+    @Test("Home's answers leave the player's session alone")
+    func keepsSessionAfterHomeAnswer() async throws {
         VisionOSStubURLProtocol.reset()
         let api = makeStubbedAPI()
         _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
@@ -125,6 +132,68 @@ struct VisionOSSessionReuseTests {
             InnerTubeAPI.responseVisitorData(["responseContext": ["visitorData": "from-browse"]]))
         _ = try await api.fetchPlayerInfo(videoId: "video-b", client: .visionOS)
 
-        #expect(VisionOSStubURLProtocol.watchPageLoads == 2)
+        #expect(VisionOSStubURLProtocol.watchPageLoads == 1)
+        #expect(VisionOSStubURLProtocol.visitors == ["visitor-1", "visitor-1"])
     }
+
+    @Test("an unavailable video doesn't replace a session that works")
+    func unavailableVideoKeepsSession() async throws {
+        VisionOSStubURLProtocol.reset()
+        let api = makeStubbedAPI()
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
+
+        VisionOSStubURLProtocol.rejectNextPlayerRequests = 2
+        await #expect(throws: APIError.self) {
+            try await api.fetchPlayerInfo(videoId: "unavailable", client: .visionOS)
+        }
+        _ = try await api.fetchPlayerInfo(videoId: "video-b", client: .visionOS)
+
+        #expect(VisionOSStubURLProtocol.visitors == ["visitor-1", "visitor-1", "visitor-2", "visitor-1"])
+    }
+
+    @Test("after a bot check a session older than ten minutes is replaced for the next video")
+    func replacesBlockedSession() async throws {
+        VisionOSStubURLProtocol.reset()
+        let api = makeStubbedAPI()
+        await api.setPlayerSession(
+            WatchPageSession(visitorData: "old", seededAt: Date(timeIntervalSinceNow: -601)))
+        VisionOSStubURLProtocol.rejectNextPlayerRequests = 1
+        VisionOSStubURLProtocol.rejectionReason = "Sign in to confirm you’re not a bot"
+        await #expect(throws: APIError.self) {
+            try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
+        }
+
+        _ = try await api.fetchPlayerInfo(videoId: "video-b", client: .visionOS)
+
+        #expect(VisionOSStubURLProtocol.visitors == ["old", "visitor-1"])
+    }
+
+    @Test("a watch page that gives no session leaves the old one")
+    func failedSeedKeepsSession() async throws {
+        VisionOSStubURLProtocol.reset()
+        VisionOSStubURLProtocol.watchPageHasSession = false
+        let api = makeStubbedAPI()
+        await api.setPlayerSession(
+            WatchPageSession(visitorData: "old", seededAt: Date(timeIntervalSinceNow: -3601)))
+
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
+
+        #expect(VisionOSStubURLProtocol.visitors == ["old"])
+    }
+
+    @Test("a session older than an hour is replaced")
+    func replacesOldSession() async throws {
+        VisionOSStubURLProtocol.reset()
+        let api = makeStubbedAPI()
+        await api.setPlayerSession(
+            WatchPageSession(visitorData: "old", seededAt: Date(timeIntervalSinceNow: -3601)))
+
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
+
+        #expect(VisionOSStubURLProtocol.visitors == ["visitor-1"])
+    }
+}
+
+extension InnerTubeAPI {
+    fileprivate func setPlayerSession(_ session: WatchPageSession) { playerSession = session }
 }
