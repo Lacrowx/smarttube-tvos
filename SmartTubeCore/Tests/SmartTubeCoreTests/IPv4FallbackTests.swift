@@ -204,3 +204,17 @@ struct IPv4RelayHeaderTests {
         #expect(target("CONNECT www.youtube.com HTTP/1.1\r\n\r\n") == .refused)
     }
 }
+
+@Suite("IPv4 relay sessions")
+struct IPv4RelaySessionTests {
+
+    @Test("A request that starts after another one reset the relay fails, without a crash")
+    func requestAfterReset() async throws {
+        let relay = IPv4Relay()
+        let session = try #require(await relay.session(configuration: .ephemeral))
+        relay.reset()
+
+        let request = URLRequest(url: try #require(URL(string: "https://relay.invalid/")))
+        await #expect(throws: URLError.self) { try await session.data(for: request) }
+    }
+}

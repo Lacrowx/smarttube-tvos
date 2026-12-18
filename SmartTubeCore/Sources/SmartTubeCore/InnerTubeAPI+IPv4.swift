@@ -20,16 +20,21 @@ extension InnerTubeAPI {
     /// more request from a refused network, or a wait for a connection that doesn't come.
     static let ipv4SkipInterval: TimeInterval = 30 * 60
 
-    /// The session `send` uses: the IPv4 one inside `withIPv4Fallback`'s second try.
-    func transportSession() async -> URLSession {
-        guard Self.sendsOverIPv4, let ipv4 = await ipv4SessionIfAvailable() else { return session }
-        return ipv4
+    /// Sends `send`'s request: over IPv4 inside `withIPv4Fallback`'s second try.
+    func transportData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        guard Self.sendsOverIPv4 else { return try await session.data(for: request) }
+        if let relayed = await relaySession() { return try await relayed.data(for: request) }
+        return try await (ipv4Session ?? session).data(for: request)
     }
 
     /// Asks the relay each time: it drops its session when its listener dies and starts a new one.
-    private func ipv4SessionIfAvailable() async -> URLSession? {
-        guard let ipv4Relay else { return ipv4Session }
-        return await ipv4Relay.session(configuration: session.configuration)
+    private func relaySession() async -> RelaySession? {
+        await ipv4Relay?.session(configuration: session.configuration)
+    }
+
+    private func canSendOverIPv4() async -> Bool {
+        if ipv4Session != nil { return true }
+        return await relaySession() != nil
     }
 
     private var retriesOverIPv4: Bool {
@@ -41,7 +46,7 @@ extension InnerTubeAPI {
     /// `ipBlocked` whenever the network is bot-checked and IPv4 doesn't serve the request,
     /// also when IPv4 can't be reached, so callers still take their route for a blocked network.
     func withIPv4Fallback(_ request: () async throws -> PlayerInfo) async throws -> PlayerInfo {
-        if let until = ipv4PreferredUntil, until > Date(), await ipv4SessionIfAvailable() != nil {
+        if let until = ipv4PreferredUntil, until > Date(), await canSendOverIPv4() {
             do {
                 return try await Self.$sendsOverIPv4.withValue(true) { try await request() }
             } catch APIError.ipBlocked(let reason) {
@@ -61,7 +66,7 @@ extension InnerTubeAPI {
         do {
             return try await request()
         } catch APIError.ipBlocked(let reason) where retriesOverIPv4 && !Task.isCancelled {
-            guard await ipv4SessionIfAvailable() != nil else { throw APIError.ipBlocked(reason) }
+            guard await canSendOverIPv4() else { throw APIError.ipBlocked(reason) }
             tubeLog.notice("/player bot-checked over IPv6 — asking again over IPv4")
             do {
                 let info = try await Self.$sendsOverIPv4.withValue(true) { try await request() }

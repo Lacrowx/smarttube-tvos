@@ -175,7 +175,7 @@ extension InnerTubeAPI {
         let request = try makeRequest(profile: profile, endpoint: endpoint, body: body, token: token)
         let label = "/\(endpoint) [\(profile.label)]"
         tubeLog.notice("POST \(label, privacy: .public) auth=\(token != nil ? "yes" : "no", privacy: .public)")
-        let (data, response) = try await transportSession().data(for: request)
+        let (data, response) = try await transportData(for: request)
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(statusCode) else {
             tubeLog.error("❌ HTTP \(statusCode, privacy: .public) for \(label, privacy: .public)")
