@@ -20,17 +20,17 @@ extension PlaybackViewModel {
     func didStartPlayback(
         _ item: AVPlayerItem, for load: PlaybackSession, info: PlayerInfo, route: PlaybackRoute
     ) async -> Bool {
-        self.route = route
+        load.route = route
         load.logStep("playing through \(route)")
         // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure. The
         // audio starts where the load resumes: the saved position `item` hasn't applied yet,
         // else where `item` already is.
         await loadAudioOnlyItemIfEnabled(for: load, seekTo: load.savedPositionToRestore ?? currentTime)
         // The audio stream took the position over; `item`, now replaced, never applies it.
-        if self.route?.audioOnly == true { load.savedPositionToRestore = nil }
+        if load.route?.audioOnly == true { load.savedPositionToRestore = nil }
         // Stopped meanwhile, `item` stays parked for a re-open and keeps its route's helpers.
         guard isCurrentLoad(load) else { return player.currentItem === item }
-        observeStalls(of: player.currentItem ?? item)
+        observeStalls(of: player.currentItem ?? item, for: load)
         syncDefaultRateWithEffectiveSpeed()
         if load.startsPaused {
             load.startsPaused = false
@@ -50,40 +50,40 @@ extension PlaybackViewModel {
     /// Watches `item` for playback stalls (#193), counting them per item: logs each one and,
     /// when the player is still silent after `PlaybackTuning.stallSelfHealWait`, nudges it with
     /// a seek to the current position, up to three times per item.
-    func observeStalls(of item: AVPlayerItem) {
-        session.stallCount = 0
-        stallObserverTask?.cancel()
+    func observeStalls(of item: AVPlayerItem, for load: PlaybackSession) {
+        load.stallCount = 0
+        load.stallObserverTask?.cancel()
         // Registered now, so a stall right after the start isn't missed.
         let stalls = NotificationCenter.default.notifications(
             named: AVPlayerItem.playbackStalledNotification, object: item)
-        stallObserverTask = Task { [weak self, weak item] in
+        load.stallObserverTask = load.run { [weak self, weak item] in
             for await _ in stalls {
                 guard let self, let item, !Task.isCancelled, item === self.player.currentItem else { return }
-                self.session.stallCount += 1
-                self.logStall()
-                let recovery = self.session.stallCount
+                load.stallCount += 1
+                self.logStall(of: load)
+                let recovery = load.stallCount
                 guard recovery <= 3 else { continue }
                 Task { [weak self] in await self?.nudgeAfterStall(item, recovery: recovery) }
             }
         }
     }
 
-    private func logStall() {
+    private func logStall(of load: PlaybackSession) {
         let t = Int(currentTime)
-        logStep(
-            "[stall] AVPlayerItemPlaybackStalled at t=\(t)s stall#\(session.stallCount) video=\(currentVideo?.id ?? "unknown")"
+        load.logStep(
+            "[stall] AVPlayerItemPlaybackStalled at t=\(t)s stall#\(load.stallCount) video=\(load.video.id)"
         )
         let stallError = NSError(
             domain: "SmartTube.PlaybackStall", code: 0,
             userInfo: [
-                NSLocalizedDescriptionKey: "AVPlayerItemPlaybackStalled at t=\(t)s (stall #\(session.stallCount))"
+                NSLocalizedDescriptionKey: "AVPlayerItemPlaybackStalled at t=\(t)s (stall #\(load.stallCount))"
             ])
         playerLog.logError(
             stallError,
             context: [
-                "video_id": currentVideo?.id ?? "unknown",
+                "video_id": load.video.id,
                 "stall_at_time": String(t),
-                "stall_count": String(session.stallCount),
+                "stall_count": String(load.stallCount),
                 "video_duration": String(Int(duration)),
                 "stall_trigger": "AVPlayerItemPlaybackStalled",
             ])

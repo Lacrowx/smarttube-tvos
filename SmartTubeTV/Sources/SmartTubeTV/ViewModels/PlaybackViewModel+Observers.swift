@@ -69,10 +69,10 @@ extension PlaybackViewModel {
         guard settings.keepUpWithLive, isPlaying, (playerInfo?.video.isLive ?? currentVideo?.isLive) == true,
             let edge = player.currentItem?.seekableTimeRanges.last?.timeRangeValue.end.seconds
         else { return }
-        let since = lastLiveCatchUp.map { Date().timeIntervalSince($0) }
+        let since = session.lastLiveCatchUp.map { Date().timeIntervalSince($0) }
         guard let target = LiveEdgePolicy.catchUpTarget(position: position, liveEdge: edge, sinceLastCatchUp: since)
         else { return }
-        lastLiveCatchUp = Date()
+        session.lastLiveCatchUp = Date()
         playerLog.notice("[live] \(Int(edge - position))s behind the live edge — jumping to \(Int(target))s")
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }

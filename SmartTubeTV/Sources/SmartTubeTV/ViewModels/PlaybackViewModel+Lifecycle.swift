@@ -15,8 +15,8 @@ extension PlaybackViewModel {
         setupPlaybackFailureObservers()
     }
 
-    /// The player was closed: everything `stop()` ends, plus the sleep timer, the WebM remux
-    /// server and the item itself. Nothing reopens this view model's video afterwards.
+    /// The player was closed: everything `stop()` ends, plus the sleep timer, the load and the
+    /// item itself. Nothing reopens this view model's video afterwards.
     public func close() {
         // First: AVKit updates its controls for the pause and the missing item on the main
         // thread, which blocked every press for 4 seconds on an Apple TV.
@@ -25,8 +25,7 @@ extension PlaybackViewModel {
         isClosed = true
         setSleepTimer(minutes: nil)
         sleepTimerPauseObserver = nil
-        webMRemuxServer?.stop()
-        webMRemuxServer = nil
+        session.end()
         parkedVideoId = nil
         stage.removeItem()
     }
@@ -98,8 +97,7 @@ extension PlaybackViewModel {
         // replace the item, the item's own handlers start a reload.
         session.backgroundUpgradeTask?.cancel()
         session.prefetchTask?.cancel()
-        itemObserverTask?.cancel()
-        itemObserverTask = nil
+        session.itemObserverTask?.cancel()
         qualityManager.cancel()
         isQualityChangePending = false
         // The rate observer's recovery can restart a retry after suspend(); re-established in resume().

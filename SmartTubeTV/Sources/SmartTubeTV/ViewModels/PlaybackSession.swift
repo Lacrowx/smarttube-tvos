@@ -47,6 +47,29 @@ final class PlaybackSession {
     @ObservationIgnored var savedPositionToRestore: TimeInterval?
     /// `AVPlayerItemPlaybackStalled` (or rate→0) events of the playing item.
     var stallCount = 0
+    /// When "Keep up with live" last jumped to the live edge.
+    @ObservationIgnored var lastLiveCatchUp: Date?
+
+    // MARK: Stream
+
+    /// Retains the playlist loader behind the tvOS "4K via AV1" item (AVAssetResourceLoader
+    /// holds its delegate weakly). Replaced on each AV1 attempt.
+    @ObservationIgnored var av1PlaylistLoader: InMemoryPlaylistLoader?
+    /// Serves the video's VP9 WebM files as HLS when they came through the TV sign-in
+    /// after a network block (`PlaybackViewModel+BlockedNetwork.swift`).
+    @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
+    /// True from when a quality-change replaceCurrentItem fires until readyToPlay is
+    /// handled. The time observer skips currentTime updates during this window so the
+    /// UI position is preserved and any user seek during transition is not lost.
+    var isQualityChangePending = false {
+        didSet { if isQualityChangePending { positionHoldTicket &+= 1 } }
+    }
+    /// Changes whenever `isQualityChangePending` is set, so a reload ends only its own hold
+    /// (`endPositionHold`).
+    @ObservationIgnored private(set) var positionHoldTicket = 0
+    /// Whether the video was playing when the current quality change began: a paused video
+    /// stays paused when the new item is ready.
+    @ObservationIgnored var playsAfterQualityChange = true
 
     // MARK: Answers
 
@@ -96,6 +119,13 @@ final class PlaybackSession {
     /// Fetches AndroidVR's answer after the progressive file started, or pre-warms the tracks
     /// of the preferred quality.
     @ObservationIgnored var prefetchTask: Task<Void, Never>?
+    /// Waits for what becomes of the item a route put in the player and went on
+    /// (`PlaybackViewModel.install(_:for:then:)`).
+    @ObservationIgnored var itemObserverTask: Task<Void, Never>?
+    /// Watches for the duration of an HLS item that has none yet when it is ready.
+    @ObservationIgnored var durationObserverTask: Task<Void, Never>?
+    /// Watches the playing item for stalls (`PlaybackViewModel.observeStalls(of:for:)`).
+    @ObservationIgnored var stallObserverTask: Task<Void, Never>?
 
     init(of video: Video = Video(id: "", title: "", channelTitle: ""), generation: Int = 0) {
         self.video = video
@@ -164,9 +194,26 @@ final class PlaybackSession {
         cacheStatusSummary = ""
     }
 
+    /// Ends the hold `ticket` began, unless a later reload or quality change has set the flag
+    /// since: a cancelled reload must not end its successor's hold.
+    func endPositionHold(_ ticket: Int) {
+        if positionHoldTicket == ticket { isQualityChangePending = false }
+    }
+
+    /// The load is over and its item won't play again: ends all it still has running.
+    func end() {
+        cancelTasks()
+        forgetVisionOSAnswer()
+        webMRemuxServer?.stop()
+        webMRemuxServer = nil
+    }
+
     /// Cancels every task this load started.
     func cancelTasks() {
-        let named = [loadTask, exhaustiveRetryTask, backgroundUpgradeTask, phase2Task, prefetchTask]
+        let named = [
+            loadTask, exhaustiveRetryTask, backgroundUpgradeTask, phase2Task, prefetchTask, itemObserverTask,
+            durationObserverTask, stallObserverTask,
+        ]
         for task in tasks + named.compactMap(\.self) { task.cancel() }
         tasks = []
     }

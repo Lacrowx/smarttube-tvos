@@ -37,11 +37,6 @@ extension PlaybackViewModel {
         // Cancel the previous load's tasks so we never have two concurrent API fetches for
         // the same (or different) video running at the same time.
         session.cancelTasks()
-        // The last item's ready, failed and duration handlers must not run for this video.
-        itemObserverTask?.cancel()
-        itemObserverTask = nil
-        durationObserverTask?.cancel()
-        durationObserverTask = nil
 
         // A parked, still-ready item for the same video skips the exhaustiveRetry race.
         if let parked = parkedVideoId,
@@ -64,7 +59,7 @@ extension PlaybackViewModel {
             // observer on the still-alive item.
             setupRateObserver()
             setupPlaybackFailureObservers()
-            observeStalls(of: parkedItem)
+            observeStalls(of: parkedItem, for: session)
             do {
                 try AVAudioSession.sharedInstance().setActive(true)
             } catch {
@@ -75,8 +70,7 @@ extension PlaybackViewModel {
             isPlaying = true
             return
         }
-        // The last load's VisionOS request ends with it.
-        session.forgetVisionOSAnswer()
+        session.end()
         let previousVideo = currentVideo
         session = PlaybackSession(of: video, generation: session.generation &+ 1)
         // Different video or parked item expired — clear parked state and tear down old item.
@@ -146,10 +140,6 @@ extension PlaybackViewModel {
         pendingWrongVideoCheck = true
         hasPrevious = !history.isEmpty
         qualityManager.reset()
-        isQualityChangePending = false
-        av1PlaylistLoader = nil
-        webMRemuxServer?.stop()
-        webMRemuxServer = nil
         AVAssetTrackCache.shared.clear()
 
         // Show the loading spinner synchronously — set before the Task starts so the
@@ -342,7 +332,7 @@ extension PlaybackViewModel {
                     // A later load, or another route (VP9 and AV1 reach above the HLS stream's
                     // 1080p), may have moved on: these variants are not its quality menu.
                     guard let self, !variantURLs.isEmpty, self.isCurrentLoad(load),
-                        self.route.map({ $0.stream == .regular(hls: true) }) ?? true
+                        load.route.map({ $0.stream == .regular(hls: true) }) ?? true
                     else { return }
                     self.hlsVariantURLs = variantURLs
                     let beforeCount = self.availableFormats.count
@@ -466,7 +456,7 @@ extension PlaybackViewModel {
             playerLog.error("AVAudioSession deactivation failed: \(error.localizedDescription)")
         }
         // The load, its retries (a stale exhaustiveRetry must not call replaceCurrentItem after stop() returns),
-        // the upgrade, Phase 2 and the prefetch.
+        // the upgrade, Phase 2, the prefetch and what watches its item.
         session.cancelTasks()
         cancelUpNext()
         // A quality switch under way: its new item's handlers would restart playback or a reload.
@@ -476,14 +466,8 @@ extension PlaybackViewModel {
         // the early-return guard in load() before the cancelled task cleans up.
         isLoading = false
         AVAssetTrackCache.shared.clear()
-        itemObserverTask?.cancel()
-        itemObserverTask = nil
         endObserverTask?.cancel()
         endObserverTask = nil
-        stallObserverTask?.cancel()
-        stallObserverTask = nil
-        durationObserverTask?.cancel()
-        durationObserverTask = nil
         // Defense in depth: a live rateObserver could start a retry after stop(); it is re-established in loadAsync().
         rateObserver?.invalidate()
         rateObserver = nil

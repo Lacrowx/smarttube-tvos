@@ -226,15 +226,15 @@ extension PlaybackViewModel {
         // The server is kept only once its item is the player's: a swap that aborts must leave
         // the current item with its own server.
         if await playPreparedItem(item, for: load, info: info, route: route) {
-            webMRemuxServer = server
+            load.webMRemuxServer = server
             availableFormats = ladder.filter { format in server.variants.contains { $0.format.height == format.height }
             }
             return true
         }
         server.stop()
         if player.currentItem === item {
-            webMRemuxServer?.stop()
-            webMRemuxServer = nil
+            load.webMRemuxServer?.stop()
+            load.webMRemuxServer = nil
         }
         load.savedPositionToRestore = resumePosition
         load.logStep("[\(label)] failed")

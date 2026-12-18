@@ -195,13 +195,13 @@ extension PlaybackViewModel {
         if await playPreparedItem(
             item, for: load, info: info, route: PlaybackRoute(.av1(blocked: whileBlocked)))
         {
-            av1PlaylistLoader = loader
+            load.av1PlaylistLoader = loader
             // Quality menu = the AV1 variants in the playlist; picking one caps this item's
             // ABR in place (`PlaybackQualityManager.selectFormat(_:inPlace:)`).
             availableFormats = ladder.filter { format in playlists.variants.contains { $0.height == format.height } }
             return true
         }
-        if player.currentItem === item { av1PlaylistLoader = nil }
+        if player.currentItem === item { load.av1PlaylistLoader = nil }
         load.logStep("[VisionOS/AV1] failed — falling back")
         return false
     }

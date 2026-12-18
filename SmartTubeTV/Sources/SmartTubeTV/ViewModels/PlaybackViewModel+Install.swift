@@ -15,7 +15,7 @@ extension PlaybackViewModel {
     ) async -> InstallOutcome {
         guard isCurrentLoad(load) else { return .superseded }
         stage.install(item, startupBuffer: startupBuffer, clock: environment.clock)
-        itemObserverTask?.cancel()
+        load.itemObserverTask?.cancel()
         return await environment.outcome(of: item) { isCurrentLoad(load) }
     }
 
@@ -35,8 +35,8 @@ extension PlaybackViewModel {
             await handle(outcome)
         }
         // Last: the observer it replaces may be the task running now.
-        itemObserverTask?.cancel()
-        itemObserverTask = observer
+        load.itemObserverTask?.cancel()
+        load.itemObserverTask = observer
     }
 
     /// Puts `item`, which has played before, back in the player and goes on at `position`.

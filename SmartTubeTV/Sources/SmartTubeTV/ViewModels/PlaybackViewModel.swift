@@ -211,15 +211,8 @@ public final class PlaybackViewModel {
 
     /// Oldest first.
     var history: [Video] = []
-    /// The current load's video; nil before the first load.
-    var currentVideo: Video? {
-        get { session.video.id.isEmpty ? nil : session.video }
-        set { session.video = newValue ?? PlaybackSession().video }
-    }
     /// The title a video was uploaded with, once `OriginalTitles` has it (see `displayTitle`).
     var originalTitle: (videoId: String, title: String)?
-    /// When "Keep up with live" last jumped to the live edge.
-    @ObservationIgnored var lastLiveCatchUp: Date?
 
     // MARK: - AVPlayer
 
@@ -228,9 +221,6 @@ public final class PlaybackViewModel {
     @ObservationIgnored nonisolated(unsafe) var timeObserver: Any?
     @ObservationIgnored nonisolated(unsafe) var audioSessionObserver: Any?
     @ObservationIgnored nonisolated(unsafe) var rateObserver: NSKeyValueObservation?
-    /// Retains the playlist loader behind the tvOS "4K via AV1" item (AVAssetResourceLoader
-    /// holds its delegate weakly). Replaced on each AV1 attempt.
-    @ObservationIgnored var av1PlaylistLoader: InMemoryPlaylistLoader?
     @ObservationIgnored var connectionWatch = ConnectionWatch()
     /// Watch `AVPlayerItem.failedToPlayToEndTime` and the error log (`+FailureRecovery`).
     @ObservationIgnored nonisolated(unsafe) var playbackFailureObserverTask: Task<Void, Never>?
@@ -245,22 +235,10 @@ public final class PlaybackViewModel {
     /// Tests only: stands in for the TV sign-in's prepared formats, which in the app need YouTube's
     /// player script (to solve `n`) and the CDN. Nil in the app.
     @ObservationIgnored var tvSignInFormatsForTesting: ((String) async -> PlayerInfo?)?
-    /// Serves the current video's VP9 WebM files as HLS when they came through the TV sign-in
-    /// after a network block (`PlaybackViewModel+BlockedNetwork.swift`); stopped on every load.
-    @ObservationIgnored var webMRemuxServer: WebMRemuxServer?
     /// The state of the current load (`PlaybackSession`), replaced by every `load()`.
     var session = PlaybackSession()
     /// `close()` ran and no `load()` since: no task may write state any more.
     @ObservationIgnored var isClosed = false
-    /// What plays the current video (`PlaybackRoute`); nil until a route's item starts.
-    var route: PlaybackRoute? {
-        get { session.route }
-        set { session.route = newValue }
-    }
-    /// The route playing the current video after a bot check; nil when the stream came the
-    /// normal way.
-    var blockedNetworkRoute: BlockedNetworkRoute? { route?.blockedNetworkRoute }
-    var itemObserverTask: Task<Void, Never>?
     var endObserverTask: Task<Void, Never>?
     /// Picks and loads what plays after the current video ended (see `handlePlaybackEnd()`).
     var playbackEndTask: Task<Void, Never>?
@@ -272,11 +250,7 @@ public final class PlaybackViewModel {
     @ObservationIgnored var playsPlayNextPickAtEnd = true
     /// Tests set `.zero`: the cascade then stops after its first source.
     @ObservationIgnored var fallbackCascadeDeadline = PlaybackTuning.fallbackCascadeDeadline
-    var stallObserverTask: Task<Void, Never>?
     @ObservationIgnored private var hideObserverTasks: [Task<Void, Never>] = []
-    /// Observes `AVPlayerItem.duration` via KVO after `.readyToPlay` for HLS streams
-    /// where the duration is `.invalid` at ready-time and arrives later. Cancelled in `stop()`.
-    var durationObserverTask: Task<Void, Never>?
     /// True while an AVAudioSession interruption (e.g. Siri or another app's audio) is in
     /// progress. Suppresses the rate-observer's stall detection/recovery so a
     /// deliberate interruption-pause isn't mistaken for a playback stall (#244).
@@ -302,21 +276,6 @@ public final class PlaybackViewModel {
     /// Captures `isPlaying` at the start of an audio interruption so playback can be
     /// resumed on `.ended` only if it was actually playing before the call (#244).
     var wasPlayingBeforeInterruption: Bool = false
-    /// True from when a quality-change replaceCurrentItem fires until readyToPlay is
-    /// handled. The time observer skips currentTime updates during this window so the
-    /// UI position is preserved and any user seek during transition is not lost.
-    var isQualityChangePending: Bool = false {
-        didSet {
-            if isQualityChangePending, !oldValue { playsAfterQualityChange = player.rate != 0 }
-            if isQualityChangePending { positionHoldTicket &+= 1 }
-        }
-    }
-    /// Changes whenever `isQualityChangePending` is set, so a reload ends only its own hold
-    /// (`endPositionHold`).
-    @ObservationIgnored var positionHoldTicket = 0
-    /// Whether the video was playing when the current quality change began: a paused video
-    /// stays paused when the new item is ready.
-    @ObservationIgnored var playsAfterQualityChange = true
     var hlsVariantURLs: [Int: URL] {
         get { qualityManager.hlsVariantURLs }
         set { qualityManager.hlsVariantURLs = newValue }
@@ -427,10 +386,9 @@ public final class PlaybackViewModel {
         playbackFailureObserverTask?.cancel()
         errorLogObserverTask?.cancel()
         itemStatusObserver?.invalidate()
-        session.cancelTasks()
-        for task in [itemObserverTask, endObserverTask, stallObserverTask, durationObserverTask] { task?.cancel() }
+        session.end()
+        endObserverTask?.cancel()
         hideObserverTasks.forEach { $0.cancel() }
-        webMRemuxServer?.stop()
         if let obs = audioSessionObserver { NotificationCenter.default.removeObserver(obs) }
         // Only its own: another player may be the active one by now.
         removeOwnRemoteCommandTargets()

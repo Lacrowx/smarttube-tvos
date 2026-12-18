@@ -109,8 +109,8 @@ extension PlaybackViewModel {
         guard (try? await asset.load(.isPlayable)) == true, swapsToAudio(for: load) else { return false }
 
         let item = AVPlayerItem(asset: asset)
-        if route?.audioOnly != true { load.videoItemBeforeAudioOnly = player.currentItem }
-        route?.audioOnly = true
+        if load.route?.audioOnly != true { load.videoItemBeforeAudioOnly = player.currentItem }
+        load.route?.audioOnly = true
         load.audioOnlyStreamURL = url
         install(item, for: load) { [weak self] in
             await self?.audioItem(item, for: load, startedAt: seekTime, liveToggle: liveToggle, became: $0)
@@ -143,7 +143,7 @@ extension PlaybackViewModel {
     /// The audio-only item failed: back to the video's stream where audio stopped, or at
     /// `startTime` when it never played.
     func audioOnlyItemFailed(of load: PlaybackSession, startedAt startTime: TimeInterval, liveToggle: Bool) async {
-        route?.audioOnly = false
+        load.route?.audioOnly = false
         // Only reset isAudioOnlyMode when this is NOT a live toggle.
         // On liveToggle, the overlay stays visible with HLS audio underneath.
         if !liveToggle {
@@ -177,7 +177,7 @@ extension PlaybackViewModel {
             return
         }
         load.savedPositionToRestore = time
-        let label = route?.description ?? ""
+        let label = load.route?.description ?? ""
         install(videoItem, for: load) { [weak self] in
             self?.regularItem(videoItem, for: load, label: label, became: $0)
         }
@@ -210,7 +210,7 @@ extension PlaybackViewModel {
         guard swapsToAudio(for: load) else { return }
 
         // Both attempts failed.
-        route?.audioOnly = false
+        load.route?.audioOnly = false
         if liveToggle {
             // Live toggle: keep overlay showing with HLS audio underneath.
             // Don't reset isAudioOnlyMode — the user's preference stays.

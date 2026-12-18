@@ -85,7 +85,7 @@ extension PlaybackViewModel {
             load.logStep("\(failure) already reloaded \(reloads) times, leaving it stopped", failed: true)
             return
         }
-        noteMidPlayFailure(of: route?.answeringSource, in: load)
+        noteMidPlayFailure(of: load.route?.answeringSource, in: load)
         load.logStep("\(failure) reloading where it stopped")
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
@@ -95,7 +95,7 @@ extension PlaybackViewModel {
         load.retry { [weak self] in
             guard let self else { return }
             await self.reloadAfterFailure(for: load, error: error)
-            self.endPositionHold(hold)
+            load.endPositionHold(hold)
         }
     }
 

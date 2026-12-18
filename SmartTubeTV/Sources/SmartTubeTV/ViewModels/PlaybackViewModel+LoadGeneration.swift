@@ -13,15 +13,9 @@ extension PlaybackViewModel {
     }
 
     /// Starts keeping the position while a reload's new item loads (`isQualityChangePending`).
-    /// Returns the ticket that ends it (`endPositionHold`).
+    /// Returns the ticket that ends it (`PlaybackSession.endPositionHold`).
     func beginPositionHold() -> Int {
         isQualityChangePending = true
-        return positionHoldTicket
-    }
-
-    /// Ends the hold `ticket` began, unless a later reload or quality change has set the flag
-    /// since: a cancelled reload must not end its successor's hold.
-    func endPositionHold(_ ticket: Int) {
-        if positionHoldTicket == ticket { isQualityChangePending = false }
+        return session.positionHoldTicket
     }
 }

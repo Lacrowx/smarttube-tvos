@@ -3,7 +3,7 @@ import SmartTubeCore
 
 private let playerLog = AppLogger(category: "Player")
 
-extension PlaybackViewModel {
+extension PlaybackSession {
     /// Drops the WebM remux server and the AV1 playlist loader when `item`, which just became
     /// the current item, is not theirs: another route took over the video, so the server must
     /// stop (it also keeps the connection watch off) and the loader must not make a later

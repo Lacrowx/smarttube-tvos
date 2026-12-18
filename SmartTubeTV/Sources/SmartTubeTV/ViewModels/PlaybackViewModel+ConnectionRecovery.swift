@@ -89,7 +89,7 @@ extension PlaybackViewModel {
         load.videoLoadStartedAt = Date()
         // Keeps the position while the new item isn't ready.
         let hold = beginPositionHold()
-        defer { endPositionHold(hold) }
+        defer { load.endPositionHold(hold) }
         if await tryTVPreferredCodecPlayback(for: load) { return }
         guard !Task.isCancelled else { return }
         await reloadInPlace(for: load, originalError: nil)
@@ -97,7 +97,7 @@ extension PlaybackViewModel {
 
     /// A media file of the stream playing now, on the server it comes from.
     private func currentStreamFileURL(of load: PlaybackSession) async -> URL? {
-        if route?.isAV1 == true { return load.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
+        if load.route?.isAV1 == true { return load.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
         guard let variant = hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
         var request = URLRequest(url: variant, timeoutInterval: 8)
         request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))

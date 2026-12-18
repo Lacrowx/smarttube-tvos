@@ -125,7 +125,7 @@ extension PlaybackViewModel {
             let progressive = player.currentItem
             // Keeps the position while the new item loads.
             let hold = beginPositionHold()
-            defer { endPositionHold(hold) }
+            defer { load.endPositionHold(hold) }
             if await tryAllStreams(
                 for: load, info: vrInfo, attempt: StreamAttempt(.androidVR, .upgrade), skipMuxed: true)
             {
@@ -153,7 +153,7 @@ extension PlaybackViewModel {
         let position = progressive.currentTime().seconds
         load.logStep("[upgrade] back to the progressive file at \(Int(position))s")
         // Stopped or suspended meanwhile: the player resumes it, if at all.
-        putBack(progressive, at: position, playing: !Task.isCancelled && playsAfterQualityChange)
+        putBack(progressive, at: position, playing: !Task.isCancelled && load.playsAfterQualityChange)
     }
 
     /// Kept for the `PlaybackQualityManagerDelegate` protocol.

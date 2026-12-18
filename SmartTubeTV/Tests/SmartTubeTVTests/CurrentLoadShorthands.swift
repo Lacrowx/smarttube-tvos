@@ -20,6 +20,31 @@ extension PlaybackViewModel {
             for: session, cached: cached, info: info, tracking: tracking, sponsorCached: sponsorCached)
     }
 
+    var webMRemuxServer: WebMRemuxServer? {
+        get { session.webMRemuxServer }
+        set { session.webMRemuxServer = newValue }
+    }
+    var av1PlaylistLoader: InMemoryPlaylistLoader? {
+        get { session.av1PlaylistLoader }
+        set { session.av1PlaylistLoader = newValue }
+    }
+    func releaseRouteHelpers(notServing item: AVPlayerItem) { session.releaseRouteHelpers(notServing: item) }
+
+    var playsAfterQualityChange: Bool {
+        get { session.playsAfterQualityChange }
+        set { session.playsAfterQualityChange = newValue }
+    }
+    func endPositionHold(_ ticket: Int) { session.endPositionHold(ticket) }
+
+    var itemObserverTask: Task<Void, Never>? {
+        get { session.itemObserverTask }
+        set { session.itemObserverTask = newValue }
+    }
+    var durationObserverTask: Task<Void, Never>? {
+        get { session.durationObserverTask }
+        set { session.durationObserverTask = newValue }
+    }
+
     func exhaustiveRetry(video: Video, originalError: Error?) async {
         await exhaustiveRetry(for: session, originalError: originalError)
     }
