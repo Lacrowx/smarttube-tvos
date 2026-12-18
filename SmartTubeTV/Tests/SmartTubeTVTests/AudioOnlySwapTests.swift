@@ -68,6 +68,23 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.route?.audioOnly == false)
         }
 
+        @Test("Turning audio-only off right before another video starts doesn't bring the last one back")
+        func turningOffBeforeNextLoadChangesNothing() async throws {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            vm.currentVideo = first
+            vm.route = PlaybackRoute(.webM(hdr: false))
+            vm.route?.audioOnly = true
+            vm.session.videoItemBeforeAudioOnly = AVPlayerItem(url: try PlaybackFixtures.localAudioFile(seconds: 1))
+            vm.isAudioOnlyMode = true
+
+            vm.toggleAudioOnlyLive()
+            vm.load(video: PlaybackFixtures.video("second"))
+            await vm.session.loadTask?.value
+
+            #expect(vm.currentVideo?.id == "second")
+            #expect(vm.player.currentItem == nil)
+        }
+
         @Test("Turning audio-only off goes back to the video's own stream, on a route without HLS")
         func turningOffRestoresVideoItem() async throws {
             let api = FakePlaybackAPI()

@@ -159,6 +159,7 @@ extension PlaybackViewModel {
     /// Only without that item (it failed) does YouTube's HLS stream reload. An item replaced
     /// before it was ready still has to end the load and leave its fast-start quality.
     private func returnToVideo(of load: PlaybackSession, at time: TimeInterval) async {
+        guard !load.hasEnded else { return }
         guard let videoItem = load.videoItemBeforeAudioOnly,
             environment.itemStatuses.status(of: videoItem) != .failed
         else {
