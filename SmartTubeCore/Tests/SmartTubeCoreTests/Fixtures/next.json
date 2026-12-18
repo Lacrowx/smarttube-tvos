@@ -42,7 +42,7 @@
            "simpleText": "23M views"
           },
           "viewCount": {
-           "simpleText": "23,706,898 views"
+           "simpleText": "41,852,307 views"
           },
           "originalViewCount": "0"
          }
@@ -3366,10 +3366,10 @@
                "baseBackground": 4278328339
               },
               "enableColorSampledText": true,
-              "accessibilityText": "23,706,898 views",
+              "accessibilityText": "41,852,307 views",
               "backgroundColorStyle": "BACKGROUND_COLOR_STYLE_COLOR_SAMPLED",
               "value": {
-               "simpleText": "23,706,898"
+               "simpleText": "41,852,307"
               },
               "lightThemeColorPalette": {
                "raisedBackground": 4293984250,
@@ -3435,7 +3435,7 @@
           ]
          },
          "views": {
-          "simpleText": "23,706,898 views"
+          "simpleText": "41,852,307 views"
          },
          "channel": {
           "simpleText": "text AM"
@@ -5130,7 +5130,7 @@
         "text": "text GA"
        },
        {
-        "text": "23,706,898 views"
+        "text": "41,852,307 views"
        },
        {
         "text": "text GA"
