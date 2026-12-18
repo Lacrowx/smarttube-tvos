@@ -40,6 +40,10 @@ doc-links:
 size-caps:
     cd {{root}} && scripts/check-size-caps.sh
 
+# functions in the app's sources: 60 lines max unless lint/function-caps.txt gives one its own cap
+function-caps:
+    cd {{root}} && scripts/check-function-caps.sh
+
 # --- build & test ------------------------------------------------------------
 # simulator builds, no signing; Swift compiler warnings fail the build
 build-tvos:
@@ -80,5 +84,5 @@ test-ui-one id:
 prove-red commit="":
     cd {{root}} && scripts/prove-red.sh "{{sim}}" {{commit}}
 
-ci: secrets-check doc-links format-check size-caps lint test-unit
+ci: secrets-check doc-links format-check size-caps function-caps lint test-unit
     @echo "CI gate passed"
