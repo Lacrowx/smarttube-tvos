@@ -317,6 +317,18 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
+        @Test("A seek still under way when another video starts doesn't move that video")
+        func seekReplaced() async throws {
+            let player = try await playing(.composition)
+            let replaced = player.vm.session
+            player.vm.seek(to: 1)
+            await player.loadNext()
+            await waitUntil { replaced.currentTime == 1 || player.vm.currentTime == 1 }
+
+            #expect(player.vm.currentTime == 0)
+            player.vm.close()
+        }
+
         // MARK: The same video again
 
         @Test("A closed video opened again goes on with its item, and asks for nothing")

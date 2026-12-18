@@ -32,8 +32,8 @@ extension PlaybackViewModel {
             to: CMTime(seconds: time, preferredTimescale: 600),
             toleranceBefore: .zero,
             toleranceAfter: .zero
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.currentTime = time }
+        ) { [session] _ in
+            Task { @MainActor in session.currentTime = time }
         }
     }
 
