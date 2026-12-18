@@ -139,9 +139,12 @@ public final class LibraryViewModel {
         guard nextPageToken != nil, pageTask == nil, !isLoading else { return }
         let generation = generation
         let section = section
+        isLoading = true
         pageTask = Task {
             await fetchNextPages(section, generation: generation)
-            if generation == self.generation { pageTask = nil }
+            guard generation == self.generation else { return }
+            pageTask = nil
+            isLoading = false
         }
     }
 

@@ -210,6 +210,25 @@ struct LibraryViewModelTests {
         #expect(mock.calls.contains { $0.method == "fetchSubscriptions" && $0.args == ["page2"] })
     }
 
+    @Test("the next page counts as loading until it is there")
+    func nextPageIsLoading() async {
+        let mock = MockInnerTubeAPI()
+        let vm = subscriptionsVM(mock)
+        await vm.updateAuthToken("token")
+        await waitForTasks(until: { !vm.isLoading })
+        let gate = Gate()
+        mock.feedGate = { _, _ in await gate.wait() }
+
+        vm.loadMore()
+        await waitForTasks(until: { gate.waiting == 1 })
+        #expect(vm.isLoading)
+
+        mock.subscriptionsResult = VideoGroup(title: "Subs", videos: [video("subvid_BBBB")])
+        gate.release(0)
+        await waitForTasks(until: { !vm.isLoading })
+        #expect(vm.videos.map(\.id) == ["subvid_AAAA", "subvid_BBBB"])
+    }
+
     @Test("a first page the filter hides entirely fetches on to the next")
     func hiddenFirstPage() async {
         let mock = MockInnerTubeAPI()
