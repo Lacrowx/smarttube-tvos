@@ -22,17 +22,17 @@ struct QualitySwitchStreamURLTests {
     }
 
     @Test("An HLS switch logs the HLS stream")
-    func hlsSwitch() async {
+    func hlsSwitch() {
         let vm = playerOnAnotherStream()
-        await vm.reloadHLSItem(seekTo: 0, quality: .q720)
+        vm.reloadHLSItem(seekTo: 0, quality: .q720)
         #expect(vm.session.lastAttemptedStreamURL == hlsURL)
         vm.close()
     }
 
     @Test("So does the H.264-capped retry")
-    func cappedRetry() async {
+    func cappedRetry() {
         let vm = playerOnAnotherStream()
-        await vm.qualityManager.reloadHLSItemH264Capped(seekTo: 0)
+        vm.reloadHLSItemH264Capped(seekTo: 0)
         #expect(vm.session.lastAttemptedStreamURL == hlsURL)
         vm.close()
     }

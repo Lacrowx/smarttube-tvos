@@ -9,24 +9,24 @@ import Testing
 @MainActor
 struct QualityChangePendingTests {
     @Test("A quality switch that fails for good ends the quality change")
-    func failedSwitchClearsFlag() async {
+    func failedSwitchClearsFlag() {
         let vm = PlaybackViewModel()
         vm.isQualityChangePending = true
         let timeout = NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)
 
-        await vm.qualityItemDidFail(error: timeout, quality: .auto, hasAppliedH264Cap: false)
+        vm.qualityItemDidFail(error: timeout, quality: .auto)
 
         #expect(!vm.isQualityChangePending)
         #expect(vm.error != nil)
     }
 
     @Test("A refused quality switch with no video to reload ends the quality change")
-    func refusedSwitchWithoutVideoClearsFlag() async {
+    func refusedSwitchWithoutVideoClearsFlag() {
         let vm = PlaybackViewModel()
         vm.isQualityChangePending = true
         let refused = NSError(domain: NSURLErrorDomain, code: NSURLErrorNoPermissionsToReadFile)
 
-        await vm.qualityItemDidFail(error: refused, quality: .auto, hasAppliedH264Cap: false)
+        vm.qualityItemDidFail(error: refused, quality: .auto)
 
         #expect(!vm.isQualityChangePending)
     }

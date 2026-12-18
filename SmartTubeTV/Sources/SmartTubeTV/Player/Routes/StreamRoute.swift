@@ -27,6 +27,12 @@ struct RouteContext {
 
     /// Whether VP9 is chosen over H.264 where there is both.
     @MainActor var allowsVP9: Bool { settings.tvVideoCodec != .h264 && environment.decoders.vp9() }
+
+    /// How `source`'s HLS stream is played.
+    @MainActor
+    func hlsPolicy(of source: FallbackSource) -> HLSPlaybackPolicy {
+        .resolve(source: source, isHLS: true, allowsVP9: allowsVP9, allowsHDR: AVPlayer.eligibleForHDRPlayback)
+    }
 }
 
 /// An item ready for the player and what belongs to it. The load keeps it while its item is the
@@ -55,6 +61,9 @@ final class PreparedStream {
         let variants: [Int: URL]
         /// Serves the filtered playlists (the asset holds it weakly).
         let proxy: YTHLSProxyLoader?
+
+        /// The master playlist as the proxy last served it to AVFoundation.
+        var servedPlaylist: String? { proxy?.lastMultivariantManifest }
     }
 
     init(

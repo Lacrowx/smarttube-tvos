@@ -160,7 +160,7 @@ public final class PlaybackViewModel {
         self.environment = environment
 
         self.session = PlaybackSession(
-            of: PlaybackSession.noVideo, generation: 0, api: api, stage: stage, environment: environment)
+            of: PlaybackSession.noVideo, generation: 0, api: api, stage: stage)
         self.comments = CommentsController(api: api)
 
         player.allowsExternalPlayback = true
@@ -226,61 +226,6 @@ public final class PlaybackViewModel {
 
 extension PlaybackViewModel: SponsorBlockDelegate {
     public func snapCurrentTime(to seconds: Double) { currentTime = seconds }
-}
-
-extension PlaybackViewModel: QualityContext {}
-
-extension PlaybackViewModel: QualityEventHandler {
-    func qualityItemWillPlay(from url: URL) {
-        logStep("[quality] trying \(url.logDescription)")
-        session.lastAttemptedStreamURL = url
-    }
-
-    func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo time: TimeInterval) {
-        // Clear the quality-change freeze so the time observer resumes.
-        isQualityChangePending = false
-        // currentTime holds the preserved position or the user's seek during the load; `time` is the fallback
-        let seekTarget = currentTime > 0 ? currentTime : time
-        logStep(
-            "[quality] readyToPlay — seekTarget=\(seekTarget)s (currentTime=\(currentTime)s savedTime=\(time)s)")
-        if seekTarget > 0 { seek(to: seekTarget) }
-        resumeAfterQualityChange()
-        session.audio.loadAudioTracks(from: item)
-    }
-
-    func qualityItemDidFail(error: Error?, quality: AppSettings.VideoQuality, hasAppliedH264Cap: Bool) async {
-        let nsErr = (error as? NSError) ?? NSError(domain: "", code: 0)
-        let action = qualityRecoveryAction(
-            for: nsErr,
-            quality: quality,
-            hasAppliedH264Cap: hasAppliedH264Cap
-        )
-        switch action {
-        case .retry403Recovery:
-            if currentVideo != nil {
-                logStep("Quality-switch 403 — invalidating cache and re-fetching player info")
-                session.quality.selectedFormat = nil
-                recoverFailedQualitySwitch(for: session, error: error)
-            } else {
-                isQualityChangePending = false
-            }
-        case .revertToAuto:
-            logStep("Quality-switch failed — reverting selectedFormat to Auto")
-            session.quality.selectedFormat = nil
-            await session.quality.reloadHLSItem(seekTo: currentTime, quality: .auto)
-        case .retryWithH264Cap:
-            logStep("Auto HLS Cannot Decode — retrying with H.264 bitrate cap")
-            session.quality.hasAppliedH264Cap = true
-            await session.quality.reloadHLSItemH264Capped(seekTo: currentTime)
-        case .fail(let e):
-            isQualityChangePending = false
-            self.error = e
-        }
-    }
-
-    func qualitySelectDASHFormat(videoURL: URL, audioURL: URL, seekTo: TimeInterval) async {
-        await rebuildCompositionForQuality(videoURL: videoURL, audioURL: audioURL, seekTo: seekTo)
-    }
 }
 
 extension PlaybackViewModel: AudioTrackDelegate {}

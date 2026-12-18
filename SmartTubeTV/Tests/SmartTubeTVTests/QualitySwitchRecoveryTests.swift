@@ -21,7 +21,7 @@ struct QualitySwitchRecoveryTests {
         let refused = NSError(domain: NSURLErrorDomain, code: NSURLErrorNoPermissionsToReadFile)
 
         let switchObserver = Task {
-            await vm.qualityItemDidFail(error: refused, quality: .q720, hasAppliedH264Cap: false)
+            vm.qualityItemDidFail(error: refused, quality: .q720)
         }
         await api.requestArrived("VisionOS \(video.id)")
         vm.stop()

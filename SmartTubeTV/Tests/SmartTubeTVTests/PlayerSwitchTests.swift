@@ -115,7 +115,7 @@ extension CurrentQueueStoreSharedSuites {
         @Test("The H.264-capped retry plays at 1080p at most")
         func cappedSwitch() async throws {
             let player = try await playing(.regular, then: [.ready])
-            await player.vm.qualityManager.reloadHLSItemH264Capped(seekTo: 0)
+            player.vm.reloadHLSItemH264Capped(seekTo: 0)
             let item = try await player.statuses.item(2)
 
             #expect(player.vm.player.currentItem === item)
@@ -124,11 +124,25 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
+        @Test("One that never loads reloads the video too")
+        func cappedSwitchTimesOut() async throws {
+            let player = try await playing(.regular, then: [.neverReady, .ready], passing: Self.allWaits)
+            let vm = player.vm
+            vm.reloadHLSItemH264Capped(seekTo: 0)
+            let item = try await player.statuses.item(3)
+            await waitUntil { !vm.isQualityChangePending && !vm.isLoading }
+
+            #expect(vm.player.currentItem === item)
+            #expect(vm.route?.description == "iOS[1]/HLS")
+            #expect(vm.error == nil)
+            vm.close()
+        }
+
         @Test("A picked quality that is ready after another video started changes nothing", arguments: [false, true])
         func hlsSwitchReplaced(capped: Bool) async throws {
             let player = try await playing(.regular)
             if capped {
-                await player.vm.qualityManager.reloadHLSItemH264Capped(seekTo: 0)
+                player.vm.reloadHLSItemH264Capped(seekTo: 0)
             } else {
                 player.vm.selectFormat(try pick720())
             }

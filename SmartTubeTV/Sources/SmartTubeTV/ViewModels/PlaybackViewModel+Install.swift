@@ -22,11 +22,11 @@ extension PlaybackViewModel {
     /// Puts `item` in the player and lets the load go on; `handle` gets the outcome, which is
     /// `superseded` too when another item has taken its place.
     func install(
-        _ item: AVPlayerItem, for load: PlaybackSession,
+        _ item: AVPlayerItem, for load: PlaybackSession, startupBuffer: TimeInterval? = nil,
         then handle: @escaping @MainActor (InstallOutcome) async -> Void
     ) {
         guard isCurrentLoad(load) else { return }
-        stage.install(item, clock: environment.clock)
+        stage.install(item, startupBuffer: startupBuffer, clock: environment.clock)
         // Not `self`: an item that stays silent must not keep a closed player alive.
         let observer = load.run { [weak self, environment] in
             let outcome = await environment.outcome(of: item) {

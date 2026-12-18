@@ -119,10 +119,10 @@ final class PlaybackSession {
     /// The last video stream URL handed to AVPlayer (primary or fallback).
     @ObservationIgnored var lastAttemptedStreamURL: URL?
     /// The stream of the audio-only item. Apart from the video's, which plays on once audio-only ends.
-    @ObservationIgnored var audioOnlyStreamURL: URL?
+    @ObservationIgnored var audioOnlyStream: AudioOnlyStream?
     /// The stream the player is on, added to logged player errors so the exact URL that failed
     /// is visible.
-    var playingStreamURL: URL? { route?.audioOnly == true ? audioOnlyStreamURL : lastAttemptedStreamURL }
+    var playingStreamURL: URL? { route?.audioOnly == true ? audioOnlyStream?.url : lastAttemptedStreamURL }
     /// Position to seek to once the next item is ready.
     @ObservationIgnored var savedPositionToRestore: TimeInterval?
     /// `AVPlayerItemPlaybackStalled` (or rate→0) events of the playing item.
@@ -209,8 +209,7 @@ final class PlaybackSession {
     @ObservationIgnored var stallObserverTask: Task<Void, Never>?
 
     init(
-        of video: Video, generation: Int, api: any InnerTubeAPIProtocol, stage: PlayerStage,
-        environment: PlaybackEnvironment
+        of video: Video, generation: Int, api: any InnerTubeAPIProtocol, stage: PlayerStage
     ) {
         self.video = video
         self.generation = generation
@@ -218,14 +217,13 @@ final class PlaybackSession {
             api: api,
             logError: { msg in playerLog.error("[likeDislike] \(msg)") }
         )
-        quality = PlaybackQualityManager(player: stage, environment: environment)
+        quality = PlaybackQualityManager()
         audio = AudioTrackManager(player: stage.player)
         sponsorBlock.player = stage.player
     }
 
     /// The load becomes the player's: its managers act on the player through `viewModel` until `end()`.
     func attach(to viewModel: PlaybackViewModel) {
-        quality.delegate = viewModel
         audio.delegate = viewModel
         sponsorBlock.delegate = viewModel
     }
@@ -390,7 +388,6 @@ final class PlaybackSession {
         hasEnded = true
         cancelTasks()
         quality.cancel()
-        quality.delegate = nil
         captions.cancel()
         audio.delegate = nil
         sponsorBlock.delegate = nil

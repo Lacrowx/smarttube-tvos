@@ -116,4 +116,13 @@ extension AVPlayerItem {
         preferredMaximumResolution = height.map { CGSize(width: $0 * 4, height: $0) } ?? .zero
         preferredPeakBitRate = height.map { PlaybackQualityManager.peakBitRate(for: $0) } ?? 0
     }
+
+    /// Keeps an item whose own playlist holds every quality (the AV1 playlist, the WebM remux
+    /// item) to at most `height` lines; nil for Auto. Only the resolution is capped: those playlists
+    /// declare their own peak bitrates, and a fixed bitrate cap could exclude the very rung picked
+    /// on a high-bitrate video.
+    func capResolution(at height: Int?) {
+        preferredMaximumResolution = height.map { CGSize(width: $0 * 4, height: $0) } ?? .zero
+        preferredPeakBitRate = 0
+    }
 }

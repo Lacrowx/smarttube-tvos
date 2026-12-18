@@ -156,22 +156,6 @@ extension PlaybackViewModel {
         putBack(progressive, at: position, playing: !Task.isCancelled && load.playsAfterQualityChange)
     }
 
-    /// Kept for the `PlaybackQualityManagerDelegate` protocol.
-    /// Quality-switch 403 errors start a fresh fallback cascade.
-    func retryWith403Recovery(for load: PlaybackSession, originalError: Error?) async {
-        guard !Task.isCancelled else { return }
-        load.logStep("403 recovery (quality switch) — exhaustive retry for \(load.video.id)")
-        // Without a seek target the new item would start at t=0.
-        let pos = load.currentTime
-        if pos > 0 {
-            load.savedPositionToRestore = pos
-        }
-        load.retryAttempts = 0
-        // The VisionOS answer's URLs may be what failed.
-        load.forgetVisionOSAnswer()
-        await exhaustiveRetry(for: load, originalError: originalError)
-    }
-
     // MARK: - Stream Exhaustion
 
     /// Plays the first stream of a client's answer that works.

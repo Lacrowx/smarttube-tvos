@@ -76,6 +76,17 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
         return (asset, proxy)
     }
 
+    /// An asset for an audio rendition playlist of the stream, requested as the stream's own playlists
+    /// are, with a proxy of its own: the video item's must outlive a rendition that fails to open.
+    @MainActor
+    func makeAudioRenditionAsset(url: URL) -> (asset: AVURLAsset, proxy: YTHLSProxyLoader)? {
+        guard let proxyURL = url.proxyURL else { return nil }
+        let proxy = YTHLSProxyLoader(ua: userAgent)
+        let asset = AVURLAsset(url: proxyURL, options: headers.assetOptions)
+        asset.resourceLoader.setDelegate(proxy, queue: .global(qos: .userInitiated))
+        return (asset, proxy)
+    }
+
     func cappedHeight(requested: Int?) -> Int? {
         guard let maximumHeight else { return requested }
         return min(requested ?? maximumHeight, maximumHeight)

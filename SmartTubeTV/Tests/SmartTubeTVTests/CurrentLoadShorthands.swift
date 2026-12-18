@@ -6,9 +6,7 @@ import Foundation
 
 extension PlaybackSession {
     convenience init(of video: Video = PlaybackSession.noVideo, generation: Int = 0) {
-        self.init(
-            of: video, generation: generation, api: FakePlaybackAPI(), stage: PlayerStage(),
-            environment: PlaybackEnvironment())
+        self.init(of: video, generation: generation, api: FakePlaybackAPI(), stage: PlayerStage())
     }
 }
 
@@ -47,8 +45,17 @@ extension PlaybackViewModel {
     }
 
     var qualityManager: PlaybackQualityManager { session.quality }
-    func reloadHLSItem(seekTo time: TimeInterval, quality: AppSettings.VideoQuality) async {
-        await session.quality.reloadHLSItem(seekTo: time, quality: quality)
+    func reloadHLSItem(seekTo time: TimeInterval, quality: AppSettings.VideoQuality) {
+        reloadHLS(of: session, in: quality, upTo: quality.maxHeight, seekTo: time)
+    }
+    func reloadHLSItemH264Capped(seekTo time: TimeInterval) {
+        reloadHLS(of: session, in: .auto, upTo: 1080, seekTo: time)
+    }
+    func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo time: TimeInterval) {
+        qualityItemDidBecomeReady(item, for: session, seekTo: time)
+    }
+    func qualityItemDidFail(error: Error?, quality: AppSettings.VideoQuality) {
+        qualityItemDidFail(of: session, error: error, quality: quality)
     }
     func peakBitRate(for height: Int) -> Double { PlaybackQualityManager.peakBitRate(for: height) }
 
@@ -69,7 +76,7 @@ extension PlaybackViewModel {
         await loadAudioOnlyItemIfEnabled(for: session, seekTo: seekTime, liveToggle: liveToggle)
     }
 
-    func audioOnlyItemFailed(startedAt startTime: TimeInterval, liveToggle: Bool) async {
-        await audioOnlyItemFailed(of: session, startedAt: startTime, liveToggle: liveToggle)
+    func audioOnlyItemFailed(startedAt startTime: TimeInterval, liveToggle: Bool) {
+        audioOnlyItemFailed(of: session, startedAt: startTime, liveToggle: liveToggle)
     }
 }

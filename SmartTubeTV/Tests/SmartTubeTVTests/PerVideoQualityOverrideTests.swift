@@ -10,25 +10,6 @@ import Testing
 // The per-video pick overrides AppSettings.preferredQuality for the current video only and survives
 // CDN-failure reverts of selectedFormat.
 
-// MARK: - Mocks
-
-private final class MockPlayer: PlayerItemSwappable {
-    func replaceCurrentItem(with item: AVPlayerItem?) {}
-}
-
-@MainActor
-private final class MockQualityDelegate: QualityContext, QualityEventHandler {
-    var playerInfo: PlayerInfo?
-    var settings = AppSettings()
-    var currentVideo: Video?
-    var currentTime: TimeInterval = 0
-    var isQualityChangePending = false
-    func qualityItemWillPlay(from url: URL) {}
-    func qualityItemDidBecomeReady(_ item: AVPlayerItem, seekTo: TimeInterval) {}
-    func qualityItemDidFail(error: Error?, quality: AppSettings.VideoQuality, hasAppliedH264Cap: Bool) async {}
-    func qualitySelectDASHFormat(videoURL: URL, audioURL: URL, seekTo: TimeInterval) async {}
-}
-
 // MARK: - Tests
 
 @Suite("Per-video quality override")
@@ -43,57 +24,43 @@ struct PerVideoQualityOverrideTests {
         )
     }
 
-    @MainActor
-    private func makeManager(
-        default quality: AppSettings.VideoQuality
-    )
-        -> (PlaybackQualityManager, MockQualityDelegate)
-    {
-        let mgr = PlaybackQualityManager(player: MockPlayer())
-        let delegate = MockQualityDelegate()
-        delegate.settings.preferredQuality = quality
-        mgr.delegate = delegate
-        return (mgr, delegate)  // caller keeps delegate alive (mgr.delegate is weak)
-    }
-
     @Test("Picking a format records perVideoQuality and leaves the default untouched")
     @MainActor
     func pickRecordsIntentWithoutTouchingDefault() {
-        let (mgr, delegate) = makeManager(default: .q480)
-        mgr.selectFormat(makeFormat(height: 720))
+        let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+        vm.settings.preferredQuality = .q480
+        vm.selectFormat(makeFormat(height: 720))
+        let mgr = vm.qualityManager
         #expect(mgr.perVideoQuality == .q720)
-        #expect(delegate.settings.preferredQuality == .q480)
-        #expect(mgr.effectiveQuality == .q720)
+        #expect(vm.settings.preferredQuality == .q480)
+        #expect(mgr.effectiveQuality(preferred: .q480) == .q720)
     }
 
     @Test("Picking a 4320p or 2880p entry records the highest tier")
     @MainActor
     func pickAbove2160CountsAsHighestTier() {
-        let (mgr, delegate) = makeManager(default: .auto)
-        _ = delegate
-        mgr.selectFormat(makeFormat(height: 4320))
+        let mgr = PlaybackQualityManager()
+        _ = mgr.pick(makeFormat(height: 4320))
         #expect(mgr.perVideoQuality == .q2160)
-        mgr.selectFormat(makeFormat(height: 2880))
+        _ = mgr.pick(makeFormat(height: 2880))
         #expect(mgr.perVideoQuality == .q2160)
     }
 
     @Test("Explicitly picking Auto overrides a non-auto default")
     @MainActor
     func explicitAutoOverridesDefault() {
-        let (mgr, delegate) = makeManager(default: .q480)
-        mgr.selectFormat(nil)
-        _ = delegate  // keep weak delegate alive through the assertions
+        let mgr = PlaybackQualityManager()
+        _ = mgr.pick(nil)
         #expect(mgr.perVideoQuality == .auto)
-        #expect(mgr.effectiveQuality == .auto)
+        #expect(mgr.effectiveQuality(preferred: .q480) == .auto)
     }
 
     @Test("With no pick, effectiveQuality falls back to the persisted default")
     @MainActor
     func noPickFallsBackToDefault() {
-        let (mgr, delegate) = makeManager(default: .q480)
-        _ = delegate
+        let mgr = PlaybackQualityManager()
         #expect(mgr.perVideoQuality == nil)
-        #expect(mgr.effectiveQuality == .q480)
+        #expect(mgr.effectiveQuality(preferred: .q480) == .q480)
     }
 
     @Test("The next video starts at the default, without the last one's pick or H.264 cap (#136)")
@@ -105,38 +72,36 @@ struct PerVideoQualityOverrideTests {
         let api = FakePlaybackAPI()
         await api.hold("iOS next")
         let vm = PlaybackViewModel(api: api, preloadCache: FakePreloadCache(), settings: settings)
-        vm.qualityManager.selectFormat(makeFormat(height: 1080))
+        _ = vm.qualityManager.pick(makeFormat(height: 1080))
         vm.qualityManager.hasAppliedH264Cap = true
-        #expect(vm.qualityManager.effectiveQuality == .q1080)
+        #expect(vm.qualityManager.effectiveQuality(preferred: .q480) == .q1080)
 
         vm.load(video: PlaybackFixtures.video("next"))
 
         #expect(vm.qualityManager.perVideoQuality == nil)
-        #expect(vm.qualityManager.effectiveQuality == .q480)
+        #expect(vm.qualityManager.effectiveQuality(preferred: .q480) == .q480)
         #expect(!vm.qualityManager.hasAppliedH264Cap)
         vm.close()
         await api.release("iOS next")
     }
 
-    @Test("setSelectedFormatForCurrentPreference prefers the per-video pick over the default")
+    @Test("selectEffectiveFormat prefers the per-video pick over the default")
     @MainActor
     func cdnRevertRestoresPerVideoPick() {
-        let (mgr, delegate) = makeManager(default: .q1080)
+        let mgr = PlaybackQualityManager()
         mgr.availableFormats = [makeFormat(height: 1080), makeFormat(height: 720), makeFormat(height: 480)]
-        mgr.selectFormat(makeFormat(height: 720))
+        _ = mgr.pick(makeFormat(height: 720))
         mgr.selectedFormat = nil  // simulate CDN-failure revert
-        mgr.setSelectedFormatForCurrentPreference()
-        _ = delegate
+        mgr.selectEffectiveFormat(preferred: .q1080)
         #expect(mgr.selectedFormat?.height == 720)
     }
 
-    @Test("setSelectedFormatForCurrentPreference uses the default when no pick exists")
+    @Test("selectEffectiveFormat uses the default when no pick exists")
     @MainActor
     func cdnRevertUsesDefaultWithoutPick() {
-        let (mgr, delegate) = makeManager(default: .q720)
+        let mgr = PlaybackQualityManager()
         mgr.availableFormats = [makeFormat(height: 1080), makeFormat(height: 720), makeFormat(height: 480)]
-        mgr.setSelectedFormatForCurrentPreference()
-        _ = delegate
+        mgr.selectEffectiveFormat(preferred: .q720)
         #expect(mgr.selectedFormat?.height == 720)
     }
 }

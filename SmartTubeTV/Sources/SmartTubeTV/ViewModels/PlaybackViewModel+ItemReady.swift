@@ -49,18 +49,4 @@ extension PlaybackViewModel {
             }
         }
     }
-
-    /// Recovers from a quality switch whose new item failed: fetches fresh stream URLs and
-    /// reloads where it stopped. The quality change ends whatever the outcome. Runs as the load's
-    /// retry, so a new load, `stop()` and `suspend()` end it, and it never runs beside another.
-    func recoverFailedQualitySwitch(for load: PlaybackSession, error: Error?) {
-        let hold = load.positionHoldTicket
-        load.retry { [weak self] in
-            guard let self else { return }
-            await preloadCache.invalidatePlayerInfo(for: load.video.id)
-            HLSManifestCache.shared.invalidate(for: load.video.id)
-            await retryWith403Recovery(for: load, originalError: error)
-            load.endPositionHold(hold)
-        }
-    }
 }

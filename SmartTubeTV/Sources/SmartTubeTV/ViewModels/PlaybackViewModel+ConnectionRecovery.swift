@@ -42,7 +42,7 @@ extension PlaybackViewModel {
     func watchConnectionSpeed(now: Date = Date()) {
         // Only the VP9/AV1/H.264 streams up to 4K; not the local server, live streams or a pause.
         guard isPlaying, route?.isLocallyServed != true,
-            route?.isAV1 == true || session.quality.currentHLSMultivariantManifest != nil,
+            route?.isAV1 == true || session.stream?.hls?.servedPlaylist != nil,
             let video = currentVideo, playerInfo?.video.isLive != true, let item = player.currentItem,
             connectionWatch.isDue(item: ObjectIdentifier(item), videoId: video.id, now: now),
             let events = item.accessLog()?.events

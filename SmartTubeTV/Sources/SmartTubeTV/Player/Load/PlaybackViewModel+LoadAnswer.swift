@@ -227,7 +227,7 @@ extension PlaybackViewModel {
     /// Keeps the quality menu to the heights the HLS `playlist` has. Runs beside the start, off the
     /// critical path.
     private func filterMenu(of load: PlaybackSession, to playlist: URL, of info: PlayerInfo) async {
-        let variants = await load.quality.fetchHLSVariantURLs(url: playlist)
+        let variants = await environment.hlsVariants(of: playlist)
         // Another route may play meanwhile (VP9 and AV1 reach above the HLS stream's
         // 1080p): these variants are not its quality menu.
         guard !variants.isEmpty, !Task.isCancelled,

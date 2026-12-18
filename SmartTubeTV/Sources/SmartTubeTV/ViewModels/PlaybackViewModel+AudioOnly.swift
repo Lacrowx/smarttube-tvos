@@ -4,6 +4,13 @@ import os
 
 private let audioOnlyLog = AppLogger(category: "AudioOnly")
 
+/// The stream of an audio-only item.
+struct AudioOnlyStream {
+    let url: URL
+    /// Serves a rendition of YouTube's HLS stream (the asset holds it weakly).
+    let proxy: YTHLSProxyLoader?
+}
+
 // MARK: - Audio-Only Playback Mode
 
 extension PlaybackViewModel {
@@ -34,7 +41,7 @@ extension PlaybackViewModel {
             if route?.audioOnly == true {
                 route?.audioOnly = false
                 session.run { [weak self, load = session] in
-                    await self?.returnToVideo(of: load, at: savedTime)
+                    self?.returnToVideo(of: load, at: savedTime)
                 }
             }
         }
@@ -63,11 +70,12 @@ extension PlaybackViewModel {
 
         // Attempt 1: the playing HLS stream's audio rendition, which starts within seconds. The
         // adaptive audio file below takes about a minute per 20 minutes of video to open.
-        if let manifest = load.quality.currentHLSMultivariantManifest,
+        if let hls = load.stream?.hls, let manifest = hls.servedPlaylist,
             let url = hlsAudioRenditionURL(in: manifest, for: load.audio.selectedAudioTrack),
-            let asset = load.quality.makeHLSAudioRenditionAsset(url: url)
+            let (asset, proxy) = hls.policy.makeAudioRenditionAsset(url: url)
         {
-            if await tryLoadAudio(asset, url: url, for: load, seekTo: seekTime, liveToggle: liveToggle) { return }
+            let stream = AudioOnlyStream(url: url, proxy: proxy)
+            if await tryLoadAudio(asset, of: stream, for: load, seekTo: seekTime, liveToggle: liveToggle) { return }
             guard swapsToAudio(for: load) else { return }
             load.logStep("Audio-only: HLS audio rendition failed, trying the adaptive audio URL")
         }
@@ -98,32 +106,33 @@ extension PlaybackViewModel {
         liveToggle: Bool = false
     ) async -> Bool {
         await tryLoadAudio(
-            AVURLAsset(url: url, options: StreamHeaders(userAgent: userAgent).assetOptions), url: url, for: load,
-            seekTo: seekTime, liveToggle: liveToggle)
+            AVURLAsset(url: url, options: StreamHeaders(userAgent: userAgent).assetOptions),
+            of: AudioOnlyStream(url: url, proxy: nil), for: load, seekTo: seekTime, liveToggle: liveToggle)
     }
 
     /// Checks that `asset` plays and replaces the current player item with it. Returns `true` on success.
     private func tryLoadAudio(
-        _ asset: AVURLAsset, url: URL, for load: PlaybackSession, seekTo seekTime: TimeInterval, liveToggle: Bool
+        _ asset: AVURLAsset, of stream: AudioOnlyStream, for load: PlaybackSession, seekTo seekTime: TimeInterval,
+        liveToggle: Bool
     ) async -> Bool {
         guard (try? await asset.load(.isPlayable)) == true, swapsToAudio(for: load) else { return false }
 
         let item = AVPlayerItem(asset: asset)
         if load.route?.audioOnly != true { load.videoItemBeforeAudioOnly = player.currentItem }
         load.route?.audioOnly = true
-        load.audioOnlyStreamURL = url
+        load.audioOnlyStream = stream
         install(item, for: load) { [weak self] in
-            await self?.audioItem(item, for: load, startedAt: seekTime, liveToggle: liveToggle, became: $0)
+            self?.audioItem(item, for: load, startedAt: seekTime, liveToggle: liveToggle, became: $0)
         }
 
-        audioOnlyLog.notice("Audio-only: loaded \(url.logDescription)")
+        audioOnlyLog.notice("Audio-only: loaded \(stream.url.logDescription)")
         return true
     }
 
     private func audioItem(
         _ item: AVPlayerItem, for load: PlaybackSession, startedAt startTime: TimeInterval, liveToggle: Bool,
         became outcome: InstallOutcome
-    ) async {
+    ) {
         switch outcome {
         case .ready:
             load.logStep("✅ [audio-only] ready")
@@ -134,7 +143,7 @@ extension PlaybackViewModel {
             load.isLoading = false
         case .failed, .timedOut:
             logFailure(outcome, label: "audio-only", in: load)
-            await audioOnlyItemFailed(of: load, startedAt: startTime, liveToggle: liveToggle)
+            audioOnlyItemFailed(of: load, startedAt: startTime, liveToggle: liveToggle)
         case .superseded:
             break
         }
@@ -142,7 +151,7 @@ extension PlaybackViewModel {
 
     /// The audio-only item failed: back to the video's stream where audio stopped, or at
     /// `startTime` when it never played.
-    func audioOnlyItemFailed(of load: PlaybackSession, startedAt startTime: TimeInterval, liveToggle: Bool) async {
+    func audioOnlyItemFailed(of load: PlaybackSession, startedAt startTime: TimeInterval, liveToggle: Bool) {
         load.route?.audioOnly = false
         // Only reset isAudioOnlyMode when this is NOT a live toggle.
         // On liveToggle, the overlay stays visible with HLS audio underneath.
@@ -151,14 +160,14 @@ extension PlaybackViewModel {
         }
         // The audio item replaced the video's: back to that where audio stopped, as
         // turning audio-only off does.
-        await returnToVideo(of: load, at: load.currentTime > 0 ? load.currentTime : startTime)
+        returnToVideo(of: load, at: load.currentTime > 0 ? load.currentTime : startTime)
     }
 
     /// Puts the video's own item back in place of the audio item, at `time`: whatever route
     /// played it (another source's streams, VP9 or AV1 have no HLS to reload), at its quality.
     /// Only without that item (it failed) does YouTube's HLS stream reload. An item replaced
     /// before it was ready still has to end the load and leave its fast-start quality.
-    private func returnToVideo(of load: PlaybackSession, at time: TimeInterval) async {
+    private func returnToVideo(of load: PlaybackSession, at time: TimeInterval) {
         guard !load.hasEnded else { return }
         guard let videoItem = load.videoItemBeforeAudioOnly,
             environment.itemStatuses.status(of: videoItem) != .failed
@@ -167,7 +176,8 @@ extension PlaybackViewModel {
                 load.savedPositionToRestore = time
                 reloadAfterPrimaryFailure(of: load, error: load.videoItemBeforeAudioOnly?.error)
             } else {
-                await load.quality.reloadHLSItem(seekTo: time, quality: load.quality.effectiveQuality)
+                let quality = load.quality.effectiveQuality(preferred: settings.preferredQuality)
+                reloadHLS(of: load, in: quality, upTo: quality.maxHeight, seekTo: time)
             }
             return
         }

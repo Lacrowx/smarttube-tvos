@@ -139,7 +139,7 @@ extension CurrentQueueStoreSharedSuites {
             videoItem.preferredMaximumResolution = CGSize(width: 640, height: 360)
             let vm = playerStillLoading(videoItem: videoItem, api: FakePlaybackAPI())
 
-            await vm.audioOnlyItemFailed(startedAt: 12, liveToggle: false)
+            vm.audioOnlyItemFailed(startedAt: 12, liveToggle: false)
             try #require(vm.player.currentItem === videoItem)
             await waitUntil { !vm.isLoading && vm.currentTime >= 12 }
 
@@ -152,7 +152,7 @@ extension CurrentQueueStoreSharedSuites {
             let api = FakePlaybackAPI()
             let vm = playerStillLoading(videoItem: nil, api: api)
 
-            await vm.audioOnlyItemFailed(startedAt: 12, liveToggle: false)
+            vm.audioOnlyItemFailed(startedAt: 12, liveToggle: false)
             await vm.session.exhaustiveRetryTask?.value
 
             #expect(await !api.requests.isEmpty)

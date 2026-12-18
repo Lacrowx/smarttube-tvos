@@ -34,7 +34,7 @@ extension PlaybackViewModel {
         if reopenParkedItem(of: video) { return }
         let last = session
         session = PlaybackSession(
-            of: video, generation: last.generation &+ 1, api: api, stage: stage, environment: environment)
+            of: video, generation: last.generation &+ 1, api: api, stage: stage)
         loadTitles(of: session)
         // Different video or parked item expired — clear parked state and tear down old item.
         if parkedVideoId != nil {

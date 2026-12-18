@@ -1,22 +1,10 @@
 import AVFoundation
 
-/// What the items go into: the app's `AVPlayer` (`PlayerStage`) or a test's stand-in.
-@MainActor
-protocol PlayerItemSwappable: AnyObject {
-    func replaceCurrentItem(with item: AVPlayerItem?)
-}
-
 /// Owns the `AVPlayer`.
 @MainActor
-final class PlayerStage: PlayerItemSwappable {
+final class PlayerStage {
     let player = AVPlayer()
 
-    func replaceCurrentItem(with item: AVPlayerItem?) {
-        player.replaceCurrentItem(with: item)
-    }
-}
-
-extension PlayerItemSwappable {
     /// Puts `item` in the player. Every route, quality switch and way back to an earlier item goes
     /// through here.
     /// - Parameter startupBuffer: the seconds of video that are enough to start with. The system
@@ -31,10 +19,10 @@ extension PlayerItemSwappable {
                 item?.preferredForwardBufferDuration = 0
             }
         }
-        replaceCurrentItem(with: item)
+        player.replaceCurrentItem(with: item)
     }
 
-    func removeItem() { replaceCurrentItem(with: nil) }
+    func removeItem() { player.replaceCurrentItem(with: nil) }
 }
 
 /// What became of an item put in the player.

@@ -18,7 +18,7 @@ extension PlaybackViewModel {
     private func selectedHLSVariantText(logEvent: AVPlayerItemAccessLogEvent?) -> String {
         guard let logEvent,
             let playlist = (session.stream?.helper as? InMemoryPlaylistLoader)?.multivariantPlaylist
-                ?? session.quality.currentHLSMultivariantManifest,
+                ?? session.stream?.hls?.servedPlaylist,
             let variant = hlsVariant(forBandwidth: logEvent.indicatedBitrate, inMultivariant: playlist)
         else { return "—" }
         return variant.displayText

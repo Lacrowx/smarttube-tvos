@@ -13,12 +13,11 @@ struct HLSRoute: StreamRoute {
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
         load.logStep("[\(attempt)] trying \(playlist.logDescription)")
-        let policy = HLSPlaybackPolicy.resolve(
-            source: attempt.source, isHLS: true, allowsVP9: context.allowsVP9,
-            allowsHDR: AVPlayer.eligibleForHDRPlayback)
-        let (allVariants, fromCache) = await variants(for: load, policy: policy)
+        let policy = context.hlsPolicy(of: attempt.source)
+        let (allVariants, fromCache) = await variants(for: load, policy: policy, in: context.environment)
         let variants = policy.maximumHeight.map { cap in allVariants.filter { $0.key <= cap } } ?? allVariants
-        let height = policy.cappedHeight(requested: load.quality.effectiveQuality.maxHeight)
+        let height = policy.cappedHeight(
+            requested: load.quality.effectiveQuality(preferred: context.settings.preferredQuality).maxHeight)
         let url = streamURL(variants: variants, areCached: fromCache, policy: policy, height: height)
 
         // AVFoundation's native HLS sends our user agent on playlist and segment requests.
@@ -37,20 +36,20 @@ struct HLSRoute: StreamRoute {
     /// The variant playlists by height, fetched fresh. When the fetch returns nothing, the ones cached
     /// for the same video and client fill in, but only for the quality menu: they may have expired.
     private func variants(
-        for load: PlaybackSession, policy: HLSPlaybackPolicy
+        for load: PlaybackSession, policy: HLSPlaybackPolicy, in environment: PlaybackEnvironment
     ) async -> (urls: [Int: URL], fromCache: Bool) {
         let source = attempt.manifestCacheSource
         let fetched =
             policy.filtersMasterManifest
-            ? await load.quality.fetchHLSVariantURLs(url: playlist, userAgent: policy.userAgent)
-            : await load.quality.fetchHLSVariantURLs(url: playlist)
+            ? await environment.hlsVariants(of: playlist, userAgent: policy.userAgent)
+            : await environment.hlsVariants(of: playlist)
         // A cancelled fetch's answer (or its empty one) says nothing about the stream.
         guard !Task.isCancelled else { return ([:], false) }
         if !fetched.isEmpty {
-            PlaybackQualityManager.cacheHLSVariants(fetched, for: load.video.id, source: source)
+            HLSManifestCache.shared.store(fetched, for: load.video.id, source: source)
             return (fetched, false)
         }
-        guard let cached = PlaybackQualityManager.cachedHLSVariants(for: load.video.id, source: source) else {
+        guard let cached = HLSManifestCache.shared.variants(for: load.video.id, source: source) else {
             return ([:], false)
         }
         playerLog.notice("[\(attempt)] HLS: fetch empty, cached variants for the menu only (\(cached.count))")
