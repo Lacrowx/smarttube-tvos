@@ -198,7 +198,6 @@ final class TVEndScreenUITests: XCTestCase {
             "--uitesting-deeplink-video=dQw4w9WgXcQ", "--uitesting-seek-to-end-screen",
             "--uitesting-disable-sponsorblock",
         ]
-        app.launchInEnglish()
     }
 
     override func tearDownWithError() throws {
@@ -209,12 +208,17 @@ final class TVEndScreenUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'player.endCard.'"))
     }
 
-    /// The end-screen bubble. Skips only when the video itself didn't load.
+    /// Launches the app and returns the end-screen bubble. Skips when the video doesn't play or
+    /// its end cards don't load, which the network can explain; the app posts both signals.
     private func endScreen() throws -> XCUIElement {
-        let title = app.staticTexts["player.titleLabel"].firstMatch
-        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != ''"), object: title)
-        guard XCTWaiter().wait(for: [loaded], timeout: 45) == .completed else {
-            try captureAndSkip("The video did not load — network unavailable?", in: app)
+        let playing = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.player.ready")
+        let cardsLoaded = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.endcards.ready")
+        app.launchInEnglish()
+        guard XCTWaiter().wait(for: [playing], timeout: 45) == .completed else {
+            try captureAndSkip("The video did not play — network unavailable?", in: app)
+        }
+        guard XCTWaiter().wait(for: [cardsLoaded], timeout: 30) == .completed else {
+            try captureAndSkip("The video's end cards did not load — network unavailable?", in: app)
         }
         let bubble = app.descendants(matching: .any).matching(identifier: "player.endScreen").firstMatch
         guard bubble.waitForExistence(timeout: 90) else {

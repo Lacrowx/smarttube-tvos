@@ -95,11 +95,15 @@ extension PlaybackViewModel {
     #if DEBUG
     /// Testing only (no scrubbing in automated runs): `--uitesting-seek-to-end-screen` jumps to
     /// two seconds before the end screen once the cards have loaded and the video plays (a seek
-    /// before that is lost).
+    /// before that is lost). Tells TVEndScreenUITests that the cards arrived, so a failed fetch
+    /// isn't taken for an end screen that doesn't show.
     func seekToEndScreenIfTesting() {
         guard ProcessInfo.processInfo.arguments.contains("--uitesting-seek-to-end-screen"),
             let startMs = EndScreen.offered(endCards).map(\.startMs).min()
         else { return }
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName("com.void.smarttube.endcards.ready" as CFString), nil, nil, true)
         Task { [weak self] in
             for _ in 0..<120 where self?.player.timeControlStatus != .playing {
                 try? await Task.sleep(for: .milliseconds(500))
