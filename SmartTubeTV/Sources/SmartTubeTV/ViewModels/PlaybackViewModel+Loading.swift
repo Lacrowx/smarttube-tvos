@@ -79,7 +79,9 @@ extension PlaybackViewModel {
         // Show the loading spinner synchronously — set before the Task starts so the
         // first frame of PlayerView already has isLoading=true. Without this, there is a
         // one-frame gap (one run-loop cycle) where the PlayerView renders with isLoading=false,
-        // making the spinner invisible until the Task runs and sets it inside loadAsync().
+        // making the spinner invisible until the Task runs.
+        // isLoading = false is set in the .readyToPlay observer so the spinner stays until the first frame is ready
+        // (#53).
         isLoading = true
         session.start { [session] in await self.loadAsync(session) }
 
@@ -120,12 +122,11 @@ extension PlaybackViewModel {
     }
 
     func loadAsync(_ load: PlaybackSession) async {
+        // Closed or covered by a page before this began.
+        guard !Task.isCancelled else { return }
         // Re-establish rateObserver: suspend() invalidates it and load() may run without resume().
         setupRateObserver()
         setupPlaybackFailureObservers()
-        load.isLoading = true
-        // isLoading = false is set in the .readyToPlay observer so the spinner stays until the first frame is ready
-        // (#53).
         playerLog.notice(
             "[loadAsync] start id=\(load.video.id) title=\(load.video.title) player.rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue)"
         )

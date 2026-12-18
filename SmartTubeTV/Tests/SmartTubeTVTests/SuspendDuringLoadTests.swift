@@ -34,6 +34,21 @@ extension CurrentQueueStoreSharedSuites {
             #expect(!vm.restartLoadStoppedBySuspend())
         }
 
+        @Test("A load stopped before it began asks nobody and can start again", arguments: [true, false])
+        func loadStoppedBeforeItBegan(suspended: Bool) async {
+            let api = FakePlaybackAPI()
+            let vm = PlaybackFixtures.player(api: api)
+            vm.load(video: PlaybackFixtures.video("v"))
+            let stoppedLoad = vm.session.loadTask
+
+            if suspended { vm.suspend() } else { vm.close() }
+            await stoppedLoad?.value
+
+            #expect(!vm.isLoading)
+            #expect(vm.rateObserver == nil && vm.remoteCommandTargets.isEmpty)
+            #expect(await api.requests.isEmpty)
+        }
+
         @Test("Suspending a playing video restarts nothing on the way back")
         func playingVideoIsNotRestarted() {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
