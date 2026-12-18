@@ -193,7 +193,7 @@ extension PlaybackViewModel {
                 continue
             }
         }
-        logStep("❌ [\(label)] item never became ready", failed: true)
+        logNeverReady(label, for: video)
         return false
     }
 
@@ -393,7 +393,14 @@ extension PlaybackViewModel {
                 continue
             }
         }
-        logStep("❌ [\(label)/adaptive] item never became ready", failed: true)
+        logNeverReady("\(label)/adaptive", for: video)
         return false
+    }
+
+    /// An attempt's item stayed neither ready nor failed, unless its load ended first (the wait
+    /// for the item ends then too).
+    private func logNeverReady(_ label: String, for video: Video) {
+        guard isCurrentLoad(video) else { return }
+        logStep("❌ [\(label)] item never became ready", failed: true)
     }
 }

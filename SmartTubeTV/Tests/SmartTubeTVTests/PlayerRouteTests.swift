@@ -136,5 +136,20 @@ extension CurrentQueueStoreSharedSuites {
             player.expectOnlyNext()
             player.vm.close()
         }
+
+        @Test("Leaving the player while the item loads is no failure of the stream", arguments: PlayerRoute.allCases)
+        func stoppedWhileItsItemLoads(route: PlayerRoute) async throws {
+            let player = try await start(route, items: [], passing: [])
+            let load = player.vm.session.loadTask
+            _ = try await player.statuses.item(route.itemCount)
+
+            player.vm.stop()
+            await load?.value
+
+            #expect(player.steps.filter { $0.contains("❌") } == [])
+            #expect(player.vm.error == nil)
+            #expect(!player.vm.isLoading)
+            player.vm.close()
+        }
     }
 }
