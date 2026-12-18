@@ -14,7 +14,7 @@ extension PlaybackViewModel {
     /// The quality cap of the fast start, until the first frame is ready.
     private static let fastStartResolution = CGSize(width: 640, height: 360)
 
-    /// Whether `item` still has the fast start's cap: `observeRegularItem` never saw it ready.
+    /// Whether `item` still has the fast start's cap: it was never seen ready.
     func awaitsQualityRamp(_ item: AVPlayerItem) -> Bool {
         item.preferredMaximumResolution == Self.fastStartResolution
     }
@@ -46,10 +46,6 @@ extension PlaybackViewModel {
         let headers = StreamHeaders(userAgent: initialUA, fromYouTubePage: isHLS)
         let playerAsset = AVURLAsset(url: initialStreamURL, options: headers.assetOptions)
         let item = AVPlayerItem(asset: playerAsset)
-        // .spectral gives the highest-quality pitch-preserving time-stretch at
-        // non-1× speeds, reducing the tinny/phase artefacts audible on AirPods
-        // compared to the default .timeDomain algorithm.
-        item.audioTimePitchAlgorithm = .spectral
         // Fast-start: require only 0.5 s of buffered content before the first frame
         // fires (readyToPlay). At 360p / 1.5 Mbps this is ~94 KB — well under a
         // single CDN segment. The forward buffer is reset to system default (0) in
@@ -59,16 +55,15 @@ extension PlaybackViewModel {
             // Fast-start: cap initial ABR at 360p so AVPlayer picks a low-bitrate
             // variant for the first segment → first frame on screen as quickly as
             // possible. After .readyToPlay the hint is upgraded to the user's
-            // preferred quality (see `observeRegularItem`).
+            // preferred quality (see `rampQuality`).
             item.preferredMaximumResolution = Self.fastStartResolution
             item.preferredPeakBitRate = peakBitRate(for: 360)
             let target = initialMaxH > 0 ? "\(initialMaxH)p" : "Auto"
             playerLog.notice("[fast-start] initial ABR hint → 360p (preferred target: \(target))")
         }
-        // Install the item before wiring the observer, or statusStream may fire with stale state.
-        stage.replaceCurrentItem(with: item)
         duration = info.video.duration ?? 0
-        observeRegularItem(item)
+        let label = PlaybackRoute(.regular(hls: isHLS)).description
+        install(item, for: video) { [weak self] in self?.regularItem(item, of: video, label: label, became: $0) }
 
         // Commands are removed in suspend()/stop().
         setupRemoteCommandCenter()
@@ -85,77 +80,36 @@ extension PlaybackViewModel {
         await didStartPlayback(item, video: video, info: info, route: PlaybackRoute(.regular(hls: isHLS)))
     }
 
-    /// Ends the load once `item` is ready and then lifts its fast-start quality cap; reloads the
-    /// video when the item fails or never becomes ready.
-    func observeRegularItem(_ item: AVPlayerItem) {
-        itemObserverTask?.cancel()
-        itemObserverTask = Task { [weak self, environment = self.environment] in
-            for await status in environment.statusStream(of: item) {
-                // A replaced item's news is not the current video's.
-                guard let self, !Task.isCancelled, item === self.player.currentItem else { return }
-                switch status {
-                case .readyToPlay:
-                    let elapsedMs = Int(Date().timeIntervalSince(self.session.videoLoadStartedAt) * 1000)
-                    self.session.timeToPlayMs = elapsedMs
-                    self.logStep("✅ [primary] ready after \(elapsedMs) ms")
-                    playerLog.notice(
-                        "[benchmark] readyToPlay in \(elapsedMs) ms since load() — videoId=\(self.currentVideo?.id ?? "nil") title=\(self.currentVideo?.title ?? "nil")"
-                    )
-                    if elapsedMs > 4_000 {
-                        AppLogger.logSlowVideoLoad(
-                            videoId: self.currentVideo?.id ?? "unknown",
-                            elapsedMs: elapsedMs,
-                            streamType: self.route?.description ?? "unknown",
-                            hasError: item.error != nil,
-                            errorDescription: item.error?.localizedDescription
-                        )
-                    }
-                    // Duration, saved position, audio tracks; dismisses the spinner now
-                    // that the first frame is ready, not after player.rate is set, which
-                    // dismissed it before buffering completed on slow networks (#53).
-                    self.itemBecameReady(item)
-                    // Upgrade the ABR hints after the first frame; a hint update, no item replacement.
-                    if self.awaitsQualityRamp(item) {
-                        let targetMaxH = self.settings.preferredQuality.maxHeight
-                        let session = self.session
-                        Task { [weak self, weak readyItem = item, clock = self.environment.clock] in
-                            await clock.sleep(PlaybackTuning.fastStartRampDelay)
-                            guard let self, !Task.isCancelled else { return }
-                            session.timeToHighQualityMs = Int(
-                                Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
-                            // Reset to system default so scrubbing has a comfortable
-                            // forward buffer after the first frame is on screen.
-                            readyItem?.preferredForwardBufferDuration = 0
-                            if let h = targetMaxH {
-                                let hf = CGFloat(h)
-                                readyItem?.preferredMaximumResolution = CGSize(width: hf * 4, height: hf)
-                                readyItem?.preferredPeakBitRate = self.peakBitRate(for: h)
-                                playerLog.notice("[fast-start] ABR ramp → \(h)p + buffer unconstrained")
-                            } else {
-                                readyItem?.preferredMaximumResolution = .zero
-                                readyItem?.preferredPeakBitRate = 0
-                                playerLog.notice(
-                                    "[fast-start] ABR ramp → Auto (unconstrained) + buffer unconstrained")
-                            }
-                        }
-                    }
-                case .failed:
-                    let err = item.error?.logDescription ?? "nil"
-                    self.logStep("❌ AVPlayerItem failed: \(err)", failed: true)
-                    self.reloadAfterPrimaryFailure(error: item.error)
-                case .unknown:
-                    playerLog.notice("AVPlayerItem status: unknown (loading)")
-                @unknown default:
-                    break
-                }
-            }
-            // The stream ended without ready or failed: the deadline passed. A route that
-            // replaced the item meanwhile has its own handling.
-            guard let self, !Task.isCancelled, self.environment.itemStatuses.status(of: item) == .unknown,
-                item === self.player.currentItem
-            else { return }
-            self.logStep("❌ AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout) — reloading", failed: true)
-            self.reloadAfterPrimaryFailure(error: AVPlayerItem.statusTimeoutError)
+    /// Ends the load once the regular stream's `item` is ready and then lifts its fast-start quality
+    /// cap; reloads the video when the item doesn't play.
+    func regularItem(_ item: AVPlayerItem, of video: Video, label: String, became outcome: InstallOutcome) {
+        switch outcome {
+        case .ready:
+            loadedItemBecameReady(item, video: video, label: label)
+            if awaitsQualityRamp(item) { rampQuality(of: item) }
+        case .failed, .timedOut:
+            logFailure(outcome, label: label)
+            reloadAfterPrimaryFailure(error: outcome.error)
+        case .superseded:
+            break
+        }
+    }
+
+    /// Lifts the fast start's cap to the preferred quality shortly after the first frame: new hints
+    /// for the same item.
+    private func rampQuality(of item: AVPlayerItem) {
+        let height = settings.preferredQuality.maxHeight
+        let session = self.session
+        Task { [weak self, weak item, clock = environment.clock] in
+            await clock.sleep(PlaybackTuning.fastStartRampDelay)
+            guard let self, !Task.isCancelled else { return }
+            session.timeToHighQualityMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
+            // The system's own buffer again, so scrubbing has enough lookahead.
+            item?.preferredForwardBufferDuration = 0
+            item?.preferredMaximumResolution = height.map { CGSize(width: $0 * 4, height: $0) } ?? .zero
+            item?.preferredPeakBitRate = height.map { self.peakBitRate(for: $0) } ?? 0
+            playerLog.notice(
+                "[fast-start] ABR ramp → \(height.map { "\($0)p" } ?? "Auto (unconstrained)") + buffer unconstrained")
         }
     }
 

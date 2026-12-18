@@ -106,52 +106,34 @@ extension PlaybackViewModel {
         guard (try? await asset.load(.isPlayable)) == true, swapsToAudio(for: video) else { return false }
 
         let item = AVPlayerItem(asset: asset)
-        item.audioTimePitchAlgorithm = .spectral
-
-        // Set up an item observer before replacing the current item, matching the
-        // pattern used by every other load path. Without this the audio item's
-        // .failed status is never observed, causing silent playback stalls.
-        // Replace the current item BEFORE setting up the observer.
         if route?.audioOnly != true { session.videoItemBeforeAudioOnly = player.currentItem }
         route?.audioOnly = true
         session.audioOnlyStreamURL = url
-        stage.replaceCurrentItem(with: item)
-        itemObserverTask?.cancel()
-        itemObserverTask = loadBoundTask { [weak self, environment = self.environment] in
-            for await status in environment.statusStream(of: item) {
-                guard let self, item === self.player.currentItem, self.isCurrentLoad(video) else { return }
-                switch status {
-                case .readyToPlay:
-                    audioOnlyLog.notice(
-                        "[benchmark] readyToPlay — audio-only — videoId=\(self.currentVideo?.id ?? "nil") title=\(self.currentVideo?.title ?? "nil")"
-                    )
-                    self.logStep("✅ Audio-only AVPlayerItem readyToPlay")
-                    if seekTime > 0 { self.seek(to: seekTime) }
-                    self.player.rate = Float(self.effectivePlaybackSpeed)
-                    self.isPlaying = true
-                    self.loadAudioTracks(from: item)
-                    // Dismiss the spinner — audio item is buffered and playing.
-                    self.isLoading = false
-                case .failed:
-                    let err = item.error?.logDescription ?? "nil"
-                    self.logStep("❌ Audio-only AVPlayerItem failed: \(err)", failed: true)
-                    await self.audioOnlyItemFailed(startedAt: seekTime, liveToggle: liveToggle)
-                case .unknown:
-                    audioOnlyLog.notice("Audio-only: AVPlayerItem status unknown (loading)")
-                @unknown default:
-                    break
-                }
-            }
-            // Neither ready nor failed by the deadline: handled as a failure.
-            guard let self, environment.itemStatuses.status(of: item) == .unknown, item === self.player.currentItem,
-                self.isCurrentLoad(video)
-            else { return }
-            self.logStep("❌ Audio-only AVPlayerItem not ready after \(PlaybackTuning.itemStatusTimeout)", failed: true)
-            await self.audioOnlyItemFailed(startedAt: seekTime, liveToggle: liveToggle)
+        install(item, for: video) { [weak self] in
+            await self?.audioItem(item, startedAt: seekTime, liveToggle: liveToggle, became: $0)
         }
 
         audioOnlyLog.notice("Audio-only: loaded \(url.logDescription)")
         return true
+    }
+
+    private func audioItem(
+        _ item: AVPlayerItem, startedAt startTime: TimeInterval, liveToggle: Bool, became outcome: InstallOutcome
+    ) async {
+        switch outcome {
+        case .ready:
+            logStep("✅ [audio-only] ready")
+            if startTime > 0 { seek(to: startTime) }
+            player.rate = Float(effectivePlaybackSpeed)
+            isPlaying = true
+            loadAudioTracks(from: item)
+            isLoading = false
+        case .failed, .timedOut:
+            logFailure(outcome, label: "audio-only")
+            await audioOnlyItemFailed(startedAt: startTime, liveToggle: liveToggle)
+        case .superseded:
+            break
+        }
     }
 
     /// The audio-only item failed: back to the video's stream where audio stopped, or at
@@ -185,17 +167,17 @@ extension PlaybackViewModel {
             return
         }
         session.videoItemBeforeAudioOnly = nil
-        isSwappingItem = true
-        stage.replaceCurrentItem(with: videoItem)
-        isSwappingItem = false
-        if isPlaying { player.rate = Float(effectivePlaybackSpeed) }
-        guard !awaitsQualityRamp(videoItem) else {
-            session.savedPositionToRestore = time
-            observeRegularItem(videoItem)
+        guard awaitsQualityRamp(videoItem), let video = currentVideo else {
+            putBack(videoItem, at: time, playing: isPlaying)
+            loadAudioTracks(from: videoItem)
             return
         }
-        if time > 0.5 { seek(to: time) }
-        loadAudioTracks(from: videoItem)
+        session.savedPositionToRestore = time
+        let label = route?.description ?? ""
+        install(videoItem, for: video) { [weak self] in
+            self?.regularItem(videoItem, of: video, label: label, became: $0)
+        }
+        if isPlaying { player.rate = Float(effectivePlaybackSpeed) }
     }
 
     /// Fetches player info with the android_vr client and retries loading the audio URL.
