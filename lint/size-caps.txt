@@ -2,4 +2,3 @@
 # `just size-caps` (scripts/check-size-caps.sh). Format: `<max lines> <path>`.
 # Raise a cap only in the commit that needs it, and say why in the message.
 # Lower a cap (or drop the line) when a file shrinks.
-1341 SmartTubeCore/Tests/SmartTubeCoreTests/ModelTests.swift
