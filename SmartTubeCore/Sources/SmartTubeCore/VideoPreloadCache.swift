@@ -137,7 +137,7 @@ public actor VideoPreloadCache {
     init(
         api: InnerTubeAPI = InnerTubeAPI(),
         sponsorBlock: SponsorBlockService = SponsorBlockService(),
-        deArrow: DeArrowService = DeArrowService(),
+        deArrow: DeArrowService = .shared,
         disk: VideoDiskCache = VideoDiskCache(),
         monitorsNetworkPath: Bool = true
     ) {
@@ -495,7 +495,7 @@ public actor VideoPreloadCache {
         async let nextResult = allowed.contains("nextInfo") ? (try? await api.fetchNextInfo(videoId: videoId)) : nil
         async let sponsorResult = sponsorBlock.fetchSegments(videoId: videoId, categories: sponsorCategories)
         async let deArrowResult =
-            allowed.contains("deArrowBranding") ? await deArrow.fetchBranding(videoId: videoId) : nil
+            allowed.contains("deArrowBranding") ? await deArrow.branding(for: videoId) : nil
 
         // Tracking URLs: see `prefetchedTrackingURLs(from:signedIn:)`.
         let (next, sponsor, dearrow) = await (nextResult, sponsorResult, deArrowResult)

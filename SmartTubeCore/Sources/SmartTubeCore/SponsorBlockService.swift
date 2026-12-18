@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import os
 
 // MARK: - SponsorBlockService
 //
@@ -76,26 +77,81 @@ public actor SponsorBlockService {
 
 // MARK: - DeArrowService
 //
-// Queries the DeArrow API for community titles and thumbnails.
+// Queries the DeArrow API for community titles and thumbnails, and remembers the answers.
 
 public actor DeArrowService {
 
-    private let session: URLSession
-    private let baseURL = "https://sponsor.ajay.app/api/branding"
+    /// The app's: the cards, the player and its prefetch share what it looked up.
+    public static let shared = DeArrowService(
+        session: URLSession(configuration: .default), file: URL.cachesDirectory.appending(path: "dearrow.json"))
 
-    public init() {
-        let config = URLSessionConfiguration.default
-        self.session = URLSession(configuration: config)
+    /// A saved answer shows at once, also at the next launch, and is looked up again when it is
+    /// older than this: new videos get their titles within hours.
+    static let freshFor: TimeInterval = 4 * 3600
+    static let keepFor: TimeInterval = 7 * 24 * 3600
+
+    private struct Entry: Codable {
+        let info: BrandingInfo
+        let loaded: Date
     }
 
-    /// Test-only hook for injecting a stubbed `URLSession`.
-    init(session: URLSession) {
+    private let session: URLSession
+    private let baseURL = "https://sponsor.ajay.app/api/branding"
+    private let file: URL?
+    private let entries: OSAllocatedUnfairLock<[String: Entry]>
+    private var lookups: [String: Task<BrandingInfo?, Never>] = [:]
+    private var isSaveScheduled = false
+
+    init(session: URLSession, file: URL? = nil, now: Date = Date()) {
         self.session = session
+        self.file = file
+        let saved =
+            file.flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
+        entries = OSAllocatedUnfairLock(
+            initialState: saved.filter { now.timeIntervalSince($0.value.loaded) < Self.keepFor })
     }
 
     public struct BrandingInfo: Sendable, Codable {
         public let title: String?
         public let thumbnailTimestamp: Double?
+    }
+
+    /// The branding of `videoId` when it has been looked up before.
+    nonisolated public func cached(_ videoId: String) -> BrandingInfo? {
+        entries.withLock { $0[videoId]?.info }
+    }
+
+    /// The branding of `videoId`, looked up once however many views ask for it. When the lookup
+    /// fails, the last answer, or nil without one.
+    public func branding(for videoId: String, now: Date = Date()) async -> BrandingInfo? {
+        let known = entries.withLock { $0[videoId] }
+        if let known, now.timeIntervalSince(known.loaded) < Self.freshFor { return known.info }
+        if let running = lookups[videoId] { return await running.value ?? known?.info }
+        let lookup = Task { await fetchBranding(videoId: videoId) }
+        lookups[videoId] = lookup
+        let info = await lookup.value
+        lookups[videoId] = nil
+        guard let info else { return known?.info }
+        entries.withLock { $0[videoId] = Entry(info: info, loaded: now) }
+        scheduleSave()
+        return info
+    }
+
+    /// One write for a screenful of cards.
+    private func scheduleSave() {
+        guard file != nil, !isSaveScheduled else { return }
+        isSaveScheduled = true
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            save()
+        }
+    }
+
+    func save() {
+        isSaveScheduled = false
+        guard let file, let data = try? JSONEncoder().encode(entries.withLock { $0 }) else { return }
+        try? data.write(to: file, options: .atomic)
     }
 
     /// Community branding for `videoId`. Like SponsorBlock's lookup, it sends only the first
@@ -127,13 +183,19 @@ public actor DeArrowService {
             return (winner?["original"] as? Bool ?? false) ? nil : winner
         }
         return BrandingInfo(
-            title: best("titles")?["title"] as? String,
+            title: (best("titles")?["title"] as? String).map(displayTitle),
             thumbnailTimestamp: best("thumbnails")?["timestamp"] as? Double
         )
     }
 
+    /// A ">" before a word tells DeArrow's own apps to leave that word's capitals alone.
+    private static func displayTitle(_ title: String) -> String {
+        title.replacing(/(^|\s)>(\S)/) { "\($0.1)\($0.2)" }
+    }
+
     /// The DeArrow thumbnail server's frame of `videoId` at `timestamp` seconds. It answers
-    /// 204 with no image while the frame is not rendered yet, so callers need a fallback. The
+    /// 204 with no image while the frame is not rendered yet (often, for a rarely seen video),
+    /// so callers need a fallback. The
     /// server takes only the video ID itself, so it learns which videos are shown (Settings ›
     /// DeArrow Thumbnails).
     public static func thumbnailURL(videoId: String, timestamp: Double) -> URL? {

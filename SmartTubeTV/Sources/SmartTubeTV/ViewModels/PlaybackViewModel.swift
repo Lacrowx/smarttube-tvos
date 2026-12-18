@@ -355,6 +355,7 @@ public final class PlaybackViewModel {
     /// Prefetched player data (`VideoPreloadCache.shared` in the app).
     let preloadCache: any PlaybackPreloadCache
     let sponsorBlock: SponsorBlockService
+    let deArrow: DeArrowService
     public var settings: AppSettings
     /// Saves a caption language pick to the app's settings (the view wires it to the store);
     /// `settings` is only this player's copy.
@@ -366,12 +367,14 @@ public final class PlaybackViewModel {
         api: any InnerTubeAPIProtocol = InnerTubeAPI(),
         preloadCache: any PlaybackPreloadCache = VideoPreloadCache.shared,
         sponsorBlock: SponsorBlockService = SponsorBlockService(),
+        deArrow: DeArrowService = .shared,
         settings: AppSettings = AppSettings()
     ) {
         self.api = api
         self.preloadCache = preloadCache
         self.tracker = WatchtimeTracker(api: api)
         self.sponsorBlock = sponsorBlock
+        self.deArrow = deArrow
         self.settings = settings
 
         // Create managers before any other setup (they hold no back-references yet).

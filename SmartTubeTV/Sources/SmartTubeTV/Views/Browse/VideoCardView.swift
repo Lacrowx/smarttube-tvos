@@ -152,7 +152,7 @@ public struct VideoCardView: View {
                 .hoverEffect(.highlight)
 
             VStack(alignment: .leading, spacing: 2) {
-                VideoTitle(video: video, deArrowTitle: deArrowTitle)
+                VideoTitle(video: video, deArrow: thumbnails.deArrow)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(2, reservesSpace: true)
                     .accessibilityIdentifier("video.card.title")
@@ -196,7 +196,7 @@ public struct VideoCardView: View {
                     if WatchLaterMembershipStore.shared.contains(video.id) { watchLaterSavedBadge }
                 }
             VStack(alignment: .leading, spacing: 3) {
-                VideoTitle(video: video, deArrowTitle: deArrowTitle)
+                VideoTitle(video: video, deArrow: thumbnails.deArrow)
                     .font(.subheadline)
                     .lineLimit(2)
                     .accessibilityIdentifier("video.card.title")
@@ -217,19 +217,6 @@ public struct VideoCardView: View {
 
     // MARK: Shared
 
-    private var deArrowThumbnailURL: URL? {
-        guard thumbnails.deArrowThumbnails,
-            let ts = video.deArrowThumbnailTimestamp
-        else { return nil }
-        return DeArrowService.thumbnailURL(videoId: video.id, timestamp: ts)
-    }
-
-    /// The community de-arrow title, when enabled.
-    private var deArrowTitle: String? {
-        guard thumbnails.deArrow else { return nil }
-        return video.deArrowTitle
-    }
-
     @ViewBuilder
     private var thumbnailView: some View {
         if video.thumbnailURL == nil, video.id == "WL" || video.id == "LL" {
@@ -239,10 +226,11 @@ public struct VideoCardView: View {
             // placeholder or swap portrait for landscape.
             let highRes = thumbnails.highResolution && !isPlaylist && !video.isShort
             let fallbacks = highRes ? video.highResThumbnailFallbackURLs : video.thumbnailFallbackURLs
-            let primary = deArrowThumbnailURL ?? (highRes ? video.maxResThumbnailURL : video.thumbnailURL)
+            let primary = highRes ? video.maxResThumbnailURL : video.thumbnailURL
             ThumbnailImage(
                 urls: ([primary].compactMap { $0 } + fallbacks).uniqued(),
-                maxPointSize: compact ? Self.compactThumbnailPoints : Self.gridThumbnailPoints
+                maxPointSize: compact ? Self.compactThumbnailPoints : Self.gridThumbnailPoints,
+                deArrowVideoId: thumbnails.deArrowVideoId(for: video)
             ) { failed in
                 ArtworkPlaceholder(isLoading: !failed)
             }

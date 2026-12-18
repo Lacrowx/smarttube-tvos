@@ -5,6 +5,8 @@ import SwiftUI
 
 struct ShortsCardView: View {
     let video: Video
+    /// Settings › DeArrow: community titles.
+    var deArrow = false
     let onTap: () -> Void
 
     /// Primary thumbnail URL: portrait oardefault.jpg when the API provided one
@@ -27,7 +29,7 @@ struct ShortsCardView: View {
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: 8) {
                 thumbnail.hoverEffect(.highlight)
-                VideoTitle(video: video)
+                VideoTitle(video: video, deArrow: deArrow)
                     .font(.caption.weight(.medium))
                     .lineLimit(2, reservesSpace: true)
                     .offset(y: isFocused ? VideoCardView.focusLiftClearance : 0)

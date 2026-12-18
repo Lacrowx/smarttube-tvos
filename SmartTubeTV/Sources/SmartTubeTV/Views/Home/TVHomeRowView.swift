@@ -66,7 +66,7 @@ struct TVHomeRowView: View, Equatable {
             }
         case .shorts:
             ForEach(row.videos) { video in
-                ShortsCardView(video: video, onTap: { onSelectVideo(video) })
+                ShortsCardView(video: video, deArrow: thumbnails.deArrow, onTap: { onSelectVideo(video) })
                     .frame(width: Self.shortsCardWidth)
                     .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
             }

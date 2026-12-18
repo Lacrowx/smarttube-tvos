@@ -131,7 +131,7 @@ extension PlaybackViewModel {
             return
         }
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: video.title,
+            MPMediaItemPropertyTitle: displayTitle.isEmpty ? video.title : displayTitle,
             MPMediaItemPropertyArtist: video.channelTitle,
             MPNowPlayingInfoPropertyMediaType: NSNumber(value: MPNowPlayingInfoMediaType.video.rawValue),
             MPNowPlayingInfoPropertyIsLiveStream: NSNumber(value: video.isLive),

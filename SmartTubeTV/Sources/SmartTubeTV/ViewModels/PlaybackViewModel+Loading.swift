@@ -33,6 +33,7 @@ extension PlaybackViewModel {
         // A pick (a related video, Previous) replaces the countdown to the recommendation.
         cancelUpNext()
         loadOriginalTitle(of: video.id)
+        loadDeArrowTitle(of: video.id)
         // Cancel the previous load's tasks so we never have two concurrent API fetches for
         // the same (or different) video running at the same time.
         session.cancelTasks()

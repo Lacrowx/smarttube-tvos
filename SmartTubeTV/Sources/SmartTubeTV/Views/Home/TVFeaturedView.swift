@@ -29,6 +29,8 @@ struct TVFeaturedView: View {
     @FocusState private var isFocused: Bool
     @Environment(SettingsStore.self) private var store
 
+    private var thumbnails: ThumbnailOptions { ThumbnailOptions(store.settings) }
+
     private var current: FeaturedVideo? {
         items.isEmpty ? nil : items[min(index, items.count - 1)]
     }
@@ -84,7 +86,7 @@ struct TVFeaturedView: View {
             }
         }
         .accessibilityIdentifier(AccessibilityID.homeFeaturedPlay)
-        .accessibilityLabel(OriginalTitles.shared.cached(current.video.id) ?? current.video.title)
+        .accessibilityLabel(VideoTitle.known(for: current.video, deArrow: thumbnails.deArrow))
         .accessibilityHint("Swipe left or right for more videos. Press and hold for more options.")
         .onChange(of: isFocused) { _, focused in
             if focused { onFocusEnter() }
@@ -107,7 +109,8 @@ struct TVFeaturedView: View {
         // One image: the largest that exists, the feed's own thumbnail last.
         let urls = [video.maxResThumbnailURL].compactMap { $0 } + video.highResThumbnailFallbackURLs
         return ThumbnailImage(
-            urls: (urls + [video.thumbnailURL].compactMap { $0 }).uniqued(), maxPointSize: Self.artworkWidth
+            urls: (urls + [video.thumbnailURL].compactMap { $0 }).uniqued(), maxPointSize: Self.artworkWidth,
+            deArrowVideoId: thumbnails.deArrowVideoId(for: video)
         ) { _ in
             ArtworkPlaceholder()
         }
@@ -129,7 +132,7 @@ struct TVFeaturedView: View {
             Text(label(for: item))
                 .font(.callout.weight(.semibold))
                 .foregroundStyle(.secondary)
-            VideoTitle(video: video)
+            VideoTitle(video: video, deArrow: thumbnails.deArrow)
                 .font(.title2.weight(.bold))
                 .lineLimit(2)
                 .frame(maxWidth: 1100, alignment: .leading)

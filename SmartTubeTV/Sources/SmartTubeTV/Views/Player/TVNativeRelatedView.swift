@@ -1,8 +1,6 @@
 import SmartTubeCore
 import SwiftUI
 
-private let relatedLog = AppLogger(category: "NativePlayer")
-
 /// Related videos for the playing video, as one horizontal row of cards. Selecting a card
 /// plays it in the same player, like Next Video does with the first one.
 struct TVNativeRelatedView: View {
@@ -22,7 +20,9 @@ struct TVNativeRelatedView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 40) {
                         ForEach(vm.relatedVideos) { video in
-                            TVRelatedCard(video: video, width: Self.cardWidth) {
+                            TVRelatedCard(
+                                video: video, width: Self.cardWidth, thumbnails: ThumbnailOptions(vm.settings)
+                            ) {
                                 AppLogger.logIntendedVideo(id: video.id, title: video.title)
                                 vm.load(video: video)
                             }
@@ -43,42 +43,19 @@ struct TVNativeRelatedView: View {
 private struct TVRelatedCard: View {
     let video: Video
     let width: CGFloat
+    let thumbnails: ThumbnailOptions
     let action: () -> Void
-
-    /// Index into `video.thumbnailFallbackURLs`; -1 = the API-provided `thumbnailURL`.
-    @State private var thumbnailFallbackIndex = -1
-
-    /// The thumbnail to try now: the API's URL first, then the static CDN fallbacks
-    /// (sddefault, hqdefault, mqdefault) one by one as each fails, like VideoCardView.
-    private var thumbnailURL: URL? {
-        let fallbacks = video.thumbnailFallbackURLs
-        if thumbnailFallbackIndex < 0 { return video.thumbnailURL ?? fallbacks.first }
-        return thumbnailFallbackIndex < fallbacks.count ? fallbacks[thumbnailFallbackIndex] : nil
-    }
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .bottomTrailing) {
-                    AsyncImage(url: thumbnailURL) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image.resizable().scaledToFill()
-                        case .failure:
-                            ArtworkPlaceholder()
-                                .onAppear {
-                                    relatedLog.notice(
-                                        "[related] thumbnail failed id=\(video.id) url=\(thumbnailURL?.absoluteString ?? "nil")"
-                                    )
-                                    if thumbnailFallbackIndex + 1 < video.thumbnailFallbackURLs.count {
-                                        thumbnailFallbackIndex += 1
-                                    }
-                                }
-                        default:
-                            ArtworkPlaceholder()
-                        }
+                    ThumbnailImage(
+                        urls: ([video.thumbnailURL].compactMap { $0 } + video.thumbnailFallbackURLs).uniqued(),
+                        maxPointSize: width * 1.2, deArrowVideoId: thumbnails.deArrowVideoId(for: video)
+                    ) { _ in
+                        ArtworkPlaceholder()
                     }
-                    .id(thumbnailURL)
                     .frame(width: width, height: width * 9 / 16)
                     .clipped()
                     if let duration = video.duration, duration > 0 {
@@ -88,7 +65,7 @@ private struct TVRelatedCard: View {
                 .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                 .hoverEffect(.highlight)
                 VStack(alignment: .leading, spacing: 2) {
-                    VideoTitle(video: video)
+                    VideoTitle(video: video, deArrow: thumbnails.deArrow)
                         .font(.subheadline.weight(.medium))
                         .lineLimit(2)
                     Text(video.channelTitle)

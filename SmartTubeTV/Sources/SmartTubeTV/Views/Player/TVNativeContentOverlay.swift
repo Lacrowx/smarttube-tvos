@@ -105,6 +105,8 @@ struct TVNativeContentOverlay: View {
         .animation(.spring(duration: 0.5, bounce: 0.25), value: showsEndScreen)
     }
 
+    private var thumbnails: ThumbnailOptions { ThumbnailOptions(vm.settings) }
+
     // MARK: End screen
 
     /// Hidden while Apple's controls or panels are up, except once the video has ended: AVKit
@@ -118,10 +120,11 @@ struct TVNativeContentOverlay: View {
     /// Select plays the video at once (`selectShortcut`).
     private func upNextCard(_ upNext: UpNextCountdown) -> some View {
         HStack(spacing: 24) {
-            ZStack {
+            ThumbnailImage(
+                urls: ([upNext.video.thumbnailURL].compactMap { $0 } + upNext.video.thumbnailFallbackURLs).uniqued(),
+                maxPointSize: 256, deArrowVideoId: thumbnails.deArrowVideoId(for: upNext.video)
+            ) { _ in
                 ArtworkPlaceholder()
-                TVHighResThumbnail(
-                    urls: [upNext.video.thumbnailURL].compactMap { $0 } + upNext.video.thumbnailFallbackURLs)
             }
             .frame(width: 256, height: 144)
             .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
@@ -129,7 +132,7 @@ struct TVNativeContentOverlay: View {
                 Text("Up Next in \(upNext.secondsLeft)")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Text(upNext.video.title)
+                VideoTitle(video: upNext.video, deArrow: thumbnails.deArrow)
                     .font(.callout.weight(.semibold))
                     .lineLimit(2)
                 Text("Press Select to play now")
@@ -164,6 +167,11 @@ struct TVNativeContentOverlay: View {
                         }
                         TVHighResThumbnail(
                             urls: [video.maxResThumbnailURL].compactMap { $0 } + video.highResThumbnailFallbackURLs)
+                        ThumbnailImage(
+                            urls: [], maxPointSize: 1920, deArrowVideoId: thumbnails.deArrowVideoId(for: video)
+                        ) { _ in
+                            Color.clear
+                        }
                     }
                 }
                 .clipped()
