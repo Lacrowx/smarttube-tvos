@@ -29,7 +29,7 @@ extension PlaybackViewModel {
         // The audio stream took the position over; `item`, now replaced, never applies it.
         if load.route?.audioOnly == true { load.savedPositionToRestore = nil }
         // Stopped meanwhile, `item` stays parked for a re-open and keeps its route's helpers.
-        guard isCurrentLoad(load) else { return player.currentItem === item }
+        guard load.isCurrent else { return player.currentItem === item }
         observeStalls(of: player.currentItem ?? item, for: load)
         syncDefaultRateWithEffectiveSpeed()
         if load.startsPaused {

@@ -7,36 +7,51 @@ private let playerLog = AppLogger(category: "Player")
 // MARK: - Putting an item in the player
 //
 // A route builds its item and hands it over here; what it does about the outcome is its own.
+//
+// A stream attempt can run long after its load was replaced: a fallback waiting on a slow client,
+// the AV1 index fetch, the WebM server start. Each load's tasks work on their own `PlaybackSession`,
+// which nobody shows any more once another load came, and end with it. So only what changes the player
+// itself asks whether its load is still current.
 
 extension PlaybackViewModel {
     /// Puts `item` in the player for `load` and waits for what becomes of it.
-    func install(
-        _ item: AVPlayerItem, for load: PlaybackSession, startupBuffer: TimeInterval? = nil
-    ) async -> InstallOutcome {
-        guard isCurrentLoad(load) else { return .superseded }
-        stage.install(item, startupBuffer: startupBuffer, clock: environment.clock)
-        load.itemObserverTask?.cancel()
-        return await environment.outcome(of: item) { isCurrentLoad(load) }
-    }
-
-    /// Puts `item` in the player and lets the load go on; `handle` gets the outcome, which is
-    /// `superseded` too when another item has taken its place.
+    /// - Parameter adopt: changes the load for the new item, right before the player gets it; not run
+    ///   for a load that is over.
     func install(
         _ item: AVPlayerItem, for load: PlaybackSession, startupBuffer: TimeInterval? = nil,
-        then handle: @escaping @MainActor (InstallOutcome) async -> Void
+        adopt: () -> Void = {}
+    ) async -> InstallOutcome {
+        guard put(item, in: load, startupBuffer: startupBuffer, adopt: adopt) else { return .superseded }
+        load.itemObserverTask?.cancel()
+        return await load.outcome(of: item, in: environment)
+    }
+
+    /// Puts `item` in the player and lets the load go on; `handle` gets the outcome, unless another
+    /// item has taken its place by then.
+    func install(
+        _ item: AVPlayerItem, for load: PlaybackSession, startupBuffer: TimeInterval? = nil,
+        adopt: () -> Void = {}, then handle: @escaping @MainActor (InstallOutcome) async -> Void
     ) {
-        guard isCurrentLoad(load) else { return }
-        stage.install(item, startupBuffer: startupBuffer, clock: environment.clock)
+        guard put(item, in: load, startupBuffer: startupBuffer, adopt: adopt) else { return }
         // Not `self`: an item that stays silent must not keep a closed player alive.
         let observer = load.run { [weak self, environment] in
-            let outcome = await environment.outcome(of: item) {
-                self?.isCurrentLoad(load) == true && self?.player.currentItem === item
-            }
+            let outcome = await load.outcome(of: item, in: environment)
+            guard self?.player.currentItem === item else { return }
             await handle(outcome)
         }
         // Last: the observer it replaces may be the task running now.
         load.itemObserverTask?.cancel()
         load.itemObserverTask = observer
+    }
+
+    /// Whether the player got `item`.
+    private func put(
+        _ item: AVPlayerItem, in load: PlaybackSession, startupBuffer: TimeInterval?, adopt: () -> Void
+    ) -> Bool {
+        guard load.isCurrent else { return false }
+        adopt()
+        stage.install(item, startupBuffer: startupBuffer, clock: environment.clock)
+        return true
     }
 
     /// Puts `item`, which has played before, back in the player and goes on at `position`.

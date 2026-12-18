@@ -32,6 +32,13 @@ extension PlaybackViewModel {
         }
     }
 
+    /// Starts keeping the position while a reload's new item loads (`isQualityChangePending`).
+    /// Returns the ticket that ends it (`PlaybackSession.endPositionHold`).
+    func beginPositionHold() -> Int {
+        isQualityChangePending = true
+        return session.positionHoldTicket
+    }
+
     // MARK: What the screen shows
 
     public internal(set) var playerInfo: PlayerInfo? {

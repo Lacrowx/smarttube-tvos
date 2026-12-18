@@ -40,9 +40,7 @@ extension PlaybackViewModel {
             // otherwise the video is still playing.
             if route?.audioOnly == true {
                 route?.audioOnly = false
-                session.run { [weak self, load = session] in
-                    self?.returnToVideo(of: load, at: savedTime)
-                }
+                returnToVideo(of: session, at: savedTime)
             }
         }
     }
@@ -168,7 +166,6 @@ extension PlaybackViewModel {
     /// Only without that item (it failed) does YouTube's HLS stream reload. An item replaced
     /// before it was ready still has to end the load and leave its fast-start quality.
     private func returnToVideo(of load: PlaybackSession, at time: TimeInterval) {
-        guard !load.hasEnded else { return }
         guard let videoItem = load.videoItemBeforeAudioOnly,
             environment.itemStatuses.status(of: videoItem) != .failed
         else {

@@ -8,7 +8,6 @@ private let playerLog = AppLogger(category: "Player")
 extension PlaybackViewModel {
     /// Background pre-warming after a cascade start, alongside the second loading phase.
     func startQualityPrefetch(for load: PlaybackSession, info: PlayerInfo) {
-        guard !Task.isCancelled else { return }
         load.prefetchTask?.cancel()
         if info.bestAdaptiveAudioURL == nil {
             load.prefetchTask = load.run(priority: .utility) { [weak self] in

@@ -51,7 +51,7 @@ extension PlaybackViewModel {
                 logFailure(outcome, label: label, in: load)
                 load.stream = nil
             case .superseded:
-                break
+                if load.stream !== stream { stream.helper?.stop() }
             }
             if stream.startsAtResumePosition { load.savedPositionToRestore = resumePosition }
         } catch {
@@ -69,21 +69,18 @@ extension PlaybackViewModel {
     /// Puts the stream's item in the player, with its answer, captions and quality menu in the load,
     /// and waits for what becomes of it.
     private func install(_ stream: PreparedStream, for load: PlaybackSession) async -> InstallOutcome {
-        guard isCurrentLoad(load) else {
-            stream.helper?.stop()
-            return .superseded
+        await install(stream.item, for: load, startupBuffer: 0.5) {
+            load.stream = stream
+            load.playerInfo = stream.info
+            if stream.startsAtResumePosition { load.savedPositionToRestore = nil }
+            if !stream.route.capsQualityInPlace { load.quality.availableFormats = stream.formats }
+            if let hls = stream.hls {
+                if !hls.variants.isEmpty { load.quality.hlsVariantURLs = hls.variants }
+                load.quality.selectEffectiveFormat(preferred: settings.preferredQuality)
+            }
+            load.captions.availableCaptions = stream.info.captionTracks
+            autoApplyCaptionPreference(tracks: stream.info.captionTracks, to: load)
+            load.lastAttemptedStreamURL = stream.url
         }
-        load.stream = stream
-        load.playerInfo = stream.info
-        if stream.startsAtResumePosition { load.savedPositionToRestore = nil }
-        if !stream.route.capsQualityInPlace { load.quality.availableFormats = stream.formats }
-        if let hls = stream.hls {
-            if !hls.variants.isEmpty { load.quality.hlsVariantURLs = hls.variants }
-            load.quality.selectEffectiveFormat(preferred: settings.preferredQuality)
-        }
-        load.captions.availableCaptions = stream.info.captionTracks
-        autoApplyCaptionPreference(tracks: stream.info.captionTracks, to: load)
-        load.lastAttemptedStreamURL = stream.url
-        return await install(stream.item, for: load, startupBuffer: 0.5)
     }
 }

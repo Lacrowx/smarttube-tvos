@@ -21,35 +21,39 @@ extension PlaybackViewModel {
     /// The first pass reuses the VisionOS answer this load already has (the stand-in for an
     /// iOS answer without URLs, or the VP9/AV1 path's); a later pass asks again for fresh URLs.
     func exhaustiveRetry(for load: PlaybackSession, originalError: Error?) async {
+        let failure = await runCascade(for: load)
+        // A reload that took over still shows this load: its spinner and error are that one's now.
+        guard let failure, !Task.isCancelled else { return }
+        load.error = failure
+        load.isLoading = false
+    }
+
+    /// Returns why no client's stream plays; nil when one does, or when the task was cancelled.
+    private func runCascade(for load: PlaybackSession) async -> (any Error)? {
         let deadline = environment.clock.now() + fallbackCascadeDeadline
         var pass = 1
-        passes: while true {
-            guard !Task.isCancelled else { return }
+        passes: while !Task.isCancelled {
             load.retryAttempts = pass
             load.isLoading = true
             load.retryStatusMessage = FallbackCascade.statusMessage(pass: pass)
             load.logStep("Fallback pass \(pass)/\(FallbackCascade.maxPasses) for \(load.video.id)")
-
+            if pass > 1 { load.forgetVisionOSAnswer() }
             // Evict the stale cache entry so each pass gets fresh signed URLs.
             await preloadCache.invalidatePlayerInfo(for: load.video.id)
-            guard !Task.isCancelled else { return }
-            if pass > 1 { load.forgetVisionOSAnswer() }
 
             var sawNetworkError = false
             for source in FallbackCascade.sources where !load.refusedSources.contains(source) {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled else { return nil }
                 do {
-                    if try await playFallbackSource(source, for: load, pass: pass) { return }
+                    if try await playFallbackSource(source, for: load, pass: pass) { return nil }
                 } catch {
-                    guard !Task.isCancelled else { return }
+                    guard !Task.isCancelled else { return nil }
                     // VisionOS is refused more often than iOS (compare the VP9/AV1 path).
                     let blocksOnlyVisionOS = source == .visionOS && load.iOSAnswered
                     if FallbackCascade.stopsCascade(error), !blocksOnlyVisionOS {
                         load.logStep(
                             "❌ blocked network reported by \(String(describing: source)) — \(error)", failed: true)
-                        load.error = error
-                        load.isLoading = false
-                        return
+                        return error
                     }
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
                     load.logStep("[\(String(describing: source))] player request failed: \(error)")
@@ -63,11 +67,9 @@ extension PlaybackViewModel {
             guard FallbackCascade.runsAnotherPass(after: pass, sawNetworkError: sawNetworkError) else { break }
             pass += 1
         }
-
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return nil }
         load.logStep("❌ All fallback clients failed for \(load.video.id)", failed: true)
-        load.error = APIError.unavailable(String(localized: "Unable to play this video"))
-        load.isLoading = false
+        return APIError.unavailable(String(localized: "Unable to play this video"))
     }
 
     /// Asks one fallback client for the video and tries to play its answer. Returns whether a
@@ -86,7 +88,6 @@ extension PlaybackViewModel {
         guard info.bestMuxedDownloadURL != nil, !Task.isCancelled else { return false }
         load.retryStatusMessage = String(localized: "Using fallback stream\u{2026}")
         guard await playStreams(of: info, attempt, progressive: true, for: load) else { return false }
-        guard !Task.isCancelled else { return true }
         // The progressive file is low quality: try AndroidVR again in the background.
         load.backgroundUpgradeTask?.cancel()
         load.backgroundUpgradeTask = load.run { [weak self] in

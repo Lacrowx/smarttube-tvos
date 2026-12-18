@@ -15,14 +15,10 @@ extension PlaybackViewModel {
         tracking: TrackingInputs?,
         sponsorCached: Bool
     ) async {
-        guard !Task.isCancelled else { return }
         if !sponsorCached { await loadSponsorSegments(for: load, cached: cached) }
-
-        guard !Task.isCancelled else { return }
         let nextInfo = await nextInfo(for: load, cached: cached)
         guard !Task.isCancelled else { return }
         await showRelatedVideos(nextInfo?.relatedVideos ?? [], of: load)
-        guard !Task.isCancelled else { return }
         if let nextInfo { apply(nextInfo, to: load) }
         if hasAuthToken {
             Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
@@ -31,9 +27,8 @@ extension PlaybackViewModel {
         // true at the start (playlist videos).
         updateNowPlayingInfo()
 
-        await loadEndCards(for: load, cached: cached, info: info)
-
         guard !Task.isCancelled else { return }
+        await loadEndCards(for: load, cached: cached, info: info)
         let urls = await trackingURLs(
             cached: tracking?.cached, accountBound: tracking?.accountBound, signedOut: info.trackingURLs,
             videoId: load.video.id)
@@ -71,7 +66,7 @@ extension PlaybackViewModel {
         }
         let fetched = await sponsorBlock.fetchSegments(videoId: videoId, categories: categories)
         await preloadCache.store(sponsorSegments: fetched, for: videoId)
-        guard let fetched, !Task.isCancelled else { return }
+        guard let fetched else { return }
         applySponsorSegments(fetched, to: load)
         playerLog.notice(
             "[sponsorBlock] phase2 applied \(load.sponsorBlock.sponsorSegments.count) segments for \(videoId)")
@@ -108,19 +103,17 @@ extension PlaybackViewModel {
         if !related.isEmpty {
             load.fetchedRelatedVideos = related.filter { $0.id != load.video.id }
         } else if load.fetchedRelatedVideos.isEmpty, !load.video.title.isEmpty {
-            let found = try? await api.search(query: load.video.title)
-            guard !Task.isCancelled else { return }
-            let others = (found?.videos ?? []).filter { $0.id != load.video.id }
-            load.fetchedRelatedVideos = Array(others.prefix(InnerTubeClients.maxVideoResults))
+            if let found = try? await api.search(query: load.video.title) {
+                let others = found.videos.filter { $0.id != load.video.id }
+                load.fetchedRelatedVideos = Array(others.prefix(InnerTubeClients.maxVideoResults))
+            }
         }
         load.hasNext = !relatedVideos(of: load).isEmpty
         // The queue goes on even without related videos.
         if !load.hasNext, load.video.playlistId == CurrentQueueStore.playlistID,
             let index = load.video.playlistIndex
         {
-            let queueHasNext = await CurrentQueueStore.shared.videoAt(index: index + 1) != nil
-            guard !Task.isCancelled else { return }
-            load.hasNext = queueHasNext
+            load.hasNext = await CurrentQueueStore.shared.videoAt(index: index + 1) != nil
         }
     }
 

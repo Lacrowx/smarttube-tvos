@@ -187,6 +187,9 @@ final class PlaybackSession {
 
     /// The load is over: another one replaced it, or the player closed.
     @ObservationIgnored private(set) var hasEnded = false
+    /// Whether the running task may still change the player for this load: it is not cancelled, and the
+    /// load has not ended.
+    var isCurrent: Bool { !Task.isCancelled && !hasEnded }
     /// Every task started with `run`.
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// The load itself (`loadAsync`).
@@ -258,6 +261,11 @@ final class PlaybackSession {
         let retry = run(operation)
         exhaustiveRetryTask?.cancel()
         exhaustiveRetryTask = retry
+    }
+
+    /// Waits for what becomes of `item`, which the player got for this load.
+    func outcome(of item: AVPlayerItem, in environment: PlaybackEnvironment) async -> InstallOutcome {
+        await environment.outcome(of: item) { isCurrent }
     }
 
     /// What names this load in the log and the journal.

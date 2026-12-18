@@ -26,7 +26,7 @@ extension PlaybackViewModel {
         Task {
             guard let title = await deArrow.branding(for: videoId)?.title else { return }
             load.video.deArrowTitle = title
-            if isCurrentLoad(load) { updateNowPlayingInfo() }
+            updateNowPlayingInfo()
         }
     }
 }

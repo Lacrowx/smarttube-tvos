@@ -100,7 +100,6 @@ extension PlaybackViewModel {
     }
 
     private func reloadAfterFailure(for load: PlaybackSession, error: Error?) async {
-        guard !Task.isCancelled else { return }
         // The failed URLs may stay refused, so every path below must fetch new ones.
         await invalidateStreamCaches(for: load)
         guard !Task.isCancelled else { return }

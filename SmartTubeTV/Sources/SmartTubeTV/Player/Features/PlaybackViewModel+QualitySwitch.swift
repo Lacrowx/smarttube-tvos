@@ -46,19 +46,20 @@ extension PlaybackViewModel {
             qualityLog.error("[quality] no HLS stream to switch to \(quality)")
             return
         }
-        guard !Task.isCancelled else { return }
         let policy = hlsPolicy(of: load)
         let (asset, proxy) = policy.makeAsset(url: playlist)
         let item = AVPlayerItem(asset: asset)
         item.capQuality(at: policy.cappedHeight(requested: height))
-        load.logStep("[quality] trying \(playlist.logDescription)")
-        isQualityChangePending = true
-        load.lastAttemptedStreamURL = playlist
-        load.stream = PreparedStream(
+        let stream = PreparedStream(
             item: item, route: load.route ?? PlaybackRoute(.regular(hls: true)), info: info, url: playlist,
             formats: load.quality.availableFormats,
             hls: PreparedStream.HLS(policy: policy, variants: load.quality.hlsVariantURLs, proxy: proxy))
-        install(item, for: load, startupBuffer: 2) { [weak self] in
+        load.logStep("[quality] trying \(playlist.logDescription)")
+        install(item, for: load, startupBuffer: 2) {
+            isQualityChangePending = true
+            load.lastAttemptedStreamURL = playlist
+            load.stream = stream
+        } then: { [weak self] in
             self?.switchedHLS(item, of: load, to: quality, seekTo: time, became: $0)
         }
     }
@@ -111,12 +112,11 @@ extension PlaybackViewModel {
         load.logStep("[\(label)] composing \(files.logDescription)")
         do {
             let composition = try await files.composition(timeout: .seconds(10), cached: true, in: environment)
-            // The track loads may outlast this video's load.
-            guard !Task.isCancelled else { return }
-            load.lastAttemptedStreamURL = files.video
-            isQualityChangePending = true
             let item = AVPlayerItem(asset: composition)
-            let outcome = await install(item, for: load)
+            let outcome = await install(item, for: load) {
+                load.lastAttemptedStreamURL = files.video
+                isQualityChangePending = true
+            }
             switch outcome {
             case .ready:
                 load.logStep("✅ [\(label)] ready")

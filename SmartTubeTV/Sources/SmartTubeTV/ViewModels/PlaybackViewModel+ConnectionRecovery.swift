@@ -91,7 +91,6 @@ extension PlaybackViewModel {
         let hold = beginPositionHold()
         defer { load.endPositionHold(hold) }
         if await tryTVPreferredCodecPlayback(for: load) { return }
-        guard !Task.isCancelled else { return }
         await reloadInPlace(for: load, originalError: nil)
     }
 

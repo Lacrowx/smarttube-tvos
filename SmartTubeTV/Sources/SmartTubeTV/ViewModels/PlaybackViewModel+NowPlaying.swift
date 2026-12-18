@@ -124,6 +124,8 @@ extension PlaybackViewModel {
     }
 
     func updateNowPlayingInfo() {
+        // A closed player shows nothing any more.
+        guard !session.hasEnded else { return }
         let video = playerInfo?.video ?? currentVideo
         guard let video else {
             nowPlayingInfoCache = [:]

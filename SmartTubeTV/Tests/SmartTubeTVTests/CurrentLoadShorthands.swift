@@ -44,6 +44,8 @@ extension PlaybackViewModel {
         set { session.durationObserverTask = newValue }
     }
 
+    func isCurrentLoad(_ load: PlaybackSession) -> Bool { load.isCurrent }
+
     var qualityManager: PlaybackQualityManager { session.quality }
     func reloadHLSItem(seekTo time: TimeInterval, quality: AppSettings.VideoQuality) {
         reloadHLS(of: session, in: quality, upTo: quality.maxHeight, seekTo: time)
