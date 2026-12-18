@@ -64,4 +64,17 @@ struct WatchLaterMembershipStoreTests {
         store.markRemoved("VID_A")
         #expect(store.setVideoId(for: "VID_A") == nil)
     }
+
+    @Test("A video moves out of a playlist only with its entry token, and never out of the queue")
+    func moveNeedsEntryToken() {
+        let (store, _) = freshStore()
+        var video = Video(id: "VID_A", title: "A", channelTitle: "C")
+        #expect(store.entryToken(movingOutOf: "PL1", video) == nil)
+
+        video.setVideoId = "TOKEN_A"
+        #expect(store.entryToken(movingOutOf: "PL1", video) == "TOKEN_A")
+        #expect(store.entryToken(movingOutOf: "WL", video) == "TOKEN_A")
+        #expect(store.entryToken(movingOutOf: CurrentQueueStore.playlistID, video) == nil)
+        #expect(store.entryToken(movingOutOf: nil, video) == nil)
+    }
 }

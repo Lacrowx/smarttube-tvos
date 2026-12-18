@@ -104,6 +104,17 @@ extension WatchLaterMembershipStore {
         markSaved(video, setVideoId: setVideoId)
     }
 
+    /// The token that takes `video` out of the playlist it is listed in when it moves to another;
+    /// nil when it can't move: the queue is no YouTube playlist, and without a token the video
+    /// would only be copied.
+    public func entryToken(movingOutOf playlistId: String?, _ video: Video) -> String? {
+        switch playlistId {
+        case nil, CurrentQueueStore.playlistID: nil
+        case HomeFeedComposer.watchLaterPlaylistID: entryToken(for: video, listedInWatchLater: true)
+        default: video.setVideoId
+        }
+    }
+
     /// Removes the Watch Later entry `entryToken` (see `entryToken(for:listedInWatchLater:)`)
     /// and records that `video` is no longer saved.
     public func remove(_ video: Video, entryToken: String, api: any InnerTubeAPIProtocol) async throws {

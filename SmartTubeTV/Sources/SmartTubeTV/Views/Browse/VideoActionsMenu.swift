@@ -50,7 +50,7 @@ struct VideoActionsMenu: View {
                 } label: {
                     Label("Copy to Playlist", systemImage: AppSymbol.addToPlaylist)
                 }
-                if playlistId != nil {
+                if WatchLaterMembershipStore.shared.entryToken(movingOutOf: playlistId, video) != nil {
                     Button {
                         showPlaylistPicker(.move)
                     } label: {

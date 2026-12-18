@@ -22,7 +22,7 @@ struct PlaylistPickerSheet: View {
     let video: Video
     /// The playlist this card is currently being browsed from, if any. Excluded from the
     /// destination list (copying/moving a video into the playlist it's already in is a no-op),
-    /// and required (along with `video.setVideoId`) for `.move` to know what to remove from.
+    /// and required (along with the video's entry token) for `.move` to know what to remove from.
     let sourcePlaylistId: String?
     let api: any InnerTubeAPIProtocol
     let onFinished: (Result<PlaylistInfo, Error>) -> Void
@@ -114,14 +114,19 @@ struct PlaylistPickerSheet: View {
 
     private func select(_ playlist: PlaylistInfo) {
         isSubmitting = true
+        let entryToken = WatchLaterMembershipStore.shared.entryToken(movingOutOf: sourcePlaylistId, video)
         Task {
             do {
+                if mode == .move, entryToken == nil {
+                    throw APIError.unavailable(
+                        String(localized: "Missing playlist entry information for \"\(video.title)\"."))
+                }
                 try await api.addToPlaylist(playlistId: playlist.id, videoId: video.id)
                 if playlist.id == "WL" { WatchLaterMembershipStore.shared.markSaved(video, setVideoId: nil) }
-                if mode == .move, let sourcePlaylistId, let setVideoId = video.setVideoId {
-                    try await api.removeFromPlaylist(playlistId: sourcePlaylistId, setVideoId: setVideoId)
+                if mode == .move, let sourcePlaylistId, let entryToken {
+                    try await api.removeFromPlaylist(playlistId: sourcePlaylistId, setVideoId: entryToken)
                     if sourcePlaylistId == "WL" {
-                        WatchLaterMembershipStore.shared.markRemoved(video.id, entryToken: setVideoId)
+                        WatchLaterMembershipStore.shared.markRemoved(video.id, entryToken: entryToken)
                     }
                 }
                 onFinished(.success(playlist))
