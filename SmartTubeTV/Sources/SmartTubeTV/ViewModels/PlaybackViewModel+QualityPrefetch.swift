@@ -72,7 +72,7 @@ extension PlaybackViewModel {
         else { return }
         let files = CompositionFiles(video: videoURL, audio: audioURL, userAgent: InnerTubeClients.iOS.userAgent)
         do {
-            try await loadTracks(of: files, timeout: .seconds(60), cached: true)
+            try await files.loadTracks(timeout: .seconds(60), cached: true, in: environment)
             playerLog.notice("⚡ [prefetch] tracks cached for \(maxH)p: \(files.logDescription)")
         } catch {
             playerLog.notice("[prefetch] no tracks for \(maxH)p: \(error)")

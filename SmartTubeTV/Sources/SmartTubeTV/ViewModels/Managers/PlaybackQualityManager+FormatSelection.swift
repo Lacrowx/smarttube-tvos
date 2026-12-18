@@ -74,6 +74,14 @@ extension PlaybackQualityManager {
             ?? videoOnly.sorted(by: sortKey).first
     }
 
+    /// The quality menu with an answer's `formats`: the one it has, unless theirs offers more.
+    func richerMenu(_ formats: [VideoFormat]) -> [VideoFormat] {
+        let offersMore =
+            formats.count > availableFormats.count
+            || (formats.map(\.height).max() ?? 0) > (availableFormats.map(\.height).max() ?? 0)
+        return offersMore || availableFormats.isEmpty ? formats : availableFormats
+    }
+
     /// Returns `true` when `url` contains `rqh=1`, indicating YouTube CDN Proof-of-Origin
     /// enforcement. Without a PO token, the CDN holds the TCP connection open indefinitely
     /// instead of rejecting the request — `AVURLAsset.loadTracks` hangs forever on these.

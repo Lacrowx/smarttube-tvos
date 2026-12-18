@@ -4,7 +4,7 @@ import SmartTubeCore
 // MARK: - Quality switch for DASH/MP4-only videos
 
 extension PlaybackViewModel {
-    /// Like `attemptComposition` but a mid-playback swap: leaves playerInfo/availableFormats alone, no launchPhase2.
+    /// Like `CompositionRoute` but a mid-playback swap: leaves playerInfo/availableFormats alone, no launchPhase2.
     func rebuildCompositionForQuality(videoURL: URL, audioURL: URL, seekTo: TimeInterval) async {
         let load = session
         let label = "quality/DASH"
@@ -12,7 +12,7 @@ extension PlaybackViewModel {
         let files = CompositionFiles(video: videoURL, audio: audioURL, userAgent: InnerTubeClients.iOS.userAgent)
         load.logStep("[\(label)] composing \(files.logDescription)")
         do {
-            let composition = try await composition(of: files, timeout: .seconds(10), cached: true)
+            let composition = try await files.composition(timeout: .seconds(10), cached: true, in: environment)
             // The track loads may outlast this video's load.
             guard !Task.isCancelled else { return }
             load.lastAttemptedStreamURL = videoURL

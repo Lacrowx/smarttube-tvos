@@ -7,8 +7,7 @@ private let playerLog = AppLogger(category: "Player")
 // MARK: - Stream attempts
 //
 // Plays one stream of a client's answer (`StreamAttempt`): an HLS playlist or file through
-// `attemptURL`, separate video and audio files through `attemptComposition`, or an item a route
-// prepared itself through `playPreparedItem`. The cascade that orders them is in
+// `attemptURL`, or an item a route prepared itself through `playPreparedItem`. The cascade that orders them is in
 // `PlaybackViewModel+Fallback.swift`.
 
 extension PlaybackViewModel {
@@ -140,82 +139,6 @@ extension PlaybackViewModel {
             HLSManifestCache.shared.invalidate(for: load.video.id, source: attempt.manifestCacheSource)
         }
         return false
-    }
-
-    func attemptComposition(
-        videoURL: URL, audioURL: URL,
-        for load: PlaybackSession, info: PlayerInfo, attempt: StreamAttempt
-    ) async -> Bool {
-        let label = attempt.description
-        let profile = attempt.profile
-        // The files are signed for the client that answered: fetch them with its user agent.
-        let files = CompositionFiles(video: videoURL, audio: audioURL, userAgent: profile.userAgent)
-        load.logStep("[\(label)] composing \(files.logDescription)")
-
-        if videoURL.absoluteString.contains("rqh=1") || videoURL.absoluteString.contains("/rqh/1") {
-            guard profile.exemptFromRqh else {
-                load.logStep("[\(label)] skipping rqh=1 (client=\(profile.name)) — not exempt")
-                return false
-            }
-            guard await servesFirstBytes(of: files, for: load, label: label) else { return false }
-        }
-        do {
-            // Exempt clients get a shorter timeout: their probe passes but the track load can stall;
-            // fast files load in ~0.4 s.
-            let timeout =
-                profile.exemptFromRqh
-                ? PlaybackTuning.rqhExemptTrackLoadTimeout : PlaybackTuning.compositionTrackLoadTimeout
-            let composition = try await composition(of: files, timeout: timeout)
-            // Written only now: the probe and track loads above may outlast this video's load.
-            guard !Task.isCancelled else { return false }
-            adoptCompositionInfo(info, for: load, label: label)
-            load.lastAttemptedStreamURL = videoURL
-            return await playPreparedItem(
-                AVPlayerItem(asset: composition), for: load, info: info, route: PlaybackRoute(.attempt(attempt)))
-        } catch {
-            guard !Task.isCancelled else { return false }
-            load.logStep("❌ [\(label)] \(error)", failed: true)
-            return false
-        }
-    }
-
-    /// Whether the CDN delivers the start of an rqh=1 video file, where its track list is. It answers
-    /// small ranges but stalls larger reads; a stall times out at `rqhProbeTimeout` and predicts a
-    /// stalled track load.
-    private func servesFirstBytes(of files: CompositionFiles, for load: PlaybackSession, label: String) async -> Bool {
-        var request = URLRequest(url: files.video, timeoutInterval: PlaybackTuning.rqhProbeTimeout / .seconds(1))
-        request.setHeaders(StreamHeaders(userAgent: files.userAgent))
-        request.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
-        let response = try? await environment.http.data(for: request, over: .probe).1
-        guard let status = (response as? HTTPURLResponse)?.statusCode else {
-            load.logStep("⚠️ [\(label)] rqh=1 probe: no answer in time — skipping composition")
-            return false
-        }
-        guard status != 403, status != 401 else {
-            load.logStep("❌ [\(label)] rqh=1 probe: HTTP \(status) — skipping composition")
-            return false
-        }
-        playerLog.notice("[\(label)] rqh=1 probe: HTTP \(status) — proceeding")
-        return true
-    }
-
-    /// The player answer, quality menu and captions of a composition about to play.
-    private func adoptCompositionInfo(_ info: PlayerInfo, for load: PlaybackSession, label: String) {
-        load.playerInfo = info
-        let newFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
-        // Never reduce quality options — same policy as attemptURL.
-        let maxCurrentHeight = load.quality.availableFormats.map(\.height).max() ?? 0
-        let maxNewHeight = newFormats.map(\.height).max() ?? 0
-        if newFormats.count > load.quality.availableFormats.count || maxNewHeight > maxCurrentHeight
-            || load.quality.availableFormats.isEmpty
-        {
-            load.quality.availableFormats = newFormats
-        }
-        playerLog.notice(
-            "[\(label)] availableFormats after dedup: input=\(info.formats.count) output=\(newFormats.count) kept=\(load.quality.availableFormats.count) maxH=\(load.quality.availableFormats.map(\.height).max() ?? 0)"
-        )
-        load.captions.availableCaptions = info.captionTracks
-        autoApplyCaptionPreference(tracks: info.captionTracks, to: load)
     }
 
     /// Plays `item` for the load: true once it plays and the load's second phase has begun.

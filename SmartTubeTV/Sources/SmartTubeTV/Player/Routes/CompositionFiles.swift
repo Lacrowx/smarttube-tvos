@@ -28,13 +28,14 @@ enum CompositionError: Error, CustomStringConvertible {
     }
 }
 
-extension PlaybackViewModel {
-    /// Composes `files` into one asset.
-    /// - Parameter cached: see `loadTracks(of:timeout:cached:)`.
+extension CompositionFiles {
+    /// Composes the files into one asset.
+    /// - Parameter cached: see `loadTracks(timeout:cached:in:)`.
+    @MainActor
     func composition(
-        of files: CompositionFiles, timeout: Duration, cached: Bool = false
+        timeout: Duration, cached: Bool = false, in environment: PlaybackEnvironment
     ) async throws -> AVComposition {
-        let tracks = try await loadTracks(of: files, timeout: timeout, cached: cached)
+        let tracks = try await loadTracks(timeout: timeout, cached: cached, in: environment)
         guard let video = tracks.video.first, let audio = tracks.audio.first else { throw CompositionError.noTracks }
         let timeRange = CMTimeRange(start: .zero, duration: try await tracks.videoAsset.load(.duration))
         let composition = AVMutableComposition()
@@ -48,26 +49,26 @@ extension PlaybackViewModel {
         return composition
     }
 
-    /// Loads the tracks of `files`.
+    /// Loads the files' tracks.
     /// - Parameter cached: takes the tracks from `AVAssetTrackCache` when it has them, and keeps
     ///   newly loaded ones there.
-    @discardableResult
+    @discardableResult @MainActor
     func loadTracks(
-        of files: CompositionFiles, timeout: Duration, cached: Bool
+        timeout: Duration, cached: Bool, in environment: PlaybackEnvironment
     ) async throws -> LoadedTracks {
-        if cached, let tracks = AVAssetTrackCache.shared.tracks(video: files.video, audio: files.audio) {
+        if cached, let tracks = AVAssetTrackCache.shared.tracks(video: video, audio: audio) {
             return tracks
         }
-        let headers = StreamHeaders(userAgent: files.userAgent)
+        let headers = StreamHeaders(userAgent: userAgent)
         // A server can leave the request open for good: the timeout ends that.
         guard
             let tracks = await environment.tracks.load(
-                video: AVURLAsset(url: files.video, options: headers.assetOptions),
-                audio: AVURLAsset(url: files.audio, options: headers.assetOptions),
+                video: AVURLAsset(url: video, options: headers.assetOptions),
+                audio: AVURLAsset(url: audio, options: headers.assetOptions),
                 timeout: timeout, clock: environment.clock)
         else { throw CompositionError.tracksNotLoaded(timeout) }
         guard !tracks.video.isEmpty, !tracks.audio.isEmpty else { throw CompositionError.noTracks }
-        if cached { AVAssetTrackCache.shared.store(tracks, video: files.video, audio: files.audio) }
+        if cached { AVAssetTrackCache.shared.store(tracks, video: video, audio: audio) }
         return tracks
     }
 }

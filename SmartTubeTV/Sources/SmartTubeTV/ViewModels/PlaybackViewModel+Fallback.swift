@@ -204,6 +204,8 @@ extension PlaybackViewModel {
         if let videoURL = qualityCapVideoURL(from: info.formats),
             let audioURL = info.bestAdaptiveAudioURL
         {
+            let composition = CompositionRoute(
+                attempt: attempt.using(.composition), info: info, video: videoURL, audio: audioURL)
             // Guard: if every adaptive video URL is SABR (c=TVHTML5), AVURLAsset.loadTracks
             // will stall for 60 s then return -11828 "Cannot Open". Skip composition entirely
             // and let exhaustiveRetry try the next fallback client instead.
@@ -222,12 +224,7 @@ extension PlaybackViewModel {
                     playerLog.notice(
                         "[\(label)] rqh=1 but ANDROID_VR exempt — attempting adaptive composition"
                     )
-                    if await attemptComposition(
-                        videoURL: videoURL, audioURL: audioURL,
-                        for: load, info: info, attempt: attempt.using(.composition))
-                    {
-                        return true
-                    }
+                    if await play(composition, for: load) { return true }
                     playerLog.notice("[\(label)] rqh=1 adaptive composition failed — falling through")
                 } else {
                     load.logStep(
@@ -235,12 +232,7 @@ extension PlaybackViewModel {
                 }
             } else {
                 playerLog.notice("[\(label)] Trying adaptive composition")
-                if await attemptComposition(
-                    videoURL: videoURL, audioURL: audioURL,
-                    for: load, info: info, attempt: attempt.using(.composition))
-                {
-                    return true
-                }
+                if await play(composition, for: load) { return true }
                 // A background prefetch may have stored an HLS URL in the cache while adaptive
                 // was running (confirmed in logs: hls=true stored mid-retry for LSMQ3U1Thzw).
                 // Check before falling through to muxed — HLS gives us multi-audio track support.
