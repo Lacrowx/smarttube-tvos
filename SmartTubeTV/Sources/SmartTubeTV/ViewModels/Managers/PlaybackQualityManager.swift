@@ -4,14 +4,6 @@ import os
 
 private let playerLog = AppLogger(category: "Player")
 
-// MARK: - Player Abstraction
-
-/// Lets tests replace items without real playback.
-@MainActor
-protocol PlayerItemSwappable: AnyObject {
-    func replaceCurrentItem(with item: AVPlayerItem?)
-}
-
 // MARK: - QualityContext
 
 /// Read-only (and narrowly write-accessible) context that `PlaybackQualityManager` pulls

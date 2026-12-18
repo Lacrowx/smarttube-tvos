@@ -13,7 +13,6 @@ private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackViewModel {
 
-    /// `statusStream` finishes after `.readyToPlay`, `.failed` or `PlaybackTuning.itemStatusTimeout`.
     func attemptURL(_ url: URL, for video: Video, info: PlayerInfo, attempt: StreamAttempt) async -> Bool {
         let label = attempt.description
         logStep("[\(label)] trying \(url.logDescription)")
@@ -34,9 +33,7 @@ extension PlaybackViewModel {
         // A stale exhaustiveRetry (cancelled by load() or stop()) must not swap the
         // AVPlayerItem under a correctly-playing video. No await from here to the swap.
         guard isCurrentLoad(video) else {
-            playerLog.notice(
-                "⚠️ [\(label)] fix235: task cancelled or video changed (current=\(currentVideo?.id ?? "nil") expected=\(video.id)) — aborting replaceCurrentItem"
-            )
+            playerLog.notice("[\(label)] another load came for \(video.id) — leaving the player alone")
             return false
         }
         playerInfo = info
@@ -124,13 +121,6 @@ extension PlaybackViewModel {
         } else {
             item = AVPlayerItem(asset: AVURLAsset(url: effectiveURL, options: headers.assetOptions))
         }
-        item.audioTimePitchAlgorithm = .spectral
-        // Short startup buffer; reset to system default after readyToPlay.
-        item.preferredForwardBufferDuration = 0.5
-        Task { [weak item, clock = environment.clock] in
-            await clock.sleep(PlaybackTuning.startupBufferResetDelay)
-            item?.preferredForwardBufferDuration = 0
-        }
         if applyHLSHints {
             if let maxH = hlsPolicy.cappedHeight(requested: effectiveQuality.maxHeight) {
                 item.preferredMaximumResolution = CGSize(width: CGFloat(maxH) * 4, height: CGFloat(maxH))
@@ -145,45 +135,10 @@ extension PlaybackViewModel {
                 playerLog.notice("[\(label)] HLS ABR hints cleared (Auto quality, unconstrained)")
             }
         }
-        stage.replaceCurrentItem(with: item)
-        itemObserverTask?.cancel()
-
-        for await status in environment.statusStream(of: item) {
-            switch status {
-            case .readyToPlay:
-                guard isCurrentLoad(video) else { return false }
-                playerLog.notice("[benchmark] readyToPlay — \(label) — videoId=\(video.id) title=\(video.title)")
-                logStep("✅ [\(label)] ready")
-                itemBecameReady(item)
-                session.timeToPlayMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
-                if session.timeToPlayMs > 4_000 {
-                    AppLogger.logSlowVideoLoad(
-                        videoId: video.id,
-                        elapsedMs: session.timeToPlayMs,
-                        streamType: label,
-                        hasError: false
-                    )
-                }
-                guard
-                    await didStartPlayback(
-                        item, video: video, info: info, route: PlaybackRoute(.attempt(attempt)))
-                else { return false }
-                startQualityPrefetch(video: video, info: info)
-                return true
-            case .failed:
-                let err = item.error?.logDescription ?? "nil"
-                let nsErr = item.error as? NSError
-                let failURL = (nsErr?.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.logDescription
-                logStep("❌ [\(label)] item failed: \(err) at \(failURL ?? "?")", failed: true)
-                HLSManifestCache.shared.invalidate(for: video.id, source: attempt.manifestCacheSource)
-                return false
-            case .unknown:
-                continue
-            @unknown default:
-                continue
-            }
+        if await playPreparedItem(item, for: video, info: info, route: PlaybackRoute(.attempt(attempt))) { return true }
+        if isCurrentLoad(video) {
+            HLSManifestCache.shared.invalidate(for: video.id, source: attempt.manifestCacheSource)
         }
-        logNeverReady(label, for: video)
         return false
     }
 
@@ -328,69 +283,23 @@ extension PlaybackViewModel {
         autoApplyCaptionPreference(tracks: info.captionTracks)
     }
 
-    /// Swaps `compositeItem` into the player and runs the shared `.readyToPlay` bookkeeping
-    /// (duration, seek restore, audio tracks, loading state, Phase 2). Extracted from
-    /// `attemptComposition` so the tvOS AV1 DASH→HLS path can reuse it.
+    /// Plays `item` for the load: true once it plays and the load's second phase has begun.
     func playPreparedItem(
-        _ compositeItem: AVPlayerItem, for video: Video, info: PlayerInfo, route: PlaybackRoute
+        _ item: AVPlayerItem, for video: Video, info: PlayerInfo, route: PlaybackRoute
     ) async -> Bool {
         let label = route.description
-        compositeItem.audioTimePitchAlgorithm = .spectral
-        // Short startup buffer (0.5 s), reset after startup, as in the HLS paths.
-        compositeItem.preferredForwardBufferDuration = 0.5
-        Task { [weak compositeItem, clock = environment.clock] in
-            await clock.sleep(PlaybackTuning.startupBufferResetDelay)
-            compositeItem?.preferredForwardBufferDuration = 0
-        }
-        // Guard cancellation and video identity before touching the player.
-        guard isCurrentLoad(video) else {
-            playerLog.notice(
-                "⚠️ [\(label)/adaptive] fix235: task cancelled or video changed (current=\(currentVideo?.id ?? "nil") expected=\(video.id)) — aborting replaceCurrentItem"
-            )
+        let outcome = await install(item, for: video, startupBuffer: 0.5)
+        switch outcome {
+        case .ready:
+            loadedItemBecameReady(item, video: video, label: label)
+            guard await didStartPlayback(item, video: video, info: info, route: route) else { return false }
+            startQualityPrefetch(video: video, info: info)
+            return true
+        case .failed, .timedOut:
+            logFailure(outcome, label: label)
+            return false
+        case .superseded:
             return false
         }
-        stage.replaceCurrentItem(with: compositeItem)
-        itemObserverTask?.cancel()
-
-        for await status in environment.statusStream(of: compositeItem) {
-            switch status {
-            case .readyToPlay:
-                guard isCurrentLoad(video) else { return false }
-                playerLog.notice(
-                    "[benchmark] readyToPlay — \(label)/adaptive — videoId=\(video.id) title=\(video.title)")
-                logStep("✅ [\(label)/adaptive] ready")
-                itemBecameReady(compositeItem)
-                session.timeToPlayMs = Int(Date().timeIntervalSince(session.videoLoadStartedAt) * 1000)
-                if session.timeToPlayMs > 4_000 {
-                    AppLogger.logSlowVideoLoad(
-                        videoId: video.id,
-                        elapsedMs: session.timeToPlayMs,
-                        streamType: "\(label)/adaptive",
-                        hasError: false
-                    )
-                }
-                guard await didStartPlayback(compositeItem, video: video, info: info, route: route)
-                else { return false }
-                startQualityPrefetch(video: video, info: info)
-                return true
-            case .failed:
-                let err = compositeItem.error?.logDescription ?? "nil"
-                logStep("❌ [\(label)/adaptive] item failed: \(err)", failed: true)
-                return false
-            case .unknown:
-                continue
-            @unknown default:
-                continue
-            }
-        }
-        logNeverReady("\(label)/adaptive", for: video)
-        return false
-    }
-
-    /// An attempt's item stayed neither ready nor failed, unless its load ended first (the wait
-    /// for the item ends then too).
-    private func logNeverReady(_ label: String, for video: Video) {
-        guard isCurrentLoad(video) else { return }
-        logStep("❌ [\(label)] item never became ready", failed: true)
     }
 }
