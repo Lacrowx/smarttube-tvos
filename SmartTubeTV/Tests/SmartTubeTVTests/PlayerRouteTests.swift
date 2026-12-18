@@ -74,6 +74,21 @@ extension CurrentQueueStoreSharedSuites {
         }
 
         @Test(
+            "Only a failed HLS stream forgets the qualities kept for its source",
+            arguments: [(PlayerRoute.clientHLS, "VisionOS", false), (.composition, "iOS", true)])
+        func failedStreamAndKeptQualities(route: PlayerRoute, source: String, keeps: Bool) async throws {
+            let playlist = try ScriptedMedia.remote("1080.m3u8")
+            HLSManifestCache.shared.store([1080: playlist], for: videoId, source: source)
+            let player = try await start(route, items: [.failed, .failed])
+            await waitUntil { !player.vm.isLoading && player.vm.error != nil }
+
+            let kept = HLSManifestCache.shared.variants(for: videoId, source: source)
+            #expect(kept == (keeps ? [1080: playlist] : nil))
+            HLSManifestCache.shared.invalidate(for: videoId)
+            player.vm.close()
+        }
+
+        @Test(
             "A WebM item that doesn't play shows the block, and asks nobody but the source already asked",
             arguments: [ScriptedItemStatuses.Outcome.failed, .neverReady])
         func webMShowsTheBlock(outcome: ScriptedItemStatuses.Outcome) async throws {

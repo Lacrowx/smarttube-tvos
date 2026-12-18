@@ -50,6 +50,9 @@ extension PlaybackViewModel {
             case .failed, .timedOut:
                 logFailure(outcome, label: label, in: load)
                 load.stream = nil
+                if stream.hls != nil, case .attempt(let attempt) = stream.route.stream {
+                    HLSManifestCache.shared.invalidate(for: load.video.id, source: attempt.manifestCacheSource)
+                }
             case .superseded:
                 if load.stream !== stream { stream.helper?.stop() }
             }
@@ -59,9 +62,6 @@ extension PlaybackViewModel {
             guard !Task.isCancelled else { return false }
             let isExpected = error is StreamUnavailable
             load.logStep("\(isExpected ? "⚠️" : "❌") [\(label)] \(error)", failed: !isExpected)
-        }
-        if !Task.isCancelled, case .attempt(let attempt) = route.route.stream {
-            HLSManifestCache.shared.invalidate(for: load.video.id, source: attempt.manifestCacheSource)
         }
         return false
     }
