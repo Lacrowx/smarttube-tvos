@@ -202,12 +202,19 @@ public final class LibraryViewModel {
         case .history:
             guard historyEnabled else { return Content() }
             // #150: YouTube doesn't reliably credit watches to the account for device-code
-            // sign-in, so this device's history comes first, then the account's (best effort).
+            // sign-in, so this device's history comes first, then the account's. Without the
+            // account's, this device's still shows; with neither, the section failed to load.
             let local = localHistory.videos
-            let remote = try? await api.fetchHistory(continuationToken: nil)
-            var videos = local
-            videos.appendNew(remote?.videos ?? [])
-            return Content(videos: videos, nextPageToken: remote?.nextPageToken)
+            do {
+                let remote = try await api.fetchHistory(continuationToken: nil)
+                var videos = local
+                videos.appendNew(remote.videos)
+                return Content(videos: videos, nextPageToken: remote.nextPageToken)
+            } catch {
+                guard !local.isEmpty else { throw error }
+                libraryLog.error("account history failed: \(String(describing: error))")
+                return Content(videos: local)
+            }
         case .playlists:
             let playlists = try await api.fetchUserPlaylists()
             // Shown as cards: placeholder videos whose ID is the playlist's.

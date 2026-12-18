@@ -81,6 +81,18 @@ struct LibraryViewModelTests {
         #expect(vm.error == nil)
     }
 
+    @Test("History: the failure shows when the account's fails and this device has none")
+    func historyFailure() async {
+        struct Failure: Error {}
+        let mock = MockInnerTubeAPI()
+        mock.errorToThrow = Failure()
+        let vm = LibraryViewModel(api: mock, section: .history, localHistory: emptyLocalHistory())
+        vm.loadIfNeeded()
+        await waitForTasks(until: { !vm.isLoading })
+
+        #expect(vm.error is Failure)
+    }
+
     @Test("History off in Settings: History shows nothing and fetches nothing")
     func historyOff() async {
         let mock = MockInnerTubeAPI()

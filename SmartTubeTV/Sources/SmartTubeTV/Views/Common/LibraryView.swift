@@ -247,7 +247,16 @@ public struct LibraryView: View {
     }
 
     @ViewBuilder private var emptyLibraryView: some View {
-        if !auth.isSignedIn && selectedSection == .subscriptions {
+        if vm.error != nil {
+            ContentUnavailableView {
+                Label("Couldn't Load Your Library", systemImage: AppSymbol.warning)
+            } description: {
+                Text("Check your connection and try again.")
+            } actions: {
+                Button("Try Again") { reloadSection() }
+                    .primaryActionButtonStyle()
+            }
+        } else if !auth.isSignedIn && selectedSection == .subscriptions {
             EmptyStateView(symbol: AppSymbol.followChannels, title: "Follow channels to see their latest videos here") {
                 Button("Search") {
                     NotificationCenter.default.post(name: .navigateToSearch, object: nil)
@@ -256,7 +265,6 @@ public struct LibraryView: View {
             }
         } else {
             EmptyStateView(symbol: AppSymbol.stackLayers, title: "Nothing here yet") {
-                // Also the way back after a failed load (tvOS has no pull-to-refresh).
                 Button("Refresh") { reloadSection() }
                     .primaryActionButtonStyle()
                     .accessibilityIdentifier("library.refreshButton")
