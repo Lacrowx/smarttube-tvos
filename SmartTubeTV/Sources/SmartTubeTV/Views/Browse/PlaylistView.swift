@@ -24,7 +24,7 @@ public struct PlaylistView: View {
 
     public var body: some View {
         Group {
-            if vm.isLoading && vm.videos.isEmpty {
+            if vm.isAwaitingContent && vm.videos.isEmpty {
                 ProgressView("Loading…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if vm.videos.isEmpty {

@@ -55,6 +55,25 @@ struct PlaylistRetryTests {
         #expect(vm.videos.map(\.id) == ["a1", "a2", "b1"])
     }
 
+    @Test("Coming back to the page keeps the next page that is still loading")
+    func reappearKeepsNextPage() async {
+        let mock = MockInnerTubeAPI()
+        mock.playlistVideosResult = group(["a1", "a2"], next: "page2")
+        mock.playlistPagesByToken = ["page2": group(["b1"])]
+        let vm = PlaylistViewModel(api: mock)
+        #expect(vm.isAwaitingContent, "a spinner, not the empty page, before the first load")
+        vm.load(playlistId: "PL1")
+        await waitForTasks { !vm.videos.isEmpty && !vm.isLoading }
+        #expect(!vm.isAwaitingContent)
+
+        vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
+        vm.load(playlistId: "PL1")
+        await vm.fetchTask?.value
+
+        #expect(vm.videos.map(\.id) == ["a1", "a2", "b1"])
+        #expect(!vm.isLoading)
+    }
+
     @Test("Retry after a failed first load loads the playlist")
     func retryFirstLoad() async {
         let mock = MockInnerTubeAPI()

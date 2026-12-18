@@ -37,6 +37,10 @@ public struct CurrentQueuePlaylistLoader: QueuedPlaylistLoader {
 public final class PlaylistViewModel {
     public private(set) var videos: [Video] = []
     public private(set) var isLoading = false
+    private var hasLoaded = false
+    /// Loading, or not loaded yet (the load starts as the page appears): a spinner, not the
+    /// empty state.
+    public var isAwaitingContent: Bool { isLoading || (!hasLoaded && error == nil) }
     public var error: Error?
     /// What Settings leave out (`FeedFilter`): `displayedVideos` doesn't show it.
     public var filter = FeedFilter()
@@ -64,22 +68,21 @@ public final class PlaylistViewModel {
         // ── Queue short-circuit ────────────────────────────────────────────────
         // Delegates to `queueLoader` so this ViewModel is not coupled to
         // CurrentQueueStore's concrete type or magic playlist ID.
+        // Back on the page: the list stays, and so does a next page still loading.
+        if !refresh, self.playlistId == playlistId, !videos.isEmpty { return }
         fetchTask?.cancel()
         fetchTask = Task {
             if let queuedVideos = await self.queueLoader.loadQueuedVideos(for: playlistId) {
                 self.videos = queuedVideos
+                self.hasLoaded = true
                 return
             }
             // ── Existing API path ──────────────────────────────────────────────────
-            // If the same playlist is already loaded and no refresh was requested,
-            // do nothing — this preserves scroll position when navigating back.
-            if !refresh && self.playlistId == playlistId && !self.videos.isEmpty {
-                return
-            }
             if refresh || self.playlistId != playlistId {
                 self.playlistId = playlistId
                 self.videos = []
                 self.nextPageToken = nil
+                self.hasLoaded = false
             }
             await self.fetch()
         }
@@ -135,7 +138,10 @@ public final class PlaylistViewModel {
     /// would appear to ask for more).
     private func fetch() async {
         isLoading = true
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+            if !Task.isCancelled { hasLoaded = true }
+        }
         do {
             var hiddenPages = 0
             repeat {
