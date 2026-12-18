@@ -52,14 +52,19 @@ public actor VideoStateStore: UserDefaultsBackedStore {
         states[videoId]
     }
 
-    /// Persists watch position. Automatically prunes entries near the start
-    /// (< 5 s) or near the end (> 95 %) — mirrors Android's RESTORE_POSITION_PERCENTS.
+    /// Persists watch position, except near the start (< 5 s). From 95 % on (Android's
+    /// RESTORE_POSITION_PERCENTS) the video is kept as finished, to start from the top: without
+    /// an entry the account's older progress would put it back in Continue Watching. Opening a
+    /// finished video and leaving it at once keeps it finished.
     public func save(videoId: String, position: TimeInterval, duration: TimeInterval) {
         let fraction = duration > 1 ? min(position / duration, 1.0) : 0.0
-        if position > 5, fraction < 0.95 {
+        if fraction >= 0.95 {
+            states[videoId] = State(position: 0, watchedFraction: 1)
+            prune()
+        } else if position > 5 {
             states[videoId] = State(position: position, watchedFraction: fraction)
             prune()
-        } else {
+        } else if states[videoId]?.watchedFraction != 1 {
             states.removeValue(forKey: videoId)
         }
         persist()
