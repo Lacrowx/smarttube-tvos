@@ -203,7 +203,7 @@ struct LockupViewModelPublishAgeTests {
 
     @Test("A number far too large for an age is no date")
     func hugeAge() {
-        #expect(InnerTubeAPI().parseRelativeDate("999999999999999999 years ago") == nil)
+        #expect(YouTubeText.relativeDate("999999999999999999 years ago") == nil)
     }
 
     @Test("A richItemRenderer video without a date takes its section's")

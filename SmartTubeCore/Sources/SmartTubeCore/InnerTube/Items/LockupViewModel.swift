@@ -106,15 +106,15 @@ extension InnerTubeAPI {
             }
         }
 
-        let publishedTimeText = counts.first { parseRelativeDate($0) != nil }.map { spellingOutRelativeDate($0) }
+        let age = counts.first { YouTubeText.relativeDate($0) != nil }.map(YouTubeText.spellingOutRelativeDate)
 
         return Video(
             id: videoId, title: title, channelTitle: channelTitle, channelId: channelId,
             thumbnailURL: thumbURL, duration: (thumbVM?["overlays"]).flatMap { lockupBadgeDuration(in: $0) },
             // "N views" or a compact count.
-            viewCount: counts.lazy.compactMap { self.extractViewCount($0) }.first,
-            publishedAt: publishedTimeText.flatMap { parseRelativeDate($0) },
-            publishedTimeText: publishedTimeText,
+            viewCount: counts.lazy.compactMap(YouTubeText.viewCount).first,
+            publishedAt: age.flatMap(YouTubeText.relativeDate),
+            publishedTimeText: age,
             isLive: (thumbVM?["overlays"]).map { lockupBadgeIsLive(in: $0) } ?? false, isShort: isShort, badges: []
         )
     }
@@ -148,7 +148,7 @@ extension InnerTubeAPI {
     /// as a duration ("12:34", "1:02:03").
     nonisolated func lockupBadgeDuration(in obj: Any) -> TimeInterval? {
         lockupThumbnailBadges(in: obj).lazy.compactMap { badge in
-            (badge["text"] as? String).flatMap { self.parseDuration($0.trimmingCharacters(in: .whitespaces)) }
+            (badge["text"] as? String).flatMap { YouTubeText.duration($0.trimmingCharacters(in: .whitespaces)) }
         }.first
     }
 

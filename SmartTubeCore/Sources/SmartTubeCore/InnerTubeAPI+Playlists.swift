@@ -77,12 +77,10 @@ extension InnerTubeAPI {
             // Video count may be a plain string or in a text object.
             let count: Int? =
                 (renderer["videoCount"] as? String).flatMap { Int($0) }
-                ?? (renderer["videoCountText"] as? [String: Any]).flatMap { extractText($0) }.flatMap {
-                    extractNumber($0)
-                }
-                ?? (renderer["videoCountShortText"] as? [String: Any]).flatMap { extractText($0) }.flatMap {
-                    extractNumber($0)
-                }
+                ?? (renderer["videoCountText"] as? [String: Any]).flatMap { extractText($0) }.flatMap(
+                    YouTubeText.number)
+                ?? (renderer["videoCountShortText"] as? [String: Any]).flatMap { extractText($0) }.flatMap(
+                    YouTubeText.number)
             return PlaylistInfo(id: id, title: title, videoCount: count, thumbnailURL: thumbURL)
         }
 
@@ -151,10 +149,9 @@ extension InnerTubeAPI {
                 "specialCollectionRenderer id=\(id, privacy: .public) keys=\(renderer.keys.sorted().joined(separator: ","), privacy: .public) thumbURL=\(thumbURL?.absoluteString ?? "nil", privacy: .public)"
             )
             let count: Int? =
-                (renderer["videoCountText"] as? [String: Any]).flatMap { extractText($0) }.flatMap { extractNumber($0) }
-                ?? (renderer["totalCountText"] as? [String: Any]).flatMap { extractText($0) }.flatMap {
-                    extractNumber($0)
-                }
+                (renderer["videoCountText"] as? [String: Any]).flatMap { extractText($0) }.flatMap(YouTubeText.number)
+                ?? (renderer["totalCountText"] as? [String: Any]).flatMap { extractText($0) }.flatMap(
+                    YouTubeText.number)
                 ?? (renderer["videoCount"] as? String).flatMap { Int($0) }
             return PlaylistInfo(id: id, title: title, videoCount: count, thumbnailURL: thumbURL)
         }

@@ -41,12 +41,12 @@ extension InnerTubeAPI {
         let thumbURL = thumbnails?.last.flatMap { $0["url"] as? String }.flatMap { URL(string: $0) }
 
         let lengthText = (r["lengthText"] as? [String: Any]).flatMap { extractText($0) }
-        let duration = lengthText.flatMap { parseDuration($0) }
+        let duration = lengthText.flatMap(YouTubeText.duration)
 
         let viewCountText =
             (r["shortViewCountText"] as? [String: Any]).flatMap { extractText($0) }
             ?? (r["viewCountText"] as? [String: Any]).flatMap { extractText($0) }
-        let viewCount = viewCountText.flatMap { extractNumber($0) } ?? r["viewCount"] as? Int
+        let viewCount = viewCountText.flatMap(YouTubeText.number) ?? r["viewCount"] as? Int
 
         let watchProgress: Double? = (r["thumbnailOverlays"] as? [[String: Any]])?
             .compactMap {
@@ -65,7 +65,7 @@ extension InnerTubeAPI {
         }
 
         let publishedTimeText: String? = (r["publishedTimeText"] as? [String: Any]).flatMap { extractText($0) }
-        let publishedAt: Date? = publishedTimeText.flatMap { parseRelativeDate($0) }
+        let publishedAt: Date? = publishedTimeText.flatMap(YouTubeText.relativeDate)
         tubeLog.debug(
             "playlistVideoRenderer id=\(videoId, privacy: .public) publishedTimeText='\(publishedTimeText ?? "nil", privacy: .public)'"
         )

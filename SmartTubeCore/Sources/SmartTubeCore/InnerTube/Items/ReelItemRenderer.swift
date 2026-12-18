@@ -45,7 +45,7 @@ extension InnerTubeAPI {
             thumbnailURL: thumbURL, duration: nil,
             viewCount: {
                 let vcText = (r["viewCountText"] as? [String: Any]).flatMap { extractText($0) }
-                return vcText.flatMap { extractNumber($0) }
+                return vcText.flatMap(YouTubeText.number)
             }(),
             isLive: false, isShort: true, hasPortraitThumbnail: true, badges: []
         )

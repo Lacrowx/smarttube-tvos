@@ -38,7 +38,7 @@ extension InnerTubeAPI {
                 let secondary = overlay["secondaryText"] as? [String: Any],
                 let content = secondary["content"] as? String
             else { return nil }
-            return extractNumber(content)
+            return YouTubeText.number(content)
         }()
 
         let thumbURL: URL? = {

@@ -107,7 +107,7 @@ extension InnerTubeAPI {
                 ($0["text"] as? [String: Any]).flatMap { extractText($0) }
             }
         }.first
-        let duration = lengthText.flatMap { parseDuration($0) }
+        let duration = lengthText.flatMap(YouTubeText.duration)
 
         // percentWatched: thumbnailOverlays[].thumbnailOverlayResumePlaybackRenderer.percentDurationWatched
         // (same path as WEB, used for watch-again resume)
@@ -187,14 +187,14 @@ extension InnerTubeAPI {
                     guard let text = (item["lineItemRenderer"] as? [String: Any])?["text"] as? [String: Any],
                         let str = extractText(text)
                     else { continue }
-                    if let date = parseRelativeDate(str) {
-                        publishedTimeText = spellingOutRelativeDate(str)
+                    if let date = YouTubeText.relativeDate(str) {
+                        publishedTimeText = YouTubeText.spellingOutRelativeDate(str)
                         tubeLog.debug(
                             "tileRenderer id=\(videoId, privacy: .public) publishedTimeText='\(str, privacy: .public)'")
                         return date
                     }
                     // Upcoming/scheduled: "Scheduled for 5/27/26, 4:00 PM"
-                    if let date = parseScheduledDate(str) {
+                    if let date = YouTubeText.scheduledDate(str) {
                         publishedTimeText = str
                         isUpcoming = true
                         return date
@@ -261,7 +261,7 @@ extension InnerTubeAPI {
                         guard let text = (item["lineItemRenderer"] as? [String: Any])?["text"] as? [String: Any],
                             let str = extractText(text)
                         else { continue }
-                        if let count = extractViewCount(str) { return count }
+                        if let count = YouTubeText.viewCount(str) { return count }
                     }
                 }
                 return nil

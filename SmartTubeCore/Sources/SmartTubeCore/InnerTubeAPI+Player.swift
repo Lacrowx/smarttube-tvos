@@ -225,7 +225,7 @@ extension InnerTubeAPI {
             return .signInRequired
         }
         let ipBlockKeywords = ["your ip", "ip address", "vpn", "proxy", "sign in to confirm"]
-        if ipBlockKeywords.contains(where: { lower.contains($0) }) || mentionsBot(lower) {
+        if ipBlockKeywords.contains(where: { lower.contains($0) }) || YouTubeText.mentionsBot(lower) {
             return .ipBlocked(reason)
         }
         return .unavailable(reason)

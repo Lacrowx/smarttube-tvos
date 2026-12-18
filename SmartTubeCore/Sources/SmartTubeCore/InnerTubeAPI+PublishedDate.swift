@@ -15,7 +15,7 @@ extension InnerTubeAPI {
             return nil
         }
         if let relative = (info["relativeDateText"] as? [String: Any]).flatMap({ extractText($0) }),
-            let date = parseRelativeDate(relative)
+            let date = YouTubeText.relativeDate(relative)
         {
             return date
         }

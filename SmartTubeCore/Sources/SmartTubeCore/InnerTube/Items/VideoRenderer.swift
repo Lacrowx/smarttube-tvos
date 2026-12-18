@@ -36,14 +36,14 @@ extension InnerTubeAPI {
             ?? (r["thumbnailOverlays"] as? [[String: Any]])?
             .compactMap { ($0["thumbnailOverlayTimeStatusRenderer"] as? [String: Any])?["text"] as? [String: Any] }
             .first.flatMap { extractText($0) }
-        let duration = lengthText.flatMap { parseDuration($0) }
+        let duration = lengthText.flatMap(YouTubeText.duration)
 
         let viewCountText =
             (r["viewCountText"] as? [String: Any]).flatMap { extractText($0) }
             // shortViewCountText when viewCountText is absent (some locales/auth configs).
             ?? (r["shortViewCountText"] as? [String: Any]).flatMap { extractText($0) }
         let viewCount =
-            viewCountText.flatMap { extractNumber($0) }
+            viewCountText.flatMap(YouTubeText.number)
             // Further fallback: direct integer field (rare, but present in some compact API responses).
             ?? r["viewCount"] as? Int
 
@@ -101,7 +101,7 @@ extension InnerTubeAPI {
         }()
 
         let publishedTimeText: String? = (r["publishedTimeText"] as? [String: Any]).flatMap { extractText($0) }
-        let publishedAt: Date? = publishedTimeText.flatMap { parseRelativeDate($0) }
+        let publishedAt: Date? = publishedTimeText.flatMap(YouTubeText.relativeDate)
         tubeLog.debug(
             "videoRenderer id=\(videoId, privacy: .public) published='\(publishedTimeText ?? "nil", privacy: .public)'")
 

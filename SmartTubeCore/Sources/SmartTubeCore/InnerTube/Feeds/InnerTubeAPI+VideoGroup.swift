@@ -139,7 +139,7 @@ extension InnerTubeAPI {
                     let prevDate = currentSectionDate
                     if let header = sectionRenderer["header"] as? [String: Any] {
                         let headerTitle = extractSectionTitle(from: header)
-                        currentSectionDate = headerTitle.flatMap { parseSectionDate($0) }
+                        currentSectionDate = headerTitle.flatMap(YouTubeText.sectionDate)
                         tubeLog.debug(
                             "parseVideoGroup: section '\(headerTitle ?? "nil", privacy: .public)' → date=\(currentSectionDate != nil ? "yes" : "nil", privacy: .public)"
                         )

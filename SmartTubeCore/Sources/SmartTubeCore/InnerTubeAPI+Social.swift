@@ -393,7 +393,7 @@ extension InnerTubeAPI {
                         // Fallback: parse the visible time description (e.g. "1:23")
                         return (renderer["timeDescription"] as? [String: Any])
                             .flatMap { extractText($0) }
-                            .flatMap { parseDuration($0) }
+                            .flatMap(YouTubeText.duration)
                     }()
                     if let t = startTime {
                         let thumbnails = (renderer["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]

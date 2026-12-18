@@ -68,7 +68,7 @@ extension InnerTubeAPI {
             }
             .joined()
             .compactMap { ($0["thumbnailBadgeViewModel"] as? [String: Any])?["text"] as? String }
-            .compactMap { extractNumber($0) }
+            .compactMap(YouTubeText.number)
             .first
         return PlaylistInfo(id: id, title: title, videoCount: videoCount, thumbnailURL: thumbnail.flatMap(URL.init))
     }
