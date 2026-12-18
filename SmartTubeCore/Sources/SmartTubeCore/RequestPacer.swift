@@ -27,8 +27,9 @@ public struct RequestPacer<ID: Hashable & Sendable>: Sendable {
 
     public mutating func next(now: Date) -> Turn {
         guard let first = waiting.first else { return .idle }
-        if let lastStart, now.timeIntervalSince(lastStart) < interval {
-            return .wait(interval - now.timeIntervalSince(lastStart))
+        // Negative after the clock was set back: waiting for it to catch up could take hours.
+        if let lastStart, case let elapsed = now.timeIntervalSince(lastStart), (0..<interval).contains(elapsed) {
+            return .wait(interval - elapsed)
         }
         waiting.removeFirst()
         lastStart = now
