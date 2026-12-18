@@ -35,26 +35,31 @@ public struct CurrentQueuePlaylistLoader: QueuedPlaylistLoader {
 @MainActor
 @Observable
 public final class PlaylistViewModel {
-    public private(set) var videos: [Video] = []
-    public private(set) var isLoading = false
-    private var hasLoaded = false
+    public var videos: [Video] { list.videos }
+    /// `videos` as the page shows them.
+    public var displayedVideos: [Video] { list.displayedVideos }
+    public var isLoading: Bool { list.loading != nil }
     /// Loading, or not loaded yet (the load starts as the page appears): a spinner, not the
     /// empty state.
-    public var isAwaitingContent: Bool { isLoading || (!hasLoaded && error == nil) }
-    public var error: Error?
+    public var isAwaitingContent: Bool { list.isAwaitingContent }
+    public var error: Error? {
+        get { list.error }
+        set { list.error = newValue }
+    }
     /// What Settings leave out (`FeedFilter`): `displayedVideos` doesn't show it.
-    public var filter = FeedFilter()
-
-    /// `videos` as the page shows them.
-    public var displayedVideos: [Video] { filter.apply(videos) }
+    public var filter: FeedFilter {
+        get { list.filter }
+        set { list.filter = newValue }
+    }
 
     private var playlistId: String = ""
-    private var nextPageToken: String?
-    private var generation = 0
-    private(set) var fetchTask: Task<Void, Never>?  // internal for tests
+    /// The page shows the play queue, which can have changed on every visit.
+    private var showsQueue = false
+    private let list = PagedList(name: "Playlist", keepsRepeats: true)
+    var fetchTask: Task<Void, Never>? { list.task }  // internal for tests
     private let api: any InnerTubeAPIProtocol
     private let queueLoader: any QueuedPlaylistLoader
-    private var hideObserverTasks: [Task<Void, Never>] = []
+    private var watchLaterObserver: Task<Void, Never>?
 
     public init(
         api: any InnerTubeAPIProtocol,
@@ -62,65 +67,41 @@ public final class PlaylistViewModel {
     ) {
         self.api = api
         self.queueLoader = queueLoader
-        observeFeedHideNotifications()
+        observeWatchLater()
     }
 
+    /// Back on the page the list stays, and so does a next page still loading; the queue is read
+    /// again, and the old one shows until then.
     public func load(playlistId: String, refresh: Bool = false) {
-        // ── Queue short-circuit ────────────────────────────────────────────────
-        // Delegates to `queueLoader` so this ViewModel is not coupled to
-        // CurrentQueueStore's concrete type or magic playlist ID.
-        // Back on the page: the list stays, and so does a next page still loading.
-        if !refresh, self.playlistId == playlistId, !videos.isEmpty { return }
-        fetchTask?.cancel()
-        startLoading {
-            if let queuedVideos = await self.queueLoader.loadQueuedVideos(for: playlistId) {
-                self.videos = queuedVideos
-                self.hasLoaded = true
-                return
-            }
-            // ── Existing API path ──────────────────────────────────────────────────
-            if refresh || self.playlistId != playlistId {
-                self.playlistId = playlistId
-                self.videos = []
-                self.nextPageToken = nil
-                self.hasLoaded = false
-            }
-            await self.fetch()
+        let isBack = !refresh && self.playlistId == playlistId && !videos.isEmpty
+        guard !isBack || showsQueue else { return }
+        self.playlistId = playlistId
+        list.load(keepingShown: isBack) { [weak self] token in
+            guard let self else { throw CancellationError() }
+            return try await fetchPage(of: playlistId, token: token)
         }
     }
 
     /// The error alert's Retry: clears the error and fetches again. When videos already show,
     /// the page that failed was a later one, so that page is fetched.
     public func retry(playlistId: String) {
-        error = nil
-        guard playlistId == self.playlistId, !videos.isEmpty, nextPageToken != nil else {
-            load(playlistId: playlistId, refresh: true)
-            return
-        }
-        startLoading { await self.fetch() }
+        guard playlistId == self.playlistId else { return load(playlistId: playlistId) }
+        list.retry()
     }
 
     /// Called as a card appears: the last card shown asks for the next page. With a filter
     /// on (Hide Shorts), that need not be the last video fetched.
     public func loadMoreIfNeeded(lastVideo: Video) {
-        guard let last = displayedVideos.last, last.id == lastVideo.id,
-            nextPageToken != nil, !isLoading
-        else { return }
-        startLoading { await self.fetch() }
+        guard lastVideo.id == displayedVideos.last?.id else { return }
+        list.loadNextPage()
     }
 
-    /// Runs `work` as the newest load, the only one that may end `isLoading`: one it replaced can
-    /// finish later. `isLoading` is set before the task runs, since the grid's last two lines can
-    /// both ask for the next page in one layout pass.
-    private func startLoading(_ work: @escaping @MainActor () async -> Void) {
-        generation += 1
-        let generation = generation
-        isLoading = true
-        fetchTask = Task {
-            await work()
-            if generation == self.generation { isLoading = false }
-        }
+    /// Stops a first load when the page is left (a long Watch Later is many requests).
+    public func cancelLoading() {
+        list.cancelFirstPage()
     }
+
+    // MARK: - Fetching
 
     /// Watch Later shows the videos added last first. YouTube lists it in the order they were
     /// added and a page at a time, so the newest are on the last page: the whole list is
@@ -133,95 +114,63 @@ public final class PlaylistViewModel {
     /// stopping short would drop its newest videos, the ones this order is for.
     static let wholeListPageLimit = 1_000
 
-    /// Stops a first load when the page is left (a long Watch Later is many requests). A page
-    /// that already shows videos keeps loading its next one: nothing would ask for it again.
-    public func cancelLoading() {
-        if videos.isEmpty { fetchTask?.cancel() }
+    private func fetchPage(of playlistId: String, token: String?) async throws -> VideoGroup {
+        if token == nil {
+            let queued = await queueLoader.loadQueuedVideos(for: playlistId)
+            try Task.checkCancellation()
+            showsQueue = queued != nil
+            if let queued { return VideoGroup(videos: queued) }
+        }
+        var page = try await requestPage(of: playlistId, token: token)
+        if Self.showsNewestFirst(playlistId) { page = try await newestFirst(page, playlistId: playlistId) }
+        // The last index, not the count, so a hidden video can't make two entries share one (a
+        // playlist can hold a video twice, and the page tells entries apart by index).
+        let offset = token == nil ? 0 : (videos.last?.playlistIndex).map { $0 + 1 } ?? 0
+        // Tagged with the playlist and the position, so the player can go to the next and the
+        // previous one.
+        page.videos = page.videos.enumerated().map { index, video in
+            var tagged = video
+            tagged.playlistId = playlistId
+            tagged.playlistIndex = offset + index
+            return tagged
+        }
+        return page
     }
 
-    private func fetchPage(_ token: String?) async throws -> VideoGroup {
-        playlistLog.notice("fetchPlaylistVideos id=\(self.playlistId) page=\(token ?? "first")")
+    private func requestPage(of playlistId: String, token: String?) async throws -> VideoGroup {
+        playlistLog.notice("fetchPlaylistVideos id=\(playlistId) page=\(token ?? "first")")
         return try await retryWithBackoff(label: "PlaylistVM") {
-            try await api.fetchPlaylistVideos(playlistId: self.playlistId, continuationToken: token)
+            try await api.fetchPlaylistVideos(playlistId: playlistId, continuationToken: token)
         }
     }
 
-    /// Fetches the next page, and the one after while a page adds no shown video (no card
-    /// would appear to ask for more).
-    private func fetch() async {
-        defer { if !Task.isCancelled { hasLoaded = true } }
-        do {
-            var hiddenPages = 0
-            repeat {
-                let shownBefore = displayedVideos.count
-                try await fetchNextPage()
-                guard !Task.isCancelled, displayedVideos.count == shownBefore else { return }
-                hiddenPages += 1
-            } while nextPageToken != nil && hiddenPages < VideoPaging.maxHiddenPagesInARow
-        } catch {
-            if !Task.isCancelled {
-                playlistLog.error("fetchPlaylistVideos error: \(String(describing: error))")
-                self.error = error
+    /// The whole list from `firstPage` on, reversed.
+    private func newestFirst(_ firstPage: VideoGroup, playlistId: String) async throws -> VideoGroup {
+        var list = firstPage
+        var seenTokens = Set<String>()
+        while let token = list.nextPageToken {
+            try Task.checkCancellation()
+            // A token that comes round again, or far too many pages: YouTube is looping.
+            guard seenTokens.insert(token).inserted, seenTokens.count < Self.wholeListPageLimit else {
+                playlistLog.error("fetchPlaylistVideos: stopped at \(seenTokens.count) pages, list may be cut")
+                break
             }
+            let next = try await requestPage(of: playlistId, token: token)
+            list.videos += next.videos
+            list.nextPageToken = next.nextPageToken
         }
+        list.videos.reverse()
+        list.nextPageToken = nil
+        return list
     }
 
-    private func fetchNextPage() async throws {
-        var group = try await fetchPage(nextPageToken)
-        if Self.showsNewestFirst(playlistId) {
-            var seenTokens = Set<String>()
-            while let token = group.nextPageToken, !Task.isCancelled {
-                // A token that comes round again, or far too many pages: YouTube is looping.
-                guard seenTokens.insert(token).inserted, seenTokens.count < Self.wholeListPageLimit else {
-                    playlistLog.error("fetchPlaylistVideos: stopped at \(seenTokens.count) pages, list may be cut")
-                    break
-                }
-                let next = try await fetchPage(token)
-                group.videos += next.videos
-                group.nextPageToken = next.nextPageToken
-            }
-            group.videos.reverse()
-            group.nextPageToken = nil
+    /// #157: a video removed from Watch Later leaves the open Watch Later playlist.
+    private func observeWatchLater() {
+        watchLaterObserver = observeNotifications(named: .watchLaterDidChange, for: self) { owner, note in
+            guard Self.showsNewestFirst(owner.playlistId), note.userInfo?["added"] as? Bool == false,
+                let videoId = note.userInfo?["videoId"] as? String
+            else { return }
+            owner.list.removeVideos { $0.id == videoId }
         }
-        if !Task.isCancelled {
-            // Tag each video with the playlistId and its position so the player
-            // can navigate next/prev in the correct order. The offset accounts for
-            // previously-loaded pages so indices are monotonically increasing; it follows the
-            // last index, not the count, so a hidden video can't make two entries share one
-            // (a playlist can hold a video twice, and the page tells entries apart by index).
-            let offset = (videos.last?.playlistIndex).map { $0 + 1 } ?? 0
-            let tagged = group.videos.enumerated().map { (idx, v) -> Video in
-                var copy = v
-                copy.playlistId = playlistId
-                copy.playlistIndex = offset + idx
-                return copy
-            }
-            videos.append(contentsOf: tagged)
-            nextPageToken = group.nextPageToken
-            playlistLog.notice("fetchPlaylistVideos → \(tagged.count) videos (total \(self.videos.count))")
-        }
-    }
-
-    // MARK: - Feed hide handling
-
-    private func observeFeedHideNotifications() {
-        hideObserverTasks.append(
-            observeNotifications(named: .hideVideoFromFeed, for: self) { owner, note in
-                guard let videoId = note.userInfo?["videoId"] as? String else { return }
-                owner.videos.removeAll { $0.id == videoId }
-            })
-        hideObserverTasks.append(
-            // #157: a video removed from Watch Later leaves the open Watch Later playlist.
-            observeNotifications(named: .watchLaterDidChange, for: self) { owner, note in
-                guard owner.playlistId == "WL", note.userInfo?["added"] as? Bool == false,
-                    let videoId = note.userInfo?["videoId"] as? String
-                else { return }
-                owner.videos.removeAll { $0.id == videoId }
-            })
-        hideObserverTasks.append(
-            observeNotifications(named: .hideChannelFromFeed, for: self) { owner, note in
-                guard let channelId = note.userInfo?["channelId"] as? String else { return }
-                owner.videos.removeAll { $0.channelId == channelId }
-            })
     }
 }
