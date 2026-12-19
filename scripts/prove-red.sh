@@ -13,6 +13,8 @@ wt="$tmp/wt"
 trap 'git worktree remove --force "$wt" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
 
 if [[ -n "$commit" ]]; then
+    # The worktree has a HEAD of its own, so HEAD~1 would be another commit there.
+    commit="$(git rev-parse "$commit^{commit}")"
     base="$(git rev-parse "$commit^")"
     changed() { git diff --name-only --no-renames "$base" "$commit"; }
     in_change() { git cat-file -e "$commit:$1" 2>/dev/null; }
