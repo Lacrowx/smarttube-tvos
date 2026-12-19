@@ -169,7 +169,8 @@ extension PlaybackViewModel {
     /// meanwhile.
     func restoreProgressiveItem(_ progressive: AVPlayerItem?, for load: PlaybackSession) {
         guard let progressive, player.currentItem !== progressive, !load.hasEnded else { return }
-        let position = progressive.currentTime().seconds
+        let time = progressive.currentTime()
+        let position = time.isNumeric ? time.seconds : load.currentTime
         load.logStep("[upgrade] back to the progressive file at \(Int(position))s")
         // Stopped or suspended meanwhile: the player resumes it, if at all.
         putBack(progressive, at: position, playing: !Task.isCancelled && load.playsAfterQualityChange)
