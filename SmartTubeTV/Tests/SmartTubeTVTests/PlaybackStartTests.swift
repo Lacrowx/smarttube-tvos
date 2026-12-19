@@ -80,6 +80,8 @@ extension CurrentQueueStoreSharedSuites {
                     deArrowBranding: nil, staleFields: []),
                 for: video.id)
             let vm = PlaybackFixtures.player(api: api, cache: cache)
+            // The empty item can end at once, and autoplay would go on to "related".
+            vm.settings.autoplayEnabled = false
             // No client answers: the load reads the cache and ends with an error.
             vm.load(video: video)
             await vm.session.loadTask?.value
@@ -124,6 +126,8 @@ extension CurrentQueueStoreSharedSuites {
                     endCards: [], sponsorSegments: nil, deArrowBranding: nil, staleFields: [.nextInfo]),
                 for: video.id)
             let vm = PlaybackFixtures.player(api: api, cache: cache)
+            // The empty item can end at once, and autoplay would go on to "related".
+            vm.settings.autoplayEnabled = false
             vm.load(video: video)
             await vm.session.loadTask?.value
 
