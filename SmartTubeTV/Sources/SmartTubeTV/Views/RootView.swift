@@ -131,6 +131,8 @@ struct MainTVTabView: View {
             selectedTab = .search
         }
         .onReceive(NotificationCenter.default.publisher(for: .activeChannelDidChange)) { _ in
+            // The pages left open are the last channel's.
+            paths = [:]
             selectedTab = .home
         }
         #if DEBUG
@@ -154,9 +156,9 @@ struct MainTVTabView: View {
     /// Closes the selected tab's top page; nil at its top level, where Back leaves the app.
     private var closeTopPage: (() -> Void)? {
         if selectedTab == .settings {
-            return settingsPath.isEmpty ? nil : { settingsPath.removeLast() }
+            return settingsPath.isEmpty ? nil : { _ = settingsPath.popLast() }
         }
-        return path(for: selectedTab).wrappedValue.isEmpty ? nil : { paths[selectedTab]?.removeLast() }
+        return path(for: selectedTab).wrappedValue.isEmpty ? nil : { _ = paths[selectedTab]?.popLast() }
     }
 
     private func path(for section: AppSection) -> Binding<[AppRoute]> {
