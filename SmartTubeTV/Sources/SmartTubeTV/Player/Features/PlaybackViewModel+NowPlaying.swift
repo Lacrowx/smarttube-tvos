@@ -158,6 +158,8 @@ extension PlaybackViewModel {
         // capturing self (a @MainActor-isolated type) causes Swift 6 to assert actor
         // isolation via dispatch_assert_queue and throw EXC_BREAKPOINT.
         if let thumbURL = video.thumbnailURL {
+            let isNewVideo = cachedArtworkVideoID != video.id
+            if isNewVideo { cachedArtwork = nil }
             let snapshot: UIImage = cachedArtwork ?? UIImage()
             let artwork = MPMediaItemArtwork(
                 boundsSize: CGSize(width: 600, height: 600),
@@ -165,9 +167,8 @@ extension PlaybackViewModel {
             nowPlayingInfoCache[MPMediaItemPropertyArtwork] = artwork
 
             // Kick off fetch only when the video changes to avoid redundant network hits.
-            if cachedArtworkVideoID != video.id {
+            if isNewVideo {
                 cachedArtworkVideoID = video.id
-                cachedArtwork = nil
                 Task { [weak self, url = thumbURL, videoID = video.id] in
                     guard let (data, _) = try? await URLSession.shared.data(from: url),
                         let image = UIImage(data: data)
