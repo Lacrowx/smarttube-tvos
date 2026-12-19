@@ -82,8 +82,10 @@ struct PlaylistActionsTests {
     @Test("Watch Later as the picked or the left playlist changes the saved mark")
     func watchLaterInPicker() async {
         let watchLater = PlaylistInfo(id: "WL", title: "Watch Later")
+        mock.addToWatchLaterResult = "new-entry"
         _ = await actions.add(video(), to: watchLater, mode: .copy, source: nil)
         #expect(store.contains("v1"))
+        #expect(store.entryToken(for: video(), listedInWatchLater: false) == "new-entry")
 
         _ = await actions.add(
             video(entryToken: "entry"), to: PlaylistInfo(id: "PL2", title: "Two"), mode: .move, source: "WL")
