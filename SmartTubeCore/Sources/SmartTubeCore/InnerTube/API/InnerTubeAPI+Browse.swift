@@ -32,8 +32,7 @@ extension InnerTubeAPI {
         let isAuth = authToken != nil
         var body = makeBody(
             client: isAuth ? .tv : .web,
-            continuationToken: continuationToken)
-        body["visitorData"] = homeVisitorData
+            continuationToken: continuationToken, visitorData: homeVisitorData)
         if continuationToken == nil {
             body["browseId"] = "FEwhat_to_watch"
         }

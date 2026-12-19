@@ -73,12 +73,24 @@ extension InnerTubeAPI {
 
     // MARK: - Body builders
 
-    func makeBody(client profile: ClientProfile, continuationToken: String? = nil) -> [String: Any] {
-        var body: [String: Any] = ["context": profile.context]
+    func makeBody(
+        client profile: ClientProfile, continuationToken: String? = nil, visitorData: String? = nil
+    ) -> [String: Any] {
+        var body: [String: Any] = ["context": Self.context(of: profile, visitorData: visitorData)]
         if let token = continuationToken {
             body["continuation"] = token
         }
         return body
+    }
+
+    /// The profile's context in the session `visitorData`, which YouTube reads only from the client.
+    private static func context(of profile: ClientProfile, visitorData: String?) -> [String: Any] {
+        var context = profile.context
+        if let visitorData, var client = context["client"] as? [String: Any] {
+            client["visitorData"] = visitorData
+            context["client"] = client
+        }
+        return context
     }
 
     /// A `/player` body: the profile's context (with `visitorData` in its client), the video, the content checks, and — when `wantsHTML5` —
@@ -88,12 +100,10 @@ extension InnerTubeAPI {
         _ profile: ClientProfile, videoId: String, visitorData: String? = nil, wantsHTML5: Bool = false,
         signatureTimestamp: Int? = nil
     ) -> [String: Any] {
-        var context = profile.context
-        if let visitorData, var client = context["client"] as? [String: Any] {
-            client["visitorData"] = visitorData
-            context["client"] = client
-        }
-        var body: [String: Any] = ["context": context, "videoId": videoId, "racyCheckOk": true, "contentCheckOk": true]
+        var body: [String: Any] = [
+            "context": Self.context(of: profile, visitorData: visitorData), "videoId": videoId, "racyCheckOk": true,
+            "contentCheckOk": true,
+        ]
         if wantsHTML5 {
             var playback: [String: Any] = ["html5Preference": "HTML5_PREF_WANTS"]
             if let signatureTimestamp { playback["signatureTimestamp"] = signatureTimestamp }

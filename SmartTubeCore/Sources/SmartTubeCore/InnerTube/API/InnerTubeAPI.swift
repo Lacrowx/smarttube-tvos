@@ -139,6 +139,8 @@ public actor InnerTubeAPI {
 
     public func setAuthToken(_ token: String?) {
         tubeLog.notice("setAuthToken: \(token != nil ? "token present" : "nil", privacy: .public)")
+        // Home's session belongs to whoever was signed in.
+        if (token == nil) != (authToken == nil) { homeVisitorData = nil }
         self.authToken = token
     }
 }
