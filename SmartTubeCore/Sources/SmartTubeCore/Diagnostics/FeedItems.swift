@@ -3,13 +3,13 @@
 enum FeedItems: Sendable {
     case videos, playlists, channels
 
-    /// Parts of an answer that link to an item the feed doesn't list: a channel page's trailer, a
-    /// playlist's own picture, the signed-in account's channel, and below a video its description,
-    /// chapters, info cards and WEB's end screen.
+    /// Parts of an answer that link to an item the feed doesn't list: a channel page's trailer and
+    /// community posts, a playlist's own picture, the signed-in account's channel, and below a video its
+    /// description, chapters, info cards and WEB's end screen.
     static let besideTheFeed: Set<String> = [
         "channelVideoPlayerRenderer", "guideAccountEntryRenderer", "videoSecondaryInfoRenderer",
         "endScreenVideoRenderer", "playlistSidebarPrimaryInfoRenderer", "macroMarkersListItemRenderer",
-        "compactInfocardRenderer",
+        "compactInfocardRenderer", "structuredDescriptionContentRenderer", "postRenderer",
     ]
 
     /// Ads and promotions.

@@ -42,6 +42,21 @@ struct ParseReportTests {
         #expect(report.notUnderstood == "unknown: newCardViewModel")
     }
 
+    @Test("links in a video's description and in a community post are no cards")
+    func besideTheFeed() throws {
+        let link = #""onTap": {"watchEndpoint": {"videoId": "a"}}"#
+        let report = try report(
+            """
+            {"engagementPanelSectionListRenderer": {"content": {"structuredDescriptionContentRenderer": {"items": [
+                {"videoDescriptionHeaderRenderer": {\(image)}},
+                {"expandableVideoDescriptionBodyRenderer": {\(link), \(image)}}
+            ]}}}},
+            {"shelfRenderer": {"content": {"items": [{"postRenderer": {\(link), \(image)}}]}}}
+            """)
+
+        #expect(report.notUnderstood == nil)
+    }
+
     @Test("a field is missed when no item of the renderer has it")
     func missedField() throws {
         let one = #"{"videoRenderer": {"videoId": "a", \#(title)}}"#
