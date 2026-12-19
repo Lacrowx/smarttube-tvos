@@ -141,6 +141,7 @@ extension InnerTubeAPI {
         let (data, response) = try await session.data(from: url)
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
         tubeLog.debug("[Suggestions] HTTP \(statusCode, privacy: .public), \(data.count, privacy: .public) bytes")
+        guard (200..<300).contains(statusCode) else { throw APIError.httpError(statusCode) }
         // Response format: [query, [[suggestion, 0, []], ...], ...]
         guard let raw = String(data: data, encoding: .utf8) else {
             tubeLog.error("[Suggestions] response is not UTF-8")
@@ -149,7 +150,7 @@ extension InnerTubeAPI {
         tubeLog.debug("[Suggestions] raw prefix: \(raw.prefix(120), privacy: .private)")
         // Extract the outermost JSON array — works regardless of callback wrapper name
         guard let arrayStart = raw.firstIndex(of: "["),
-            let arrayEnd = raw.lastIndex(of: "]")
+            let arrayEnd = raw.lastIndex(of: "]"), arrayStart < arrayEnd
         else {
             tubeLog.error("[Suggestions] no JSON array in the response")
             return []
