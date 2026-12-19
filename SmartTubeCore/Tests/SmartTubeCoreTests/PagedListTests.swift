@@ -207,6 +207,24 @@ struct PagedListTests {
         #expect(pages.requests == ["", "2", "2"])
     }
 
+    @Test("a next page that arrives after a failed try takes the error away")
+    func nextPageAfterFailure() async {
+        let pages = Pages()
+        pages.pages = ["": page(["a"], next: "2"), "2": page(["b"])]
+        let list = await loaded(pages)
+        pages.error = Failure()
+        list.loadNextPage()
+        await list.task?.value
+        #expect(list.error is Failure)
+
+        pages.error = nil
+        list.loadNextPage()
+        await list.task?.value
+
+        #expect(list.videos.map(\.id) == ["a", "b"])
+        #expect(list.error == nil)
+    }
+
     @Test("Retry after a failed first load loads the list")
     func retryFirstPage() async {
         let pages = Pages()

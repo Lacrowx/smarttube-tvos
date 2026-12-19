@@ -109,6 +109,7 @@ final class PagedList {
                 guard let fetchPage else { break }
                 let page = try await fetchPage(token)
                 guard !Task.isCancelled else { return }
+                error = nil
                 if token == nil {
                     clear()
                     loadedAt = Date()
