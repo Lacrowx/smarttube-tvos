@@ -55,7 +55,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     var subscriptionGate: (@MainActor () async -> Void)?
     /// Awaited by `fetchChannelVideos` before it answers (a test can hold the requests).
     var channelVideosGate: (@MainActor () async -> Void)?
-    /// Awaited by `fetchHomeRows`, `fetchSubscriptions` and `fetchHistory` (method, token).
+    /// Awaited by `fetchHomeRows`, `fetchSubscriptions`, `fetchHistory` and `fetchShorts` (method, token).
     var feedGate: (@MainActor (String, String?) async -> Void)?
     /// When set, answers `search` instead of `searchResult` (a test can hold a query's answer).
     var searchHandler: (@MainActor (String) async -> VideoGroup)?
@@ -93,6 +93,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     func fetchShorts() async throws -> VideoGroup {
         calls.append(Call(method: "fetchShorts", args: []))
+        let shortsResult = shortsResult
+        await feedGate?("fetchShorts", nil)
         if let e = errorToThrow { throw e }
         return shortsResult
     }

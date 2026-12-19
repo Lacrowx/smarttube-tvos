@@ -81,6 +81,8 @@ public final class TVHomeFeedViewModel {
     private var authToken: String?
     /// The last load's signed-in requests failed (e.g. an expired token after the TV slept).
     private var lastLoadFailed = false
+    /// `sources` are the previous account's, until the first load for this one is there.
+    private var showsPreviousAccount = false
     var sources = Sources()
     var recommendationsToken: String?
     /// Videos whose related videos already went into Recommended. YouTube's TV feed ends after
@@ -136,6 +138,7 @@ public final class TVHomeFeedViewModel {
         let wasSignedIn = hasAuthToken
         let tokenChanged = token != authToken
         hasAuthToken = token != nil
+        if hasAuthToken != wasSignedIn { showsPreviousAccount = true }
         authToken = token
         await api.setAuthToken(token)
         // The first load still under way, with this token: starting over would send every request
@@ -167,6 +170,7 @@ public final class TVHomeFeedViewModel {
             guard !Task.isCancelled else { return }
             let subs = subsResult ?? []
             lastLoadFailed = signedIn && subsResult == nil
+            if recs.failed, !signedIn || subsResult == nil, keepFeedAfterFailedLoad() { return }
             var next = Sources()
             next.subscriptions = subs
             next.accountHistory = watched
@@ -175,6 +179,7 @@ public final class TVHomeFeedViewModel {
             usedRelatedSeeds = []
             nextTrendingTopic = recs.usedTrending ? 1 : 0
             sources = next
+            showsPreviousAccount = false
             appendRecommendations(recs.videos)
             recompose()
             isLoading = false
@@ -184,8 +189,9 @@ public final class TVHomeFeedViewModel {
                 "first paint: subs=\(subs.count) (newest: \(newestSubs, privacy: .public)) recs=\(recs.videos.count) history=\(self.sources.history.count) failed=\(self.lastLoadFailed)"
             )
 
-            sources.shorts = await shorts
+            let shortsVideos = await shorts
             guard !Task.isCancelled else { return }
+            sources.shorts = shortsVideos
             recompose()
 
             if signedIn {
@@ -204,6 +210,18 @@ public final class TVHomeFeedViewModel {
             hasLoadedEveryRow = true
             await fillRecommendations()
         }
+    }
+
+    /// Ends a load that got nothing with the feed as it is. `loadedAt` stays too, so the next visit
+    /// tries again. False when there is no feed of this account to keep.
+    private func keepFeedAfterFailedLoad() -> Bool {
+        guard loadedAt != nil, !showsPreviousAccount,
+            !(sources.subscriptions.isEmpty && sources.recommendations.isEmpty)
+        else { return false }
+        isLoading = false
+        hasLoadedEveryRow = true
+        tvHomeLog.notice("load failed: the last feed stays")
+        return true
     }
 
     /// Reloads when the last load is older than `threshold` (default 15 min). The first
@@ -325,6 +343,7 @@ public final class TVHomeFeedViewModel {
     /// the token change, and a new token alone looks like a refresh.
     func reloadForAccountChange(signedIn: Bool) {
         hasAuthToken = signedIn
+        showsPreviousAccount = true
         load()
     }
 

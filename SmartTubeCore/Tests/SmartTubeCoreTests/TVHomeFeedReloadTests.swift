@@ -192,4 +192,49 @@ struct TVHomeFeedReloadTests {
         #expect(shown(vm).contains("histB"))
         #expect(!shown(vm).contains("staleHist"))
     }
+
+    @Test("Shorts of the previous load don't come back after the new feed's")
+    func staleShortsAfterReload() async {
+        let mock = MockInnerTubeAPI()
+        let router = FeedRouter()
+        router.install(on: mock)
+        router.homePages = ["first": page(["a1"])]
+        mock.shortsResult = VideoGroup(title: "Shorts", videos: [video("staleShort")])
+        router.holding = ["fetchShorts nil"]
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        await settle { vm.loadedAt != nil && router.held["fetchShorts nil"] != nil }
+
+        mock.shortsResult = VideoGroup(title: "Shorts", videos: [video("newShort")])
+        vm.reloadForAccountChange(signedIn: true)
+        await settle { vm.sources.shorts.map(\.id) == ["newShort"] }
+        router.release("fetchShorts nil")
+        await settle { false }
+
+        #expect(vm.sources.shorts.map(\.id) == ["newShort"])
+    }
+
+    @Test("A refresh that gets nothing keeps the feed, unless another account signed in", arguments: [false, true])
+    func failedRefresh(ofAnotherAccount: Bool) async {
+        let mock = MockInnerTubeAPI()
+        let router = FeedRouter()
+        router.install(on: mock)
+        router.homePages = ["first": page(["a1"])]
+        let vm = TVHomeFeedViewModel(api: mock, localHistory: { [] })
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        await settle { vm.loadedAt != nil && !vm.isLoading }
+        let loadedAt = vm.loadedAt
+
+        mock.errorToThrow = APIError.httpError(503)
+        if ofAnotherAccount { vm.reloadForAccountChange(signedIn: true) } else { vm.load() }
+        #expect(vm.isLoading)
+        await settle { !vm.isLoading }
+
+        #expect(!vm.isLoading)
+        #expect(shown(vm) == (ofAnotherAccount ? [] : ["a1"]))
+        #expect(vm.emptyReason == (ofAnotherAccount ? .failed : nil))
+        #expect((vm.loadedAt == loadedAt) == !ofAnotherAccount, "a feed that was kept is as old as before")
+    }
 }

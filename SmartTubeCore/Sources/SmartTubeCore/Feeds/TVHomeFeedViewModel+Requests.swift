@@ -20,6 +20,7 @@ extension TVHomeFeedViewModel {
         var token: String?
         /// The page is a trending topic's (YouTube's feed was empty).
         var usedTrending = false
+        var failed = false
     }
 
     /// YouTube's home feed. When it's empty (signed out, or no watch history yet), the
@@ -38,7 +39,7 @@ extension TVHomeFeedViewModel {
             return RecommendationsPage(videos: videos, token: next)
         } catch {
             tvHomeLog.error("recommendations failed: \(error.localizedDescription)")
-            return RecommendationsPage(videos: [])
+            return RecommendationsPage(videos: [], failed: true)
         }
     }
 
