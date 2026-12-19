@@ -12,8 +12,9 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
     let actions: TVNativePlayerActions
     /// Shown (thumbnail + title) until the first item exists.
     let video: Video
+    @Environment(AppServices.self) private var services
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { Coordinator(services: services) }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         TVScanStartCorrection.installOnce()
@@ -35,8 +36,8 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
 
         // Captions, the loading placeholder, the title and stats sit under the transport bar.
         let model = context.coordinator.overlayModel
-        Self.addOverlay(TVNativeContentOverlay(vm: vm, model: model, video: video), to: controller)
-        Self.addOverlay(
+        addOverlay(TVNativeContentOverlay(vm: vm, model: model, video: video), to: controller)
+        addOverlay(
             TVNativeControlsOverlay(vm: vm, model: model, video: video), to: controller, followsSafeArea: false)
 
         context.coordinator.attach(controller: controller, player: vm.player)
@@ -46,14 +47,13 @@ struct TVNativePlayerView: UIViewControllerRepresentable {
         return controller
     }
 
-    /// Fills the controller's content overlay view with `rootView`, under the transport bar.
-    private static func addOverlay(
-        _ rootView: some View, to controller: AVPlayerViewController, followsSafeArea: Bool = true
+    /// Fills the controller's content overlay view with `page`, under the transport bar.
+    private func addOverlay(
+        _ page: some View, to controller: AVPlayerViewController, followsSafeArea: Bool = true
     ) {
         guard let content = controller.contentOverlayView else { return }
-        let overlay = UIHostingController(rootView: rootView)
+        let overlay = PlayerHostingController(services: services, page: page)
         if !followsSafeArea { overlay.safeAreaRegions = [] }
-        overlay.view.backgroundColor = .clear
         overlay.view.isUserInteractionEnabled = false
         overlay.view.translatesAutoresizingMaskIntoConstraints = false
         controller.addChild(overlay)

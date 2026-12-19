@@ -8,6 +8,7 @@ private let nativeLog = AppLogger(category: "NativePlayer")
 extension TVNativePlayerView {
     @MainActor
     final class Coordinator: NSObject, @preconcurrency AVPlayerViewControllerDelegate {
+        let services: AppServices
         let overlayModel = TVNativeOverlayModel()
         private let segmentStrip = TVSegmentMarkerStrip()
         private(set) weak var vm: PlaybackViewModel?
@@ -35,6 +36,8 @@ extension TVNativePlayerView {
         private var focusObservation: Task<Void, Never>?
         /// Back closes Stats for Nerds before it closes the player.
         private var statsShortcut: TVNativePressShortcut?
+
+        init(services: AppServices) { self.services = services }
 
         func attach(controller: AVPlayerViewController, player: AVPlayer) {
             self.controller = controller

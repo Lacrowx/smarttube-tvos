@@ -69,8 +69,23 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Puts the app's services into the environment of everything below.
+    /// Puts the app's services into the environment of everything below, and has them follow the
+    /// account and the settings. For the app's root; a page outside its tree takes `servicesEnvironment`.
     public func appServices(_ services: AppServices) -> some View {
+        servicesEnvironment(services)
+            .onChange(of: services.auth.accessToken, initial: true) { _, token in
+                Task { await services.authTokenChanged(token) }
+            }
+            .onChange(of: services.settings.settings.recordsYouTubeAnswers, initial: true) { _, records in
+                ResponseJournal.shared.recordsEverything = records
+            }
+            .onChange(of: services.auth.accountGeneration) {
+                Task { await services.accountChanged() }
+            }
+    }
+
+    /// The services for views that read them.
+    func servicesEnvironment(_ services: AppServices) -> some View {
         environment(services)
             .environment(services.auth)
             .environment(services.settings)
@@ -83,14 +98,5 @@ extension View {
             .environment(\.localSubscriptions, services.localSubscriptions)
             .environment(\.videoStates, services.videoStates)
             .environment(\.innerTubeAPI, services.api)
-            .onChange(of: services.auth.accessToken, initial: true) { _, token in
-                Task { await services.authTokenChanged(token) }
-            }
-            .onChange(of: services.settings.settings.recordsYouTubeAnswers, initial: true) { _, records in
-                ResponseJournal.shared.recordsEverything = records
-            }
-            .onChange(of: services.auth.accountGeneration) {
-                Task { await services.accountChanged() }
-            }
     }
 }

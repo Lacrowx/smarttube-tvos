@@ -11,8 +11,8 @@ extension TVNativePlayerView.Coordinator {
     /// the player is UIKit's). Its blur keeps the video showing behind the list.
     func presentPlaylistPicker() {
         guard let api = vm?.api, let video else { return }
-        let page = UIHostingController<PlaylistPickerSheet?>(rootView: nil)
-        page.rootView = PlaylistPickerSheet(
+        let page = PlayerHostingController<PlaylistPickerSheet>(services: services)
+        page.page = PlaylistPickerSheet(
             mode: .save, video: video, sourcePlaylistId: nil, api: api,
             onFinished: { [weak self] in self?.show($0) },
             close: { [weak page] in
@@ -21,7 +21,6 @@ extension TVNativePlayerView.Coordinator {
                 page.dismiss(animated: true)
             })
         page.modalPresentationStyle = .blurOverFullScreen
-        page.view.backgroundColor = .clear
         presentOverPlayer(page)
     }
 
@@ -55,15 +54,14 @@ extension TVNativePlayerView.Coordinator {
 
     func infoControllers(for state: TVNativePlayerState, vm: PlaybackViewModel) -> [UIViewController] {
         var controllers: [UIViewController] = []
-        let related = UIHostingController(rootView: TVNativeRelatedView(vm: vm))
+        let related = PlayerHostingController(services: services, page: TVNativeRelatedView(vm: vm))
         related.title = String(localized: "Related")
         controllers.append(related)
-        let description = UIHostingController(
-            rootView: TVNativeDescriptionView(text: state.description, vm: vm))
+        let description = PlayerHostingController(
+            services: services, page: TVNativeDescriptionView(text: state.description, vm: vm))
         description.title = String(localized: "Description")
         controllers.append(description)
         for controller in controllers {
-            controller.view.backgroundColor = .clear
             controller.preferredContentSize = CGSize(width: 1920, height: TVNativeInfoPanel.height)
         }
         return controllers
@@ -76,9 +74,9 @@ extension TVNativePlayerView.Coordinator {
         // Never a second comments page.
         var top: UIViewController = controller
         while let next = top.presentedViewController { top = next }
-        guard !(top is UIHostingController<TVCommentsPage?>) else { return }
-        let page = TVCommentsPanelController(rootView: nil)
-        page.rootView = TVCommentsPage(
+        guard !(top is TVCommentsPanelController) else { return }
+        let page = TVCommentsPanelController(services: services)
+        page.page = TVCommentsPage(
             comments: vm.comments, videoId: videoId, startingAt: comment
         ) { [weak page] in
             // Only this page: dismiss on a controller that isn't presented would close the player.
@@ -95,7 +93,6 @@ extension TVNativePlayerView.Coordinator {
         // a sheet coming up from the bottom.
         page.modalPresentationStyle = .overFullScreen
         page.modalTransitionStyle = .crossDissolve
-        page.view.backgroundColor = .clear
         // AVKit's controls and info views stay hidden while the panel is open; hidden once it
         // shows, so a presentation UIKit drops leaves them alone.
         presentOverPlayer(page) { [weak controller] in
@@ -106,7 +103,7 @@ extension TVNativePlayerView.Coordinator {
 }
 
 /// The comments panel's controller, which reports its disappearance.
-private final class TVCommentsPanelController: UIHostingController<TVCommentsPage?> {
+private final class TVCommentsPanelController: PlayerHostingController<TVCommentsPage> {
     var onDisappear: (() -> Void)?
 
     override func viewDidDisappear(_ animated: Bool) {

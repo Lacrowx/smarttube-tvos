@@ -37,9 +37,8 @@ struct TVNativeRelatedView: View {
     }
 }
 
-/// A video card for the Related tab. Self-contained on purpose: the info panel's hosting
-/// controllers sit outside the app's SwiftUI tree, so VideoCardView's @Environment services
-/// (AuthService, SettingsStore, ...) are missing there and it traps on first draw.
+/// A video card for the Related tab: without VideoCardView's menu, whose pages can't open from the
+/// info panel.
 private struct TVRelatedCard: View {
     let video: Video
     let width: CGFloat
