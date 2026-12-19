@@ -27,6 +27,21 @@ struct ChannelVideosNameTests {
         #expect(vm.videos.map(\.channelId) == ["UCc", "UCc"])
     }
 
+    @Test("Channel page without a Videos tab: on Home's videos and Shorts")
+    func homeOnly() async {
+        let mock = MockInnerTubeAPI()
+        mock.channelResult = (
+            Channel(id: "UCc", title: "C"),
+            VideoGroup(videos: [Video(id: "s", title: "S", channelTitle: "", isShort: true)])
+        )
+        mock.channelVideosResult = VideoGroup()
+        let vm = ChannelViewModel(api: mock)
+        await vm.loadAsync(channelId: "UCc")
+
+        #expect(vm.videos.map(\.channelTitle) == ["C"])
+        #expect(vm.shorts.map(\.channelId) == ["UCc"])
+    }
+
     @Test("A name the answer does give stays")
     func keepsGivenName() async {
         let mock = MockInnerTubeAPI()

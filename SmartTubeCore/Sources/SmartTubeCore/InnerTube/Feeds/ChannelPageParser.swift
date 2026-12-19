@@ -31,6 +31,16 @@ private struct ChannelHeader {
         ].lazy.compactMap(Self.widest).first
     }
 
+    /// "46.9M subscribers". The view model only tells it from the handle and the number of videos by
+    /// its words; requests ask for English.
+    var subscriberCount: String? {
+        header["subscriberCountText"].text
+            ?? viewModel["metadata", "contentMetadataViewModel", "metadataRows"].list
+            .flatMap { $0["metadataParts"].list }
+            .compactMap { $0["text"].content }
+            .first { $0.contains("subscriber") && !$0.hasPrefix("@") }
+    }
+
     private static func widest(of images: JSONNode) -> URL? {
         images.list.max { ($0["width"].int ?? 0) < ($1["width"].int ?? 0) }?["url"].httpsURL
     }
@@ -57,9 +67,9 @@ extension InnerTubeAPI {
         let channel = Channel(
             id: Self.canonicalChannelId(metadata, askedFor: channelId),
             title: title,
-            description: header.header["description"].text,
+            description: header.header["description"].text ?? metadata["description"].string,
             thumbnailURL: header.avatarURL ?? metadata["avatar", "thumbnails"].lastImageURL,
-            subscriberCount: header.header["subscriberCountText"].text,
+            subscriberCount: header.subscriberCount,
             bannerURL: header.bannerURL
         )
         return (channel, try parseVideoGroup(from: json, title: title))

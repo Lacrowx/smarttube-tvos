@@ -84,6 +84,7 @@ public final class ChannelViewModel {
         var (channel, home) = try await api.fetchChannel(channelId: channelId)
         try Task.checkCancellation()
         home.nextPageToken = nil
+        home.videos = home.videos.named(after: channel)
         self.channel = channel
         let videosTab = try? await videosTab(of: channel, page: nil)
         try Task.checkCancellation()
