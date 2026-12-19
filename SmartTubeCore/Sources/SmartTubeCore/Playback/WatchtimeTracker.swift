@@ -87,7 +87,8 @@ public final class WatchtimeTracker {
         )
 
         return {
-            guard !oldVideoId.isEmpty, flushDuration > 0, !oldDidReportFinal else { return }
+            // At 0 the video never started: saving that would erase where it was left last time.
+            guard !oldVideoId.isEmpty, flushPosition > 0, flushDuration > 0, !oldDidReportFinal else { return }
             // A seek back since the last checkpoint leaves the segment start after the position.
             let segStart = min(oldSegStart ?? Self.initialSegmentStart(for: flushPosition), flushPosition)
             let isFinal = Self.isNearEnd(position: flushPosition, duration: flushDuration)
@@ -147,6 +148,17 @@ public final class WatchtimeTracker {
         await checkpoint(position: position, duration: duration)
     }
 
+    /// `checkpoint` for a video that is being left. Does nothing once another video has loaded:
+    /// `transition` reported this one then.
+    @discardableResult
+    public func checkpointOnLeaving(position: TimeInterval, duration: TimeInterval) -> Task<Void, Never> {
+        let leftCPN = cpn
+        return Task {
+            guard cpn == leftCPN else { return }
+            await checkpoint(position: position, duration: duration)
+        }
+    }
+
     /// Records the current watch position and reports the watched interval.
     ///
     /// The first call is the lazy playback-start: it fires `reportPlaybackStarted`
@@ -154,10 +166,8 @@ public final class WatchtimeTracker {
     /// report the interval [segmentStart, position]. Once less than 5% of the
     /// video remains, the final=1 pings mark it fully watched.
     public func checkpoint(position: TimeInterval, duration: TimeInterval) async {
-        guard !videoId.isEmpty else {
-            return
-        }
-        guard duration > 0 else {
+        // At 0 the video never started: saving that would erase where it was left last time.
+        guard !videoId.isEmpty, position > 0, duration > 0 else {
             return
         }
         reopenIfWentBackFromEnd(position: position, duration: duration)

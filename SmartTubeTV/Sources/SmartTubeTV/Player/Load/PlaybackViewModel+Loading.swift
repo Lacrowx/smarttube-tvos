@@ -128,12 +128,7 @@ extension PlaybackViewModel {
             "[stop] stop() called — currentVideo=\(self.currentVideo?.id ?? "nil") currentTime=\(Int(self.currentTime))s isLoading=\(self.isLoading)"
         )
         if settings.historyState == .enabled, duration > 0 {
-            let pos = self.currentTime
-            let dur = self.duration
-            Task {
-                await self.tracker.checkpoint(position: pos, duration: dur)
-                playerLog.notice("Saved position \(Int(pos))s for stop")
-            }
+            tracker.checkpointOnLeaving(position: currentTime, duration: duration)
         }
         player.pause()
         // A stale exhaustiveRetry must not call replaceCurrentItem after stop() returns.

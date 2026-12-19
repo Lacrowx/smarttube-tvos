@@ -133,6 +133,32 @@ struct WatchtimeTrackerOverlapTests {
         #expect(await VideoStateStore.shared.state(for: id)?.position == 70)
     }
 
+    @Test("a video left before it started keeps its saved position")
+    func leavingBeforeTheStartKeepsThePosition() async {
+        let id = "leftearly-\(UUID().uuidString)"
+        await VideoStateStore.shared.save(videoId: id, position: 300, duration: 1000)
+        let tracker = makeTracker(videoId: id)
+
+        await tracker.checkpointOnLeaving(position: 0, duration: 1000).value
+        await tracker.transition(to: "next", cpn: "cpn2", flushPosition: 0, flushDuration: 1000)()
+
+        #expect(await VideoStateStore.shared.state(for: id)?.position == 300)
+    }
+
+    @Test("a video left in the same moment another one loads doesn't pass its position on")
+    func leavingForAnotherVideo() async {
+        StatsCountingURLProtocol.reset()
+        let next = "next-\(UUID().uuidString)"
+        let tracker = makeTracker()
+
+        let leaving = tracker.checkpointOnLeaving(position: 300, duration: 1000)
+        tracker.transition(to: next, cpn: "cpn2", flushPosition: 0, flushDuration: 0)
+        await leaving.value
+
+        #expect(await VideoStateStore.shared.state(for: next) == nil)
+        #expect(StatsCountingURLProtocol.watchtimePings().isEmpty)
+    }
+
     @Test("a seek back before the next video reports a segment that ends after it starts")
     func transitionAfterSeekBackClampsTheStart() async {
         StatsCountingURLProtocol.reset()

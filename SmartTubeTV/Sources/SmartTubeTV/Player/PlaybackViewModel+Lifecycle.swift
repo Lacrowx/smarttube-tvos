@@ -72,12 +72,7 @@ extension PlaybackViewModel {
             "[suspend] suspend() called — currentVideo=\(self.currentVideo?.id ?? "nil") currentTime=\(Int(self.currentTime))s"
         )
         if settings.historyState == .enabled, duration > 0 {
-            let pos = self.currentTime
-            let dur = self.duration
-            Task {
-                await self.tracker.checkpoint(position: pos, duration: dur)
-                playerLog.notice("Saved position \(Int(pos))s for suspend")
-            }
+            tracker.checkpointOnLeaving(position: currentTime, duration: duration)
         }
         session.suspend()
         player.pause()
