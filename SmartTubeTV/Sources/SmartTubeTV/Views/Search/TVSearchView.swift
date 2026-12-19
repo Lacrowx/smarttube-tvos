@@ -21,7 +21,7 @@ struct TVSearchView: View {
         @Bindable var vm = vm
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                if !vm.query.isEmpty {
+                if hasQuery {
                     SearchFilterBar(filter: vm.filter, onChange: vm.applyFilter)
                 }
                 content
@@ -40,12 +40,14 @@ struct TVSearchView: View {
         }
         .task(id: vm.query) {
             await vm.updateSuggestions(for: vm.query)
-            guard !vm.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            guard hasQuery else { return }
             try? await Task.sleep(for: Self.keystrokeDebounce)
             guard !Task.isCancelled else { return }
             vm.search(recordHistory: false)
         }
     }
+
+    private var hasQuery: Bool { !vm.query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     // MARK: - Suggestions
 
@@ -75,10 +77,10 @@ struct TVSearchView: View {
                     .accessibilityIdentifier(AccessibilityID.searchResults)
             }
             if vm.isLoading { NextPageSpinner() }
-        } else if !vm.query.isEmpty, vm.error != nil {
+        } else if hasQuery, vm.error != nil {
             LoadFailedView(title: "Couldn't Search") { vm.search() }
                 .padding(.top, 60)
-        } else if !vm.query.isEmpty, !vm.isLoading {
+        } else if hasQuery, !vm.isLoading {
             EmptyStateView(
                 symbol: AppSymbol.search, title: "No Results for “\(vm.query)”",
                 message: "Check the spelling or try another search."
