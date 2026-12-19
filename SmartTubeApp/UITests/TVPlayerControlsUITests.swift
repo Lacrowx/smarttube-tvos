@@ -147,6 +147,25 @@ final class TVNativePlayerUITests: XCTestCase {
         XCTAssertTrue(channel.waitForExistence(timeout: 15), "The channel page did not open")
     }
 
+    /// The channel's buttons are on the filter chips' line and as high as they are, so Right leads
+    /// from the chips to them.
+    func testChannelButtonsAreInLineWithTheChips() throws {
+        try goToChannel()
+        let chip = app.buttons.matching(NSPredicate(format: "label == 'All' AND hasFocus == true")).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "The page did not open on the All chip")
+        let skipSponsors = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skip Sponsors'")).firstMatch
+        XCTAssertTrue(skipSponsors.waitForExistence(timeout: 5), "The page has no Skip Sponsors button")
+        let shorts = app.buttons["Shorts"].firstMatch
+        XCTAssertEqual(skipSponsors.frame.midY, shorts.frame.midY, accuracy: 1)
+        XCTAssertEqual(skipSponsors.frame.height, shorts.frame.height, accuracy: 1)
+
+        for _ in 0..<2 { press(.right, in: app) }
+        XCTAssertTrue(skipSponsors.hasFocus, "Right did not reach Skip Sponsors")
+        XCTAssertTrue(press(.right, in: app), "Right did not reach the button next to it")
+        for _ in 0..<3 { press(.left, in: app) }
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "Left did not go back to the chips")
+    }
+
     /// Opens the channel's Shorts from the filter chips. The chip must keep the focus: it used to
     /// jump to the first one.
     private func showChannelShorts() throws {

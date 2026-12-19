@@ -96,25 +96,14 @@ private struct ChannelPage: View {
                     channelHeader(channel)
                 }
 
-                // The same glass chips as Library.
-                GlassEffectContainer(spacing: 8) {
-                    HStack(spacing: 8) {
-                        ForEach(ChannelFilter.allCases, id: \.self) { tab in
-                            Button {
-                                filter = tab
-                            } label: {
-                                Text(LocalizedStringKey(tab.rawValue)).font(.headline)
-                            }
-                            .buttonStyle(.tvChip(isSelected: filter == tab))
-                            .accessibilityAddTraits(filter == tab ? [.isSelected] : [])
-                        }
-                    }
+                HStack(spacing: 16) {
+                    filterChips
+                    Spacer()
+                    if let channel = vm.channel { channelButtons(channel) }
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 10)
                 .focusSection()
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AccessibilityID.channelFilterPicker)
 
                 // Lines of this stack, not a grid stack nested in it.
                 if filter == .shorts {
@@ -139,6 +128,25 @@ private struct ChannelPage: View {
             }
         }
         .accessibilityIdentifier("channel.view")
+    }
+
+    /// The same glass chips as Library.
+    private var filterChips: some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(ChannelFilter.allCases, id: \.self) { tab in
+                    Button {
+                        filter = tab
+                    } label: {
+                        Text(LocalizedStringKey(tab.rawValue)).font(.headline)
+                    }
+                    .buttonStyle(.tvChip(isSelected: filter == tab))
+                    .accessibilityAddTraits(filter == tab ? [.isSelected] : [])
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.channelFilterPicker)
     }
 
     private func selectShort(_ video: Video, from videos: [Video]) {
@@ -175,36 +183,41 @@ private struct ChannelPage: View {
                         .lineLimit(2)
                 }
             }
-            Spacer()
-            let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
-            Button {
-                toggleSponsorBlockExclusion(for: channel)
-            } label: {
-                Label(isExcluded ? "Skip Sponsors: Off" : "Skip Sponsors: On", systemImage: AppSymbol.skipSegment)
-            }
-            .secondaryActionButtonStyle()
-            .accessibilityHint(
-                isExcluded ? "Skips sponsors on this channel again" : "Stops skipping sponsors on this channel"
-            )
-            .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
-            if auth.isSignedIn {
-                subscribeButton(channel)
-            }
-            if !auth.isSignedIn {
-                Button {
-                    Task { await toggleFollow(channel) }
-                } label: {
-                    Label(
-                        isFollowedLocally ? "Unfollow" : "Follow",
-                        systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
-                    )
-                }
-                .secondaryActionButtonStyle()
-                .accessibilityIdentifier("channel.followButton")
-            }
         }
         .padding()
         .accessibilityIdentifier("channel.header")
+    }
+
+    /// On the chips' line and as high as they are.
+    @ViewBuilder private func channelButtons(_ channel: Channel) -> some View {
+        let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
+        Button {
+            toggleSponsorBlockExclusion(for: channel)
+        } label: {
+            Label(isExcluded ? "Skip Sponsors: Off" : "Skip Sponsors: On", systemImage: AppSymbol.skipSegment)
+                .font(.headline)
+        }
+        .secondaryActionButtonStyle()
+        .accessibilityHint(
+            isExcluded ? "Skips sponsors on this channel again" : "Stops skipping sponsors on this channel"
+        )
+        .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
+        if auth.isSignedIn {
+            subscribeButton(channel)
+        }
+        if !auth.isSignedIn {
+            Button {
+                Task { await toggleFollow(channel) }
+            } label: {
+                Label(
+                    isFollowedLocally ? "Unfollow" : "Follow",
+                    systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
+                )
+                .font(.headline)
+            }
+            .secondaryActionButtonStyle()
+            .accessibilityIdentifier(AccessibilityID.channelFollowButton)
+        }
     }
 
     /// Subscribe / Subscribed for the signed-in account; hidden until the subscriptions list
@@ -216,7 +229,9 @@ private struct ChannelPage: View {
             } label: {
                 Label(
                     subscribed ? "Subscribed" : "Subscribe",
-                    systemImage: subscribed ? AppSymbol.subscribed : AppSymbol.subscribe)
+                    systemImage: subscribed ? AppSymbol.subscribed : AppSymbol.subscribe
+                )
+                .font(.headline)
             }
             // Not disabled while the request runs (focus would leave it); the store ignores
             // a second press until the first is answered.
