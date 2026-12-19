@@ -27,46 +27,57 @@ struct PlaylistPickerSheet: View {
     @State private var playlists: [PlaylistInfo] = []
     @State private var isLoading = true
     @State private var loadErrorMessage: String?
+    @FocusState private var focusedPlaylist: PlaylistInfo.ID?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if isLoading {
-                    ProgressView()
-                } else if let loadErrorMessage {
-                    LoadFailedView(title: "Could Not Load Playlists", reason: loadErrorMessage) {
-                        Task { await load() }
-                    }
-                } else if playlists.isEmpty {
-                    EmptyStateView(symbol: AppSymbol.playlistEmpty, title: "No Playlists")
-                } else {
-                    List(playlists) { playlist in
-                        Button {
-                            select(playlist)
-                        } label: {
-                            HStack {
-                                Text(playlist.title)
-                                Spacer()
-                                if let count = playlist.videoCount {
-                                    Text("\(count)")
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        .disabled(isSubmitting)
-                    }
-                    .unclippedFocusedRows()
-                }
-            }
-            .navigationTitle(title)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel")) { finish() }
-                }
-            }
-            .onExitCommand(perform: close == nil ? nil : { finish() })
+        VStack(spacing: 30) {
+            Text(title)
+                .font(.title3)
+                .multilineTextAlignment(.center)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Also what the remote can focus while the playlists load.
+            Button("Cancel") { finish() }
         }
+        .padding(50)
+        // A sheet is as large as its content, which would be the spinner first.
+        .frame(width: 1000, height: 840)
+        .onExitCommand(perform: close == nil ? nil : { finish() })
         .task { await load() }
+    }
+
+    @ViewBuilder private var content: some View {
+        if isLoading {
+            ProgressView()
+        } else if let loadErrorMessage {
+            LoadFailedView(title: "Could Not Load Playlists", reason: loadErrorMessage) {
+                Task { await load() }
+            }
+        } else if playlists.isEmpty {
+            EmptyStateView(symbol: AppSymbol.playlistEmpty, title: "No Playlists")
+        } else {
+            List(playlists) { playlist in
+                Button {
+                    select(playlist)
+                } label: {
+                    HStack {
+                        Text(playlist.title)
+                        Spacer()
+                        if let count = playlist.videoCount {
+                            Text("\(count)")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .disabled(isSubmitting)
+                .focused($focusedPlaylist, equals: playlist.id)
+            }
+            .unclippedFocusedRows()
+            // Room for a focused row, and an end before the title and Cancel.
+            .padding(20)
+            .clipped()
+            .onAppear { focusedPlaylist = playlists.first?.id }
+        }
     }
 
     private var title: String {
