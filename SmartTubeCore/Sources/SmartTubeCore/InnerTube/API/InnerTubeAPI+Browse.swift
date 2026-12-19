@@ -42,7 +42,9 @@ extension InnerTubeAPI {
             ? try await sendRecorded(profile: .tv, endpoint: "browse", body: body)
             : try await sendRecorded(profile: .web, endpoint: "browse", body: body)
         updateVisitorData(Self.responseVisitorData(data.json))
-        let rows = try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) { self.parseVideoGroupRows(from: $0) }
+        let rows = try await parsedFeed(
+            data, of: .videos, isEmpty: { $0.allSatisfy(\.videos.isEmpty) },
+            { self.parseVideoGroupRows(from: $0) })
         tubeLog.notice("fetchHomeRows → \(rows.count, privacy: .public) shelves")
         let rowShortsDetail = rows.map { row -> String in
             let s = row.videos.filter { $0.isShort }.count
