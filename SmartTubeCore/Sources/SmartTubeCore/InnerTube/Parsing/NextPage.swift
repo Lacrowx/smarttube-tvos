@@ -21,7 +21,11 @@ struct NextPage {
     var isInShelf: Bool { shelfNesting > 0 }
 
     static func token(in node: JSONNode) -> String? {
-        node["continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token"].string
+        let endpoint = node["continuationItemRenderer", "continuationEndpoint"]
+        return endpoint["continuationCommand", "token"].string
+            // Next to a command that sends the statistics.
+            ?? endpoint["commandExecutorCommand", "commands"].list.lazy
+            .compactMap { $0["continuationCommand", "token"].string }.first
             ?? node["continuations"].list.first?["nextContinuationData", "continuation"].string
     }
 }

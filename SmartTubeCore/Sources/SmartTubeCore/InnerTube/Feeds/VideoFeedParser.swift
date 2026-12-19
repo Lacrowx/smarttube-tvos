@@ -31,6 +31,9 @@ struct VideoFeedParser {
     private static let shelves = [("shelfRenderer", "content"), ("horizontalListRenderer", "items")]
     private static let webShelves = ["richShelfRenderer", "reelShelfRenderer"]
 
+    /// Opens a panel, whose token would compete with the feed's: a channel's header has its About.
+    private static let panelEndpoint = "showEngagementPanelEndpoint"
+
     private var subtreesBelowLimit = 0
 
     init(_ answer: JSONNode) {
@@ -60,7 +63,9 @@ struct VideoFeedParser {
     }
 
     private mutating func readValues(of node: JSONNode, depth: Int) {
-        for value in node.object?.values ?? [:].values { read(JSONNode(value), depth: depth + 1) }
+        for (key, value) in node.object ?? [:] where key != Self.panelEndpoint {
+            read(JSONNode(value), depth: depth + 1)
+        }
     }
 
     // MARK: - Containers
