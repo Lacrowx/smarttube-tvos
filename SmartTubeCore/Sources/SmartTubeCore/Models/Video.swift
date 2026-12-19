@@ -181,7 +181,9 @@ public extension Video {
         switch viewCount {
         case 0..<1_000: return String(localized: "\(String(viewCount)) views")
         case 1_000..<1_000_000: return String(localized: "\(String(format: "%.1fK", Double(viewCount) / 1_000)) views")
-        default: return String(localized: "\(String(format: "%.1fM", Double(viewCount) / 1_000_000)) views")
+        case 1_000_000..<1_000_000_000:
+            return String(localized: "\(String(format: "%.1fM", Double(viewCount) / 1_000_000)) views")
+        default: return String(localized: "\(String(format: "%.1fB", Double(viewCount) / 1_000_000_000)) views")
         }
     }
 
