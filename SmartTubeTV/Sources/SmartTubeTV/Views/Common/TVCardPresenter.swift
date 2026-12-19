@@ -19,10 +19,26 @@ final class TVCardPresenter {
     }
 
     var alert: DownloadAlertItem?
-    var playlistPicker: PlaylistPickerRequest?
+    var playlistPicker: PlaylistPickerRequest? {
+        didSet { if playlistPicker != nil { isPickerOnScreen = true } }
+    }
+    /// Until the picker has closed completely: an alert asked for before that never shows.
+    @ObservationIgnored private var isPickerOnScreen = false
+    @ObservationIgnored private var outcomeBehindPicker: PlaylistActions.Outcome?
 
     func show(_ outcome: PlaylistActions.Outcome) {
-        alert = DownloadAlertItem(title: outcome.title, message: outcome.message)
+        if isPickerOnScreen {
+            outcomeBehindPicker = outcome
+        } else {
+            alert = DownloadAlertItem(title: outcome.title, message: outcome.message)
+        }
+    }
+
+    func pickerDidClose() {
+        isPickerOnScreen = false
+        guard let outcome = outcomeBehindPicker else { return }
+        outcomeBehindPicker = nil
+        show(outcome)
     }
 }
 
@@ -36,7 +52,7 @@ extension View {
             .alert(item: $presenter.alert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
             }
-            .sheet(item: $presenter.playlistPicker) { request in
+            .sheet(item: $presenter.playlistPicker, onDismiss: presenter.pickerDidClose) { request in
                 PlaylistPickerSheet(
                     mode: request.mode, video: request.video, sourcePlaylistId: request.sourcePlaylistId, api: api,
                     onFinished: { presenter.show($0) })
