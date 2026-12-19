@@ -213,7 +213,7 @@ public enum HomeFeedComposer {
         add(.subscriptions, title: HomeRowKind.subscriptions.settingsTitle, videos: subscriptionVideos)
         add(
             .shorts, title: HomeRowKind.shorts.settingsTitle,
-            videos: input.shorts + input.subscriptions.filter(\.isShort))
+            videos: input.subscriptions.filter(\.isShort) + input.shorts)
 
         if input.enabledRows.contains(.playlists), signedIn, !input.playlists.isEmpty {
             let playlists =

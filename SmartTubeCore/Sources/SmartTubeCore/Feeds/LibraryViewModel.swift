@@ -159,7 +159,9 @@ public final class LibraryViewModel {
         case .subscriptions:
             if hasAuthToken {
                 let group = try await api.fetchSubscriptions(continuationToken: nil)
-                return VideoGroup(videos: Self.newestFirst(group.videos), nextPageToken: group.nextPageToken)
+                // YouTube's Shorts shelf has no dates, so it can't be sorted in. Home shows it.
+                let videos = group.videos.filter { !$0.isShort || $0.publishedAt != nil }
+                return VideoGroup(videos: Self.newestFirst(videos), nextPageToken: group.nextPageToken)
             }
             let local = await LocalSubscriptionFeedService.shared.fetchFeed(store: localSubscriptions, api: api)
             return VideoGroup(videos: Self.newestFirst(local))

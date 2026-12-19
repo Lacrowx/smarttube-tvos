@@ -232,7 +232,7 @@ struct HomeFeedComposerTests {
         #expect(order == ["new", "mid", "old", "undated"])
     }
 
-    @Test("Shorts stay out of video rows and go to the Shorts row")
+    @Test("Shorts stay out of video rows and go to the Shorts row, the subscriptions' first")
     func shortsSeparate() {
         let feed = HomeFeedComposer.compose(
             input(
@@ -241,7 +241,7 @@ struct HomeFeedComposerTests {
                 ],
                 shorts: [video("x1", short: true)]))
         #expect(row(.subscriptions, in: feed)?.videos.contains { $0.isShort } == false)
-        #expect(row(.shorts, in: feed)?.videos.map(\.id) == ["x1", "ss"])
+        #expect(row(.shorts, in: feed)?.videos.map(\.id) == ["ss", "x1"])
     }
 
     @Test("Disabled rows are hidden")

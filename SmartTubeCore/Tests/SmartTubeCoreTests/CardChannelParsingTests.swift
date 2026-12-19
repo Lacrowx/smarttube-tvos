@@ -47,6 +47,33 @@ struct CardChannelParsingTests {
         #expect(channels.map(\.title) == ["Some Channel"])
     }
 
+    @Test("A Short of the subscriptions' Shorts shelf: the channel is only in the menu")
+    func shortsShelfTile() throws {
+        let short = try video(
+            """
+            {"tileRenderer": {
+              "contentType": "TILE_CONTENT_TYPE_SHORTS",
+              "style": "TILE_STYLE_YTLR_SHORTS",
+              "contentId": "s1",
+              "header": {"tileHeaderRenderer": {"thumbnail": {"thumbnails": [
+                {"url": "https://i.ytimg.com/vi/s1/oar2.jpg", "width": 405, "height": 720}]}}},
+              "metadata": {"tileMetadataRenderer": {"title": {"simpleText": "A Short"}}},
+              "onSelectCommand": {"reelWatchEndpoint": {"videoId": "s1"}},
+              "onLongPressCommand": {"showMenuCommand": {
+                "subtitle": {"simpleText": "Some Channel • @somechannel"},
+                "menu": {"menuRenderer": {"items": [
+                  {"menuNavigationItemRenderer": {"navigationEndpoint": {"reelWatchEndpoint": {"videoId": "s1"}}}},
+                  {"menuNavigationItemRenderer": {"navigationEndpoint": {"browseEndpoint": {"browseId": "UCsome"}}}}
+                ]}}}}}}
+            """)
+        #expect(short.id == "s1")
+        #expect(short.isShort)
+        #expect(short.title == "A Short")
+        #expect(short.channelTitle == "Some Channel")
+        #expect(short.channelId == "UCsome")
+        #expect(short.thumbnailURL?.absoluteString == "https://i.ytimg.com/vi/s1/oar2.jpg")
+    }
+
     @Test("A related video's lockup names the channel only on its avatar")
     func lockupAvatar() throws {
         let lockup = """

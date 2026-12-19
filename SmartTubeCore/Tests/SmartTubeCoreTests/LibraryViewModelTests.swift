@@ -41,6 +41,20 @@ struct LibraryViewModelTests {
         #expect(vm.loadedAt != nil)
     }
 
+    @Test("Subscriptions is sorted by date, so Shorts without one stay out")
+    func subscriptionsWithoutUndatedShorts() async {
+        var dated = video("dated_short", short: true)
+        dated.publishedAt = Date(timeIntervalSince1970: 1_000)
+        let mock = MockInnerTubeAPI()
+        mock.subscriptionsResult = VideoGroup(
+            title: "Subs", videos: [video("undated_short", short: true), video("subvid_AAAA"), dated])
+        let vm = LibraryViewModel(api: mock)
+        await vm.updateAuthToken("fake-token")
+        await waitForTasks(until: { !vm.videos.isEmpty })
+
+        #expect(vm.videos.map(\.id) == ["dated_short", "subvid_AAAA"])
+    }
+
     @Test("History shows the account's history")
     func history() async {
         let mock = MockInnerTubeAPI()

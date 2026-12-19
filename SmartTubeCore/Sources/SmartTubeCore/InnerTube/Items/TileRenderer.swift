@@ -33,12 +33,15 @@ struct TileRenderer {
         commands.lazy.map { $0[name] }.first { $0.object != nil } ?? JSONNode(nil)
     }
 
+    /// REEL is a Short between videos, SHORTS one in the Shorts shelf of the subscriptions. The other
+    /// types are ads, channels and playlists.
+    private static let videoContentTypes = [
+        "TILE_CONTENT_TYPE_VIDEO", "TILE_CONTENT_TYPE_REEL", "TILE_CONTENT_TYPE_SHORTS",
+    ]
+
     static func video(in tile: JSONNode) throws(DroppedItem) -> Video {
-        // TV tiles for Shorts are REEL. Others are ads, channels and playlists.
-        let contentType = tile["contentType"].string
-        guard contentType == "TILE_CONTENT_TYPE_VIDEO" || contentType == "TILE_CONTENT_TYPE_REEL" else {
-            throw DroppedItem(contentType ?? "no contentType")
-        }
+        let contentType = tile["contentType"].string ?? "no contentType"
+        guard videoContentTypes.contains(contentType) else { throw DroppedItem(contentType) }
         return try TileRenderer(tile).video()
     }
 
@@ -49,7 +52,7 @@ struct TileRenderer {
         return Video(
             id: id,
             title: metadata["title"].text ?? "",
-            channelTitle: channelLine.text ?? "",
+            channelTitle: channelLine.text ?? menuChannelName ?? "",
             channelId: channelId,
             thumbnailURL: header["thumbnail", "thumbnails"].lastImageURL,
             duration: duration,
@@ -93,16 +96,25 @@ struct TileRenderer {
     /// have none of them, only a panel to load (`FeedbackPanelRef`, `VideoChannelStore`).
     var channelId: String? {
         if let id = watchEndpoint["channelId"].string ?? tile["onSelectCommand"].browseId { return id }
-        let showMenu = tile["onLongPressCommand", "showMenuCommand"]
         let menuItems = showMenu["menu", "menuRenderer", "items"].list
         if let id = menuItems.lazy.compactMap({
             $0["menuNavigationItemRenderer", "navigationEndpoint"].channelId
         }).first {
             return id
         }
-        guard let subtitle = showMenu["subtitle", "simpleText"].string, let at = subtitle.firstIndex(of: "@")
+        guard let subtitle = menuSubtitle, let at = subtitle.firstIndex(of: "@")
         else { return nil }
         return subtitle[at...].components(separatedBy: .whitespacesAndNewlines).first
+    }
+
+    private var showMenu: JSONNode { tile["onLongPressCommand", "showMenuCommand"] }
+    private var menuSubtitle: String? { showMenu["subtitle", "simpleText"].string }
+
+    /// The name in the menu's subtitle: the Shorts shelf's tiles have no metadata lines.
+    private var menuChannelName: String? {
+        guard let subtitle = menuSubtitle, let handle = subtitle.range(of: " • @", options: .backwards)
+        else { return nil }
+        return String(subtitle[..<handle.lowerBound])
     }
 
     /// The text object that names the channel: the first item of the first metadata line.
