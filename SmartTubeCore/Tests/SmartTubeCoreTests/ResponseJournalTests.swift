@@ -90,6 +90,24 @@ struct ResponseJournalTests {
         #expect(journal.entries.map(\.hasBody) == [true, false, true])
     }
 
+    @Test("entries without a problem are written together, after a while")
+    @MainActor
+    func writesTogether() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let gate = Gate()
+        let journal = ResponseJournal(folder: folder, pause: { await gate.wait() })
+        for _ in 0..<3 { journal.call("browse", client: "TV").answered(status: 200, body: body) }
+        let write = try #require(journal.nextWrite)
+        await waitForTasks { gate.waiting == 1 }
+        #expect(gate.waiting == 1)
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+
+        gate.release(0)
+        await write.value
+        #expect(ResponseJournal(folder: folder).entries.count == 3)
+        #expect(journal.nextWrite == nil)
+    }
+
     // MARK: Limits
 
     @Test("the next run goes on after the entries of the last")

@@ -64,14 +64,22 @@ public final class ResponseJournal: Sendable {
         var recentBodies: [(id: Int, body: Data)] = []
         var unwrittenBodies: [(entry: Entry, body: Data)] = []
         var recordsEverything = false
+        /// Writes the entries of the last moments together.
+        var nextWrite: Task<Void, Never>?
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
     /// nil keeps the journal in memory (tests).
     private let folder: ResponseJournalFolder?
+    /// How long entries without a problem wait to be written.
+    private let pause: @Sendable () async -> Void
 
-    init(folder: URL?, sizeLimit: Int = 20_000_000) {
+    init(
+        folder: URL?, sizeLimit: Int = 20_000_000,
+        pause: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(10)) }
+    ) {
         self.folder = folder.map { ResponseJournalFolder(url: $0, sizeLimit: sizeLimit) }
+        self.pause = pause
     }
 
     /// Settings → Playback Check → Record YouTube Answers: keeps every body, not only the broken.
@@ -116,7 +124,7 @@ public final class ResponseJournal: Sendable {
 
     @discardableResult
     private func add(_ call: Call, status: Int?, body: Data, problem: Problem?) -> Int {
-        let id = withEntries { entries, state in
+        let added = withEntries { entries, state in
             var entry = Entry(
                 id: (entries.last?.id ?? 0) + 1, time: call.start, endpoint: call.endpoint, client: call.client,
                 status: status, bytes: body.count, milliseconds: Int(Date().timeIntervalSince(call.start) * 1000),
@@ -128,10 +136,10 @@ public final class ResponseJournal: Sendable {
                 state.recentBodies = (state.recentBodies + [(entry.id, body)]).suffix(Self.recentBodyLimit)
             }
             entries = (entries + [entry]).suffix(Self.entryLimit)
-            return entry.id
+            return entry
         }
-        scheduleWrite()
-        return id
+        scheduleWrite(atOnce: added.hasBody || added.problem != nil)
+        return added.id
     }
 
     /// The parser found the answer `id` broken: its body is kept after all. One is enough of those
@@ -150,15 +158,30 @@ public final class ResponseJournal: Sendable {
             entries[index].hasBody = true
             state.unwrittenBodies.append((entries[index], state.recentBodies.remove(at: recent).body))
         }
-        scheduleWrite()
+        scheduleWrite(atOnce: true)
     }
 
     // MARK: - Writing
 
-    private func scheduleWrite() {
+    /// Each write replaces the whole file of entries, and one page can send dozens of requests. Only
+    /// what went wrong can't wait: the app may be about to end.
+    private func scheduleWrite(atOnce: Bool) {
         guard folder != nil else { return }
-        Task(priority: .utility) { await write() }
+        if atOnce {
+            Task(priority: .utility) { await write() }
+            return
+        }
+        state.withLock { state in
+            guard state.nextWrite == nil else { return }
+            state.nextWrite = Task(priority: .utility) {
+                await pause()
+                self.state.withLock { $0.nextWrite = nil }
+                await write()
+            }
+        }
     }
+
+    var nextWrite: Task<Void, Never>? { state.withLock { $0.nextWrite } }  // internal for tests
 
     /// Writes what is new. Each call takes everything there is, so a late one has nothing left to do.
     func write() async {
