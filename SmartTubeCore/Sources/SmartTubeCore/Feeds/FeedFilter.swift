@@ -54,7 +54,7 @@ public struct FeedFilter: Equatable, Sendable {
         }
     }
 
-    /// Whether the feed shows `video`. A video without a channel ID is never blocked.
+    /// Whether the feed shows `video`.
     public func allows(_ video: Video) -> Bool {
         if hidesShorts, video.isShort { return false }
         if hidesLiveShorts, video.isLive, video.isShort { return false }
