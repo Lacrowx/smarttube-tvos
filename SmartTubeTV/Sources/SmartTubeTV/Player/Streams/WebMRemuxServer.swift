@@ -172,6 +172,8 @@ final class WebMRemuxServer: @unchecked Sendable {
             stop()
             return
         }
+        // Stopped while the new listener started.
+        guard lock.withLock({ playlistURL }) != nil else { return stop() }
         remuxLog.notice("listening again on \(port.rawValue)")
     }
 
@@ -248,18 +250,18 @@ final class WebMRemuxServer: @unchecked Sendable {
     /// more, such as the prefetch of a segment the player skipped by seeking.
     private func segment(_ key: SegmentKey, waits: Bool) async -> [UInt8]? {
         let ticket = waits ? lock.withLock { waiters.join(key) } : nil
-        let (task, stale): (Task<[UInt8]?, Never>, [Task<[UInt8]?, Never>]) = lock.withLock {
-            let stale =
-                waits
-                ? waiters.unwaited(among: Array(inFlight.keys), keeping: [key, key.next]).compactMap { inFlight[$0] }
-                : []
-            if let cached = cache[key] { return (Task { cached }, stale) }
-            if let running = inFlight[key], !running.isCancelled { return (running, stale) }
+        let task: Task<[UInt8]?, Never> = lock.withLock {
+            // Cancelled under the lock, so no other request joins one of them first.
+            if waits {
+                waiters.unwaited(among: Array(inFlight.keys), keeping: [key, key.next])
+                    .forEach { inFlight[$0]?.cancel() }
+            }
+            if let cached = cache[key] { return Task { cached } }
+            if let running = inFlight[key], !running.isCancelled { return running }
             let task = Task { [weak self] () -> [UInt8]? in await self?.remux(key) }
             inFlight[key] = task
-            return (task, stale)
+            return task
         }
-        stale.forEach { $0.cancel() }
         let body =
             if let ticket {
                 await withTaskCancellationHandler {
@@ -283,8 +285,7 @@ final class WebMRemuxServer: @unchecked Sendable {
 
     /// A waiting request went away: cancels the download when it was the last one waiting.
     private func abandon(_ ticket: SegmentWaiters<SegmentKey>.Ticket) {
-        let task = lock.withLock { waiters.leave(ticket) ? inFlight[ticket.key] : nil }
-        task?.cancel()
+        lock.withLock { if waiters.leave(ticket) { inFlight[ticket.key]?.cancel() } }
     }
 
     private func prefetch(_ key: SegmentKey) {
