@@ -129,6 +129,12 @@ private struct ChannelPage: View {
                         onSelect: { player?.play($0) }, onNearEnd: { vm.loadMore() })
                 }
 
+                if filter == .shorts, vm.hasNoShorts {
+                    EmptyStateView(symbol: AppSymbol.stackLayers, title: "No Shorts on this channel's home page")
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                }
+
                 if vm.isLoading { NextPageSpinner() }
             }
         }

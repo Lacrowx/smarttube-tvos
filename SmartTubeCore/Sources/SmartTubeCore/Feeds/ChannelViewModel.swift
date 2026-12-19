@@ -11,6 +11,8 @@ public final class ChannelViewModel {
     /// Shorts from the channel's Home tab. The Videos tab does not list Shorts, so they come
     /// from the Home shelf and are not paged.
     public private(set) var shorts: [Video] = []
+    /// The channel loaded and its Home tab lists no Shorts.
+    public var hasNoShorts: Bool { list.loadedAt != nil && shorts.isEmpty }
 
     /// The channel's Videos tab, newest first. This is the only list that pages.
     public var videos: [Video] { list.videos }

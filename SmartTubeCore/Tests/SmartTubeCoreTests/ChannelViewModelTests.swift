@@ -128,6 +128,21 @@ struct ChannelViewModelTests {
         #expect(!vm.isLoading)
     }
 
+    @Test("Only a loaded channel whose home page lists no Shorts has none")
+    func noShorts() async {
+        let mock = MockInnerTubeAPI()
+        mock.channelResult = (Channel(id: "UCchannel", title: "Channel"), VideoGroup(videos: []))
+        mock.channelVideosResult = VideoGroup(videos: [video("grid1")])
+        let vm = ChannelViewModel(api: mock)
+        #expect(!vm.hasNoShorts)
+        await vm.loadAsync(channelId: "UCchannel")
+        #expect(vm.hasNoShorts)
+
+        let (withShorts, _) = await loadedVM(
+            home: [video("short1", isShort: true)], videosTab: VideoGroup(videos: [video("grid1")]))
+        #expect(!withShorts.hasNoShorts)
+    }
+
     @Test("Retry after a failed next page keeps the videos and fetches that page")
     func retryKeepsVideos() async {
         let (vm, mock) = await loadedVM(
