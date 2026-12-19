@@ -11,9 +11,7 @@ struct ClientProfile: Sendable {
     enum Auth: Sendable {
         /// Never carries the TV sign-in.
         case none
-        /// Carries the TV sign-in (Bearer, no API key) when there is one; signed out otherwise.
-        case optional
-        /// Needs the TV sign-in; throws `notAuthenticated` without one.
+        /// Needs the TV sign-in (Bearer, no API key); throws `notAuthenticated` without one.
         case required
     }
 
@@ -80,7 +78,7 @@ struct ClientProfile: Sendable {
     static let tv = ClientProfile(
         label: "TV", baseURL: googleAPIsBaseURL, apiKey: webAPIKey, compactResponse: false,
         headers: clientHeaders(nameID: InnerTubeClients.TV.nameID, version: InnerTubeClients.TV.version),
-        sendsVisitorIdHeader: false, auth: .optional,
+        sendsVisitorIdHeader: false, auth: .required,
         client: locale(InnerTubeClients.TV.name, InnerTubeClients.TV.version))
 
     /// iOS `/player`: c=iOS stream URLs and an HLS manifest. `osVersion` is the running OS so

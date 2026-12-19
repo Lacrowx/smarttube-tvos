@@ -136,7 +136,6 @@ extension InnerTubeAPI {
         let token: String?
         switch profile.auth {
         case .none: token = nil
-        case .optional: token = authToken
         case .required:
             guard let authToken else { throw APIError.notAuthenticated }
             token = authToken
@@ -146,16 +145,25 @@ extension InnerTubeAPI {
             return try await sendOnce(
                 profile: profile, endpoint: endpoint, body: bodyData, token: token, visitorData: visitorData)
         } catch APIError.httpError(401) where token != nil {
-            guard let rejected = token, let refresher = tokenRefresher, let fresh = await refresher(rejected) else {
+            guard let rejected = token, let fresh = await replaceToken(rejected) else {
                 throw APIError.httpError(401)
             }
             tubeLog.notice(
                 "/\(endpoint, privacy: .public) [\(profile.label, privacy: .public)] 401 — retrying once with a refreshed token"
             )
-            authToken = fresh
             return try await sendOnce(
                 profile: profile, endpoint: endpoint, body: bodyData, token: fresh, visitorData: visitorData)
         }
+    }
+
+    /// A new token for the `rejected` one. nil without one, or when the account was signed out or
+    /// changed while the refresh ran.
+    func replaceToken(_ rejected: String) async -> String? {
+        guard let fresh = await tokenRefresher?(rejected), authToken == rejected || authToken == fresh else {
+            return nil
+        }
+        authToken = fresh
+        return fresh
     }
 
     /// The request `send` makes: the profile's host, key (unless signed in) and headers, the

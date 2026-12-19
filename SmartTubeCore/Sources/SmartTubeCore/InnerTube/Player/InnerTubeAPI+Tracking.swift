@@ -208,57 +208,55 @@ extension InnerTubeAPI {
         request.httpMethod = "GET"
         request.setValue(InnerTubeClients.iOS.userAgent, forHTTPHeaderField: "User-Agent")
         // The same auth as the tracking-URL request.
-        if let token = authToken {
+        let token = authToken
+        if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             activeChannel.apply(to: &request)
         }
         if let visitorData = visitorData ?? homeVisitorData {
             request.setValue(visitorData, forHTTPHeaderField: "X-Goog-Visitor-Id")
         }
-        await sendTrackingRequest(request, url: url)
+        await sendTrackingRequest(request, token: token)
     }
 
-    /// Fires the prepared stats request, logging the response body and retrying once
-    /// on transient failures. The stats server answers 200 for both credited and
-    /// silently-dropped pings, so the body is the only attribution signal available.
-    private func sendTrackingRequest(_ request: URLRequest, url: URL) async {
+    /// Fires the prepared stats request, retrying once on a transient failure, and once with a new
+    /// token when YouTube rejects `token`.
+    private func sendTrackingRequest(_ request: URLRequest, token: String?) async {
         do {
-            let (data, response) = try await session.data(for: request)
-            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                tubeLog.warning(
-                    "trackingPing: HTTP \(http.statusCode) for \(url.absoluteString.prefix(120), privacy: .public)")
-            } else {
-                let bodyPreview =
-                    String(data: data.prefix(200), encoding: .utf8)?
-                    .replacingOccurrences(of: "\n", with: " ")
-                    ?? "(non-utf8 \(data.count) bytes)"
-                tubeLog.notice(
-                    "trackingPing: ok — body=\(bodyPreview, privacy: .public) for \(url.absoluteString.prefix(120), privacy: .public)"
-                )
-            }
+            let status = try await ping(request)
+            guard status == 401, let token, let fresh = await replaceToken(token) else { return }
+            var retry = request
+            retry.setValue("Bearer \(fresh)", forHTTPHeaderField: "Authorization")
+            _ = try await ping(retry)
         } catch is CancellationError {
             // Task was cancelled (user navigated away) — expected, do not retry.
+        } catch let error as URLError where error.code == .cancelled {
+            // How URLSession reports the same.
         } catch {
             tubeLog.warning(
                 "trackingPing: transient error (\(error.localizedDescription, privacy: .public)) — retrying once")
             do {
-                let (data, response) = try await session.data(for: request)
-                if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                    tubeLog.error(
-                        "trackingPing: retry HTTP \(http.statusCode) for \(url.absoluteString.prefix(120), privacy: .public)"
-                    )
-                } else {
-                    let bodyPreview =
-                        String(data: data.prefix(200), encoding: .utf8)?
-                        .replacingOccurrences(of: "\n", with: " ")
-                        ?? "(non-utf8 \(data.count) bytes)"
-                    tubeLog.notice(
-                        "trackingPing: retry ok — body=\(bodyPreview, privacy: .public) for \(url.absoluteString.prefix(120), privacy: .public)"
-                    )
-                }
+                _ = try await ping(request)
             } catch {
                 tubeLog.error("trackingPing: retry also failed — \(error.localizedDescription, privacy: .public)")
             }
         }
+    }
+
+    /// Sends `request` and logs the response body: the stats server answers 200 for both credited and
+    /// silently-dropped pings, so the body is the only attribution signal available.
+    private func ping(_ request: URLRequest) async throws -> Int {
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        let url = request.url?.absoluteString.prefix(120) ?? ""
+        guard (200..<300).contains(status) else {
+            tubeLog.warning("trackingPing: HTTP \(status) for \(url, privacy: .public)")
+            return status
+        }
+        let bodyPreview =
+            String(data: data.prefix(200), encoding: .utf8)?.replacingOccurrences(of: "\n", with: " ")
+            ?? "(non-utf8 \(data.count) bytes)"
+        tubeLog.notice("trackingPing: ok — body=\(bodyPreview, privacy: .public) for \(url, privacy: .public)")
+        return status
     }
 }

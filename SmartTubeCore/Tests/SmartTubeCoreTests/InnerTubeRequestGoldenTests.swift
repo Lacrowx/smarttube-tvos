@@ -309,19 +309,11 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
-    @Test("TV request, signed out")
+    @Test("TV request, signed out: none")
     func tvSignedOut() async throws {
         let api = await makeAPI(pageId: "page-1")
-        _ = try? await api.like(videoId: "vid")
-        try expectLines(
-            onlyRequest(),
-            """
-            POST https://youtubei.googleapis.com/youtubei/v1/like/like?key=\(Self.webKey)
-            Content-Type: application/json
-            X-YouTube-Client-Name: 7
-            X-YouTube-Client-Version: \(InnerTubeClients.TV.version)
-            {"context":{"client":{"clientName":"TVHTML5","clientVersion":"\(InnerTubeClients.TV.version)","gl":"US","hl":"en"}},"target":{"videoId":"vid"}}
-            """)
+        await #expect(throws: APIError.self) { try await api.like(videoId: "vid") }
+        #expect(GoldenURLProtocol.recorded().isEmpty)
     }
 
 }
