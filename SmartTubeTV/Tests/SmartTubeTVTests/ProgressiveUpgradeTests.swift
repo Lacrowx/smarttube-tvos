@@ -45,6 +45,25 @@ struct ProgressiveUpgradeTests {
         #expect(vm.player.currentItem === newer)
     }
 
+    @Test("The qualities of a failed upgrade stay in the menu, to try again")
+    func failedUpgradeKeepsMenu() async throws {
+        let player = ScriptedPlayer(items: [.failed])
+        let vm = player.vm
+        vm.currentVideo = PlaybackFixtures.video("v")
+        let files = [
+            ScriptedMedia.h264(1080, url: try ScriptedMedia.copy("video.mp4")),
+            ScriptedMedia.audio(url: try ScriptedMedia.copy("audio.m4a")),
+        ]
+        await player.api.answer(.androidVR, for: "v", with: ScriptedMedia.answer("v", formats: files))
+
+        await vm.session.run(.upgrade) { [load = vm.session] in await vm.upgradeToAdaptive(for: load) }.value
+
+        #expect(player.statuses.items.count == 1)
+        #expect(vm.availableFormats.map(\.height) == [1080])
+        #expect(vm.playerInfo?.formats.count == 2)
+        vm.close()
+    }
+
     @Test("An upgrade that fails after the next video started keeps that video's resume position")
     func lateFailureKeepsNextVideosPosition() async throws {
         let api = FakePlaybackAPI()

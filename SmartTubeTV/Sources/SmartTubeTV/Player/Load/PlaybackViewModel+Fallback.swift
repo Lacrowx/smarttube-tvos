@@ -136,7 +136,13 @@ extension PlaybackViewModel {
             }
             load.savedPositionToRestore = nil
             restoreProgressiveItem(progressive, for: load)
-            load.logStep("[upgrade] AndroidVR adaptive failed")
+            let files = PlaybackQualityManager.deduplicatedVideoFormats(vrInfo.formats)
+            guard !Task.isCancelled, !files.isEmpty else { return }
+            // They stay in the menu, so picking one can try again.
+            load.playerInfo = vrInfo
+            load.quality.availableFormats = load.quality.richerMenu(files)
+            load.logStep(
+                "[upgrade] AndroidVR adaptive failed — \(load.quality.availableFormats.count) formats in the menu")
         } catch {
             load.logStep("[upgrade] AndroidVR fetch failed: \(error)")
         }
