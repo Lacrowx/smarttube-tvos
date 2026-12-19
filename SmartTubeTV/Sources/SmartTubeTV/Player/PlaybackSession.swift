@@ -134,8 +134,7 @@ final class PlaybackSession {
 
     // MARK: Stream
 
-    /// The stream whose item the player got last, also while audio-only plays over it. Nil for the
-    /// regular stream, which needs nothing kept.
+    /// The stream whose item the player got last, also while audio-only plays over it.
     @ObservationIgnored var stream: PreparedStream? {
         didSet { if oldValue !== stream { oldValue?.helper?.stop() } }
     }
@@ -157,6 +156,10 @@ final class PlaybackSession {
     /// The VisionOS player request for the tvOS VP9/AV1 path, started at the top of
     /// `loadAsync` so it runs alongside the regular request. Shared by the AV1 and VP9 attempts.
     @ObservationIgnored var tvCodecInfoFetch: Task<Result<PlayerInfo, any Error>, Never>?
+    /// The streams of that answer didn't play: the fallback cascade leaves them out.
+    @ObservationIgnored var visionOSStreamsFailed = false
+    /// The variant playlists of the load's own HLS stream by height, once they are fetched.
+    @ObservationIgnored var ownVariants: [Int: URL] = [:]
     /// The TV sign-in's answer after a network block, so the AV1 and VP9 paths share one request.
     @ObservationIgnored var tvSignInAdaptive: TVSignInAnswer?
     /// Where the load's answer came from; nil until it is there.
@@ -194,41 +197,6 @@ final class PlaybackSession {
     /// Whether the running task may still change the player for this load: it is not cancelled, and the
     /// load has not ended.
     var isCurrent: Bool { !Task.isCancelled && !hasEnded }
-    /// What a load has running at most one of: starting another ends it.
-    enum Work: CaseIterable {
-        /// The load itself (`loadAsync`).
-        case load
-        /// The fallback cascade or a reload.
-        case retry
-        /// The AndroidVR upgrade after the Android progressive file started.
-        case upgrade
-        /// The second loading phase: related videos, end cards, tracking URLs, neighbour prefetch.
-        case phase2
-        /// Fetches AndroidVR's answer after the progressive file started, or pre-warms the tracks
-        /// of the preferred quality.
-        case prefetch
-        /// Waits for what becomes of the item a route put in the player and went on
-        /// (`PlaybackViewModel.install(_:for:startupBuffer:adopt:then:)`).
-        case itemOutcome
-        /// Watches for the duration of an HLS item that has none yet when it is ready.
-        case duration
-        /// Watches the playing item for stalls (`PlaybackViewModel.observeStalls(of:for:)`).
-        case stalls
-        /// Cuts the quality menu to what the HLS stream has.
-        case menu
-        /// Plays the files of a picked quality.
-        case qualitySwitch
-        /// Swaps to the audio stream after audio-only was turned on.
-        case audioOnly
-
-        /// Goes on while a page covers the player: it starts no playback.
-        fileprivate var goesOnUnderPage: Bool {
-            switch self {
-            case .phase2, .duration, .stalls, .menu: true
-            case .load, .retry, .upgrade, .prefetch, .itemOutcome, .qualitySwitch, .audioOnly: false
-            }
-        }
-    }
     /// The last task of each kind, also once it is finished.
     @ObservationIgnored var work: [Work: Task<Void, Never>] = [:]
     /// The number of the task of each kind that still runs.
@@ -312,6 +280,7 @@ final class PlaybackSession {
     func forgetVisionOSAnswer() {
         tvCodecInfoFetch?.cancel()
         tvCodecInfoFetch = nil
+        visionOSStreamsFailed = false
     }
 
     /// Notes where playback is: whether the creator's end screen shows.

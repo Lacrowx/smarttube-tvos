@@ -36,11 +36,10 @@ extension PlaybackViewModel {
         do {
             let stream = try await route.prepare(for: load, in: routeContext)
             let resumePosition = load.savedPositionToRestore
-            let outcome = await install(stream, for: load)
+            let before = ShownStream(of: load)
+            let outcome = await install(stream.item, for: load, startupBuffer: 0.5) { adopt(stream, in: load) }
             switch outcome {
             case .ready:
-                // The heights of such a stream play only in its own item, so a failed one offers none.
-                if stream.route.capsQualityInPlace { load.quality.availableFormats = stream.formats }
                 loadedItemBecameReady(stream.item, for: load, label: label)
                 guard await didStartPlayback(stream.item, for: load, info: stream.info, route: stream.route) else {
                     return false
@@ -50,6 +49,7 @@ extension PlaybackViewModel {
             case .failed, .timedOut:
                 logFailure(outcome, label: label, in: load)
                 load.stream = nil
+                show(before, in: load)
                 if stream.hls != nil, case .attempt(let attempt) = stream.route.stream {
                     HLSManifestCache.shared.invalidate(for: load.video.id, source: attempt.manifestCacheSource)
                 }
@@ -66,21 +66,52 @@ extension PlaybackViewModel {
         return false
     }
 
-    /// Puts the stream's item in the player, with its answer, captions and quality menu in the load,
-    /// and waits for what becomes of it.
-    private func install(_ stream: PreparedStream, for load: PlaybackSession) async -> InstallOutcome {
-        await install(stream.item, for: load, startupBuffer: 0.5) {
-            load.stream = stream
-            load.playerInfo = stream.info
-            if stream.startsAtResumePosition { load.savedPositionToRestore = nil }
-            if !stream.route.capsQualityInPlace { load.quality.availableFormats = stream.formats }
-            if let hls = stream.hls {
-                if !hls.variants.isEmpty { load.quality.hlsVariantURLs = hls.variants }
-                load.quality.selectEffectiveFormat(preferred: settings.preferredQuality)
-            }
-            load.captions.availableCaptions = stream.info.captionTracks
-            autoApplyCaptionPreference(tracks: stream.info.captionTracks, to: load)
-            load.lastAttemptedStreamURL = stream.url
+    /// Has the load show `stream`, whose item the player gets: its answer, captions and quality menu.
+    func adopt(_ stream: PreparedStream, in load: PlaybackSession) {
+        load.stream = stream
+        load.playerInfo = stream.info
+        if stream.startsAtResumePosition { load.savedPositionToRestore = nil }
+        load.quality.availableFormats = stream.formats
+        if let hls = stream.hls {
+            if !hls.variants.isEmpty { load.quality.hlsVariantURLs = hls.variants }
+            load.quality.selectEffectiveFormat(preferred: settings.preferredQuality)
         }
+        offerCaptions(stream.info.captionTracks, in: load)
+        load.lastAttemptedStreamURL = stream.url
+    }
+
+    /// Gives the load back what it showed before a stream that didn't play: a quality pick or
+    /// audio-only would otherwise use that stream's answer. The failed address stays, for the error log.
+    private func show(_ shown: ShownStream, in load: PlaybackSession) {
+        load.playerInfo = shown.info
+        load.quality.availableFormats = shown.formats
+        load.quality.hlsVariantURLs = shown.variants
+        load.quality.selectedFormat = shown.selected
+        offerCaptions(shown.captions, in: load)
+    }
+
+    /// Offers `tracks`, and turns on the one in the preferred language.
+    func offerCaptions(_ tracks: [CaptionTrack], in load: PlaybackSession) {
+        guard tracks != load.captions.availableCaptions else { return }
+        load.captions.availableCaptions = tracks
+        autoApplyCaptionPreference(tracks: tracks, to: load)
+    }
+}
+
+/// What a load shows of its stream.
+@MainActor
+private struct ShownStream {
+    let info: PlayerInfo?
+    let formats: [VideoFormat]
+    let variants: [Int: URL]
+    let selected: VideoFormat?
+    let captions: [CaptionTrack]
+
+    init(of load: PlaybackSession) {
+        info = load.playerInfo
+        formats = load.quality.availableFormats
+        variants = load.quality.hlsVariantURLs
+        selected = load.quality.selectedFormat
+        captions = load.captions.availableCaptions
     }
 }

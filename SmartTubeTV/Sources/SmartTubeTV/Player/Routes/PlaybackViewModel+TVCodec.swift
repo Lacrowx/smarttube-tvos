@@ -81,8 +81,12 @@ extension PlaybackViewModel {
             load.logStep("[VisionOS] player request failed — falling back")
             return false
         }
-        return await play(
-            StreamPlan(visionOS: info, codecs: order, conditions: planConditions(for: load)), for: load)
+        if await play(StreamPlan(visionOS: info, codecs: order, conditions: planConditions(for: load)), for: load) {
+            return true
+        }
+        // For AV1 alone only its files were tried, not the answer's other streams.
+        load.visionOSStreamsFailed = order.contains(.vp9)
+        return false
     }
 
     /// Bot check: the VisionOS request is refused, so there is no VP9 HLS stream. The TV

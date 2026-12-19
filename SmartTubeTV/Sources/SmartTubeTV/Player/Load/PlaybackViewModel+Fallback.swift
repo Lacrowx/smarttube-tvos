@@ -44,6 +44,7 @@ extension PlaybackViewModel {
             var sawNetworkError = false
             for source in FallbackCascade.sources where !load.refusedSources.contains(source) {
                 guard !Task.isCancelled else { return nil }
+                if source.profile.reusesLoadAnswer, load.visionOSStreamsFailed { continue }
                 do {
                     if try await playFallbackSource(source, for: load, pass: pass) { return nil }
                 } catch {
@@ -135,10 +136,7 @@ extension PlaybackViewModel {
             }
             load.savedPositionToRestore = nil
             restoreProgressiveItem(progressive, for: load)
-            // The picker keeps AndroidVR's list so a quality tap can retry.
-            load.logStep(
-                "[upgrade] AndroidVR adaptive failed — \(load.quality.availableFormats.count) formats visible in picker"
-            )
+            load.logStep("[upgrade] AndroidVR adaptive failed")
         } catch {
             load.logStep("[upgrade] AndroidVR fetch failed: \(error)")
         }

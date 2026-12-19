@@ -145,8 +145,7 @@ extension PlaybackViewModel {
         load.logStep(
             "answer: \(info.formats.count) formats, \(load.quality.availableFormats.count) in the menu, up to \(load.quality.availableFormats.map(\.height).max() ?? 0)p, HLS \(info.hlsURL == nil ? "no" : "yes")"
         )
-        load.captions.availableCaptions = info.captionTracks
-        autoApplyCaptionPreference(tracks: info.captionTracks, to: load)
+        offerCaptions(info.captionTracks, in: load)
 
         playerLog.notice(
             "playerInfo: formats=\(info.formats.count) hlsURL=\(info.hlsURL?.logDescription ?? "nil") dashURL=\(info.dashURL?.logDescription ?? "nil") preferredStreamURL=\(info.preferredStreamURL?.logDescription ?? "nil")"
@@ -196,16 +195,16 @@ extension PlaybackViewModel {
     private func play(_ answer: LoadAnswer, for load: PlaybackSession) async throws {
         let info = answer.info
         if let playlist = info.hlsURL, answer.source != .visionOS {
-            load.run(.menu) { await self.filterMenu(of: load, to: playlist, of: info) }
+            load.run(.menu) { await self.fetchOwnVariants(of: playlist, for: load) }
         }
         // Settings → video codec (VP9 / AV1): try before the regular path, which caps at 1080p H.264.
         if await tryTVPreferredCodecPlayback(for: load) { return }
         guard !Task.isCancelled else { return }
         if answer.source == .visionOS {
-            // H.264 setting, or nothing above 1080p: exhaustiveRetry starts with VisionOS's H.264 stream.
+            // Starts with VisionOS's streams, unless the codec setting has just tried them.
             await exhaustiveRetry(for: load, originalError: nil)
         } else if let playlist = info.hlsURL {
-            await startRegularStream(for: load, info: info, streamURL: playlist)
+            await startRegularStream(for: load, info: info, playlist: playlist)
         } else if info.preferredStreamURL != nil {
             // Muxed-only (360p) answers go through exhaustiveRetry so AndroidVR adaptive is tried before settling.
             load.logStep(
@@ -223,15 +222,22 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Keeps the quality menu to the heights the HLS `playlist` has. Runs beside the start, off the
-    /// critical path.
-    private func filterMenu(of load: PlaybackSession, to playlist: URL, of info: PlayerInfo) async {
+    /// Notes the heights of the load's own HLS stream and cuts its menu to them. Runs beside the
+    /// start, off the critical path.
+    private func fetchOwnVariants(of playlist: URL, for load: PlaybackSession) async {
         let variants = await environment.hlsVariants(of: playlist)
-        // Another route may play meanwhile (VP9 and AV1 reach above the HLS stream's
-        // 1080p): these variants are not its quality menu.
-        guard !variants.isEmpty, !Task.isCancelled,
-            load.route.map({ $0.stream == .regular(hls: true) }) ?? true
-        else { return }
+        guard !variants.isEmpty, !Task.isCancelled else { return }
+        load.ownVariants = variants
+        // Another stream may be in the player meanwhile (VP9 and AV1 reach above this one's 1080p):
+        // its menu stays, and `startRegularStream` cuts this one's if it fails.
+        guard load.stream.map({ $0.route.stream == .regular(hls: true) }) ?? true else { return }
+        cutMenuToOwnStream(of: load)
+    }
+
+    /// Keeps the quality menu to the heights the load's own HLS stream has, once they are known.
+    func cutMenuToOwnStream(of load: PlaybackSession) {
+        let variants = load.ownVariants
+        guard !variants.isEmpty, let info = load.playerInfo else { return }
         load.quality.hlsVariantURLs = variants
         let before = load.quality.availableFormats.count
         load.quality.availableFormats = PlaybackQualityManager.hlsQualityOptions(
