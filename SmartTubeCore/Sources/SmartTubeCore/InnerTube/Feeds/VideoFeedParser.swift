@@ -31,11 +31,19 @@ struct VideoFeedParser {
     private static let shelves = [("shelfRenderer", "content"), ("horizontalListRenderer", "items")]
     private static let webShelves = ["richShelfRenderer", "reelShelfRenderer"]
 
-    init(_ answer: JSONNode) { read(answer, depth: 0) }
+    private var subtreesBelowLimit = 0
+
+    init(_ answer: JSONNode) {
+        read(answer, depth: 0)
+        let skipped = subtreesBelowLimit
+        if skipped > 0 {
+            tubeLog.notice("feed parser: skipped \(skipped, privacy: .public) subtrees deeper than \(Self.maxDepth)")
+        }
+    }
 
     private mutating func read(_ node: JSONNode, depth: Int) {
         guard depth < Self.maxDepth else {
-            tubeLog.warning("feed parser: depth limit (\(Self.maxDepth)) reached — skipping subtree")
+            subtreesBelowLimit += 1
             return
         }
         guard node.object != nil else {
