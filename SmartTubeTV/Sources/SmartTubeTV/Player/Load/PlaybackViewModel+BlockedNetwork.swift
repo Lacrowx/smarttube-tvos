@@ -93,8 +93,9 @@ extension PlaybackViewModel {
 
     /// Runs `fetch` with the current player script's signatureTimestamp, solves the scrambled
     /// URLs some videos come with and every format's `n`, and waits until the CDN serves the top
-    /// AV1 file. Some videos' top file stays refused (403) while the lower ones are served: those
-    /// refused files are dropped, so the video plays from the best one that is served.
+    /// file of the codec this device plays. Some videos' top file stays refused (403) while the
+    /// lower ones are served: those refused files are dropped, so the video plays from the best
+    /// one that is served.
     private func solvedAdaptivePlayerInfo(
         videoId: String, route: String, variant: YouTubePlayerScript.Variant,
         fetch: (Int) async throws -> PlayerInfo
@@ -113,12 +114,12 @@ extension PlaybackViewModel {
             let solutions = try await NChallengeSolver.shared.solve(info.nChallenges, player: player)
             var solved = info.solvingNChallenges(solutions)
             // The CDN refuses fresh URLs for a moment; wait until the top file is served.
-            let ladder = solved.av1VideoLadder(maximumHeight: nil).compactMap(\.url)
+            let ladder = Self.checkedLadder(of: solved, decodesAV1: decodesAV1).compactMap(\.url)
             if !ladder.isEmpty {
                 let refused = await Self.refusedTop(of: ladder, http: environment.http)
                 guard refused.count < ladder.count else {
                     blockedLog.error(
-                        "\(route, privacy: .public): every AV1 file refused for \(videoId, privacy: .public)")
+                        "\(route, privacy: .public): every file refused for \(videoId, privacy: .public)")
                     return nil
                 }
                 if !refused.isEmpty {
@@ -136,6 +137,11 @@ extension PlaybackViewModel {
                 "\(route, privacy: .public) adaptive failed: \(String(describing: error), privacy: .public)")
             return nil
         }
+    }
+
+    /// The files that stand for what the device would play of `info`: AV1 where it decodes it, else VP9.
+    static func checkedLadder(of info: PlayerInfo, decodesAV1: Bool) -> [VideoFormat] {
+        decodesAV1 ? info.av1VideoLadder(maximumHeight: nil) : info.vp9VideoLadder(hdr: false, maximumHeight: nil)
     }
 
     /// The URLs at the top of `ladder` (best first) the CDN refuses, up to the first one it

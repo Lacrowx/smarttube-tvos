@@ -54,7 +54,8 @@ extension PlaybackViewModel {
                     if FallbackCascade.stopsCascade(error), !blocksOnlyVisionOS {
                         load.logStep(
                             "❌ blocked network reported by \(String(describing: source)) — \(error)", failed: true)
-                        return error
+                        await stopRequestsAfterBlock(of: load)
+                        return await playWithTVSignIn(load, as: .tvSignIn) ? nil : error
                     }
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
                     load.logStep("[\(String(describing: source))] player request failed: \(error)")
@@ -69,7 +70,7 @@ extension PlaybackViewModel {
             pass += 1
         }
         guard !Task.isCancelled else { return nil }
-        if await playWithTVSignIn(load) { return nil }
+        if await playWithTVSignIn(load, as: .tvSignInAsLastResort) { return nil }
         guard !Task.isCancelled else { return nil }
         load.logStep("❌ All fallback clients failed for \(load.video.id)", failed: true)
         return APIError.unavailable(String(localized: "Unable to play this video"))
@@ -101,12 +102,12 @@ extension PlaybackViewModel {
 
     /// Some videos' HLS playlists name audio that YouTube's server doesn't have, whichever client
     /// asks. The TV sign-in gets the files themselves. Returns whether a stream started.
-    private func playWithTVSignIn(_ load: PlaybackSession) async -> Bool {
+    private func playWithTVSignIn(_ load: PlaybackSession, as source: LoadAnswer.Source) async -> Bool {
         guard !load.signedInWithoutHLS, let info = await adaptivePlayerInfoWithTVSignIn(for: load),
             !Task.isCancelled
         else { return false }
         load.logStep("No client's stream plays — trying the TV sign-in's files")
-        apply(LoadAnswer(info: info, source: .tvSignInAsLastResort), to: load)
+        apply(LoadAnswer(info: info, source: source), to: load)
         return await tryTVPreferredCodecPlayback(for: load)
     }
 

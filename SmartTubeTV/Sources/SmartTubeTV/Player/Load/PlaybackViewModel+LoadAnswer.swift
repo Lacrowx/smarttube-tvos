@@ -124,10 +124,7 @@ extension PlaybackViewModel {
             // An IP block: every extra /player call can extend it, so no retries; try the TV
             // sign-in, else report the block.
             load.logStep("⚠️ iOS client detected IP block — reason: \(reason)", failed: true)
-            // Feed prefetches would keep asking from the same blocked network,
-            // and the parallel tracking request has not reached /player yet.
-            load.trackingInputs?.accountBound?.cancel()
-            await preloadCache.pauseForNetworkBlock()
+            await stopRequestsAfterBlock(of: load)
             // The TV sign-in still gets adaptive formats (see `PlayerClient.tvSamsung`);
             // that is the only way to play.
             guard let info = await adaptivePlayerInfoWithTVSignIn(for: load) else {
@@ -135,6 +132,13 @@ extension PlaybackViewModel {
             }
             return LoadAnswer(info: info, source: .tvSignIn)
         }
+    }
+
+    /// Feed prefetches would keep asking from the same blocked network, and the parallel tracking
+    /// request may not have reached /player yet.
+    func stopRequestsAfterBlock(of load: PlaybackSession) async {
+        load.trackingInputs?.accountBound?.cancel()
+        await preloadCache.pauseForNetworkBlock()
     }
 
     // MARK: - Applying it

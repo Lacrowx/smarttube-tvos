@@ -20,6 +20,8 @@ extension PlaybackViewModel {
         return false
     }
 
+    var decodesAV1: Bool { environment.decoders.av1() && !Self.forcesWebMRemux }
+
     /// What the choice of a stream for the load depends on.
     func planConditions(for load: PlaybackSession) -> StreamPlan.Conditions {
         let maximumHeight = load.quality.effectiveQuality(preferred: settings.preferredQuality).maxHeight
@@ -27,7 +29,7 @@ extension PlaybackViewModel {
             maximumHeight: maximumHeight,
             compositionHeight: maximumHeight ?? Self.displayMaxVideoHeight(),
             allowsHDR: AVPlayer.eligibleForHDRPlayback,
-            decodesAV1: environment.decoders.av1() && !Self.forcesWebMRemux,
+            decodesAV1: decodesAV1,
             minimumUHDHeight: load.signedInWithoutHLS ? 0 : 1081)
     }
 
