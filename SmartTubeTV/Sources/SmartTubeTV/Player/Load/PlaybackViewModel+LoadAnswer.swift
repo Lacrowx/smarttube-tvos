@@ -13,6 +13,8 @@ struct LoadAnswer {
         case visionOS
         /// The network is blocked, and only the TV sign-in gets formats.
         case tvSignIn
+        /// No client's stream played, and the TV sign-in got other files.
+        case tvSignInAsLastResort
     }
 
     let info: PlayerInfo
@@ -137,7 +139,7 @@ extension PlaybackViewModel {
 
     // MARK: - Applying it
 
-    private func apply(_ answer: LoadAnswer, to load: PlaybackSession) {
+    func apply(_ answer: LoadAnswer, to load: PlaybackSession) {
         let info = answer.info
         load.answerSource = answer.source
         load.playerInfo = info

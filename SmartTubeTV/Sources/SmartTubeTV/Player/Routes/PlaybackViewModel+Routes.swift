@@ -27,7 +27,7 @@ extension PlaybackViewModel {
             compositionHeight: settings.preferredQuality.maxHeight ?? Self.displayMaxVideoHeight(),
             allowsHDR: AVPlayer.eligibleForHDRPlayback,
             decodesAV1: environment.decoders.av1() && !Self.forcesWebMRemux,
-            minimumUHDHeight: load.blockedWithoutHLS ? 0 : 1081)
+            minimumUHDHeight: load.signedInWithoutHLS ? 0 : 1081)
     }
 
     /// Plays `route`'s stream for the load: true once it plays and the load's second phase has begun.

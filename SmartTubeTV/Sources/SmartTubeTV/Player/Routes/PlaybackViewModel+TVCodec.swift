@@ -52,7 +52,7 @@ extension PlaybackViewModel {
         // Through the TV sign-in there is no H.264 HLS stream to fall back to, so AV1 / VP9 are
         // used even when the Video Codec setting is H.264.
         let order =
-            load.blockedWithoutHLS && tvCodecPlaybackOrder.isEmpty
+            load.signedInWithoutHLS && tvCodecPlaybackOrder.isEmpty
             ? AppSettings.TVVideoCodec.av1.playbackOrder(
                 vp9Supported: environment.decoders.vp9(),
                 av1Supported: environment.decoders.av1())
@@ -63,7 +63,7 @@ extension PlaybackViewModel {
         }
         guard !order.isEmpty else { return false }
         // The regular request was already refused; don't send the VisionOS one too.
-        if load.blockedWithoutHLS { return await tryUHDWithTVSignIn(for: load, order: order) }
+        if load.signedInWithoutHLS { return await tryUHDWithTVSignIn(for: load, order: order) }
         // One VisionOS request serves both AV1 and VP9; reuse the one loadAsync started.
         let result: Result<PlayerInfo, any Error>
         if Self.forcesBotCheck {

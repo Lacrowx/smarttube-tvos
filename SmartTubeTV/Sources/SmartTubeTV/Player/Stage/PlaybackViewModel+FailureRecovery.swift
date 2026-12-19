@@ -108,7 +108,7 @@ extension PlaybackViewModel {
             current: load.currentTime, pending: load.savedPositionToRestore, isLive: isLive)
         // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality. They
         // play VisionOS's answer, unless the network is blocked.
-        if !load.refusedSources.contains(.visionOS) || load.blockedWithoutHLS,
+        if !load.refusedSources.contains(.visionOS) || load.signedInWithoutHLS,
             await tryTVPreferredCodecPlayback(for: load)
         {
             return

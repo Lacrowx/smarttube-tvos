@@ -21,7 +21,9 @@ extension PlaybackViewModel {
 
     /// The route playing the current video after a bot check; nil when the stream came the
     /// normal way.
-    var blockedNetworkRoute: BlockedNetworkRoute? { route?.blockedNetworkRoute }
+    var blockedNetworkRoute: BlockedNetworkRoute? {
+        session.answerSource == .tvSignInAsLastResort ? nil : route?.blockedNetworkRoute
+    }
 
     /// See `PlaybackSession.isQualityChangePending`.
     var isQualityChangePending: Bool {

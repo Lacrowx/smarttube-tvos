@@ -69,6 +69,8 @@ extension PlaybackViewModel {
             pass += 1
         }
         guard !Task.isCancelled else { return nil }
+        if await playWithTVSignIn(load) { return nil }
+        guard !Task.isCancelled else { return nil }
         load.logStep("❌ All fallback clients failed for \(load.video.id)", failed: true)
         return APIError.unavailable(String(localized: "Unable to play this video"))
     }
@@ -95,6 +97,17 @@ extension PlaybackViewModel {
             await self?.backgroundQualityUpgrade(for: load)
         }
         return true
+    }
+
+    /// Some videos' HLS playlists name audio that YouTube's server doesn't have, whichever client
+    /// asks. The TV sign-in gets the files themselves. Returns whether a stream started.
+    private func playWithTVSignIn(_ load: PlaybackSession) async -> Bool {
+        guard !load.signedInWithoutHLS, let info = await adaptivePlayerInfoWithTVSignIn(for: load),
+            !Task.isCancelled
+        else { return false }
+        load.logStep("No client's stream plays — trying the TV sign-in's files")
+        apply(LoadAnswer(info: info, source: .tvSignInAsLastResort), to: load)
+        return await tryTVPreferredCodecPlayback(for: load)
     }
 
     // MARK: - Background upgrade

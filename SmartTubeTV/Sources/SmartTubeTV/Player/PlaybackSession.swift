@@ -164,9 +164,10 @@ final class PlaybackSession {
     @ObservationIgnored var tvSignInAdaptive: TVSignInAnswer?
     /// Where the load's answer came from; nil until it is there.
     @ObservationIgnored var answerSource: LoadAnswer.Source?
-    /// After a network block the video came through the TV sign-in's Samsung TV request, which
-    /// has no HLS stream: only the AV1 byte-range and VP9 WebM paths can play it, at any height.
-    var blockedWithoutHLS: Bool { answerSource == .tvSignIn }
+    /// The video came through the TV sign-in's Samsung TV request (after a network block, or as the
+    /// last resort), which has no HLS stream: only the AV1 byte-range and VP9 WebM paths can play it,
+    /// at any height.
+    var signedInWithoutHLS: Bool { answerSource == .tvSignIn || answerSource == .tvSignInAsLastResort }
     /// What the preload cache held for the video loading now, for Phase 2 on any route.
     @ObservationIgnored var prefetched: CachedVideoData?
     /// The tracking URLs of the video loading now (cached, or the account-bound request), kept

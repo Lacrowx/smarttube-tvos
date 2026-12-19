@@ -73,6 +73,24 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
+        @Test("When no source's stream plays, the TV sign-in's files do, without calling it a block")
+        func signInIsTheLastResort() async throws {
+            let player = ScriptedPlayer(
+                items: [.failed, .ready], decoding: [.vp9], passing: [PlaybackTuning.itemStatusTimeout])
+            let vm = player.vm
+            try await PlayerRoute.webM.prepare(player, videoId: videoId)
+            try await PlayerRoute.clientHLS.prepare(player, videoId: videoId)
+            vm.load(video: PlaybackFixtures.video(videoId))
+            let files = try await player.statuses.item(2)
+            await waitUntil { !vm.isLoading }
+
+            #expect(vm.player.currentItem === files)
+            #expect(vm.route?.description == PlayerRoute.webM.label)
+            #expect(vm.blockedNetworkRoute == nil)
+            #expect(vm.error == nil)
+            vm.close()
+        }
+
         @Test(
             "Only a failed HLS stream forgets the qualities kept for its source",
             arguments: [(PlayerRoute.clientHLS, "VisionOS", false), (.composition, "iOS", true)])
