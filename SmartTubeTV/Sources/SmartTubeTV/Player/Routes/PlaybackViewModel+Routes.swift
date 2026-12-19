@@ -22,9 +22,10 @@ extension PlaybackViewModel {
 
     /// What the choice of a stream for the load depends on.
     func planConditions(for load: PlaybackSession) -> StreamPlan.Conditions {
-        StreamPlan.Conditions(
-            maximumHeight: load.quality.effectiveQuality(preferred: settings.preferredQuality).maxHeight,
-            compositionHeight: settings.preferredQuality.maxHeight ?? Self.displayMaxVideoHeight(),
+        let maximumHeight = load.quality.effectiveQuality(preferred: settings.preferredQuality).maxHeight
+        return StreamPlan.Conditions(
+            maximumHeight: maximumHeight,
+            compositionHeight: maximumHeight ?? Self.displayMaxVideoHeight(),
             allowsHDR: AVPlayer.eligibleForHDRPlayback,
             decodesAV1: environment.decoders.av1() && !Self.forcesWebMRemux,
             minimumUHDHeight: load.signedInWithoutHLS ? 0 : 1081)
@@ -74,8 +75,8 @@ extension PlaybackViewModel {
         load.quality.availableFormats = stream.formats
         if let hls = stream.hls {
             if !hls.variants.isEmpty { load.quality.hlsVariantURLs = hls.variants }
-            load.quality.selectEffectiveFormat(preferred: settings.preferredQuality)
         }
+        load.quality.selectEffectiveFormat(preferred: settings.preferredQuality)
         offerCaptions(stream.info.captionTracks, in: load)
         load.lastAttemptedStreamURL = stream.url
     }

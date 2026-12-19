@@ -100,12 +100,8 @@ extension PlaybackViewModel {
     }
 
     private func reloadAfterFailure(for load: PlaybackSession, error: Error?) async {
-        // The failed URLs may stay refused, so every path below must fetch new ones.
-        await invalidateStreamCaches(for: load)
+        await prepareReload(of: load)
         guard !Task.isCancelled else { return }
-        let isLive = load.playerInfo?.video.isLive ?? load.video.isLive
-        load.savedPositionToRestore = ReloadPosition.resume(
-            current: load.currentTime, pending: load.savedPositionToRestore, isLive: isLive)
         // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality. They
         // play VisionOS's answer, unless the network is blocked.
         if !load.refusedSources.contains(.visionOS) || load.signedInWithoutHLS,
@@ -113,7 +109,7 @@ extension PlaybackViewModel {
         {
             return
         }
-        await reloadInPlace(for: load, originalError: error)
+        await exhaustiveRetry(for: load, originalError: error)
     }
 
     /// A client's stream failing again after a reload with fresh URLs is refused for the rest of

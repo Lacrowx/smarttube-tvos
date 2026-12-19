@@ -356,6 +356,41 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
+        @Test("The reload of a failed stream asks each other source once")
+        func midPlayFailureAsksOnce() async throws {
+            let player = ScriptedPlayer(items: [.ready, .ready], decoding: [.av1], passing: [])
+            let vm = player.vm
+            try await PlayerRoute.regular.prepare(player, videoId: videoId)
+            vm.load(video: video)
+            await vm.session.loadTask?.value
+            await waitUntil { !vm.isLoading }
+            let asked = await player.playerRequests(for: videoId).count
+
+            try failMidPlay(player)
+            _ = try await player.statuses.item(2)
+
+            let reload = await player.playerRequests(for: videoId).dropFirst(asked)
+            #expect(reload.filter { $0.hasPrefix("VisionOS ") }.count == 1)
+            vm.close()
+        }
+
+        @Test("Separate files in a picked quality come back in it after a failure")
+        func midPlayFailureKeepsPick() async throws {
+            let (player, lower) = try await playingFiles(then: [.ready, .ready])
+            let vm = player.vm
+            vm.selectFormat(lower)
+            _ = try await player.statuses.item(2)
+            await waitUntil { !vm.isQualityChangePending }
+
+            try failMidPlay(player)
+            _ = try await player.statuses.item(3)
+            await waitUntil { !vm.isLoading && !vm.isQualityChangePending }
+
+            #expect(vm.session.lastAttemptedStreamURL == lower.url)
+            #expect(vm.selectedFormat?.height == 720)
+            vm.close()
+        }
+
         @Test("A reload that is ready after another video started changes nothing")
         func midPlayReloadReplaced() async throws {
             let player = try await playing(.composition)

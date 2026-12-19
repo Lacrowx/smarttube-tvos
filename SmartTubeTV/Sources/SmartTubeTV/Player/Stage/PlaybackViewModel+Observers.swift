@@ -52,6 +52,12 @@ extension PlaybackViewModel {
     /// where it stopped instead of from the top (as SmartTube for Android reloads in place).
     func reloadInPlace(for load: PlaybackSession, originalError: Error?) async {
         guard !Task.isCancelled else { return }
+        await prepareReload(of: load)
+        await exhaustiveRetry(for: load, originalError: originalError)
+    }
+
+    /// Has the load's next stream start where this one stopped, from fresh addresses.
+    func prepareReload(of load: PlaybackSession) async {
         let isLive = load.playerInfo?.video.isLive ?? load.video.isLive
         load.savedPositionToRestore = ReloadPosition.resume(
             current: load.currentTime, pending: load.savedPositionToRestore, isLive: isLive)
@@ -61,7 +67,6 @@ extension PlaybackViewModel {
         // The failed or stalling stream URLs are likely throttled or expired, so the retry
         // must not reuse them from a cache.
         await invalidateStreamCaches(for: load)
-        await exhaustiveRetry(for: load, originalError: originalError)
     }
 
     /// Settings > Keep up with live: jumps a lagging live stream back near the live edge.
