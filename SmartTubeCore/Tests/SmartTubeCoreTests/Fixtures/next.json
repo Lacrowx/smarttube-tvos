@@ -99,7 +99,7 @@
              "topLevelButton": {
               "buttonViewModel": {
                "tooltip": "tooltip H",
-               "iconName": "PLplaylist000000000001",
+               "iconName": "PLAYLIST_ADD",
                "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
                "onTap": {
                 "serialCommand": {
@@ -229,7 +229,7 @@
                 ]
                },
                "icon": {
-                "iconType": "PLplaylist000000000001"
+                "iconType": "PLAYLIST_ADD"
                }
               }
              }
@@ -1272,7 +1272,7 @@
                                 }
                                },
                                "videoId": "video000002",
-                               "listType": "PLplaylist000000000002",
+                               "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                "videoIds": [
                                 "video000002"
                                ]
@@ -1413,7 +1413,7 @@
                  "content": "1.5M"
                 },
                 "leadingIcon": {
-                 "name": "PLplaylist000000000003",
+                 "name": "PLAY_ARROW_OUTLINED",
                  "height": 12,
                  "marginEndToken": {
                   "spacing": 2
@@ -1551,7 +1551,7 @@
                                 "video000003"
                                ],
                                "openMiniplayer": true,
-                               "listType": "PLplaylist000000000002"
+                               "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE"
                               }
                              }
                             ]
@@ -1689,7 +1689,7 @@
                   "spacing": 2
                  },
                  "width": 12,
-                 "name": "PLplaylist000000000003",
+                 "name": "PLAY_ARROW_OUTLINED",
                  "height": 12
                 }
                },
@@ -1859,7 +1859,7 @@
                            "actions": [
                             {
                              "addToPlaylistCommand": {
-                              "listType": "PLplaylist000000000002",
+                              "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                               "openMiniplayer": false,
                               "videoId": "video000004",
                               "videoCommand": {
@@ -2083,7 +2083,7 @@
                                 }
                                }
                               },
-                              "listType": "PLplaylist000000000002",
+                              "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                               "onCreateListCommand": {
                                "createPlaylistServiceEndpoint": {
                                 "params": "params BM",
@@ -2334,7 +2334,7 @@
                              "addToPlaylistCommand": {
                               "openMiniplayer": false,
                               "videoId": "video000006",
-                              "listType": "PLplaylist000000000002",
+                              "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                               "videoCommand": {
                                "watchEndpoint": {
                                 "videoId": "video000006",
@@ -2645,7 +2645,7 @@
               "metadataParts": [
                {
                 "leadingIcon": {
-                 "name": "PLplaylist000000000003",
+                 "name": "PLAY_ARROW_OUTLINED",
                  "marginEndToken": {
                   "spacing": 2
                  },
@@ -2719,7 +2719,7 @@
                                  }
                                 }
                                },
-                               "listType": "PLplaylist000000000002",
+                               "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                "videoId": "video000013",
                                "openMiniplayer": true,
                                "videoIds": [
@@ -4511,7 +4511,7 @@
                  ]
                 },
                 "icon": {
-                 "iconType": "PLplaylist000000000001"
+                 "iconType": "PLAYLIST_ADD"
                 }
                }
               },

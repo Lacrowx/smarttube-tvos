@@ -226,7 +226,7 @@
                                   "video000001"
                                  ],
                                  "videoId": "video000001",
-                                 "listType": "PLplaylist000000000001"
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE"
                                 }
                                }
                               ]
@@ -419,7 +419,7 @@
                                    }
                                   }
                                  },
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "onCreateListCommand": {
                                   "createPlaylistServiceEndpoint": {
                                    "videoIds": [
@@ -568,7 +568,7 @@
                               "actions": [
                                {
                                 "addToPlaylistCommand": {
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "openMiniplayer": true,
                                  "onCreateListCommand": {
                                   "createPlaylistServiceEndpoint": {
@@ -820,7 +820,7 @@
                                   }
                                  },
                                  "openMiniplayer": true,
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "onCreateListCommand": {
                                   "createPlaylistServiceEndpoint": {
                                    "params": "params R",
@@ -1080,7 +1080,7 @@
                                {
                                 "addToPlaylistCommand": {
                                  "openMiniplayer": true,
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "videoCommand": {
                                   "watchEndpoint": {
                                    "watchEndpointSupportedOnesieConfig": {
@@ -1279,7 +1279,7 @@
                }
               },
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "untoggledIcon": {
                "iconType": "ADD_TO_QUEUE_TAIL"
@@ -1290,7 +1290,7 @@
                 "actions": [
                  {
                   "addToPlaylistCommand": {
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "videoId": "video000006",
                    "openMiniplayer": true,
                    "onCreateListCommand": {
@@ -1530,7 +1530,7 @@
                       }
                      },
                      "videoId": "video000006",
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "videoCommand": {
                       "watchEndpoint": {
                        "videoId": "video000006",
@@ -1801,7 +1801,7 @@
                   "actions": [
                    {
                     "addToPlaylistCommand": {
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "videoIds": [
                       "video000007"
                      ],
@@ -2075,7 +2075,7 @@
                 "actions": [
                  {
                   "addToPlaylistCommand": {
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "videoId": "video000007",
                    "videoIds": [
                     "video000007"
@@ -2096,7 +2096,7 @@
                }
               },
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "untoggledIcon": {
                "iconType": "ADD_TO_QUEUE_TAIL"
@@ -2122,7 +2122,7 @@
             {
              "thumbnailOverlayInlineUnplayableRenderer": {
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               },
               "text": {
                "runs": [
@@ -2205,7 +2205,7 @@
                                  },
                                  "videoId": "video000008",
                                  "openMiniplayer": true,
-                                 "listType": "PLplaylist000000000001"
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE"
                                 }
                                }
                               ]
@@ -2383,7 +2383,7 @@
                               "actions": [
                                {
                                 "addToPlaylistCommand": {
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "videoId": "video000009",
                                  "videoCommand": {
                                   "watchEndpoint": {
@@ -2692,7 +2692,7 @@
                                    "videoId": "video000010"
                                   }
                                  },
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "onCreateListCommand": {
                                   "createPlaylistServiceEndpoint": {
                                    "videoIds": [
@@ -2905,7 +2905,7 @@
                                {
                                 "addToPlaylistCommand": {
                                  "openMiniplayer": true,
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "onCreateListCommand": {
                                   "createPlaylistServiceEndpoint": {
                                    "params": "params R",
@@ -3091,7 +3091,7 @@
                                  "videoIds": [
                                   "video000022"
                                  ],
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "openMiniplayer": true,
                                  "videoCommand": {
                                   "watchEndpoint": {
@@ -3410,7 +3410,7 @@
                                    }
                                   }
                                  },
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "onCreateListCommand": {
                                   "createPlaylistServiceEndpoint": {
                                    "params": "params R",
@@ -3631,7 +3631,7 @@
                        ]
                       }
                      },
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "openMiniplayer": true,
                      "videoCommand": {
                       "watchEndpoint": {
@@ -3858,7 +3858,7 @@
                   "addToPlaylistCommand": {
                    "openMiniplayer": true,
                    "videoId": "video000028",
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "videoIds": [
                     "video000028"
                    ],
@@ -3877,7 +3877,7 @@
                }
               },
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "untoggledAccessibility": {
                "accessibilityData": {
@@ -3908,7 +3908,7 @@
                ]
               },
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               }
              }
             }
@@ -4187,7 +4187,7 @@
                      ]
                     }
                    },
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "videoIds": [
                     "video000029"
                    ],
@@ -4215,7 +4215,7 @@
                }
               },
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               }
              }
             },
@@ -4240,7 +4240,7 @@
                ]
               },
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               }
              }
             }
@@ -4364,7 +4364,7 @@
                      "videoIds": [
                       "video000029"
                      ],
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "videoCommand": {
                       "watchEndpoint": {
                        "watchEndpointSupportedOnesieConfig": {
@@ -4575,7 +4575,7 @@
                       "video000030"
                      ],
                      "openMiniplayer": true,
-                     "listType": "PLplaylist000000000001"
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE"
                     }
                    }
                   ]
@@ -4793,7 +4793,7 @@
             {
              "thumbnailOverlayToggleButtonRenderer": {
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "toggledAccessibility": {
                "accessibilityData": {
@@ -4821,7 +4821,7 @@
                     }
                    },
                    "openMiniplayer": true,
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "videoIds": [
                     "video000030"
                    ]
@@ -4851,7 +4851,7 @@
             {
              "thumbnailOverlayInlineUnplayableRenderer": {
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               },
               "text": {
                "runs": [
@@ -5015,7 +5015,7 @@
                    {
                     "addToPlaylistCommand": {
                      "openMiniplayer": true,
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "videoIds": [
                       "video000031"
                      ],
@@ -5266,7 +5266,7 @@
                    "videoIds": [
                     "video000031"
                    ],
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "openMiniplayer": true,
                    "onCreateListCommand": {
                     "createPlaylistServiceEndpoint": {
@@ -5284,7 +5284,7 @@
                }
               },
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "untoggledIcon": {
                "iconType": "ADD_TO_QUEUE_TAIL"
@@ -5305,7 +5305,7 @@
             {
              "thumbnailOverlayInlineUnplayableRenderer": {
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               },
               "text": {
                "runs": [
@@ -5602,7 +5602,7 @@
                      "params": "params R"
                     }
                    },
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "videoIds": [
                     "video000032"
                    ],
@@ -5620,7 +5620,7 @@
                }
               },
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               }
              }
             },
@@ -5645,7 +5645,7 @@
                ]
               },
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               }
              }
             }
@@ -5711,7 +5711,7 @@
                   "actions": [
                    {
                     "addToPlaylistCommand": {
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "videoCommand": {
                       "watchEndpoint": {
                        "watchEndpointSupportedOnesieConfig": {
@@ -5887,7 +5887,7 @@
                        "videoId": "video000033"
                       }
                      },
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "onCreateListCommand": {
                       "createPlaylistServiceEndpoint": {
                        "params": "params R",
@@ -6049,7 +6049,7 @@
                    "videoIds": [
                     "video000033"
                    ],
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "openMiniplayer": true,
                    "videoId": "video000033",
                    "onCreateListCommand": {
@@ -6078,7 +6078,7 @@
               },
               "untoggledTooltip": "content Q",
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "untoggledIcon": {
                "iconType": "ADD_TO_QUEUE_TAIL"
@@ -6106,7 +6106,7 @@
                ]
               },
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               }
              }
             }
@@ -6574,7 +6574,7 @@
                       }
                      },
                      "videoId": "video000035",
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "openMiniplayer": true
                     }
                    }
@@ -6730,7 +6730,7 @@
                 "actions": [
                  {
                   "addToPlaylistCommand": {
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "videoId": "video000035",
                    "onCreateListCommand": {
                     "createPlaylistServiceEndpoint": {
@@ -6760,7 +6760,7 @@
               "untoggledTooltip": "content Q",
               "toggledTooltip": "label BB",
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "toggledAccessibility": {
                "accessibilityData": {
@@ -6783,7 +6783,7 @@
             {
              "thumbnailOverlayInlineUnplayableRenderer": {
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               },
               "text": {
                "runs": [
@@ -6951,7 +6951,7 @@
                      "videoIds": [
                       "video000037"
                      ],
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "videoCommand": {
                       "watchEndpoint": {
                        "videoId": "video000037",
@@ -7125,7 +7125,7 @@
                "iconType": "ADD_TO_QUEUE_TAIL"
               },
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "toggledTooltip": "label BB",
               "untoggledTooltip": "content Q",
@@ -7134,7 +7134,7 @@
                 "actions": [
                  {
                   "addToPlaylistCommand": {
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "videoId": "video000037",
                    "openMiniplayer": true,
                    "videoIds": [
@@ -7182,7 +7182,7 @@
                ]
               },
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               }
              }
             }
@@ -7404,7 +7404,7 @@
                                   "video000038"
                                  ],
                                  "videoId": "video000038",
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "videoCommand": {
                                   "watchEndpoint": {
                                    "watchEndpointSupportedOnesieConfig": {
@@ -7620,7 +7620,7 @@
                               "actions": [
                                {
                                 "addToPlaylistCommand": {
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "videoId": "video000039",
                                  "videoCommand": {
                                   "watchEndpoint": {
@@ -7794,7 +7794,7 @@
                               "actions": [
                                {
                                 "addToPlaylistCommand": {
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "openMiniplayer": true,
                                  "onCreateListCommand": {
                                   "createPlaylistServiceEndpoint": {
@@ -8056,7 +8056,7 @@
                                    }
                                   }
                                  },
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "onCreateListCommand": {
                                   "createPlaylistServiceEndpoint": {
                                    "videoIds": [
@@ -8250,7 +8250,7 @@
                                   }
                                  },
                                  "videoId": "video000042",
-                                 "listType": "PLplaylist000000000001",
+                                 "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                  "videoIds": [
                                   "video000042"
                                  ],
@@ -8491,7 +8491,7 @@
                   "actions": [
                    {
                     "addToPlaylistCommand": {
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "videoCommand": {
                       "watchEndpoint": {
                        "watchEndpointSupportedOnesieConfig": {
@@ -8777,7 +8777,7 @@
                 "actions": [
                  {
                   "addToPlaylistCommand": {
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "openMiniplayer": true,
                    "videoId": "video000043",
                    "onCreateListCommand": {
@@ -8807,7 +8807,7 @@
               "untoggledTooltip": "content Q",
               "toggledTooltip": "label BB",
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "toggledAccessibility": {
                "accessibilityData": {
@@ -8837,7 +8837,7 @@
                ]
               },
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               }
              }
             }
@@ -8940,7 +8940,7 @@
                       }
                      },
                      "videoId": "video000044",
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "videoIds": [
                       "video000044"
                      ],
@@ -9230,7 +9230,7 @@
                     "video000044"
                    ],
                    "videoId": "video000044",
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "onCreateListCommand": {
                     "createPlaylistServiceEndpoint": {
                      "videoIds": [
@@ -9246,7 +9246,7 @@
                }
               },
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               }
              }
             },
@@ -9271,7 +9271,7 @@
                ]
               },
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               }
              }
             }
@@ -9408,7 +9408,7 @@
                }
               },
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "untoggledIcon": {
                "iconType": "ADD_TO_QUEUE_TAIL"
@@ -9426,7 +9426,7 @@
                  {
                   "addToPlaylistCommand": {
                    "openMiniplayer": true,
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "videoId": "video000045",
                    "videoIds": [
                     "video000045"
@@ -9468,7 +9468,7 @@
                ]
               },
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               }
              }
             }
@@ -9589,7 +9589,7 @@
                   "actions": [
                    {
                     "addToPlaylistCommand": {
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "openMiniplayer": true,
                      "videoCommand": {
                       "watchEndpoint": {
@@ -9861,7 +9861,7 @@
                    "videoIds": [
                     "video000046"
                    ],
-                   "listType": "PLplaylist000000000001",
+                   "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                    "openMiniplayer": true
                   }
                  }
@@ -9880,7 +9880,7 @@
                }
               },
               "toggledIcon": {
-               "iconType": "PLplaylist000000000002"
+               "iconType": "PLAYLIST_ADD_CHECK"
               },
               "untoggledIcon": {
                "iconType": "ADD_TO_QUEUE_TAIL"
@@ -9902,7 +9902,7 @@
             {
              "thumbnailOverlayInlineUnplayableRenderer": {
               "icon": {
-               "iconType": "PLplaylist000000000003"
+               "iconType": "PLAY_DISABLED"
               },
               "text": {
                "runs": [
@@ -10007,7 +10007,7 @@
                   "actions": [
                    {
                     "addToPlaylistCommand": {
-                     "listType": "PLplaylist000000000001",
+                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                      "openMiniplayer": true,
                      "videoIds": [
                       "video000046"

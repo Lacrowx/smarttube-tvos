@@ -196,7 +196,7 @@
        "rendererContext": {
         "loggingContext": {}
        },
-       "justifyContent": "FLplaylist000000000001",
+       "justifyContent": "FLEXIBLE_ACTIONS_JUSTIFY_CONTENT_START",
        "minimumRowHeight": 48,
        "actionsRows": [
         {
@@ -229,7 +229,7 @@
             },
             "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY",
             "isFullWidth": false,
-            "iconName": "PLplaylist000000000003",
+            "iconName": "PLAY_ARROW",
             "accessibilityText": "title Q"
            }
           },
@@ -237,7 +237,7 @@
            "toggleButtonViewModel": {
             "toggledButtonViewModel": {
              "buttonViewModel": {
-              "iconName": "PLplaylist000000000004",
+              "iconName": "PLAYLIST_ADD_CHECK",
               "accessibilityText": "accessibilityText T",
               "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY",
               "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
@@ -251,7 +251,7 @@
             "defaultButtonViewModel": {
              "buttonViewModel": {
               "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
-              "iconName": "PLplaylist000000000005",
+              "iconName": "PLAYLIST_ADD",
               "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY",
               "isFullWidth": false,
               "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
@@ -710,10 +710,10 @@
            },
            "isDisabled": false,
            "defaultIcon": {
-            "iconType": "PLplaylist000000000005"
+            "iconType": "PLAYLIST_ADD"
            },
            "toggledIcon": {
-            "iconType": "PLplaylist000000000004"
+            "iconType": "PLAYLIST_ADD_CHECK"
            },
            "defaultTooltip": "tooltip U",
            "toggledTooltip": "accessibilityText T",
@@ -1242,7 +1242,7 @@
                              "addToPlaylistCommand": {
                               "videoId": "video000001",
                               "openMiniplayer": true,
-                              "listType": "PLplaylist000000000006",
+                              "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                               "videoIds": [
                                "video000001"
                               ],
@@ -1533,7 +1533,7 @@
                                        "params": "params AT"
                                       }
                                      },
-                                     "listType": "PLplaylist000000000006",
+                                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                      "videoIds": [
                                       "video000001"
                                      ],
@@ -1776,7 +1776,7 @@
                                 }
                                }
                               },
-                              "listType": "PLplaylist000000000006",
+                              "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                               "onCreateListCommand": {
                                "createPlaylistServiceEndpoint": {
                                 "params": "params AT",
@@ -2043,7 +2043,7 @@
                                      "videoIds": [
                                       "video000004"
                                      ],
-                                     "listType": "PLplaylist000000000006",
+                                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                      "videoCommand": {
                                       "watchEndpoint": {
                                        "videoId": "video000004",
@@ -2270,7 +2270,7 @@
                                   "actions": [
                                    {
                                     "addToPlaylistCommand": {
-                                     "listType": "PLplaylist000000000006",
+                                     "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                                      "videoId": "video000005",
                                      "onCreateListCommand": {
                                       "createPlaylistServiceEndpoint": {
@@ -2662,7 +2662,7 @@
                               "videoIds": [
                                "video000005"
                               ],
-                              "listType": "PLplaylist000000000006",
+                              "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
                               "videoCommand": {
                                "watchEndpoint": {
                                 "videoId": "video000005",

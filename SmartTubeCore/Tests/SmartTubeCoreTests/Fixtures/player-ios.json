@@ -30,7 +30,7 @@
      "id": "name A"
     }
    ],
-   "cueRangeSetIdentifier": "PLplaylist000000000001"
+   "cueRangeSetIdentifier": "PLAYER_CUE_RANGE_SET_IDENTIFIER_MARKETING_TRACKING"
   }
  ],
  "playbackTracking": {
@@ -170,7 +170,7 @@
                },
                "staticDeviceEnvDataContext": {
                 "clientName": "clientName H",
-                "platformName": "PLplaylist000000000002"
+                "platformName": "PLATFORM_NAME_IOS"
                },
                "mainAppContext": {
                 "experiments": {
@@ -316,7 +316,7 @@
               "playerControlsVisibilityEntityKey": "playerControlsVisibilityEntityKey I",
               "playerTimeEntityKey": "playerTimeEntityKey J",
               "environment": {
-               "platformName": "PLplaylist000000000002"
+               "platformName": "PLATFORM_NAME_IOS"
               }
              }
             },
@@ -1121,7 +1121,7 @@
   },
   "miniplayer": {
    "miniplayerRenderer": {
-    "playbackMode": "PLplaylist000000000003",
+    "playbackMode": "PLAYBACK_MODE_ALLOW",
     "enableStashedPlayback": false
    }
   },

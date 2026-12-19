@@ -154,6 +154,9 @@ class Cleaner:
     def string(self, key, value):
         if not value or value == "removed":
             return value
+        # First: PLAYLIST_ADD would pass for a playlist's ID.
+        if key not in TEXT_KEYS and not key.lower().endswith("id") and CONSTANT.fullmatch(value):
+            return value
         if identifier := self.identifier(value):
             return identifier
         if key.lower().endswith("videoid") and VIDEO_ID.fullmatch(value):

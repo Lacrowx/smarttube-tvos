@@ -610,7 +610,7 @@
         "translateButtonStyle": "TRANSLATE_BUTTON_STYLE_WITH_LANGUAGE"
        },
        "commentEnvironment": {
-        "platformName": "PLplaylist000000000001"
+        "platformName": "PLATFORM_NAME_WEB"
        },
        "clientName": "clientName BQ",
        "key": "sharedKey AT",
@@ -676,7 +676,7 @@
         "supportsSubstitute": false
        },
        "environment": {
-        "platformName": "PLplaylist000000000001",
+        "platformName": "PLATFORM_NAME_WEB",
         "formFactor": "SMALL_FORM_FACTOR"
        }
       }

@@ -15,7 +15,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ]
   },
@@ -28,7 +28,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ],
    "baseUrl": "https://stream.example.invalid/api/stats/delayplay?docid=video000001&n=1"
@@ -42,7 +42,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ],
    "baseUrl": "https://stream.example.invalid/api/stats/playback?docid=video000001&n=2"
@@ -57,7 +57,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ],
    "baseUrl": "https://stream.example.invalid/api/stats/qoe?docid=video000001&n=3"
@@ -71,7 +71,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ],
    "baseUrl": "https://stream.example.invalid/api/stats/atr?c=ANDROID_VR&docid=video000001&n=4",
@@ -86,7 +86,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ],
    "baseUrl": "https://stream.example.invalid/api/stats/watchtime?docid=video000001&n=5"
@@ -95,7 +95,7 @@
  "playabilityStatus": {
   "miniplayer": {
    "miniplayerRenderer": {
-    "playbackMode": "PLplaylist000000000002"
+    "playbackMode": "PLAYBACK_MODE_ALLOW"
    }
   },
   "playableInEmbed": true,

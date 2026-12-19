@@ -861,7 +861,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ],
    "baseUrl": "https://stream.example.invalid/api/stats/delayplay?docid=video000001&n=2"
@@ -876,7 +876,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ]
   },
@@ -890,7 +890,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ],
    "elapsedMediaTimeSeconds": 3
@@ -915,7 +915,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ],
    "baseUrl": "https://stream.example.invalid/api/stats/playback?docid=video000001&n=6"
@@ -935,7 +935,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ]
   },
@@ -949,7 +949,7 @@
      "headerType": "VISITOR_ID"
     },
     {
-     "headerType": "PLplaylist000000000001"
+     "headerType": "PLUS_PAGE_ID"
     }
    ],
    "baseUrl": "https://example.invalid/2"
@@ -1007,7 +1007,7 @@
  ],
  "playerCueRangeSet": [
   {
-   "cueRangeSetIdentifier": "PLplaylist000000000002",
+   "cueRangeSetIdentifier": "PLAYER_CUE_RANGE_SET_IDENTIFIER_MARKETING_TRACKING",
    "playerCueRanges": [
     {
      "duration": {
@@ -1065,7 +1065,7 @@
   },
   "miniplayer": {
    "miniplayerRenderer": {
-    "playbackMode": "PLplaylist000000000003",
+    "playbackMode": "PLAYBACK_MODE_ALLOW",
     "enableStashedPlayback": false
    }
   }
@@ -1092,7 +1092,7 @@
             "model": {
              "featuredChannelWatermarkOverlayModel": {
               "environment": {
-               "platformName": "PLplaylist000000000004"
+               "platformName": "PLATFORM_NAME_ANDROID"
               },
               "playerOverlayStateEntityKey": "playerOverlayStateEntityKey Y",
               "playerLayoutStateEntityKey": "playerLayoutStateEntityKey Z",
@@ -1127,7 +1127,7 @@
                },
                "themeKey": "themeKey AB",
                "staticDeviceEnvDataContext": {
-                "platformName": "PLplaylist000000000004",
+                "platformName": "PLATFORM_NAME_ANDROID",
                 "clientName": "clientName AC"
                },
                "mainAppAdaptiveContext": {
