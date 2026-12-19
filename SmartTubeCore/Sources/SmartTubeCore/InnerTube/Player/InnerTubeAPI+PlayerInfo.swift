@@ -57,12 +57,12 @@ extension InnerTubeAPI {
         } catch let error where !Task.isCancelled {
             // A refused network refuses the new session too: asking again only adds requests.
             if case APIError.ipBlocked = error {
-                playerSession?.wasBlocked = true
+                if playerSession?.visitorData == session.visitorData { playerSession?.wasBlocked = true }
                 throw error
             }
             tubeLog.notice("player session failed (\(error.localizedDescription)) — trying a new one")
             let change = networkChanges
-            let newSession = await seededWatchPageSession(videoId: videoId)
+            guard let newSession = await seededWatchPageSession(videoId: videoId) else { throw error }
             let info = try await requestPlayerInfo(videoId: videoId, client: .visionOS, in: newSession)
             // Kept only now that it did better: an unavailable video fails in any session, and the
             // old one still works for the others.

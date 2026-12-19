@@ -69,7 +69,7 @@ public actor InnerTubeAPI {
     // requests and are tied to the new IP context, avoiding UNPLAYABLE responses
     // caused by session/IP mismatch after a network transition.
     nonisolated private let pathMonitor = NWPathMonitor()
-    private var lastPathStatus: NWPath.Status?
+    private var hadNetworkPath = false
 
     /// Request timeout for all InnerTube API calls: fail fast on slow or throttled youtubei.googleapis.com
     /// requests, which once hung for 2m48s at the OS default.
@@ -94,7 +94,10 @@ public actor InnerTubeAPI {
         self.journal = journal
         // Callbacks arrive on pathMonitor's private queue; actor re-entry via Task is safe.
         pathMonitor.pathUpdateHandler = { [weak self] path in
-            Task { await self?.handlePathUpdate(path) }
+            Task {
+                await self?.networkPathChanged(
+                    isSatisfied: path.status == .satisfied, hasIPv6: path.supportsIPv6, hasIPv4: path.supportsIPv4)
+            }
         }
         pathMonitor.start(queue: .global(qos: .background))
     }
@@ -118,15 +121,17 @@ public actor InnerTubeAPI {
 
     // MARK: - Private: Network path handler
 
-    private func handlePathUpdate(_ path: NWPath) {
-        // Only reset the sessions when transitioning between satisfied states
-        // (e.g. VPN connect, WiFi switch). Ignore transient unsatisfied -> satisfied
-        // on first start by comparing to the previously recorded status.
-        let prev = lastPathStatus
-        lastPathStatus = path.status
-        pathHasIPv6 = path.supportsIPv6
-        pathHasIPv4 = path.supportsIPv4
-        guard path.status == .satisfied, prev == .satisfied else { return }
+    /// Internal (not private) for tests.
+    func networkPathChanged(isSatisfied: Bool, hasIPv6: Bool, hasIPv4: Bool) {
+        pathHasIPv6 = hasIPv6
+        pathHasIPv4 = hasIPv4
+        guard isSatisfied else { return }
+        // Resets the sessions on every path after the first: a VPN or WiFi switch can go through
+        // having no network at all.
+        guard hadNetworkPath else {
+            hadNetworkPath = true
+            return
+        }
         homeVisitorData = nil
         playerSession = nil
         networkChanges += 1

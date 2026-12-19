@@ -181,6 +181,35 @@ struct VisionOSSessionReuseTests {
         #expect(VisionOSStubURLProtocol.visitors == ["old"])
     }
 
+    @Test("a refused session isn't asked again when no new one loads")
+    func failedReseedThrows() async throws {
+        VisionOSStubURLProtocol.reset()
+        let api = makeStubbedAPI()
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
+
+        VisionOSStubURLProtocol.watchPageHasSession = false
+        VisionOSStubURLProtocol.rejectNextPlayerRequests = 1
+        await #expect(throws: APIError.self) {
+            try await api.fetchPlayerInfo(videoId: "video-b", client: .visionOS)
+        }
+
+        #expect(VisionOSStubURLProtocol.visitors == ["visitor-1", "visitor-1"])
+    }
+
+    @Test("a network that comes back starts new sessions; the first connection doesn't")
+    func reconnectingDropsSessions() async {
+        let api = makeStubbedAPI()
+        await api.networkPathChanged(isSatisfied: false, hasIPv6: false, hasIPv4: false)
+        await api.setPlayerSession(WatchPageSession(visitorData: "old", seededAt: Date()))
+        await api.networkPathChanged(isSatisfied: true, hasIPv6: false, hasIPv4: true)
+        #expect(await api.playerSession?.visitorData == "old")
+
+        await api.networkPathChanged(isSatisfied: false, hasIPv6: false, hasIPv4: false)
+        await api.networkPathChanged(isSatisfied: true, hasIPv6: false, hasIPv4: true)
+
+        #expect(await api.playerSession == nil)
+    }
+
     @Test("a session older than an hour is replaced")
     func replacesOldSession() async throws {
         VisionOSStubURLProtocol.reset()
