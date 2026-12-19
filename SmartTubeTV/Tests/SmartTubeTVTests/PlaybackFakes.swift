@@ -34,6 +34,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     private var answers: [String: Result<PlayerInfo, any Error>] = [:]
     private var searchVideos: [Video] = []
     private var watchPageEndCards: [EndCard] = []
+    private var nextInfo: NextInfo?
     private var heldKeys: Set<String> = []
     private var held: [String: CheckedContinuation<Void, Never>] = [:]
     private var arrivalWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
@@ -46,6 +47,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func answerSearch(with videos: [Video]) { searchVideos = videos }
 
     func answerEndCards(with cards: [EndCard]) { watchPageEndCards = cards }
+
+    func answerNext(with info: NextInfo) { nextInfo = info }
 
     /// The request recorded as `key` waits for `release(key)`.
     func hold(_ key: String) { heldKeys.insert(key) }
@@ -82,7 +85,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     }
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         await record("next \(videoId)")
-        throw APIError.unavailable("no /next")
+        guard let nextInfo else { throw APIError.unavailable("no /next") }
+        return nextInfo
     }
     func search(query: String, continuationToken: String?, filter: SearchFilter) async throws -> VideoGroup {
         await record("search \(query)")

@@ -86,9 +86,10 @@ extension PlaybackViewModel {
         if cached.staleFields.contains(.nextInfo) {
             playerLog.notice(
                 "SWR: nextInfo stale chapters=\(cachedNext.chapters.count) — using cached, revalidating in background")
-            Task(priority: .background) { [api, preloadCache] in
+            Task(priority: .background) { [weak self, api, preloadCache] in
                 if let fresh = try? await api.fetchNextInfo(videoId: videoId) {
                     await preloadCache.store(nextInfo: fresh, for: videoId)
+                    self?.showChapters(fresh.chapters, of: load)
                 }
             }
         } else {
@@ -121,8 +122,12 @@ extension PlaybackViewModel {
         load.likeDislike.setLikeStatus(nextInfo.likeStatus)
         load.likeDislike.beginCounts(youTubeLikes: nextInfo.likeCount)
         load.nextInfo = nextInfo
-        if !nextInfo.chapters.isEmpty { load.chapters = nextInfo.chapters }
-        playerLog.notice("[chapters] \(nextInfo.chapters.count) for \(load.video.id)")
+        showChapters(nextInfo.chapters, of: load)
+    }
+
+    private func showChapters(_ chapters: [Chapter], of load: PlaybackSession) {
+        if !chapters.isEmpty { load.chapters = chapters }
+        playerLog.notice("[chapters] \(chapters.count) for \(load.video.id)")
     }
 
     // MARK: - End cards

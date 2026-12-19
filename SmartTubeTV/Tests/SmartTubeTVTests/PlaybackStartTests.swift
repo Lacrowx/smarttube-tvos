@@ -108,6 +108,33 @@ extension CurrentQueueStoreSharedSuites {
             #expect(await api.requests.filter { $0 == "next \(video.id)" }.count == 1)
         }
 
+        @Test("Chapters missing from a stale cached answer come with the fresh one", .timeLimit(.minutes(1)))
+        func staleChaptersAreReplaced() async {
+            let api = FakePlaybackAPI()
+            let cache = FakePreloadCache()
+            let video = PlaybackFixtures.video("v")
+            await api.answerNext(
+                with: NextInfo(
+                    relatedVideos: [], likeStatus: .none, chapters: [Chapter(title: "Intro", startTime: 0)]))
+            await cache.preload(
+                CachedVideoData(
+                    playerInfo: nil, trackingURLs: nil,
+                    nextInfo: NextInfo(
+                        relatedVideos: [PlaybackFixtures.video("related")], likeStatus: .none, chapters: []),
+                    endCards: [], sponsorSegments: nil, deArrowBranding: nil, staleFields: [.nextInfo]),
+                for: video.id)
+            let vm = PlaybackFixtures.player(api: api, cache: cache)
+            vm.load(video: video)
+            await vm.session.loadTask?.value
+
+            let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
+
+            await waitUntil { !vm.chapters.isEmpty }
+            #expect(vm.chapters.map(\.title) == ["Intro"])
+            #expect(vm.relatedVideos.map(\.id) == ["related"])
+        }
+
         @Test("Fresh end cards replace a stale cached list for the playing video", .timeLimit(.minutes(1)))
         func staleEndCardsAreReplaced() async {
             let api = FakePlaybackAPI()
