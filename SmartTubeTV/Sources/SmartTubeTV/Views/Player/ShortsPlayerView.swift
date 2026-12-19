@@ -22,6 +22,7 @@ public struct ShortsPlayerView: View {
     /// How far a short slides when switching: the screen's height.
     @State var screenHeight: CGFloat = 1080
     @State var isTransitioning = false
+    @State var transition: Task<Void, Never>?
     @State var isFetchingMore = false
     /// True while the app is backgrounded — guards onDisappear from calling stop()
     /// when the system fires it as a side-effect of backgrounding.
@@ -148,6 +149,8 @@ public struct ShortsPlayerView: View {
             }
             .onDisappear {
                 guard !isInBackground else { return }
+                // It would load the next short into the closed player.
+                transition?.cancel()
                 vm.close()
             }
             .onChange(of: vm.videoEnded) { _, ended in
