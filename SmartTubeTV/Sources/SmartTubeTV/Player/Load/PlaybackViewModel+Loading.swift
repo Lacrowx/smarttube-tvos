@@ -151,9 +151,6 @@ extension PlaybackViewModel {
         stopPlaybackFailureObservers()
         clearNowPlayingInfo()
         removeOwnRemoteCommandTargets()
-        if let obs = audioSessionObserver {
-            NotificationCenter.default.removeObserver(obs)
-            audioSessionObserver = nil
-        }
+        stopAudioSessionObserver()
     }
 }

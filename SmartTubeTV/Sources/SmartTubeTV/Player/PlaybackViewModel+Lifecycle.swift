@@ -84,6 +84,8 @@ extension PlaybackViewModel {
         rateObserver = nil
         // The failure observer can start a retry too.
         stopPlaybackFailureObservers()
+        // An interruption that ends under the page would start the video there.
+        stopAudioSessionObserver()
         updateNowPlayingPlayback()
         // Deregister from the global command center so a suspended VM never
         // handles the remote's Play while another VM is the active player.

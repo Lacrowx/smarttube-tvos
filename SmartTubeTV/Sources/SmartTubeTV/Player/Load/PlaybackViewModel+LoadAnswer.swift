@@ -178,6 +178,8 @@ extension PlaybackViewModel {
 
     /// Has the load start where the video was left.
     private func restorePosition(of load: PlaybackSession) async {
+        // Loaded again after a page over the player: it goes on where it was.
+        guard load.savedPositionToRestore == nil else { return }
         let saved = await VideoStateStore.shared.state(for: load.video.id)
         guard let saved else { return }
         if load.video.isFinishedRemotely {

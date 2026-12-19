@@ -68,6 +68,14 @@ extension PlaybackViewModel {
         }
     }
 
+    /// Also forgets an interruption under way, whose end nobody hears of any more.
+    func stopAudioSessionObserver() {
+        if let audioSessionObserver { NotificationCenter.default.removeObserver(audioSessionObserver) }
+        audioSessionObserver = nil
+        isHandlingAudioInterruption = false
+        wasPlayingBeforeInterruption = false
+    }
+
     func setupRemoteCommandCenter() {
         let center = MPRemoteCommandCenter.shared()
         // Remove this player's targets first so this function is safe to call
