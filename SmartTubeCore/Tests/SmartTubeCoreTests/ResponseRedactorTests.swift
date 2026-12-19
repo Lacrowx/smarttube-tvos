@@ -40,9 +40,39 @@ struct ResponseRedactorTests {
 
     @Test("ordinary text and version numbers stay")
     func ordinaryText() {
-        for text in ["12:34", "2.20261201.00.00", "Cats & dogs = fun", "1.2M views", "/watch?v=abcdefghijk", "100%"] {
+        for text in [
+            "12:34", "1:02:03", "Swift::Array", "Note: new", "2.20261201.00.00", "Cats & dogs = fun", "1.2M views",
+            "/watch?v=abcdefghijk", "100%",
+        ] {
             #expect(ResponseRedactor.redact(text) == text)
         }
+    }
+
+    @Test(
+        "an IP address in a text goes too",
+        arguments: [
+            ("Your IP: 203.0.113.7", "Your IP: removed"),
+            ("Your IP: 2001:db8::1, sorry", "Your IP: removed, sorry"),
+            ("2001:0db8:85a3:0000:0000:8a2e:0370:7334", "removed"),
+        ])
+    func addresses(original: String, expected: String) {
+        #expect(ResponseRedactor.redact(original) == expected)
+    }
+
+    @Test("the viewer's age and gender go from tracking URLs")
+    func ageAndGender() {
+        #expect(
+            ResponseRedactor.redact("https://s.youtube.com/api/stats/qoe?docid=abcdefghijk&uga=SECRET")
+                == "https://s.youtube.com/api/stats/qoe?docid=abcdefghijk&uga=removed")
+    }
+
+    @Test("the account's name above the list of accounts goes")
+    func accountHeader() throws {
+        let json = try redacted(
+            #"{"header":{"googleAccountHeaderRenderer":{"name":{"simpleText":"SECRET"}}},"accountItem":{"name":"SECRET"},"name":"Kept"}"#
+        )
+        #expect(!String(describing: json).contains("SECRET"))
+        #expect(json["name"] as? String == "Kept")
     }
 
     @Test("a long token, as player answers hold, takes no time", .timeLimit(.minutes(1)))

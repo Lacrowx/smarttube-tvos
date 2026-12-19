@@ -19,13 +19,13 @@ enum ResponseRedactor {
 
     /// Lowercase and without underscores. Every string below such a key goes.
     private static let privateKeys: Set<String> = [
-        "email", "channelhandle", "guideaccountentryrenderer", "remotehost", "supportedtokens",
+        "email", "channelhandle", "guideaccountentryrenderer", "accountitem", "remotehost", "supportedtokens",
     ]
     /// Private in any key that contains them: YouTube has `datasyncId` and `datasyncIdToken`.
     private static let privateKeyParts = [
         "visitordata", "datasyncid", "gaiaid", "sessionid", "pageid", "cachekey",
         "rollouttoken", "signintoken", "accesstoken", "refreshtoken",
-        "accountname", "accountbyline", "accountphoto", "accountemail",
+        "accountname", "accountbyline", "accountphoto", "accountemail", "accountheaderrenderer",
     ]
 
     private static func isPrivate(_ key: String) -> Bool {
@@ -65,13 +65,14 @@ enum ResponseRedactor {
         let value = #"(?:[^&/?#%\s"]|%(?!26|2F|3F)[0-9A-Fa-f]{2})*"#
         return [
             (
-                #"((?:^|[?&]|%3F|%26)(?:ip|sig|signature|lsig|s|pot|spc|ei|vm|of|vd|pageid)(?:=|%3D))"# + value,
+                #"((?:^|[?&]|%3F|%26)(?:ip|sig|signature|lsig|s|pot|spc|ei|vm|of|vd|pageid|uga)(?:=|%3D))"# + value,
                 "$1" + removed
             ),
             (#"(/(?:ip|sig|lsig|pot|spc|ei|vm)/)"# + value, "$1" + removed),
             // Starts only where a name can start: a try at every letter of a long token takes minutes.
             (#"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"#, removed),
             (#"\b(?:\d{1,3}\.){3}\d{1,3}\b"#, removed),
+            (ipv6, removed),
         ].map { pattern, template in
             // The patterns are literals: one that doesn't compile fails every test.
             // swiftlint:disable:next force_try
@@ -79,8 +80,16 @@ enum ResponseRedactor {
         }
     }()
 
+    /// All eight groups, or fewer with one `::`. A time such as `1:02:03` has neither.
+    private static let ipv6: String = {
+        let group = "[0-9A-Fa-f]{1,4}"
+        let all = "\(group)(?::\(group)){7}"
+        let shortened = "\(group)(?::\(group)){0,6}::(?:\(group)(?::\(group)){0,6})?"
+        return #"(?<![\w:])(?:"# + all + "|" + shortened + #")(?![\w:])"#
+    }()
+
     static func redact(_ string: String) -> String {
-        guard string.contains(where: { "=%/@.".contains($0) }) else { return string }
+        guard string.contains(where: { "=%/@.:".contains($0) }) else { return string }
         return patterns.reduce(string) { text, rule in
             rule.0.stringByReplacingMatches(
                 in: text, range: NSRange(text.startIndex..., in: text), withTemplate: rule.1)
