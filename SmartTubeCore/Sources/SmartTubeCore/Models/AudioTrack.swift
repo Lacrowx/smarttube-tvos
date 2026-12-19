@@ -71,6 +71,11 @@ public extension Array where Element == AudioTrack {
 
 // MARK: - Auto-selection
 
+extension String {
+    /// Whether this language code is `base` in any region: "en-US" is "en", "fil" isn't "fi".
+    func isLanguage(_ base: String) -> Bool { self == base || hasPrefix(base + "-") }
+}
+
 public extension AudioTrack {
     /// The track a video starts with. Every video starts in its original language. The Settings
     /// language (`preferredLanguage`) is only a fallback for when no track is marked original;
@@ -84,12 +89,12 @@ public extension AudioTrack {
         if let lang = preferredLanguage, lang != "original" {
             let base = lang.components(separatedBy: "-").first ?? lang
             if let match = tracks.first(where: { $0.languageCode == lang })
-                ?? tracks.first(where: { $0.languageCode.hasPrefix(base) })
+                ?? tracks.first(where: { $0.languageCode.isLanguage(base) })
             {
                 return match
             }
         }
-        return tracks.first(where: { $0.languageCode == "en" || $0.languageCode.hasPrefix("en-") })
+        return tracks.first(where: { $0.languageCode.isLanguage("en") })
             ?? tracks.first
     }
 }

@@ -54,7 +54,7 @@ public extension Array where Element == CaptionTrack {
         let base = code.components(separatedBy: "-").first ?? code
         func match(in tracks: [CaptionTrack]) -> CaptionTrack? {
             tracks.first(where: { $0.languageCode == code })
-                ?? tracks.first(where: { $0.languageCode.hasPrefix(base) })
+                ?? tracks.first(where: { $0.languageCode.isLanguage(base) })
         }
         return match(in: filter { !$0.isDubTranscript }) ?? match(in: filter(\.isDubTranscript))
     }
