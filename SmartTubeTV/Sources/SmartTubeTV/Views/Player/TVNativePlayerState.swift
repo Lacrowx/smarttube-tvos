@@ -56,16 +56,17 @@ struct TVNativePlayerState: Equatable {
         hasNext = vm.hasNext
         hasPrevious = vm.hasPrevious
         statsVisible = vm.statsForNerdsVisible
-        let current = vm.playerInfo?.video ?? video
+        let playing = vm.currentVideo ?? video
+        let current = vm.playerInfo?.video ?? playing
         description = vm.nextDescription ?? current.description ?? ""
         likeStatus = vm.likeStatus
         voteCounts = vm.voteCounts
         sleepTimerMinutes = vm.sleepTimerMinutes
         audioOnly = vm.isAudioOnlyMode
-        queueShuffle = current.isInQueue ? settings.queueShuffleEnabled : nil
-        hasChannel = (current.channelId ?? video.channelId)?.isEmpty == false
+        queueShuffle = playing.isInQueue ? settings.queueShuffleEnabled : nil
+        hasChannel = (current.channelId ?? playing.channelId)?.isEmpty == false
         subscribed = vm.subscribedToCurrentChannel
-        watchLater = vm.hasAuthToken ? TVNativeWatchLaterState(of: vm.currentVideo ?? video) : nil
+        watchLater = vm.hasAuthToken ? TVNativeWatchLaterState(of: playing) : nil
         upSkipsToNextChapter = settings.upSkipsToNextChapter
         upNextVideoId = vm.upNext?.video.id
         endScreenPickCount = vm.showsEndScreenBubble ? vm.endScreenCards.count : 0

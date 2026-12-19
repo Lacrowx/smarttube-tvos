@@ -33,4 +33,27 @@ struct TVNativePlayerStateTests {
 
         #expect(after.menuState != before.menuState)
     }
+
+    @Test("After the player moved on, the menus are the new video's")
+    func menusOfTheNextVideo() {
+        let vm = PlaybackViewModel()
+        var opened = PlaybackFixtures.video("opened")
+        opened.channelId = "UCopened"
+        vm.currentVideo = PlaybackFixtures.video("next")
+
+        let state = TVNativePlayerState(vm: vm, video: opened, settings: AppSettings())
+
+        #expect(!state.hasChannel)
+    }
+
+    @Test("Shuffle is there for a video of the queue, also once YouTube's answer for it arrived")
+    func shuffleInTheQueue() {
+        let vm = PlaybackViewModel()
+        var queued = PlaybackFixtures.video("queued")
+        queued.playlistId = CurrentQueueStore.playlistID
+        vm.currentVideo = queued
+        vm.playerInfo = PlaybackFixtures.streamlessInfo("queued", from: "iOS")
+
+        #expect(TVNativePlayerState(vm: vm, video: queued, settings: AppSettings()).queueShuffle != nil)
+    }
 }

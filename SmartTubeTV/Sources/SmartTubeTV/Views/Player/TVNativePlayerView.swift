@@ -93,7 +93,7 @@ extension PlayerView {
                 },
                 toggleQueueShuffle: { store.settings.queueShuffleEnabled.toggle() },
                 openChannel: {
-                    let channelId = vm.playerInfo?.video.channelId ?? video.channelId
+                    let channelId = vm.playerInfo?.video.channelId ?? (vm.currentVideo ?? video).channelId
                     if let channelId, !channelId.isEmpty {
                         pageOverPlayer = .channel(id: channelId)
                     }
