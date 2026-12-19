@@ -23,7 +23,7 @@ extension AuthService {
             "scope": scope,
         ])
 
-        let (data, response) = try await URLSession.shared.data(for: req)
+        let (data, response) = try await tokenSession.data(for: req)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw AuthError.deviceCodeRequestFailed
         }

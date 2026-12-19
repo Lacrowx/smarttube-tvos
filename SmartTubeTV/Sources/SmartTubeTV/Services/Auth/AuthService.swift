@@ -75,7 +75,7 @@ public final class AuthService {
     var sessionGeneration = 0
     /// The refresh in flight, shared by every path that refreshes (`sharedRefresh`).
     var refreshInFlight: Task<String, any Error>?
-    /// Session for the OAuth token endpoint and the account list; tests pass a stubbed one.
+    /// Session for the OAuth endpoints and the account list; tests pass a stubbed one.
     var tokenSession = URLSession.shared
     /// First wait before a failed refresh is tried again; doubles per failure.
     var refreshRetryDelay: TimeInterval = 1
@@ -85,7 +85,8 @@ public final class AuthService {
     private var currentDeviceCode: String?
     var currentInterval: TimeInterval = 5
     private var currentCreds: YouTubeClientCredentials?
-    private var isSigningIn: Bool = false
+    /// The sign-in whose code is still on its way. nil once it came, failed or was cancelled.
+    private var signInAttempt: UUID?
 
     public let tokenManager: TokenManager
     /// Where `.activeChannelDidChange` is posted. RootView observes `.default`.
@@ -118,24 +119,27 @@ public final class AuthService {
 
     /// Requests a device code and exposes the user_code.
     public func beginSignIn() async {
-        guard !isSigningIn else {
+        guard signInAttempt == nil else {
             authLog.notice("beginSignIn() — already in progress, ignoring duplicate call")
             return
         }
-        isSigningIn = true
-        defer { isSigningIn = false }
+        let attempt = UUID()
+        signInAttempt = attempt
+        defer { if signInAttempt == attempt { signInAttempt = nil } }
         pollTask?.cancel()
         error = nil
         pendingActivation = nil
         authLog.notice("beginSignIn() — fetching credentials…")
 
         let creds = await credentialsFetcher.credentials()
+        guard signInAttempt == attempt else { return }
         authLog.notice("Using clientId: \(creds.clientId)")
 
         do {
             let deviceResponse = try await retryWithBackoff { [self] in
                 try await requestDeviceCode(creds: creds)
             }
+            guard signInAttempt == attempt else { return }
             authLog.notice(
                 "✅ Got device code. userCode=\(deviceResponse.userCode) expiresIn=\(deviceResponse.expiresIn)s interval=\(deviceResponse.interval)s"
             )
@@ -160,12 +164,14 @@ public final class AuthService {
                     creds: creds)
             }
         } catch {
+            guard signInAttempt == attempt else { return }
             authLog.error("❌ beginSignIn error: \(String(describing: error))")
             self.error = error
         }
     }
 
     public func cancelSignIn() {
+        signInAttempt = nil
         pollTask?.cancel()
         pollTask = nil
         pendingActivation = nil
