@@ -98,7 +98,9 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func reportPlaybackStarted(
         videoId: String, cpn: String, trackingURLs: PlaybackTrackingURLs?, lengthSeconds: TimeInterval,
         startPosition: TimeInterval, final: Bool
-    ) {}
+    ) { startedWith.append(trackingURLs) }
+    /// The tracking URLs each playback record was opened with.
+    private(set) var startedWith: [PlaybackTrackingURLs?] = []
     // swiftlint:disable:next function_parameter_count
     func reportWatchtime(
         videoId: String, cpn: String, trackingURLs: PlaybackTrackingURLs?, lengthSeconds: TimeInterval,
