@@ -133,6 +133,10 @@ final class TVNativePlayerUITests: XCTestCase {
     }
 
     func testGoToChannelOpensTheChannel() throws {
+        try goToChannel()
+    }
+
+    private func goToChannel() throws {
         try showMenuButtons()
         try openMenu("More")
         let goToChannel = cell("Go to Channel")
@@ -141,6 +145,57 @@ final class TVNativePlayerUITests: XCTestCase {
         remote.press(.select)
         let channel = app.descendants(matching: .any).matching(identifier: "channel.view").firstMatch
         XCTAssertTrue(channel.waitForExistence(timeout: 15), "The channel page did not open")
+    }
+
+    /// Opens the channel's Shorts from the filter chips. The chip must keep the focus: it used to
+    /// jump to the first one.
+    private func showChannelShorts() throws {
+        try goToChannel()
+        let chip = app.buttons.matching(NSPredicate(format: "label == 'Shorts' AND hasFocus == true")).firstMatch
+        for _ in 0..<4 where !chip.exists {
+            remote.press(.right)
+            _ = chip.waitForExistence(timeout: 1.5)
+        }
+        guard chip.exists else { try captureAndFail("Focus did not reach the Shorts chip", in: app) }
+        remote.press(.select)
+        let chosen = app.buttons.matching(NSPredicate(format: "label == 'Shorts' AND isSelected == true")).firstMatch
+        XCTAssertTrue(chosen.waitForExistence(timeout: 5), "Select did not choose Shorts")
+        assertStays(chip, for: 2, "The focus left the Shorts chip")
+    }
+
+    /// Up plays the next short and Down the previous one, whether the controls show or not.
+    func testUpAndDownSwitchShortsOfAChannel() throws {
+        try showChannelShorts()
+        let short = app.focusedElement(prefix: "shorts.card.")
+        for _ in 0..<3 where !short.exists {
+            remote.press(.down)
+            _ = short.waitForExistence(timeout: 1.5)
+        }
+        guard short.exists else { try captureAndSkip("The channel's home page has no Shorts", in: app) }
+        remote.press(.select)
+
+        let position = app.staticTexts["shorts.indexLabel"].firstMatch
+        XCTAssertTrue(position.waitForExistence(timeout: 10), "The Shorts player did not open")
+        let first = position.label
+        remote.press(.up)
+        waitForLabel(of: position, "!=", first, "Up did not play the next short")
+        remote.press(.down)
+        waitForLabel(of: position, "==", first, "Down did not go back to the short before")
+
+        remote.press(.right)
+        let controls = app.descendants(matching: .any).matching(identifier: "shorts.controlsOverlay").firstMatch
+        XCTAssertTrue(controls.waitForExistence(timeout: 5), "Right did not show the controls")
+        remote.press(.up)
+        waitForLabel(of: position, "!=", first, "Up did not play the next short with the controls showing")
+
+        remote.press(.menu)
+        XCTAssertTrue(position.waitForNonExistence(timeout: 5), "Back did not close the Shorts player")
+    }
+
+    private func waitForLabel(of element: XCUIElement, _ comparison: String, _ label: String, _ message: String) {
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label \(comparison) %@", label), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 10), .completed, message)
     }
 
     /// Turns Stats for Nerds on from the More menu; the transport bar still shows afterwards.

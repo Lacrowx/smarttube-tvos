@@ -86,6 +86,8 @@ public struct ShortsPlayerView: View {
             .offset(y: slideOffset)
             // Shows between two shorts while one slides out and the next slides in.
             .background(.background)
+            // `onMoveCommand` needs the focus, and while the controls are hidden nothing else takes it.
+            .focusable()
             .onMoveCommand { direction in
                 guard !isTransitioning else { return }
                 switch direction {
