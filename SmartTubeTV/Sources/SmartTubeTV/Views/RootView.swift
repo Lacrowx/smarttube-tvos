@@ -78,6 +78,8 @@ struct MainTVTabView: View {
     @State private var settingsPath: [SettingsRoute] = []
     /// The one player presenter, for every tab.
     @State private var player = VideoPlayerPresenter()
+    @Environment(SettingsStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -101,10 +103,11 @@ struct MainTVTabView: View {
             }
         }
         .onChange(of: selectedTab) { old, _ in
-            if old == .settings {
-                settingsPath = []
-                settingsStackID = UUID()
-            }
+            if old == .settings { resetSettings() }
+        }
+        // Whoever opens the app next has to enter the PIN, also when Settings was left open.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background, store.settings.settingsPINHash != nil { resetSettings() }
         }
         // With focus in the tab bar, Back would leave the app even with a page open below it.
         .onExitCommand(perform: closeTopPage)
@@ -141,6 +144,11 @@ struct MainTVTabView: View {
         }
         #endif
         .presentsVideoPlayer(player)
+    }
+
+    private func resetSettings() {
+        settingsPath = []
+        settingsStackID = UUID()
     }
 
     /// Closes the selected tab's top page; nil at its top level, where Back leaves the app.

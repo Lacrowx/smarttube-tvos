@@ -37,6 +37,7 @@ public struct SettingsView: View {
             if old == nil, new != nil { isUnlocked = true }
         }
         // Outside the `if`, so switching between the lock and the settings doesn't close them.
+        .sheet(isPresented: $showSignIn) { SignInView() }
         .sheet(isPresented: $showGithubQR) {
             GitHubQRView()
         }
@@ -114,7 +115,6 @@ public struct SettingsView: View {
             } else {
                 settingsButton("Sign in with Google") { showSignIn = true }
                     .accessibilityIdentifier("settings.signInButton")
-                    .sheet(isPresented: $showSignIn) { SignInView() }
             }
         }
     }
