@@ -97,12 +97,17 @@ public struct PlaylistView: View {
     private var content: some View {
         ScrollView {
             header
-            VideoGrid(
-                videos: displayVideos, kind: .video(playlistId: playlistId), onSelect: play,
-                onNearEnd: { vm.loadMore() }
-            )
-            // Compact cards bring their own padding.
-            .padding(.horizontal, store.settings.compactThumbnails ? 0 : nil)
+            if displayVideos.isEmpty, !vm.isLoading {
+                // Settings hide every video.
+                emptyState
+            } else {
+                VideoGrid(
+                    videos: displayVideos, kind: .video(playlistId: playlistId), onSelect: play,
+                    onNearEnd: { vm.loadMore() }
+                )
+                // Compact cards bring their own padding.
+                .padding(.horizontal, store.settings.compactThumbnails ? 0 : nil)
+            }
             if vm.isLoading { NextPageSpinner() }
         }
         .accessibilityIdentifier("playlistView.feed")

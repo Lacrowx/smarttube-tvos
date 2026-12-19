@@ -13,6 +13,8 @@ public final class ChannelViewModel {
     public private(set) var shorts: [Video] = []
     /// The channel loaded and its Home tab lists no Shorts.
     public var hasNoShorts: Bool { list.loadedAt != nil && shorts.isEmpty }
+    /// The channel loaded, and its Videos tab has nothing Settings let through.
+    public var hasNoVideos: Bool { list.loadedAt != nil && !isLoading && displayedVideos.isEmpty }
 
     /// The channel's Videos tab, newest first. This is the only list that pages.
     public var videos: [Video] { list.videos }

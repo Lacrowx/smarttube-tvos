@@ -128,6 +128,16 @@ struct ChannelViewModelTests {
         #expect(!vm.isLoading)
     }
 
+    @Test("Only a loaded channel without videos Settings let through has none")
+    func noVideos() async {
+        let (hidden, _) = await loadedVM(
+            home: [], videosTab: VideoGroup(videos: [video("short1", isShort: true)]))
+        #expect(!hidden.hasNoVideos)
+        hidden.filter.hidesShorts = true
+        #expect(hidden.hasNoVideos)
+        #expect(!ChannelViewModel(api: MockInnerTubeAPI()).hasNoVideos)
+    }
+
     @Test("Only a loaded channel whose home page lists no Shorts has none")
     func noShorts() async {
         let mock = MockInnerTubeAPI()

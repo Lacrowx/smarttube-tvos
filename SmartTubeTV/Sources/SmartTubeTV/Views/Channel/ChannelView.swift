@@ -68,7 +68,7 @@ private struct ChannelPage: View {
             // The channel's own response is anonymous: the account's list says whether it subscribes.
             if auth.isSignedIn { await subscriptions.loadListIfNeeded(api: api) }
         }
-        .opensChannels(except: channelId)
+        .opensChannels(except: vm.channel?.id ?? channelId)
         .fullScreenCover(item: $shortsPresentation) { target in
             ShortsPlayerView(videos: target.videos, startIndex: target.startIndex, api: api)
         }
@@ -120,6 +120,12 @@ private struct ChannelPage: View {
 
                 if filter == .shorts, vm.hasNoShorts {
                     EmptyStateView(symbol: AppSymbol.stackLayers, title: "No Shorts on this channel's home page")
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                }
+
+                if filter == .all, vm.hasNoVideos {
+                    EmptyStateView(symbol: AppSymbol.stackLayers, title: "Nothing here yet")
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
                 }

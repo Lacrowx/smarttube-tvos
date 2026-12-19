@@ -117,6 +117,10 @@ public struct LibraryView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("library.chipBar")
 
+            // Above videos it scrolls with them.
+            if selectedSection == .playlists, queueVideosCount > 0, !auth.isSignedIn || vm.displayedVideos.isEmpty {
+                currentQueueRow
+            }
             Group {
                 if selectedSection == .channels {
                     if vm.channels.isEmpty && vm.isAwaitingContent {
