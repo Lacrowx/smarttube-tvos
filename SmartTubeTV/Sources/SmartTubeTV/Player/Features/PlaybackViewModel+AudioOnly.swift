@@ -31,11 +31,12 @@ extension PlaybackViewModel {
         if isAudioOnlyMode {
             // Overlay shows immediately via isAudioOnlyMode = true.
             // Attempt stream swap in background; failure does NOT revert the overlay.
-            session.run { [weak self, load = session] in
+            session.run(.audioOnly) { [weak self, load = session] in
                 guard let self else { return }
                 await self.loadAudioOnlyItemIfEnabled(for: load, seekTo: savedTime, liveToggle: true)
             }
         } else {
+            session.work[.audioOnly]?.cancel()
             // Only go back if we actually swapped to an audio-only stream;
             // otherwise the video is still playing.
             if route?.audioOnly == true {
@@ -119,7 +120,12 @@ extension PlaybackViewModel {
         if load.route?.audioOnly != true { load.videoItemBeforeAudioOnly = player.currentItem }
         load.route?.audioOnly = true
         load.audioOnlyStream = stream
-        install(item, for: load) { [weak self] in
+        install(item, for: load) {
+            // A quality change still under way ends here: its item isn't the player's any more, or
+            // would take the audio's place.
+            load.work[.qualitySwitch]?.cancel()
+            load.isQualityChangePending = false
+        } then: { [weak self] in
             self?.audioItem(item, for: load, startedAt: seekTime, liveToggle: liveToggle, became: $0)
         }
 

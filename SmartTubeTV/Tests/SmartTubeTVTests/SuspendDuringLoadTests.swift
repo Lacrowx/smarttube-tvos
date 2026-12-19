@@ -69,7 +69,7 @@ extension CurrentQueueStoreSharedSuites {
             let qualitySwitch = Task<Void, Never> { for await _ in gate {} }
             vm.session.backgroundUpgradeTask = upgrade
             vm.itemObserverTask = itemObserver
-            vm.qualityManager.qualityTask = qualitySwitch
+            vm.session.work[.qualitySwitch] = qualitySwitch
 
             vm.suspend()
 

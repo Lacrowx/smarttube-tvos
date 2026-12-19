@@ -196,7 +196,7 @@ extension PlaybackViewModel {
     private func play(_ answer: LoadAnswer, for load: PlaybackSession) async throws {
         let info = answer.info
         if let playlist = info.hlsURL, answer.source != .visionOS {
-            load.run { await self.filterMenu(of: load, to: playlist, of: info) }
+            load.run(.menu) { await self.filterMenu(of: load, to: playlist, of: info) }
         }
         // Settings → video codec (VP9 / AV1): try before the regular path, which caps at 1080p H.264.
         if await tryTVPreferredCodecPlayback(for: load) { return }

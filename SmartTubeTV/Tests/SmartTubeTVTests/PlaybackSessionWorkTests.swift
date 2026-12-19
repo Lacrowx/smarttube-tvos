@@ -6,18 +6,33 @@ import Testing
 @Suite("The work of a load")
 @MainActor
 struct PlaybackSessionWorkTests {
-    @Test("A finished task is let go, one that still runs ends with the load")
-    func otherTasks() async {
+    @Test("A load knows which of its tasks still run, and they end with it")
+    func running() async {
         let load = PlaybackSession()
         let gate = Gate()
         await gate.hold("running")
-        let running = load.run { await gate.pass("running") }
-        await load.run {}.value
-        #expect(load.otherTasks.count == 1)
+        let running = load.run(.phase2) { await gate.pass("running") }
+        await load.run(.audioOnly) {}.value
+        #expect(load.isRunning(.phase2))
+        #expect(!load.isRunning(.audioOnly))
 
         load.end()
         #expect(running.isCancelled)
-        #expect(load.otherTasks.isEmpty)
+        #expect(!load.isRunning(.phase2))
+        await gate.release("running")
+    }
+
+    @Test("A page over the player stops every task but those that can't start playback")
+    func suspended() async {
+        let load = PlaybackSession()
+        let gate = Gate()
+        await gate.hold("running")
+        for kind in PlaybackSession.Work.allCases { load.run(kind) { await gate.pass("running") } }
+
+        load.suspend()
+
+        let goingOn = load.work.filter { !$0.value.isCancelled }.keys
+        #expect(Set(goingOn) == [.phase2, .duration, .stalls, .menu])
         await gate.release("running")
     }
 

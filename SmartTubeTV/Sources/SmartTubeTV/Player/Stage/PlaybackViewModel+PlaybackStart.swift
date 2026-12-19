@@ -25,7 +25,9 @@ extension PlaybackViewModel {
         // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure. The
         // audio starts where the load resumes: the saved position `item` hasn't applied yet,
         // else where `item` already is.
+        load.isStarting = true
         await loadAudioOnlyItemIfEnabled(for: load, seekTo: load.savedPositionToRestore ?? load.currentTime)
+        load.isStarting = false
         // The audio stream took the position over; `item`, now replaced, never applies it.
         if load.route?.audioOnly == true { load.savedPositionToRestore = nil }
         // Stopped meanwhile, `item` stays parked for a re-open and keeps its route's helpers.

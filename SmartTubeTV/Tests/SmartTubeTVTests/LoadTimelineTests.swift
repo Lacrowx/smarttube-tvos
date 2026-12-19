@@ -54,8 +54,8 @@ struct LoadTimelineTests {
         vm.currentVideo = PlaybackFixtures.video("v")
         let replaced = vm.session
         vm.session = PlaybackSession(of: PlaybackFixtures.video("v"), generation: 1)
-        await replaced.run { replaced.logStep("late") }.value
-        await vm.session.run { [load = vm.session] in load.logStep("current") }.value
+        await replaced.run(.retry) { replaced.logStep("late") }.value
+        await vm.session.run(.retry) { [load = vm.session] in load.logStep("current") }.value
         vm.logStep("outside a task")
         #expect(vm.session.timeline.steps.map(\.text) == ["current", "outside a task"])
     }

@@ -156,6 +156,26 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
+        @Test("Turning audio-only on while a picked quality loads ends that change")
+        func audioOnlyDuringSwitch() async throws {
+            let player = ScriptedPlayer(items: [.ready, .neverReady, .ready], passing: [])
+            let vm = player.vm
+            try await PlayerRoute.audioOnly.prepare(player, videoId: videoId)
+            vm.isAudioOnlyMode = false
+            vm.load(video: video)
+            await waitUntil { !vm.isLoading }
+            vm.selectFormat(try pick720())
+            _ = try await player.statuses.item(2)
+            try #require(vm.isQualityChangePending)
+
+            vm.toggleAudioOnlyLive()
+            let audio = try await player.statuses.item(3)
+
+            #expect(vm.player.currentItem === audio)
+            #expect(!vm.isQualityChangePending)
+            vm.close()
+        }
+
         // MARK: Quality of separate files
 
         @Test("A picked quality of separate files builds a new composition")
@@ -224,7 +244,7 @@ extension CurrentQueueStoreSharedSuites {
             let (player, lower) = try await playingFiles()
             await player.tracks.gate.hold("tracks 2")
             player.vm.selectFormat(lower)
-            let change = player.vm.qualityManager.qualityTask
+            let change = player.vm.session.work[.qualitySwitch]
             await player.tracks.gate.arrival(at: "tracks 2")
 
             await player.loadNext()
@@ -240,7 +260,7 @@ extension CurrentQueueStoreSharedSuites {
         func fileSwitchReplacedWhileItemLoads() async throws {
             let (player, lower) = try await playingFiles()
             player.vm.selectFormat(lower)
-            let change = player.vm.qualityManager.qualityTask
+            let change = player.vm.session.work[.qualitySwitch]
             let item = try await player.statuses.item(2)
 
             await player.loadNext()
@@ -288,6 +308,27 @@ extension CurrentQueueStoreSharedSuites {
             let restarted = try await player.statuses.item(route.itemCount * 2)
             #expect(restarted !== item)
             #expect(vm.player.currentItem === restarted)
+            vm.close()
+        }
+
+        @Test("A page over the player while a ready video still looks for its audio stream: loaded again too")
+        func suspendWhileAudioIsLookedFor() async throws {
+            let player = ScriptedPlayer(items: [.ready], passing: [])
+            let vm = player.vm
+            try await PlayerRoute.clientHLS.prepare(player, videoId: videoId)
+            vm.isAudioOnlyMode = true
+            await player.api.hold("AndroidVR \(videoId)")
+            vm.load(video: video)
+            let load = vm.session.loadTask
+            await player.api.requestArrived("AndroidVR \(videoId)")
+            try #require(!vm.isLoading)
+
+            vm.suspend()
+            await player.api.release("AndroidVR \(videoId)")
+            await load?.value
+
+            #expect(!vm.isPlaying && vm.player.rate == 0)
+            #expect(vm.restartLoadStoppedBySuspend())
             vm.close()
         }
 
@@ -408,7 +449,7 @@ extension CurrentQueueStoreSharedSuites {
             let (player, lower) = try await playingFiles()
             await player.tracks.gate.hold("tracks 2")
             player.vm.selectFormat(lower)
-            let pick = player.vm.qualityManager.qualityTask
+            let pick = player.vm.session.work[.qualitySwitch]
             await player.tracks.gate.arrival(at: "tracks 2")
 
             await reopen(player, during: pick) { await player.tracks.gate.release("tracks 2") }

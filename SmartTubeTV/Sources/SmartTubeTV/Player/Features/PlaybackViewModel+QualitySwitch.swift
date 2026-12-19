@@ -17,6 +17,7 @@ extension PlaybackViewModel {
         let load = session
         let picked = format.map { "\($0.qualityLabel) (\($0.codecShortLabel)) \($0.width)×\($0.height)@\($0.fps)fps" }
         load.logStep("[quality] picked \(picked ?? "Auto")")
+        load.work[.qualitySwitch]?.cancel()
         let quality = load.quality.pick(format)
         if load.route?.capsQualityInPlace == true, let item = player.currentItem {
             // Its playlist holds every height; a reload only accepts MP4 or YouTube's HLS.
@@ -25,7 +26,7 @@ extension PlaybackViewModel {
             reloadHLS(of: load, in: quality, upTo: quality.maxHeight, seekTo: load.currentTime)
         } else {
             let position = load.currentTime
-            load.quality.qualityTask = load.run { [weak self] in
+            load.run(.qualitySwitch) { [weak self] in
                 await self?.switchFiles(of: load, to: format, seekTo: position)
             }
         }

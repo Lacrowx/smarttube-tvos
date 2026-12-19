@@ -68,7 +68,7 @@ extension CurrentQueueStoreSharedSuites {
             let (gate, opener) = AsyncStream.makeStream(of: Void.self)
             let stale = Box()
 
-            let staleTask = load.run {
+            let staleTask = load.run(.retry) {
                 for await _ in gate { break }
                 stale.value = vm.isCurrentLoad(load)
             }
@@ -101,9 +101,9 @@ extension CurrentQueueStoreSharedSuites {
             let (gate, opener) = AsyncStream.makeStream(of: Void.self)
             let nested = Box()
 
-            let staleTask = load.run {
+            let staleTask = load.run(.retry) {
                 for await _ in gate { break }
-                await load.run { nested.value = vm.isCurrentLoad(load) }.value
+                await load.run(.upgrade) { nested.value = vm.isCurrentLoad(load) }.value
             }
             // What the same-video re-open of a parked item does.
             load.cancelTasks()
@@ -125,7 +125,7 @@ extension CurrentQueueStoreSharedSuites {
             vm.session = PlaybackSession(of: PlaybackFixtures.video("v"), generation: 1)
             vm.session.savedPositionToRestore = 600
 
-            await replaced.run {
+            await replaced.run(.retry) {
                 await vm.retryWith403Recovery(for: replaced, originalError: nil)
                 await vm.reloadInPlace(for: replaced, originalError: nil)
             }.value
@@ -147,13 +147,13 @@ extension CurrentQueueStoreSharedSuites {
             vm.session = PlaybackSession(of: first, generation: 1)
             let started = Box()
 
-            await load.run {
+            await load.run(.retry) {
                 started.value = await vm.didStartPlayback(parked, for: load, info: info, route: route)
             }.value
             #expect(started.value == true, "stopped, but the item is still the player's")
 
             vm.player.replaceCurrentItem(with: AVPlayerItem(asset: AVMutableComposition()))
-            await load.run {
+            await load.run(.retry) {
                 started.value = await vm.didStartPlayback(parked, for: load, info: info, route: route)
             }.value
             #expect(started.value == false)

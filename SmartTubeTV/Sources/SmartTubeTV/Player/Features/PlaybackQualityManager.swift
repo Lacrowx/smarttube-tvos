@@ -24,20 +24,12 @@ final class PlaybackQualityManager {
     var availableFormats: [VideoFormat] = []
     var hlsVariantURLs: [Int: URL] = [:]
     var hasAppliedH264Cap: Bool = false
-    /// Builds the files of a picked quality.
-    @ObservationIgnored var qualityTask: Task<Void, Never>?
 
-    /// Ends the change under way.
-    func cancel() {
-        qualityTask?.cancel()
-        qualityTask = nil
-        hasAppliedH264Cap = false
-    }
+    /// The change under way has ended.
+    func cancel() { hasAppliedH264Cap = false }
 
-    /// Notes the user's pick (nil for Auto) and returns its quality tier. Ends an earlier change.
+    /// Notes the user's pick (nil for Auto) and returns its quality tier.
     func pick(_ format: VideoFormat?) -> AppSettings.VideoQuality {
-        qualityTask?.cancel()
-        qualityTask = nil
         selectedFormat = format
         pendingQualityLabel = format?.qualityLabel ?? ""
         let quality = format.map(Self.tier) ?? .auto

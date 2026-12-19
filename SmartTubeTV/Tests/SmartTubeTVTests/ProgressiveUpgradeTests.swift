@@ -66,7 +66,7 @@ struct ProgressiveUpgradeTests {
                     endCards: [])))
         let vm = PlaybackFixtures.player(api: api)
         vm.currentVideo = first
-        let upgrade = vm.session.run { [load = vm.session] in await vm.upgradeToAdaptive(for: load) }
+        let upgrade = vm.session.run(.upgrade) { [load = vm.session] in await vm.upgradeToAdaptive(for: load) }
         // Set just before the upgrade opens its files.
         await waitUntil { vm.isQualityChangePending }
 

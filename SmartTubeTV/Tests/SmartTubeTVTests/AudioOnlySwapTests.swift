@@ -33,7 +33,7 @@ extension CurrentQueueStoreSharedSuites {
             vm.playerInfo = PlaybackFixtures.streamlessInfo(first.id, from: "iOS")
             vm.route = PlaybackRoute(.regular(hls: true))
             vm.isAudioOnlyMode = true
-            let swap = vm.session.run { await vm.loadAudioOnlyItemIfEnabled(liveToggle: true) }
+            let swap = vm.session.run(.audioOnly) { await vm.loadAudioOnlyItemIfEnabled(liveToggle: true) }
             await api.requestArrived("AndroidVR \(first.id)")
             return (vm, swap)
         }
@@ -66,6 +66,20 @@ extension CurrentQueueStoreSharedSuites {
             #expect(!vm.isAudioOnlyMode)
             #expect(vm.player.currentItem == nil)
             #expect(vm.route?.audioOnly == false)
+        }
+
+        @Test("An audio file that opens under a page over the player starts nothing; the way back loads again")
+        func swapUnderAPageStartsNothing() async throws {
+            let api = FakePlaybackAPI()
+            let (vm, swap) = try await playerSwappingToAudio(api: api)
+
+            vm.suspend()
+            await api.release("AndroidVR \(first.id)")
+            await swap.value
+
+            #expect(vm.player.currentItem == nil)
+            #expect(vm.restartLoadStoppedBySuspend())
+            vm.close()
         }
 
         @Test("Turning audio-only off right before another video starts doesn't bring the last one back")

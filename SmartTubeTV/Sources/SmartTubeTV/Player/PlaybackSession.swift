@@ -171,7 +171,10 @@ final class PlaybackSession {
     @ObservationIgnored var trackingInputs: TrackingInputs?
     /// Phase 2 has been started: once per load.
     @ObservationIgnored var startedPhase2 = false
-    /// `suspend()` stopped this load, a reload or a quality change before its item played.
+    /// The item is ready, but audio-only still looks for the stream to play instead.
+    @ObservationIgnored var isStarting = false
+    /// `suspend()` stopped this load, a reload, a quality change or the swap to audio before its
+    /// item played.
     @ObservationIgnored var stoppedBySuspend = false
     /// A reload of a video whose item failed while paused: the new item stays paused.
     @ObservationIgnored var startsPaused = false
@@ -192,7 +195,7 @@ final class PlaybackSession {
     /// load has not ended.
     var isCurrent: Bool { !Task.isCancelled && !hasEnded }
     /// What a load has running at most one of: starting another ends it.
-    enum Work {
+    enum Work: CaseIterable {
         /// The load itself (`loadAsync`).
         case load
         /// The fallback cascade or a reload.
@@ -211,11 +214,25 @@ final class PlaybackSession {
         case duration
         /// Watches the playing item for stalls (`PlaybackViewModel.observeStalls(of:for:)`).
         case stalls
+        /// Cuts the quality menu to what the HLS stream has.
+        case menu
+        /// Plays the files of a picked quality.
+        case qualitySwitch
+        /// Swaps to the audio stream after audio-only was turned on.
+        case audioOnly
+
+        /// Goes on while a page covers the player: it starts no playback.
+        fileprivate var goesOnUnderPage: Bool {
+            switch self {
+            case .phase2, .duration, .stalls, .menu: true
+            case .load, .retry, .upgrade, .prefetch, .itemOutcome, .qualitySwitch, .audioOnly: false
+            }
+        }
     }
     /// The last task of each kind, also once it is finished.
     @ObservationIgnored var work: [Work: Task<Void, Never>] = [:]
-    /// The other tasks that still run.
-    @ObservationIgnored private(set) var otherTasks: [Int: Task<Void, Never>] = [:]
+    /// The number of the task of each kind that still runs.
+    @ObservationIgnored private var running: [Work: Int] = [:]
     @ObservationIgnored private var lastTaskNumber = 0
 
     init(
@@ -240,7 +257,7 @@ final class PlaybackSession {
 
     /// Starts the load itself, also from a task `load()` has just ended (autoplay's).
     func start(_ operation: @escaping @MainActor () async -> Void) {
-        work[.load] = task(operation)
+        begin(.load, operation)
     }
 
     /// Starts a task that works for this load and ends with it. Started once the load has ended, or
@@ -248,31 +265,32 @@ final class PlaybackSession {
     /// - Parameter kind: ends the last task of that kind, which may be the one running now.
     @discardableResult
     func run(
-        _ kind: Work? = nil, priority: TaskPriority? = nil, _ operation: @escaping @MainActor () async -> Void
+        _ kind: Work, priority: TaskPriority? = nil, _ operation: @escaping @MainActor () async -> Void
     ) -> Task<Void, Never> {
-        lastTaskNumber += 1
-        let number = lastTaskNumber
-        let task = task(priority: priority) { [weak self] in
-            await operation()
-            self?.otherTasks[number] = nil
-        }
-        if Task.isCancelled || hasEnded { task.cancel() }
-        if let kind {
-            work[kind]?.cancel()
-            work[kind] = task
-        } else {
-            otherTasks[number] = task
-        }
+        // Before the last task of the kind ends: that may be the one running now.
+        let endsAtOnce = Task.isCancelled || hasEnded
+        let task = begin(kind, priority: priority, operation)
+        if endsAtOnce { task.cancel() }
         return task
     }
 
-    private func task(
-        priority: TaskPriority? = nil, _ operation: @escaping @MainActor () async -> Void
+    @discardableResult
+    private func begin(
+        _ kind: Work, priority: TaskPriority? = nil, _ operation: @escaping @MainActor () async -> Void
     ) -> Task<Void, Never> {
-        Task(priority: priority) { @MainActor [label] in
+        lastTaskNumber += 1
+        let number = lastTaskNumber
+        let task = Task(priority: priority) { @MainActor [weak self, label] in
             await LoadGeneration.$current.withValue(label) { await operation() }
+            if self?.running[kind] == number { self?.running[kind] = nil }
         }
+        work[kind]?.cancel()
+        work[kind] = task
+        running[kind] = number
+        return task
     }
+
+    func isRunning(_ kind: Work) -> Bool { running[kind] != nil && work[kind]?.isCancelled == false }
 
     /// Waits for what becomes of `item`, which the player got for this load.
     func outcome(of item: AVPlayerItem, in environment: PlaybackEnvironment) async -> InstallOutcome {
@@ -318,11 +336,10 @@ final class PlaybackSession {
         wasPlayingBeforeSuspend = isPlaying
         isPlaying = false
         // What is stopped here before its item played never finishes: returning starts it again.
-        stoppedBySuspend = isLoading || isQualityChangePending
+        stoppedBySuspend =
+            isLoading || isQualityChangePending || isStarting || isRunning(.audioOnly) || isRunning(.itemOutcome)
         // Late @Observable writes crash ("No Observable object of type SettingsStore found") after dismiss.
-        // Each of these can start playback under the page: the upgrade and a quality switch
-        // replace the item, the item's own handlers start a reload.
-        for kind in [Work.load, .retry, .upgrade, .prefetch, .itemOutcome] { work[kind]?.cancel() }
+        for (kind, task) in work where !kind.goesOnUnderPage { task.cancel() }
         cancelChange()
     }
 
@@ -376,7 +393,6 @@ final class PlaybackSession {
 
     /// Cancels every task this load started.
     func cancelTasks() {
-        for task in Array(work.values) + Array(otherTasks.values) { task.cancel() }
-        otherTasks = [:]
+        for task in work.values { task.cancel() }
     }
 }
