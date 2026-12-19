@@ -18,10 +18,10 @@ test_default=600
 
 git ls-files -z --cached --others --exclude-standard -- '*.swift' |
     while IFS= read -r -d '' f; do
-        [ -f "$f" ] && printf '%s\t%s\n' "$(wc -l < "$f" | tr -d ' ')" "$f"
+        if [ -f "$f" ]; then printf '%s\t%s\n' "$(wc -l < "$f" | tr -d ' ')" "$f"; fi
     done |
     awk -F'\t' -v caps="$caps" -v default="$default" -v test_default="$test_default" '
-        FNR == NR {
+        FILENAME == caps {
             if ($0 ~ /^[[:space:]]*(#|$)/) next
             if (!match($0, /^[0-9]+ /)) { printf "%s:%d: expected `<max lines> <path>`\n", caps, FNR; bad = 1; next }
             path = substr($0, RLENGTH + 1)
