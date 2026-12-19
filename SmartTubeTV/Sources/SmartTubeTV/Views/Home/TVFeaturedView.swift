@@ -91,7 +91,7 @@ struct TVFeaturedView: View {
         .onChange(of: isFocused) { _, focused in
             if focused { onFocusEnter() }
         }
-        .task(id: isFocused || isPaused) {
+        .task(id: isFocused || isPaused ? 0 : items.count) {
             // Auto-advance only while focus is elsewhere and no player is open.
             guard !isFocused, !isPaused, items.count > 1 else { return }
             while !Task.isCancelled {
