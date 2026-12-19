@@ -99,15 +99,19 @@ extension View {
 
 // MARK: - TVChipButtonStyle
 //
-// The one definition of a chip-bar chip on tvOS: glass, with the selected chip in the
-// prominent accent glass, so focused and selected look different in both themes.
+// The one definition of a chip-bar chip on tvOS: glass, with the selected chip tinted in the
+// accent colour, so focused and selected look different in both themes.
 
 struct TVChipButtonStyle: PrimitiveButtonStyle {
     let isSelected: Bool
+    @Environment(SettingsStore.self) private var store
 
     func makeBody(configuration: Configuration) -> some View {
-        // `GlassButtonStyle(_ glass:)` (one style with a tint) needs tvOS 26.1.
-        if isSelected {
+        // Two button styles would make a chosen chip a new view, which loses its focus.
+        if #available(tvOS 26.1, *) {
+            let tint = isSelected ? store.settings.accentColor.resolved : nil
+            Button(configuration).buttonStyle(GlassButtonStyle(.regular.tint(tint)))
+        } else if isSelected {
             Button(configuration).buttonStyle(TVProminentGlassButtonStyle())
         } else {
             Button(configuration).buttonStyle(.glass)
