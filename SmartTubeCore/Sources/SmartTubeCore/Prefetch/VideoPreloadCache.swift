@@ -29,7 +29,7 @@ public actor VideoPreloadCache {
     // with `configure(api:)` (its token, 401 refresher and visitorData); until then the
     // cache uses its own, signed out. Tests inject via init.
 
-    var api: InnerTubeAPI
+    private(set) var api: InnerTubeAPI
     let sponsorBlock: SponsorBlockService
     let deArrow: DeArrowService
 
@@ -62,7 +62,7 @@ public actor VideoPreloadCache {
 
     // MARK: - Sub-caches (keyed by videoId)
 
-    var playerInfoCache: [String: CacheEntry<PlayerInfo>] = [:]
+    private(set) var playerInfoCache: [String: CacheEntry<PlayerInfo>] = [:]
     private var trackingCache: [String: CacheEntry<PlaybackTrackingURLs?>] = [:]
     private var nextInfoCache: [String: CacheEntry<NextInfo>] = [:]
     private var endCardsCache: [String: CacheEntry<[EndCard]>] = [:]
@@ -85,7 +85,7 @@ public actor VideoPreloadCache {
 
     var inFlightPlayerFetches: [String: Task<PlayerInfo?, Never>] = [:]
     /// Bumped by `evictAuthSensitiveData`: fetches begun for the previous account drop their answer.
-    var authGeneration = 0
+    private(set) var authGeneration = 0
 
     // MARK: - Priority queue + worker pool
     //

@@ -1,6 +1,5 @@
 import AVKit
 import SmartTubeCore
-import os
 
 private let nativeLog = AppLogger(category: "NativePlayer")
 

@@ -94,7 +94,7 @@ public final class TVHomeFeedViewModel {
     /// Bumped by every `load()`. Work started for an earlier load (a Recommended page, Continue
     /// Watching, a subscription refetch) checks it after each request and drops its answer:
     /// it may carry an old continuation token or the previous account's videos.
-    var loadGeneration = 0
+    private(set) var loadGeneration = 0
     private var observerTasks: [Task<Void, Never>] = []
 
     public init(
