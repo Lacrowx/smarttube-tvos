@@ -117,6 +117,8 @@ extension PlaybackViewModel {
         guard (try? await asset.load(.isPlayable)) == true, swapsToAudio(for: load) else { return false }
 
         let item = AVPlayerItem(asset: asset)
+        // The video played on while the audio file opened.
+        let startTime = liveToggle && load.currentTime > 0 ? load.currentTime : seekTime
         if load.route?.audioOnly != true { load.videoItemBeforeAudioOnly = player.currentItem }
         load.route?.audioOnly = true
         load.audioOnlyStream = stream
@@ -126,7 +128,7 @@ extension PlaybackViewModel {
             load.work[.qualitySwitch]?.cancel()
             load.isQualityChangePending = false
         } then: { [weak self] in
-            self?.audioItem(item, for: load, startedAt: seekTime, liveToggle: liveToggle, became: $0)
+            self?.audioItem(item, for: load, startedAt: startTime, liveToggle: liveToggle, became: $0)
         }
 
         audioOnlyLog.notice("Audio-only: loaded \(stream.url.logDescription)")
@@ -141,8 +143,7 @@ extension PlaybackViewModel {
         case .ready:
             load.logStep("✅ [audio-only] ready")
             if startTime > 0 { seek(to: startTime) }
-            player.rate = Float(effectivePlaybackSpeed)
-            load.isPlaying = true
+            if load.isPlaying { player.rate = Float(effectivePlaybackSpeed) }
             load.audio.loadAudioTracks(from: item)
             load.isLoading = false
         case .failed, .timedOut:
@@ -169,13 +170,15 @@ extension PlaybackViewModel {
 
     /// Puts the video's own item back in place of the audio item, at `time`: whatever route
     /// played it (another source's streams, VP9 or AV1 have no HLS to reload), at its quality.
-    /// Only without that item (it failed) does YouTube's HLS stream reload. An item replaced
-    /// before it was ready still has to end the load and leave its fast-start quality.
+    /// Only without that item (it failed) does YouTube's HLS stream reload, or the whole video
+    /// when it has none. An item replaced before it was ready still has to end the load and leave
+    /// its fast-start quality.
     private func returnToVideo(of load: PlaybackSession, at time: TimeInterval) {
         guard let videoItem = load.videoItemBeforeAudioOnly,
             environment.itemStatuses.status(of: videoItem) != .failed
         else {
-            if load.isLoading {
+            if load.isLoading || load.playerInfo?.hlsURL == nil {
+                load.startsPaused = !load.isLoading && !load.isPlaying
                 load.savedPositionToRestore = time
                 reloadAfterPrimaryFailure(of: load, error: load.videoItemBeforeAudioOnly?.error)
             } else {

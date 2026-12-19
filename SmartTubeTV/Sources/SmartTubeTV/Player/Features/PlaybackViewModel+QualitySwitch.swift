@@ -19,7 +19,9 @@ extension PlaybackViewModel {
         load.logStep("[quality] picked \(picked ?? "Auto")")
         load.work[.qualitySwitch]?.cancel()
         let quality = load.quality.pick(format)
-        if load.route?.capsQualityInPlace == true, let item = player.currentItem {
+        if load.route?.audioOnly == true {
+            setQuality(upTo: quality.maxHeight, ofVideoBehindAudioOf: load)
+        } else if load.route?.capsQualityInPlace == true, let item = player.currentItem {
             // Its playlist holds every height; a reload only accepts MP4 or YouTube's HLS.
             item.capResolution(at: quality.maxHeight)
         } else if load.playerInfo?.hlsURL != nil {
@@ -32,6 +34,18 @@ extension PlaybackViewModel {
         }
         // The periodic tick may not fire while the replacement item loads.
         if statsForNerdsVisible { updateStatsSnapshot() }
+    }
+
+    /// Audio-only plays: the pick is for when the video comes back.
+    private func setQuality(upTo height: Int?, ofVideoBehindAudioOf load: PlaybackSession) {
+        if load.route?.capsQualityInPlace == true {
+            load.videoItemBeforeAudioOnly?.capResolution(at: height)
+        } else if let policy = load.stream?.hls?.policy {
+            load.videoItemBeforeAudioOnly?.capQuality(at: policy.cappedHeight(requested: height))
+        } else {
+            // Separate files: the way back loads the picked ones.
+            load.videoItemBeforeAudioOnly = nil
+        }
     }
 
     // MARK: - An HLS stream
