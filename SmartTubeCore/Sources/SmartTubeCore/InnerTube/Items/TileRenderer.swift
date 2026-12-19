@@ -102,7 +102,7 @@ struct TileRenderer {
         }).first {
             return id
         }
-        guard let subtitle = menuSubtitle, let at = subtitle.firstIndex(of: "@")
+        guard let subtitle = menuSubtitle, let at = subtitle.lastIndex(of: "@")
         else { return nil }
         return subtitle[at...].components(separatedBy: .whitespacesAndNewlines).first
     }

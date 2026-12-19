@@ -36,6 +36,12 @@ struct JSONNodeTests {
         #expect(answer["null"].object == nil)
     }
 
+    @Test("the largest image, with the scheme YouTube leaves out")
+    func imageWithoutScheme() throws {
+        let sizes = try node(#"[{"url": "//yt3.example/s"}, {"url": "//yt3.example/l"}]"#)
+        #expect(sizes.lastImageURL?.absoluteString == "https://yt3.example/l")
+    }
+
     @Test("a text is its simpleText or its joined runs; a view model has a content")
     func texts() throws {
         #expect(try node(#"{"simpleText": "a"}"#).text == "a")

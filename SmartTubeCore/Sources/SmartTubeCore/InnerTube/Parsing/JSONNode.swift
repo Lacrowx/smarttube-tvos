@@ -98,7 +98,7 @@ extension JSONNode {
     var viewModelImages: JSONNode { self["sources"].exists ? self["sources"] : self["thumbnails"] }
 
     /// A list of image sizes: the last one, the largest.
-    var lastImageURL: URL? { list.last?["url"].url }
+    var lastImageURL: URL? { list.last?["url"].httpsURL }
 
     /// A list of image sizes: whether one is taller than wide.
     var hasPortraitImage: Bool {

@@ -38,6 +38,13 @@ struct CardChannelParsingTests {
         #expect(try video(menuTile).channelId == "UCsome")
     }
 
+    @Test("A TV tile's menu without an ID: the @handle, not an @ in the name")
+    func tileMenuHandle() throws {
+        let tile = menuTile.replacingOccurrences(of: "UCsome", with: "FElibrary")
+            .replacingOccurrences(of: "Some Channel •", with: "Live @ Home •")
+        #expect(try video(tile).channelId == "@somechannel")
+    }
+
     @Test("The channels read from subscription tiles have the same ID")
     func subscribedChannels() throws {
         let response = try #require(

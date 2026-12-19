@@ -122,9 +122,10 @@ extension InnerTubeAPI {
         }.compactMap { $0["content"].find { NextPage.token(in: $0) } }.first
     }
 
-    /// The token of the WEB menu's feedback item with this icon.
+    /// The token of the WEB menu's feedback item with this icon. Only the video's own menu: a related
+    /// video's would hide that one.
     nonisolated func parseFeedbackToken(iconType: String, from json: [String: Any]) -> String? {
-        JSONNode(json).find { object in
+        JSONNode(json)["contents", "twoColumnWatchNextResults", "results"].find { object in
             let item = object["menuServiceItemRenderer"]
             guard item["icon", "iconType"].string == iconType else { return nil }
             return item["serviceEndpoint", "feedbackEndpoint", "feedbackToken"].string
