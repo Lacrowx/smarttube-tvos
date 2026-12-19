@@ -66,6 +66,7 @@ public final class LibraryViewModel {
     private var observerTasks: [Task<Void, Never>] = []
 
     private static let fetchTimeout: Duration = .seconds(20)
+    private static let avatarRequestsAtOnce = 6
 
     public init(
         api: any InnerTubeAPIProtocol, section: Section = .subscriptions,
@@ -228,18 +229,20 @@ public final class LibraryViewModel {
 
     // MARK: - Channel avatars
 
-    /// The subscription list has no avatars: each channel's About tab gives one. Requests run
-    /// at once; avatars are filled in as they arrive.
+    /// The subscription list has no avatars: each channel's About tab gives one. A few requests run
+    /// at once, not one for each of hundreds of channels; avatars are filled in as they arrive.
     private func enrichChannelAvatars() async {
-        let missing = channels.filter { $0.thumbnailURL == nil }.map(\.id)
-        guard !missing.isEmpty else { return }
+        var missing = channels.filter { $0.thumbnailURL == nil }.map(\.id)[...]
         let api = self.api
         await withTaskGroup(of: (String, URL?).self) { group in
-            for channelId in missing {
+            func requestNext() {
+                guard let channelId = missing.popFirst() else { return }
                 group.addTask { (channelId, try? await api.fetchChannelThumbnailURL(channelId: channelId)) }
             }
+            for _ in 0..<Self.avatarRequestsAtOnce { requestNext() }
             for await (channelId, url) in group {
                 guard !Task.isCancelled else { return }
+                requestNext()
                 guard let url, let index = channels.firstIndex(where: { $0.id == channelId }) else { continue }
                 list.channels[index].thumbnailURL = url
             }
@@ -293,9 +296,13 @@ public final class LibraryViewModel {
                 channel.isSubscribed = true
                 list.channels.insert(channel, at: 0)
             }
-        case .subscriptions where !subscribed:
-            list.removeVideos { $0.channelId == channelId }
-        default:
+        case .subscriptions:
+            if subscribed {
+                reload()
+            } else {
+                list.removeVideos { $0.channelId == channelId }
+            }
+        case .history, .playlists:
             break
         }
     }

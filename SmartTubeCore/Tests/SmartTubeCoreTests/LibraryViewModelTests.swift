@@ -280,6 +280,20 @@ struct LibraryViewModelTests {
         #expect(vm.loadTask == load, "an unfollowed channel leaves in place, without a reload")
     }
 
+    @Test("signed in, subscribing while Subscriptions is open fetches the channel's videos")
+    func subscribingReloadsSubscriptions() async {
+        let mock = MockInnerTubeAPI()
+        let vm = subscriptionsVM(mock)
+        await vm.updateAuthToken("token")
+        await vm.loadTask?.value
+        mock.calls = []
+
+        vm.applySubscriptionChange(channelId: "UCnew", subscribed: true, channel: nil)
+        await vm.loadTask?.value
+
+        #expect(mock.calls.map(\.method) == ["fetchSubscriptions"])
+    }
+
     @Test("clearing this device's history empties the open History section")
     func clearedHistory() async {
         let history = emptyLocalHistory()
