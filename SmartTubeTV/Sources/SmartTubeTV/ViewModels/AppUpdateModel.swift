@@ -159,8 +159,10 @@ final class AppUpdateModel {
         else { return }
         do {
             let app = try await server.installedApp(bundleID: bundleID, tvAddress: tvAddress())
+            let channel = channel
             try await server.follow(channel, app: app)
-            defaults.removeObject(forKey: Key.channelUnsynced)
+            // Another one chosen meanwhile is still to be told.
+            if channel == self.channel { defaults.removeObject(forKey: Key.channelUnsynced) }
         } catch {
             updateLog.error("atvloadly didn't take the update channel: \(error)")
         }
