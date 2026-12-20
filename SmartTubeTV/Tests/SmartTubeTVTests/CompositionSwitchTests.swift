@@ -25,7 +25,7 @@ struct CompositionSwitchTests {
     }
 
     private func result(_ format: VideoFormat?, in info: PlayerInfo) -> String {
-        switch CompositionSwitch(to: format, in: info, prefersH264: true, server: nil) {
+        switch CompositionSwitch(to: format, in: info, prefersH264: true, audioChannels: 2, server: nil) {
         case .files(let files): files.video.lastPathComponent
         case .stalls: "stalls"
         case .missing(let reason): reason
@@ -53,7 +53,8 @@ struct CompositionSwitchTests {
     @Test("Through the playing stream's server, the files say the user agent it sends")
     func serversUserAgent() throws {
         let server = IPv4StreamServer(headers: StreamHeaders(userAgent: "the route's"), http: ScriptedMediaHTTP())
-        let switched = CompositionSwitch(to: nil, in: try answer([(720, "720")]), prefersH264: true, server: server)
+        let switched = CompositionSwitch(
+            to: nil, in: try answer([(720, "720")]), prefersH264: true, audioChannels: 2, server: server)
         guard case .files(let files) = switched else {
             Issue.record("no files: \(switched)")
             return

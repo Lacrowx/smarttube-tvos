@@ -171,6 +171,8 @@ public final class PlaybackViewModel {
             // other apps before the user starts a video (GitHub issue #54).
             // setCategory alone does not interrupt other apps per AVAudioSession docs.
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+            // Spatial Audio renders surround sound in headphones instead of the stereo mix.
+            try AVAudioSession.sharedInstance().setSupportsMultichannelContent(true)
         } catch {
             playerLog.error("AVAudioSession category setup failed: \(error.localizedDescription)")
         }

@@ -196,6 +196,11 @@ public struct PlayerInfo: Sendable {
         }
     }
 
+    /// The audio file `bestAdaptiveAudioFormat(upToChannels:)` picks, when it has more channels than stereo.
+    public func surroundSoundFormat(upToChannels maximumChannels: Int) -> VideoFormat? {
+        bestAdaptiveAudioFormat(upToChannels: maximumChannels).flatMap { ($0.audioChannels ?? 2) > 2 ? $0 : nil }
+    }
+
     /// Original language, channels, bitrate and codec, compared in that order; higher is better.
     /// At the same bitrate Dolby Digital Plus comes before Dolby Digital, as the newer codec:
     /// YouTube serves both as 5.1 at 384 kbit/s.

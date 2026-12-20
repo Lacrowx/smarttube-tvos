@@ -192,9 +192,10 @@ actor FakePreloadCache: PlaybackPreloadCache {
 enum PlaybackFixtures {
     /// A player on the fakes, with nothing that writes device state (history, SponsorBlock)
     /// and the H.264 codec setting, so no VP9/AV1 path runs.
+    /// - Parameter environment: by default the real one, with a stereo output whatever the Simulator's.
     static func player(
         api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache(),
-        environment: PlaybackEnvironment = PlaybackEnvironment()
+        environment: PlaybackEnvironment = PlaybackEnvironment(audioOutput: AudioOutput(channels: { 2 }))
     ) -> PlaybackViewModel {
         var settings = AppSettings()
         settings.historyState = .disabled

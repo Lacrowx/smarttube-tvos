@@ -33,6 +33,7 @@ struct StatsForNerdsOverlay: View {
             }
             row("Codec", snapshot.codec)
             row("Stream", snapshot.videoStream.isEmpty ? "—" : snapshot.videoStream)
+            if !snapshot.audio.isEmpty { row("Audio", snapshot.audio) }
             row("Nominal Bitrate", snapshot.nominalBitrate)
             row("Connection Speed", snapshot.observedBitrate)
             row("Dropped Frames", "\(snapshot.droppedFrames)")

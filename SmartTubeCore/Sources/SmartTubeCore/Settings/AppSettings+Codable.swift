@@ -55,6 +55,7 @@ extension AppSettings {
         case recordsYouTubeAnswers
         case audioOnlyMode
         case tvVideoCodec
+        case surroundSound
         case tvDisplayMode
         case tvShowFeatured
         case tvHomeLayout
@@ -123,6 +124,7 @@ extension AppSettings {
         tvVideoCodec = c.safeDecode(
             TVVideoCodec.self, forKey: .tvVideoCodec,
             default: Self.prefersH264(in: decoder) ? .h264 : defaults.tvVideoCodec)
+        surroundSound = c.safeDecode(Bool.self, forKey: .surroundSound, default: defaults.surroundSound)
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: defaults.tvDisplayMode)
         tvShowFeatured = c.safeDecode(Bool.self, forKey: .tvShowFeatured, default: defaults.tvShowFeatured)
         tvHomeLayout = Self.homeLayout(in: c, of: decoder)

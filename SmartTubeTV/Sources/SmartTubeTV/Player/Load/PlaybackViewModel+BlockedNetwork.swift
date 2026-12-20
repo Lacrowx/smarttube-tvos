@@ -56,6 +56,11 @@ extension PlaybackViewModel {
     func adaptivePlayerInfoWithTVSignIn(for load: PlaybackSession) async -> PlayerInfo? {
         if let answer = load.tvSignInAdaptive { return answer.info }
         guard hasAuthToken else { return nil }
+        // The request for the video's surround sound is this one, when the video has it.
+        if let surroundSound = await load.surroundSoundFetch?.value {
+            if !Task.isCancelled { load.tvSignInAdaptive = TVSignInAnswer(info: surroundSound) }
+            return surroundSound
+        }
         let info: PlayerInfo?
         if let prepare = tvSignInFormatsForTesting {
             info = await prepare(load.video.id)
@@ -68,21 +73,12 @@ extension PlaybackViewModel {
     }
 
     private func fetchAdaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
-        let api = self.api
         // The second identity is also a second request: some videos' files are all refused for
         // a while, and fresh URLs are sometimes served where the first ones weren't. So an
         // identity whose player script can't be fetched or prepared gives its turn to Samsung.
         for preferred in TVSignInIdentity.order(preferring: Self.preferredTVSignInIdentity) {
-            var identity = preferred
-            if identity != .samsung, await !NChallengeSolver.shared.prepares(identity.playerVariant) {
-                identity = .samsung
-            }
-            if let info = await solvedAdaptivePlayerInfo(
-                videoId: videoId, route: "TV sign-in (\(identity.rawValue))", variant: identity.playerVariant,
-                fetch: {
-                    try await api.fetchPlayerInfo(videoId: videoId, client: identity.client(signatureTimestamp: $0))
-                })
-            {
+            let identity = await usableIdentity(preferred)
+            if let info = await solvedAdaptivePlayerInfo(videoId: videoId, as: identity) {
                 Self.preferredTVSignInIdentity = identity
                 return info
             }
@@ -91,18 +87,50 @@ extension PlaybackViewModel {
         return nil
     }
 
+    /// The TV sign-in's answer for the video's surround sound: nil when it lists none. Without
+    /// surround sound its files aren't solved, so the video doesn't wait for the player script. One
+    /// identity only: another would be another request.
+    func fetchSurroundSoundWithTVSignIn(videoId: String) async -> PlayerInfo? {
+        let listsSurroundSound = { (info: PlayerInfo) in
+            info.formats.contains { $0.isPlayableAudio && ($0.audioChannels ?? 2) > 2 }
+        }
+        if let prepare = tvSignInFormatsForTesting {
+            return await prepare(videoId).flatMap { listsSurroundSound($0) ? $0 : nil }
+        }
+        let identity = await usableIdentity(Self.preferredTVSignInIdentity)
+        return await solvedAdaptivePlayerInfo(videoId: videoId, as: identity, keepingIf: listsSurroundSound)
+    }
+
+    /// `preferred`, or Samsung when `preferred`'s player script can't be fetched or prepared.
+    private func usableIdentity(_ preferred: TVSignInIdentity) async -> TVSignInIdentity {
+        if preferred != .samsung, await !NChallengeSolver.shared.prepares(preferred.playerVariant) { return .samsung }
+        return preferred
+    }
+
+    /// `solvedAdaptivePlayerInfo` for `identity`'s answer.
+    private func solvedAdaptivePlayerInfo(
+        videoId: String, as identity: TVSignInIdentity, keepingIf wanted: (PlayerInfo) -> Bool = { _ in true }
+    ) async -> PlayerInfo? {
+        let api = self.api
+        return await solvedAdaptivePlayerInfo(
+            videoId: videoId, route: "TV sign-in (\(identity.rawValue))", variant: identity.playerVariant,
+            fetch: { try await api.fetchPlayerInfo(videoId: videoId, client: identity.client(signatureTimestamp: $0)) },
+            keepingIf: wanted)
+    }
+
     /// Runs `fetch` with the current player script's signatureTimestamp, solves the scrambled
     /// URLs some videos come with and every format's `n`, and waits until the CDN serves the top
     /// file of the codec this device plays. Some videos' top file stays refused (403) while the
     /// lower ones are served: those refused files are dropped, so the video plays from the best
-    /// one that is served.
+    /// one that is served. Stops at the answer when it isn't `wanted`.
     private func solvedAdaptivePlayerInfo(
         videoId: String, route: String, variant: YouTubePlayerScript.Variant,
-        fetch: (Int) async throws -> PlayerInfo
+        fetch: (Int) async throws -> PlayerInfo, keepingIf wanted: (PlayerInfo) -> Bool
     ) async -> PlayerInfo? {
         do {
             let player = try await NChallengeSolver.shared.currentPlayer(variant)
             var info = try await fetch(player.signatureTimestamp)
+            guard wanted(info) else { return nil }
             if !info.signatureChallenges.isEmpty {
                 let signatures = try await NChallengeSolver.shared.solve(
                     info.signatureChallenges, kind: "sig", player: player)

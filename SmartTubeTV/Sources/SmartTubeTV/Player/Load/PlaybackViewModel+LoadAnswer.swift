@@ -72,6 +72,7 @@ extension PlaybackViewModel {
         } catch {
             playerLog.error("[loadAsync] early setActive failed: \(error.localizedDescription)")
         }
+        startSurroundSoundFetch(for: load)
         updateNowPlayingInfo()
     }
 

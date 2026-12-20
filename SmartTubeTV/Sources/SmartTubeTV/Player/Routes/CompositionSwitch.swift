@@ -11,13 +11,16 @@ enum CompositionSwitch {
     case missing(String)
 
     /// - Parameter format: the pick; nil for Auto, the best there is.
+    /// - Parameter audioChannels: the most audio channels the output plays.
     /// - Parameter server: serves the files that play now.
-    init(to format: VideoFormat?, in info: PlayerInfo, prefersH264: Bool, server: IPv4StreamServer?) {
+    init(
+        to format: VideoFormat?, in info: PlayerInfo, prefersH264: Bool, audioChannels: Int, server: IPv4StreamServer?
+    ) {
         guard let video = Self.videoURL(for: format, in: info, prefersH264: prefersH264) else {
             self = .missing("No adaptive video URL")
             return
         }
-        guard let audio = info.bestAdaptiveAudioURL else {
+        guard let audio = info.bestAdaptiveAudioFormat(upToChannels: audioChannels)?.url else {
             self = .missing("No adaptive audio URL")
             return
         }

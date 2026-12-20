@@ -17,12 +17,31 @@ enum PlaybackDiagnosticsDump {
         #endif
     }
 
+    /// What the item's audio tracks decode to: codec, channels and sample rate.
+    private static func audioTrackLines(of item: AVPlayerItem) async -> [String] {
+        var lines: [String] = []
+        for track in item.tracks where track.assetTrack?.mediaType == .audio {
+            let descriptions = (try? await track.assetTrack?.load(.formatDescriptions)) ?? []
+            for description in descriptions {
+                guard let format = description.audioStreamBasicDescription else { continue }
+                let codec = description.mediaSubType.description
+                lines.append(
+                    "audio track \(codec) channels=\(format.mChannelsPerFrame) rate=\(Int(format.mSampleRate)) enabled=\(track.isEnabled)"
+                )
+            }
+        }
+        return lines.isEmpty ? ["audio track: no format description"] : lines
+    }
+
     static func schedule(vm: PlaybackViewModel, delay: Duration = .seconds(25)) {
         guard isRequested else { return }
         Task { @MainActor in
             try? await Task.sleep(for: delay)
             var lines = ["playback dump — \(Date())"]
             lines.append("video=\(vm.currentVideo?.id ?? "nil") route=\(String(describing: vm.blockedNetworkRoute))")
+            lines.append(
+                "stream=\(vm.route?.description ?? "nil") audioFile=\(vm.session.stream?.audio.map { "\($0.mimeType) \($0.audioChannels.map(String.init) ?? "?")ch" } ?? "nil")"
+            )
             lines.append("formats=\(vm.availableFormats.map(\.qualityLabel))")
             lines.append("error=\(vm.error?.logDescription ?? "nil")")
             let player = vm.player
@@ -31,7 +50,10 @@ enum PlaybackDiagnosticsDump {
             )
             let session = AVAudioSession.sharedInstance()
             lines.append(
-                "audio muted=\(player.isMuted) volume=\(player.volume) sessionVolume=\(session.outputVolume) category=\(session.category.rawValue) outputs=\(session.currentRoute.outputs.map { "\($0.portType.rawValue):\($0.portName)" })"
+                "audio muted=\(player.isMuted) volume=\(player.volume) sessionVolume=\(session.outputVolume) category=\(session.category.rawValue) outputs=\(session.currentRoute.outputs.map { "\($0.portType.rawValue):\($0.portName) spatial=\($0.isSpatialAudioEnabled)" })"
+            )
+            lines.append(
+                "audio channels max=\(session.maximumOutputNumberOfChannels) output=\(session.outputNumberOfChannels) multichannel=\(session.supportsMultichannelContent)"
             )
             if let item = player.currentItem {
                 lines.append(
@@ -51,6 +73,7 @@ enum PlaybackDiagnosticsDump {
                         "accessLog: indicated=\(event.indicatedBitrate) observed=\(event.observedBitrate) segments=\(event.numberOfMediaRequests) stalls=\(event.numberOfStalls) bytes=\(event.numberOfBytesTransferred) uri=\(event.uri.flatMap { URL(string: $0) }?.logDescription ?? "nil")"
                     )
                 }
+                lines += await audioTrackLines(of: item)
             } else {
                 lines.append("no current item")
             }

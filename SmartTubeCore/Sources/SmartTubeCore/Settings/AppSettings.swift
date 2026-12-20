@@ -167,6 +167,10 @@ public struct AppSettings: Codable, Equatable {
     }
     public var tvVideoCodec: TVVideoCodec
 
+    /// tvOS: plays a video's surround sound (5.1) where the Apple TV's output has more than two
+    /// channels: a receiver or soundbar, or headphones with Spatial Audio.
+    public var surroundSound: Bool
+
     /// tvOS display mode: which dynamic range the app asks the TV for (takes effect with the
     /// Apple TV's Match Content settings on). YouTube serves HDR as HDR10/HLG, never Dolby
     /// Vision, so keeping the app in HDR10 avoids switching the TV out of and back into a
@@ -335,6 +339,7 @@ public struct AppSettings: Codable, Equatable {
         recordsYouTubeAnswers = false
         audioOnlyMode = false
         tvVideoCodec = .vp9
+        surroundSound = true
         tvDisplayMode = .matchVideo
         tvShowFeatured = true
         tvHomeLayout = HomeLayout()

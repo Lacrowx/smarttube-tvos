@@ -238,9 +238,10 @@ final class ScriptedPlayer {
     ///   - items: what becomes of the items, in the order they are put in the player.
     ///   - decoding: the codecs this device decodes besides H.264; the first is the Video Codec setting.
     ///   - passing: the waits that pass at once; by default the deadline of an item's status.
+    ///   - audioChannels: how many channels the audio output plays.
     init(
         items: [ScriptedItemStatuses.Outcome], decoding: [AppSettings.TVVideoCodec] = [],
-        passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout]
+        passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout], audioChannels: Int = 2
     ) {
         statuses = ScriptedItemStatuses(items)
         clock = ScriptedClock(passing: passing)
@@ -249,7 +250,7 @@ final class ScriptedPlayer {
             environment: PlaybackEnvironment(
                 itemStatuses: statuses, clock: clock.clock, http: http,
                 decoders: VideoDecoders(vp9: { decoding.contains(.vp9) }, av1: { decoding.contains(.av1) }),
-                tracks: tracks))
+                tracks: tracks, audioOutput: AudioOutput(channels: { audioChannels })))
         vm.settings.tvVideoCodec = decoding.first ?? .h264
         vm.player.isMuted = true
     }
@@ -309,6 +310,13 @@ enum ScriptedMedia {
     static func audio(url: URL) -> VideoFormat {
         VideoFormat(
             label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"mp4a.40.2\"", url: url)
+    }
+
+    /// Dolby Digital Plus 5.1, as the TV sign-in's answer lists a video's surround sound.
+    static func surroundAudio(url: URL) -> VideoFormat {
+        VideoFormat(
+            label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"ec-3\"", url: url,
+            bitrate: 384_000, audioChannels: 6)
     }
 
     static func answer(

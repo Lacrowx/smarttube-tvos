@@ -7,7 +7,7 @@ import SmartTubeCore
 extension PlaybackViewModel {
     /// The codecs to try for `settings.tvVideoCodec`, skipping ones this device can't decode.
     /// Empty when only the regular H.264 path applies.
-    private var tvCodecPlaybackOrder: [AppSettings.TVVideoCodec] {
+    var tvCodecPlaybackOrder: [AppSettings.TVVideoCodec] {
         settings.tvVideoCodec.playbackOrder(
             vp9Supported: environment.decoders.vp9(),
             av1Supported: environment.decoders.av1())
@@ -64,6 +64,7 @@ extension PlaybackViewModel {
         guard !order.isEmpty else { return false }
         // The regular request was already refused; don't send the VisionOS one too.
         if load.signedInWithoutHLS { return await tryUHDWithTVSignIn(for: load, order: order) }
+        if await trySurroundSound(for: load, order: order) { return true }
         // One VisionOS request serves both AV1 and VP9; reuse the one loadAsync started.
         let result: Result<PlayerInfo, any Error>
         if Self.forcesBotCheck {

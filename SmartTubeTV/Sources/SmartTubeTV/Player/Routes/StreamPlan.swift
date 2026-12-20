@@ -21,6 +21,8 @@ struct StreamPlan {
         /// What AV1 and WebM files must reach to be worth it: more than the 1080p of the regular
         /// stream, or anything when there is no regular stream.
         var minimumUHDHeight: Int
+        /// The most audio channels the output plays (2 for stereo).
+        var audioChannels = 2
     }
 
     /// The streams any client's answer can have.
@@ -29,7 +31,7 @@ struct StreamPlan {
         if let playlist = info.hlsURL {
             routes.append(HLSRoute(attempt: attempt.using(.hls), info: info, playlist: playlist))
         }
-        addComposition(of: info, attempt, height: conditions.compositionHeight)
+        addComposition(of: info, attempt, height: conditions.compositionHeight, audioChannels: conditions.audioChannels)
         if progressive, let file = info.bestMuxedDownloadURL {
             // They serve binary data, which AVPlayer can't open (-11828).
             if file.absoluteString.contains("c=TVHTML5") {
@@ -40,11 +42,14 @@ struct StreamPlan {
         }
     }
 
-    private mutating func addComposition(of info: PlayerInfo, _ attempt: StreamAttempt, height: Int) {
+    private mutating func addComposition(
+        of info: PlayerInfo, _ attempt: StreamAttempt, height: Int, audioChannels: Int
+    ) {
         // H.264 is preferred because Android-client AV1 needs a proof-of-origin token (HTTP 403).
         let best = PlaybackQualityManager.selectBestVideoFormat(
             from: info.formats, preferredMaxHeight: height, preferH264: true)
-        guard let video = best?.url, let audio = info.bestAdaptiveAudioURL else { return }
+        guard let video = best?.url, let audio = info.bestAdaptiveAudioFormat(upToChannels: audioChannels)?.url
+        else { return }
         let composition = CompositionRoute(
             attempt: attempt.using(.composition), info: info, video: video, audio: audio)
         if info.containsSabrFormats {
@@ -88,6 +93,30 @@ struct StreamPlan {
         add(
             WebMRoute(info, hdr: false, tvSignIn: .networkBlock, conditions: conditions), else: "no VP9 or no MP4 audio"
         )
+    }
+
+    /// The streams of the TV sign-in's answer for its surround sound, in the order of `codecs`, at
+    /// any height; none when the answer has no more channels than stereo for the output.
+    init(surroundSound info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: Conditions) {
+        guard info.surroundSoundFormat(upToChannels: conditions.audioChannels) != nil else {
+            leftOut.append("no surround sound for \(conditions.audioChannels) channels")
+            return
+        }
+        var conditions = conditions
+        conditions.minimumUHDHeight = 0
+        for codec in codecs {
+            switch codec {
+            case .av1: add(AV1Route(info, tvSignIn: .surroundSound, conditions: conditions), else: "no AV1")
+            case .vp9:
+                if conditions.allowsHDR {
+                    add(
+                        WebMRoute(info, hdr: true, tvSignIn: .surroundSound, conditions: conditions), else: "no HDR VP9"
+                    )
+                }
+                add(WebMRoute(info, hdr: false, tvSignIn: .surroundSound, conditions: conditions), else: "no VP9")
+            case .h264: break
+            }
+        }
     }
 
     private mutating func add(_ route: (any StreamRoute)?, else reason: String) {

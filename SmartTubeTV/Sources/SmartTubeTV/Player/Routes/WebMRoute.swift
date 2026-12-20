@@ -19,7 +19,7 @@ struct WebMRoute: StreamRoute {
         // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only),
         // the original-language track first, as on the other routes.
         guard ladder.contains(where: { $0.nominalHeight >= conditions.minimumUHDHeight }),
-            let audio = info.bestAdaptiveAudioFormat
+            let audio = info.bestAdaptiveAudioFormat(upToChannels: conditions.audioChannels)
         else { return nil }
         route = PlaybackRoute(.webM(hdr: hdr, tvSignIn: tvSignIn))
         self.info = info
@@ -39,6 +39,6 @@ struct WebMRoute: StreamRoute {
         return PreparedStream(
             item: AVPlayerItem(url: playlist), route: route, info: info, url: ladder.first?.url,
             formats: ladder.filter { format in server.variants.contains { $0.format.height == format.height } },
-            helper: server, startsAtResumePosition: true)
+            audio: audio, helper: server, startsAtResumePosition: true)
     }
 }

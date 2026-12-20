@@ -11,7 +11,7 @@ import Testing
 struct StreamPlanTests {
     /// A stream an answer can have.
     enum Stream: Sendable {
-        case hls, h264, h264SABR, h264Rqh, progressive, progressiveSABR, audio
+        case hls, h264, h264SABR, h264Rqh, progressive, progressiveSABR, audio, surroundAudio
         case av1(Int), av1HDR(Int), vp9(Int), vp9HDR(Int)
     }
 
@@ -30,6 +30,7 @@ struct StreamPlanTests {
             case .progressive: try add(360, "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"", "muxed")
             case .progressiveSABR: try add(360, "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"", "muxed?c=TVHTML5")
             case .audio: formats.append(ScriptedMedia.audio(url: try ScriptedMedia.remote("audio")))
+            case .surroundAudio: formats.append(ScriptedMedia.surroundAudio(url: try ScriptedMedia.remote("ec-3")))
             case .av1(let height): try add(height, "video/mp4; codecs=\"av01.0.12M.08\"", "av1-\(height)")
             case .av1HDR(let height):
                 try add(height, "video/mp4; codecs=\"av01.0.13M.10.0.110.09.16.09.0\"", "av1-hdr-\(height)")
@@ -122,5 +123,33 @@ struct StreamPlanTests {
         #expect(tried(hdr: false, av1: false) == ["TVSignIn/VP9"])
         // The regular stream is there and has 1080p as well.
         #expect(tried(blocked: false) == [])
+    }
+
+    @Test("Surround sound plays in the codecs' order at any height, HDR where the display shows it")
+    func surroundSound() throws {
+        let info = try answer([.av1(1080), .vp9(1080), .vp9HDR(1080), .audio, .surroundAudio])
+        func tried(_ codecs: [AppSettings.TVVideoCodec], hdr: Bool = true) -> [String] {
+            var conditions = conditions(hdr: hdr)
+            conditions.audioChannels = 6
+            return labels(StreamPlan(surroundSound: info, codecs: codecs, conditions: conditions))
+        }
+        #expect(
+            tried([.av1, .vp9]) == ["TVSignIn/AV1 surround", "TVSignIn/VP9 HDR surround", "TVSignIn/VP9 surround"])
+        #expect(tried([.vp9], hdr: false) == ["TVSignIn/VP9 surround"])
+    }
+
+    @Test("No surround streams for a stereo output or an answer with stereo only")
+    func noSurroundSound() throws {
+        var surround = conditions()
+        surround.audioChannels = 6
+        let cases = [
+            (try answer([.vp9(2160), .audio, .surroundAudio]), conditions()),
+            (try answer([.vp9(2160), .audio]), surround),
+        ]
+        for (info, conditions) in cases {
+            let plan = StreamPlan(surroundSound: info, codecs: [.vp9], conditions: conditions)
+            #expect(plan.routes.isEmpty)
+            #expect(plan.leftOut == ["no surround sound for \(conditions.audioChannels) channels"])
+        }
     }
 }

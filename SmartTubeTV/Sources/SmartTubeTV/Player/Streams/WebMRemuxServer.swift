@@ -24,6 +24,8 @@ final class WebMRemuxServer: @unchecked Sendable {
         let url: URL
         let index: DASHSegmentIndex
         let codec: String
+        /// Nil when the answer doesn't say.
+        var channels: Int?
     }
 
     /// How the files are downloaded.
@@ -104,7 +106,8 @@ final class WebMRemuxServer: @unchecked Sendable {
             "prepared \(variants.map { "\($0.index.height)p \($0.configuration.codecString)" }, privacy: .public) cues=\(variants.first?.index.cues.count ?? 0)"
         )
         return WebMRemuxServer(
-            variants: variants, audio: Audio(url: audioURL, index: audioIndex, codec: audioCodec),
+            variants: variants,
+            audio: Audio(url: audioURL, index: audioIndex, codec: audioCodec, channels: audioFormat.audioChannels),
             userAgent: client.userAgent, http: client.http)
     }
 
@@ -182,7 +185,8 @@ final class WebMRemuxServer: @unchecked Sendable {
         }
         return DASHToHLS.multivariantPlaylist(
             variants: hlsVariants, audioURI: "audio.m3u8", audioCodec: audio.codec,
-            audioPeakBitrate: audio.index.peakBitrate, audioAverageBitrate: audio.index.averageBitrate)
+            audioPeakBitrate: audio.index.peakBitrate, audioAverageBitrate: audio.index.averageBitrate,
+            audioChannels: audio.channels)
     }
 
     // MARK: Segments

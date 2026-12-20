@@ -57,6 +57,8 @@ final class PreparedStream {
     let url: URL?
     /// What the quality menu offers with it.
     let formats: [VideoFormat]
+    /// The answer's audio file it plays, where it plays one beside the video's files.
+    let audio: VideoFormat?
     /// How an HLS stream of YouTube's is played; nil for the others.
     let hls: HLS?
 
@@ -82,13 +84,15 @@ final class PreparedStream {
 
     init(
         item: AVPlayerItem, route: PlaybackRoute, info: PlayerInfo, url: URL?, formats: [VideoFormat],
-        hls: HLS? = nil, helper: (any StreamHelper)? = nil, startsAtResumePosition: Bool = false
+        audio: VideoFormat? = nil, hls: HLS? = nil, helper: (any StreamHelper)? = nil,
+        startsAtResumePosition: Bool = false
     ) {
         self.item = item
         self.route = route
         self.info = info
         self.url = url
         self.formats = formats
+        self.audio = audio
         self.hls = hls
         self.helper = helper
         self.startsAtResumePosition = startsAtResumePosition

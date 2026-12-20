@@ -49,6 +49,8 @@ extension SettingsView {
                         vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
                         av1Supported: HLSPlaybackPolicy.av1DecoderAvailable))
             }
+            // Where the Apple TV's output has more than two channels.
+            Toggle("Surround Sound", isOn: $store.settings.surroundSound)
             SettingsPicker(
                 "Display Mode", selection: $store.settings.tvDisplayMode, options: AppSettings.TVDisplayMode.allCases
             ) { mode in

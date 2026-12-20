@@ -25,8 +25,8 @@ struct AV1Route: StreamRoute {
         // HDR videos only have 10-bit PQ AV1; those count only when the display can show HDR.
         let ladder = info.av1VideoLadder(maximumHeight: conditions.maximumHeight, allowsHDR: conditions.allowsHDR)
         guard ladder.contains(where: { $0.nominalHeight >= minimumHeight }),
-            let audioURL = info.bestAdaptiveAudioURL,
-            let audio = info.formats.first(where: { $0.url == audioURL }),
+            let audio = info.bestAdaptiveAudioFormat(upToChannels: conditions.audioChannels),
+            let audioURL = audio.url,
             let audioCodec = DASHToHLS.codecs(fromMimeType: audio.mimeType)
         else { return nil }
         route = PlaybackRoute(.av1(tvSignIn: tvSignIn))
@@ -53,7 +53,7 @@ struct AV1Route: StreamRoute {
         playlists.texts["master.m3u8"] = DASHToHLS.multivariantPlaylist(
             variants: playlists.variants, audioURI: "audio.m3u8", audioCodec: audioCodec,
             audioPeakBitrate: audioIndex.peakBitrate, audioAverageBitrate: audioIndex.averageBitrate,
-            previews: playlists.previews)
+            audioChannels: audio.audioChannels, previews: playlists.previews)
         load.logStep(
             "[\(route)] DASH→HLS variants=\(playlists.variants.map { "\($0.height)p \($0.videoRange)" }) audio=\(audio.mimeType) previews=\(playlists.previews != nil)"
         )
@@ -63,7 +63,7 @@ struct AV1Route: StreamRoute {
         }
         return PreparedStream(
             item: AVPlayerItem(asset: asset), route: route, info: info, url: ladder.first?.url,
-            formats: ladder.filter { playlists.heights.contains($0.height) }, helper: loader)
+            formats: ladder.filter { playlists.heights.contains($0.height) }, audio: audio, helper: loader)
     }
 
     /// The index of each file that has one: its init section and `sidx`, in the first 256 KB.

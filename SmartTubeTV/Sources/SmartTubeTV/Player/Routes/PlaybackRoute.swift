@@ -21,6 +21,8 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
     enum TVSignInUse: Equatable, Sendable {
         /// The network is blocked, and only the TV sign-in gets formats.
         case networkBlock
+        /// Only the TV sign-in's answer has the video's surround sound.
+        case surroundSound
     }
 
     var stream: Stream
@@ -34,7 +36,9 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         switch stream {
         case .regular(let hls): hls ? "primaryHLS" : "primaryDirect"
         case .attempt(let attempt): attempt.description
+        case .av1(tvSignIn: .surroundSound): "TVSignIn/AV1 surround"
         case .av1: StreamAttempt(.visionOS, .firstChoice, .av1).description
+        case .webM(let hdr, tvSignIn: .surroundSound): hdr ? "TVSignIn/VP9 HDR surround" : "TVSignIn/VP9 surround"
         case .webM(let hdr, _): hdr ? "TVSignIn/VP9 HDR" : "TVSignIn/VP9"
         }
     }

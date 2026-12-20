@@ -164,6 +164,9 @@ final class PlaybackSession {
     @ObservationIgnored var ownVariants: [Int: URL] = [:]
     /// The TV sign-in's answer after a network block, so the AV1 and VP9 paths share one request.
     @ObservationIgnored var tvSignInAdaptive: TVSignInAnswer?
+    /// The TV sign-in's request for the video's surround sound, started with the regular request;
+    /// nil when the answer has none for the output.
+    @ObservationIgnored var surroundSoundFetch: Task<PlayerInfo?, Never>?
     /// Where the load's answer came from; nil until it is there.
     @ObservationIgnored var answerSource: LoadAnswer.Source?
     /// The video came through the TV sign-in's Samsung TV request (after a network block, or as the
@@ -286,6 +289,11 @@ final class PlaybackSession {
         visionOSStreamsFailed = false
     }
 
+    func forgetSurroundSoundAnswer() {
+        surroundSoundFetch?.cancel()
+        surroundSoundFetch = nil
+    }
+
     /// Notes where playback is: whether the creator's end screen shows.
     func updateEndScreen(at time: TimeInterval) {
         let started = !EndScreen.cards(endCards, at: time).isEmpty
@@ -352,6 +360,7 @@ final class PlaybackSession {
         audio.delegate = nil
         sponsorBlock.delegate = nil
         forgetVisionOSAnswer()
+        forgetSurroundSoundAnswer()
         stream = nil
         audioOnlyStream = nil
     }

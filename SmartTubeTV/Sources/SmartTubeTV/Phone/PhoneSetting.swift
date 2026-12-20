@@ -92,6 +92,7 @@ extension PhoneSetting {
                     vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
                     av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
             },
+            toggle("Surround Sound", \.surroundSound),
             choice("Display Mode", \.tvDisplayMode, options: AppSettings.TVDisplayMode.allCases, name: \.pickerLabel),
         ]
     }

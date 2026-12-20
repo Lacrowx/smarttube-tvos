@@ -42,6 +42,7 @@ extension PlaybackViewModel {
     func invalidateStreamCaches(for load: PlaybackSession) async {
         let videoId = load.video.id
         load.forgetVisionOSAnswer()
+        load.forgetSurroundSoundAnswer()
         load.tvSignInAdaptive = nil
         HLSManifestCache.shared.invalidate(for: videoId)
         await preloadCache.invalidatePlayerInfo(for: videoId)
