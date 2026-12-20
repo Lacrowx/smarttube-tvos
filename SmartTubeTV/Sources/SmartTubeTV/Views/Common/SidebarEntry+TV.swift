@@ -9,9 +9,9 @@ extension AppSection {
         layout.rows.filter(\.isOn).map { AppSection($0.source) }
     }
 
-    static func sidebar(_ settings: AppSettings) -> (entries: [AppSection], pinned: [AppSection]) {
+    static func sidebar(_ settings: AppSettings) -> SidebarSections {
         let shown = SidebarEntry.shown(in: settings)
-        return (shown.entries.map(AppSection.init), shown.pinned.map(AppSection.init))
+        return SidebarSections(entries: shown.entries.map(AppSection.init), pinned: shown.pinned.map(AppSection.init))
     }
 
     /// The section that is open: the one picked last while it is in the sidebar, else the top one that
@@ -33,6 +33,34 @@ extension AppSection {
         case .playlist(let id, let title): self = .playlist(id: id, title: title)
         case .video(let id, let title): self = .video(id: id, title: title)
         }
+    }
+}
+
+/// The sidebar's entries above Settings: the app's pages, then the pinned entries under their heading.
+struct SidebarSections: Equatable {
+    var entries: [AppSection]
+    var pinned: [AppSection]
+
+    /// In the order the sidebar shows them.
+    var all: [AppSection] { entries + pinned }
+
+    /// These entries, and the open page in its place in the sidebar `shown` before when it is no longer
+    /// among them: unpinning a channel on its own page leaves the page open.
+    func keeping(_ open: AppSection, from shown: SidebarSections) -> SidebarSections {
+        guard !all.contains(open) else { return self }
+        if shown.pinned.contains(open) {
+            return SidebarSections(entries: entries, pinned: Self.insert(open, into: pinned, at: shown.pinned))
+        }
+        return SidebarSections(entries: Self.insert(open, into: entries, at: shown.entries), pinned: pinned)
+    }
+
+    /// Below the nearest section above it in `shown` that is still there.
+    private static func insert(_ open: AppSection, into list: [AppSection], at shown: [AppSection]) -> [AppSection] {
+        guard let index = shown.firstIndex(of: open) else { return list }
+        let above = shown[..<index].last(where: list.contains).flatMap(list.firstIndex(of:))
+        var list = list
+        list.insert(open, at: above.map { $0 + 1 } ?? 0)
+        return list
     }
 }
 

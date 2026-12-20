@@ -92,6 +92,8 @@ struct MainTVTabView: View {
     /// The one player presenter, for every tab.
     @State private var player = VideoPlayerPresenter()
     @State private var focusReturn = TVSidebarFocusReturn()
+    /// What the sidebar showed last, so the open page keeps its place in it when it is taken out.
+    @State private var shownSidebar: SidebarSections?
     @Environment(SettingsStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.innerTubeAPI) private var api
@@ -117,6 +119,7 @@ struct MainTVTabView: View {
         .onChange(of: selectedTab) { old, _ in
             if old == .settings { resetSettings() }
         }
+        .onChange(of: sidebar, initial: true) { _, shown in shownSidebar = shown }
         // Whoever opens the app next has to enter the PIN, also when Settings was left open.
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, store.settings.settingsPINHash != nil { resetSettings() }
@@ -152,10 +155,14 @@ struct MainTVTabView: View {
         .environment(\.sidebarFocusReturn, focusReturn)
     }
 
-    private var sidebar: (entries: [AppSection], pinned: [AppSection]) { AppSection.sidebar(store.settings) }
+    private var sidebar: SidebarSections {
+        let entries = AppSection.sidebar(store.settings)
+        guard let shownSidebar else { return entries }
+        return entries.keeping(AppSection.open(pickedTab, in: shownSidebar.all), from: shownSidebar)
+    }
 
     /// In the order the sidebar shows them.
-    private var sections: [AppSection] { sidebar.entries + sidebar.pinned }
+    private var sections: [AppSection] { sidebar.all }
 
     private var selectedTab: AppSection { AppSection.open(pickedTab, in: sections) }
 

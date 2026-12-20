@@ -42,6 +42,36 @@ struct SidebarSectionsTests {
         #expect(mixed.pinned.isEmpty)
     }
 
+    @Test("A page unpinned while it is open keeps its place in the sidebar until another is picked")
+    func openPageStays() {
+        let playlist = SidebarEntry.playlist(id: "PL1", title: "Two")
+        var settings = AppSettings()
+        settings.setInSidebar(true, channel)
+        settings.setInSidebar(true, playlist)
+        let shown = AppSection.sidebar(settings)
+        settings.setInSidebar(false, channel)
+        let open = AppSection.channel(id: "UC1", title: "One")
+        #expect(
+            AppSection.sidebar(settings).keeping(open, from: shown).pinned == [
+                open, .playlist(id: "PL1", title: "Two"),
+            ])
+        #expect(AppSection.sidebar(settings).keeping(.home, from: shown).pinned == [.playlist(id: "PL1", title: "Two")])
+    }
+
+    @Test("Mixed in, the unpinned page keeps its place among the app's pages")
+    func openPageStaysMixedIn() {
+        var settings = AppSettings()
+        settings.tvSidebarGroupsPinned = false
+        settings.setInSidebar(true, channel)
+        settings.moveInSidebar(channel, toPlaceOf: .builtIn(.search))
+        let shown = AppSection.sidebar(settings)
+        settings.setInSidebar(false, channel)
+        #expect(
+            AppSection.sidebar(settings).keeping(.channel(id: "UC1", title: "One"), from: shown).entries.prefix(3) == [
+                .home, .channel(id: "UC1", title: "One"), .search,
+            ])
+    }
+
     @Test("The app opens on the top entry that has a page: a pinned video only plays")
     func opensOnTopPage() {
         var layout = SidebarLayout()
