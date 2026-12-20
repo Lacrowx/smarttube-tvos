@@ -33,13 +33,12 @@ extension PlayerInfo {
 
     /// A copy whose format URLs carry the solved `n` values.
     public func solvingNChallenges(_ solutions: [String: String]) -> PlayerInfo {
-        let solvedFormats = formats.map { format in
+        var solved = self
+        solved.formats = formats.map { format in
             var format = format
             format.url = format.url.map { HLSNChallenge.solvingQueryValue(in: $0, with: solutions) }
             return format
         }
-        return PlayerInfo(
-            video: video, formats: solvedFormats, hlsURL: hlsURL, dashURL: dashURL, captionTracks: captionTracks,
-            trackingURLs: trackingURLs, endCards: endCards)
+        return solved
     }
 }

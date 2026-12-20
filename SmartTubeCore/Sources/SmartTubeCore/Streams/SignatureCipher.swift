@@ -59,23 +59,24 @@ extension PlayerInfo {
 
     /// A copy without the formats at `urls` (files the CDN refuses).
     public func droppingFormats(at urls: Set<URL>) -> PlayerInfo {
-        PlayerInfo(
-            video: video, formats: formats.filter { $0.url.map { !urls.contains($0) } ?? true }, hlsURL: hlsURL,
-            dashURL: dashURL, captionTracks: captionTracks, trackingURLs: trackingURLs, endCards: endCards)
+        var remaining = self
+        remaining.formats = formats.filter { $0.url.map { !urls.contains($0) } ?? true }
+        return remaining
     }
 
     /// A copy whose scrambled formats carry their solved URLs; those without a solution stay
     /// without a URL.
     public func solvingSignatures(_ solutions: [String: String]) -> PlayerInfo {
-        let solvedFormats = formats.map { format in
-            guard let cipher = format.signatureCipher, let solved = solutions[cipher.signature] else { return format }
+        var solved = self
+        solved.formats = formats.map { format in
+            guard let cipher = format.signatureCipher, let signature = solutions[cipher.signature] else {
+                return format
+            }
             var format = format
-            format.url = cipher.url(solving: solved)
+            format.url = cipher.url(solving: signature)
             format.signatureCipher = nil
             return format
         }
-        return PlayerInfo(
-            video: video, formats: solvedFormats, hlsURL: hlsURL, dashURL: dashURL, captionTracks: captionTracks,
-            trackingURLs: trackingURLs, endCards: endCards)
+        return solved
     }
 }

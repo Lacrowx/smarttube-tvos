@@ -88,9 +88,9 @@ extension InnerTubeAPI {
             tubeLog.notice("iOSProducer: VP9 manifest refused — keeping the H.264 one")
             return info
         }
-        return PlayerInfo(
-            video: info.video, formats: info.formats, hlsURL: vp9URL, dashURL: info.dashURL,
-            captionTracks: info.captionTracks, trackingURLs: info.trackingURLs, endCards: info.endCards)
+        var withVP9 = info
+        withVP9.hlsURL = vp9URL
+        return withVP9
     }
 
     private func servesManifest(_ url: URL, userAgent: String) async -> Bool {

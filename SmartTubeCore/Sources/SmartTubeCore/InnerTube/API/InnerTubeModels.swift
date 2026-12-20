@@ -128,8 +128,8 @@ public struct PlaybackTrackingURLs: Sendable {
 
 public struct PlayerInfo: Sendable {
     public let video: Video
-    public let formats: [VideoFormat]
-    public let hlsURL: URL?
+    public internal(set) var formats: [VideoFormat]
+    public internal(set) var hlsURL: URL?
     public let dashURL: URL?
     public let captionTracks: [CaptionTrack]
     /// Tracking URLs for watch-history reporting; nil when unavailable (e.g. unauthenticated iOS client).
