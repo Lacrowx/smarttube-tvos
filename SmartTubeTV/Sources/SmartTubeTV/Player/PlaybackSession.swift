@@ -164,9 +164,9 @@ final class PlaybackSession {
     @ObservationIgnored var ownVariants: [Int: URL] = [:]
     /// The TV sign-in's answer after a network block, so the AV1 and VP9 paths share one request.
     @ObservationIgnored var tvSignInAdaptive: TVSignInAnswer?
-    /// The TV sign-in's request for the video's surround sound, started with the regular request;
-    /// nil when the answer has none for the output.
-    @ObservationIgnored var surroundSoundFetch: Task<PlayerInfo?, Never>?
+    /// The TV sign-in's request for the video's surround sound, started with the regular request.
+    /// After a network block its answer is the blocked path's too.
+    @ObservationIgnored var surroundSoundFetch: Task<SurroundSoundAnswer?, Never>?
     /// Where the load's answer came from; nil until it is there.
     @ObservationIgnored var answerSource: LoadAnswer.Source?
     /// The video came through the TV sign-in's Samsung TV request (after a network block, or as the

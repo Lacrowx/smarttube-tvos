@@ -115,6 +115,16 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
+        @Test("After a network block a video without surround sound plays the files of the one TV sign-in request")
+        func blockedNetworkWithoutSurround() async throws {
+            let player = try await player(channels: 6, surround: false, blocked: true)
+            await play(player)
+
+            #expect(player.vm.route?.description == "TVSignIn/VP9")
+            #expect(await tvSignInRequests(of: player) == 1)
+            player.vm.close()
+        }
+
         /// The playing item fails as the CDN's refusals make it fail.
         private func failMidPlay(_ player: ScriptedPlayer) throws {
             let item = try #require(player.vm.player.currentItem)
