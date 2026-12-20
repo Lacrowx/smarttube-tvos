@@ -48,8 +48,8 @@ public final class PlaybackViewModel {
     @ObservationIgnored nonisolated(unsafe) var itemStatusObserver: NSKeyValueObservation?
     /// Reloads spent on the current video after mid-play stream failures.
     @ObservationIgnored var failureRecovery = PlaybackFailureRecovery()
-    /// The last item seen playing, so a mid-play failure is told apart from a stream that
-    /// never started (whose failure the loading code handles).
+    /// The last item seen playing, or ready in place of a paused one, so a mid-play failure is told
+    /// apart from a stream that never started (whose failure the loading code handles).
     @ObservationIgnored weak var playingItem: AVPlayerItem?
     /// Tests only: stands in for the TV sign-in's prepared formats, which in the app need YouTube's
     /// player script (to solve `n`) and the CDN. Nil in the app.

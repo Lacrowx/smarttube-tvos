@@ -180,7 +180,7 @@ final class PlaybackSession {
     /// `suspend()` stopped this load, a reload, a quality change or the swap to audio before its
     /// item played.
     @ObservationIgnored var stoppedBySuspend = false
-    /// A reload of a video whose item failed while paused: the new item stays paused.
+    /// The video was paused when its item was given up for a new one: the new one stays paused.
     @ObservationIgnored var startsPaused = false
     /// The clients whose stream failed mid-play once; a second failure puts the client in
     /// `refusedSources`.

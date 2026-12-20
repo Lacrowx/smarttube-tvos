@@ -142,6 +142,7 @@ extension PlaybackViewModel {
             // Keeps the position while the new item loads.
             let hold = beginPositionHold()
             defer { load.endPositionHold(hold) }
+            load.startsPaused = !load.playsAfterQualityChange
             if await playStreams(
                 of: vrInfo, StreamAttempt(.androidVR, .upgrade), progressive: false, for: load)
             {
@@ -149,6 +150,7 @@ extension PlaybackViewModel {
                 return
             }
             load.savedPositionToRestore = nil
+            load.startsPaused = false
             restoreProgressiveItem(progressive, for: load)
             let files = PlaybackQualityManager.deduplicatedVideoFormats(vrInfo.formats)
             guard !Task.isCancelled, !files.isEmpty else { return }

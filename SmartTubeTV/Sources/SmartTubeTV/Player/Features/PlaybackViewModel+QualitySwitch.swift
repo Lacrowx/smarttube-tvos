@@ -167,6 +167,8 @@ extension PlaybackViewModel {
         if load.playsAfterQualityChange {
             player.rate = Float(effectivePlaybackSpeed)
             load.isPlaying = true
+        } else {
+            playingItem = item
         }
         load.audio.loadAudioTracks(from: item)
     }
@@ -210,6 +212,7 @@ extension PlaybackViewModel {
     func recoverFailedQualitySwitch(for load: PlaybackSession, error: Error?) {
         load.quality.selectedFormat = nil
         if statsForNerdsVisible { updateStatsSnapshot() }
+        load.startsPaused = load.isQualityChangePending ? !load.playsAfterQualityChange : !load.isPlaying
         let hold = load.positionHoldTicket
         load.run(.retry) { [weak self] in
             guard let self else { return }

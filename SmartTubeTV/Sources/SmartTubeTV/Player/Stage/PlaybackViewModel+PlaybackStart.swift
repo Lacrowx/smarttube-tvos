@@ -39,6 +39,7 @@ extension PlaybackViewModel {
         if load.startsPaused {
             load.startsPaused = false
             load.isPlaying = false
+            playingItem = player.currentItem
         } else {
             player.rate = Float(effectivePlaybackSpeed)
             load.isPlaying = true

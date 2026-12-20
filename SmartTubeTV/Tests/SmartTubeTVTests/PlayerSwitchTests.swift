@@ -112,6 +112,40 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
+        @Test("A quality picked while paused leaves the video paused when it never loads")
+        func pausedSwitchTimesOut() async throws {
+            let player = try await playing(.regular, then: [.neverReady, .ready], passing: Self.allWaits)
+            let vm = player.vm
+            vm.player.pause()
+            vm.isPlaying = false
+            vm.selectFormat(try pick720())
+            let item = try await player.statuses.item(3)
+            await waitUntil { !vm.isQualityChangePending && !vm.isLoading }
+
+            #expect(vm.player.currentItem === item)
+            #expect(!vm.isPlaying && vm.player.rate == 0)
+            vm.close()
+        }
+
+        @Test("An item switched in while paused that fails later is loaded again")
+        func pausedSwitchFailsLater() async throws {
+            let player = try await playing(.regular, then: [.ready, .ready])
+            let vm = player.vm
+            vm.player.pause()
+            vm.isPlaying = false
+            vm.selectFormat(try pick720())
+            let switched = try await player.statuses.item(2)
+            await waitUntil { !vm.isQualityChangePending }
+
+            vm.recoverFromPlaybackFailure(of: switched, error: nil, trigger: "item failed", wasPlaying: false)
+            let reloaded = try await player.statuses.item(3)
+            await waitUntil { !vm.isQualityChangePending && !vm.isLoading }
+
+            #expect(vm.player.currentItem === reloaded)
+            #expect(!vm.isPlaying && vm.player.rate == 0)
+            vm.close()
+        }
+
         @Test("The H.264-capped retry plays at 1080p at most")
         func cappedSwitch() async throws {
             let player = try await playing(.regular, then: [.ready])
