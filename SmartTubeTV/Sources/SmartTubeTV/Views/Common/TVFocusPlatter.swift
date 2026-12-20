@@ -28,6 +28,25 @@ extension View {
     }
 }
 
+/// A row that stands on its own outside a List or Form, with their look: a filled shape, and the
+/// white platter with focus.
+struct TVPlatterRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Row(configuration: configuration)
+    }
+
+    private struct Row: View {
+        let configuration: Configuration
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .focusPlatter(isFocused: isFocused, isPressed: configuration.isPressed)
+                .background(.fill.tertiary, in: .rect(cornerRadius: TVCornerRadius.row, style: .continuous))
+        }
+    }
+}
+
 /// The system toggle with its label in the label colour (`platterLabelColor`), not the accent
 /// colour a toggle gives its label.
 struct PlatterLabelToggleStyle: ToggleStyle {

@@ -170,15 +170,13 @@ struct LibraryView: View {
     }
 
     // A Button, not a tap gesture: tvOS can only focus (and select) buttons.
-    @ViewBuilder private var currentQueueRow: some View {
+    private var currentQueueRow: some View {
         Button {
             navigate?(.playlist(id: CurrentQueueStore.playlistID, title: "Current Queue"))
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 24) {
                 Image(systemName: AppSymbol.queue)
-                    .font(.title2)
-                    .frame(width: 44, height: 44)
-                    .foregroundStyle(Color.accentColor)
+                    .font(.title3)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Current Queue")
                         .font(.subheadline)
@@ -193,13 +191,11 @@ struct LibraryView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
         }
-        .buttonStyle(.card)
+        .buttonStyle(TVPlatterRowButtonStyle())
         .accessibilityIdentifier("library.currentQueueRow")
-        Divider().padding(.horizontal)
     }
 
     @ViewBuilder private var emptyLibraryView: some View {
