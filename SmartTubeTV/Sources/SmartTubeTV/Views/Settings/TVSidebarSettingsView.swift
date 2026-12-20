@@ -13,7 +13,7 @@ struct TVSidebarSettingsView: View {
 
     var body: some View {
         @Bindable var store = store
-        SettingsPageLayout(category: category) {
+        SettingsPageLayout(category: category, sample: AnyView(SidebarSample(currentEntry: focusedEntry))) {
             Text("Sidebar")
         } content: {
             RowLayoutEditor(layout: $store.settings.tvSidebarLayout, focusedRow: $focusedEntry) {

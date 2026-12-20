@@ -9,19 +9,9 @@ extension AppSection {
         layout.rows.filter(\.isOn).map { AppSection($0.source) }
     }
 
-    /// The sidebar's entries above Settings: the app's pages, then the pinned entries under a heading
-    /// of their own; all in one list while the viewer mixes them.
     static func sidebar(_ settings: AppSettings) -> (entries: [AppSection], pinned: [AppSection]) {
-        let all = sidebar(settings.tvSidebarLayout)
-        guard settings.tvSidebarGroupsPinned else { return (all, []) }
-        return (all.filter { !$0.isPinned }, all.filter(\.isPinned))
-    }
-
-    var isPinned: Bool {
-        switch self {
-        case .channel, .playlist, .video: true
-        case .home, .search, .library, .settings: false
-        }
+        let shown = SidebarEntry.shown(in: settings)
+        return (shown.entries.map(AppSection.init), shown.pinned.map(AppSection.init))
     }
 
     /// The section that is open: the one picked last while it is in the sidebar, else the top one that
@@ -43,6 +33,16 @@ extension AppSection {
         case .playlist(let id, let title): self = .playlist(id: id, title: title)
         case .video(let id, let title): self = .video(id: id, title: title)
         }
+    }
+}
+
+extension SidebarEntry {
+    /// The sidebar's entries above Settings: the app's pages, then the pinned entries under a heading
+    /// of their own; all in one list while the viewer mixes them.
+    static func shown(in settings: AppSettings) -> (entries: [SidebarEntry], pinned: [SidebarEntry]) {
+        let all = settings.tvSidebarLayout.rows.filter(\.isOn).map(\.source)
+        guard settings.tvSidebarGroupsPinned else { return (all, []) }
+        return (all.filter(\.isBuiltIn), all.filter { !$0.isBuiltIn })
     }
 }
 
