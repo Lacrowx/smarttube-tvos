@@ -23,9 +23,11 @@ public final class SettingsStore {
     }
 
     private static let key = "smarttube_app_settings"
+    private let defaults: UserDefaults
 
-    public init() {
-        if let data = UserDefaults.standard.data(forKey: Self.key),
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: Self.key),
             let decoded = try? JSONDecoder().decode(AppSettings.self, from: data)
         {
             self.settings = decoded
@@ -42,7 +44,7 @@ public final class SettingsStore {
 
     private func save() {
         if let data = try? JSONEncoder().encode(settings) {
-            UserDefaults.standard.set(data, forKey: Self.key)
+            defaults.set(data, forKey: Self.key)
         }
     }
 

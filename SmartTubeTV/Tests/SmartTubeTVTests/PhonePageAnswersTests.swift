@@ -8,17 +8,21 @@ import Testing
 @MainActor
 struct PhonePageAnswersTests {
     private let page: PhonePage
-    private let settings = SettingsStore()
+    private let settings: SettingsStore
     private let answers: PhonePageAnswers
 
     init() throws {
         let defaults = try #require(UserDefaults(suiteName: "PhonePageAnswersTests"))
         defaults.removePersistentDomain(forName: "PhonePageAnswersTests")
         page = PhonePage(defaults: defaults)
+        settings = SettingsStore(defaults: defaults)
+        // Signed out, with nothing of the app's own sign-in.
+        let auth = AuthService(
+            tokenManager: TokenManager(keychainService: "test-phone-page-\(UUID().uuidString)"),
+            notificationCenter: NotificationCenter())
         answers = PhonePageAnswers(
-            page: page, api: FakePlaybackAPI(), settings: settings, auth: AuthService(),
+            page: page, api: FakePlaybackAPI(), settings: settings, auth: auth,
             localSubscriptions: LocalSubscriptionStore.shared)
-        settings.reset()
     }
 
     private func ask(
