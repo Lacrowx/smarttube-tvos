@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - ChannelListView
 //
-// Shown under the Channels chip in Library.
+// The Library's Channels section.
 // Mirrors the Android ChannelsBrowseFragment channel row layout.
 
 struct ChannelListView: View {

@@ -35,41 +35,39 @@ public struct RootView: View {
 
 // MARK: - AppSection
 
-enum AppSection: String, CaseIterable, Identifiable {
-    case home = "Home"
-    case search = "Search"
-    case library = "Library"
-    case settings = "Settings"
+enum AppSection: Hashable {
+    case home
+    case search
+    case library(LibraryView.LibrarySection)
+    case settings
 
-    var id: String { rawValue }
-
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .home: "Home"
-        case .search: "Search"
-        case .library: "Library"
-        case .settings: "Settings"
+        case .home: String(localized: "Home")
+        case .search: String(localized: "Search")
+        case .library(let section): section.title
+        case .settings: String(localized: "Settings")
         }
     }
 
     var icon: String {
         switch self {
-        case .home: return AppSymbol.home
-        case .search: return AppSymbol.search
-        case .library: return AppSymbol.library
-        case .settings: return AppSymbol.settings
+        case .home: AppSymbol.home
+        case .search: AppSymbol.search
+        case .library(let section): section.icon
+        case .settings: AppSymbol.settings
         }
     }
 }
 
 // MARK: - MainTVTabView  (tvOS)
-// Top-bar TabView is the Apple-recommended navigation pattern for Apple TV.
-// Each tab contains a NavigationStack so drill-down is available within each section.
+// The system sidebar: it opens from the left edge and closes to a label while focus is in the page.
+// Each section contains a NavigationStack so drill-down is available within it.
 
 struct MainTVTabView: View {
     @State private var selectedTab: AppSection = .home
-    /// Set by Home's See All to open a Library chip.
-    @State private var requestedLibrarySection: LibraryView.LibrarySection?
+    /// How often each section was picked in the sidebar: a page reloads or goes to its top then.
+    @State private var picks: [AppSection: Int] = [:]
     /// Changes when the Settings tab is left, so coming back starts at its top level instead
     /// of inside the category page that was open.
     @State private var settingsStackID = UUID()
@@ -82,26 +80,19 @@ struct MainTVTabView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            ForEach(AppSection.allCases) { section in
-                Tab(value: section, role: section == .search ? .search : nil) {
-                    if section == .settings {
-                        NavigationStack(path: $settingsPath) { SettingsView() }
-                            .environment(
-                                \.openSettingsChoice, OpenSettingsChoiceAction { settingsPath.append(.choice($0)) }
-                            )
-                            .id(settingsStackID)
-                            .toggleStyle(PlatterLabelToggleStyle())
-                    } else {
-                        NavigationStack(path: path(for: section)) {
-                            destination(for: section).appRoutes(path(for: section))
-                        }
-                    }
-                } label: {
-                    Label(section.title, systemImage: section.icon)
-                }
+        TabView(selection: selection) {
+            tab(.home)
+            tab(.search)
+            TabSection("Library") {
+                ForEach(LibraryView.LibrarySection.allCases) { tab(.library($0)) }
+            }
+            // In a section of its own: the sidebar lists tabs outside any section first.
+            TabSection {
+                tab(.settings)
             }
         }
+        .tabViewStyle(.sidebarAdaptable)
+        .sidebarAccountFooter()
         .onChange(of: selectedTab) { old, _ in
             if old == .settings { resetSettings() }
         }
@@ -109,22 +100,14 @@ struct MainTVTabView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, store.settings.settingsPINHash != nil { resetSettings() }
         }
-        // With focus in the tab bar, Back would leave the app even with a page open below it.
+        // With focus in the sidebar, Back would leave the app even with a page open below it.
         .onExitCommand(perform: closeTopPage)
-        // Clicking the selected Home tab again scrolls Home to the top, then reloads it.
-        .background(
-            TVTabReselectDetector {
-                guard selectedTab == .home else { return }
-                NotificationCenter.default.post(name: .tvHomeTabReselected, object: nil)
-            }
-        )
         .onReceive(NotificationCenter.default.publisher(for: .tvShowLibrarySection)) { note in
             guard let raw = note.userInfo?["section"] as? String,
                 let section = LibraryView.LibrarySection(rawValue: raw)
             else { return }
-            requestedLibrarySection = section
-            paths[.library] = []
-            selectedTab = .library
+            paths[.library(section)] = []
+            pick(.library(section))
         }
         // The empty states' "Search" buttons.
         .onReceive(NotificationCenter.default.publisher(for: .navigateToSearch)) { _ in
@@ -148,6 +131,38 @@ struct MainTVTabView: View {
         .presentsVideoPlayer(player)
     }
 
+    /// The sidebar sets it on every click, also on the section already open.
+    private var selection: Binding<AppSection> {
+        Binding(get: { selectedTab }, set: { pick($0) })
+    }
+
+    private func pick(_ section: AppSection) {
+        if section == selectedTab, let closePages { return closePages() }
+        picks[section, default: 0] += 1
+        selectedTab = section
+    }
+
+    private func tab(_ section: AppSection) -> some TabContent<AppSection> {
+        Tab(value: section, role: section == .search ? .search : nil) {
+            if section == .settings {
+                NavigationStack(path: $settingsPath) { SettingsView() }
+                    .environment(
+                        \.openSettingsChoice, OpenSettingsChoiceAction { settingsPath.append(.choice($0)) }
+                    )
+                    .id(settingsStackID)
+                    .toggleStyle(PlatterLabelToggleStyle())
+            } else {
+                NavigationStack(path: path(for: section)) {
+                    destination(for: section)
+                        .sidebarPageLabel(section)
+                        .appRoutes(path(for: section))
+                }
+            }
+        } label: {
+            Label(section.title, systemImage: section.icon)
+        }
+    }
+
     private func resetSettings() {
         settingsPath = []
         settingsStackID = UUID()
@@ -161,15 +176,24 @@ struct MainTVTabView: View {
         return path(for: selectedTab).wrappedValue.isEmpty ? nil : { _ = paths[selectedTab]?.popLast() }
     }
 
+    /// Closes all pages the selected tab has open; nil at its top level.
+    private var closePages: (() -> Void)? {
+        guard closeTopPage != nil else { return nil }
+        return {
+            settingsPath = []
+            paths[selectedTab] = []
+        }
+    }
+
     private func path(for section: AppSection) -> Binding<[AppRoute]> {
         Binding(get: { paths[section] ?? [] }, set: { paths[section] = $0 })
     }
 
     @ViewBuilder private func destination(for section: AppSection) -> some View {
         switch section {
-        case .home: TVHomeView()
+        case .home: TVHomeView(picks: picks[.home, default: 0])
         case .search: TVSearchView()
-        case .library: LibraryView(requestedSection: $requestedLibrarySection)
+        case .library(let section): LibraryView(section: section, picks: picks[.library(section), default: 0])
         case .settings: SettingsView()
         }
     }

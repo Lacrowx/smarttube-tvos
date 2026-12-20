@@ -4,7 +4,7 @@ import XCTest
 //
 // No network access is required — all tested elements are static UI.
 //
-// Navigation: tab bar → right × 4 → select = Settings tab (focus lands on the first category);
+// Navigation: sidebar → Settings → select (focus lands on the first category);
 // down × n → select opens category n.
 
 final class TVSettingsUITests: XCTestCase {
@@ -39,11 +39,10 @@ final class TVSettingsUITests: XCTestCase {
     }
 
     private func openSettings() throws {
-        for _ in 0..<4 { remote.press(.right) }
-        remote.press(.select)
+        try openSection(.settings, in: app)
         // The first category is the sentinel that Settings has rendered.
         guard element("settings.category.account").waitForExistence(timeout: 12) else {
-            try captureAndFail("settings.category.account not found — Settings tab did not open", in: app)
+            try captureAndFail("settings.category.account not found — Settings did not open", in: app)
         }
     }
 
@@ -110,13 +109,13 @@ final class TVSettingsUITests: XCTestCase {
         )
     }
 
-    /// With a page open and focus up in the tab bar, Back closes the page and stays in the app.
-    func testBackInTabBarClosesTheOpenPage() {
+    /// With a page open and focus in the sidebar, Back closes the page and stays in the app.
+    func testBackInSidebarClosesTheOpenPage() throws {
         open(.player)
         let playerRow = element("settings.preferredQualityPicker")
         XCTAssertTrue(playerRow.waitForExistence(timeout: 10), "The Player page did not open")
 
-        for _ in 0..<3 { remote.press(.up) }
+        try openSidebar(in: app)
         remote.press(.menu)
 
         XCTAssertTrue(
@@ -126,14 +125,14 @@ final class TVSettingsUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "Back must not leave the app")
     }
 
-    /// Regression test for #149: the Settings tab must open on the first select press.
+    /// Regression test for #149: Settings must open on the first select press.
     /// Before the fix, MainTVTabView used an unbound TabView which made the tvOS focus
     /// engine require two presses — the first focused the tab, the second activated it.
     func testSettingsTabOpensSingleSelectPress() throws {
         // setUpWithError already opened Settings with one select, so reaching the sentinel is the check.
         XCTAssertTrue(
             element("settings.category.account").waitForExistence(timeout: 10),
-            "#149 regression: Settings tab must open after a single select press, not two"
+            "#149 regression: Settings must open after a single select press, not two"
         )
     }
 }

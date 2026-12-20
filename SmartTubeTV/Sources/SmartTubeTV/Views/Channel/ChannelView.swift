@@ -136,7 +136,6 @@ private struct ChannelPage: View {
         .accessibilityIdentifier("channel.view")
     }
 
-    /// The same glass chips as Library.
     private var filterChips: some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {

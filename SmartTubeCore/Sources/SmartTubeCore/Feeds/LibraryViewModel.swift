@@ -19,8 +19,8 @@ public enum LibraryError: LocalizedError {
 
 // MARK: - LibraryViewModel
 //
-// The Library tab: the account's (or, signed out, the followed channels') Subscriptions feed,
-// the watch history, the playlists and the subscribed channels. One section shows at a time.
+// One section of the Library: the account's (or, signed out, the followed channels') Subscriptions feed,
+// the watch history, the playlists and the subscribed channels.
 
 @MainActor
 @Observable
@@ -30,7 +30,7 @@ public final class LibraryViewModel {
         case subscriptions, history, playlists, channels
     }
 
-    public private(set) var section: Section
+    public let section: Section
     /// The section's videos (Subscriptions, History, Playlists as placeholder videos).
     public var videos: [Video] { list.videos }
     /// `videos` as the section shows them.
@@ -82,14 +82,7 @@ public final class LibraryViewModel {
         observeChanges()
     }
 
-    // MARK: - Sections and loading
-
-    /// Shows `section`, loading it afresh. Selecting the section already shown does nothing.
-    public func select(_ section: Section) {
-        guard section != self.section else { return }
-        self.section = section
-        reload()
-    }
+    // MARK: - Loading
 
     /// The first load, unless one ran or runs already.
     public func loadIfNeeded() {

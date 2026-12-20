@@ -124,7 +124,8 @@ enum AppSymbol {
     // MARK: - Navigation tabs
     static let home = "house.fill"
     static let search = "magnifyingglass"
-    static let library = "square.stack.fill"
+    static let subscriptions = "play.rectangle.on.rectangle"
+    static let channels = "person.2"
     static let channel = "person.crop.circle.fill"
     static let settings = "gearshape.fill"
 
@@ -220,6 +221,13 @@ enum AppSymbol {
 // use string literals.
 
 enum AccessibilityID {
+    // MARK: Sidebar
+    static let sidebarAccount = "sidebar.account"
+    static let sidebarPageLabel = "sidebar.pageLabel"
+
+    // MARK: Library
+    static func library(_ section: String) -> String { "library.\(section)" }
+
     // MARK: tvOS Home
     static let homeFeed = "home.feed"
     static let homeFeatured = "home.featured"

@@ -2,9 +2,7 @@ import SmartTubeCore
 import SwiftUI
 
 extension Notification.Name {
-    /// The Home tab was clicked while already selected: scroll to the top; at the top, reload.
-    static let tvHomeTabReselected = Notification.Name("com.smarttube.tvHomeTabReselected")
-    /// Open the Library tab on a chip. userInfo: `["section": LibraryView.LibrarySection.rawValue]`.
+    /// Open a Library section. userInfo: `["section": LibraryView.LibrarySection.rawValue]`.
     static let tvShowLibrarySection = Notification.Name("com.smarttube.tvShowLibrarySection")
 }
 
@@ -12,9 +10,11 @@ extension Notification.Name {
 //
 // tvOS Home: featured videos on top, then rows (Continue Watching, New from Subscriptions,
 // Shorts, Playlists) and, last, the endless Recommended for You grid. One vertical scroll view, so
-// the system tab bar hides as soon as focus moves into the rows.
+// the sidebar's label scrolls away as soon as focus moves into the rows.
 
 struct TVHomeView: View {
+    /// How often Home was picked in the sidebar.
+    let picks: Int
     @Environment(AuthService.self) private var auth
     @Environment(TVHomeFeedViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
@@ -22,16 +22,19 @@ struct TVHomeView: View {
     @Environment(\.videoPlayer) private var player
     @Environment(\.navigate) private var navigate
     @State private var showSignIn = false
-    /// Home is scrolled to (or near) the top, so clicking the Home tab again reloads.
+    /// Home is scrolled to (or near) the top, so picking Home again reloads.
     @State private var isAtTop = true
     /// A reload the user asked for: shows the Refreshing badge until it finishes.
     @State private var isManualRefresh = false
 
+    /// Changes to start Home afresh at the top.
+    @State private var scrollID = UUID()
+
     private static let topID = "tvHome.top"
     /// How far down still counts as the top: the featured card can sit a little below it.
     private static let atTopTolerance: CGFloat = 200
-    /// Room for the tab bar above a Home that doesn't start with the featured artwork.
-    private static let tabBarClearance: CGFloat = 140
+    /// Room for the sidebar's label above a Home that doesn't start with the featured artwork.
+    private static let sidebarLabelClearance: CGFloat = 140
     private static let refreshBadgeMinimum: Duration = .seconds(1.2)
 
     var body: some View {
@@ -51,8 +54,8 @@ struct TVHomeView: View {
                             onFocusEnter: scrollToTop,
                             isPaused: player?.video != nil)
                     }
-                    // Below the featured video, not above it: Down from the tab bar then reaches
-                    // the featured video and the banner in screen order, and the banner is what
+                    // Below the featured video, not above it: Down then reaches the
+                    // featured video and the banner in screen order, and the banner is what
                     // shows below the artwork.
                     if !auth.isSignedIn {
                         signInBanner
@@ -78,11 +81,11 @@ struct TVHomeView: View {
                         }
                     }
                 }
-                .padding(.top, vm.feed.featured.isEmpty ? Self.tabBarClearance : 0)
+                .padding(.top, vm.feed.featured.isEmpty ? Self.sidebarLabelClearance : 0)
                 .padding(.bottom, 60)
                 .id(Self.topID)
             }
-            // The featured artwork runs under the glass tab bar.
+            // The featured artwork runs under the sidebar and its label.
             .ignoresSafeArea(edges: [.horizontal, .top])
             .accessibilityIdentifier(AccessibilityID.homeFeed)
             .overlay { emptyState }
@@ -92,22 +95,25 @@ struct TVHomeView: View {
             } action: { _, atTop in
                 isAtTop = atTop
             }
-            // Like the Apple TV app: the first click goes back to the top, a click at the top
-            // reloads (tvOS has no pull-to-refresh).
-            .onReceive(NotificationCenter.default.publisher(for: .tvHomeTabReselected)) { _ in
-                if isAtTop {
-                    isManualRefresh = true
-                    vm.load()
-                } else {
-                    scrollToTop()
-                }
-            }
             // A first paint can take well under a second: keep the badge up long enough to read.
             .task(id: isManualRefresh && !vm.isLoading) {
                 guard isManualRefresh, !vm.isLoading else { return }
                 try? await Task.sleep(for: Self.refreshBadgeMinimum)
                 guard !Task.isCancelled else { return }
                 withAnimation { isManualRefresh = false }
+            }
+        }
+        .id(scrollID)
+        // Like the Apple TV app: the first click goes back to the top, a click at the top
+        // reloads (tvOS has no pull-to-refresh).
+        .onChange(of: picks) {
+            if isAtTop {
+                isManualRefresh = true
+                vm.load()
+            } else {
+                // Scrolling alone isn't enough: closing the sidebar puts focus back on the card it
+                // left, and tvOS scrolls down to that again.
+                scrollID = UUID()
             }
         }
         .sheet(isPresented: $showSignIn) { SignInView() }
@@ -155,7 +161,7 @@ struct TVHomeView: View {
         .accessibilityIdentifier(AccessibilityID.homeSignInBanner)
     }
 
-    /// Shown during a reload the user asked for, below the tab bar.
+    /// Shown during a reload the user asked for, below the sidebar's label.
     @ViewBuilder private var refreshingBadge: some View {
         if isManualRefresh, !vm.feed.rows.isEmpty {
             HStack(spacing: 16) {
@@ -164,7 +170,7 @@ struct TVHomeView: View {
                     .font(.headline)
             }
             .glassCapsule()
-            .padding(.top, Self.tabBarClearance)
+            .padding(.top, Self.sidebarLabelClearance)
             .transition(.opacity)
             .accessibilityIdentifier(AccessibilityID.homeRefreshing)
         }
@@ -225,8 +231,8 @@ struct TVHomeView: View {
 
 extension View {
     /// Runs `action` when focus moves into this view. For whatever is at the top of Home: coming
-    /// back up, tvOS scrolls only until the focused card shows, and the tab bar, which moves with
-    /// the scroll view, stays partly off the screen.
+    /// back up, tvOS scrolls only until the focused card shows, and the sidebar's label, which moves
+    /// with the scroll view, stays partly off the screen.
     func onFocusEnter(_ action: (() -> Void)?) -> some View {
         modifier(FocusEnterModifier(action: action))
     }

@@ -3,23 +3,24 @@ import SwiftUI
 
 // MARK: - LibraryView
 //
-// Mirrors the Android launcher activities.
+// One section of the Library: the sidebar lists each on its own.
 
-public struct LibraryView: View {
+struct LibraryView: View {
+    let section: LibrarySection
+    /// How often the section was picked in the sidebar: each time it loads afresh.
+    let picks: Int
     @Environment(AuthService.self) private var auth
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.queueStore) private var queueStore
     @Environment(\.videoPlayer) private var player
     @Environment(\.navigate) private var navigate
     @Environment(SettingsStore.self) private var store
-    @State private var selectedSection: LibrarySection = .subscriptions
     @State private var model = LazyModel<LibraryViewModel>()
-    private var vm: LibraryViewModel { model { LibraryViewModel(api: api, section: selectedSection.model) } }
+    private var vm: LibraryViewModel { model { LibraryViewModel(api: api, section: section.model) } }
     @State private var scrollStore = ScrollOffsetStore()
     @State private var savedScrollOffset: CGFloat?
     @State private var restoreOffset: CGFloat?
     @State private var queueVideosCount: Int = 0
-    @FocusState private var focusedSection: LibrarySection?
 
     enum LibrarySection: String, CaseIterable, Identifiable {
         case subscriptions = "Subs"
@@ -28,13 +29,21 @@ public struct LibraryView: View {
         case channels = "Channels"
 
         var id: String { rawValue }
-        /// The chip's label; `rawValue` stays the identifier.
+        /// The sidebar's label; `rawValue` stays the identifier.
         var title: String {
             switch self {
             case .subscriptions: String(localized: "Subscriptions")
             case .history: String(localized: "History")
             case .playlists: String(localized: "Playlists")
             case .channels: String(localized: "Channels")
+            }
+        }
+        var icon: String {
+            switch self {
+            case .subscriptions: AppSymbol.subscriptions
+            case .history: AppSymbol.clock
+            case .playlists: AppSymbol.playlistEmpty
+            case .channels: AppSymbol.channels
             }
         }
         /// Whole sentences: the section's name can't be put into one in every language.
@@ -64,65 +73,14 @@ public struct LibraryView: View {
         }
     }
 
-    /// A chip another screen asked to show (Home's See All). Cleared once applied.
-    private var requestedSection: Binding<LibrarySection?>?
-
-    public init() {}
-
-    init(requestedSection: Binding<LibrarySection?>) {
-        self.requestedSection = requestedSection
-    }
-
-    public var body: some View {
-        Group {
-            libraryContent
-        }
-        .toolbar(.hidden, for: .navigationBar)
-    }
-
-    private var libraryContent: some View {
+    var body: some View {
         VStack(spacing: 0) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    ForEach(LibrarySection.allCases) { sec in
-                        let isSelected = selectedSection == sec
-                        Button {
-                            // Pressing the selected chip again reloads it.
-                            if selectedSection == sec {
-                                reloadSection()
-                            } else {
-                                selectedSection = sec
-                            }
-                        } label: {
-                            Text(sec.title)
-                                .font(.headline)
-                        }
-                        .buttonStyle(.tvChip(isSelected: isSelected))
-                        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-                        .accessibilityIdentifier("library.chip.\(sec.rawValue.lowercased())")
-                        .focused($focusedSection, equals: sec)
-                    }
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .focusSection()
-            // `.userInitiated`: also when focus comes down from the tab bar, not only on first appear.
-            .defaultFocus($focusedSection, selectedSection, priority: .userInitiated)
-            .onChange(of: requestedSection?.wrappedValue, initial: true) { _, requested in
-                guard let requested else { return }
-                selectedSection = requested
-                requestedSection?.wrappedValue = nil
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("library.chipBar")
-
             // Above videos it scrolls with them.
-            if selectedSection == .playlists, queueVideosCount > 0, !auth.isSignedIn || vm.displayedVideos.isEmpty {
+            if section == .playlists, queueVideosCount > 0, !auth.isSignedIn || vm.displayedVideos.isEmpty {
                 currentQueueRow
             }
             Group {
-                if selectedSection == .channels {
+                if section == .channels {
                     if vm.channels.isEmpty && vm.isAwaitingContent {
                         PageSpinner()
                     } else if vm.channels.isEmpty {
@@ -132,7 +90,7 @@ public struct LibraryView: View {
                             navigate?(.channel(id: channel.id))
                         }
                     }
-                } else if !auth.isSignedIn && selectedSection != .subscriptions {
+                } else if !auth.isSignedIn && section != .subscriptions {
                     segmentSignInPrompt
                 } else if vm.isAwaitingContent && vm.displayedVideos.isEmpty {
                     PageSpinner()
@@ -145,7 +103,7 @@ public struct LibraryView: View {
                         ScrollOffsetReader(store: scrollStore)
                             .frame(width: 0, height: 0)
 
-                        if selectedSection == .playlists, queueVideosCount > 0 {
+                        if section == .playlists, queueVideosCount > 0 {
                             currentQueueRow
                         }
                         VideoGrid(
@@ -168,11 +126,13 @@ public struct LibraryView: View {
                     }
                 }
             }
-            // Fill the space below the chips, so a short empty state doesn't pull them down.
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .onChange(of: selectedSection) { _, section in vm.select(section.model) }
-        .onChange(of: FeedFilter(store.settings, for: selectedSection.feed), initial: true) { _, filter in
+        .toolbar(.hidden, for: .navigationBar)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.library(section.rawValue.lowercased()))
+        .onChange(of: picks) { vm.reload() }
+        .onChange(of: FeedFilter(store.settings, for: section.feed), initial: true) { _, filter in
             vm.filter = filter
         }
         .onChange(of: store.settings.historyState, initial: true) { _, state in
@@ -203,8 +163,8 @@ public struct LibraryView: View {
                 savedScrollOffset = nil
             }
         }
-        .task(id: selectedSection) {
-            guard selectedSection == .playlists else { return }
+        .task {
+            guard section == .playlists else { return }
             queueVideosCount = await queueStore.videos.count
         }
     }
@@ -242,14 +202,10 @@ public struct LibraryView: View {
         Divider().padding(.horizontal)
     }
 
-    private func reloadSection() {
-        vm.reload()
-    }
-
     @ViewBuilder private var emptyLibraryView: some View {
         if vm.error != nil {
-            LoadFailedView(title: "Couldn't Load Your Library") { reloadSection() }
-        } else if !auth.isSignedIn && selectedSection == .subscriptions {
+            LoadFailedView(title: "Couldn't Load Your Library") { vm.reload() }
+        } else if !auth.isSignedIn && section == .subscriptions {
             EmptyStateView(symbol: AppSymbol.followChannels, title: "Follow channels to see their latest videos here") {
                 Button("Search") {
                     NotificationCenter.default.post(name: .navigateToSearch, object: nil)
@@ -258,7 +214,7 @@ public struct LibraryView: View {
             }
         } else {
             EmptyStateView(symbol: AppSymbol.stackLayers, title: "Nothing here yet") {
-                Button("Refresh") { reloadSection() }
+                Button("Refresh") { vm.reload() }
                     .primaryActionButtonStyle()
                     .accessibilityIdentifier("library.refreshButton")
             }
@@ -268,7 +224,7 @@ public struct LibraryView: View {
     private var segmentSignInPrompt: some View {
         EmptyStateView(
             symbol: AppSymbol.personCircleQuestion,
-            title: selectedSection.signInPrompt
+            title: section.signInPrompt
         ) {
             NavigationLink("Sign In", value: AppRoute.signIn)
                 .primaryActionButtonStyle()

@@ -133,24 +133,6 @@ struct LibraryViewModelTests {
         #expect(vm.videos.first?.channelTitle == "3 videos")
     }
 
-    @Test("selecting a section loads it; selecting the one shown does nothing")
-    func selectSection() async {
-        let mock = MockInnerTubeAPI()
-        mock.playlistsResult = [PlaylistInfo(id: "PL1", title: "Mix")]
-        let vm = subscriptionsVM(mock)
-        await vm.updateAuthToken("token")
-        await waitForTasks(until: { !vm.videos.isEmpty })
-
-        vm.select(.playlists)
-        await waitForTasks(until: { vm.videos.first?.id == "PL1" })
-        let shownLoad = vm.loadTask
-        vm.select(.playlists)
-
-        #expect(vm.loadTask == shownLoad)
-        #expect(vm.section == .playlists)
-        #expect(mock.calls.filter { $0.method == "fetchUserPlaylists" }.count == 1)
-    }
-
     // MARK: Sign-in
 
     @Test("a refreshed token for the same sign-in does not reload the section")

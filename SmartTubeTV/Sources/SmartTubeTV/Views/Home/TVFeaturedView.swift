@@ -5,9 +5,9 @@ import SwiftUI
 //
 // The top of the tvOS Home screen: one large video at a time (new uploads from subscriptions
 // and recommendations). The whole area is one focusable card, with no buttons: Left/Right
-// steps through the featured videos, Select plays, and a long press opens the same actions
-// as any other card (Watch Later, Open Channel, …). Without focus the videos advance every
-// `autoAdvanceInterval` seconds.
+// steps through the featured videos (Left on the first opens the sidebar), Select plays, and a
+// long press opens the same actions as any other card (Watch Later, Open Channel, …). Without
+// focus the videos advance every `autoAdvanceInterval` seconds.
 
 struct TVFeaturedView: View {
     let items: [FeaturedVideo]
@@ -17,16 +17,18 @@ struct TVFeaturedView: View {
     /// A player is open over Home: the videos don't advance behind it.
     var isPaused = false
 
-    /// Runs under the tab bar, so it is taller than the visible artwork below the bar.
+    /// Runs under the sidebar's label, so it is taller than the visible artwork below that.
     static let height: CGFloat = 760
     /// The artwork spans the screen.
     private static let artworkWidth: CGFloat = 1920
-    /// Room for the tab bar at the top of the artwork.
-    private static let tabBarClearance: CGFloat = 160
+    /// Room for the sidebar's label at the top of the artwork.
+    private static let sidebarLabelClearance: CGFloat = 160
     private static let autoAdvanceInterval: Duration = .seconds(10)
 
+    private enum FocusTarget { case card, previous }
+
     @State private var index = 0
-    @FocusState private var isFocused: Bool
+    @FocusState private var focus: FocusTarget?
     @Environment(SettingsStore.self) private var store
 
     private var thumbnails: ThumbnailOptions { ThumbnailOptions(store.settings) }
@@ -34,6 +36,8 @@ struct TVFeaturedView: View {
     private var current: FeaturedVideo? {
         items.isEmpty ? nil : items[min(index, items.count - 1)]
     }
+
+    private var isFocused: Bool { focus != nil }
 
     var body: some View {
         if let current {
@@ -46,16 +50,32 @@ struct TVFeaturedView: View {
 
     private func card(_ current: FeaturedVideo) -> some View {
         ZStack(alignment: .bottomLeading) {
-            // The artwork runs under the tab bar; the focusable card starts below it, or Up
-            // from the card would never reach the tab bar (it would sit inside the card).
+            // The artwork runs under the sidebar's label; the focusable card starts below it.
             artwork(current.video)
                 .brightness(isFocused ? 0.04 : -0.06)
                 .animation(.easeInOut(duration: 0.2), value: isFocused)
-            cardButton(current)
-                .padding(.top, Self.tabBarClearance)
+            HStack(spacing: 0) {
+                if index > 0 { previousCatcher }
+                cardButton(current)
+            }
+            .padding(.top, Self.sidebarLabelClearance)
         }
         .frame(height: Self.height)
         .frame(maxWidth: .infinity)
+    }
+
+    /// Takes the focus Left would otherwise give the sidebar, steps back and returns it.
+    private var previousCatcher: some View {
+        Color.clear
+            .frame(width: 1)
+            .focusable()
+            .focused($focus, equals: .previous)
+            .accessibilityHidden(true)
+            .onChange(of: focus) { _, target in
+                guard target == .previous else { return }
+                step(by: -1)
+                focus = .card
+            }
     }
 
     private func cardButton(_ current: FeaturedVideo) -> some View {
@@ -75,15 +95,11 @@ struct TVFeaturedView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(TVFeaturedCardStyle())
-        .focused($isFocused)
+        .focused($focus, equals: .card)
         .contextMenu { VideoActionsMenu(video: current.video, context: .featured) }
         .loadsChannelForMenu(of: current.video, isFocused: isFocused)
         .onMoveCommand { direction in
-            switch direction {
-            case .right: step(by: 1)
-            case .left: step(by: -1)
-            default: break
-            }
+            if direction == .right { step(by: 1) }
         }
         .accessibilityIdentifier(AccessibilityID.homeFeaturedPlay)
         .accessibilityLabel(VideoTitle.known(for: current.video, deArrow: thumbnails.deArrow))
@@ -159,7 +175,7 @@ struct TVFeaturedView: View {
     private var pageDots: some View {
         HStack(spacing: 10) {
             Image(systemName: AppSymbol.chevronLeft)
-                .opacity(isFocused ? 0.8 : 0)
+                .opacity(isFocused && index > 0 ? 0.8 : 0)
             ForEach(items.indices, id: \.self) { dot in
                 Circle()
                     .fill(.primary.opacity(dot == index ? 1 : 0.35))

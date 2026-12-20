@@ -37,7 +37,7 @@ struct GitHubQRView: View {
 
 // MARK: - SettingsRoute
 
-/// The pages the Settings stack can push, so Back in the tab bar can close them
+/// The pages the Settings stack can push, so Back in the sidebar can close them
 /// (`MainTVTabView.closeTopPage`).
 enum SettingsRoute: Hashable {
     case category(SettingsView.TVCategory)
