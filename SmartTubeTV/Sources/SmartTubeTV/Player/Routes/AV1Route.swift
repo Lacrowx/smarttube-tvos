@@ -19,8 +19,8 @@ struct AV1Route: StreamRoute {
     nonisolated private static let headers = StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent)
 
     /// Nil when the answer has no such files above `conditions.minimumUHDHeight`.
-    /// - Parameter blocked: the answer came through the TV sign-in after a network block.
-    init?(_ info: PlayerInfo, blocked: Bool, conditions: StreamPlan.Conditions) {
+    /// - Parameter tvSignIn: why the answer is the TV sign-in's; nil for VisionOS's.
+    init?(_ info: PlayerInfo, tvSignIn: PlaybackRoute.TVSignInUse?, conditions: StreamPlan.Conditions) {
         let minimumHeight = conditions.minimumUHDHeight
         // HDR videos only have 10-bit PQ AV1; those count only when the display can show HDR.
         let ladder = info.av1VideoLadder(maximumHeight: conditions.maximumHeight, allowsHDR: conditions.allowsHDR)
@@ -29,7 +29,7 @@ struct AV1Route: StreamRoute {
             let audio = info.formats.first(where: { $0.url == audioURL }),
             let audioCodec = DASHToHLS.codecs(fromMimeType: audio.mimeType)
         else { return nil }
-        route = PlaybackRoute(.av1(blocked: blocked))
+        route = PlaybackRoute(.av1(tvSignIn: tvSignIn))
         self.info = info
         self.ladder = ladder
         self.audio = audio

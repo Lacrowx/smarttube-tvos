@@ -10,11 +10,17 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         case regular(hls: Bool)
         /// One client's answer, as `StreamPlan` orders its streams: HLS, a composition or the progressive file.
         case attempt(StreamAttempt)
-        /// AV1 files as an HLS playlist of byte ranges (`InMemoryPlaylistLoader`); `blocked` when
-        /// the files came through the TV sign-in after a network block.
-        case av1(blocked: Bool)
-        /// VP9 WebM files rewrapped by the local `WebMRemuxServer`, after a network block.
-        case webM(hdr: Bool)
+        /// AV1 files as an HLS playlist of byte ranges (`InMemoryPlaylistLoader`): VisionOS's, or
+        /// the TV sign-in's for the reason `tvSignIn` gives.
+        case av1(tvSignIn: TVSignInUse?)
+        /// The TV sign-in's VP9 WebM files, rewrapped by the local `WebMRemuxServer`.
+        case webM(hdr: Bool, tvSignIn: TVSignInUse)
+    }
+
+    /// Why the TV sign-in's files play rather than another client's.
+    enum TVSignInUse: Equatable, Sendable {
+        /// The network is blocked, and only the TV sign-in gets formats.
+        case networkBlock
     }
 
     var stream: Stream
@@ -29,7 +35,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         case .regular(let hls): hls ? "primaryHLS" : "primaryDirect"
         case .attempt(let attempt): attempt.description
         case .av1: StreamAttempt(.visionOS, .firstChoice, .av1).description
-        case .webM(let hdr): hdr ? "TVSignIn/VP9 HDR" : "TVSignIn/VP9"
+        case .webM(let hdr, _): hdr ? "TVSignIn/VP9 HDR" : "TVSignIn/VP9"
         }
     }
 
@@ -44,16 +50,16 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
     var answeringSource: FallbackSource? {
         switch stream {
         case .attempt(let attempt): attempt.source
-        case .av1(blocked: false): .visionOS
-        case .regular, .av1(blocked: true), .webM: nil
+        case .av1(tvSignIn: nil): .visionOS
+        case .regular, .av1, .webM: nil
         }
     }
 
     /// The route shown to the user after a network block; nil when the stream came the normal way.
     var blockedNetworkRoute: BlockedNetworkRoute? {
         switch stream {
-        case .av1(blocked: true): .av1
-        case .webM(let hdr): .vp9(hdr: hdr)
+        case .av1(tvSignIn: .networkBlock): .av1
+        case .webM(let hdr, tvSignIn: .networkBlock): .vp9(hdr: hdr)
         default: nil
         }
     }

@@ -64,7 +64,7 @@ struct StreamPlan {
     init(visionOS info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: Conditions) {
         for codec in codecs {
             switch codec {
-            case .av1: add(AV1Route(info, blocked: false, conditions: conditions), else: "no AV1 above 1080p")
+            case .av1: add(AV1Route(info, tvSignIn: nil, conditions: conditions), else: "no AV1 above 1080p")
             case .vp9:
                 let vp9 = StreamPlan(
                     info, StreamAttempt(.visionOS, .firstChoice), progressive: false, conditions: conditions)
@@ -79,11 +79,15 @@ struct StreamPlan {
     /// it, also for the VP9 setting.
     init(signedIn info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: Conditions) {
         if conditions.decodesAV1 {
-            add(AV1Route(info, blocked: true, conditions: conditions), else: "no AV1")
+            add(AV1Route(info, tvSignIn: .networkBlock, conditions: conditions), else: "no AV1")
         }
         guard codecs.contains(.vp9) else { return }
-        if conditions.allowsHDR { add(WebMRoute(info, hdr: true, conditions: conditions), else: "no HDR VP9") }
-        add(WebMRoute(info, hdr: false, conditions: conditions), else: "no VP9 or no MP4 audio")
+        if conditions.allowsHDR {
+            add(WebMRoute(info, hdr: true, tvSignIn: .networkBlock, conditions: conditions), else: "no HDR VP9")
+        }
+        add(
+            WebMRoute(info, hdr: false, tvSignIn: .networkBlock, conditions: conditions), else: "no VP9 or no MP4 audio"
+        )
     }
 
     private mutating func add(_ route: (any StreamRoute)?, else reason: String) {

@@ -18,7 +18,8 @@ struct StreamHelperReleaseTests {
 
     private func stream(_ helper: SpyHelper) -> PreparedStream {
         PreparedStream(
-            item: AVPlayerItem(url: URL(filePath: "/dev/null")), route: PlaybackRoute(.webM(hdr: false)),
+            item: AVPlayerItem(url: URL(filePath: "/dev/null")),
+            route: PlaybackRoute(.webM(hdr: false, tvSignIn: .networkBlock)),
             info: PlaybackFixtures.streamlessInfo("v", from: "iOS"), url: nil, formats: [], helper: helper)
     }
 

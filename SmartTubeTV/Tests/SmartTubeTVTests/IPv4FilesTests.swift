@@ -131,7 +131,7 @@ extension CurrentQueueStoreSharedSuites {
             let vm = await player(formats)
             let conditions = StreamPlan.Conditions(
                 maximumHeight: nil, compositionHeight: 2160, allowsHDR: false, decodesAV1: true, minimumUHDHeight: 1081)
-            let route = try #require(AV1Route(info, blocked: false, conditions: conditions))
+            let route = try #require(AV1Route(info, tvSignIn: nil, conditions: conditions))
             let stream = try await route.prepare(for: vm.session, in: vm.routeContext)
 
             #expect(!http.requests.isEmpty)

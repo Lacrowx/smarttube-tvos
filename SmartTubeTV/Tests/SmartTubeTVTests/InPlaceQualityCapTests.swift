@@ -42,7 +42,7 @@ struct InPlaceQualityCapTests {
         let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
         let item = AVPlayerItem(url: URL(fileURLWithPath: "/dev/null"))
         vm.player.replaceCurrentItem(with: item)
-        vm.route = PlaybackRoute(.av1(blocked: false))
+        vm.route = PlaybackRoute(.av1(tvSignIn: nil))
         vm.selectFormat(
             VideoFormat(
                 label: "1440p", width: 2560, height: 1440, fps: 60, mimeType: "video/mp4; codecs=\"av01.0.13M.10\"",
