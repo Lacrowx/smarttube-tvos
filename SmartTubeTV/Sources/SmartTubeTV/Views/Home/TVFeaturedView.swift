@@ -165,7 +165,7 @@ struct TVFeaturedView: View {
     private var playHint: some View {
         Label("Play", systemImage: AppSymbol.play)
             .font(.headline)
-            .foregroundStyle(store.settings.accentColor.isBright ? .black : .white)
+            .foregroundStyle(store.settings.accentColor.labelColor)
             .glassCapsule(tint: store.settings.accentColor.resolved)
             .opacity(isFocused ? 1 : 0)
             .animation(.easeInOut(duration: 0.2), value: isFocused)

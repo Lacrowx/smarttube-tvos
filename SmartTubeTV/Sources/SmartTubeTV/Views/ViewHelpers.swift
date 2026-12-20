@@ -80,6 +80,9 @@ extension AppSettings.AccentColorChoice {
     /// White text on its full colour is hard to read.
     var isBright: Bool { self == .yellow || self == .mint }
 
+    /// A label's colour on this colour, filled in full.
+    var labelColor: Color { isBright ? .black : .white }
+
     var displayName: String {
         switch self {
         case .system: return String(localized: "Default")
