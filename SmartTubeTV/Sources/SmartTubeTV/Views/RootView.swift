@@ -40,6 +40,10 @@ enum AppSection: Hashable {
     case search
     case library(LibraryView.LibrarySection)
     case settings
+    case channel(id: String, title: String)
+    case playlist(id: String, title: String)
+    /// Picking it plays the video: it has no page.
+    case video(id: String, title: String)
 
     var title: String {
         switch self {
@@ -47,6 +51,7 @@ enum AppSection: Hashable {
         case .search: String(localized: "Search")
         case .library(let section): section.title
         case .settings: String(localized: "Settings")
+        case .channel(_, let title), .playlist(_, let title), .video(_, let title): title
         }
     }
 
@@ -56,16 +61,26 @@ enum AppSection: Hashable {
         case .search: AppSymbol.search
         case .library(let section): section.icon
         case .settings: AppSymbol.settings
+        case .channel: AppSymbol.personCircle
+        case .playlist: AppSymbol.playlistEmpty
+        case .video: AppSymbol.pinnedVideo
         }
+    }
+
+    var hasPage: Bool {
+        if case .video = self { return false }
+        return true
     }
 }
 
 // MARK: - MainTVTabView  (tvOS)
 // The system sidebar: it opens from the left edge and closes to a label while focus is in the page.
+// Its entries are the viewer's (Settings › Interface › Sidebar), and Settings is always last.
 // Each section contains a NavigationStack so drill-down is available within it.
 
 struct MainTVTabView: View {
-    @State private var selectedTab: AppSection = .home
+    /// The section picked last; while it is nil or no longer in the sidebar, the top one is open.
+    @State private var pickedTab: AppSection?
     /// How often each section was picked in the sidebar: a page reloads or goes to its top then.
     @State private var picks: [AppSection: Int] = [:]
     /// Changes when the Settings tab is left, so coming back starts at its top level instead
@@ -79,13 +94,15 @@ struct MainTVTabView: View {
     @State private var focusReturn = TVSidebarFocusReturn()
     @Environment(SettingsStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.innerTubeAPI) private var api
 
     var body: some View {
         TabView(selection: selection) {
-            tab(.home)
-            tab(.search)
-            TabSection("Library") {
-                ForEach(LibraryView.LibrarySection.allCases) { tab(.library($0)) }
+            ForEach(sidebar.entries, id: \.self) { tab($0) }
+            if !sidebar.pinned.isEmpty {
+                TabSection("Pinned") {
+                    ForEach(sidebar.pinned, id: \.self) { tab($0) }
+                }
             }
             // In a section of its own: the sidebar lists tabs outside any section first.
             TabSection {
@@ -110,17 +127,16 @@ struct MainTVTabView: View {
             guard let raw = note.userInfo?["section"] as? String,
                 let section = LibraryView.LibrarySection(rawValue: raw)
             else { return }
-            paths[.library(section)] = []
-            pick(.library(section))
+            showLibrary(section)
         }
         // The empty states' "Search" buttons.
         .onReceive(NotificationCenter.default.publisher(for: .navigateToSearch)) { _ in
-            selectedTab = .search
+            if sections.contains(.search) { pickedTab = .search }
         }
         .onReceive(NotificationCenter.default.publisher(for: .activeChannelDidChange)) { _ in
             // The pages left open are the last channel's.
             paths = [:]
-            selectedTab = .home
+            pickedTab = nil
         }
         #if DEBUG
         // Testing only (no remote in automated runs): `--uitesting-deeplink-video=<id>` opens the player.
@@ -136,16 +152,34 @@ struct MainTVTabView: View {
         .environment(\.sidebarFocusReturn, focusReturn)
     }
 
+    private var sidebar: (entries: [AppSection], pinned: [AppSection]) { AppSection.sidebar(store.settings) }
+
+    /// In the order the sidebar shows them.
+    private var sections: [AppSection] { sidebar.entries + sidebar.pinned }
+
+    private var selectedTab: AppSection { AppSection.open(pickedTab, in: sections) }
+
     /// The sidebar sets it on every click, also on the section already open.
     private var selection: Binding<AppSection> {
         Binding(get: { selectedTab }, set: { pick($0) })
     }
 
     private func pick(_ section: AppSection) {
+        if case .video(let id, let title) = section {
+            return player.play(Video(id: id, title: title, channelTitle: ""))
+        }
         focusReturn.sectionPicked()
         if section == selectedTab, let closePages { return closePages() }
         picks[section, default: 0] += 1
-        selectedTab = section
+        pickedTab = section
+    }
+
+    /// Home's See All: the section in the sidebar, or a page on top of Home's when it isn't there.
+    private func showLibrary(_ section: LibraryView.LibrarySection) {
+        paths[.library(section)] = []
+        if sections.contains(.library(section)) { return pick(.library(section)) }
+        guard selectedTab != .settings else { return }
+        paths[selectedTab, default: []].append(.library(section))
     }
 
     private func tab(_ section: AppSection) -> some TabContent<AppSection> {
@@ -197,6 +231,9 @@ struct MainTVTabView: View {
         case .search: TVSearchView()
         case .library(let section): LibraryView(section: section, picks: picks[.library(section), default: 0])
         case .settings: SettingsView(path: $settingsPath)
+        case .channel(let id, _): ChannelView(channelId: id, api: api)
+        case .playlist(let id, let title): PlaylistView(playlistId: id, playlistTitle: title)
+        case .video: EmptyView()
         }
     }
 }

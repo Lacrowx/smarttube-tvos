@@ -1,33 +1,33 @@
 import SmartTubeCore
 import SwiftUI
 
-// MARK: - HomeLayoutEditor
+// MARK: - RowLayoutEditor
 //
-// Home's rows in the viewer's order, in Settings › Home Layout and in Add to Home. Select picks a row
-// up: it follows Up and Down until Select or Back puts it down, as tvOS has no drag and drop. A long
-// press turns a row off or on.
+// Home's rows or the sidebar's entries in the viewer's order, in Settings and in Add to Home or Add
+// to Sidebar. Select picks a row up: it follows Up and Down until Select or Back puts it down, as tvOS
+// has no drag and drop. A long press turns a row off or on.
 
-struct HomeLayoutEditor<Above: View, Below: View>: View {
-    @Binding var layout: HomeLayout
+struct RowLayoutEditor<Source: EditableRowSource, Above: View, Below: View>: View {
+    @Binding var layout: RowLayout<Source>
     /// A row to find a place for: picked up from the start, and putting it down ends the edit.
-    private let placing: HomeRowSource?
+    private let placing: Source?
     private let onPlaced: () -> Void
     /// The row with focus, for whoever shows it elsewhere too.
-    @Binding private var shownRow: HomeRowSource.ID?
+    @Binding private var shownRow: Source.ID?
     private let above: Above
     private let below: Below
 
     @Environment(SettingsStore.self) private var store
     /// The row that follows Up and Down.
-    @State private var movingRow: HomeRowSource?
-    @FocusState private var focusedRow: HomeRowSource.ID?
+    @State private var movingRow: Source?
+    @FocusState private var focusedRow: Source.ID?
 
     var body: some View {
         ScrollViewReader { proxy in
             Form {
-                above.disabled(movingRow != nil).opacity(movingRow == nil ? 1 : HomeLayoutRowLabel.waitingOpacity)
-                rowsSection
-                below.disabled(movingRow != nil).opacity(movingRow == nil ? 1 : HomeLayoutRowLabel.waitingOpacity)
+                above.disabled(movingRow != nil).opacity(movingRow == nil ? 1 : RowLayoutRowState.waitingOpacity)
+                rowsSections
+                below.disabled(movingRow != nil).opacity(movingRow == nil ? 1 : RowLayoutRowState.waitingOpacity)
             }
             .unclippedFocusedRows()
             // Not on the row: its cell has focus, so the row never gets the remote's commands.
@@ -51,40 +51,53 @@ struct HomeLayoutEditor<Above: View, Below: View>: View {
 
     // MARK: - Rows
 
-    /// Hide Shorts takes the Shorts row off Home, so it isn't here either.
-    private var shownRows: [HomeLayout.Row] {
-        layout.rows.filter {
-            !(store.settings.hideShorts && $0.source == .builtIn(.shorts))
+    private var shownRows: [RowLayout<Source>.Row] {
+        layout.rows.filter { $0.source.isListed(in: store.settings) }
+    }
+
+    /// The rows `row` moves among: all, or its group's while the viewer's own are a group of their own.
+    private func rowsMoving(with row: Source) -> [Source] {
+        let rows = shownRows.map(\.source)
+        guard Source.ownRowsHeading(in: store.settings) != nil else { return rows }
+        return rows.filter { $0.isBuiltIn == row.isBuiltIn }
+    }
+
+    @ViewBuilder private var rowsSections: some View {
+        let ownRows = shownRows.filter { !$0.source.isBuiltIn }
+        if let ownRowsHeading = Source.ownRowsHeading(in: store.settings), !ownRows.isEmpty {
+            rowsSection(shownRows.filter(\.source.isBuiltIn), heading: Source.texts.rows, hasHint: false)
+            rowsSection(ownRows, heading: ownRowsHeading, hasHint: true)
+        } else {
+            rowsSection(shownRows, heading: Source.texts.rows, hasHint: true)
         }
     }
 
-    private var rowsSection: some View {
+    private func rowsSection(
+        _ rows: [RowLayout<Source>.Row], heading: LocalizedStringKey, hasHint: Bool
+    ) -> some View {
         Section {
-            ForEach(shownRows) { row in
+            ForEach(rows) { row in
                 rowButton(row)
             }
         } header: {
-            Text("Rows")
+            Text(heading)
         } footer: {
-            Text(
-                movingRow == nil
-                    ? "Select a row to move it. Press and hold to turn it off."
-                    : "Press up or down to move the row, then select to put it down.")
+            if hasHint { Text(movingRow == nil ? Source.texts.restingHint : Source.texts.movingHint) }
         }
     }
 
-    private func rowButton(_ row: HomeLayout.Row) -> some View {
+    private func rowButton(_ row: RowLayout<Source>.Row) -> some View {
         let isMoving = movingRow == row.source
         return Button {
             if isMoving, placing != nil { return onPlaced() }
             movingRow = isMoving ? nil : row.source
         } label: {
-            HomeLayoutRowLabel(row: row, state: isMoving ? .pickedUp : movingRow == nil ? .resting : .waiting)
+            RowLayoutRowLabel(row: row, state: isMoving ? .pickedUp : movingRow == nil ? .resting : .waiting)
         }
         .focused($focusedRow, equals: row.id)
         .disabled(movingRow != nil && !isMoving)
         .accessibilityAction(named: row.isOn ? Text("Turn Off") : Text("Turn On")) { switchRow(row) }
-        .accessibilityIdentifier(AccessibilityID.settingsHomeRow(row.id))
+        .accessibilityIdentifier(Source.editorRowID(row.id))
     }
 
     private func switchFocusedRow() {
@@ -92,12 +105,12 @@ struct HomeLayoutEditor<Above: View, Below: View>: View {
         switchRow(row)
     }
 
-    private func switchRow(_ row: HomeLayout.Row) {
+    private func switchRow(_ row: RowLayout<Source>.Row) {
         layout.setOn(!row.isOn, for: row.source)
     }
 
-    private func move(_ source: HomeRowSource, _ direction: MoveCommandDirection) {
-        let rows = shownRows.map(\.source)
+    private func move(_ source: Source, _ direction: MoveCommandDirection) {
+        let rows = rowsMoving(with: source)
         guard let index = rows.firstIndex(of: source) else { return }
         let target: Int
         switch direction {
@@ -110,9 +123,9 @@ struct HomeLayoutEditor<Above: View, Below: View>: View {
     }
 }
 
-extension HomeLayoutEditor {
+extension RowLayoutEditor {
     init(
-        layout: Binding<HomeLayout>, focusedRow: Binding<HomeRowSource.ID?>,
+        layout: Binding<RowLayout<Source>>, focusedRow: Binding<Source.ID?>,
         @ViewBuilder above: () -> Above, @ViewBuilder below: () -> Below
     ) {
         _layout = layout
@@ -124,9 +137,9 @@ extension HomeLayoutEditor {
     }
 }
 
-extension HomeLayoutEditor where Above == EmptyView, Below == EmptyView {
+extension RowLayoutEditor where Above == EmptyView, Below == EmptyView {
     /// Only asks where `row`, already in `layout`, goes.
-    init(layout: Binding<HomeLayout>, placing row: HomeRowSource, onPlaced: @escaping () -> Void) {
+    init(layout: Binding<RowLayout<Source>>, placing row: Source, onPlaced: @escaping () -> Void) {
         _layout = layout
         placing = row
         _shownRow = .constant(nil)
@@ -136,17 +149,19 @@ extension HomeLayoutEditor where Above == EmptyView, Below == EmptyView {
     }
 }
 
-// MARK: - HomeLayoutRowLabel
+// MARK: - RowLayoutRowLabel
+
+private enum RowLayoutRowState {
+    case resting, pickedUp, waiting
+
+    static let waitingOpacity = 0.3
+}
 
 /// A row of the page. On, off, picked up, and waiting while another row is picked up each look
 /// different from across the room, with and without focus.
-private struct HomeLayoutRowLabel: View {
-    enum State { case resting, pickedUp, waiting }
-
-    static let waitingOpacity = 0.3
-
-    let row: HomeLayout.Row
-    let state: State
+private struct RowLayoutRowLabel<Source: EditableRowSource>: View {
+    let row: RowLayout<Source>.Row
+    let state: RowLayoutRowState
     @Environment(SettingsStore.self) private var store
 
     private var isPickedUp: Bool { state == .pickedUp }
@@ -155,7 +170,7 @@ private struct HomeLayoutRowLabel: View {
         switch state {
         case .resting: return row.isOn ? 1 : 0.5
         case .pickedUp: return 1
-        case .waiting: return Self.waitingOpacity
+        case .waiting: return RowLayoutRowState.waitingOpacity
         }
     }
 

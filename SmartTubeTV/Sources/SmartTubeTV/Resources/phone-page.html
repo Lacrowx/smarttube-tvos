@@ -102,6 +102,11 @@ const texts = {{texts}};
 const $ = (id) => document.getElementById(id);
 const key = () => location.hash.slice(1);
 const pollSeconds = 3, chatLimit = 300;
+const homeCommands = { move: "moveRow", switch: "switchRow", remove: "removeRow", removeLabel: texts.remove };
+const sidebarCommands = {
+  move: "moveSidebarEntry", switch: "switchSidebarEntry", remove: "removeSidebarEntry",
+  removeLabel: texts.removeFromSidebar,
+};
 let tab = "watch", playing = {}, timesShown = 0, unlockToken = "";
 let knownSettings = null, needsSettings = false, isDragging = false, libraries = {};
 
@@ -344,9 +349,14 @@ function showSettings(settings) {
   // A change draws the page anew: the control that was used keeps the focus.
   const focused = document.activeElement?.dataset?.focus;
   $("home").replaceChildren(
-    ...section(settings.homeLook), make("h2", {}, texts.rows), homeRows(settings.homeRows), ...addRows());
+    ...section(settings.homeLook), make("h2", {}, texts.rows), layoutRows(settings.homeRows, homeCommands),
+    ...addRows());
   $("settings").replaceChildren(
-    ...settings.sections.flatMap(section), ...settings.channelLists.filter((one) => one.channels.length).flatMap(channels),
+    ...settings.sections.flatMap(section),
+    make("h2", {}, texts.entries), layoutRows(settings.sidebarEntries, sidebarCommands),
+    ...(settings.pinnedEntries.length
+      ? [make("h2", {}, texts.pinned), layoutRows(settings.pinnedEntries, sidebarCommands)] : []),
+    ...settings.channelLists.filter((one) => one.channels.length).flatMap(channels),
     make("h2"), make("div", { className: "card" }, button(texts.reset, () => {
       if (confirm(`${texts.resetQuestion}\n\n${texts.resetExplanation}`)) change({ reset: {} });
     }, "wide")));
@@ -381,20 +391,23 @@ const channels = ({ list, title, channels }) => [
     button(texts.removeChannel, () => change({ removeChannel: { list, id } }))))),
 ];
 
-// --- Home's rows
+// --- Home's rows and the sidebar's entries
 
-function homeRows(rows) {
+function layoutRows(rows, commands) {
   const list = make("ul", { className: "card" });
+  list.dataset.move = commands.move;
   list.append(...rows.map((row) => {
     const handle = focusable(make("button", {
       type: "button", className: "handle", "aria-label": `${texts.move}: ${row.title}`,
-    }, "≡"), `move.${row.id}`);
+    }, "≡"), `${commands.move}.${row.id}`);
     const item = make("li", { className: row.isOn ? "row" : "row off" },
       handle, make("span", { className: "title" }, row.title),
       row.isOwn ? make("button", {
-        type: "button", "aria-label": `${texts.remove}: ${row.title}`, onclick: () => change({ removeRow: { id: row.id } }),
+        type: "button", "aria-label": `${commands.removeLabel}: ${row.title}`,
+        onclick: () => change({ [commands.remove]: { id: row.id } }),
       }, "✕") : null,
-      focusable(toggle(row.isOn, (isOn) => change({ switchRow: { id: row.id, isOn } }), row.title), `on.${row.id}`));
+      focusable(toggle(row.isOn, (isOn) => change({ [commands.switch]: { id: row.id, isOn } }), row.title),
+        `${commands.switch}.${row.id}`));
     item.dataset.id = row.id;
     handle.onpointerdown = (event) => drag(event, list, item);
     handle.onclick = () => pickOrPlace(list, item);
@@ -424,7 +437,7 @@ function moveRow(list, item, index) {
   setTimeout(() => {
     $("spoken").textContent = `${item.querySelector(".title").textContent}: ${index + 1}/${list.childElementCount}`;
   }, 500);
-  change({ moveRow: { id: item.dataset.id, toPlaceOf: other.dataset.id } });
+  change({ [list.dataset.move]: { id: item.dataset.id, toPlaceOf: other.dataset.id } });
 }
 
 /** The row follows the finger; a line shows where it will land, and it moves there once let go. */

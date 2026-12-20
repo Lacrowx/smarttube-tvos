@@ -43,79 +43,24 @@ public enum HomeTopicOrder: String, Codable, CaseIterable, Sendable {
 
 // MARK: - HomeLayout
 
-/// The rows of tvOS Home in the viewer's order (Settings › Home & Feeds › Home Layout). Every row of
-/// the app is always in it, turned on or off; the viewer's own rows can be removed.
-public struct HomeLayout: Codable, Equatable, Sendable {
-    public struct Row: Codable, Equatable, Identifiable, Sendable {
-        public let source: HomeRowSource
-        public fileprivate(set) var isOn = true
-        public var id: String { source.id }
-    }
+/// The rows of tvOS Home in the viewer's order (Settings › Home & Feeds › Home Layout).
+public typealias HomeLayout = RowLayout<HomeRowSource>
 
-    public private(set) var rows: [Row]
+extension HomeRowSource: RowLayoutSource {
+    public static var builtIns: [HomeRowSource] { HomeRowKind.allCases.map(Self.builtIn) }
+    public var isBuiltIn: Bool { kind != nil }
+    /// Recommended for You's grid has no end to scroll to.
+    public var staysLast: Bool { self == .builtIn(.recommended) }
+}
 
+extension RowLayout where Source == HomeRowSource {
     /// The app's rows in their default order, `builtInRows` turned on. Shorts always are:
     /// the settings this reads had no switch for their row.
-    public init(builtInRows: Set<HomeRowKind> = Set(HomeRowKind.allCases)) {
-        rows = HomeRowKind.allCases.map {
-            Row(source: .builtIn($0), isOn: $0 == .shorts || builtInRows.contains($0))
+    public init(builtInRows: Set<HomeRowKind>) {
+        self.init()
+        for kind in HomeRowKind.allCases where kind != .shorts && !builtInRows.contains(kind) {
+            setOn(false, for: .builtIn(kind))
         }
-    }
-
-    // MARK: Codable
-
-    private struct DecodedRow: Decodable {
-        let row: Row?
-        init(from decoder: any Decoder) { row = try? Row(from: decoder) }
-    }
-
-    /// Skips rows this version doesn't know and adds the app's rows that are missing, so a layout
-    /// saved by another version keeps the rest of the choice.
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        var seen = Set<String>()
-        rows = try container.decode([DecodedRow].self, forKey: .rows).compactMap(\.row)
-            .filter { seen.insert($0.id).inserted }
-        for kind in HomeRowKind.allCases { add(.builtIn(kind)) }
-    }
-
-    // MARK: Changes
-
-    public func contains(_ source: HomeRowSource) -> Bool {
-        rows.contains { $0.id == source.id }
-    }
-
-    /// Adds a row at the end, but above Recommended for You when that is last: its grid has no end
-    /// to scroll to.
-    public mutating func add(_ source: HomeRowSource) {
-        guard !contains(source) else { return }
-        let endsWithRecommended = rows.last?.source == .builtIn(.recommended)
-        rows.insert(Row(source: source), at: endsWithRecommended ? rows.count - 1 : rows.count)
-    }
-
-    /// Adds a row, or turns it on when it is there already.
-    public mutating func show(_ source: HomeRowSource) {
-        add(source)
-        setOn(true, for: source)
-    }
-
-    /// Removes one of the viewer's own rows.
-    public mutating func remove(_ source: HomeRowSource) {
-        guard source.kind == nil else { return }
-        rows.removeAll { $0.id == source.id }
-    }
-
-    public mutating func setOn(_ isOn: Bool, for source: HomeRowSource) {
-        guard let index = rows.firstIndex(where: { $0.id == source.id }) else { return }
-        rows[index].isOn = isOn
-    }
-
-    /// Moves a row to where `other` is now; the rows between them make room.
-    public mutating func move(_ source: HomeRowSource, toPlaceOf other: HomeRowSource) {
-        guard let from = rows.firstIndex(where: { $0.id == source.id }),
-            let to = rows.firstIndex(where: { $0.id == other.id })
-        else { return }
-        rows.insert(rows.remove(at: from), at: to)
     }
 }
 
@@ -137,7 +82,7 @@ extension AppSettings {
 
     /// Whether Home shows a row with `source`.
     public func isOnHome(_ source: HomeRowSource) -> Bool {
-        tvHomeLayout.rows.contains { $0.id == source.id && $0.isOn }
+        tvHomeLayout.isOn(source)
     }
 
     /// Adds one of the viewer's own rows to Home (turning it on when it is there already) or

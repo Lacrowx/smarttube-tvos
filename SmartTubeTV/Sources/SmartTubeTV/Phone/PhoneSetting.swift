@@ -46,6 +46,9 @@ extension PhoneSetting {
             Section(title: String(localized: "Home & Feeds"), settings: feeds),
             Section(title: String(localized: "SponsorBlock & DeArrow"), settings: sponsorBlock(for: settings)),
             Section(title: String(localized: "Interface"), settings: interface),
+            Section(
+                title: String(localized: "Sidebar"),
+                settings: [toggle("Group Pinned Entries", \.tvSidebarGroupsPinned)]),
         ]
     }
 

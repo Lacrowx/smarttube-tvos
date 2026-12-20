@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - TVHomeLayoutSettingsView
 //
-// Settings › Home Layout: how tvOS Home looks, and its rows in the viewer's order (`HomeLayoutEditor`).
+// Settings › Home Layout: how tvOS Home looks, and its rows in the viewer's order (`RowLayoutEditor`).
 
 struct TVHomeLayoutSettingsView: View {
     @Environment(SettingsStore.self) private var store
@@ -15,7 +15,7 @@ struct TVHomeLayoutSettingsView: View {
         SettingsPageLayout(category: category, sample: AnyView(HomeLayoutSample(currentRow: focusedRow))) {
             Text("Home Layout")
         } content: {
-            HomeLayoutEditor(layout: $store.settings.tvHomeLayout, focusedRow: $focusedRow) {
+            RowLayoutEditor(layout: $store.settings.tvHomeLayout, focusedRow: $focusedRow) {
                 lookSection
             } below: {
                 addSection

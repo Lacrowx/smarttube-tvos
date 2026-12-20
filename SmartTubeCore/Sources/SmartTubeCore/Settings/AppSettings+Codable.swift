@@ -62,6 +62,8 @@ extension AppSettings {
         case tvHomeSeeAll
         case tvHomeGridColumns
         case tvRecommendedAge
+        case tvSidebarLayout
+        case tvSidebarGroupsPinned
     }
 
     /// Keys of removed settings that decoding still reads to migrate them.
@@ -129,6 +131,7 @@ extension AppSettings {
         tvHomeGridColumns = Self.homeGridColumns(in: c, default: defaults.tvHomeGridColumns)
         tvRecommendedAge = c.safeDecode(
             RecommendedAge.self, forKey: .tvRecommendedAge, default: defaults.tvRecommendedAge)
+        (tvSidebarLayout, tvSidebarGroupsPinned) = Self.sidebar(in: c, defaults: defaults)
     }
 
     private static func homeGridColumns(
@@ -156,6 +159,18 @@ extension AppSettings {
             let names = try? legacy.decode([String].self, forKey: .tvHomeRows)
         else { return HomeLayout() }
         return HomeLayout(builtInRows: Set(names.compactMap(HomeRowKind.init)))
+    }
+
+    /// A layout saved before the pinned entries could be grouped may have them mixed in.
+    private static func sidebar(
+        in container: KeyedDecodingContainer<CodingKeys>, defaults: AppSettings
+    ) -> (layout: SidebarLayout, groupsPinned: Bool) {
+        let groupsPinned = container.safeDecode(
+            Bool.self, forKey: .tvSidebarGroupsPinned, default: defaults.tvSidebarGroupsPinned)
+        var layout = container.safeDecode(
+            SidebarLayout.self, forKey: .tvSidebarLayout, default: defaults.tvSidebarLayout)
+        if groupsPinned { layout.moveOwnRowsLast() }
+        return (layout, groupsPinned)
     }
 
     /// Settings saved before the Video Codec picker existed: "Prefer H.264 Codec" on means H.264.

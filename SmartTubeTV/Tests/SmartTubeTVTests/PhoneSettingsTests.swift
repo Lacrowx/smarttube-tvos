@@ -34,11 +34,11 @@ struct PhoneSettingsTests {
         #expect(Set(all.flatMap(\.settings).map(\.id)).count == all.flatMap(\.settings).count)
     }
 
-    /// What no `PhoneSetting` changes. Home's rows and the channel lists have changes of their own; the
-    /// PIN and the phone page itself stay on the TV; the player keeps the others as last used, and no
-    /// screen changes `controlsHideTimeout`.
+    /// What no `PhoneSetting` changes. Home's rows, the sidebar's entries and the channel lists have changes
+    /// of their own; the PIN and the phone page itself stay on the TV; the player keeps the others as last
+    /// used, and no screen changes `controlsHideTimeout`.
     private static let notPhoneSettings: Set<String> = [
-        "tvHomeLayout", "blockedChannels", "sponsorBlockExcludedChannels",
+        "tvHomeLayout", "tvSidebarLayout", "blockedChannels", "sponsorBlockExcludedChannels",
         "settingsPINHash", "phonePageEnabled",
         "audioOnlyMode", "preferredCaptionLanguage", "queueShuffleEnabled", "channelPlaybackSpeeds",
         "controlsHideTimeout",
@@ -137,6 +137,41 @@ struct PhoneSettingsTests {
             PhoneSettings(settings).homeRows.map(\.id) == [
                 "playlists", "continueWatching", "subscriptions", "shorts", "topic.newest.cooking", "recommended",
             ])
+    }
+
+    @Test("The sidebar's entries move, switch off, and pinned ones can be removed")
+    func sidebarEntries() throws {
+        var settings = AppSettings()
+        settings.setInSidebar(true, .video(id: "v1", title: "A Video"))
+        try change(#"{"set":{"id":"Group Pinned Entries","value":0}}"#, &settings)
+        try change(#"{"moveSidebarEntry":{"id":"video.v1","toPlaceOf":"home"}}"#, &settings)
+        try change(#"{"switchSidebarEntry":{"id":"search","isOn":false}}"#, &settings)
+        let entries = PhoneSettings(settings).sidebarEntries
+        #expect(
+            entries.map(\.id) == ["video.v1", "home", "search", "subscriptions", "history", "playlists", "channels"])
+        #expect(entries.filter { !$0.isOn }.map(\.id) == ["search"])
+        #expect(entries.filter(\.isOwn).map(\.title) == ["A Video"])
+        #expect(PhoneSettings(settings).pinnedEntries.isEmpty)
+
+        try change(#"{"removeSidebarEntry":{"id":"video.v1"}}"#, &settings)
+        try change(#"{"removeSidebarEntry":{"id":"home"}}"#, &settings)
+        #expect(
+            PhoneSettings(settings).sidebarEntries.map(\.id) == [
+                "home", "search", "subscriptions", "history", "playlists", "channels",
+            ])
+    }
+
+    @Test("Grouped, the pinned entries are a list of their own, and nothing moves between the lists")
+    func groupedSidebarEntries() throws {
+        var settings = AppSettings()
+        settings.setInSidebar(true, .video(id: "v1", title: "A Video"))
+        settings.setInSidebar(true, .channel(id: "UC1", title: "One"))
+        try change(#"{"moveSidebarEntry":{"id":"video.v1","toPlaceOf":"home"}}"#, &settings)
+        try change(#"{"moveSidebarEntry":{"id":"channel.UC1","toPlaceOf":"video.v1"}}"#, &settings)
+        let page = PhoneSettings(settings)
+        #expect(
+            page.sidebarEntries.map(\.id) == ["home", "search", "subscriptions", "history", "playlists", "channels"])
+        #expect(page.pinnedEntries.map(\.id) == ["channel.UC1", "video.v1"])
     }
 
     @Test("Hide Shorts takes the Shorts row off the list")

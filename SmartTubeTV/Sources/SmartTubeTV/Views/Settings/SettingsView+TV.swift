@@ -42,7 +42,9 @@ struct GitHubQRView: View {
 enum SettingsRoute: Hashable {
     case category(SettingsView.TVCategory)
     case homeLayout
-    case addHomeRow(TVAddHomeRowView.Kind)
+    case addHomeRow(OwnRowKind)
+    case sidebar
+    case addSidebarEntry(OwnRowKind)
     case channelSwitcher
     case blockedChannels
     case excludedChannels
@@ -154,6 +156,7 @@ extension SettingsView {
                 deArrowSection
             case .interface:
                 Section {
+                    sidebarLink
                     appearanceRows
                 }
             case .phone:
@@ -172,6 +175,11 @@ extension SettingsView {
     var homeLayoutLink: some View {
         NavigationLink("Home Layout", value: SettingsRoute.homeLayout)
             .accessibilityIdentifier(AccessibilityID.settingsHomeLayoutLink)
+    }
+
+    var sidebarLink: some View {
+        NavigationLink("Sidebar", value: SettingsRoute.sidebar)
+            .accessibilityIdentifier(AccessibilityID.settingsSidebarLink)
     }
 }
 

@@ -19,7 +19,8 @@ struct PhoneSettings: Encodable {
         let rows: [Row]
     }
 
-    struct HomeRow: Encodable, Equatable {
+    /// A row of Home or an entry of the sidebar.
+    struct LayoutRow: Encodable, Equatable {
         let id: String
         let title: String
         let isOn: Bool
@@ -39,18 +40,23 @@ struct PhoneSettings: Encodable {
 
     let sections: [Section]
     let homeLook: Section
-    let homeRows: [HomeRow]
+    let homeRows: [LayoutRow]
+    let sidebarEntries: [LayoutRow]
+    /// Below the other entries under a heading of their own, or empty while they are mixed in.
+    let pinnedEntries: [LayoutRow]
     let channelLists: [ChannelList]
 
     @MainActor init(_ settings: AppSettings) {
         sections = PhoneSetting.sections(for: settings).map { Section($0, of: settings) }
         homeLook = Section(PhoneSetting.homeLook(for: settings), of: settings)
-        // Hide Shorts takes the Shorts row off Home, so it isn't here either.
         homeRows = settings.tvHomeLayout.rows
-            .filter { !(settings.hideShorts && $0.source == .builtIn(.shorts)) }
-            .map {
-                HomeRow(id: $0.id, title: $0.source.plainTitle, isOn: $0.isOn, isOwn: $0.source.kind == nil)
-            }
+            .filter { $0.source.isListed(in: settings) }
+            .map { LayoutRow(id: $0.id, title: $0.source.plainTitle, isOn: $0.isOn, isOwn: !$0.source.isBuiltIn) }
+        let entries = settings.tvSidebarLayout.rows.map {
+            LayoutRow(id: $0.id, title: AppSection($0.source).title, isOn: $0.isOn, isOwn: !$0.source.isBuiltIn)
+        }
+        sidebarEntries = settings.tvSidebarGroupsPinned ? entries.filter { !$0.isOwn } : entries
+        pinnedEntries = settings.tvSidebarGroupsPinned ? entries.filter(\.isOwn) : []
         channelLists = PhoneSettingsChange.ChannelList.allCases.map { list in
             ChannelList(
                 list: list, title: list.title,
@@ -106,6 +112,9 @@ enum PhoneSettingsChange: Decodable {
     case moveRow(id: String, toPlaceOf: String)
     case switchRow(id: String, isOn: Bool)
     case removeRow(id: String)
+    case moveSidebarEntry(id: String, toPlaceOf: String)
+    case switchSidebarEntry(id: String, isOn: Bool)
+    case removeSidebarEntry(id: String)
     case addChannel(id: String, title: String)
     case addPlaylist(id: String, title: String)
     case addTopic(query: String, order: HomeTopicOrder)
@@ -121,6 +130,9 @@ enum PhoneSettingsChange: Decodable {
     @MainActor private func apply(to settings: inout AppSettings) {
         func row(_ id: String) -> HomeRowSource? {
             settings.tvHomeLayout.rows.first { $0.id == id }?.source
+        }
+        func sidebarEntry(_ id: String) -> SidebarEntry? {
+            settings.tvSidebarLayout.rows.first { $0.id == id }?.source
         }
         switch self {
         case .set(let id, let value):
@@ -138,6 +150,15 @@ enum PhoneSettingsChange: Decodable {
         case .removeRow(let id):
             guard let source = row(id) else { return }
             settings.setOnHome(false, source)
+        case .moveSidebarEntry(let id, let other):
+            guard let entry = sidebarEntry(id), let other = sidebarEntry(other) else { return }
+            settings.moveInSidebar(entry, toPlaceOf: other)
+        case .switchSidebarEntry(let id, let isOn):
+            guard let entry = sidebarEntry(id) else { return }
+            settings.tvSidebarLayout.setOn(isOn, for: entry)
+        case .removeSidebarEntry(let id):
+            guard let entry = sidebarEntry(id) else { return }
+            settings.setInSidebar(false, entry)
         case .addChannel(let id, let title): settings.setOnHome(true, .channel(id: id, title: title))
         case .addPlaylist(let id, let title): settings.setOnHome(true, .playlist(id: id, title: title))
         case .addTopic(let query, let order):

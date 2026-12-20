@@ -203,10 +203,12 @@ struct LibraryView: View {
             LoadFailedView(title: "Couldn't Load Your Library") { vm.reload() }
         } else if !auth.isSignedIn && section == .subscriptions {
             EmptyStateView(symbol: AppSymbol.followChannels, title: "Follow channels to see their latest videos here") {
-                Button("Search") {
-                    NotificationCenter.default.post(name: .navigateToSearch, object: nil)
+                if store.settings.isInSidebar(.builtIn(.search)) {
+                    Button("Search") {
+                        NotificationCenter.default.post(name: .navigateToSearch, object: nil)
+                    }
+                    .primaryActionButtonStyle()
                 }
-                .primaryActionButtonStyle()
             }
         } else {
             EmptyStateView(symbol: AppSymbol.stackLayers, title: "Nothing here yet") {

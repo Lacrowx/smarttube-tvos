@@ -58,7 +58,11 @@ public struct SettingsView: View {
         switch route {
         case .category(let category): tvCategoryPage(category)
         case .homeLayout: TVHomeLayoutSettingsView().environment(\.settingsCategory, .homeAndFeeds)
-        case .addHomeRow(let kind): TVAddHomeRowView(kind: kind).environment(\.settingsCategory, .homeAndFeeds)
+        case .addHomeRow(let kind):
+            TVAddOwnRowView<HomeRowSource>(kind: kind).environment(\.settingsCategory, .homeAndFeeds)
+        case .sidebar: TVSidebarSettingsView().environment(\.settingsCategory, .interface)
+        case .addSidebarEntry(let kind):
+            TVAddOwnRowView<SidebarEntry>(kind: kind).environment(\.settingsCategory, .interface)
         case .choice(let page): page.view.environment(\.settingsCategory, page.category)
         case .channelSwitcher: ChannelSwitcherView()
         case .blockedChannels:

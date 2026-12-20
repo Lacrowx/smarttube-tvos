@@ -223,6 +223,13 @@ public struct AppSettings: Codable, Equatable {
     /// tvOS: how old the videos in Home's Recommended for You may be.
     public var tvRecommendedAge: RecommendedAge
 
+    /// tvOS: the sidebar's entries and their order (Settings › Interface › Sidebar).
+    public var tvSidebarLayout: SidebarLayout
+    /// tvOS: the pinned entries go under a heading of their own, below the app's pages.
+    public var tvSidebarGroupsPinned: Bool {
+        didSet { if tvSidebarGroupsPinned { tvSidebarLayout.moveOwnRowsLast() } }
+    }
+
     /// Whether adaptive-format selection prefers H.264. On tvOS the Video Codec picker
     /// replaces the "Prefer H.264 Codec" toggle, so choosing H.264 there is the preference.
     public var prefersH264Formats: Bool {
@@ -335,5 +342,7 @@ public struct AppSettings: Codable, Equatable {
         tvHomeSeeAll = .end
         tvHomeGridColumns = 4
         tvRecommendedAge = .anyTime
+        tvSidebarLayout = SidebarLayout()
+        tvSidebarGroupsPinned = true
     }
 }

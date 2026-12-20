@@ -220,6 +220,51 @@ final class TVFocusChainUITests: XCTestCase {
             app.buttons["Add to Home"].firstMatch.waitForExistence(timeout: 5), "Select did not take the channel off")
     }
 
+    /// Add to Sidebar on a card asks where the video goes; Back adds nothing, and the menu then
+    /// takes it off again.
+    func testAddVideoToSidebarAsksForThePlace() throws {
+        _ = try moveDownToFirstVideoCard()
+        let videoId = app.focusedElement(prefix: "video.card.").identifier.replacingOccurrences(
+            of: "video.card.", with: "")
+        let entry = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@", "settings.sidebarEntry.video.\(videoId)")).firstMatch
+        try selectInCardMenu("Remove from Sidebar", ifPresent: true)
+
+        try selectInCardMenu("Add to Sidebar")
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "Add to Sidebar did not show the entries")
+        remote.press(.menu)
+        XCTAssertTrue(entry.waitForNonExistence(timeout: 5), "Back did not close the entries")
+
+        try selectInCardMenu("Add to Sidebar")
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "Back added the video")
+        remote.press(.select)
+        XCTAssertTrue(entry.waitForNonExistence(timeout: 5), "Select did not close the entries")
+        try selectInCardMenu("Remove from Sidebar")
+        try selectInCardMenu("Add to Sidebar")
+        remote.press(.menu)
+    }
+
+    /// Opens the focused card's menu and selects `label`. With `ifPresent`, a menu without it is
+    /// closed again.
+    private func selectInCardMenu(_ label: String, ifPresent: Bool = false) throws {
+        remote.press(.select, forDuration: 1)
+        let item = app.cells.containing(NSPredicate(format: "label == %@", label))
+            .matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        let anyItem = app.cells.containing(NSPredicate(format: "label == 'Play Next'")).firstMatch
+        XCTAssertTrue(anyItem.waitForExistence(timeout: 5), "The card's menu did not open")
+        for _ in 0..<12 where !item.waitForExistence(timeout: 1) { remote.press(.down) }
+        guard item.exists else {
+            if ifPresent {
+                remote.press(.menu)
+                XCTAssertTrue(anyItem.waitForNonExistence(timeout: 5), "Back did not close the menu")
+                return
+            }
+            try captureAndFail("The card's menu has no \(label)", in: app)
+        }
+        remote.press(.select)
+        XCTAssertTrue(anyItem.waitForNonExistence(timeout: 5), "\(label) did not close the menu")
+    }
+
     func testAccountBelowTheSectionsOpensSignIn() throws {
         try openSidebar(in: app)
         let account = app.focusedElement("sidebar.account")

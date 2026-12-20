@@ -219,6 +219,11 @@ enum AppSymbol {
     static let moveRow = "arrow.up.and.down"
     static let hidden = "eye.slash"
 
+    // MARK: - tvOS sidebar
+    static let addToSidebar = "pin"
+    static let isInSidebar = "pin.fill"
+    static let pinnedVideo = "play.rectangle"
+
     // MARK: - tvOS Settings categories
     static let skipSegment = "forward.end.alt"
     static let appearance = "paintbrush"
@@ -241,6 +246,7 @@ enum AccessibilityID {
     // MARK: Sidebar
     static let sidebarAccount = "sidebar.account"
     static let sidebarPageLabel = "sidebar.pageLabel"
+    static let addToSidebarButton = "sidebar.addToSidebarButton"
 
     // MARK: Library
     static func library(_ section: String) -> String { "library.\(section)" }
@@ -277,6 +283,12 @@ enum AccessibilityID {
     static let settingsAddHomeTopic = "settings.addHomeTopic"
     static let settingsHomeTopicField = "settings.homeTopicField"
     static let settingsHomeTopicAdd = "settings.homeTopicAdd"
+    static let settingsSidebarLink = "settings.sidebarLink"
+    static let settingsSidebarGroupsPinned = "settings.sidebarGroupsPinned"
+    static func settingsSidebarEntry(_ entryId: String) -> String { "settings.sidebarEntry.\(entryId)" }
+    static let settingsAddSidebarChannel = "settings.addSidebarChannel"
+    static let settingsAddSidebarPlaylist = "settings.addSidebarPlaylist"
+    static let settingsAddSidebarVideo = "settings.addSidebarVideo"
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
     static let settingsCheckForUpdates = "settings.checkForUpdates"
     static let settingsRunPlaybackCheck = "settings.runPlaybackCheck"

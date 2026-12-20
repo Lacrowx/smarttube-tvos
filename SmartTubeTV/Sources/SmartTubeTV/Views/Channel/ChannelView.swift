@@ -99,7 +99,13 @@ private struct ChannelPage: View {
                 HStack(spacing: 24) {
                     filterChips
                     Spacer()
-                    if let channel = vm.channel { channelButtons(channel) }
+                    if let channel = vm.channel {
+                        // In longer languages Add to Home and Add to Sidebar show only their symbols.
+                        ViewThatFits(in: .horizontal) {
+                            channelButtons(channel, compact: false)
+                            channelButtons(channel, compact: true)
+                        }
+                    }
                 }
                 .padding(.horizontal)
                 .padding(.top, 10)
@@ -131,6 +137,8 @@ private struct ChannelPage: View {
                 if vm.isLoading { NextPageSpinner() }
             }
         }
+        // The banner runs to the screen's top edge, also under the sidebar's label.
+        .ignoresSafeArea(edges: vm.channel?.bannerURL == nil ? [] : .top)
         .accessibilityIdentifier("channel.view")
     }
 
@@ -191,37 +199,56 @@ private struct ChannelPage: View {
         .accessibilityIdentifier("channel.header")
     }
 
-    /// On the chips' line and as high as they are.
-    @ViewBuilder private func channelButtons(_ channel: Channel) -> some View {
+    /// On the chips' line and as high as they are: the channel's own settings, then, past a
+    /// line, the buttons that put it on Home or in the sidebar.
+    private func channelButtons(_ channel: Channel, compact: Bool) -> some View {
+        HStack(spacing: 24) {
+            sponsorButton(channel)
+            if auth.isSignedIn {
+                subscribeButton(channel)
+            }
+            if !auth.isSignedIn {
+                followButton(channel)
+            }
+            Capsule()
+                .fill(.tertiary)
+                .frame(width: 2, height: 44)
+                .padding(.horizontal, 12)
+            AddToLayoutButton(source: HomeRowSource.channel(id: channel.id, title: channel.title), iconOnly: compact)
+            AddToLayoutButton(source: SidebarEntry.channel(id: channel.id, title: channel.title), iconOnly: compact)
+        }
+    }
+
+    private func sponsorButton(_ channel: Channel) -> some View {
         let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
-        Button {
+        return Button {
             toggleSponsorBlockExclusion(for: channel)
         } label: {
             Label(isExcluded ? "Skip Sponsors: Off" : "Skip Sponsors: On", systemImage: AppSymbol.skipSegment)
                 .font(.headline)
+                // On one line, as high as the line's other buttons.
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .secondaryActionButtonStyle()
         .accessibilityHint(
             isExcluded ? "Skips sponsors on this channel again" : "Stops skipping sponsors on this channel"
         )
         .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
-        AddToHomeButton(source: .channel(id: channel.id, title: channel.title))
-        if auth.isSignedIn {
-            subscribeButton(channel)
+    }
+
+    private func followButton(_ channel: Channel) -> some View {
+        Button {
+            Task { await toggleFollow(channel) }
+        } label: {
+            Label(
+                isFollowedLocally ? "Unfollow" : "Follow",
+                systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
+            )
+            .font(.headline)
         }
-        if !auth.isSignedIn {
-            Button {
-                Task { await toggleFollow(channel) }
-            } label: {
-                Label(
-                    isFollowedLocally ? "Unfollow" : "Follow",
-                    systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
-                )
-                .font(.headline)
-            }
-            .secondaryActionButtonStyle()
-            .accessibilityIdentifier(AccessibilityID.channelFollowButton)
-        }
+        .secondaryActionButtonStyle()
+        .accessibilityIdentifier(AccessibilityID.channelFollowButton)
     }
 
     /// Subscribe / Subscribed for the signed-in account; hidden until the subscriptions list
@@ -257,7 +284,6 @@ private struct ChannelPage: View {
         .clipped()
         .fadesIntoPage(fadeStart: 0.6)
         .padding(.horizontal, -TVHomeRowView.horizontalInset)
-        .padding(.top, -60)
         .accessibilityHidden(true)
     }
 

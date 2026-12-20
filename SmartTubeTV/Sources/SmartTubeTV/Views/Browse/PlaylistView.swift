@@ -65,7 +65,8 @@ public struct PlaylistView: View {
         }
     }
 
-    /// The playlist's title and Add to Home, or the queue's Clear button, scrolling with the videos.
+    /// The playlist's title, Add to Home and Add to Sidebar, or the queue's Clear button, scrolling with the
+    /// videos.
     private var header: some View {
         HStack(spacing: 40) {
             Text(playlistTitle)
@@ -87,7 +88,9 @@ public struct PlaylistView: View {
                     Button("Cancel", role: .cancel) {}
                 }
             } else {
-                AddToHomeButton(source: .playlist(id: playlistId, title: playlistTitle))
+                AddToLayoutButton(source: HomeRowSource.playlist(id: playlistId, title: playlistTitle))
+                    .fixedSize()
+                AddToLayoutButton(source: SidebarEntry.playlist(id: playlistId, title: playlistTitle))
                     .fixedSize()
             }
         }
