@@ -184,9 +184,7 @@ public struct PlayerInfo: Sendable {
 
     /// The audio-only MP4 format `bestAdaptiveAudioURL` plays: original language first, then bitrate.
     public var bestAdaptiveAudioFormat: VideoFormat? {
-        let audioOnly = formats.filter {
-            $0.mimeType.hasPrefix("audio/mp4") && $0.url != nil
-        }
+        let audioOnly = formats.filter { $0.isPlayableAudio && $0.url != nil }
         func rank(_ format: VideoFormat) -> Int {
             switch format.isOriginalAudio {
             case true: 2

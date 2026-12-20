@@ -146,6 +146,14 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
 
     public var qualityLabel: String { "\(nominalHeight)p\(fps > 30 ? "\(fps)" : "")" }
 
+    /// Whether this is audio AVFoundation plays from an MP4 file: AAC, Dolby Digital or Dolby
+    /// Digital Plus. YouTube's TV answers also list IAMF (`iamf.001.001.Opus`) as `audio/mp4`.
+    public var isPlayableAudio: Bool {
+        guard mimeType.hasPrefix("audio/mp4") else { return false }
+        guard let codecs = DASHToHLS.codecs(fromMimeType: mimeType) else { return true }
+        return ["mp4a.", "ac-3", "ec-3"].contains { codecs.hasPrefix($0) }
+    }
+
     /// Short human-readable codec identifier derived from `mimeType`, e.g. "H.264", "VP9", "AV1".
     public var codecShortLabel: String {
         if mimeType.contains("avc1") { return "H.264" }
