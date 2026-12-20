@@ -82,10 +82,11 @@ struct TVProminentGlassButtonStyle: PrimitiveButtonStyle {
     @Environment(SettingsStore.self) private var store
 
     func makeBody(configuration: Configuration) -> some View {
-        let accent = store.settings.accentColor.resolved
+        let choice = store.settings.accentColor
+        let accent = choice.resolved
         if #available(tvOS 26.1, *) {
             Button(role: configuration.role, action: configuration.trigger) {
-                configuration.label.modifier(AccentGlassLabelColor())
+                configuration.label.modifier(AccentGlassLabelColor(isOnBrightAccent: choice.isBright))
             }
             .buttonStyle(GlassButtonStyle(.regular.tint(accent)))
         } else {
@@ -94,12 +95,16 @@ struct TVProminentGlassButtonStyle: PrimitiveButtonStyle {
     }
 }
 
-/// White on the accent colour in both themes, black on the light glass with focus.
+/// White on the accent colour, black on the light glass with focus. A bright accent (yellow, mint)
+/// stays bright on the light theme's glass, so black there too; the dark theme's glass dims it.
 private struct AccentGlassLabelColor: ViewModifier {
+    let isOnBrightAccent: Bool
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
-        content.foregroundStyle(isFocused ? .black : .white)
+        let isOnLightColor = isFocused || (isOnBrightAccent && colorScheme == .light)
+        content.foregroundStyle(isOnLightColor ? .black : .white)
     }
 }
 

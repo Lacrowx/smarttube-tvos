@@ -77,6 +77,9 @@ extension AppSettings.AccentColorChoice {
     /// with a colour there, every toggle and plain button label in the app turned red too.
     var resolved: Color { color ?? .red }
 
+    /// White text on its full colour is hard to read.
+    var isBright: Bool { self == .yellow || self == .mint }
+
     var displayName: String {
         switch self {
         case .system: return String(localized: "Default")
