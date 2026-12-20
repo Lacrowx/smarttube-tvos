@@ -29,6 +29,8 @@ public struct SignInView: View {
                 tvLoadingView
             }
         }
+        // A sheet is as large as its content, which is the spinner first.
+        .frame(width: 1560, height: 860)
         .alert("Sign-In Failed", isPresented: $showError, presenting: auth.error) { _ in
             Button("Try Again") { Task { await auth.beginSignIn() } }
             // The failed sign-in left no code to show, only a spinner with nothing to press.
@@ -68,7 +70,6 @@ public struct SignInView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: AppSymbol.tvMediabox)
                         .font(.system(size: 56))
-                        .foregroundStyle(.tint)
 
                     Text("Sign in to SmartTube")
                         .font(.largeTitle).fontWeight(.bold)
@@ -76,6 +77,7 @@ public struct SignInView: View {
                     Text("On any device, open the link below and enter the code.")
                         .font(.title3)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -84,7 +86,6 @@ public struct SignInView: View {
                         .foregroundStyle(.secondary)
                     Text(info.verificationURL.absoluteString)
                         .font(.title3).fontWeight(.semibold)
-                        .foregroundStyle(.tint)
                 }
 
                 Text(info.userCode)
