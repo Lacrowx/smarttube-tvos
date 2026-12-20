@@ -57,6 +57,7 @@ extension PlayerView {
         .onAppear {
             swipeLog.notice("[PlayerView] onAppear id=\(video.id)")
             isVisible = true
+            services.phonePage.answers?.playerOpened(vm)
             // Before loading: the first video's history, SponsorBlock and requests need them.
             vm.updateSettings(store.settings)
             vm.updateAuthToken(authService.accessToken)

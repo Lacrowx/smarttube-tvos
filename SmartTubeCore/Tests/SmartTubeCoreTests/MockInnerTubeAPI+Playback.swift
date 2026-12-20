@@ -27,4 +27,6 @@ extension MockInnerTubeAPI {
     func removeLike(videoId: String) throws {}
     func fetchComments(videoId: String) throws -> CommentsPage { throw APIError.unavailable("mock") }
     func fetchMoreComments(continuation: String) throws -> CommentsPage { throw APIError.unavailable("mock") }
+    func fetchLiveChat(videoId: String) throws -> LiveChatPage? { nil }
+    func fetchMoreLiveChat(continuation: String) throws -> LiveChatPage { throw APIError.unavailable("mock") }
 }

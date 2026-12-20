@@ -260,6 +260,18 @@ struct AuthenticatedTrackingURLsTests {
         #expect(url.absoluteString.contains("vm=a%2Bb"))
     }
 
+    @Test("the recording of a stream that has ended isn't live now", arguments: [true, false])
+    func liveNow(isLive: Bool) throws {
+        let json: [String: Any] = [
+            "playabilityStatus": ["status": "OK"],
+            "streamingData": ["hlsManifestUrl": "https://example.com/master.m3u8"],
+            "videoDetails": ["isLiveContent": true, "isLive": isLive],
+        ]
+        let info = try InnerTubeAPI().parsePlayerInfo(from: json, videoId: "x")
+        #expect(info.video.isLive)
+        #expect(info.isLiveNow == isLive)
+    }
+
     @Test("a caption URL keeps its encoded + when fmt=vtt is added")
     func captionURLKeepsEncodedPlus() throws {
         let json: [String: Any] = [

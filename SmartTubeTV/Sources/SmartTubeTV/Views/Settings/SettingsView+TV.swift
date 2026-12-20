@@ -54,7 +54,7 @@ enum SettingsRoute: Hashable {
 extension SettingsView {
     /// The top level of tvOS Settings; each category opens its own page.
     enum TVCategory: String, CaseIterable, Identifiable {
-        case account, homeAndFeeds, player, sponsorBlock, interface, playbackCheck, about
+        case account, homeAndFeeds, player, sponsorBlock, interface, phone, playbackCheck, about
 
         var id: Self { self }
 
@@ -65,6 +65,7 @@ extension SettingsView {
             case .player: return "Player"
             case .sponsorBlock: return "SponsorBlock & DeArrow"
             case .interface: return "Interface"
+            case .phone: return "Phone"
             case .playbackCheck: return "Playback Check"
             case .about: return "About"
             }
@@ -77,6 +78,7 @@ extension SettingsView {
             case .player: return AppSymbol.tvPlay
             case .sponsorBlock: return AppSymbol.skipSegment
             case .interface: return AppSymbol.appearance
+            case .phone: return AppSymbol.phone
             case .playbackCheck: return AppSymbol.playbackCheck
             case .about: return AppSymbol.info
             }
@@ -115,9 +117,7 @@ extension SettingsView {
     /// A category's page, laid out like the top level: the category's symbol and name on the
     /// left (where you are), its options on the right. Back (Menu) returns to the categories.
     func tvCategoryPage(_ category: TVCategory) -> some View {
-        SettingsPageLayout(
-            symbol: category.symbol, sample: category == .interface ? AnyView(AppearanceSample()) : nil
-        ) {
+        SettingsPageLayout(symbol: category.symbol, sample: sample(for: category)) {
             Text("Settings")
         } title: {
             Text(category.title)
@@ -125,6 +125,14 @@ extension SettingsView {
             tvCategoryForm(category)
         }
         .environment(\.settingsCategory, category)
+    }
+
+    private func sample(for category: TVCategory) -> AnyView? {
+        switch category {
+        case .interface: AnyView(AppearanceSample())
+        case .phone where store.settings.phonePageEnabled: AnyView(PhoneCode())
+        default: nil
+        }
     }
 
     private func tvCategoryForm(_ category: TVCategory) -> some View {
@@ -148,6 +156,8 @@ extension SettingsView {
                 Section {
                     appearanceRows
                 }
+            case .phone:
+                PhoneSettingsSections()
             case .playbackCheck:
                 PlaybackCheckSections()
             case .about:
@@ -171,7 +181,7 @@ extension SettingsView {
 /// on the right its rows. Back returns to the page before.
 struct SettingsPageLayout<Caption: View, Title: View, Content: View>: View {
     let symbol: String?
-    /// Takes the symbol's place: a drawing of what the page's settings change.
+    /// Takes the symbol's place: a drawing of what the page's settings change, or the phone page's QR code.
     var sample: AnyView?
     @ViewBuilder let caption: Caption
     @ViewBuilder let title: Title

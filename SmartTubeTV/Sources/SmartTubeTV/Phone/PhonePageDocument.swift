@@ -1,0 +1,69 @@
+import Foundation
+import SmartTubeCore
+
+/// The page itself (`Resources/phone-page.html`), in the app's language.
+@MainActor
+enum PhonePageDocument {
+    static func response() -> PhoneHTTPResponse {
+        guard let url = Bundle.module.url(forResource: "phone-page", withExtension: "html"),
+            let page = try? String(contentsOf: url, encoding: .utf8),
+            // Escapes the slashes, so no text can close the script it is in.
+            let texts = try? JSONSerialization.data(withJSONObject: texts)
+        else { return .notFound }
+        let nonce = UUID().uuidString
+        let language = Locale.appLanguage.language
+        let html = page.replacing("{{nonce}}", with: nonce)
+            .replacing("{{language}}", with: language.minimalIdentifier)
+            .replacing("{{direction}}", with: language.characterDirection == .rightToLeft ? "rtl" : "ltr")
+            .replacing("{{texts}}", with: String(bytes: texts, encoding: .utf8) ?? "{}")
+        return PhoneHTTPResponse(
+            contentType: "text/html; charset=utf-8",
+            headers: [
+                "Content-Security-Policy":
+                    "default-src 'none'; script-src 'nonce-\(nonce)'; style-src 'nonce-\(nonce)'; img-src https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+                "Referrer-Policy": "no-referrer",
+            ],
+            body: Data(html.utf8))
+    }
+
+    private static var texts: [String: String] {
+        [
+            "done": String(localized: "Done"),
+            "openInBrave": String(localized: "Open in Brave"),
+            "comments": String(localized: "Comments"),
+            "chat": String(localized: "Live Chat"),
+            "home": String(localized: "Home Layout"),
+            "settings": String(localized: "Settings"),
+            "nothingPlaying": String(localized: "Play a video on your Apple TV to see its comments here."),
+            "noComments": String(localized: "No comments"),
+            "commentsFailed": String(localized: "Couldn't load comments."),
+            "noChat": String(localized: "This live stream has no chat."),
+            "chatFailed": String(localized: "Couldn't load the live chat."),
+            "chatEnded": String(localized: "The live chat has ended."),
+            "replies": String(localized: "Show Replies"),
+            "more": String(localized: "Load More"),
+            "retry": String(localized: "Try Again"),
+            "noAnswer": String(localized: "Your Apple TV isn't answering. Open SmartTube on it."),
+            "scanAgain": String(localized: "Scan the QR code on your Apple TV again."),
+            "enterPIN": String(localized: "Enter PIN to continue"),
+            "unlock": String(localized: "Unlock"),
+            "rows": String(localized: "Rows"),
+            "move": String(localized: "Move"),
+            "remove": String(localized: "Remove from Home"),
+            "removeChannel": String(localized: "Remove"),
+            "addRows": String(localized: "Add or Remove Rows"),
+            "channel": String(localized: "Channel"),
+            "playlist": String(localized: "Playlist"),
+            "topic": String(localized: "Topic"),
+            "topicExample": String(localized: "For example Cooking"),
+            "newest": String(localized: "Newest"),
+            "mostViewed": String(localized: "Most Viewed"),
+            "addToHome": String(localized: "Add to Home"),
+            "empty": String(localized: "Nothing here yet"),
+            "reset": String(localized: "Reset All Settings"),
+            "resetQuestion": String(localized: "Reset all settings?"),
+            "resetExplanation": String(
+                localized: "This also removes the Settings PIN and your lists of excluded and blocked channels."),
+        ]
+    }
+}

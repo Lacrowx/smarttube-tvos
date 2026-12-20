@@ -200,6 +200,7 @@ struct TVNativeControlsOverlay: View {
     let vm: PlaybackViewModel
     let model: TVNativeOverlayModel
     let video: Video
+    @Environment(AppServices.self) private var services
 
     /// tvOS's title-safe area, which the safe area itself can't be relied on for here.
     static let titleSafeInsets = EdgeInsets(top: 60, leading: 80, bottom: 60, trailing: 80)
@@ -215,6 +216,11 @@ struct TVNativeControlsOverlay: View {
             if vm.statsForNerdsVisible {
                 StatsForNerdsOverlay(snapshot: vm.statsSnapshot, steps: vm.timelineLines)
             }
+            if let phoneCode {
+                PhoneCornerCode(url: phoneCode)
+                    .padding(Self.titleSafeInsets)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            }
             if model.transportBarVisible, let control = model.focusedControl {
                 focusedControlLabel(control)
             }
@@ -224,6 +230,15 @@ struct TVNativeControlsOverlay: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
+    }
+
+    /// Stats for Nerds shows in the same corner.
+    private var phoneCode: String? { vm.statsForNerdsVisible ? nil : services.cornerPhoneCode }
+
+    /// What the title leaves to the top right corner.
+    private var titleTrailingRoom: CGFloat {
+        if vm.statsForNerdsVisible { return StatsForNerdsOverlay.panelWidth + 40 }
+        return phoneCode == nil ? 0 : PhoneCornerCode.size + 64
     }
 
     /// With Apple's controls (the transport bar and its tabs): they fade out as the video plays
@@ -247,8 +262,8 @@ struct TVNativeControlsOverlay: View {
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    /// Top left, on glass, which keeps it legible over any video. While Stats for Nerds shows, the
-    /// title leaves the top right to it and a longer title wraps sooner.
+    /// Top left, on glass, which keeps it legible over any video. While something shows in the top
+    /// right, a longer title wraps sooner.
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
@@ -262,7 +277,7 @@ struct TVNativeControlsOverlay: View {
             }
         }
         .glassPanel(insets: Self.titleGlassInsets)
-        .padding(.trailing, vm.statsForNerdsVisible ? StatsForNerdsOverlay.panelWidth + 40 : 0)
+        .padding(.trailing, titleTrailingRoom)
         .padding(Self.titleSafeInsets)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityHidden(!showsControls)

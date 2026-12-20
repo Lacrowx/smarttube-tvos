@@ -51,6 +51,8 @@ extension AppSettings {
         case preferredCaptionLanguage
         case deArrowEnabled
         case deArrowThumbnailsEnabled
+        case phonePageEnabled
+        case phoneCodePlacement
         case recordsYouTubeAnswers
         case audioOnlyMode
         case tvVideoCodec
@@ -109,13 +111,13 @@ extension AppSettings {
             default: defaults.sponsorBlockExcludedChannels)
         blockedChannels = c.safeDecode(
             [String: String].self, forKey: .blockedChannels, default: defaults.blockedChannels)
-        preferredAudioLanguage = c.safeDecode(
-            String?.self, forKey: .preferredAudioLanguage, default: defaults.preferredAudioLanguage)
-        preferredCaptionLanguage = c.safeDecode(
-            String?.self, forKey: .preferredCaptionLanguage, default: defaults.preferredCaptionLanguage)
+        (preferredAudioLanguage, preferredCaptionLanguage) = Self.preferredLanguages(in: c, defaults: defaults)
         deArrowEnabled = c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: defaults.deArrowEnabled)
         deArrowThumbnailsEnabled = c.safeDecode(
             Bool.self, forKey: .deArrowThumbnailsEnabled, default: defaults.deArrowThumbnailsEnabled)
+        phonePageEnabled = c.safeDecode(Bool.self, forKey: .phonePageEnabled, default: defaults.phonePageEnabled)
+        phoneCodePlacement = c.safeDecode(
+            PhoneCodePlacement.self, forKey: .phoneCodePlacement, default: defaults.phoneCodePlacement)
         recordsYouTubeAnswers = c.safeDecode(
             Bool.self, forKey: .recordsYouTubeAnswers, default: defaults.recordsYouTubeAnswers)
         audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: defaults.audioOnlyMode)
@@ -137,6 +139,15 @@ extension AppSettings {
     ) -> Int {
         let columns = container.safeDecode(Int.self, forKey: .tvHomeGridColumns, default: defaultValue)
         return homeGridColumnOptions.contains(columns) ? columns : defaultValue
+    }
+
+    private static func preferredLanguages(
+        in c: KeyedDecodingContainer<CodingKeys>, defaults: AppSettings
+    ) -> (audio: String?, captions: String?) {
+        (
+            c.safeDecode(String?.self, forKey: .preferredAudioLanguage, default: defaults.preferredAudioLanguage),
+            c.safeDecode(String?.self, forKey: .preferredCaptionLanguage, default: defaults.preferredCaptionLanguage)
+        )
     }
 
     /// Settings saved before Home's rows could be moved have the names of the rows that were on.

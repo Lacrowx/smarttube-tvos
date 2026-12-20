@@ -14,7 +14,7 @@ final class TVSettingsUITests: XCTestCase {
 
     /// The categories in the order Settings lists them.
     private enum Category: Int {
-        case account, homeAndFeeds, player, sponsorBlock, interface, playbackCheck, about
+        case account, homeAndFeeds, player, sponsorBlock, interface, phone, playbackCheck, about
     }
 
     // MARK: - Lifecycle
@@ -277,6 +277,20 @@ final class TVSettingsUITests: XCTestCase {
         XCTAssertTrue(
             element("settings.preferredQualityPicker").waitForNonExistence(timeout: 5),
             "The quality picker did not open its options")
+    }
+
+    /// The QR code goes away with the phone page and comes back with it.
+    func testPhonePageShowsItsCode() {
+        open(.phone)
+        // The page's header is one element for VoiceOver, with the code in it.
+        let code = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'settings.pageHeader' AND label CONTAINS 'QR Code'")
+        ).firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 10), "The Phone page must show a QR code")
+        remote.press(.select)
+        XCTAssertTrue(code.waitForNonExistence(timeout: 5), "Switched off, the Phone page still shows a QR code")
+        remote.press(.select)
+        XCTAssertTrue(code.waitForExistence(timeout: 5), "Switched on again, the Phone page shows no QR code")
     }
 
     func testPlaybackCheckShowsThisAppleTVAndCheckButton() {

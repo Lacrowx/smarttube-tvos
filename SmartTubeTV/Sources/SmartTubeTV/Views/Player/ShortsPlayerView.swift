@@ -18,6 +18,7 @@ public struct ShortsPlayerView: View {
     @Environment(\.scenePhase) var scenePhase
     @Environment(SettingsStore.self) var store
     @Environment(AuthService.self) var authService
+    @Environment(AppServices.self) private var services
     @State var slideOffset: CGFloat = 0
     /// How far a short slides when switching: the screen's height.
     @State var screenHeight: CGFloat = 1080
@@ -140,6 +141,7 @@ public struct ShortsPlayerView: View {
             }
             .ignoresSafeArea()
             .onAppear {
+                services.phonePage.answers?.playerOpened(vm)
                 // close() on the way out leaves no item: the short loads again.
                 if vm.currentVideoId == videos[currentIndex].id, vm.player.currentItem != nil {
                     if vm.wasPlayingBeforeSuspend { vm.resume() }

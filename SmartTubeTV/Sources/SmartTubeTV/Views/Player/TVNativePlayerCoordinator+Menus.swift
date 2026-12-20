@@ -19,6 +19,13 @@ extension TVNativePlayerView.Coordinator {
         if let captions = captionsMenu(for: state, vm: vm) { items.append(captions) }
         if let audio = audioLanguageMenu(for: state, vm: vm) { items.append(audio) }
         if let quality = qualityMenu(for: state, vm: vm) { items.append(quality) }
+        if state.offersPhoneCode {
+            let icon = UIImage(systemName: AppSymbol.qrcode)
+            items.append(
+                UIAction(title: String(localized: "Open on Phone"), image: icon) { [weak self] _ in
+                    self?.presentPhoneCode()
+                })
+        }
         items.append(moreMenu(for: state, vm: vm, actions: actions))
         return items
     }

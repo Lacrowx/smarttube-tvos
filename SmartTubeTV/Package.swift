@@ -22,6 +22,7 @@ let package = Package(
             resources: [
                 .copy("Resources/yt.solver.lib.min.js"),
                 .copy("Resources/yt.solver.core.min.js"),
+                .copy("Resources/phone-page.html"),
             ],
             swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [

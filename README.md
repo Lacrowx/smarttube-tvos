@@ -30,6 +30,8 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 - **DeArrow.** Community titles instead of clickbait, and community thumbnails if you want them.
 - **End cards and Up Next.** The creator's suggestions appear in a corner at the end of a video,
   and a countdown leads into the next one.
+- **On your phone, too.** Scan a QR code to change settings, arrange Home, and read comments and live
+  chat on a phone in your network. No extra app.
 - **Your YouTube account.** Subscriptions, history, playlists, likes and Watch Later. You sign in
   with a code on your phone, or use the app without an account.
 - **In your language.** The app follows your Apple TV, in 16 languages.
@@ -68,6 +70,8 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 
 ### Settings
 - Playback Check shows what is wrong when videos don't play, or play below 4K
+- All of it on your phone as well, from a page the app serves in your network while it is open. The
+  QR code is in Settings and, as you choose, in the player's controls or a corner of the video
 - Parental controls: a PIN for Settings
 - Theme, accent color and thumbnail size
 - A default quality, video codec and audio language

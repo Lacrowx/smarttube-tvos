@@ -34,6 +34,21 @@ struct TVNativePlayerStateTests {
         #expect(after.menuState != before.menuState)
     }
 
+    @Test("The QR code's button shows while it is chosen and the phone page is on")
+    func phoneCodeButton() {
+        var settings = AppSettings()
+        func offersPhoneCode() -> Bool {
+            TVNativePlayerState(vm: PlaybackViewModel(), video: PlaybackFixtures.video("v"), settings: settings)
+                .offersPhoneCode
+        }
+        #expect(offersPhoneCode())
+        settings.phoneCodePlacement = .corner
+        #expect(!offersPhoneCode())
+        settings.phoneCodePlacement = .controls
+        settings.phonePageEnabled = false
+        #expect(!offersPhoneCode())
+    }
+
     @Test("After the player moved on, the menus are the new video's")
     func menusOfTheNextVideo() {
         let vm = PlaybackViewModel()

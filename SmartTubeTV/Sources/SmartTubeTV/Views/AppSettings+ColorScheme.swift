@@ -11,7 +11,7 @@ extension AppSettings.ThemeName {
         }
     }
 
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .system: "System"
         case .dark: "Dark"

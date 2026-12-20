@@ -181,6 +181,7 @@ enum AppSymbol {
     static let views = "eye"
     static let published = "calendar"
     static let qrcode = "qrcode"
+    static let phone = "iphone"
     static let sourceCode = "chevron.left.forwardslash.chevron.right"
     static let deleteBackward = "delete.left"
     static let playlistEmpty = "list.bullet.rectangle"
@@ -275,6 +276,11 @@ enum AccessibilityID {
     static let settingsRunPlaybackCheck = "settings.runPlaybackCheck"
     static let settingsRecordAnswers = "settings.recordYouTubeAnswers"
     static func settingsPlaybackCheckFinding(_ title: String) -> String { "settings.playbackCheck.\(title)" }
+    static let settingsPhonePage = "settings.phonePage"
+    static let settingsPhoneCodePlacement = "settings.phoneCodePlacement"
+    static let settingsDisconnectPhones = "settings.disconnectPhones"
+    static let settingsSendToDevice = "settings.sendToDevice"
+    static let phoneCode = "phone.code"
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
     static let settingsBlockedChannels = "settings.blockedChannels"
     static func settingsChannelRow(_ channelId: String) -> String { "settings.channelRow.\(channelId)" }

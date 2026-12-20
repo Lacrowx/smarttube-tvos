@@ -138,6 +138,8 @@ public struct PlayerInfo: Sendable {
     /// Empty when the iOS client is used for primary streaming — a fallback web-client
     /// fetch is performed in PlaybackViewModel when this is empty.
     public let endCards: [EndCard]
+    /// `video.isLive` is also true for the recording of a stream that has ended.
+    public var isLiveNow = false
 
     /// HLS if present, else a muxed MP4.
     public var preferredStreamURL: URL? {

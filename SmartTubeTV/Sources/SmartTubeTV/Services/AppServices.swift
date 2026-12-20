@@ -18,6 +18,7 @@ public final class AppServices {
     public let settings: SettingsStore
     public let search: SearchViewModel
     public let home: TVHomeFeedViewModel
+    public let phonePage: PhonePage
     // The player, which sits outside the environment, reaches the same stores as `.shared`.
     public let watchLater = WatchLaterMembershipStore.shared
     public let subscriptions = SubscriptionStateStore.shared
@@ -39,6 +40,9 @@ public final class AppServices {
         self.settings = settings
         search = SearchViewModel(api: api)
         home = TVHomeFeedViewModel(api: api)
+        phonePage = PhonePage()
+        phonePage.answers = PhonePageAnswers(
+            page: phonePage, api: api, settings: settings, auth: auth, localSubscriptions: localSubscriptions)
     }
 
     /// The signed-in account changed (or its token was refreshed).

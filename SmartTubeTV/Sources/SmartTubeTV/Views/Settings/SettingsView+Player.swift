@@ -28,7 +28,7 @@ extension SettingsView {
                 "Preferred Audio Language", selection: $store.settings.preferredAudioLanguage,
                 options: Self.audioLanguageCodes
             ) { code in
-                Self.audioLanguageName(code)
+                Text(verbatim: Self.audioLanguageName(code))  // verbatim: localized already
             }
             .accessibilityIdentifier("settings.preferredAudioLanguageRow")
 
@@ -63,19 +63,19 @@ extension SettingsView {
         nil, "en", "es", "fr", "de", "ja", "ko", "pt-BR", "zh-Hans", "original",
     ]
 
-    static func audioLanguageName(_ code: String?) -> Text {
+    static func audioLanguageName(_ code: String?) -> String {
         switch code {
-        case nil: return Text("System Default")
-        case "en"?: return Text("English")
-        case "es"?: return Text("Spanish")
-        case "fr"?: return Text("French")
-        case "de"?: return Text("German")
-        case "ja"?: return Text("Japanese")
-        case "ko"?: return Text("Korean")
-        case "pt-BR"?: return Text("Portuguese (Brazil)")
-        case "zh-Hans"?: return Text("Chinese (Simplified)")
-        case "original"?: return Text("Original Track Only")
-        case let other?: return Text(verbatim: other)  // verbatim: a language code we have no name for
+        case nil: return String(localized: "System Default")
+        case "en"?: return String(localized: "English")
+        case "es"?: return String(localized: "Spanish")
+        case "fr"?: return String(localized: "French")
+        case "de"?: return String(localized: "German")
+        case "ja"?: return String(localized: "Japanese")
+        case "ko"?: return String(localized: "Korean")
+        case "pt-BR"?: return String(localized: "Portuguese (Brazil)")
+        case "zh-Hans"?: return String(localized: "Chinese (Simplified)")
+        case "original"?: return String(localized: "Original Track Only")
+        case let other?: return other
         }
     }
 }

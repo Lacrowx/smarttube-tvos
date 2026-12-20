@@ -76,6 +76,8 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func removeLike(videoId: String) async throws
     func fetchComments(videoId: String) async throws -> CommentsPage
     func fetchMoreComments(continuation: String) async throws -> CommentsPage
+    func fetchLiveChat(videoId: String) async throws -> LiveChatPage?
+    func fetchMoreLiveChat(continuation: String) async throws -> LiveChatPage
 }
 
 // MARK: - Default-parameter convenience wrappers

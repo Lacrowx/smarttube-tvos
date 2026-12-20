@@ -41,6 +41,8 @@ struct PlayerAnswer {
         )
     }
 
+    var isLiveNow: Bool { answer["videoDetails", "isLive"].bool ?? false }
+
     // MARK: - Streams
 
     var hlsURL: URL? { streams["hlsManifestUrl"].url }
@@ -197,7 +199,7 @@ extension InnerTubeAPI {
         let info = PlayerInfo(
             video: answer.video(id: videoId), formats: answer.formats, hlsURL: answer.hlsURL,
             dashURL: answer.dashURL, captionTracks: answer.captionTracks, trackingURLs: answer.trackingURLs,
-            endCards: parseEndCards(from: json))
+            endCards: parseEndCards(from: json), isLiveNow: answer.isLiveNow)
         tubeLog.notice(
             "parsePlayerInfo id=\(videoId, privacy: .public) hls=\(info.hlsURL != nil, privacy: .public) dash=\(info.dashURL != nil, privacy: .public) formats=\(info.formats.count, privacy: .public) captions=\(info.captionTracks.count, privacy: .public) endCards=\(info.endCards.count, privacy: .public) tracking=\(info.trackingURLs != nil, privacy: .public) muxed=[\(answer.muxedSummary, privacy: .public)] \(answer.adaptiveSummary, privacy: .public)"
         )

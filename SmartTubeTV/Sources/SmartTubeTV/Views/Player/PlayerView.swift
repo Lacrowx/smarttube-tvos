@@ -20,6 +20,7 @@ public struct PlayerView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(SettingsStore.self) var store
     @Environment(AuthService.self) var authService
+    @Environment(AppServices.self) var services
     @State var pageOverPlayer: PlayerPage?
     /// True while the app is backgrounded. Prevents `onDisappear` from calling
     /// `suspend()` when the system fires it as a side-effect of backgrounding rather

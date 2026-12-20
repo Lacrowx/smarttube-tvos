@@ -27,7 +27,7 @@ extension HomeRowSource {
 }
 
 extension HomeTopicOrder {
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .newest: return "Newest"
         case .mostViewed: return "Most Viewed"
@@ -36,7 +36,7 @@ extension HomeTopicOrder {
 }
 
 extension HomeCardSize {
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .small: return "Small"
         case .medium: return "Medium"
@@ -56,7 +56,7 @@ extension HomeCardSize {
 }
 
 extension HomeSeeAllPosition {
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .start: return "Start of Row"
         case .end: return "End of Row"

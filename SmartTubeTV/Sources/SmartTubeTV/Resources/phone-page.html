@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="{{language}}" dir="{{direction}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>SmartTube</title>
+<style nonce="{{nonce}}">
+:root {
+  --accent: light-dark(#d70015, #ff453a);
+  --page: light-dark(#f2f2f7, #000);
+  --card: light-dark(#fff, #1c1c1e);
+  --line: light-dark(#d1d1d6, #38383a);
+  --text: light-dark(#000, #fff);
+  --quiet: light-dark(#636366, #a1a1a6);
+  --inset: max(16px, env(safe-area-inset-left));
+  color-scheme: light dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 17px/1.4 system-ui, sans-serif;
+  overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;
+  -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+header { position: sticky; top: 0; z-index: 3; background: var(--page); border-bottom: 1px solid var(--line);
+  padding: calc(10px + env(safe-area-inset-top)) var(--inset) 10px; }
+h1 { font-size: 17px; margin: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; }
+h2 { font-size: 15px; color: var(--quiet); margin: 24px 4px 8px; }
+#channel { color: var(--quiet); font-size: 14px; margin: 0; }
+.tabs { display: flex; margin: 10px 0 0; padding: 2px; border: 0; border-radius: 10px; background: var(--line); }
+.tabs label { flex: 1; text-align: center; padding: 9px 4px; border-radius: 8px; font-size: 15px; }
+.tabs input { position: absolute; opacity: 0; }
+.tabs label:has(:checked) { background: var(--card); font-weight: 600; }
+.tabs label:has(:focus-visible), button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 2px; }
+main { max-width: 700px; margin: 0 auto; padding: 8px var(--inset) calc(32px + env(safe-area-inset-bottom)); }
+.card { background: var(--card); border-radius: 12px; overflow: clip; margin: 0; padding: 0; list-style: none; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 14px; }
+.row + .row { border-top: 1px solid var(--line); }
+.row > .title { flex: 1; min-width: 0; }
+#brave { display: block; text-align: center; padding: 13px; color: var(--accent); text-decoration: none; }
+#done { float: inline-end; margin-inline-start: 12px; color: var(--accent); font-weight: 600; text-decoration: none;
+  padding: 10px 0 10px 10px; margin-block: -10px; }
+.row.off > .title { color: var(--quiet); }
+select, button, input:not([type=checkbox], [type=radio]) { font: inherit; color: inherit; background: none;
+  border: 0; padding: 8px; min-height: 44px; }
+select { max-width: 55%; text-align: end; text-overflow: ellipsis; color: var(--quiet); }
+input:not([type=checkbox], [type=radio]) { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; }
+button { color: var(--accent); border-radius: 8px; cursor: pointer; }
+button.wide { display: block; width: 100%; }
+input[switch] { accent-color: var(--accent); margin: 0; flex: none; }
+.plain-switch input[switch] { appearance: none; width: 51px; height: 31px; border-radius: 16px; padding: 2px;
+  background: var(--line); transition: background .15s; }
+.plain-switch input[switch]::before { content: ""; display: block; width: 27px; height: 27px; border-radius: 50%;
+  background: #fff; transition: translate .15s; }
+.plain-switch input[switch]:checked { background: var(--accent); }
+.plain-switch input[switch]:checked::before { translate: 20px; }
+[dir=rtl] .plain-switch input[switch]:checked::before { translate: -20px; }
+.handle { touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; color: var(--quiet);
+  font-size: 22px; width: 44px; }
+.lifted, .row:has(> [aria-pressed=true]) { position: relative; z-index: 2; background: var(--card); box-shadow: 0 6px 20px #0006; }
+.lifted { pointer-events: none; }
+.drop-before { box-shadow: 0 3px 0 var(--accent) inset; }
+.drop-after { box-shadow: 0 -3px 0 var(--accent) inset; }
+.post { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.post .avatar { width: 36px; height: 36px; border-radius: 50%; flex: none; background: var(--line); }
+.post > div { flex: 1; min-width: 0; }
+.post p { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; hyphens: none; }
+.post .about { color: var(--quiet); font-size: 14px; }
+.post button { margin-inline-start: -8px; }
+#chat .post { padding: 7px 0; border: 0; }
+#chat .post .avatar { width: 28px; height: 28px; }
+.emoji { height: 1.5em; vertical-align: middle; }
+.owner, .moderator, .member { font-weight: 600; }
+.owner { color: light-dark(#8a6100, #ffd60a); }
+.moderator { color: light-dark(#0040dd, #6cb1ff); }
+.member { color: light-dark(#1d6b31, #30d158); }
+.amount { font-weight: 600; background: light-dark(#ffe08a, #5c4800); border-radius: 6px; padding: 1px 8px; }
+.note { text-align: center; color: var(--quiet); padding: 32px 12px; }
+#problem { background: var(--accent); color: light-dark(#fff, #000); text-align: center; padding: 10px; margin: 0; }
+.unseen { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+</style>
+</head>
+<body>
+<header>
+  <a id="done" href="smarttube://done" hidden></a>
+  <h1 id="title">SmartTube</h1>
+  <p id="channel"></p>
+  <fieldset class="tabs" id="tabs"></fieldset>
+</header>
+<p id="problem" role="alert" hidden></p>
+<main>
+  <p id="move" class="card" hidden><a id="brave"></a></p>
+  <section id="watch"><div id="comments"></div><div id="chat"></div></section>
+  <section id="home" hidden></section>
+  <section id="settings" hidden></section>
+</main>
+<p id="spoken" class="unseen" aria-live="polite"></p>
+<script nonce="{{nonce}}">
+"use strict";
+const texts = {{texts}};
+const $ = (id) => document.getElementById(id);
+const key = () => location.hash.slice(1);
+const pollSeconds = 3, chatLimit = 300;
+let tab = "watch", playing = {}, timesShown = 0, unlockToken = "";
+let knownSettings = null, needsSettings = false, isDragging = false;
+
+if (!("switch" in HTMLInputElement.prototype)) document.documentElement.classList.add("plain-switch");
+
+/** An element; strings become text, so nothing anyone wrote on YouTube is read as HTML. */
+function make(tag, properties = {}, ...children) {
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(properties)) {
+    if (name in element) element[name] = value; else if (value != null) element.setAttribute(name, value);
+  }
+  element.append(...children.filter((child) => child != null));
+  return element;
+}
+const note = (text, ...more) => make("div", { className: "note" }, text, ...more);
+const button = (text, action, className = "") =>
+  make("button", { type: "button", className, onclick: action }, text);
+
+// --- Requests
+
+class Refused extends Error { constructor(status) { super(String(status)); this.status = status; } }
+
+async function ask(path, change) {
+  const headers = { "X-Key": key(), "X-Unlock": unlockToken };
+  let response;
+  try {
+    response = await fetch(path, change === undefined
+      ? { headers } : { method: "POST", headers, body: JSON.stringify(change) });
+  } catch {
+    tellProblem(texts.noAnswer);
+    throw new Refused(0);
+  }
+  if (response.status === 401) { tellProblem(texts.scanAgain); throw new Refused(401); }
+  tellProblem("");
+  if (!response.ok) throw new Refused(response.status);
+  return response.json();
+}
+
+function tellProblem(text) {
+  if ($("problem").textContent !== text) $("problem").textContent = text;
+  $("problem").hidden = !text;
+}
+
+// --- Tabs
+
+function showTabs() {
+  const names = { watch: playing.isLive ? texts.chat : texts.comments, home: texts.home, settings: texts.settings };
+  $("tabs").replaceChildren(...Object.entries(names).map(([id, name]) =>
+    make("label", {}, make("input", { type: "radio", name: "tab", checked: id === tab, onchange: () => open(id) }), name)));
+}
+
+function open(id) {
+  tab = id;
+  for (const name of ["watch", "home", "settings"]) $(name).hidden = name !== id;
+  scrollTo(0, 0);
+  if (id !== "watch") return loadSettings();
+  if (playing.isLive) scrollTo(0, document.documentElement.scrollHeight);
+  followChat();
+}
+
+// --- The playing video
+
+async function poll() {
+  try {
+    const now = await ask("/api/now");
+    const isNew = now.videoId !== playing.videoId || now.isLive !== playing.isLive;
+    playing = now;
+    $("title").textContent = now.title ?? "SmartTube";
+    $("channel").textContent = now.channel ?? "";
+    if (isNew || !$("tabs").childElementCount) { showTabs(); showVideo(); }
+    if (needsSettings && tab !== "watch") loadSettings();
+  } catch { /* the banner says so */ }
+}
+
+function showVideo() {
+  timesShown += 1;
+  chat.stop();
+  $("comments").replaceChildren();
+  $("chat").replaceChildren();
+  if (!playing.videoId) $("comments").append(note(texts.nothingPlaying));
+  else if (playing.isLive) followChat();
+  else loadPosts($("comments"), `video=${encodeURIComponent(playing.videoId)}`, texts.noComments);
+}
+
+// --- Comments
+
+async function loadPosts(list, query, whenEmpty) {
+  const shown = timesShown;
+  try {
+    const page = await ask(`/api/comments?${query}`);
+    if (shown !== timesShown) return;
+    list.append(...page.items.map(post));
+    if (!list.childElementCount && whenEmpty) list.append(note(whenEmpty));
+    if (page.more) list.append(moreButton(list, page.more));
+  } catch {
+    if (shown !== timesShown) return;
+    const failed = note(texts.commentsFailed, button(texts.retry, () => {
+      failed.remove();
+      loadPosts(list, query, whenEmpty);
+    }, "wide"));
+    list.append(failed);
+  }
+}
+
+function moreButton(list, token) {
+  const more = button(texts.more, () => {
+    watching.disconnect();
+    more.remove();
+    loadPosts(list, `more=${encodeURIComponent(token)}`);
+  }, "wide");
+  const watching = new IntersectionObserver((seen) => { if (seen.some((one) => one.isIntersecting)) more.click(); });
+  // Replies load on request only: they open in the middle of the list.
+  if (list === $("comments")) watching.observe(more);
+  return more;
+}
+
+function post(comment) {
+  const replies = comment.replies && button(texts.replies, () => {
+    replies.remove();
+    loadPosts(body, `more=${encodeURIComponent(comment.replies)}`);
+  });
+  const body = make("div", {},
+    make("div", { className: "about" }, [comment.author, comment.time].filter(Boolean).join(" · ")),
+    make("p", { dir: "auto" }, comment.text),
+    comment.counts && make("div", { className: "about" }, comment.counts),
+    replies);
+  return make("article", { className: "post" }, avatar(comment.avatar), body);
+}
+
+const avatar = (url) => url
+  ? make("img", { className: "avatar", alt: "", loading: "lazy", src: url }) : make("span", { className: "avatar" });
+
+// --- Live chat
+
+const chat = {
+  timer: 0, more: null, videoId: null, isAsking: false,
+  stop() { clearTimeout(this.timer); this.more = null; this.videoId = null; },
+};
+
+function followChat() {
+  if (!playing.isLive || tab !== "watch" || document.hidden || chat.isAsking) return;
+  clearTimeout(chat.timer);
+  askChat(playing.videoId);
+}
+
+async function askChat(videoId) {
+  const query = chat.videoId === videoId && chat.more
+    ? `more=${encodeURIComponent(chat.more)}` : `video=${encodeURIComponent(videoId)}`;
+  chat.isAsking = true;
+  let wait = 5;
+  try {
+    const page = await ask(`/api/chat?${query}`);
+    if (videoId !== playing.videoId) return;
+    const isFirst = chat.videoId !== videoId;
+    Object.assign(chat, { videoId, more: page.more });
+    showChat(page, isFirst);
+    if (!page.more) return;
+    // YouTube's own page is told of new messages and so asks rarely; this one has to ask.
+    wait = Math.min(Math.max(1, page.delaySeconds), 5);
+  } catch {
+    if (videoId !== playing.videoId) return;
+    chat.more = null;
+    if (!$("chat").childElementCount) $("chat").append(note(texts.chatFailed));
+  } finally {
+    chat.isAsking = false;
+    if (videoId !== playing.videoId) followChat();
+  }
+  chat.timer = setTimeout(followChat, wait * 1000);
+}
+
+function showChat(page, isFirst) {
+  const list = $("chat");
+  const atEnd = isFirst || innerHeight + scrollY > document.documentElement.scrollHeight - 120;
+  list.querySelector(".note")?.remove();
+  const shown = new Set([...list.children].map((one) => one.dataset.id));
+  list.append(...page.items.filter((item) => !shown.has(item.id)).map(chatMessage));
+  for (const one of [...list.children]) {
+    if (page.removed.includes(one.dataset.id) || page.removedAuthors.includes(one.dataset.author)) one.remove();
+  }
+  if (!page.more) list.append(note(list.childElementCount ? texts.chatEnded : texts.noChat));
+  if (!atEnd) return;
+  while (list.childElementCount > chatLimit) list.firstElementChild.remove();
+  scrollTo(0, document.documentElement.scrollHeight);
+}
+
+function chatMessage(item) {
+  const parts = item.parts.map((part) =>
+    part.image ? make("img", { className: "emoji", alt: part.text, src: part.image }) : part.text);
+  const message = make("article", { className: "post" }, avatar(item.avatar), make("div", {},
+    make("span", { className: `about ${item.role ?? ""}` }, item.author), " ",
+    item.amount && make("span", { className: "amount" }, item.amount),
+    make("p", { dir: "auto" }, ...parts)));
+  message.dataset.id = item.id;
+  message.dataset.author = item.authorId ?? "";
+  return message;
+}
+
+// --- Settings
+
+async function loadSettings() {
+  needsSettings = false;
+  try { showSettings(await ask("/api/settings")); }
+  catch (error) { if (error.status === 423) askPIN(); else needsSettings = true; }
+}
+
+async function change(what) {
+  try { showSettings(await ask("/api/settings", what)); }
+  catch (error) {
+    if (error.status === 423) return askPIN();
+    showSettings(knownSettings);
+    loadSettings();
+  }
+}
+
+function askPIN() {
+  // The answer can come after the tab was changed.
+  if (tab === "watch") return;
+  const pin = make("input", { type: "password", inputMode: "numeric", autocomplete: "off", "aria-label": texts.enterPIN });
+  const wrong = make("p", { className: "note", role: "alert" });
+  const form = make("form", { onsubmit: async (event) => {
+    event.preventDefault();
+    try {
+      const answer = await ask("/api/unlock", { pin: pin.value });
+      if (answer.token) { unlockToken = answer.token; loadSettings(); return; }
+      wrong.textContent = answer.message;
+    } catch { /* the banner says so */ }
+    pin.value = "";
+    pin.focus();
+  } }, make("h2", {}, texts.enterPIN),
+    make("div", { className: "card" }, make("div", { className: "row" }, pin, make("button", {}, texts.unlock))), wrong);
+  $("home").replaceChildren();
+  $("settings").replaceChildren();
+  $(tab).replaceChildren(form);
+}
+
+function showSettings(settings) {
+  knownSettings = settings;
+  if (isDragging) return;
+  // A change draws the page anew: the control that was used keeps the focus.
+  const focused = document.activeElement?.dataset?.focus;
+  $("home").replaceChildren(
+    ...section(settings.homeLook), make("h2", {}, texts.rows), homeRows(settings.homeRows), ...addRows());
+  $("settings").replaceChildren(
+    ...settings.sections.flatMap(section), ...settings.channelLists.filter((one) => one.channels.length).flatMap(channels),
+    make("h2"), make("div", { className: "card" }, button(texts.reset, () => {
+      if (confirm(`${texts.resetQuestion}\n\n${texts.resetExplanation}`)) change({ reset: {} });
+    }, "wide")));
+  if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+}
+
+const focusable = (element, name) => { element.dataset.focus = name; return element; };
+
+const section = ({ title, rows }) => [
+  make("h2", {}, title),
+  make("div", { className: "card" }, ...rows.map((row) => make("label", { className: "row" },
+    make("span", { className: "title" }, row.title), focusable(control(row), row.id)))),
+];
+
+function control(row) {
+  const set = (value) => change({ set: { id: row.id, value } });
+  if (!row.options) return toggle(row.value === 1, (isOn) => set(isOn ? 1 : 0));
+  return make("select", { onchange: (event) => set(event.target.selectedIndex) },
+    ...row.options.map((name, index) => make("option", { selected: index === row.value }, name)));
+}
+
+const toggle = (isOn, action, label) => make("input", {
+  type: "checkbox", switch: true, role: "switch", checked: isOn, "aria-label": label,
+  onchange: (event) => action(event.target.checked),
+});
+
+const channels = ({ list, title, channels }) => [
+  make("h2", {}, title),
+  make("ul", { className: "card" }, ...channels.map(({ id, title }) => make("li", { className: "row" },
+    make("span", { className: "title" }, title),
+    button(texts.removeChannel, () => change({ removeChannel: { list, id } }))))),
+];
+
+// --- Home's rows
+
+function homeRows(rows) {
+  const list = make("ul", { className: "card" });
+  list.append(...rows.map((row) => {
+    const handle = focusable(make("button", {
+      type: "button", className: "handle", "aria-label": `${texts.move}: ${row.title}`,
+    }, "≡"), `move.${row.id}`);
+    const item = make("li", { className: row.isOn ? "row" : "row off" },
+      handle, make("span", { className: "title" }, row.title),
+      row.isOwn ? make("button", {
+        type: "button", "aria-label": `${texts.remove}: ${row.title}`, onclick: () => change({ removeRow: { id: row.id } }),
+      }, "✕") : null,
+      focusable(toggle(row.isOn, (isOn) => change({ switchRow: { id: row.id, isOn } }), row.title), `on.${row.id}`));
+    item.dataset.id = row.id;
+    handle.onpointerdown = (event) => drag(event, list, item);
+    handle.onclick = () => pickOrPlace(list, item);
+    handle.onkeydown = (event) => {
+      const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      moveRow(list, item, [...list.children].indexOf(item) + step);
+    };
+    return item;
+  }));
+  return list;
+}
+
+/** Without dragging, as with VoiceOver: one tap picks a row up, the next puts it in another's place. */
+function pickOrPlace(list, item) {
+  const picked = list.querySelector("[aria-pressed=true]");
+  picked?.setAttribute("aria-pressed", "false");
+  if (!picked) item.querySelector(".handle").setAttribute("aria-pressed", "true");
+  else moveRow(list, picked.parentElement, [...list.children].indexOf(item));
+}
+
+function moveRow(list, item, index) {
+  const other = list.children[index];
+  if (!other || other === item) return;
+  $("spoken").textContent = "";
+  setTimeout(() => {
+    $("spoken").textContent = `${item.querySelector(".title").textContent}: ${index + 1}/${list.childElementCount}`;
+  }, 500);
+  change({ moveRow: { id: item.dataset.id, toPlaceOf: other.dataset.id } });
+}
+
+/** The row follows the finger; a line shows where it will land, and it moves there once let go. */
+function drag(start, list, item) {
+  if (start.button !== 0 || isDragging) return;
+  const handle = start.currentTarget, items = [...list.children], from = items.indexOf(item);
+  const startY = start.clientY + scrollY;
+  let y = start.clientY, to = from, frame = 0;
+  handle.setPointerCapture(start.pointerId);
+
+  const follow = () => {
+    isDragging = true;
+    item.classList.add("lifted");
+    const pageY = y + scrollY;
+    item.style.translate = `0 ${pageY - startY}px`;
+    const middles = items.map((one) => one.offsetTop + one.offsetHeight / 2);
+    to = items.filter((one, index) => one !== item && middles[index] < pageY).length;
+    items.forEach((one, index) => {
+      one.classList.toggle("drop-before", to < from && index === to);
+      one.classList.toggle("drop-after", to > from && index === to);
+    });
+  };
+  const scroll = () => {
+    const edge = 90, top = document.querySelector("header").offsetHeight;
+    const speed = y < top + edge ? y - top - edge : y > innerHeight - edge ? y - innerHeight + edge : 0;
+    if (speed && isDragging) { scrollBy(0, Math.max(-14, Math.min(14, speed / 5))); follow(); }
+    frame = requestAnimationFrame(scroll);
+  };
+  const end = (isDropped) => {
+    cancelAnimationFrame(frame);
+    stop.abort();
+    item.classList.remove("lifted");
+    item.style.translate = "";
+    for (const one of items) one.classList.remove("drop-before", "drop-after");
+    if (!isDragging) return;
+    isDragging = false;
+    handle.addEventListener("click", (event) => event.stopImmediatePropagation(), { capture: true, once: true });
+    if (isDropped) moveRow(list, item, to);
+    showSettings(knownSettings);
+  };
+  const stop = new AbortController(), { signal } = stop;
+  const mine = (action) => (event) => { if (event.pointerId === start.pointerId) action(event); };
+  document.addEventListener("pointermove", mine((event) => {
+    y = event.clientY;
+    if (isDragging || Math.abs(y - start.clientY) > 5) follow();
+  }), { signal });
+  document.addEventListener("pointerup", mine(() => end(true)), { signal });
+  document.addEventListener("pointercancel", mine(() => end(false)), { signal });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") end(false); }, { signal });
+  frame = requestAnimationFrame(scroll);
+}
+
+function addRows() {
+  const topic = make("input", { type: "text", placeholder: texts.topicExample, "aria-label": texts.topic, required: true });
+  const order = make("select", { "aria-label": texts.topic },
+    make("option", { value: "newest" }, texts.newest), make("option", { value: "mostViewed" }, texts.mostViewed));
+  return [
+    make("h2", {}, texts.addRows),
+    make("div", { className: "card" },
+      library("channel", texts.channel, "addChannel"), library("playlist", texts.playlist, "addPlaylist"),
+      make("form", { className: "row", onsubmit: (event) => {
+        event.preventDefault();
+        change({ addTopic: { query: topic.value, order: order.value } });
+      } }, topic, order, make("button", { "aria-label": texts.addToHome }, "＋"))),
+  ];
+}
+
+/** Asks the Apple TV for the channels or playlists once it is opened. */
+function library(kind, title, command) {
+  const list = make("ul", { className: "card", hidden: true });
+  const opener = button(title, async () => {
+    list.hidden = !list.hidden;
+    if (list.hidden || list.childElementCount) return;
+    try {
+      const items = await ask(`/api/library?kind=${kind}`);
+      list.append(...items.map((item) => make("li", { className: "row" },
+        make("span", { className: "title" }, item.title),
+        make("button", {
+          type: "button", "aria-label": `${texts.addToHome}: ${item.title}`, onclick: () => change({ [command]: item }),
+        }, "＋"))));
+      if (!items.length) list.append(note(texts.empty));
+    } catch { list.hidden = true; }
+  }, "wide");
+  return make("div", {}, opener, list);
+}
+
+// --- Start
+
+// Opened by the Apple TV's sign-in prompt, which waits until this link is followed.
+$("done").textContent = texts.done;
+$("done").hidden = $("move").hidden = location.search !== "?prompt";
+$("brave").textContent = texts.openInBrave;
+// iOS opens another app only from a link that was tapped, not from a script.
+$("brave").href = `brave://open-url?url=${encodeURIComponent(location.origin + location.pathname + location.hash)}`;
+$("brave").onclick = () => {
+  // Once the question whether to open Brave is answered. iOS ends the sign-in as Brave comes to
+  // the front, so the Apple TV says for a moment that it failed.
+  addEventListener("focus", () => { location.href = $("done").href; }, { once: true });
+};
+showTabs();
+poll();
+setInterval(() => { if (!document.hidden) poll(); }, pollSeconds * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return clearTimeout(chat.timer);
+  poll();
+  if (tab === "watch") followChat(); else loadSettings();
+});
+addEventListener("hashchange", () => location.reload());
+</script>
+</body>
+</html>

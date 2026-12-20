@@ -113,6 +113,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func removeLike(videoId: String) throws { if let voteError { throw voteError } }
     func fetchComments(videoId: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
     func fetchMoreComments(continuation: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
+    func fetchLiveChat(videoId: String) throws -> LiveChatPage? { nil }
+    func fetchMoreLiveChat(continuation: String) throws -> LiveChatPage { throw APIError.unavailable("no chat") }
 
     // MARK: Feeds (unused by the player)
 

@@ -116,6 +116,11 @@ public struct AppSettings: Codable, Equatable {
     /// unlike the title lookup, which sends only part of a hash of it.
     public var deArrowThumbnailsEnabled: Bool
 
+    // MARK: Phone page
+    /// Serves a page on the local network, for settings, comments and live chat on a phone.
+    public var phonePageEnabled: Bool
+    public var phoneCodePlacement: PhoneCodePlacement
+
     // MARK: Diagnostics
     /// Keeps every answer of YouTube in the `ResponseJournal`, not only the broken ones.
     public var recordsYouTubeAnswers: Bool
@@ -320,6 +325,8 @@ public struct AppSettings: Codable, Equatable {
         preferredCaptionLanguage = nil
         deArrowEnabled = false
         deArrowThumbnailsEnabled = false
+        phonePageEnabled = true
+        phoneCodePlacement = .controls
         recordsYouTubeAnswers = false
         audioOnlyMode = false
         tvVideoCodec = .vp9

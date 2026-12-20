@@ -59,7 +59,8 @@ final class TVNativePlayerUITests: XCTestCase {
 
     private var focusedMenuButton: XCUIElement {
         app.cells.matching(
-            NSPredicate(format: "label IN %@ AND hasFocus == true", ["Quality", "More", "Subtitles", "Audio"])
+            NSPredicate(
+                format: "label IN %@ AND hasFocus == true", ["Quality", "Open on Phone", "More", "Subtitles", "Audio"])
         ).firstMatch
     }
 
@@ -104,6 +105,17 @@ final class TVNativePlayerUITests: XCTestCase {
         try showMenuButtons()
         XCTAssertTrue(cell("Quality").exists, "Quality menu button missing")
         XCTAssertTrue(cell("More").exists, "More menu button missing")
+    }
+
+    /// The button opens the QR code, and Back closes the code, not the player.
+    func testOpenOnPhoneShowsTheCode() throws {
+        try showMenuButtons()
+        try openMenu("Open on Phone")
+        let code = app.descendants(matching: .any).matching(identifier: "phone.code").firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 5), "Open on Phone showed no QR code")
+        remote.press(.menu)
+        XCTAssertTrue(code.waitForNonExistence(timeout: 5), "Back did not close the QR code")
+        XCTAssertTrue(app.staticTexts["player.titleLabel"].firstMatch.exists, "Back closed the player")
     }
 
     /// The Quality menu lists the HLS stream's own heights (the response's formats have no URLs).

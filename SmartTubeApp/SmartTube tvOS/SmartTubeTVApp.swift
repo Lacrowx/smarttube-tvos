@@ -19,6 +19,9 @@ struct SmartTubeTVApp: App {
                 .onChange(of: services.auth.accessToken, initial: true) { _, _ in
                     warmUpSolverIfSignedIn()
                 }
+                .onChange(of: servesPhonePage, initial: true) { _, serves in
+                    services.phonePage.setRunning(serves)
+                }
         }
         // The refresh timer doesn't run while the Apple TV sleeps, so the token can be
         // expired on wake; refresh it before Home and the player use it.
@@ -31,6 +34,10 @@ struct SmartTubeTVApp: App {
                 warmUpSolverIfSignedIn()
             }
         }
+    }
+
+    private var servesPhonePage: Bool {
+        services.settings.settings.phonePageEnabled && scenePhase != .background
     }
 
     /// The signed-in stream routes solve YouTube's `n` challenge; preparing the solver ahead

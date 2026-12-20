@@ -3,7 +3,19 @@ import SwiftUI
 
 // MARK: - SponsorBlock and DeArrow
 
+extension AppSettings.SponsorBlockAction {
+    var title: LocalizedStringResource {
+        switch self {
+        case .skip: "Skip"
+        case .showToast: "Show Skip Button"
+        case .nothing: "Nothing"
+        }
+    }
+}
+
 extension SettingsView {
+    static let minSegmentLengths = [0.0, 1.0, 2.0, 5.0, 10.0]
+
     var sponsorBlockSection: some View {
         @Bindable var store = store
         return Section {
@@ -19,11 +31,7 @@ extension SettingsView {
                         ),
                         options: AppSettings.SponsorBlockAction.allCases
                     ) { action in
-                        switch action {
-                        case .skip: Text("Skip")
-                        case .showToast: Text("Show Skip Button")
-                        case .nothing: Text("Nothing")
-                        }
+                        Text(action.title)
                     } label: {
                         Label {
                             Text(cat.displayName)
@@ -41,7 +49,7 @@ extension SettingsView {
 
                 SettingsPicker(
                     "Min. Segment Length", selection: $store.settings.sponsorBlockMinSegmentDuration,
-                    options: [0.0, 1.0, 2.0, 5.0, 10.0]
+                    options: Self.minSegmentLengths
                 ) { seconds in
                     if seconds == 0 { Text("Off") } else { Text("\(Int(seconds))s") }
                 }

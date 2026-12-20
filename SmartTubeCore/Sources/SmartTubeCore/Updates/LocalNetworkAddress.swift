@@ -28,7 +28,7 @@ public enum LocalNetworkAddress {
     }
 
     /// True for private IPv4 addresses (10/8, 172.16/12, 192.168/16, 169.254/16).
-    static func isPrivateIPv4(_ host: String) -> Bool {
+    public static func isPrivateIPv4(_ host: String) -> Bool {
         let octets = host.split(separator: ".").compactMap { UInt8($0) }
         guard octets.count == 4, host.split(separator: ".").count == 4 else { return false }
         switch (octets[0], octets[1]) {
