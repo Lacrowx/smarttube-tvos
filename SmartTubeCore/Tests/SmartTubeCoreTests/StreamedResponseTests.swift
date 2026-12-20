@@ -22,7 +22,13 @@ private final class PiecewiseStubURLProtocol: URLProtocol, @unchecked Sendable {
         guard let response = HTTPURLResponse(url: url, statusCode: 206, httpVersion: "HTTP/1.1", headerFields: fields)
         else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        guard url.lastPathComponent != "large" else { return sendLargeBody() }
         client?.urlProtocol(self, didLoad: Data("first ".utf8))
+    }
+
+    private func sendLargeBody() {
+        for _ in 0..<8 { client?.urlProtocol(self, didLoad: Data(count: 1 << 20)) }
+        client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() { Self.wasStopped = true }
@@ -62,6 +68,31 @@ struct StreamedResponseTests {
         text = String(bytes: try #require(try await pieces.next()), encoding: .utf8)
         #expect(text == "second")
         #expect(try await pieces.next() == nil)
+    }
+
+    @Test("A download waits once 4 MB are unread, and goes on once they are below that")
+    func unreadBytes() {
+        var unread = UnreadBytes()
+        #expect(unread.add(3 << 20) == nil)
+        #expect(unread.add(2 << 20) == true)
+        #expect(unread.add(1 << 20) == nil)
+        #expect(unread.add(-(2 << 20)) == nil)
+        #expect(unread.add(-1) == false)
+        #expect(unread.add(-(1 << 20)) == nil)
+    }
+
+    @Test("A body larger than that comes whole")
+    func largeBody() async throws {
+        let response = try await session.streamedResponse(for: request("large"))
+        var length = 0
+        for try await piece in response.body { length += piece.count }
+        #expect(length == 8 << 20)
+    }
+
+    @Test("Letting go of an unread body ends the download")
+    func droppedBody() async throws {
+        _ = try await session.streamedResponse(for: request("segment"))
+        while !PiecewiseStubURLProtocol.wasStopped { await Task.yield() }
     }
 
     @Test("A server that can't be reached is an error before any header")
