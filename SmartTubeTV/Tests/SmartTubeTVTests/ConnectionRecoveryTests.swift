@@ -32,10 +32,14 @@ extension CurrentQueueStoreSharedSuites {
         }
 
         /// A player whose HLS stream plays and has its segments in `file`.
-        private func playing(_ file: URL, then: [ScriptedItemStatuses.Outcome]) async throws -> ScriptedPlayer {
+        /// `onlyOverIPv4`: the stream was issued to this network's IPv4 address.
+        private func playing(
+            _ file: URL, then: [ScriptedItemStatuses.Outcome], onlyOverIPv4: Bool = false
+        ) async throws -> ScriptedPlayer {
             let player = ScriptedPlayer(items: [.ready] + then, passing: [])
             player.stopTimeUpdates()
             try await PlayerRoute.regular.prepare(player, videoId: videoId)
+            await player.api.onlyOverIPv4 { _ in onlyOverIPv4 }
             player.vm.load(video: video)
             await player.vm.session.loadTask?.value
             await waitUntil { !player.vm.isLoading }
@@ -69,32 +73,40 @@ extension CurrentQueueStoreSharedSuites {
             player.clock.advance(by: .seconds(1))
         }
 
-        @Test("A faster other server: the video is loaded again from there, where it stopped")
-        func reloadsFromTheMirror() async throws {
+        @Test(
+            "A faster other server: the video is loaded again from there, where it stopped; one issued to IPv4 is tested over IPv4",
+            arguments: [false, true])
+        func reloadsFromTheMirror(onlyOverIPv4: Bool) async throws {
             let (file, mirror) = (try file(), try mirror())
-            let player = try await playing(file, then: [.ready])
+            let player = try await playing(file, then: [.ready], onlyOverIPv4: onlyOverIPv4)
             let vm = player.vm
             try await answerSpeedTest(player, of: mirror, bytes: 2_000_000)
             #expect(
-                player.http.requests.last == .init(url: mirror, range: "bytes=0-4194303", connections: .fresh))
+                player.http.requests.last
+                    == .init(
+                        url: mirror, range: "bytes=0-4194303", connections: onlyOverIPv4 ? .freshIPv4 : .fresh))
             await player.http.gate.release(mirror.absoluteString)
             let item = try await player.statuses.item(2)
             await vm.session.exhaustiveRetryTask?.value
 
             #expect(vm.player.currentItem === item)
             #expect(vm.route?.description == "iOS[1]/HLS")
+            #expect(vm.session.stream?.loadsOverIPv4 == onlyOverIPv4)
             #expect(player.steps.contains { $0.contains("reload resumes at 7s") })
             #expect(StreamHosts.shared.reroute(file) == mirror)
             #expect(!vm.isQualityChangePending && !vm.isLoading && vm.error == nil)
             vm.close()
         }
 
-        @Test("An AV1 stream stays AV1")
-        func reloadsAV1() async throws {
+        @Test(
+            "An AV1 stream stays AV1, also one issued to IPv4, whose other server is tested over IPv4",
+            arguments: [false, true])
+        func reloadsAV1(onlyOverIPv4: Bool) async throws {
             let (file, mirror) = (try file(), try mirror())
             let player = ScriptedPlayer(items: [.ready, .ready], decoding: [.av1], passing: [])
             player.stopTimeUpdates()
             try await PlayerRoute.av1.prepare(player, videoId: videoId)
+            await player.api.onlyOverIPv4 { _ in onlyOverIPv4 }
             let audio = try ScriptedMedia.remote("audio.m4a")
             for url in [file, mirror] {
                 player.http.answer(url, status: 206, with: try ScriptedMedia.data("indexed.m4a"))
@@ -113,13 +125,17 @@ extension CurrentQueueStoreSharedSuites {
             try #require(vm.route?.isAV1 == true)
             // The item can't really play here, which would count as paused.
             vm.isPlaying = true
+            #expect(vm.session.stream?.loadsOverIPv4 == onlyOverIPv4)
+            #expect(vm.watchesConnectionSpeed)
             try await answerSpeedTest(player, of: mirror, bytes: 2_000_000)
+            #expect(player.http.requests.last?.connections == (onlyOverIPv4 ? .freshIPv4 : .fresh))
             await player.http.gate.release(mirror.absoluteString)
             let item = try await player.statuses.item(2)
             await vm.session.exhaustiveRetryTask?.value
 
             #expect(vm.player.currentItem === item)
             #expect(vm.route?.description == "VisionOS/AV1")
+            #expect(vm.session.stream?.loadsOverIPv4 == onlyOverIPv4)
             #expect(!vm.isQualityChangePending)
             vm.close()
         }

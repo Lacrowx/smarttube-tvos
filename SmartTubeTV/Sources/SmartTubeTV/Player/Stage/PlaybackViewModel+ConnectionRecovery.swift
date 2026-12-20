@@ -40,10 +40,7 @@ extension PlaybackViewModel {
     /// Called on every time-observer tick: takes a speed reading when one is due and reloads
     /// the video when its connection got stuck.
     func watchConnectionSpeed(now: Date = Date()) {
-        // Only the VP9/AV1/H.264 streams up to 4K; not a local server's, live streams or a pause.
-        guard isPlaying, route?.isLocallyServed != true, !(session.stream?.helper is IPv4StreamServer),
-            route?.isAV1 == true || session.stream?.hls?.servedPlaylist != nil,
-            let video = currentVideo, playerInfo?.video.isLive != true, let item = player.currentItem,
+        guard isPlaying, watchesConnectionSpeed, let video = currentVideo, let item = player.currentItem,
             connectionWatch.isDue(item: ObjectIdentifier(item), videoId: video.id, now: now),
             let events = item.accessLog()?.events
         else { return }
@@ -52,6 +49,14 @@ extension PlaybackViewModel {
             transferSeconds: events.reduce(0) { $0 + max(0, $1.transferDuration) },
             playingBitrate: events.last?.indicatedBitrate ?? 0)
         recoverIfStuckSlow(after: reading, of: item, for: session, now: now)
+    }
+
+    /// Only the VP9/AV1/H.264 streams up to 4K, also those loaded over IPv4 (`IPv4StreamServer`, which
+    /// passes the bytes on as they arrive, so the item's speed is still the connection's); not the
+    /// WebM remux or live streams.
+    var watchesConnectionSpeed: Bool {
+        route?.isLocallyServed != true && (route?.isAV1 == true || session.stream?.hls?.servedPlaylist != nil)
+            && playerInfo?.video.isLive != true
     }
 
     /// Reloads the load's video when its `item`'s next `reading` shows that the connection got stuck.
@@ -77,7 +82,8 @@ extension PlaybackViewModel {
             load.logStep("[recovery] no other server for \(load.video.id)")
             return
         }
-        let speed = await Self.downloadSpeed(of: mirror, in: environment)
+        let speed = await Self.downloadSpeed(
+            of: mirror, over: load.stream?.loadsOverIPv4 == true ? .freshIPv4 : .fresh, in: environment)
         guard speed > max(bestBitrate, slowSpeed * 2) else {
             load.logStep("[recovery] \(mirror.host() ?? "?") isn't faster: \(Int(speed / 1000)) kbit/s")
             return
@@ -109,12 +115,14 @@ extension PlaybackViewModel {
     }
 
     /// Bits per second of a test download of up to 4 MB, 0 when it fails.
-    nonisolated private static func downloadSpeed(of url: URL, in environment: PlaybackEnvironment) async -> Double {
+    nonisolated private static func downloadSpeed(
+        of url: URL, over connections: MediaConnections, in environment: PlaybackEnvironment
+    ) async -> Double {
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))
         request.setValue("bytes=0-4194303", forHTTPHeaderField: "Range")
         let start = environment.clock.now()
-        guard let (data, response) = try? await environment.http.data(for: request, over: .fresh),
+        guard let (data, response) = try? await environment.http.data(for: request, over: connections),
             let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
         else { return 0 }
         let elapsed = start.duration(to: environment.clock.now()) / .seconds(1)

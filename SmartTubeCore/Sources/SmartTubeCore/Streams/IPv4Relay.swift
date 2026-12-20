@@ -40,6 +40,9 @@ public final class IPv4Relay: @unchecked Sendable {
     /// The running start, so callers that arrive meanwhile share its listener.
     private var starting: Task<RelaySession?, Never>?
 
+    /// A relay of its own, for connections no other request shares; `reset` it once done.
+    public init() {}
+
     /// A session whose requests go through the relay, started on first use and again after
     /// the listener died (`reset`). Nil when the relay can't listen.
     public func session(configuration: URLSessionConfiguration) async -> RelaySession? {

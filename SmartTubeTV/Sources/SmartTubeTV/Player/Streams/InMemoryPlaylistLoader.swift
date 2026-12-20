@@ -12,7 +12,7 @@ final class InMemoryPlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, @un
 
     /// Immutable after init.
     private let playlists: [String: Data]
-    private let segmentServer: IPv4StreamServer?
+    let segmentServer: IPv4StreamServer?
     private let previewSegments = PreviewSegmentRedirector()
 
     init(playlists: [String: String], segmentServer: IPv4StreamServer?) {

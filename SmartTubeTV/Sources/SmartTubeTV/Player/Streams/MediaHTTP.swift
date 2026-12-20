@@ -14,6 +14,8 @@ enum MediaConnections: Sendable {
     case fresh
     /// For what was issued to this network's IPv4 address (`InnerTubeAPI.playsOnlyOverIPv4`).
     case ipv4
+    /// `fresh` for what `ipv4` is for.
+    case freshIPv4
 }
 
 /// The requests the player itself sends to the stream servers: playlists, file indexes, range
@@ -41,6 +43,13 @@ struct URLSessionMediaHTTP: MediaHTTP {
         case .ipv4:
             let response = try await streamOverIPv4(request)
             return (try await response.body.reduce(into: Data()) { $0.append($1) }, response.head)
+        case .freshIPv4:
+            let relay = IPv4Relay()
+            defer { relay.reset() }
+            guard let session = await relay.session(configuration: .ephemeral) else {
+                throw URLError(.cannotConnectToHost)
+            }
+            return try await session.data(for: request)
         }
     }
 

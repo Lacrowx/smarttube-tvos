@@ -63,6 +63,9 @@ final class PreparedStream {
     /// What serves the item; stopped when the load lets go of the stream.
     let helper: (any StreamHelper)?
     var ipv4Server: IPv4StreamServer? { helper as? IPv4StreamServer }
+    /// Also when a playlist loader holds the server (AV1), which `ipv4Server` leaves out: a stream
+    /// that took it over would lose it once the loader stops.
+    var loadsOverIPv4: Bool { ipv4Server != nil || (helper as? InMemoryPlaylistLoader)?.segmentServer != nil }
     /// The item itself starts at the load's resume position, so nothing seeks there afterwards.
     let startsAtResumePosition: Bool
 
