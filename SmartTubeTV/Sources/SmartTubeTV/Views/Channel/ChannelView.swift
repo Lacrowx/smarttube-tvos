@@ -96,13 +96,15 @@ private struct ChannelPage: View {
                     channelHeader(channel)
                 }
 
-                HStack(spacing: 16) {
+                HStack(spacing: 24) {
                     filterChips
                     Spacer()
                     if let channel = vm.channel { channelButtons(channel) }
                 }
                 .padding(.horizontal)
-                .padding(.vertical, 10)
+                .padding(.top, 10)
+                // Room for a focused card's lift and outline, which would cover the buttons.
+                .padding(.bottom, 32)
                 .focusSection()
 
                 // Lines of this stack, not a grid stack nested in it.
@@ -138,7 +140,7 @@ private struct ChannelPage: View {
 
     private var filterChips: some View {
         GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(spacing: 24) {
                 ForEach(ChannelFilter.allCases, id: \.self) { tab in
                     Button {
                         filter = tab
