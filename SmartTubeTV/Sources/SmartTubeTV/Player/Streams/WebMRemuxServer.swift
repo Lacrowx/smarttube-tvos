@@ -123,14 +123,7 @@ final class WebMRemuxServer: @unchecked Sendable {
             self.server = server
         }
         guard await server.start() else { return nil }
-        return playlistURL
-    }
-
-    private var playlistURL: URL? { lock.withLock { server }?.address?.appending(path: "multivariant.m3u8") }
-
-    /// Whether `url` (an item's asset URL) is this server's playlist.
-    func serves(_ url: URL) -> Bool {
-        playlistURL == url
+        return server.address?.appending(path: "multivariant.m3u8")
     }
 
     func stop() {
