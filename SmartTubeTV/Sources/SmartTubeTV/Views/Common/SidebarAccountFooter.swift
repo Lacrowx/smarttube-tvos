@@ -45,6 +45,7 @@ private struct SidebarAccountFooter: ViewModifier {
 private struct ChannelSwitcherSheet: View {
     @Environment(SettingsStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isUnlocked = false
 
     var body: some View {
@@ -67,6 +68,10 @@ private struct ChannelSwitcherSheet: View {
         }
         // A sheet is as large as its content, which would be the spinner first.
         .frame(width: 1000, height: 840)
+        // Whoever opens the app next has to enter the PIN.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { isUnlocked = false }
+        }
     }
 }
 
