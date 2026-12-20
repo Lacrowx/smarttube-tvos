@@ -49,6 +49,7 @@ extension PhoneSetting {
         ]
     }
 
+    /// As the TV shows them: Videos per Line counts the cards a line holds at the chosen size.
     static func homeLook(for settings: AppSettings) -> Section {
         Section(
             title: String(localized: "Home Layout"),
@@ -59,7 +60,7 @@ extension PhoneSetting {
                     String(localized: $0.title)
                 },
                 choice("Videos per Line", \.tvHomeGridColumns, options: AppSettings.homeGridColumnOptions) {
-                    $0.formatted()
+                    CardDensity(settings).columns($0).formatted()
                 },
                 choice("Recommended for You", \.tvRecommendedAge, options: RecommendedAge.allCases, name: \.title),
             ])

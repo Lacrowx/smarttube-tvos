@@ -31,6 +31,14 @@ struct PhoneSettingsTests {
         #expect(Set(all.flatMap(\.settings).map(\.id)).count == all.flatMap(\.settings).count)
     }
 
+    @Test("Videos per Line counts a line's cards as the TV does, also when they are compact")
+    func videosPerLine() {
+        var settings = AppSettings()
+        #expect(row("Videos per Line", in: settings)?.options == ["3", "4", "5", "6"])
+        settings.compactThumbnails = true
+        #expect(row("Videos per Line", in: settings)?.options == ["5", "6", "7", "8"])
+    }
+
     @Test("A switch and a choice change the setting they show")
     func setsValues() throws {
         var settings = AppSettings()
