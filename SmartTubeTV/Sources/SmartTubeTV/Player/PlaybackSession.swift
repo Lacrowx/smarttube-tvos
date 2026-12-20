@@ -121,7 +121,9 @@ final class PlaybackSession {
     /// The last video stream URL handed to AVPlayer (primary or fallback).
     @ObservationIgnored var lastAttemptedStreamURL: URL?
     /// The stream of the audio-only item. Apart from the video's, which plays on once audio-only ends.
-    @ObservationIgnored var audioOnlyStream: AudioOnlyStream?
+    @ObservationIgnored var audioOnlyStream: AudioOnlyStream? {
+        didSet { if oldValue?.server !== audioOnlyStream?.server { oldValue?.server?.stop() } }
+    }
     /// The stream the player is on, added to logged player errors so the exact URL that failed
     /// is visible.
     var playingStreamURL: URL? { route?.audioOnly == true ? audioOnlyStream?.url : lastAttemptedStreamURL }
@@ -351,6 +353,7 @@ final class PlaybackSession {
         sponsorBlock.delegate = nil
         forgetVisionOSAnswer()
         stream = nil
+        audioOnlyStream = nil
     }
 
     /// No new item is on its way any more: a switched item's handlers would restart playback or a

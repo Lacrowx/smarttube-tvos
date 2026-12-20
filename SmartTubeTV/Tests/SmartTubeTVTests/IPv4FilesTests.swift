@@ -104,6 +104,23 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
+        @Test(
+            "The audio file's server stops when the video comes back, or the player closes", arguments: [true, false])
+        func audioOnlyServerStops(videoComesBack: Bool) async throws {
+            let audio = try served("audio.m4a")
+            let vm = await player([ScriptedMedia.audio(url: audio)], hls: try ScriptedMedia.copy("video.mp4"))
+            vm.isAudioOnlyMode = true
+            vm.load(video: PlaybackFixtures.video(videoId))
+            await waitUntil { !vm.isLoading && vm.route != nil && !vm.session.isStarting }
+            let server = try #require(vm.session.audioOnlyStream?.server)
+            try #require(server.address(of: audio) != audio)
+
+            if videoComesBack { vm.toggleAudioOnlyLive() } else { vm.close() }
+
+            #expect(server.address(of: audio) == audio)
+            vm.close()
+        }
+
         @Test("The indexes of AV1 files are asked for over IPv4")
         func av1Indexes() async throws {
             let formats = [

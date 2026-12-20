@@ -180,6 +180,7 @@ extension PlaybackViewModel {
     /// when it has none. An item replaced before it was ready still has to end the load and leave
     /// its fast-start quality.
     private func returnToVideo(of load: PlaybackSession, at time: TimeInterval) {
+        load.audioOnlyStream = nil
         guard let videoItem = load.videoItemBeforeAudioOnly,
             environment.itemStatuses.status(of: videoItem) != .failed
         else {
