@@ -103,7 +103,7 @@ const $ = (id) => document.getElementById(id);
 const key = () => location.hash.slice(1);
 const pollSeconds = 3, chatLimit = 300;
 let tab = "watch", playing = {}, timesShown = 0, unlockToken = "";
-let knownSettings = null, needsSettings = false, isDragging = false;
+let knownSettings = null, needsSettings = false, isDragging = false, libraries = {};
 
 if (!("switch" in HTMLInputElement.prototype)) document.documentElement.classList.add("plain-switch");
 
@@ -303,6 +303,7 @@ function chatMessage(item) {
 
 async function loadSettings() {
   needsSettings = false;
+  libraries = {};
   try { showSettings(await ask("/api/settings")); }
   catch (error) { if (error.status === 423) askPIN(); else needsSettings = true; }
 }
@@ -349,6 +350,7 @@ function showSettings(settings) {
     make("h2"), make("div", { className: "card" }, button(texts.reset, () => {
       if (confirm(`${texts.resetQuestion}\n\n${texts.resetExplanation}`)) change({ reset: {} });
     }, "wide")));
+  markAdded();
   if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -482,7 +484,8 @@ function addRows() {
   return [
     make("h2", {}, texts.addRows),
     make("div", { className: "card" },
-      library("channel", texts.channel, "addChannel"), library("playlist", texts.playlist, "addPlaylist"),
+      libraries.channel ??= library("channel", texts.channel, "addChannel"),
+      libraries.playlist ??= library("playlist", texts.playlist, "addPlaylist"),
       make("form", { className: "row", onsubmit: (event) => {
         event.preventDefault();
         change({ addTopic: { query: topic.value, order: order.value } });
@@ -490,7 +493,19 @@ function addRows() {
   ];
 }
 
-/** Asks the Apple TV for the channels or playlists once it is opened. */
+/** Shows in the opened lists what is on Home already. */
+function markAdded() {
+  const rows = new Set(knownSettings.homeRows.map((row) => row.id));
+  for (const add of document.querySelectorAll("[data-row]")) {
+    add.disabled = rows.has(add.dataset.row);
+    add.textContent = add.disabled ? "✓" : "＋";
+  }
+}
+
+/**
+ * Asks the Apple TV for the channels or playlists once it is opened. Kept while changes draw the page
+ * anew (`libraries`): it stays open to add another.
+ */
 function library(kind, title, command) {
   const list = make("ul", { className: "card", hidden: true });
   const opener = button(title, async () => {
@@ -498,11 +513,14 @@ function library(kind, title, command) {
     if (list.hidden || list.childElementCount) return;
     try {
       const items = await ask(`/api/library?kind=${kind}`);
-      list.append(...items.map((item) => make("li", { className: "row" },
-        make("span", { className: "title" }, item.title),
-        make("button", {
+      list.append(...items.map((item) => {
+        const add = make("button", {
           type: "button", "aria-label": `${texts.addToHome}: ${item.title}`, onclick: () => change({ [command]: item }),
-        }, "＋"))));
+        });
+        add.dataset.row = item.rowId;
+        return make("li", { className: "row" }, make("span", { className: "title" }, item.title), add);
+      }));
+      markAdded();
       if (!items.length) list.append(note(texts.empty));
     } catch { list.hidden = true; }
   }, "wide");

@@ -111,6 +111,21 @@ struct PhonePageAnswersTests {
         #expect(await ask("/api/settings", unlock: token).status == "423 Locked")
     }
 
+    @Test(
+        "A channel or playlist from the library is marked as on Home by the row it became",
+        arguments: [
+            (PhonePageAnswers.LibraryItem.channel("UC1", "Channel"), "addChannel"),
+            (PhonePageAnswers.LibraryItem.playlist("PL1", "Playlist"), "addPlaylist"),
+        ])
+    func libraryRows(item: PhonePageAnswers.LibraryItem, command: String) async throws {
+        defer { settings.reset() }
+        let body = String(data: try JSONEncoder().encode([command: item]), encoding: .utf8)
+        let answer = await ask("/api/settings", body: body)
+        let rows = try JSONSerialization.jsonObject(with: answer.body) as? [String: Any]
+        let ids = (rows?["homeRows"] as? [[String: Any]])?.compactMap { $0["id"] as? String }
+        #expect(ids?.contains(item.rowId) == true)
+    }
+
     @Test("Only a stream that is live now has the live chat", arguments: [true, false])
     func liveNow(isLiveNow: Bool) async throws {
         let player = PlaybackViewModel()

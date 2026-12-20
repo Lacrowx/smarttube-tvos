@@ -155,9 +155,18 @@ final class PhonePageAnswers {
 
     // MARK: Rows for Home
 
-    private struct LibraryItem: Encodable {
+    struct LibraryItem: Encodable {
         let id: String
         let title: String
+        /// The `PhoneSettings.HomeRow` it becomes.
+        let rowId: String
+
+        static func channel(_ id: String, _ title: String) -> Self {
+            Self(id: id, title: title, rowId: HomeRowSource.channel(id: id, title: title).id)
+        }
+        static func playlist(_ id: String, _ title: String) -> Self {
+            Self(id: id, title: title, rowId: HomeRowSource.playlist(id: id, title: title).id)
+        }
     }
 
     /// The channels or playlists that can be a row of Home.
@@ -169,10 +178,10 @@ final class PhonePageAnswers {
                     auth.isSignedIn
                     ? try await api.fetchSubscribedChannels()
                     : await localSubscriptions.allChannelsSortedBySubscriptionDate().map { $0.toChannel() }
-                return .json(channels.map { LibraryItem(id: $0.id, title: $0.title) })
+                return .json(channels.map { LibraryItem.channel($0.id, $0.title) })
             case "playlist":
                 guard auth.isSignedIn else { return .json([LibraryItem]()) }
-                return .json(try await api.fetchUserPlaylists().map { LibraryItem(id: $0.id, title: $0.title) })
+                return .json(try await api.fetchUserPlaylists().map { LibraryItem.playlist($0.id, $0.title) })
             default: return .badRequest
             }
         } catch {
