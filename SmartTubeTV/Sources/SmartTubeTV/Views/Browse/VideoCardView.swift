@@ -58,6 +58,8 @@ public struct VideoCardView: View {
     @ViewBuilder private var layout: some View {
         if compact {
             compactLayout
+                .padding(8)
+                .focusPlatter(isFocused: isFocused)
         } else {
             gridLayout
         }
@@ -107,7 +109,7 @@ public struct VideoCardView: View {
             } label: {
                 layout
             }
-            // Borderless: only the thumbnail lifts (`hoverEffect(.highlight)` below), the
+            // Borderless: only the thumbnail lifts (`focusedCardLift` below), the
             // text stays plain underneath, like Apple's TV app.
             .buttonStyle(.borderless)
             .focused($isFocused)
@@ -148,7 +150,7 @@ public struct VideoCardView: View {
                 .overlay(alignment: .topTrailing) {
                     if watchLater.contains(video.id) { watchLaterSavedBadge }
                 }
-                .hoverEffect(.highlight)
+                .focusedCardLift()
 
             VStack(alignment: .leading, spacing: 2) {
                 VideoTitle(video: video, deArrow: thumbnails.deArrow)
@@ -166,8 +168,7 @@ public struct VideoCardView: View {
                     .lineLimit(1)
             }
             .padding(.horizontal, 2)
-            .offset(y: isFocused ? Self.focusLiftClearance : 0)
-            .animation(.easeOut(duration: 0.2), value: isFocused)
+            .clearsFocusedCardLift()
         }
         // #153: without an explicit content shape, SwiftUI's default hit-test area for this
         // compound view leaves gaps (the VStack spacing, padding); this makes the whole frame
@@ -235,10 +236,6 @@ public struct VideoCardView: View {
             }
         }
     }
-
-    /// How far the focused thumbnail's lift reaches below its frame: the text moves down by this
-    /// much so the thumbnail and its badges don't cover the title. Shorts cards too.
-    static let focusLiftClearance: CGFloat = 16
 
     /// The widest a thumbnail shows, focused (a grid card is about 410 points wide).
     private static let gridThumbnailPoints: CGFloat = 480

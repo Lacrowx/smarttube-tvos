@@ -66,6 +66,7 @@ struct TVChannelCard: View {
         Button(action: action) {
             VStack(spacing: 12) {
                 AvatarImage(url: channel.thumbnailURL, size: width)
+                    .modifier(FocusRing(cornerRadius: width / 2))
                 VStack(spacing: 2) {
                     Text(channel.title.isEmpty ? String(localized: "Unknown channel") : channel.title)
                         .font(.subheadline.weight(.medium))

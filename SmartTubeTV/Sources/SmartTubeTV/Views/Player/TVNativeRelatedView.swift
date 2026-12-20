@@ -62,7 +62,7 @@ private struct TVRelatedCard: View {
                     }
                 }
                 .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
-                .hoverEffect(.highlight)
+                .focusedCardLift()
                 VStack(alignment: .leading, spacing: 2) {
                     VideoTitle(video: video, deArrow: thumbnails.deArrow)
                         .font(.subheadline.weight(.medium))
@@ -80,6 +80,7 @@ private struct TVRelatedCard: View {
                     }
                 }
                 .frame(width: width, alignment: .leading)
+                .clearsFocusedCardLift()
             }
         }
         .buttonStyle(.borderless)

@@ -168,7 +168,7 @@ struct TVSeeAllCard: View {
                     }
                     .foregroundStyle(.secondary)
                 }
-                .hoverEffect(.highlight)
+                .focusedCardLift()
         }
         .buttonStyle(.borderless)
     }
@@ -187,7 +187,7 @@ struct TVPlaylistCard: View {
                 thumbnail
                     .frame(width: width, height: width * 9 / 16)
                     .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
-                    .hoverEffect(.highlight)
+                    .focusedCardLift()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.title)
                         .font(.subheadline.weight(.medium))
@@ -199,6 +199,7 @@ struct TVPlaylistCard: View {
                     }
                 }
                 .frame(width: width, alignment: .leading)
+                .clearsFocusedCardLift()
             }
         }
         .buttonStyle(.borderless)
