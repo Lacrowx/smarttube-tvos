@@ -228,15 +228,17 @@ public enum DASHToHLS {
 
     /// Multivariant (master) playlist: video variants sharing one audio rendition, and the
     /// keyframe track for scrub previews (`ScrubPreviews`).
+    /// `audioChannels` goes into the audio rendition's `CHANNELS`, which Apple's HLS authoring rules ask for.
     public static func multivariantPlaylist(
         variants: [Variant], audioURI: String, audioCodec: String, audioPeakBitrate: Int, audioAverageBitrate: Int,
-        previews: Variant? = nil
+        audioChannels: Int? = nil, previews: Variant? = nil
     ) -> String {
+        let channels = audioChannels.map { ",CHANNELS=\"\($0)\"" } ?? ""
         var lines = [
             "#EXTM3U",
             "#EXT-X-VERSION:7",
             "#EXT-X-INDEPENDENT-SEGMENTS",
-            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"Original\",DEFAULT=YES,AUTOSELECT=YES,URI=\"\(audioURI)\"",
+            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"Original\",DEFAULT=YES,AUTOSELECT=YES,URI=\"\(audioURI)\"\(channels)",
         ]
         for variant in variants.sorted(by: { $0.height > $1.height }) {
             lines.append(

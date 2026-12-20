@@ -175,24 +175,39 @@ public struct PlayerInfo: Sendable {
         return videoOnly.sorted { ($0.bitrate ?? 0) > ($1.bitrate ?? 0) }.first?.url
     }
 
-    /// Best adaptive audio-only MP4 URL: the original-language track first (multi-language
+    /// Best stereo audio-only MP4 URL: the original-language track first (multi-language
     /// videos list dubs too), then the highest bitrate.
     /// Used together with bestAdaptiveVideoURL for the merge fallback.
     public var bestAdaptiveAudioURL: URL? {
         bestAdaptiveAudioFormat?.url
     }
 
-    /// The audio-only MP4 format `bestAdaptiveAudioURL` plays: original language first, then bitrate.
-    public var bestAdaptiveAudioFormat: VideoFormat? {
-        let audioOnly = formats.filter { $0.isPlayableAudio && $0.url != nil }
-        func rank(_ format: VideoFormat) -> Int {
+    /// The stereo audio-only MP4 format `bestAdaptiveAudioURL` plays.
+    public var bestAdaptiveAudioFormat: VideoFormat? { bestAdaptiveAudioFormat(upToChannels: 2) }
+
+    /// The audio-only MP4 format to play on an output of `maximumChannels` channels: the
+    /// original-language track first, then the most channels up to that, then the highest
+    /// bitrate. A video with only more channels gets those, which the player mixes down.
+    public func bestAdaptiveAudioFormat(upToChannels maximumChannels: Int) -> VideoFormat? {
+        let playable = formats.filter { $0.isPlayableAudio && $0.url != nil }
+        let fitting = playable.filter { ($0.audioChannels ?? 2) <= maximumChannels }
+        return (fitting.isEmpty ? playable : fitting).max {
+            Self.audioRank($0).lexicographicallyPrecedes(Self.audioRank($1))
+        }
+    }
+
+    /// Original language, channels, bitrate and codec, compared in that order; higher is better.
+    /// At the same bitrate Dolby Digital Plus comes before Dolby Digital, as the newer codec:
+    /// YouTube serves both as 5.1 at 384 kbit/s.
+    private static func audioRank(_ format: VideoFormat) -> [Int] {
+        let language =
             switch format.isOriginalAudio {
             case true: 2
             case nil: 1
             case false: 0
             }
-        }
-        return audioOnly.max { (rank($0), $0.bitrate ?? 0) < (rank($1), $1.bitrate ?? 0) }
+        let isEAC3 = DASHToHLS.codecs(fromMimeType: format.mimeType) == "ec-3" ? 1 : 0
+        return [language, format.audioChannels ?? 2, format.bitrate ?? 0, isEAC3]
     }
 
     /// AV1 video-only MP4 formats from `minimumHeight` up to `maximumHeight` (`nil` = no cap),

@@ -164,6 +164,18 @@ struct DASHToHLSTests {
         #expect(text.contains("BANDWIDTH=20130000,AVERAGE-BANDWIDTH=15128000,CODECS=\"av01.0.12M.08,mp4a.40.2\""))
     }
 
+    @Test("master playlist names the audio's channels when known")
+    func multivariantPlaylistChannels() {
+        let surround = DASHToHLS.multivariantPlaylist(
+            variants: [], audioURI: "a.m3u8", audioCodec: "ec-3", audioPeakBitrate: 0, audioAverageBitrate: 0,
+            audioChannels: 6)
+        let unknown = DASHToHLS.multivariantPlaylist(
+            variants: [], audioURI: "a.m3u8", audioCodec: "mp4a.40.2", audioPeakBitrate: 0, audioAverageBitrate: 0)
+
+        #expect(surround.contains("AUTOSELECT=YES,URI=\"a.m3u8\",CHANNELS=\"6\"\n"))
+        #expect(!unknown.contains("CHANNELS"))
+    }
+
     @Test("master playlist lists the keyframe track for scrub previews")
     func multivariantPlaylistPreviews() {
         let previews = DASHToHLS.Variant(

@@ -7,10 +7,24 @@ import Testing
 /// video with surround sound, as YouTube sent it (2026-12-20).
 @Suite("Audio format choice")
 struct AudioFormatChoiceTests {
-    private func audio(_ codecs: String, bitrate: Int, path: String) -> VideoFormat {
+    private func audio(
+        _ codecs: String, bitrate: Int, path: String, channels: Int? = nil, isOriginal: Bool? = nil
+    ) -> VideoFormat {
         VideoFormat(
             label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"\(codecs)\"",
-            url: URL(string: "https://example.com/\(path)"), bitrate: bitrate)
+            url: URL(string: "https://example.com/\(path)"), bitrate: bitrate, isOriginalAudio: isOriginal,
+            audioChannels: channels)
+    }
+
+    /// The audio files of the TV answer for a video with surround sound.
+    private var surroundAnswer: PlayerInfo {
+        info([
+            audio("iamf.001.001.Opus", bitrate: 396_000, path: "iamf", channels: 6),
+            audio("ec-3", bitrate: 384_000, path: "ec-3", channels: 6),
+            audio("ac-3", bitrate: 384_000, path: "ac-3", channels: 6),
+            audio("mp4a.40.2", bitrate: 130_000, path: "aac", channels: 2),
+            audio("mp4a.40.5", bitrate: 50_000, path: "aac-he", channels: 2),
+        ])
     }
 
     private func info(_ formats: [VideoFormat]) -> PlayerInfo {
@@ -28,5 +42,54 @@ struct AudioFormatChoiceTests {
         ])
 
         #expect(answer.bestAdaptiveAudioURL == URL(string: "https://example.com/aac"))
+    }
+
+    @Test("A surround output gets the Dolby Digital Plus file, a stereo one the best stereo file")
+    func channelsOfTheOutput() {
+        #expect(surroundAnswer.bestAdaptiveAudioFormat(upToChannels: 6)?.url == URL(string: "https://example.com/ec-3"))
+        #expect(surroundAnswer.bestAdaptiveAudioFormat(upToChannels: 8)?.url == URL(string: "https://example.com/ec-3"))
+        #expect(surroundAnswer.bestAdaptiveAudioFormat(upToChannels: 2)?.url == URL(string: "https://example.com/aac"))
+        #expect(surroundAnswer.bestAdaptiveAudioURL == URL(string: "https://example.com/aac"))
+    }
+
+    @Test("At the same bitrate, Dolby Digital Plus comes before Dolby Digital")
+    func dolbyDigitalPlusBeforeDolbyDigital() {
+        let answer = info([
+            audio("ac-3", bitrate: 384_000, path: "ac-3", channels: 6),
+            audio("ec-3", bitrate: 384_000, path: "ec-3", channels: 6),
+            audio("ac-3", bitrate: 384_000, path: "ac-3-again", channels: 6),
+        ])
+
+        #expect(answer.bestAdaptiveAudioFormat(upToChannels: 6)?.url == URL(string: "https://example.com/ec-3"))
+    }
+
+    @Test("The original language comes before more channels")
+    func originalBeforeChannels() {
+        let answer = info([
+            audio("ec-3", bitrate: 384_000, path: "dub", channels: 6, isOriginal: false),
+            audio("mp4a.40.2", bitrate: 130_000, path: "original", channels: 2, isOriginal: true),
+        ])
+
+        #expect(answer.bestAdaptiveAudioFormat(upToChannels: 6)?.url == URL(string: "https://example.com/original"))
+    }
+
+    @Test("With only surround files, a stereo output still gets one, which the player mixes down")
+    func onlySurroundFiles() {
+        let answer = info([audio("ac-3", bitrate: 384_000, path: "ac-3", channels: 6)])
+
+        #expect(answer.bestAdaptiveAudioFormat(upToChannels: 2)?.url == URL(string: "https://example.com/ac-3"))
+    }
+
+    @Test("A recorded answer gives each audio file's channels")
+    func recordedChannels() async throws {
+        let api = try answeringAPI(ResponseJournal(folder: nil), fixture: "player-androidvr")
+        let answer = try await api.fetchPlayerInfo(videoId: "v", client: .androidVR)
+
+        let surround = try #require(answer.bestAdaptiveAudioFormat(upToChannels: 6))
+        #expect(surround.audioChannels == 6)
+        #expect(surround.bitrate == 389_665)
+        let stereo = try #require(answer.bestAdaptiveAudioFormat(upToChannels: 2))
+        #expect(stereo.audioChannels == 2)
+        #expect(stereo.bitrate == 130_992)
     }
 }

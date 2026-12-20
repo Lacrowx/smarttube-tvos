@@ -65,7 +65,8 @@ struct PlayerAnswer {
         return VideoFormat(
             label: quality, width: entry["width"].int ?? 0, height: height ?? 0, fps: entry["fps"].int ?? 30,
             mimeType: entry["mimeType"].string ?? "", url: url, bitrate: entry["bitrate"].int,
-            isOriginalAudio: isOriginalAudio(entry), signatureCipher: url == nil ? SignatureCipher(format: fields) : nil
+            isOriginalAudio: isOriginalAudio(entry), audioChannels: entry["audioChannels"].int,
+            signatureCipher: url == nil ? SignatureCipher(format: fields) : nil
         )
     }
 
