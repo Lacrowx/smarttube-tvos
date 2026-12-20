@@ -11,7 +11,7 @@ import Testing
 struct StreamPlanTests {
     /// A stream an answer can have.
     enum Stream: Sendable {
-        case hls, h264, h264SABR, h264Rqh, progressive, progressiveSABR, audio, surroundAudio
+        case hls, h264, h264SABR, h264Rqh, progressive, progressiveSABR, audio, dubbedAudio, surroundAudio
         case av1(Int), av1HDR(Int), vp9(Int), vp9HDR(Int)
     }
 
@@ -30,6 +30,10 @@ struct StreamPlanTests {
             case .progressive: try add(360, "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"", "muxed")
             case .progressiveSABR: try add(360, "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"", "muxed?c=TVHTML5")
             case .audio: formats.append(ScriptedMedia.audio(url: try ScriptedMedia.remote("audio")))
+            case .dubbedAudio:
+                var dub = ScriptedMedia.audio(url: try ScriptedMedia.remote("dub"))
+                dub.isOriginalAudio = false
+                formats.append(dub)
             case .surroundAudio: formats.append(ScriptedMedia.surroundAudio(url: try ScriptedMedia.remote("ec-3")))
             case .av1(let height): try add(height, "video/mp4; codecs=\"av01.0.12M.08\"", "av1-\(height)")
             case .av1HDR(let height):
@@ -151,5 +155,16 @@ struct StreamPlanTests {
             #expect(plan.routes.isEmpty)
             #expect(plan.leftOut == ["no surround sound for \(conditions.audioChannels) channels"])
         }
+    }
+
+    @Test("A dubbed video's stereo streams play, which keep its language menu")
+    func dubbedSurroundSound() throws {
+        var conditions = conditions()
+        conditions.audioChannels = 6
+        let info = try answer([.vp9(2160), .audio, .dubbedAudio, .surroundAudio])
+        let plan = StreamPlan(surroundSound: info, codecs: [.vp9], conditions: conditions)
+
+        #expect(plan.routes.isEmpty)
+        #expect(plan.leftOut == ["dubbed: the stereo streams have the language menu"])
     }
 }

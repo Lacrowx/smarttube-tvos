@@ -96,10 +96,15 @@ struct StreamPlan {
     }
 
     /// The streams of the TV sign-in's answer for its surround sound, in the order of `codecs`, at
-    /// any height; none when the answer has no more channels than stereo for the output.
+    /// any height; none when the answer has no more channels than stereo for the output, or has
+    /// dubs: these streams have one language.
     init(surroundSound info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: Conditions) {
         guard info.surroundSoundFormat(upToChannels: conditions.audioChannels) != nil else {
             leftOut.append("no surround sound for \(conditions.audioChannels) channels")
+            return
+        }
+        guard !info.formats.contains(where: { $0.isPlayableAudio && $0.isOriginalAudio == false }) else {
+            leftOut.append("dubbed: the stereo streams have the language menu")
             return
         }
         var conditions = conditions
