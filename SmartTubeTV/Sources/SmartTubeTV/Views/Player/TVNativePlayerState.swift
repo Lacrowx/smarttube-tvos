@@ -41,6 +41,7 @@ struct TVNativePlayerState: Equatable {
     /// The end-screen bubble's cards (0 while it isn't shown) and the highlighted one.
     var endScreenPickCount: Int
     var endScreenPick: Int?
+    var hasError: Bool
 
     @MainActor init(vm: PlaybackViewModel, video: Video, settings: AppSettings) {
         formats = vm.availableFormats
@@ -71,6 +72,7 @@ struct TVNativePlayerState: Equatable {
         upNextVideoId = vm.upNext?.video.id
         endScreenPickCount = vm.showsEndScreenBubble ? vm.endScreenCards.count : 0
         endScreenPick = vm.endScreenPick
+        hasError = vm.error != nil
     }
 
     /// The state without what the transport bar's menus don't show: while it stays the same,
@@ -84,6 +86,7 @@ struct TVNativePlayerState: Equatable {
         state.upNextVideoId = nil
         state.endScreenPickCount = 0
         state.endScreenPick = nil
+        state.hasError = false
         return state
     }
 }
