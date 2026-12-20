@@ -19,21 +19,16 @@ Naming a new module after a concept not listed here requires adding the term in 
   *Rejected*: "playback method", "fallback path" — both blur the distinction between a method and
   the cascade that orders them.
 - **Client profile** — one InnerTube client identity (`InnerTubeClients`, sent as a
-  `ClientProfile`), each with its own host, API key, headers and sign-in rule: WEB (signed-out
-  feeds, search, channels), TVHTML5 (every signed-in request), iOS, VisionOS, AndroidVR and
-  Android (stream requests), and TVHTML5 with a Samsung TV identity (the signed-in stream
-  request used after a network block). A load asks iOS first; an iOS answer without stream URLs
-  goes to VisionOS at once. When the answer doesn't play, the fallback cascade
-  (`FallbackCascade.sources`) asks VisionOS, AndroidVR, iOS, then Android's progressive file.
-  MWEB and WebSafari only lend their browser user agents: MWEB's for the WebM route's file
-  requests, WebSafari's for the watch page that sets up the VisionOS session and for the CDN
-  readiness checks.
+  `ClientProfile`), each with its own host, API key, headers and sign-in rule. Signed-in requests
+  use TVHTML5, signed-out feeds, search and channels WEB.
+- **Fallback cascade** — the order in which other clients are asked for a stream when the first
+  answer doesn't play (`FallbackCascade`).
 - **AVPlayer path** — how every video plays: resolve a raw stream URL and hand it to AVPlayer,
   shown in AVKit's native tvOS player.
 - **Playback session** — the state of one load of a video (`PlaybackSession`): its generation,
   answers, stream, menus, position and running work. The next load replaces it whole.
 - **Playback route** — what plays the current video (`PlaybackRoute`): the load's own answer, a
-  stream attempt, or a route used after a network block. Set when its item starts.
+  stream attempt, or one of the AV1 and VP9 routes. Set when its item starts.
 - **Stream route** — a way to play an answer (`StreamRoute`): it prepares the item and whatever serves it
   as a *prepared stream* (`PreparedStream`), which the player then installs.
 - **Stream plan** — which stream routes are tried for an answer, best first, and why others are left
