@@ -22,8 +22,6 @@ public struct RootView: View {
                 .background(TVLongPressScrollStopper())
         }
         .tint(store.settings.accentColor.color)
-        .environment(\.accentChoice, store.settings.accentColor)
-        .environment(\.cardDensity, CardDensity(store.settings))
         .preferredColorScheme(store.settings.themeName.colorScheme)
         // Settings → Display Mode: the TV mode the app asks for, in menus and while playing.
         .onChange(of: store.settings.tvDisplayMode, initial: true) { _, mode in
