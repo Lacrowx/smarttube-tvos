@@ -3,10 +3,10 @@ import SwiftUI
 
 // MARK: - TVHomeRowView
 //
-// One titled row of the tvOS Home screen: a horizontal list of cards and, at the end, a
+// One titled row of the tvOS Home screen: a horizontal list of cards and, at its end or start, a
 // See All card. Titles don't take focus, so Down goes from one row's cards straight to the
 // next row's. Each row is its own focus section, so Up/Down moves between rows and
-// Left/Right within one. Recommended for You is a grid instead: `TVHomeGridLines`.
+// Left/Right within one. As the last row, Recommended for You is a grid: `TVHomeGridLines`.
 
 ///
 /// Equatable on its row and settings: Home recomposes its feed when one row changes, and the
@@ -14,41 +14,50 @@ import SwiftUI
 struct TVHomeRowView: View, Equatable {
     let row: HomeRow
     var thumbnails = ThumbnailOptions()
+    var cardSize = HomeCardSize.medium
+    var seeAllPosition = HomeSeeAllPosition.end
+    /// Recommended for You: the age filter beside its title.
+    var age: Binding<RecommendedAge>?
     let onSelectVideo: (Video) -> Void
     let onSelectPlaylist: (PlaylistInfo) -> Void
     var onSeeAll: (() -> Void)?
+    /// The age filter leaves nothing of what has loaded: fetches more.
+    var onEmpty: (() -> Void)?
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.row == rhs.row && lhs.thumbnails == rhs.thumbnails
+        lhs.row == rhs.row && lhs.thumbnails == rhs.thumbnails && lhs.cardSize == rhs.cardSize
+            && lhs.seeAllPosition == rhs.seeAllPosition && lhs.age?.wrappedValue == rhs.age?.wrappedValue
     }
 
-    static let videoCardWidth: CGFloat = 400
+    /// Recommended for You and topics go on without end: the rest is on their See All page.
+    private static let maxVideos = 20
     static let shortsCardWidth: CGFloat = 200
     static let horizontalInset: CGFloat = 80
     static let cardSpacing: CGFloat = 40
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            header
-            strip
+            TVHomeRowHeader(source: row.source, age: age)
+            if row.videos.isEmpty, row.playlists.isEmpty {
+                TVHomeNothingRecent(onAppear: onEmpty)
+            } else {
+                strip
+            }
         }
         .focusSection()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.homeRow(row.id))
     }
 
-    private var header: some View {
-        TVHomeRowHeader(title: row.title)
-    }
-
     private var strip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: Self.cardSpacing) {
-                cards
-                if let onSeeAll {
-                    TVSeeAllCard(isPortrait: row.kind == .shorts, action: onSeeAll)
-                        .frame(width: row.kind == .shorts ? Self.shortsCardWidth : Self.videoCardWidth)
-                        .accessibilityIdentifier(AccessibilityID.homeRowSeeAll(row.id))
+            HStack(alignment: .top, spacing: Self.cardSpacing) {
+                // Outside the lazy stack, which takes its height from its first card: See All has no
+                // text under it, and the videos' thumbnails shrank to fit.
+                if seeAllPosition == .start { seeAllCard }
+                LazyHStack(alignment: .top, spacing: Self.cardSpacing) {
+                    cards
+                    if seeAllPosition == .end { seeAllCard }
                 }
             }
             .padding(.horizontal, Self.horizontalInset)
@@ -58,91 +67,127 @@ struct TVHomeRowView: View, Equatable {
         .scrollClipDisabled()
     }
 
+    @ViewBuilder private var seeAllCard: some View {
+        if let onSeeAll {
+            TVSeeAllCard(isPortrait: row.kind == .shorts, action: onSeeAll)
+                .frame(width: row.kind == .shorts ? cardSize.shortsWidth : cardSize.videoWidth)
+                .accessibilityIdentifier(AccessibilityID.homeRowSeeAll(row.id))
+        }
+    }
+
+    private var videos: some Collection<Video> {
+        let goesOn: Bool
+        if case .topic = row.source { goesOn = true } else { goesOn = row.kind == .recommended }
+        return row.videos.prefix(goesOn ? Self.maxVideos : row.videos.count)
+    }
+
     @ViewBuilder private var cards: some View {
         switch row.kind {
         case .playlists:
             ForEach(row.playlists) { playlist in
-                TVPlaylistCard(playlist: playlist, width: Self.videoCardWidth) { onSelectPlaylist(playlist) }
+                TVPlaylistCard(playlist: playlist, width: cardSize.videoWidth) { onSelectPlaylist(playlist) }
             }
         case .shorts:
             ForEach(row.videos) { video in
                 ShortsCardView(video: video, deArrow: thumbnails.deArrow, onTap: { onSelectVideo(video) })
-                    .frame(width: Self.shortsCardWidth)
+                    .frame(width: cardSize.shortsWidth)
                     .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
             }
         default:
-            ForEach(row.videos) { video in
+            ForEach(Array(videos)) { video in
                 videoCard(video)
-                    .frame(width: Self.videoCardWidth)
+                    .frame(width: cardSize.videoWidth)
             }
         }
     }
 
     private func videoCard(_ video: Video) -> some View {
-        VideoCardView(video: video, thumbnails: thumbnails, onSelect: { onSelectVideo(video) })
-            .accessibilityIdentifier(AccessibilityID.videoCard(video.id))
+        VideoCardView(
+            video: video, thumbnails: thumbnails, width: cardSize.videoWidth, onSelect: { onSelectVideo(video) }
+        )
+        .accessibilityIdentifier(AccessibilityID.videoCard(video.id))
     }
 }
 
 // MARK: - Row header
 
-/// A row's title. Not focusable: See All is the card at the end of the row.
+/// A row's title, and for Recommended for You its age filter. The title isn't focusable: See All is a
+/// card of the row.
 struct TVHomeRowHeader: View {
-    let title: String
+    let source: HomeRowSource
+    var age: Binding<RecommendedAge>?
 
     var body: some View {
-        Text(LocalizedStringKey(title))
+        if let age {
+            HStack(spacing: 32) {
+                title
+                ageMenu(age)
+            }
+            // Full width, so Up and Down reach the button from every column.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .focusSection()
+        } else {
+            title
+        }
+    }
+
+    private var title: some View {
+        source.title
             .font(.title3.weight(.semibold))
             .lineLimit(1)
             .padding(.leading, TVHomeRowView.horizontalInset)
             .accessibilityAddTraits(.isHeader)
     }
+
+    private func ageMenu(_ age: Binding<RecommendedAge>) -> some View {
+        Menu {
+            Picker("Show Videos From", selection: age) {
+                ForEach(RecommendedAge.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label(age.wrappedValue.title, systemImage: AppSymbol.filter)
+                .accessibilityIdentifier(AccessibilityID.homeRecommendedAge)
+        }
+        .buttonStyle(.glass)
+    }
+}
+
+/// Recommended for You when its age filter leaves nothing of what has loaded.
+struct TVHomeNothingRecent: View {
+    let onAppear: (() -> Void)?
+
+    var body: some View {
+        Text("No recommendations this recent yet.")
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, TVHomeRowView.horizontalInset)
+            .onAppear { onAppear?() }
+    }
 }
 
 // MARK: - Recommended grid lines
 
-/// Recommended for You as items of Home's own lazy stack (the header, then one item per line
-/// of four), not one item holding a nested lazy stack: deep in an endless grid the nested
-/// stack made every scroll frame cost more the further down it was.
+/// Recommended for You as items of Home's own lazy stack (the header, then one item per line),
+/// not one item holding a nested lazy stack: deep in an endless grid the nested stack made every
+/// scroll frame cost more the further down it was.
 struct TVHomeGridLines: View {
     let row: HomeRow
+    let columns: Int
     @Binding var age: RecommendedAge
     let onSelectVideo: (Video) -> Void
     var onNearEnd: (() -> Void)?
     var onHeaderFocus: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 32) {
-            TVHomeRowHeader(title: row.title)
-            ageMenu
-        }
-        // Full width, so Up and Down reach the button from every column.
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .focusSection()
-        .onFocusEnter(onHeaderFocus)
+        TVHomeRowHeader(source: row.source, age: $age)
+            .onFocusEnter(onHeaderFocus)
         if row.videos.isEmpty {
-            Text("No recommendations this recent yet.")
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, TVHomeRowView.horizontalInset)
-                .onAppear { onNearEnd?() }
+            TVHomeNothingRecent(onAppear: onNearEnd)
         }
         VideoGridLines(
-            videos: row.videos, lineSpacing: 0, horizontalPadding: TVHomeRowView.horizontalInset,
+            videos: row.videos, columns: columns, lineSpacing: 0, horizontalPadding: TVHomeRowView.horizontalInset,
             onSelect: onSelectVideo,
             onNearEnd: onNearEnd)
-    }
-
-    private var ageMenu: some View {
-        Menu {
-            Picker("Show Videos From", selection: $age) {
-                ForEach(RecommendedAge.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            Label(age.title, systemImage: AppSymbol.filter)
-                .accessibilityIdentifier(AccessibilityID.homeRecommendedAge)
-        }
-        .buttonStyle(.glass)
     }
 }
 

@@ -10,7 +10,7 @@ import SwiftUI
 enum AppRoute: Hashable {
     case channel(id: String)
     case playlist(id: String, title: String)
-    /// Home's See All for a Shorts or Recommended row.
+    /// Home's See All for a Shorts, Recommended or topic row.
     case homeSeeAll(rowID: String)
     case signIn
 }

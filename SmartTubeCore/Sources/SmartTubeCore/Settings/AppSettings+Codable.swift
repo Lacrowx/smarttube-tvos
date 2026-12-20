@@ -56,13 +56,17 @@ extension AppSettings {
         case tvVideoCodec
         case tvDisplayMode
         case tvShowFeatured
-        case tvHomeRows
+        case tvHomeLayout
+        case tvHomeCardSize
+        case tvHomeSeeAll
+        case tvHomeGridColumns
         case tvRecommendedAge
     }
 
     /// Keys of removed settings that decoding still reads to migrate them.
     private enum LegacyCodingKeys: String, CodingKey {
         case preferH264
+        case tvHomeRows
     }
 
     public init(from decoder: Decoder) throws {
@@ -120,12 +124,30 @@ extension AppSettings {
             default: Self.prefersH264(in: decoder) ? .h264 : defaults.tvVideoCodec)
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: defaults.tvDisplayMode)
         tvShowFeatured = c.safeDecode(Bool.self, forKey: .tvShowFeatured, default: defaults.tvShowFeatured)
-        // By name: settings saved before a row was removed still list it.
-        tvHomeRows = Set(
-            c.safeDecode([String].self, forKey: .tvHomeRows, default: defaults.tvHomeRows.map(\.rawValue))
-                .compactMap(HomeRowKind.init))
+        tvHomeLayout = Self.homeLayout(in: c, of: decoder)
+        tvHomeCardSize = c.safeDecode(HomeCardSize.self, forKey: .tvHomeCardSize, default: defaults.tvHomeCardSize)
+        tvHomeSeeAll = c.safeDecode(HomeSeeAllPosition.self, forKey: .tvHomeSeeAll, default: defaults.tvHomeSeeAll)
+        tvHomeGridColumns = Self.homeGridColumns(in: c, default: defaults.tvHomeGridColumns)
         tvRecommendedAge = c.safeDecode(
             RecommendedAge.self, forKey: .tvRecommendedAge, default: defaults.tvRecommendedAge)
+    }
+
+    private static func homeGridColumns(
+        in container: KeyedDecodingContainer<CodingKeys>, default defaultValue: Int
+    ) -> Int {
+        let columns = container.safeDecode(Int.self, forKey: .tvHomeGridColumns, default: defaultValue)
+        return homeGridColumnOptions.contains(columns) ? columns : defaultValue
+    }
+
+    /// Settings saved before Home's rows could be moved have the names of the rows that were on.
+    private static func homeLayout(
+        in container: KeyedDecodingContainer<CodingKeys>, of decoder: any Decoder
+    ) -> HomeLayout {
+        if let layout = try? container.decode(HomeLayout.self, forKey: .tvHomeLayout) { return layout }
+        guard let legacy = try? decoder.container(keyedBy: LegacyCodingKeys.self),
+            let names = try? legacy.decode([String].self, forKey: .tvHomeRows)
+        else { return HomeLayout() }
+        return HomeLayout(builtInRows: Set(names.compactMap(HomeRowKind.init)))
     }
 
     /// Settings saved before the Video Codec picker existed: "Prefer H.264 Codec" on means H.264.

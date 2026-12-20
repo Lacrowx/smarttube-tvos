@@ -53,6 +53,8 @@ struct VideoGrid: View {
 struct VideoGridLines: View {
     let videos: [Video]
     var kind: VideoCardKind = .video()
+    /// Cards on a line; `nil`: the kind's own number.
+    var columns: Int?
     /// Settings › Compact Thumbnails: a list of small video cards, one to a line.
     var compact = false
     var lineSpacing: CGFloat = videoGridRowSpacing
@@ -66,7 +68,7 @@ struct VideoGridLines: View {
     var body: some View {
         let compact = compact && kind != .shorts
         let thumbnails = ThumbnailOptions(store.settings)
-        let columns = compact ? 1 : kind.columns
+        let columns = compact ? 1 : columns ?? kind.columns
         actions.update(onSelect: onSelect, onNearEnd: onNearEnd)
         return ForEach(Array(stride(from: 0, to: videos.count, by: columns)), id: \.self) { start in
             VideoGridLine(
@@ -106,6 +108,9 @@ private struct VideoGridLine: View, Equatable {
     let horizontalPadding: CGFloat?
     let isNearEnd: Bool
     let actions: VideoGridActions
+
+    /// A card's width with three to a line, for its thumbnail.
+    private static let wideCardWidth: CGFloat = 560
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.videos == rhs.videos && lhs.kind == rhs.kind && lhs.compact == rhs.compact
@@ -158,6 +163,7 @@ private struct VideoGridLine: View, Equatable {
                 ForEach(videos, id: \.gridID) { video in
                     VideoCardView(
                         video: video, compact: false, currentPlaylistId: playlistId, thumbnails: thumbnails,
+                        width: columns < kind.columns ? Self.wideCardWidth : VideoCardView.standardWidth,
                         onSelect: { actions.onSelect(video) }
                     )
                     .frame(maxWidth: .infinity)

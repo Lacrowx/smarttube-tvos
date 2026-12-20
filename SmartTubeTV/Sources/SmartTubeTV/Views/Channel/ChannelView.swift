@@ -207,6 +207,7 @@ private struct ChannelPage: View {
             isExcluded ? "Skips sponsors on this channel again" : "Stops skipping sponsors on this channel"
         )
         .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
+        AddToHomeButton(source: .channel(id: channel.id, title: channel.title))
         if auth.isSignedIn {
             subscribeButton(channel)
         }

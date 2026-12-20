@@ -205,13 +205,16 @@ public struct AppSettings: Codable, Equatable {
     }
     public var tvDisplayMode: TVDisplayMode
 
-    /// tvOS: Home starts with the featured videos. Not a `HomeRowKind`: `tvHomeRows` saved before
-    /// this setting existed would lack it and turn them off.
+    /// tvOS: Home starts with the featured videos. Not a row of `tvHomeLayout`: they are always on
+    /// top.
     public var tvShowFeatured: Bool
 
-    /// tvOS: the rows shown on Home (Settings › Home & Feeds › Home Rows). All by default.
-    /// `hideShorts` alone decides about the Shorts row.
-    public var tvHomeRows: Set<HomeRowKind>
+    /// tvOS: Home's rows and their order (Settings › Home & Feeds › Home Layout).
+    public var tvHomeLayout: HomeLayout
+    public var tvHomeCardSize: HomeCardSize
+    public var tvHomeSeeAll: HomeSeeAllPosition
+    /// Videos on a line of Home's Recommended for You grid (one of `homeGridColumnOptions`).
+    public var tvHomeGridColumns: Int
 
     /// tvOS: how old the videos in Home's Recommended for You may be.
     public var tvRecommendedAge: RecommendedAge
@@ -322,7 +325,10 @@ public struct AppSettings: Codable, Equatable {
         tvVideoCodec = .vp9
         tvDisplayMode = .matchVideo
         tvShowFeatured = true
-        tvHomeRows = Set(HomeRowKind.allCases)
+        tvHomeLayout = HomeLayout()
+        tvHomeCardSize = .medium
+        tvHomeSeeAll = .end
+        tvHomeGridColumns = 4
         tvRecommendedAge = .anyTime
     }
 }

@@ -166,7 +166,31 @@ struct AppSettingsMigrationTests {
     func removedHomeRowKeepsChoice() throws {
         let json = #"{"tvHomeRows": ["subscriptions", "becauseYouWatched"]}"#.data(using: .utf8)!
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
-        #expect(settings.tvHomeRows == [.subscriptions])
+        #expect(settings.tvHomeLayout.rows.filter(\.isOn).map(\.source.kind) == [.subscriptions, .shorts])
+    }
+
+    @Test("Home's layout and look are saved, and are the defaults in settings saved before they existed")
+    func homeLayoutPersists() throws {
+        var settings = AppSettings()
+        settings.tvHomeLayout.add(.topic("Formula 1", order: .mostViewed))
+        settings.tvHomeLayout.setOn(false, for: .builtIn(.playlists))
+        settings.tvHomeCardSize = .large
+        settings.tvHomeSeeAll = .start
+        settings.tvHomeGridColumns = 6
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(saved == settings)
+
+        let older = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        #expect(older.tvHomeLayout == HomeLayout())
+        #expect(older.tvHomeCardSize == .medium)
+        #expect(older.tvHomeSeeAll == .end)
+        #expect(older.tvHomeGridColumns == 4)
+    }
+
+    @Test("A number of grid columns Settings doesn't offer falls back to four")
+    func unknownGridColumns() throws {
+        let json = Data(#"{"tvHomeGridColumns": 0}"#.utf8)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: json).tvHomeGridColumns == 4)
     }
 
     @Test("Turning the featured videos off is saved, and they are on in settings saved before that existed")

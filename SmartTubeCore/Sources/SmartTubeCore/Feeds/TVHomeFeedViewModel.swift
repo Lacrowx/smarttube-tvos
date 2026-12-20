@@ -8,8 +8,8 @@ private let tvHomeLog = Logger(subsystem: appSubsystem, category: "TVHome")
 //
 // Loads the feeds behind the tvOS Home screen and publishes the composed `HomeFeed`.
 // Subscriptions, YouTube's recommendations and the watch history come first (first paint);
-// Shorts, playlists and the recommendations based on the watch history follow. The
-// previous feed stays on screen during a refresh until the new first paint is ready.
+// Shorts, playlists, the viewer's own rows and the recommendations based on the watch history
+// follow. The previous feed stays on screen during a refresh until the new first paint is ready.
 
 @MainActor
 @Observable
@@ -23,7 +23,13 @@ public final class TVHomeFeedViewModel {
     private var hasLoadedEveryRow = false
     /// Setting these recomposes the feed only when the value changes: a recompose redraws Home.
     public var showFeatured = true { didSet { if showFeatured != oldValue { recompose() } } }
-    public var enabledRows: Set<HomeRowKind> { didSet { if enabledRows != oldValue { recompose() } } }
+    public var layout: HomeLayout {
+        didSet {
+            guard layout != oldValue else { return }
+            recompose()
+            loadMissingOwnRows()
+        }
+    }
     public var hideShorts: Bool { didSet { if hideShorts != oldValue { recompose() } } }
     /// Channels left out of Home (`AppSettings.blockedChannels`).
     public var blockedChannelIDs: Set<String> = [] {
@@ -70,6 +76,8 @@ public final class TVHomeFeedViewModel {
         var accountHistory: [Video] = []
         var shorts: [Video] = []
         var playlists: [PlaylistInfo] = []
+        /// The viewer's own rows, by `HomeRowSource.id`.
+        var ownRows: [String: OwnRow] = [:]
     }
 
     let api: any InnerTubeAPIProtocol
@@ -82,7 +90,7 @@ public final class TVHomeFeedViewModel {
     /// The last load's signed-in requests failed (e.g. an expired token after the TV slept).
     private var lastLoadFailed = false
     /// `sources` are the previous account's, until the first load for this one is there.
-    private var showsPreviousAccount = false
+    private(set) var showsPreviousAccount = false
     var sources = Sources()
     var recommendationsToken: String?
     /// Videos whose related videos already went into Recommended. YouTube's TV feed ends after
@@ -92,6 +100,8 @@ public final class TVHomeFeedViewModel {
     /// The next of `trendingTopics` to fetch.
     var nextTrendingTopic = 0
     var isLoadingMoreRecommended = false
+    /// The viewer's own rows with a request under way, by `HomeRowSource.id`.
+    var loadingOwnRows = Set<String>()
     private var loadTask: Task<Void, Never>?
     /// Bumped by every `load()`. Work started for an earlier load (a Recommended page, Continue
     /// Watching, a subscription refetch) checks it after each request and drops its answer:
@@ -101,13 +111,13 @@ public final class TVHomeFeedViewModel {
 
     public init(
         api: any InnerTubeAPIProtocol,
-        enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
+        layout: HomeLayout = HomeLayout(),
         hideShorts: Bool = false,
         localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory
     ) {
         self.api = api
         self.localHistory = localHistory
-        self.enabledRows = enabledRows
+        self.layout = layout
         self.hideShorts = hideShorts
         observeFeedHideNotifications()
     }
@@ -127,7 +137,7 @@ public final class TVHomeFeedViewModel {
         if isLoading || loadedAt == nil { return .loading }
         // Not the history: this device's part of it is there without a connection.
         if sources.subscriptions.isEmpty, sources.recommendations.isEmpty { return .failed }
-        return hasLoadedEveryRow ? .nothingToShow : .loading
+        return hasLoadedEveryRow && loadingOwnRows.isEmpty ? .nothingToShow : .loading
     }
 
     // MARK: - Loading
@@ -154,6 +164,7 @@ public final class TVHomeFeedViewModel {
         isLoadingMoreRecommended = false
         isLoading = true
         hasLoadedEveryRow = false
+        reloadOwnRows()
         let signedIn = hasAuthToken
         let api = self.api
         loadTask = Task {
@@ -175,6 +186,13 @@ public final class TVHomeFeedViewModel {
             next.subscriptions = subs
             next.accountHistory = watched
             next.history = Self.merging(local: localVideos, account: watched)
+            next.ownRows = sources.ownRows
+            if !showsPreviousAccount {
+                // Until this load's are there: either row can be at the top, and everything below
+                // would move up and down again.
+                next.shorts = sources.shorts
+                next.playlists = sources.playlists
+            }
             recommendationsToken = recs.token
             usedRelatedSeeds = []
             nextTrendingTopic = recs.usedTrending ? 1 : 0
@@ -302,9 +320,10 @@ public final class TVHomeFeedViewModel {
     // MARK: - Composition
 
     func recompose() {
-        var rows = enabledRows
-        // Whatever was saved while Home Rows had a Shorts switch, Hide Shorts decides.
-        if hideShorts { rows.remove(.shorts) } else { rows.insert(.shorts) }
+        let rows = layout.rows.filter { $0.isOn && !(hideShorts && $0.source == .builtIn(.shorts)) }
+        let ownRowVideos = sources.ownRows.mapValues { row in
+            hideShorts ? row.videos.filter { !$0.isShort } : row.videos
+        }
         feed = HomeFeedComposer.compose(
             HomeFeedInput(
                 subscriptions: sources.subscriptions,
@@ -315,7 +334,8 @@ public final class TVHomeFeedViewModel {
                 playlists: sources.playlists,
                 isSignedIn: hasAuthToken,
                 showFeatured: showFeatured,
-                enabledRows: rows,
+                rows: rows.map(\.source),
+                ownRowVideos: ownRowVideos,
                 recommendedAge: recommendedAge,
                 blockedChannelIDs: blockedChannelIDs))
     }
@@ -372,6 +392,7 @@ public final class TVHomeFeedViewModel {
         sources.accountHistory.removeAll(where: shouldRemove)
         sources.shorts.removeAll(where: shouldRemove)
         sources.historyPicks.removeAll(where: shouldRemove)
+        for id in sources.ownRows.keys { sources.ownRows[id]?.videos.removeAll(where: shouldRemove) }
         recompose()
     }
 }

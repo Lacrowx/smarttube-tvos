@@ -52,8 +52,9 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 - Stats for Nerds with the video ID, codec, resolution and bitrate
 
 ### Home, search and library
-- Home with featured videos and rows you can turn on or off: Continue Watching, New from
-  Subscriptions, Recommended, Shorts and Playlists
+- Home with featured videos and the rows you want, in your order: Continue Watching, New from
+  Subscriptions, Recommended, Shorts, Playlists, and rows of your own for a channel, a playlist or
+  a topic. Card size, videos per line and the place of See All are up to you
 - Library with subscriptions, history, playlists and channels
 - Native tvOS search with suggestions and filters
 - Long-press a video to open its channel, subscribe, play it next, add it to the queue or save it

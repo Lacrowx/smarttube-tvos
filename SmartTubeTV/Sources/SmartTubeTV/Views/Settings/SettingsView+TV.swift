@@ -41,7 +41,8 @@ struct GitHubQRView: View {
 /// (`MainTVTabView.closeTopPage`).
 enum SettingsRoute: Hashable {
     case category(SettingsView.TVCategory)
-    case homeRows
+    case homeLayout
+    case addHomeRow(TVAddHomeRowView.Kind)
     case channelSwitcher
     case blockedChannels
     case excludedChannels
@@ -132,7 +133,7 @@ extension SettingsView {
                 parentalControlsSection
             case .homeAndFeeds:
                 Section {
-                    homeRowsLink
+                    homeLayoutLink
                     feedRows
                 }
                 generalSection
@@ -156,9 +157,9 @@ extension SettingsView {
     }
 
     /// tvOS Home is rows, not chips.
-    var homeRowsLink: some View {
-        NavigationLink("Home Rows", value: SettingsRoute.homeRows)
-            .accessibilityIdentifier(AccessibilityID.settingsHomeRowsLink)
+    var homeLayoutLink: some View {
+        NavigationLink("Home Layout", value: SettingsRoute.homeLayout)
+            .accessibilityIdentifier(AccessibilityID.settingsHomeLayoutLink)
     }
 }
 

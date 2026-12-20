@@ -103,13 +103,13 @@ public final class PlaylistViewModel {
     /// Watch Later shows the videos added last first. YouTube lists it in the order they were
     /// added and a page at a time, so the newest are on the last page: the whole list is
     /// fetched before any of it shows.
-    static func showsNewestFirst(_ playlistId: String) -> Bool {
+    nonisolated static func showsNewestFirst(_ playlistId: String) -> Bool {
         playlistId == PlaylistInfo.watchLaterID
     }
 
     /// Only stops a continuation that never ends: Watch Later holds 5,000 videos at most, and
     /// stopping short would drop its newest videos, the ones this order is for.
-    static let wholeListPageLimit = 1_000
+    nonisolated static let wholeListPageLimit = 1_000
 
     private func fetchPage(of playlistId: String, token: String?) async throws -> VideoGroup {
         if token == nil {
@@ -119,7 +119,9 @@ public final class PlaylistViewModel {
             if let queued { return VideoGroup(videos: queued) }
         }
         var page = try await requestPage(of: playlistId, token: token)
-        if Self.showsNewestFirst(playlistId) { page = try await newestFirst(page, playlistId: playlistId) }
+        if Self.showsNewestFirst(playlistId) {
+            page = try await Self.newestFirst(page) { try await requestPage(of: playlistId, token: $0) }
+        }
         // The last index, not the count, so a hidden video can't make two entries share one (a
         // playlist can hold a video twice, and the page tells entries apart by index).
         let offset = token == nil ? 0 : (videos.last?.playlistIndex).map { $0 + 1 } ?? 0
@@ -141,18 +143,20 @@ public final class PlaylistViewModel {
         }
     }
 
-    /// The whole list from `firstPage` on, reversed.
-    private func newestFirst(_ firstPage: VideoGroup, playlistId: String) async throws -> VideoGroup {
+    /// The whole list from `firstPage` on, reversed. `requestPage` fetches a later page.
+    nonisolated(nonsending) static func newestFirst(
+        _ firstPage: VideoGroup, requestPage: (String) async throws -> VideoGroup
+    ) async throws -> VideoGroup {
         var list = firstPage
         var seenTokens = Set<String>()
         while let token = list.nextPageToken {
             try Task.checkCancellation()
             // A token that comes round again, or far too many pages: YouTube is looping.
-            guard seenTokens.insert(token).inserted, seenTokens.count < Self.wholeListPageLimit else {
+            guard seenTokens.insert(token).inserted, seenTokens.count < wholeListPageLimit else {
                 playlistLog.error("fetchPlaylistVideos: stopped at \(seenTokens.count) pages, list may be cut")
                 break
             }
-            let next = try await requestPage(of: playlistId, token: token)
+            let next = try await requestPage(token)
             list.videos += next.videos
             list.nextPageToken = next.nextPageToken
         }

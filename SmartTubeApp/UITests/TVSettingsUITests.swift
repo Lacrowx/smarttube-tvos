@@ -63,14 +63,130 @@ final class TVSettingsUITests: XCTestCase {
         XCTAssertTrue(signInButton.exists, "settings.signInButton must be in the accessibility tree when signed out")
     }
 
-    func testHomeAndFeedsShowsHomeRowsAndHideShorts() {
+    func testHomeAndFeedsShowsHomeLayoutAndHideShorts() {
         open(.homeAndFeeds)
         XCTAssertTrue(
-            element("settings.homeRowsLink").waitForExistence(timeout: 10),
-            "settings.homeRowsLink must be on the Home & Feeds page")
+            element("settings.homeLayoutLink").waitForExistence(timeout: 10),
+            "settings.homeLayoutLink must be on the Home & Feeds page")
         XCTAssertTrue(
             element("settings.hideShortsToggle").waitForExistence(timeout: 10),
             "settings.hideShortsToggle must be on the Home & Feeds page")
+    }
+
+    /// Select picks a row up: Down takes it one row further and focus goes along, at the list's end it
+    /// stays, and after Select the arrows move focus again.
+    func testHomeLayoutRowFollowsTheRemote() throws {
+        try openHomeLayout()
+        let first = "settings.homeRow.continueWatching"
+        let second = "settings.homeRow.subscriptions"
+        try focusRow(first)
+        XCTAssertLessThan(element(first).frame.minY, element(second).frame.minY, "Continue Watching starts on top")
+
+        try pickUp(first)
+        remote.press(.down)
+        XCTAssertTrue(waitUntil(second, isAbove: first), "Down did not move the row")
+        XCTAssertTrue(focusedRow(first).waitForExistence(timeout: 3), "Focus left the moving row")
+        remote.press(.up)
+        XCTAssertTrue(waitUntil(first, isAbove: second), "Up did not move the row back")
+        remote.press(.up)
+        assertStays(focusedRow(first), for: 2, "Focus left the moving row at the top of the list")
+
+        remote.press(.select)
+        XCTAssertTrue(press(.down, in: app), "Focus does not move after Select put the row down")
+        XCTAssertTrue(focusedRow(second).exists, "Down must move focus, not the row")
+        XCTAssertTrue(waitUntil(first, isAbove: second), "The row moved after Select put it down")
+    }
+
+    /// Back puts a moving row down and stays on the page.
+    func testBackPutsHomeLayoutRowDown() throws {
+        try openHomeLayout()
+        let row = "settings.homeRow.continueWatching"
+        try focusRow(row)
+        try pickUp(row)
+        remote.press(.menu)
+        assertStays(focusedRow(row), for: 2, "Back left the page")
+        XCTAssertTrue(press(.down, in: app), "The row still follows the remote after Back")
+    }
+
+    func testHomeLayoutTurnsRowOffAndOn() throws {
+        try openHomeLayout()
+        let row = "settings.homeRow.shorts"
+        try focusRow(row)
+        for state in ["Off", "On"] {
+            remote.press(.select, forDuration: 1)
+            let changed = element(row).staticTexts[state].firstMatch
+            let isShown = changed.waitForExistence(timeout: 5) || element(row).label.hasSuffix(state)
+            XCTAssertTrue(isShown, "A long press left the row at \(element(row).label)")
+            XCTAssertTrue(focusedRow(row).waitForExistence(timeout: 5), "The long press moved focus")
+            XCTAssertFalse(element(row).label.contains("Move"), "The long press picked the row up")
+        }
+    }
+
+    func testAddsTopicToHomeAndRemovesIt() throws {
+        try openHomeLayout()
+        try focusRow("settings.addHomeTopic")
+        remote.press(.select)
+        XCTAssertTrue(element("settings.homeTopicField").waitForExistence(timeout: 10), "The topic page did not open")
+
+        // The keyboard starts on "a".
+        remote.press(.select)
+        let done = app.buttons["done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "The keyboard did not open")
+        remote.press(.select)
+        for _ in 0..<5 where !done.hasFocus { press(.down, in: app, timeout: 2) }
+        remote.press(.select)
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5), "The keyboard stayed open")
+        try focusRow("settings.homeTopicAdd")
+        remote.press(.select)
+
+        let row = "settings.homeRow.topic.newest.a"
+        XCTAssertTrue(element(row).waitForExistence(timeout: 10), "The topic is not among Home's rows")
+
+        try focusRow("settings.addHomeTopic")
+        remote.press(.select)
+        XCTAssertTrue(element("settings.homeTopicField").waitForExistence(timeout: 10), "The topic page did not open")
+        try focusRow(row)
+        remote.press(.select)
+        XCTAssertTrue(element(row).waitForNonExistence(timeout: 5), "Select did not remove the topic")
+    }
+
+    /// In a form the cell around a row has focus, not the row with the identifier.
+    private func focusedRow(_ identifier: String) -> XCUIElement {
+        app.cells.matching(NSPredicate(format: "hasFocus == true"))
+            .containing(NSPredicate(format: "identifier == %@", identifier))
+            .firstMatch
+    }
+
+    private func openHomeLayout() throws {
+        open(.homeAndFeeds)
+        guard focusedRow("settings.homeLayoutLink").waitForExistence(timeout: 10) else {
+            try captureAndFail("Home Layout does not have focus on the Home & Feeds page", in: app)
+        }
+        remote.press(.select)
+        guard element("settings.showFeatured").waitForExistence(timeout: 10) else {
+            try captureAndFail("The Home Layout page did not open", in: app)
+        }
+    }
+
+    private func focusRow(_ identifier: String) throws {
+        for _ in 0..<15 where !focusedRow(identifier).exists { press(.down, in: app, timeout: 2) }
+        guard focusedRow(identifier).exists else {
+            try captureAndFail("The remote did not reach \(identifier)", in: app)
+        }
+    }
+
+    private func pickUp(_ identifier: String) throws {
+        remote.press(.select)
+        let isPickedUp = element(identifier).staticTexts["Move"]
+        guard isPickedUp.waitForExistence(timeout: 5) || element(identifier).label.contains("Move") else {
+            try captureAndFail("Select did not pick \(identifier) up", in: app)
+        }
+    }
+
+    private func waitUntil(_ upper: String, isAbove lower: String) -> Bool {
+        let isAbove = NSPredicate { [self] _, _ in element(upper).frame.minY < element(lower).frame.minY }
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: isAbove, object: nil)], timeout: 5)
+            == .completed
     }
 
     func testSponsorBlockToggleExists() {

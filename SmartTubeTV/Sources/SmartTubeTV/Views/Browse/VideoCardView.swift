@@ -26,6 +26,8 @@ public struct VideoCardView: View {
     /// The settings the thumbnail and title follow, as plain values: a card doesn't observe
     /// every setting.
     public var thumbnails: ThumbnailOptions
+    /// About how wide the card shows: its thumbnail is loaded for that.
+    public var width: CGFloat
 
     @Environment(WatchLaterMembershipStore.self) private var watchLater
     @Environment(\.videoStates) private var videoStates
@@ -43,12 +45,14 @@ public struct VideoCardView: View {
 
     public init(
         video: Video, compact: Bool = false, currentPlaylistId: String? = nil,
-        thumbnails: ThumbnailOptions = ThumbnailOptions(), onSelect: (() -> Void)? = nil
+        thumbnails: ThumbnailOptions = ThumbnailOptions(), width: CGFloat = Self.standardWidth,
+        onSelect: (() -> Void)? = nil
     ) {
         self.video = video
         self.compact = compact
         self.currentPlaylistId = currentPlaylistId
         self.thumbnails = thumbnails
+        self.width = width
         self.onSelect = onSelect
     }
 
@@ -229,7 +233,7 @@ public struct VideoCardView: View {
             let primary = highRes ? video.maxResThumbnailURL : video.thumbnailURL
             ThumbnailImage(
                 urls: ([primary].compactMap { $0 } + fallbacks).uniqued(),
-                maxPointSize: compact ? Self.compactThumbnailPoints : Self.gridThumbnailPoints,
+                maxPointSize: compact ? Self.compactThumbnailPoints : width * Self.focusedGrowth,
                 deArrowVideoId: thumbnails.deArrowVideoId(for: video)
             ) { failed in
                 ArtworkPlaceholder(isLoading: !failed)
@@ -237,8 +241,10 @@ public struct VideoCardView: View {
         }
     }
 
-    /// The widest a thumbnail shows, focused (a grid card is about 410 points wide).
-    private static let gridThumbnailPoints: CGFloat = 480
+    /// A card with four to a line.
+    public static let standardWidth: CGFloat = 400
+    /// Room for the lift of a focused card, and for a card somewhat wider than `width`.
+    private static let focusedGrowth: CGFloat = 1.2
     private static let compactThumbnailPoints: CGFloat = 160
 
     private var systemPlaylistThumbnail: some View {

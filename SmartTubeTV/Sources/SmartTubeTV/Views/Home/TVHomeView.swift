@@ -8,9 +8,9 @@ extension Notification.Name {
 
 // MARK: - TVHomeView
 //
-// tvOS Home: featured videos on top, then rows (Continue Watching, New from Subscriptions,
-// Shorts, Playlists) and, last, the endless Recommended for You grid. One vertical scroll view, so
-// the sidebar's label scrolls away as soon as focus moves into the rows.
+// tvOS Home: featured videos on top, then the rows of the viewer's layout; Recommended for You is an
+// endless grid when it is the last. One vertical scroll view, so the sidebar's label scrolls away as
+// soon as focus moves into the rows.
 
 struct TVHomeView: View {
     /// How often Home was picked in the sidebar.
@@ -62,9 +62,9 @@ struct TVHomeView: View {
                             .onFocusEnter(vm.feed.featured.isEmpty ? scrollToTop : nil)
                     }
                     ForEach(vm.feed.rows) { row in
-                        if row.kind == .recommended {
+                        if row.isGrid {
                             TVHomeGridLines(
-                                row: row,
+                                row: row, columns: store.settings.tvHomeGridColumns,
                                 age: Bindable(store).settings.tvRecommendedAge,
                                 onSelectVideo: { play($0) },
                                 onNearEnd: { vm.loadMoreRecommended() },
@@ -72,9 +72,13 @@ struct TVHomeView: View {
                         } else {
                             TVHomeRowView(
                                 row: row, thumbnails: thumbnails,
-                                onSelectVideo: { play($0) },
+                                cardSize: store.settings.tvHomeCardSize,
+                                seeAllPosition: store.settings.tvHomeSeeAll,
+                                age: row.kind == .recommended ? Bindable(store).settings.tvRecommendedAge : nil,
+                                onSelectVideo: { play($0, in: row) },
                                 onSelectPlaylist: { navigate?(.playlist(id: $0.id, title: $0.title)) },
-                                onSeeAll: seeAllAction(for: row)
+                                onSeeAll: seeAllAction(for: row),
+                                onEmpty: { vm.loadMoreRecommended() }
                             )
                             .equatable()
                             .onFocusEnter(row.id == topRowID ? scrollToTop : nil)
@@ -119,7 +123,7 @@ struct TVHomeView: View {
         .sheet(isPresented: $showSignIn) { SignInView() }
         .task(id: auth.accessToken) {
             vm.showFeatured = store.settings.tvShowFeatured
-            vm.enabledRows = store.settings.tvHomeRows
+            vm.layout = store.settings.tvHomeLayout
             apply(FeedFilter(store.settings, for: .home))
             vm.recommendedAge = store.settings.tvRecommendedAge
             await vm.updateAuthToken(auth.accessToken)
@@ -131,7 +135,7 @@ struct TVHomeView: View {
             if old != nil, new == nil { vm.refreshContinueWatching() }
         }
         .onChange(of: store.settings.tvShowFeatured) { _, show in vm.showFeatured = show }
-        .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
+        .onChange(of: store.settings.tvHomeLayout) { _, layout in vm.layout = layout }
         .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in
@@ -185,7 +189,7 @@ struct TVHomeView: View {
         case .nothingToShow:
             EmptyStateView(
                 symbol: AppSymbol.home, title: "Nothing to Show",
-                message: "Turn on more rows in Settings › Home & Feeds › Home Rows.")
+                message: "Turn on more rows in Settings › Home & Feeds › Home Layout.")
         case nil:
             EmptyView()
         }
@@ -194,11 +198,14 @@ struct TVHomeView: View {
     // MARK: - Actions
 
     private func seeAllAction(for row: HomeRow) -> () -> Void {
-        switch row.kind {
-        case .continueWatching: return { showLibrary(.history) }
-        case .subscriptions: return { showLibrary(.subscriptions) }
-        case .playlists: return { showLibrary(.playlists) }
-        case .shorts, .recommended: return { navigate?(.homeSeeAll(rowID: row.id)) }
+        switch row.source {
+        case .builtIn(.continueWatching): return { showLibrary(.history) }
+        case .builtIn(.subscriptions): return { showLibrary(.subscriptions) }
+        case .builtIn(.playlists): return { showLibrary(.playlists) }
+        case .builtIn(.shorts), .builtIn(.recommended), .topic:
+            return { navigate?(.homeSeeAll(rowID: row.id)) }
+        case .channel(let id, _): return { navigate?(.channel(id: id)) }
+        case .playlist(let id, let title): return { navigate?(.playlist(id: id, title: title)) }
         }
     }
 
@@ -211,6 +218,12 @@ struct TVHomeView: View {
     private func apply(_ filter: FeedFilter) {
         vm.hideShorts = filter.hidesShorts
         vm.blockedChannelIDs = filter.blockedChannelIDs
+    }
+
+    /// In a playlist's row the rest of the playlist follows, as on its page.
+    private func play(_ video: Video, in row: HomeRow) {
+        guard case .playlist = row.source, let index = row.videos.firstIndex(of: video) else { return play(video) }
+        player?.play(video, queue: row.videos, at: index)
     }
 
     private func play(_ video: Video) {
@@ -251,7 +264,7 @@ private struct FocusEnterModifier: ViewModifier {
     }
 }
 
-// MARK: - See All (Shorts, Recommended)
+// MARK: - See All (Shorts, Recommended, topics)
 
 struct TVHomeSeeAllView: View {
     let rowID: String
@@ -264,14 +277,22 @@ struct TVHomeSeeAllView: View {
         let videos = row?.videos ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text(LocalizedStringKey(row?.title ?? ""))
+                row?.source.title
                     .font(.title2.weight(.bold))
                 VideoGrid(
                     videos: videos, kind: row?.kind == .shorts ? .shorts : .video(),
                     onSelect: { TVHomeView.open($0, player: player, navigate: navigate) },
-                    onNearEnd: row?.kind == .recommended ? { vm.loadMoreRecommended() } : nil)
+                    onNearEnd: { loadMore(of: row) })
             }
             .padding(.horizontal, TVHomeRowView.horizontalInset)
+        }
+    }
+
+    private func loadMore(of row: HomeRow?) {
+        switch row?.source {
+        case .builtIn(.recommended): vm.loadMoreRecommended()
+        case .topic?: row.map { vm.loadMoreOwnRow($0.source) }
+        default: break
         }
     }
 }

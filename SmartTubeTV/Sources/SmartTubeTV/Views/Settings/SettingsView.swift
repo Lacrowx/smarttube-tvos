@@ -50,7 +50,8 @@ public struct SettingsView: View {
         @Bindable var store = store
         switch route {
         case .category(let category): tvCategoryPage(category)
-        case .homeRows: TVHomeRowsSettingsView().environment(\.settingsCategory, .homeAndFeeds)
+        case .homeLayout: TVHomeLayoutSettingsView().environment(\.settingsCategory, .homeAndFeeds)
+        case .addHomeRow(let kind): TVAddHomeRowView(kind: kind).environment(\.settingsCategory, .homeAndFeeds)
         case .choice(let page): page.view.environment(\.settingsCategory, page.category)
         case .channelSwitcher: ChannelSwitcherView()
         case .blockedChannels:
