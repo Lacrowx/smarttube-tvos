@@ -321,7 +321,6 @@ public struct VideoCardView: View {
 
     private var liveBadge: some View {
         Text("LIVE")
-            .foregroundStyle(.white)
             .thumbnailBadge(tint: .red)
     }
 
