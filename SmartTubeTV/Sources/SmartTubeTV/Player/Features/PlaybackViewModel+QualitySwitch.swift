@@ -57,13 +57,33 @@ extension PlaybackViewModel {
     func reloadHLS(
         of load: PlaybackSession, in quality: AppSettings.VideoQuality, upTo height: Int?, seekTo time: TimeInterval
     ) {
-        guard let info = load.playerInfo, let playlist = info.hlsURL else {
+        guard let playlist = load.playerInfo?.hlsURL else {
             qualityLog.error("[quality] no HLS stream to switch to \(quality)")
             return
         }
+        let headers = hlsPolicy(of: load).headers
+        guard let playing = load.stream, playing.loadsOverIPv4, playing.ipv4Server?.headers != headers else {
+            // The same stream again, so what loads its segments goes on.
+            return reloadHLS(of: load, in: quality, upTo: height, seekTo: time, through: load.stream?.ipv4Server)
+        }
+        // Its server sends another stream's headers, or stops with the playlist loader that holds it.
+        load.run(.qualitySwitch) { [weak self] in
+            guard let self else { return }
+            let server = await routeContext.streamServer(for: playlist, headers: headers)
+            guard !Task.isCancelled else {
+                server?.stop()
+                return
+            }
+            reloadHLS(of: load, in: quality, upTo: height, seekTo: time, through: server)
+        }
+    }
+
+    private func reloadHLS(
+        of load: PlaybackSession, in quality: AppSettings.VideoQuality, upTo height: Int?, seekTo time: TimeInterval,
+        through segmentServer: IPv4StreamServer?
+    ) {
+        guard let info = load.playerInfo, let playlist = info.hlsURL else { return }
         let policy = hlsPolicy(of: load)
-        // The same stream again, so what loads its segments goes on.
-        let segmentServer = load.stream?.ipv4Server
         let (asset, proxy) = policy.makeAsset(url: playlist, segmentServer: segmentServer)
         let item = AVPlayerItem(asset: asset)
         item.capQuality(at: policy.cappedHeight(requested: height))

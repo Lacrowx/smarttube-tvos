@@ -11,9 +11,12 @@ private let serverLog = Logger(subsystem: appSubsystem, category: "IPv4Stream")
 final class IPv4StreamServer: StreamHelper {
     private static let streamHostSuffix = ".googlevideo.com"
 
+    /// What every request to the stream servers is sent with, whatever AVPlayer asked with.
+    let headers: StreamHeaders
     private let server: LoopbackHTTPServer
 
     init(headers: StreamHeaders, http: any MediaHTTP) {
+        self.headers = headers
         server = LoopbackHTTPServer { request, connection in
             await Self.passOn(request, to: connection, headers: headers, http: http)
         }
