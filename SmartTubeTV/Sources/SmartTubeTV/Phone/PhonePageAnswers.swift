@@ -66,7 +66,7 @@ final class PhonePageAnswers {
             guard let change = try? JSONDecoder().decode(PhoneSettingsChange.self, from: request.body) else {
                 return .badRequest
             }
-            change.apply(to: &settings.settings)
+            change.apply(to: settings)
             return .json(PhoneSettings(settings.settings))
         case ("GET", "/api/library"): return await library(request.query["kind"])
         default: return .notFound

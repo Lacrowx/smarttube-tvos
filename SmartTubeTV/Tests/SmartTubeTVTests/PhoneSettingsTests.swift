@@ -8,7 +8,10 @@ import Testing
 @MainActor
 struct PhoneSettingsTests {
     private func change(_ json: String, _ settings: inout AppSettings) throws {
-        try JSONDecoder().decode(PhoneSettingsChange.self, from: Data(json.utf8)).apply(to: &settings)
+        let store = SettingsStore(defaults: try #require(UserDefaults(suiteName: "PhoneSettingsTests")))
+        store.settings = settings
+        try JSONDecoder().decode(PhoneSettingsChange.self, from: Data(json.utf8)).apply(to: store)
+        settings = store.settings
     }
 
     private func row(_ id: String, in settings: AppSettings) -> PhoneSettings.Row? {

@@ -77,6 +77,13 @@ struct PhonePageAnswersTests {
         #expect(await ask("/api/settings", body: "nonsense").status == "400 Bad Request")
     }
 
+    @Test("A reset from the phone sets everything back, as the TV's does")
+    func reset() async {
+        settings.settings.loopEnabled = true
+        #expect(await ask("/api/settings", body: #"{"reset":{}}"#).status == "200 OK")
+        #expect(settings.settings == AppSettings())
+    }
+
     @Test("With a Settings PIN the settings stay locked until the phone has typed it")
     func settingsPIN() async throws {
         settings.settings.settingsPINHash = SettingsPINHasher.hash("1234")

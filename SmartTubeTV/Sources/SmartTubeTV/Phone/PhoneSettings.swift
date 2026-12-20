@@ -112,7 +112,13 @@ enum PhoneSettingsChange: Decodable {
     case removeChannel(list: ChannelList, id: String)
     case reset
 
-    @MainActor func apply(to settings: inout AppSettings) {
+    /// As the TV's Settings change them, so a reset is the store's own.
+    @MainActor func apply(to store: SettingsStore) {
+        guard case .reset = self else { return apply(to: &store.settings) }
+        store.reset()
+    }
+
+    @MainActor private func apply(to settings: inout AppSettings) {
         func row(_ id: String) -> HomeRowSource? {
             settings.tvHomeLayout.rows.first { $0.id == id }?.source
         }
@@ -139,7 +145,7 @@ enum PhoneSettingsChange: Decodable {
             guard !query.isEmpty else { return }
             settings.setOnHome(true, .topic(query, order: order))
         case .removeChannel(let list, let id): settings[keyPath: list.channels].removeValue(forKey: id)
-        case .reset: settings = AppSettings()
+        case .reset: return
         }
     }
 }
