@@ -57,6 +57,33 @@ struct TVHomeOwnRowsTests {
         #expect(ids(of: topic, in: vm) == ["new", "old"])
     }
 
+    @Test("A video moved out of the playlist, or taken out of Watch Later, leaves its row")
+    func playlistChanges() async {
+        let mock = mock()
+        let moved = HomeRowSource.playlist(id: "PL-own-row-move", title: "Moved")
+        let watchLater = HomeRowSource.playlist(id: PlaylistInfo.watchLaterID, title: "Watch Later")
+        mock.playlistVideosResult = VideoGroup(
+            videos: ["own-row-1", "own-row-2"].map {
+                var entry = video($0)
+                entry.setVideoId = "entry-\($0)"
+                return entry
+            })
+        let vm = TVHomeFeedViewModel(api: mock, layout: layout(moved, watchLater), localHistory: { [] })
+        defer { vm.cancel() }
+        await vm.updateAuthToken(nil)
+        await waitForTasks { ids(of: moved, in: vm) != nil && ids(of: watchLater, in: vm) != nil }
+
+        NotificationCenter.default.post(
+            name: .playlistEntryDidLeave, object: nil,
+            userInfo: ["playlistId": "PL-own-row-move", "entryToken": "entry-own-row-1"])
+        NotificationCenter.default.post(
+            name: .watchLaterDidChange, object: nil, userInfo: ["videoId": "own-row-1", "added": false])
+        await waitForTasks { ids(of: moved, in: vm)?.count == 1 && ids(of: watchLater, in: vm)?.count == 1 }
+
+        #expect(ids(of: moved, in: vm) == ["own-row-2"])
+        #expect(ids(of: watchLater, in: vm) == ["own-row-2"])
+    }
+
     @Test("A row added later is fetched then, alone; one that is off isn't fetched")
     func addedLater() async {
         let mock = mock()

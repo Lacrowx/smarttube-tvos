@@ -46,6 +46,35 @@ extension TVHomeFeedViewModel {
         }
     }
 
+    /// A video taken out of Watch Later or moved out of a playlist leaves that playlist's row, as it
+    /// leaves the open playlist (`PlaylistViewModel`).
+    func observeOwnPlaylistChanges() -> [Task<Void, Never>] {
+        [
+            observeNotifications(named: .watchLaterDidChange, for: self) { owner, note in
+                guard note.userInfo?["added"] as? Bool == false, let videoId = note.userInfo?["videoId"] as? String
+                else { return }
+                owner.removeFromRows(of: PlaylistInfo.watchLaterID) { $0.id == videoId }
+            },
+            observeNotifications(named: .playlistEntryDidLeave, for: self) { owner, note in
+                guard let playlistId = note.userInfo?["playlistId"] as? String,
+                    let entryToken = note.userInfo?["entryToken"] as? String
+                else { return }
+                // By its entry token: a playlist can hold a video twice.
+                owner.removeFromRows(of: playlistId) { $0.setVideoId == entryToken }
+            },
+        ]
+    }
+
+    private func removeFromRows(of playlistId: String, where leaves: (Video) -> Bool) {
+        let rows = ownSources.filter {
+            if case .playlist(let id, _) = $0 { return id == playlistId }
+            return false
+        }
+        guard !rows.isEmpty else { return }
+        for row in rows { sources.ownRows[row.id]?.videos.removeAll(where: leaves) }
+        recompose()
+    }
+
     private var ownSources: [HomeRowSource] {
         layout.rows.filter { $0.isOn && $0.source.kind == nil }.map(\.source)
     }

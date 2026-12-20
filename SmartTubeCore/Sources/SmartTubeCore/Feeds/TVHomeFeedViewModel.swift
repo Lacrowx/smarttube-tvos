@@ -344,6 +344,7 @@ public final class TVHomeFeedViewModel {
 
     private func observeFeedHideNotifications() {
         observerTasks += observeFeedHides(for: self) { owner, isHidden in owner.remove(where: isHidden) }
+        observerTasks += observeOwnPlaylistChanges()
         observerTasks.append(
             observeNotifications(named: .subscriptionsDidChange, for: self) { owner, note in
                 guard let id = note.userInfo?["channelId"] as? String else { return }
