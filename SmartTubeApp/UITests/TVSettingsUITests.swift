@@ -122,6 +122,42 @@ final class TVSettingsUITests: XCTestCase {
         }
     }
 
+    func testHomeLayoutLookOptionsChange() throws {
+        try openHomeLayout()
+        let featured = element("settings.showFeatured")
+        let before = featured.value as? String
+        for isChanged in [true, false] {
+            remote.press(.select, forDuration: 0.3)
+            let predicate = NSPredicate { _, _ in (featured.value as? String != before) == isChanged }
+            let change = XCTNSPredicateExpectation(predicate: predicate, object: nil)
+            XCTAssertEqual(XCTWaiter().wait(for: [change], timeout: 5), .completed, "Select did not switch Featured")
+        }
+
+        for (picker, option, direction) in [
+            ("settings.homeCardSize", "Large", XCUIRemote.Button.down),
+            ("settings.homeSeeAllPosition", "Start of Row", .down), ("settings.homeGridColumns", "6", .down),
+            // As they were, for the other tests.
+            ("settings.homeGridColumns", "4", .up), ("settings.homeSeeAllPosition", "End of Row", .up),
+            ("settings.homeCardSize", "Medium", .up),
+        ] {
+            try change(picker, to: option, with: direction)
+        }
+    }
+
+    func testInterfaceOptionsChange() throws {
+        open(.interface)
+        XCTAssertTrue(element("settings.themeRow").waitForExistence(timeout: 10), "No Interface page")
+        for (picker, option, direction) in [
+            ("settings.themeRow", "Light", XCUIRemote.Button.down), ("settings.accentColorPicker", "Red", .down),
+            ("settings.thumbnailStylePicker", "Compact", .down),
+            // As they were, for the other tests.
+            ("settings.thumbnailStylePicker", "Standard", .up), ("settings.accentColorPicker", "Default", .up),
+            ("settings.themeRow", "System", .up),
+        ] {
+            try change(picker, to: option, with: direction)
+        }
+    }
+
     func testAddsTopicToHomeAndRemovesIt() throws {
         try openHomeLayout()
         try focusRow("settings.addHomeTopic")
@@ -168,11 +204,37 @@ final class TVSettingsUITests: XCTestCase {
         }
     }
 
-    private func focusRow(_ identifier: String) throws {
-        for _ in 0..<15 where !focusedRow(identifier).exists { press(.down, in: app, timeout: 2) }
+    private func focusRow(_ identifier: String, with button: XCUIRemote.Button = .down) throws {
+        for _ in 0..<15 where !focusedRow(identifier).exists { press(button, in: app, timeout: 2) }
         guard focusedRow(identifier).exists else {
             try captureAndFail("The remote did not reach \(identifier)", in: app)
         }
+    }
+
+    /// Opens `picker`, chooses `option` and checks that the picker's row shows it.
+    private func change(_ picker: String, to option: String, with direction: XCUIRemote.Button) throws {
+        try focusRow(picker, with: direction)
+        remote.press(.select)
+        let choice = app.cells.containing(NSPredicate(format: "label == %@", option)).firstMatch
+        guard choice.waitForExistence(timeout: 5) else {
+            try captureAndFail("\(picker) did not open its options", in: app)
+        }
+        try choose(option)
+        let page = element(picker)
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "Choosing \(option) did not return to the page")
+        let chosen = app.cells.containing(NSPredicate(format: "label CONTAINS %@", option)).firstMatch
+        XCTAssertTrue(chosen.exists, "\(picker) does not show \(option)")
+    }
+
+    /// Picks `option` on a picker's page, where the current one has focus.
+    private func choose(_ option: String) throws {
+        let focused = app.cells.matching(NSPredicate(format: "hasFocus == true"))
+            .containing(NSPredicate(format: "label == %@", option)).firstMatch
+        for button in [XCUIRemote.Button.down, .down, .down, .up, .up, .up, .up] where !focused.exists {
+            press(button, in: app, timeout: 1)
+        }
+        guard focused.exists else { try captureAndFail("The remote did not reach \(option)", in: app) }
+        remote.press(.select)
     }
 
     private func pickUp(_ identifier: String) throws {
@@ -205,6 +267,16 @@ final class TVSettingsUITests: XCTestCase {
         XCTAssertTrue(
             element("settings.preferredAudioLanguageRow").waitForExistence(timeout: 10),
             "settings.preferredAudioLanguageRow must be on the Player page")
+    }
+
+    func testPlayerPickerOpensItsOptions() throws {
+        open(.player)
+        XCTAssertTrue(element("settings.preferredQualityPicker").waitForExistence(timeout: 10), "No Player page")
+        try focusRow("settings.preferredQualityPicker")
+        remote.press(.select)
+        XCTAssertTrue(
+            element("settings.preferredQualityPicker").waitForNonExistence(timeout: 5),
+            "The quality picker did not open its options")
     }
 
     func testPlaybackCheckShowsThisAppleTVAndCheckButton() {

@@ -15,6 +15,7 @@ extension Notification.Name {
 struct TVHomeView: View {
     /// How often Home was picked in the sidebar.
     let picks: Int
+    @Environment(\.cardDensity) private var density
     @Environment(AuthService.self) private var auth
     @Environment(TVHomeFeedViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
@@ -46,7 +47,7 @@ struct TVHomeView: View {
             ScrollView(.vertical) {
                 // The stack is its own scroll anchor: a view above it, even an empty one, added
                 // the scroll view's spacing and left a strip above the artwork.
-                LazyVStack(alignment: .leading, spacing: 40) {
+                LazyVStack(alignment: .leading, spacing: density.spacing) {
                     if !vm.feed.featured.isEmpty {
                         TVFeaturedView(
                             items: vm.feed.featured,

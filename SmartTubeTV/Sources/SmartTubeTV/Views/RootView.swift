@@ -22,6 +22,8 @@ public struct RootView: View {
                 .background(TVLongPressScrollStopper())
         }
         .tint(store.settings.accentColor.color)
+        .environment(\.accentChoice, store.settings.accentColor)
+        .environment(\.cardDensity, CardDensity(store.settings))
         .preferredColorScheme(store.settings.themeName.colorScheme)
         // Settings → Display Mode: the TV mode the app asks for, in menus and while playing.
         .onChange(of: store.settings.tvDisplayMode, initial: true) { _, mode in
@@ -76,6 +78,7 @@ struct MainTVTabView: View {
     @State private var settingsPath: [SettingsRoute] = []
     /// The one player presenter, for every tab.
     @State private var player = VideoPlayerPresenter()
+    @State private var focusReturn = TVSidebarFocusReturn()
     @Environment(SettingsStore.self) private var store
     @Environment(\.scenePhase) private var scenePhase
 
@@ -93,6 +96,9 @@ struct MainTVTabView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .sidebarAccountFooter()
+        .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.didUpdateNotification)) {
+            focusReturn.focusDidUpdate($0)
+        }
         .onChange(of: selectedTab) { old, _ in
             if old == .settings { resetSettings() }
         }
@@ -129,6 +135,7 @@ struct MainTVTabView: View {
         }
         #endif
         .presentsVideoPlayer(player)
+        .environment(\.sidebarFocusReturn, focusReturn)
     }
 
     /// The sidebar sets it on every click, also on the section already open.
@@ -137,6 +144,7 @@ struct MainTVTabView: View {
     }
 
     private func pick(_ section: AppSection) {
+        focusReturn.sectionPicked()
         if section == selectedTab, let closePages { return closePages() }
         picks[section, default: 0] += 1
         selectedTab = section
@@ -145,12 +153,8 @@ struct MainTVTabView: View {
     private func tab(_ section: AppSection) -> some TabContent<AppSection> {
         Tab(value: section, role: section == .search ? .search : nil) {
             if section == .settings {
-                NavigationStack(path: $settingsPath) { SettingsView() }
-                    .environment(
-                        \.openSettingsChoice, OpenSettingsChoiceAction { settingsPath.append(.choice($0)) }
-                    )
+                NavigationStack(path: $settingsPath) { SettingsView(path: $settingsPath) }
                     .id(settingsStackID)
-                    .toggleStyle(PlatterLabelToggleStyle())
             } else {
                 NavigationStack(path: path(for: section)) {
                     destination(for: section)
@@ -194,7 +198,7 @@ struct MainTVTabView: View {
         case .home: TVHomeView(picks: picks[.home, default: 0])
         case .search: TVSearchView()
         case .library(let section): LibraryView(section: section, picks: picks[.library(section), default: 0])
-        case .settings: SettingsView()
+        case .settings: SettingsView(path: $settingsPath)
         }
     }
 }

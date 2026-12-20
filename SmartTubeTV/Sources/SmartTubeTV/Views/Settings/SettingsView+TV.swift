@@ -115,7 +115,9 @@ extension SettingsView {
     /// A category's page, laid out like the top level: the category's symbol and name on the
     /// left (where you are), its options on the right. Back (Menu) returns to the categories.
     func tvCategoryPage(_ category: TVCategory) -> some View {
-        SettingsPageLayout(symbol: category.symbol) {
+        SettingsPageLayout(
+            symbol: category.symbol, sample: category == .interface ? AnyView(AppearanceSample()) : nil
+        ) {
             Text("Settings")
         } title: {
             Text(category.title)
@@ -169,6 +171,8 @@ extension SettingsView {
 /// on the right its rows. Back returns to the page before.
 struct SettingsPageLayout<Caption: View, Title: View, Content: View>: View {
     let symbol: String?
+    /// Takes the symbol's place: a drawing of what the page's settings change.
+    var sample: AnyView?
     @ViewBuilder let caption: Caption
     @ViewBuilder let title: Title
     @ViewBuilder let content: Content
@@ -176,7 +180,9 @@ struct SettingsPageLayout<Caption: View, Title: View, Content: View>: View {
     var body: some View {
         HStack(spacing: 80) {
             VStack(spacing: 40) {
-                if let symbol {
+                if let sample {
+                    sample
+                } else if let symbol {
                     Image(systemName: symbol)
                         .font(.system(size: 220, weight: .light))
                         .foregroundStyle(.secondary)
@@ -204,9 +210,10 @@ struct SettingsPageLayout<Caption: View, Title: View, Content: View>: View {
 extension SettingsPageLayout where Caption == Text {
     /// A page opened from a category's page.
     init(
-        category: SettingsView.TVCategory?, @ViewBuilder title: () -> Title, @ViewBuilder content: () -> Content
+        category: SettingsView.TVCategory?, sample: AnyView? = nil, @ViewBuilder title: () -> Title,
+        @ViewBuilder content: () -> Content
     ) {
-        self.init(symbol: category?.symbol) {
+        self.init(symbol: category?.symbol, sample: sample) {
             Text(category?.title ?? "Settings")
         } title: {
             title()

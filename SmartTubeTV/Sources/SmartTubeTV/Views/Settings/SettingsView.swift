@@ -20,8 +20,10 @@ public struct SettingsView: View {
     /// coming back re-locks Settings. Opening a category inside Settings does not.
     @State private var isUnlocked = false
     @State var parentalControlsSheetMode: ParentalControlsMode?
+    /// What the tab's stack has pushed.
+    @Binding private var path: [SettingsRoute]
 
-    public init() {}
+    init(path: Binding<[SettingsRoute]>) { _path = path }
 
     public var body: some View {
         Group {
@@ -31,7 +33,12 @@ public struct SettingsView: View {
                 tvSettingsRoot
             }
         }
-        .navigationDestination(for: SettingsRoute.self) { page(for: $0) }
+        .navigationDestination(for: SettingsRoute.self) { route in
+            // Not on the stack: in the sidebar's tabs, pages it pushes don't get its environment.
+            page(for: route)
+                .environment(\.openSettingsChoice, OpenSettingsChoiceAction { path.append(.choice($0)) })
+                .toggleStyle(PlatterLabelToggleStyle())
+        }
         // A PIN set during this visit doesn't lock the screen it was set on.
         .onChange(of: store.settings.settingsPINHash) { old, new in
             if old == nil, new != nil { isUnlocked = true }
@@ -169,6 +176,11 @@ public struct SettingsView: View {
             case .compact: return "Compact"
             }
         }
+
+        func apply(to settings: inout AppSettings) {
+            settings.compactThumbnails = self == .compact
+            settings.highResThumbnails = self == .highResolution
+        }
     }
 
     /// UI-only view over the two independent `compactThumbnails` / `highResThumbnails` flags.
@@ -178,10 +190,7 @@ public struct SettingsView: View {
                 if store.settings.compactThumbnails { return .compact }
                 return store.settings.highResThumbnails ? .highResolution : .standard
             },
-            set: { style in
-                store.settings.compactThumbnails = style == .compact
-                store.settings.highResThumbnails = style == .highResolution
-            }
+            set: { $0.apply(to: &store.settings) }
         )
     }
 
@@ -192,6 +201,7 @@ public struct SettingsView: View {
         ) { theme in
             Text(theme.title)
         }
+        .showingSample { theme in AppearanceSample { $0.themeName = theme } }
         .accessibilityIdentifier("settings.themeRow")
         SettingsPicker(
             "Accent Color", selection: $store.settings.accentColor, options: AppSettings.AccentColorChoice.allCases
@@ -202,10 +212,12 @@ public struct SettingsView: View {
                 choice.swatch
             }
         }
+        .showingSample { choice in AppearanceSample { $0.accentColor = choice } }
         .accessibilityIdentifier("settings.accentColorPicker")
         SettingsPicker("Thumbnails", selection: thumbnailStyle, options: ThumbnailStyle.allCases) { style in
             Text(style.title)
         }
+        .showingSample { style in AppearanceSample { style.apply(to: &$0) } }
         .accessibilityIdentifier("settings.thumbnailStylePicker")
     }
 

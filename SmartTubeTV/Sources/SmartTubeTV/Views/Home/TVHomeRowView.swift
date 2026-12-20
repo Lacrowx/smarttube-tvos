@@ -31,9 +31,11 @@ struct TVHomeRowView: View, Equatable {
 
     /// Recommended for You and topics go on without end: the rest is on their See All page.
     private static let maxVideos = 20
-    static let shortsCardWidth: CGFloat = 200
     static let horizontalInset: CGFloat = 80
-    static let cardSpacing: CGFloat = 40
+
+    @Environment(\.cardDensity) private var density
+    private var videoWidth: CGFloat { cardSize.videoWidth * density.scale }
+    private var shortsWidth: CGFloat { cardSize.shortsWidth * density.scale }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -51,11 +53,11 @@ struct TVHomeRowView: View, Equatable {
 
     private var strip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: Self.cardSpacing) {
+            HStack(alignment: .top, spacing: density.spacing) {
                 // Outside the lazy stack, which takes its height from its first card: See All has no
                 // text under it, and the videos' thumbnails shrank to fit.
                 if seeAllPosition == .start { seeAllCard }
-                LazyHStack(alignment: .top, spacing: Self.cardSpacing) {
+                LazyHStack(alignment: .top, spacing: density.spacing) {
                     cards
                     if seeAllPosition == .end { seeAllCard }
                 }
@@ -70,7 +72,7 @@ struct TVHomeRowView: View, Equatable {
     @ViewBuilder private var seeAllCard: some View {
         if let onSeeAll {
             TVSeeAllCard(isPortrait: row.kind == .shorts, action: onSeeAll)
-                .frame(width: row.kind == .shorts ? cardSize.shortsWidth : cardSize.videoWidth)
+                .frame(width: row.kind == .shorts ? shortsWidth : videoWidth)
                 .accessibilityIdentifier(AccessibilityID.homeRowSeeAll(row.id))
         }
     }
@@ -85,25 +87,25 @@ struct TVHomeRowView: View, Equatable {
         switch row.kind {
         case .playlists:
             ForEach(row.playlists) { playlist in
-                TVPlaylistCard(playlist: playlist, width: cardSize.videoWidth) { onSelectPlaylist(playlist) }
+                TVPlaylistCard(playlist: playlist, width: videoWidth) { onSelectPlaylist(playlist) }
             }
         case .shorts:
             ForEach(row.videos) { video in
                 ShortsCardView(video: video, deArrow: thumbnails.deArrow, onTap: { onSelectVideo(video) })
-                    .frame(width: cardSize.shortsWidth)
+                    .frame(width: shortsWidth)
                     .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
             }
         default:
             ForEach(Array(videos)) { video in
                 videoCard(video)
-                    .frame(width: cardSize.videoWidth)
+                    .frame(width: videoWidth)
             }
         }
     }
 
     private func videoCard(_ video: Video) -> some View {
         VideoCardView(
-            video: video, thumbnails: thumbnails, width: cardSize.videoWidth, onSelect: { onSelectVideo(video) }
+            video: video, thumbnails: thumbnails, width: videoWidth, onSelect: { onSelectVideo(video) }
         )
         .accessibilityIdentifier(AccessibilityID.videoCard(video.id))
     }
@@ -116,6 +118,7 @@ struct TVHomeRowView: View, Equatable {
 struct TVHomeRowHeader: View {
     let source: HomeRowSource
     var age: Binding<RecommendedAge>?
+    @Environment(\.cardDensity) private var density
 
     var body: some View {
         if let age {
@@ -133,7 +136,7 @@ struct TVHomeRowHeader: View {
 
     private var title: some View {
         source.title
-            .font(.title3.weight(.semibold))
+            .font(density.rowTitleFont)
             .lineLimit(1)
             .padding(.leading, TVHomeRowView.horizontalInset)
             .accessibilityAddTraits(.isHeader)
@@ -185,8 +188,8 @@ struct TVHomeGridLines: View {
             TVHomeNothingRecent(onAppear: onNearEnd)
         }
         VideoGridLines(
-            videos: row.videos, columns: columns, lineSpacing: 0, horizontalPadding: TVHomeRowView.horizontalInset,
-            onSelect: onSelectVideo,
+            videos: row.videos, columns: columns, lineSpacing: 0,
+            horizontalPadding: TVHomeRowView.horizontalInset, onSelect: onSelectVideo,
             onNearEnd: onNearEnd)
     }
 }
@@ -198,6 +201,7 @@ struct TVSeeAllCard: View {
     /// Shorts rows: a 9:16 tile.
     var isPortrait = false
     let action: () -> Void
+    @Environment(\.cardDensity) private var density
 
     var body: some View {
         Button(action: action) {
@@ -205,17 +209,18 @@ struct TVSeeAllCard: View {
                 .aspectRatio(isPortrait ? 9 / 16 : 16 / 9, contentMode: .fit)
                 .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                 .overlay {
-                    VStack(spacing: 12) {
+                    VStack(spacing: 12 * density.scale) {
                         Image(systemName: AppSymbol.seeAll)
-                            .font(.title)
+                            .font(density == .compact ? .headline : .title)
                         Text("See All")
-                            .font(.headline)
+                            .font(density == .compact ? density.titleFont : .headline)
                     }
                     .foregroundStyle(.secondary)
                 }
                 .focusedCardLift()
         }
         .buttonStyle(.borderless)
+        .returnsFocusFromSidebar()
     }
 }
 
@@ -225,6 +230,7 @@ struct TVPlaylistCard: View {
     let playlist: PlaylistInfo
     let width: CGFloat
     let action: () -> Void
+    @Environment(\.cardDensity) private var density
 
     var body: some View {
         Button(action: action) {
@@ -235,11 +241,11 @@ struct TVPlaylistCard: View {
                     .focusedCardLift()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.title)
-                        .font(.subheadline.weight(.medium))
+                        .font(density.titleFont)
                         .lineLimit(1)
                     if let count = playlist.videoCount {
                         Text("\(count) videos")
-                            .font(.caption)
+                            .font(density.detailFont)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -248,6 +254,7 @@ struct TVPlaylistCard: View {
             }
         }
         .buttonStyle(.borderless)
+        .returnsFocusFromSidebar()
         .accessibilityIdentifier(AccessibilityID.playlistCard(playlist.id))
     }
 

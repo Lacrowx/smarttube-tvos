@@ -8,6 +8,7 @@ struct ShortsCardView: View {
     /// Settings › DeArrow: community titles.
     var deArrow = false
     let onTap: () -> Void
+    @Environment(\.cardDensity) private var density
 
     /// Primary thumbnail URL: portrait oardefault.jpg when the API provided one
     /// (reelItemRenderer), landscape thumbnailURL otherwise.
@@ -28,12 +29,13 @@ struct ShortsCardView: View {
             VStack(alignment: .leading, spacing: 8) {
                 thumbnail.focusedCardLift()
                 VideoTitle(video: video, deArrow: deArrow)
-                    .font(.caption.weight(.medium))
+                    .font(density == .compact ? density.titleFont : .caption.weight(.medium))
                     .lineLimit(2, reservesSpace: true)
                     .clearsFocusedCardLift()
             }
         }
         .buttonStyle(.borderless)
+        .returnsFocusFromSidebar()
         .contextMenu { VideoActionsMenu(video: video, context: .short) }
     }
 

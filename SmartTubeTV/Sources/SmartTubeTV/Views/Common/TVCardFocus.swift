@@ -37,6 +37,7 @@ struct FocusRing: ViewModifier {
     let cornerRadius: CGFloat
     var scale: CGFloat = 1
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.accentChoice) private var accentChoice
 
     private static let lineWidth: CGFloat = 6
     /// How far it reaches outside the picture. The rest lies on the picture, so no gap opens
@@ -46,7 +47,7 @@ struct FocusRing: ViewModifier {
     func body(content: Content) -> some View {
         content.overlay {
             RoundedRectangle(cornerRadius: cornerRadius + Self.reach)
-                .strokeBorder(.primary, lineWidth: Self.lineWidth)
+                .strokeBorder(accentChoice.color ?? .primary, lineWidth: Self.lineWidth)
                 .padding(-Self.reach)
                 .scaleEffect(isFocused ? scale : 1)
                 .opacity(isFocused ? 1 : 0)

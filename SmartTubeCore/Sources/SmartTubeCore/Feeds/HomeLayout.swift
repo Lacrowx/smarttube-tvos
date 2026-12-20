@@ -93,6 +93,12 @@ public struct HomeLayout: Codable, Equatable, Sendable {
         rows.insert(Row(source: source), at: endsWithRecommended ? rows.count - 1 : rows.count)
     }
 
+    /// Adds a row, or turns it on when it is there already.
+    public mutating func show(_ source: HomeRowSource) {
+        add(source)
+        setOn(true, for: source)
+    }
+
     /// Removes one of the viewer's own rows.
     public mutating func remove(_ source: HomeRowSource) {
         guard source.kind == nil else { return }
@@ -137,8 +143,6 @@ extension AppSettings {
     /// Adds one of the viewer's own rows to Home (turning it on when it is there already) or
     /// removes it.
     public mutating func setOnHome(_ isOnHome: Bool, _ source: HomeRowSource) {
-        guard isOnHome else { return tvHomeLayout.remove(source) }
-        tvHomeLayout.add(source)
-        tvHomeLayout.setOn(true, for: source)
+        if isOnHome { tvHomeLayout.show(source) } else { tvHomeLayout.remove(source) }
     }
 }

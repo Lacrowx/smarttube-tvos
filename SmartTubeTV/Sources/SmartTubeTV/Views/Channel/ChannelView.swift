@@ -110,11 +110,9 @@ private struct ChannelPage: View {
                 // Lines of this stack, not a grid stack nested in it. One view for both filters: with
                 // one each, the stack took their first lines for the same one and kept the old.
                 let showsShorts = filter == .shorts
-                let compact = store.settings.compactThumbnails && !showsShorts
                 VideoGridLines(
                     videos: showsShorts ? vm.shorts : vm.displayedVideos, kind: showsShorts ? .shorts : .video(),
-                    // Compact cards bring their own padding.
-                    compact: compact, horizontalPadding: compact ? 0 : nil,
+                    horizontalPadding: nil,
                     onSelect: { showsShorts ? selectShort($0, from: vm.shorts) : player?.play($0) },
                     onNearEnd: showsShorts ? nil : { vm.loadMore() })
 

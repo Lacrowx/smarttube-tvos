@@ -13,6 +13,7 @@ struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>:
     private let options: [SelectionValue]
     private let optionLabel: (SelectionValue) -> OptionLabel
     private let title: Title
+    private var sample: ((SelectionValue) -> AnyView)?
     @Environment(\.openSettingsChoice) private var openChoice
     @Environment(\.settingsCategory) private var category
 
@@ -35,7 +36,8 @@ struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>:
                     category: category,
                     view: AnyView(
                         SettingsChoiceList(
-                            title: title, selection: $selection, options: options, optionLabel: optionLabel))))
+                            title: title, selection: $selection, options: options, optionLabel: optionLabel,
+                            sample: sample))))
         } label: {
             LabeledContent {
                 optionLabel(selection)
@@ -43,6 +45,13 @@ struct SettingsPicker<SelectionValue: Hashable, Title: View, OptionLabel: View>:
                 title.platterLabelColor()
             }
         }
+    }
+
+    /// Shows what an option looks like beside the options, while it has focus.
+    func showingSample(@ViewBuilder _ sample: @escaping (SelectionValue) -> some View) -> Self {
+        var picker = self
+        picker.sample = { AnyView(sample($0)) }
+        return picker
     }
 }
 
@@ -87,14 +96,15 @@ extension EnvironmentValues {
 // MARK: - SettingsChoiceList (tvOS)
 
 /// A `SettingsPicker`'s options on a page of their own, laid out like the category page it was
-/// opened from: the category's symbol and the setting's name on the left, the options on the
-/// right. The current option is ticked and focused first. Choosing one (even the current one)
+/// opened from: the category's symbol (or a sample of the focused option) and the setting's name on
+/// the left, the options on the right. The current option is ticked and focused first. Choosing one (even the current one)
 /// returns to the category page; so does Back, without a change.
 private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionLabel: View>: View {
     let title: Title
     @Binding var selection: SelectionValue
     let options: [SelectionValue]
     let optionLabel: (SelectionValue) -> OptionLabel
+    let sample: ((SelectionValue) -> AnyView)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.settingsCategory) private var category
@@ -105,16 +115,18 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
         title: Title,
         selection: Binding<SelectionValue>,
         options: [SelectionValue],
-        optionLabel: @escaping (SelectionValue) -> OptionLabel
+        optionLabel: @escaping (SelectionValue) -> OptionLabel,
+        sample: ((SelectionValue) -> AnyView)?
     ) {
         self.title = title
         _selection = selection
         self.options = options
         self.optionLabel = optionLabel
+        self.sample = sample
     }
 
     var body: some View {
-        SettingsPageLayout(category: category) {
+        SettingsPageLayout(category: category, sample: sample?(focusedOption ?? selection)) {
             title
         } content: {
             Form {

@@ -12,6 +12,7 @@ struct TVCardGrid<Item: Identifiable, Card: View>: View {
     let card: (Item, CGFloat) -> Card
 
     @State private var width: CGFloat = 0
+    @Environment(\.cardDensity) private var density
 
     init(
         items: [Item], columns: Int, onNearEnd: (() -> Void)? = nil,
@@ -24,13 +25,13 @@ struct TVCardGrid<Item: Identifiable, Card: View>: View {
     }
 
     private var cardWidth: CGFloat {
-        max((width - videoGridRowSpacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
+        max((width - density.spacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
     }
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: videoGridRowSpacing) {
+        LazyVStack(alignment: .leading, spacing: density.spacing) {
             ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { start in
-                HStack(alignment: .top, spacing: videoGridRowSpacing) {
+                HStack(alignment: .top, spacing: density.spacing) {
                     ForEach(items[start..<min(start + columns, items.count)]) { card($0, cardWidth) }
                 }
                 .focusSection()
@@ -82,6 +83,7 @@ struct TVChannelCard: View {
             .frame(width: width)
         }
         .buttonStyle(LiftWhenFocused())
+        .returnsFocusFromSidebar()
         .accessibilityIdentifier(AccessibilityID.channelCard(channel.id))
     }
 }

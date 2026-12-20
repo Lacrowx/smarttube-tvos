@@ -144,6 +144,65 @@ final class TVFocusChainUITests: XCTestCase {
         XCTAssertTrue(app.sidebarItem(.settings).exists, "The sidebar must open on the section that is open")
     }
 
+    /// Right out of the sidebar goes back to the card Left came from, also deep in the grid.
+    func testRightFromSidebarReturnsToTheSameCard() throws {
+        _ = try moveDownToFirstVideoCard()
+        let card = app.focusedElement(prefix: "video.card.")
+        for line in 1...4 {
+            press(.down, in: app)
+            XCTAssertTrue(card.waitForExistence(timeout: 5), "Down reached no card on line \(line)")
+            var before = card.identifier
+            while press(.left, in: app, timeout: 2), card.exists { before = card.identifier }
+            XCTAssertNotNil(app.focusedSidebarSection, "Left did not open the sidebar")
+            remote.press(.right)
+            XCTAssertTrue(app.sidebarItem(.home).waitForNonExistence(timeout: 5), "Right did not close the sidebar")
+            XCTAssertTrue(
+                app.focusedElement(before).waitForExistence(timeout: 5), "Right led to another card on line \(line)")
+        }
+    }
+
+    /// Add to Home asks where the new row goes; Back adds nothing.
+    func testAddToHomeAsksForThePlace() throws {
+        _ = try moveDownToFirstVideoCard()
+        remote.press(.select, forDuration: 1)
+        let openChannel = app.cells.containing(NSPredicate(format: "label == 'Open Channel'"))
+            .matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        for _ in 0..<6 where !openChannel.waitForExistence(timeout: 1) { remote.press(.down) }
+        remote.press(.select)
+        let button = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == 'home.addToHomeButton'")).firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 20), "The channel page has no Add to Home")
+        let focusedButton = app.focusedElement("home.addToHomeButton")
+        for _ in 0..<12 where !focusedButton.exists { press(.right, in: app, timeout: 1) }
+        guard focusedButton.exists else { try captureAndFail("Right did not reach Add to Home", in: app) }
+        if button.label == "On Home" { remote.press(.select) }
+
+        let row = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'settings.homeRow.channel.'")).firstMatch
+        let recommended = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == 'settings.homeRow.recommended'")).firstMatch
+        remote.press(.select)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Add to Home did not show the rows")
+        remote.press(.menu)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "Back did not close the rows")
+        XCTAssertEqual(button.label, "Add to Home", "Back added the channel")
+
+        remote.press(.select)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Add to Home did not show the rows again")
+        XCTAssertLessThan(row.frame.minY, recommended.frame.minY)
+        remote.press(.down)
+        let isLast = NSPredicate { _, _ in row.frame.minY > recommended.frame.minY }
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: isLast, object: nil)], timeout: 5), .completed,
+            "Down did not move the new row")
+        remote.press(.select)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "Select did not close the rows")
+        XCTAssertEqual(button.label, "On Home", "Select did not add the channel")
+        remote.press(.select)
+        XCTAssertTrue(
+            app.buttons["Add to Home"].firstMatch.waitForExistence(timeout: 5), "Select did not take the channel off")
+    }
+
     func testAccountBelowTheSectionsOpensSignIn() throws {
         try openSidebar(in: app)
         let account = app.focusedElement("sidebar.account")

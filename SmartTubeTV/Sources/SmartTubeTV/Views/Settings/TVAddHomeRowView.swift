@@ -171,11 +171,12 @@ private struct HomeTopicForm: View {
 struct AddToHomeButton: View {
     let source: HomeRowSource
     @Environment(SettingsStore.self) private var store
+    @State private var isChoosingPlace = false
 
     var body: some View {
         let isOnHome = store.settings.isOnHome(source)
         Button {
-            store.settings.setOnHome(!isOnHome, source)
+            if isOnHome { store.settings.setOnHome(false, source) } else { isChoosingPlace = true }
         } label: {
             Label(
                 isOnHome ? "On Home" : "Add to Home",
@@ -189,5 +190,38 @@ struct AddToHomeButton: View {
         .secondaryActionButtonStyle()
         .accessibilityHint(isOnHome ? "Remove from Home" : "Add to Home")
         .accessibilityIdentifier(AccessibilityID.addToHomeButton)
+        .sheet(isPresented: $isChoosingPlace) {
+            AddToHomeSheet(source: source, layout: store.settings.tvHomeLayout)
+        }
+    }
+}
+
+/// Where the new row goes among Home's rows. Back leaves Home as it was.
+private struct AddToHomeSheet: View {
+    let source: HomeRowSource
+    @Environment(SettingsStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var layout: HomeLayout
+
+    init(source: HomeRowSource, layout: HomeLayout) {
+        self.source = source
+        var layout = layout
+        layout.show(source)
+        _layout = State(initialValue: layout)
+    }
+
+    var body: some View {
+        VStack(spacing: 40) {
+            Text("Add to Home")
+                .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            HomeLayoutEditor(layout: $layout, placing: source) {
+                store.settings.tvHomeLayout = layout
+                dismiss()
+            }
+        }
+        .padding(50)
+        // The sheet fits its content, and a Form has no size of its own.
+        .frame(width: 1000, height: 860)
     }
 }
