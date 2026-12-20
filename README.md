@@ -9,7 +9,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 
 [![Release](https://img.shields.io/github/v/release/Lacrowx/smarttube-tvos?label=release&color=7b3f98)](https://github.com/Lacrowx/smarttube-tvos/releases/latest)
 [![CI](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml/badge.svg?branch=dev)](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml)
-[![tvOS 26.6+](https://img.shields.io/badge/tvOS-26.6%2B-black?logo=apple)](#install)
+[![tvOS 27+](https://img.shields.io/badge/tvOS-27%2B-black?logo=apple)](#install)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 [Install](#install) · [Features](#features) · [Screenshots](#screenshots) · [Updates](#updates) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/Lacrowx/smarttube-tvos/discussions)
@@ -92,7 +92,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 
 ## Install
 
-You need an Apple TV with **tvOS 26.6 or later** and an Apple ID; a free one is enough. 4K needs an
+You need an Apple TV with **tvOS 27 or later** and an Apple ID; a free one is enough. 4K needs an
 Apple TV 4K. SmartTube is not in the App Store, so you install it yourself, in one of two ways.
 
 ### With atvloadly (recommended)
@@ -123,7 +123,7 @@ Other sideloading tools can use the unsigned `SmartTube-<version>.ipa` from the
 <details>
 <summary>Build it yourself and install it with a free Apple ID</summary>
 
-1. Clone the repository and open the workspace in Xcode 26.6 or later:
+1. Clone the repository and open the workspace in Xcode 27 or later:
    ```bash
    git clone https://github.com/Lacrowx/smarttube-tvos
    cd smarttube-tvos

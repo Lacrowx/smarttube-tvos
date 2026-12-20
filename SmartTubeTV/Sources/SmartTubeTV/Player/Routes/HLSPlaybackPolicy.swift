@@ -49,7 +49,7 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
     /// reports no VP9 decoder; with it, Apple TV 4K plays YouTube's VP9 HLS variants at 2160p
     /// (measured: 3840×2160, 0 dropped frames). `AVURLAsset.isPlayableExtendedMIMEType` still
     /// says `false` for `vp09` afterwards, so it is not used as a gate. The availability check
-    /// always passes in the app (tvOS 26.6); it is there for the package's lower minimum.
+    /// always passes in the app (tvOS 27); it is there for the package's lower minimum.
     @MainActor static let vp9DecoderAvailable: Bool = {
         if #available(tvOS 26.2, *) {
             VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
