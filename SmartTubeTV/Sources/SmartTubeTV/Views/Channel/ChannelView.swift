@@ -246,19 +246,19 @@ private struct ChannelPage: View {
         }
     }
 
-    /// The channel art, full width; the background extension carries it to the screen edges,
-    /// and it fades into the page below.
+    /// The channel art, out to the screen's edges; it fades into the page below.
     private func channelBanner(_ url: URL) -> some View {
         AsyncImage(url: url) { image in
             image.resizable().scaledToFill()
         } placeholder: {
             Color.clear
         }
-        .frame(height: 300)
+        .frame(height: 360)
         .frame(maxWidth: .infinity)
         .clipped()
-        .backgroundExtensionEffect()
         .fadesIntoPage(fadeStart: 0.6)
+        .padding(.horizontal, -TVHomeRowView.horizontalInset)
+        .padding(.top, -60)
         .accessibilityHidden(true)
     }
 
