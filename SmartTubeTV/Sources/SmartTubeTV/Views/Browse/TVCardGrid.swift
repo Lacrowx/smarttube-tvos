@@ -62,6 +62,7 @@ struct TVChannelCard: View {
     let channel: Channel
     let width: CGFloat
     let action: () -> Void
+    @Environment(\.cardDensity) private var density
 
     var body: some View {
         Button(action: action) {
@@ -70,11 +71,11 @@ struct TVChannelCard: View {
                     .modifier(FocusRing(cornerRadius: width / 2))
                 VStack(spacing: 2) {
                     Text(channel.title.isEmpty ? String(localized: "Unknown channel") : channel.title)
-                        .font(.subheadline.weight(.medium))
+                        .font(density.titleFont)
                         .lineLimit(1)
                     if let subscribers = channel.subscriberCount {
                         Text(subscribers)
-                            .font(.caption)
+                            .font(density.detailFont)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
