@@ -56,6 +56,8 @@ struct TVCardGrid<Item: Identifiable, Card: View>: View {
 
 /// A channel as a card: its picture in a circle, its name and subscribers.
 struct TVChannelCard: View {
+    static let columns = 6
+
     let channel: Channel
     let width: CGFloat
     let action: () -> Void
@@ -65,7 +67,7 @@ struct TVChannelCard: View {
             VStack(spacing: 12) {
                 AvatarImage(url: channel.thumbnailURL, size: width)
                 VStack(spacing: 2) {
-                    Text(channel.title)
+                    Text(channel.title.isEmpty ? String(localized: "Unknown channel") : channel.title)
                         .font(.subheadline.weight(.medium))
                         .lineLimit(1)
                     if let subscribers = channel.subscriberCount {

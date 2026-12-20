@@ -15,7 +15,6 @@ struct TVSearchView: View {
 
     private static let keystrokeDebounce: Duration = .milliseconds(600)
     private static let historySuggestionCount = 5
-    private static let channelColumns = 6
 
     var body: some View {
         @Bindable var vm = vm
@@ -94,7 +93,7 @@ struct TVSearchView: View {
 
     private func channelResults(loadsMore: Bool) -> some View {
         TVCardGrid(
-            items: vm.channels, columns: Self.channelColumns, onNearEnd: loadsMore ? { vm.loadMore() } : nil
+            items: vm.channels, columns: TVChannelCard.columns, onNearEnd: loadsMore ? { vm.loadMore() } : nil
         ) { channel, width in
             TVChannelCard(channel: channel, width: width) { navigate?(.channel(id: channel.id)) }
         }
