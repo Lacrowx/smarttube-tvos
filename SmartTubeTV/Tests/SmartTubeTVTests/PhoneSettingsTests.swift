@@ -20,7 +20,7 @@ struct PhoneSettingsTests {
     func everySettingComesBack() {
         var settings = AppSettings()
         settings.deArrowEnabled = true
-        let all = PhoneSetting.sections(for: settings) + [PhoneSetting.homeLook]
+        let all = PhoneSetting.sections(for: settings) + [PhoneSetting.homeLook(for: settings)]
         for setting in all.flatMap(\.settings) {
             for option in 0..<(setting.options?.count ?? 2) {
                 var changed = settings

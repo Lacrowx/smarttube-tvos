@@ -49,7 +49,7 @@ extension PhoneSetting {
         ]
     }
 
-    static var homeLook: Section {
+    static func homeLook(for settings: AppSettings) -> Section {
         Section(
             title: String(localized: "Home Layout"),
             settings: [

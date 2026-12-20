@@ -44,7 +44,7 @@ struct PhoneSettings: Encodable {
 
     @MainActor init(_ settings: AppSettings) {
         sections = PhoneSetting.sections(for: settings).map { Section($0, of: settings) }
-        homeLook = Section(PhoneSetting.homeLook, of: settings)
+        homeLook = Section(PhoneSetting.homeLook(for: settings), of: settings)
         // Hide Shorts takes the Shorts row off Home, so it isn't here either.
         homeRows = settings.tvHomeLayout.rows
             .filter { !(settings.hideShorts && $0.source == .builtIn(.shorts)) }
@@ -118,7 +118,7 @@ enum PhoneSettingsChange: Decodable {
         }
         switch self {
         case .set(let id, let value):
-            let all = PhoneSetting.sections(for: settings) + [PhoneSetting.homeLook]
+            let all = PhoneSetting.sections(for: settings) + [PhoneSetting.homeLook(for: settings)]
             guard let setting = all.flatMap(\.settings).first(where: { $0.id == id }),
                 (0..<(setting.options?.count ?? 2)).contains(value)
             else { return }
