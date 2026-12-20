@@ -60,6 +60,7 @@ public final class PlaylistViewModel {
     private let api: any InnerTubeAPIProtocol
     private let queueLoader: any QueuedPlaylistLoader
     private var watchLaterObserver: Task<Void, Never>?
+    private var movedVideosObserver: Task<Void, Never>?
 
     public init(
         api: any InnerTubeAPIProtocol,
@@ -68,6 +69,7 @@ public final class PlaylistViewModel {
         self.api = api
         self.queueLoader = queueLoader
         observeWatchLater()
+        observeMovedVideos()
     }
 
     /// Back on the page the list stays, and so does a next page still loading; the queue is read
@@ -172,6 +174,16 @@ public final class PlaylistViewModel {
                 let videoId = note.userInfo?["videoId"] as? String
             else { return }
             owner.list.removeVideos { $0.id == videoId }
+        }
+    }
+
+    /// By its entry token: a playlist can hold a video twice.
+    private func observeMovedVideos() {
+        movedVideosObserver = observeNotifications(named: .playlistEntryDidLeave, for: self) { owner, note in
+            guard note.userInfo?["playlistId"] as? String == owner.playlistId,
+                let entryToken = note.userInfo?["entryToken"] as? String
+            else { return }
+            owner.list.removeVideos { $0.setVideoId == entryToken }
         }
     }
 }

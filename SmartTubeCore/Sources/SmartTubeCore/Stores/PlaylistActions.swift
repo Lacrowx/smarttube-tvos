@@ -78,6 +78,10 @@ public struct PlaylistActions {
                 try await api.removeFromPlaylist(playlistId: source, setVideoId: entryToken)
                 if source == PlaylistInfo.watchLaterID {
                     watchLater.markRemoved(video.id, entryToken: entryToken)
+                } else {
+                    NotificationCenter.default.post(
+                        name: .playlistEntryDidLeave, object: nil,
+                        userInfo: ["playlistId": source, "entryToken": entryToken])
                 }
             }
             let title = String(localized: "Added to Playlist")
