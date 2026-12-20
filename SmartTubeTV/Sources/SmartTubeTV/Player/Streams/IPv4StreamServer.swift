@@ -5,8 +5,8 @@ import os
 
 private let serverLog = Logger(subsystem: appSubsystem, category: "IPv4Stream")
 
-/// Loads an HLS stream's segments over IPv4 for AVPlayer, which would take IPv6 and be refused
-/// (`InnerTubeAPI.playsOnlyOverIPv4`). A segment is passed on while it arrives, so AVPlayer still
+/// Loads a stream's segments or files over IPv4 for AVPlayer, which would take IPv6 and be refused
+/// (`InnerTubeAPI.playsOnlyOverIPv4`). They are passed on while they arrive, so AVPlayer still
 /// measures the real speed and picks the quality by it.
 final class IPv4StreamServer: StreamHelper {
     private static let streamHostSuffix = ".googlevideo.com"
@@ -26,7 +26,7 @@ final class IPv4StreamServer: StreamHelper {
 
     // MARK: Addresses
 
-    /// `segment` as this server serves it: `https://host/path` becomes `http://127.0.0.1:port/host/path`.
+    /// `segment`, or a whole file, as this server serves it: `https://host/path` becomes `http://127.0.0.1:port/host/path`.
     /// What isn't on a stream server (subtitles) stays as it is.
     func address(of segment: URL) -> URL {
         URL(string: localized(playlist: segment.absoluteString)) ?? segment

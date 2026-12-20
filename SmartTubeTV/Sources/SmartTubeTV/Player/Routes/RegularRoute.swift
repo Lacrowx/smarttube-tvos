@@ -16,7 +16,7 @@ struct RegularRoute: StreamRoute {
         let policy = HLSPlaybackPolicy.webPage
         // The master playlist also for a chosen quality: the variant playlists leave out the
         // alternate audio, and play silent. Hints on the item set the quality.
-        let segmentServer = await context.segmentServer(for: playlist, policy: policy)
+        let segmentServer = await context.streamServer(for: playlist, headers: policy.headers)
         let (asset, proxy) = policy.makeAsset(url: playlist, segmentServer: segmentServer)
         let item = AVPlayerItem(asset: asset)
         // Half a second of a low-bitrate variant is less than one segment, so the first frame comes

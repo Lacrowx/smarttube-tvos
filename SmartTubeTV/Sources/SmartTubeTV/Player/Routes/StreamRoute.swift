@@ -35,11 +35,12 @@ struct RouteContext {
         .resolve(source: source, isHLS: true, allowsVP9: allowsVP9, allowsHDR: AVPlayer.eligibleForHDRPlayback)
     }
 
-    /// What loads the segments of `playlist`, played with `policy`; nil when AVPlayer can.
+    /// What loads the segments of the playlist at `stream`, or that file and the others of its answer,
+    /// with `headers`; nil when AVPlayer can.
     @MainActor
-    func segmentServer(for playlist: URL, policy: HLSPlaybackPolicy) async -> IPv4StreamServer? {
-        guard await api.playsOnlyOverIPv4(playlist) else { return nil }
-        let server = IPv4StreamServer(headers: policy.headers, http: environment.http)
+    func streamServer(for stream: URL, headers: StreamHeaders) async -> IPv4StreamServer? {
+        guard await api.playsOnlyOverIPv4(stream) else { return nil }
+        let server = IPv4StreamServer(headers: headers, http: environment.http)
         return await server.start() ? server : nil
     }
 }
@@ -61,6 +62,7 @@ final class PreparedStream {
 
     /// What serves the item; stopped when the load lets go of the stream.
     let helper: (any StreamHelper)?
+    var ipv4Server: IPv4StreamServer? { helper as? IPv4StreamServer }
     /// The item itself starts at the load's resume position, so nothing seeks there afterwards.
     let startsAtResumePosition: Bool
 
@@ -97,6 +99,4 @@ protocol StreamHelper: AnyObject {
 
 extension WebMRemuxServer: StreamHelper {}
 
-extension InMemoryPlaylistLoader: StreamHelper {
-    func stop() {}
-}
+extension InMemoryPlaylistLoader: StreamHelper {}

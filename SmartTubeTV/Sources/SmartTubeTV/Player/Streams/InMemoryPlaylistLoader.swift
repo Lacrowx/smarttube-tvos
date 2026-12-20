@@ -1,6 +1,7 @@
 /// Serves app-generated HLS playlists (see `DASHToHLS`) to AVFoundation. The media segments
 /// they list stay https:// byte ranges that AVPlayer fetches natively (AVAssetResourceLoader
-/// cannot serve HLS segment data), the scrub previews' once their turn comes (`ScrubPreviews`).
+/// cannot serve HLS segment data) or from `IPv4StreamServer` where it can't, the scrub previews'
+/// once their turn comes (`ScrubPreviews`).
 
 import AVFoundation
 import Foundation
@@ -11,11 +12,15 @@ final class InMemoryPlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, @un
 
     /// Immutable after init.
     private let playlists: [String: Data]
+    private let segmentServer: IPv4StreamServer?
     private let previewSegments = PreviewSegmentRedirector()
 
-    init(playlists: [String: String]) {
-        self.playlists = playlists.mapValues { Data($0.utf8) }
+    init(playlists: [String: String], segmentServer: IPv4StreamServer?) {
+        self.playlists = playlists.mapValues { Data((segmentServer?.localized(playlist: $0) ?? $0).utf8) }
+        self.segmentServer = segmentServer
     }
+
+    func stop() { segmentServer?.stop() }
 
     /// The master playlist text (`master.m3u8`), for Stats for Nerds.
     var multivariantPlaylist: String? { playlists["master.m3u8"].flatMap { String(bytes: $0, encoding: .utf8) } }
@@ -40,7 +45,7 @@ final class InMemoryPlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, @un
         if let segment = ScrubPreviews.segment(of: url),
             let realURL = URL(string: "https" + segment.absoluteString.dropFirst(Self.scheme.count))
         {
-            previewSegments.redirect(loadingRequest, to: realURL)
+            previewSegments.redirect(loadingRequest, to: segmentServer?.address(of: realURL) ?? realURL)
             return true
         }
         guard let data = playlists[url.lastPathComponent] else { return false }

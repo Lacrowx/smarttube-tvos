@@ -25,7 +25,7 @@ struct CompositionSwitchTests {
     }
 
     private func result(_ format: VideoFormat?, in info: PlayerInfo) -> String {
-        switch CompositionSwitch(to: format, in: info, prefersH264: true) {
+        switch CompositionSwitch(to: format, in: info, prefersH264: true, server: nil) {
         case .files(let files): files.video.lastPathComponent
         case .stalls: "stalls"
         case .missing(let reason): reason

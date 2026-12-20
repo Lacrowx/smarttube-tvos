@@ -63,7 +63,7 @@ extension PlaybackViewModel {
         }
         let policy = hlsPolicy(of: load)
         // The same stream again, so what loads its segments goes on.
-        let segmentServer = load.stream?.helper as? IPv4StreamServer
+        let segmentServer = load.stream?.ipv4Server
         let (asset, proxy) = policy.makeAsset(url: playlist, segmentServer: segmentServer)
         let item = AVPlayerItem(asset: asset)
         item.capQuality(at: policy.cappedHeight(requested: height))
@@ -109,7 +109,9 @@ extension PlaybackViewModel {
 
     private func switchFiles(of load: PlaybackSession, to format: VideoFormat?, seekTo time: TimeInterval) async {
         guard let info = load.playerInfo else { return }
-        switch CompositionSwitch(to: format, in: info, prefersH264: settings.prefersH264Formats) {
+        switch CompositionSwitch(
+            to: format, in: info, prefersH264: settings.prefersH264Formats, server: load.stream?.ipv4Server)
+        {
         case .files(let files):
             await compose(files, of: load, seekTo: time)
         case .stalls:

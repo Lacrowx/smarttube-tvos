@@ -166,14 +166,22 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
         return (body, response)
     }
 
-    /// Sends the body in two pieces.
+    /// Sends the body, or the part of it the request asks for, in two pieces.
     func streamOverIPv4(_ request: URLRequest) throws -> StreamedResponse {
         guard let url = request.url else { throw URLError(.badURL) }
-        let (status, body) = lock.withLock {
+        var (status, body) = lock.withLock {
             receivedOverIPv4.append(request)
             return answers[url] ?? (404, Data())
         }
-        let fields = ["Content-Type": "video/mp2t", "Content-Length": "\(body.count)"]
+        let type = ["mp4": "video/mp4", "m4a": "audio/mp4"][url.pathExtension] ?? "video/mp2t"
+        var fields = ["Content-Type": type, "Accept-Ranges": "bytes"]
+        if case .partial(let range) = ByteRange.resolve(
+            request.value(forHTTPHeaderField: "Range"), length: body.count)
+        {
+            fields["Content-Range"] = "bytes \(range.lowerBound)-\(range.upperBound)/\(body.count)"
+            body = Data(body[range])
+        }
+        fields["Content-Length"] = "\(body.count)"
         guard let head = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: fields) else {
             throw URLError(.badServerResponse)
         }

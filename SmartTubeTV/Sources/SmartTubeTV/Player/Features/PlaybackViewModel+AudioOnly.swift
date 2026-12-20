@@ -9,6 +9,8 @@ struct AudioOnlyStream {
     let url: URL
     /// Serves a rendition of YouTube's HLS stream (the asset holds it weakly).
     let proxy: YTHLSProxyLoader?
+    /// Serves a file AVPlayer can't load itself.
+    var server: IPv4StreamServer?
 }
 
 // MARK: - Audio-Only Playback Mode
@@ -72,7 +74,7 @@ extension PlaybackViewModel {
         if let hls = load.stream?.hls, let manifest = hls.servedPlaylist,
             let url = hlsAudioRenditionURL(in: manifest, for: load.audio.selectedAudioTrack),
             let (asset, proxy) = hls.policy.makeAudioRenditionAsset(
-                url: url, segmentServer: load.stream?.helper as? IPv4StreamServer)
+                url: url, segmentServer: load.stream?.ipv4Server)
         {
             let stream = AudioOnlyStream(url: url, proxy: proxy)
             if await tryLoadAudio(asset, of: stream, for: load, seekTo: seekTime, liveToggle: liveToggle) { return }
@@ -105,9 +107,12 @@ extension PlaybackViewModel {
         _ url: URL, userAgent: String, for load: PlaybackSession, seekTo seekTime: TimeInterval = 0,
         liveToggle: Bool = false
     ) async -> Bool {
-        await tryLoadAudio(
-            AVURLAsset(url: url, options: StreamHeaders(userAgent: userAgent).assetOptions),
-            of: AudioOnlyStream(url: url, proxy: nil), for: load, seekTo: seekTime, liveToggle: liveToggle)
+        let headers = StreamHeaders(userAgent: userAgent)
+        let server = await routeContext.streamServer(for: url, headers: headers)
+        return await tryLoadAudio(
+            AVURLAsset(url: server?.address(of: url) ?? url, options: headers.assetOptions),
+            of: AudioOnlyStream(url: url, proxy: nil, server: server), for: load, seekTo: seekTime,
+            liveToggle: liveToggle)
     }
 
     /// Checks that `asset` plays and replaces the current player item with it. Returns `true` on success.

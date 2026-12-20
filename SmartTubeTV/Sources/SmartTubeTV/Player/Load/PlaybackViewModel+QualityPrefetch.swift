@@ -15,7 +15,7 @@ extension PlaybackViewModel {
             }
         } else if settings.preferredQuality != .auto {
             load.run(.prefetch, priority: .utility) { [weak self] in
-                await self?.prefetchPreferredQualityTracks(info: info)
+                await self?.prefetchPreferredQualityTracks(for: load, info: info)
             }
         }
     }
@@ -51,14 +51,14 @@ extension PlaybackViewModel {
             playerLog.notice(
                 "⚡ [prefetch] playerInfo upgraded to AndroidVR (\(vrFormats.count) formats) — quality switches skip 403 recovery"
             )
-            await prefetchPreferredQualityTracks(info: vrInfo)
+            await prefetchPreferredQualityTracks(for: load, info: vrInfo)
         } catch {
             playerLog.notice("[prefetch] background AndroidVR fetch failed: \(error)")
         }
     }
 
     /// A cache hit saves the CDN round-trip on the first quality tap.
-    private func prefetchPreferredQualityTracks(info: PlayerInfo) async {
+    private func prefetchPreferredQualityTracks(for load: PlaybackSession, info: PlayerInfo) async {
         guard settings.preferredQuality != .auto,
             let maxH = settings.preferredQuality.maxHeight
         else { return }
@@ -69,7 +69,9 @@ extension PlaybackViewModel {
             )?.url,
             let audioURL = info.bestAdaptiveAudioURL
         else { return }
-        let files = CompositionFiles(video: videoURL, audio: audioURL, userAgent: InnerTubeClients.iOS.userAgent)
+        let files = CompositionFiles(
+            video: videoURL, audio: audioURL, userAgent: InnerTubeClients.iOS.userAgent, server: load.stream?.ipv4Server
+        )
         do {
             try await files.loadTracks(timeout: .seconds(60), cached: true, in: environment)
             playerLog.notice("⚡ [prefetch] tracks cached for \(maxH)p: \(files.logDescription)")

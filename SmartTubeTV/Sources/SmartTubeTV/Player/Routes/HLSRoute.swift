@@ -20,7 +20,7 @@ struct HLSRoute: StreamRoute {
             requested: load.quality.effectiveQuality(preferred: context.settings.preferredQuality).maxHeight)
         let url = streamURL(variants: variants, areCached: fromCache, policy: policy, height: height)
 
-        let segmentServer = await context.segmentServer(for: playlist, policy: policy)
+        let segmentServer = await context.streamServer(for: playlist, headers: policy.headers)
         // AVFoundation's native HLS sends our user agent on playlist and segment requests.
         let (asset, proxy) = policy.makeAsset(url: url, segmentServer: segmentServer)
         let item = AVPlayerItem(asset: asset)

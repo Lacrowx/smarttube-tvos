@@ -15,7 +15,8 @@ struct CompositionRoute: StreamRoute {
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
         let profile = attempt.profile
         // The files are signed for the client that answered: fetch them with its user agent.
-        let files = CompositionFiles(video: video, audio: audio, userAgent: profile.userAgent)
+        let server = await context.streamServer(for: video, headers: StreamHeaders(userAgent: profile.userAgent))
+        let files = CompositionFiles(video: video, audio: audio, userAgent: profile.userAgent, server: server)
         load.logStep("[\(attempt)] composing \(files.logDescription)")
         if video.absoluteString.contains("rqh=1") || video.absoluteString.contains("/rqh/1") {
             guard profile.exemptFromRqh else { throw StreamUnavailable("rqh=1, and \(profile.name) is not exempt") }
@@ -29,7 +30,8 @@ struct CompositionRoute: StreamRoute {
         let composition = try await files.composition(timeout: timeout, in: context.environment)
         return PreparedStream(
             item: AVPlayerItem(asset: composition), route: route, info: info, url: video,
-            formats: load.quality.richerMenu(PlaybackQualityManager.deduplicatedVideoFormats(info.formats)))
+            formats: load.quality.richerMenu(PlaybackQualityManager.deduplicatedVideoFormats(info.formats)),
+            helper: server)
     }
 
     /// Throws unless the CDN delivers the start of an rqh=1 video file, where its track list is. It
@@ -39,7 +41,8 @@ struct CompositionRoute: StreamRoute {
         var request = URLRequest(url: files.video, timeoutInterval: PlaybackTuning.rqhProbeTimeout / .seconds(1))
         request.setHeaders(StreamHeaders(userAgent: files.userAgent))
         request.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
-        let response = try? await environment.http.data(for: request, over: .probe).1
+        let connections: MediaConnections = files.server == nil ? .probe : .ipv4
+        let response = try? await environment.http.data(for: request, over: connections).1
         guard let status = (response as? HTTPURLResponse)?.statusCode else {
             throw StreamUnavailable("rqh=1 probe: no answer in time")
         }

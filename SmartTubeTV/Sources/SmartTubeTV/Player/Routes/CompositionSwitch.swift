@@ -11,7 +11,8 @@ enum CompositionSwitch {
     case missing(String)
 
     /// - Parameter format: the pick; nil for Auto, the best there is.
-    init(to format: VideoFormat?, in info: PlayerInfo, prefersH264: Bool) {
+    /// - Parameter server: serves the files that play now.
+    init(to format: VideoFormat?, in info: PlayerInfo, prefersH264: Bool, server: IPv4StreamServer?) {
         guard let video = Self.videoURL(for: format, in: info, prefersH264: prefersH264) else {
             self = .missing("No adaptive video URL")
             return
@@ -25,7 +26,9 @@ enum CompositionSwitch {
             return
         }
         // The iOS UA works for Android-signed URLs too; the Android UA caused HTTP 403.
-        self = .files(CompositionFiles(video: video, audio: audio, userAgent: InnerTubeClients.iOS.userAgent))
+        self = .files(
+            CompositionFiles(
+                video: video, audio: audio, userAgent: InnerTubeClients.iOS.userAgent, server: server))
     }
 
     /// The menu may hold another client's files (SABR, -11828), so one from the answer that plays comes

@@ -9,6 +9,8 @@ struct CompositionFiles {
     let audio: URL
     /// What both are fetched with.
     let userAgent: String
+    /// Serves them; nil when AVPlayer loads them itself.
+    let server: IPv4StreamServer?
 
     var logDescription: String { "video \(video.logDescription), audio \(audio.logDescription)" }
 }
@@ -56,6 +58,8 @@ extension CompositionFiles {
     func loadTracks(
         timeout: Duration, cached: Bool, in environment: PlaybackEnvironment
     ) async throws -> LoadedTracks {
+        let video = server?.address(of: video) ?? video
+        let audio = server?.address(of: audio) ?? audio
         if cached, let tracks = AVAssetTrackCache.shared.tracks(video: video, audio: audio) {
             return tracks
         }

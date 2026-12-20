@@ -12,13 +12,15 @@ enum MediaConnections: Sendable {
     case probe
     /// A new one, closed after the request: a speed test must not reuse one that got stuck slow.
     case fresh
+    /// For what was issued to this network's IPv4 address (`InnerTubeAPI.playsOnlyOverIPv4`).
+    case ipv4
 }
 
 /// The requests the player itself sends to the stream servers: playlists, file indexes, range
 /// probes, the speed test. What AVPlayer loads doesn't pass here.
 protocol MediaHTTP: Sendable {
     func data(for request: URLRequest, over connections: MediaConnections) async throws -> (Data, URLResponse)
-    /// For what was issued to this network's IPv4 address (`InnerTubeAPI.playsOnlyOverIPv4`).
+    /// Over `MediaConnections.ipv4`, with the body while it arrives.
     func streamOverIPv4(_ request: URLRequest) async throws -> StreamedResponse
 }
 
@@ -36,6 +38,9 @@ struct URLSessionMediaHTTP: MediaHTTP {
             let session = URLSession(configuration: .ephemeral)
             defer { session.finishTasksAndInvalidate() }
             return try await session.data(for: request)
+        case .ipv4:
+            let response = try await streamOverIPv4(request)
+            return (try await response.body.reduce(into: Data()) { $0.append($1) }, response.head)
         }
     }
 

@@ -16,6 +16,8 @@ struct AV1Route: StreamRoute {
     /// A height another stream has too isn't worth this one.
     private let minimumHeight: Int
 
+    nonisolated private static let headers = StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent)
+
     /// Nil when the answer has no such files above `conditions.minimumUHDHeight`.
     /// - Parameter blocked: the answer came through the TV sign-in after a network block.
     init?(_ info: PlayerInfo, blocked: Bool, conditions: StreamPlan.Conditions) {
@@ -38,9 +40,10 @@ struct AV1Route: StreamRoute {
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
         let previewFormat = ScrubPreviews.source(among: info.formats)
+        let segmentServer = await context.streamServer(for: audioURL, headers: Self.headers)
         let indexes = await Self.indexes(
             of: ladder.compactMap(\.url) + [audioURL] + [previewFormat?.url].compactMap(\.self),
-            http: context.environment.http)
+            http: context.environment.http, over: segmentServer == nil ? .shared : .ipv4)
         guard let audioIndex = indexes[audioURL] else { throw StreamUnavailable("audio index unavailable") }
         guard ladder.contains(where: { $0.nominalHeight >= minimumHeight && $0.url.map { indexes[$0] != nil } == true })
         else { throw StreamUnavailable("UHD index unavailable") }
@@ -54,7 +57,7 @@ struct AV1Route: StreamRoute {
         load.logStep(
             "[\(route)] DASH→HLS variants=\(playlists.variants.map { "\($0.height)p \($0.videoRange)" }) audio=\(audio.mimeType) previews=\(playlists.previews != nil)"
         )
-        let loader = InMemoryPlaylistLoader(playlists: playlists.texts)
+        let loader = InMemoryPlaylistLoader(playlists: playlists.texts, segmentServer: segmentServer)
         guard let asset = loader.makeAsset(multivariantName: "master.m3u8") else {
             throw StreamUnavailable("no address for the playlist")
         }
@@ -64,10 +67,12 @@ struct AV1Route: StreamRoute {
     }
 
     /// The index of each file that has one: its init section and `sidx`, in the first 256 KB.
-    private static func indexes(of urls: [URL], http: any MediaHTTP) async -> [URL: DASHSegmentIndex] {
+    private static func indexes(
+        of urls: [URL], http: any MediaHTTP, over connections: MediaConnections
+    ) async -> [URL: DASHSegmentIndex] {
         await withTaskGroup(of: (URL, DASHSegmentIndex?).self) { group in
             for url in urls {
-                group.addTask { (url, await Self.fetchDASHIndex(url, http: http)) }
+                group.addTask { (url, await Self.fetchDASHIndex(url, http: http, over: connections)) }
             }
             var result: [URL: DASHSegmentIndex] = [:]
             for await (url, index) in group { result[url] = index }
@@ -122,11 +127,13 @@ struct AV1Route: StreamRoute {
     }
 
     /// Reads the init section and `sidx` index from the start of a DASH file.
-    nonisolated private static func fetchDASHIndex(_ url: URL, http: any MediaHTTP) async -> DASHSegmentIndex? {
+    nonisolated private static func fetchDASHIndex(
+        _ url: URL, http: any MediaHTTP, over connections: MediaConnections
+    ) async -> DASHSegmentIndex? {
         var request = URLRequest(url: url, timeoutInterval: 5)
-        request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))
+        request.setHeaders(headers)
         request.setValue("bytes=0-262143", forHTTPHeaderField: "Range")
-        guard let (data, response) = try? await http.data(for: request, over: .shared),
+        guard let (data, response) = try? await http.data(for: request, over: connections),
             let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
         else { return nil }
         return DASHSegmentIndex.parse(data)
