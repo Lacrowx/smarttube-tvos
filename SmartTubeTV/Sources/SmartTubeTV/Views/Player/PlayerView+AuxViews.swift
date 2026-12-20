@@ -10,6 +10,13 @@ import UIKit
 
 struct StatsForNerdsOverlay: View {
     let snapshot: StatsForNerdsSnapshot
+    /// What the load did so far (`PlaybackViewModel.timelineLines`); the last ones are shown.
+    let steps: [String]
+
+    private static let shownSteps = 8
+    private static let contentWidth: CGFloat = 680
+    /// The glass included: what the player's title keeps clear of.
+    static let panelWidth = contentWidth + 2 * TVCornerRadius.panelPadding
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -30,7 +37,7 @@ struct StatsForNerdsOverlay: View {
             row("Connection Speed", snapshot.observedBitrate)
             row("Dropped Frames", "\(snapshot.droppedFrames)")
             row("Stalls", "\(snapshot.stalls)")
-            Divider().background(.white.opacity(0.2)).padding(.vertical, 2)
+            Divider().padding(.vertical, 2)
             row("TTP (low-q)", snapshot.timeToPlayMs > 0 ? "\(snapshot.timeToPlayMs) ms" : "—")
             row("TTP (hi-q)", snapshot.timeToHighQualityMs > 0 ? "\(snapshot.timeToHighQualityMs) ms" : "—")
             row("Stream Type", snapshot.streamType.isEmpty ? "—" : snapshot.streamType)
@@ -39,28 +46,36 @@ struct StatsForNerdsOverlay: View {
             }
             row("Cache", snapshot.cacheStatus.isEmpty ? "—" : snapshot.cacheStatus)
             smallRow("Stream URL", snapshot.streamURL.isEmpty ? "—" : snapshot.streamURL)
-            Text("Hide with More › Stats for Nerds")
-                .foregroundStyle(.white.opacity(0.4))
+            Divider().padding(.vertical, 2)
+            ForEach(Array(steps.suffix(Self.shownSteps).enumerated()), id: \.offset) { _, step in
+                Text(step)
+                    .foregroundStyle(.secondary)
+                    .font(.system(.caption2, design: .monospaced))
+                    .lineLimit(1)
+            }
+            Text("Press Back to hide")
+                .foregroundStyle(.tertiary)
                 .font(.system(.caption2, design: .monospaced))
                 .padding(.top, 4)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.black.opacity(0.72))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .padding(.horizontal, 20)
-        .padding(.top, 30)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(width: Self.contentWidth, alignment: .leading)
+        .glassPanel()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.playerStatsForNerds)
+        .padding(TVNativeControlsOverlay.titleSafeInsets)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        // Title-safe insets from the screen's edges, not from the safe area.
+        .ignoresSafeArea()
         .allowsHitTesting(false)
     }
 
     private func row(_ key: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(key)
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.secondary)
                 .frame(minWidth: 130, alignment: .leading)
             Text(value.isEmpty ? "—" : value)
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
         }
         .font(.system(.caption, design: .monospaced))
     }
@@ -68,10 +83,10 @@ struct StatsForNerdsOverlay: View {
     private func smallRow(_ key: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(key)
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.secondary)
                 .frame(minWidth: 130, alignment: .leading)
             Text(value.isEmpty ? "—" : value)
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(.secondary)
         }
         .font(.system(.caption2, design: .monospaced))
     }
@@ -80,10 +95,10 @@ struct StatsForNerdsOverlay: View {
     private func identifiedRow(_ key: String, _ value: String, valueId: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(key)
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.secondary)
                 .frame(minWidth: 130, alignment: .leading)
             Text(value.isEmpty ? "—" : value)
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .accessibilityIdentifier(valueId)
         }
         .font(.system(.caption, design: .monospaced))

@@ -1,0 +1,10 @@
+# Only for scripts/check-function-caps.sh: the rule is off in .swiftlint.yml, where its counts
+# broke the baseline on every edit.
+included:
+  - ../SmartTubeCore/Sources
+  - ../SmartTubeTV/Sources
+  - ../SmartTubeApp/SmartTube tvOS
+only_rules:
+  - function_body_length
+function_body_length:
+  warning: 60

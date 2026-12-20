@@ -1,0 +1,126 @@
+import Foundation
+import Testing
+
+@testable import SmartTubeCore
+@testable import SmartTubeTV
+
+// Which streams are tried for an answer, by their log labels, and why the others are left out.
+
+@Suite("The streams tried for an answer")
+@MainActor
+struct StreamPlanTests {
+    /// A stream an answer can have.
+    enum Stream: Sendable {
+        case hls, h264, h264SABR, h264Rqh, progressive, progressiveSABR, audio
+        case av1(Int), av1HDR(Int), vp9(Int), vp9HDR(Int)
+    }
+
+    private func answer(_ streams: [Stream]) throws -> PlayerInfo {
+        var hls: URL?
+        var formats: [VideoFormat] = []
+        func add(_ height: Int, _ codec: String, _ path: String) throws {
+            formats.append(ScriptedMedia.video(height, codec: codec, url: try ScriptedMedia.remote(path)))
+        }
+        for stream in streams {
+            switch stream {
+            case .hls: hls = try ScriptedMedia.remote("master.m3u8")
+            case .h264: try add(1080, "video/mp4; codecs=\"avc1.640028\"", "h264")
+            case .h264SABR: try add(1080, "video/mp4; codecs=\"avc1.640028\"", "h264?c=TVHTML5")
+            case .h264Rqh: try add(1080, "video/mp4; codecs=\"avc1.640028\"", "h264?rqh=1")
+            case .progressive: try add(360, "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"", "muxed")
+            case .progressiveSABR: try add(360, "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"", "muxed?c=TVHTML5")
+            case .audio: formats.append(ScriptedMedia.audio(url: try ScriptedMedia.remote("audio")))
+            case .av1(let height): try add(height, "video/mp4; codecs=\"av01.0.12M.08\"", "av1-\(height)")
+            case .av1HDR(let height):
+                try add(height, "video/mp4; codecs=\"av01.0.13M.10.0.110.09.16.09.0\"", "av1-hdr-\(height)")
+            case .vp9(let height): try add(height, "video/webm; codecs=\"vp9\"", "vp9-\(height)")
+            case .vp9HDR(let height): try add(height, "video/webm; codecs=\"vp9.2\"", "vp9-hdr-\(height)")
+            }
+        }
+        return PlayerInfo(
+            video: PlaybackFixtures.video("v"), formats: formats, hlsURL: hls, dashURL: nil, captionTracks: [],
+            trackingURLs: nil, endCards: [])
+    }
+
+    private func conditions(
+        upTo height: Int? = nil, hdr: Bool = true, av1: Bool = true, blocked: Bool = false
+    ) -> StreamPlan.Conditions {
+        StreamPlan.Conditions(
+            maximumHeight: height, compositionHeight: height ?? 2160, allowsHDR: hdr, decodesAV1: av1,
+            minimumUHDHeight: blocked ? 0 : 1081)
+    }
+
+    private func labels(_ plan: StreamPlan) -> [String] { plan.routes.map(\.route.description) }
+
+    struct AnswerCase: Sendable {
+        let client: FallbackSource
+        let streams: [Stream]
+        var progressive = true
+        let tried: [String]
+        var leftOut: [String] = []
+    }
+
+    nonisolated private static let answers: [AnswerCase] = [
+        // HLS first, then the separate files, then HLS that came meanwhile, the 360p file last.
+        AnswerCase(
+            client: .iOS, streams: [.hls, .h264, .audio, .progressive],
+            tried: ["iOS[1]/HLS", "iOS[1]", "iOS[1]/HLS-late", "iOS[1]/muxed"]),
+        AnswerCase(
+            client: .iOS, streams: [.h264, .audio, .progressive], progressive: false,
+            tried: ["iOS[1]", "iOS[1]/HLS-late"]),
+        AnswerCase(client: .iOS, streams: [.h264, .progressive], tried: ["iOS[1]/muxed"]),
+        AnswerCase(
+            client: .iOS, streams: [.hls, .h264Rqh, .audio], tried: ["iOS[1]/HLS"],
+            leftOut: ["composition: rqh=1"]),
+        AnswerCase(client: .androidVR, streams: [.h264Rqh, .audio], tried: ["AndroidVR[1]"]),
+        AnswerCase(
+            client: .androidVR, streams: [.h264SABR, .audio, .progressiveSABR], tried: [],
+            leftOut: ["composition: SABR", "progressive file: SABR"]),
+        AnswerCase(client: .visionOS, streams: [], tried: []),
+    ]
+
+    @Test("A client's answer", arguments: answers)
+    func clientAnswer(_ example: AnswerCase) throws {
+        let plan = StreamPlan(
+            try answer(example.streams), StreamAttempt(example.client, .cascade(pass: 1)),
+            progressive: example.progressive, conditions: conditions())
+        #expect(labels(plan) == example.tried)
+        #expect(plan.leftOut == example.leftOut)
+    }
+
+    @Test("The codecs are tried in their order, AV1 only when it brings more than 1080p")
+    func codecs() throws {
+        let info = try answer([.hls, .av1(2160), .av1(1080), .audio])
+        func tried(_ codecs: [AppSettings.TVVideoCodec], upTo height: Int? = nil) -> [String] {
+            labels(StreamPlan(visionOS: info, codecs: codecs, conditions: conditions(upTo: height))).filter {
+                !$0.hasSuffix("HLS-late") && $0 != "VisionOS"
+            }
+        }
+        #expect(tried([.av1, .vp9]) == ["VisionOS/AV1", "VisionOS/HLS"])
+        #expect(tried([.vp9]) == ["VisionOS/HLS"])
+        #expect(tried([.av1], upTo: 1440) == [])
+        #expect(tried([.av1, .vp9], upTo: 1080) == ["VisionOS/HLS"])
+    }
+
+    @Test("AV1 that only comes in HDR needs a display that shows it", arguments: [true, false])
+    func hdrOnly(displayShowsHDR: Bool) throws {
+        let plan = StreamPlan(
+            visionOS: try answer([.av1HDR(2160), .audio]), codecs: [.av1], conditions: conditions(hdr: displayShowsHDR))
+        #expect(labels(plan) == (displayShowsHDR ? ["VisionOS/AV1"] : []))
+        #expect(plan.leftOut == (displayShowsHDR ? [] : ["no AV1 above 1080p"]))
+    }
+
+    @Test("After a network block any height plays: AV1 first, then VP9, in HDR where the display shows it")
+    func signedIn() throws {
+        let info = try answer([.av1(1080), .vp9(1080), .vp9HDR(1080), .audio])
+        func tried(hdr: Bool = true, av1: Bool = true, blocked: Bool = true) -> [String] {
+            labels(
+                StreamPlan(
+                    signedIn: info, codecs: [.vp9], conditions: conditions(hdr: hdr, av1: av1, blocked: blocked)))
+        }
+        #expect(tried() == ["VisionOS/AV1", "TVSignIn/VP9 HDR", "TVSignIn/VP9"])
+        #expect(tried(hdr: false, av1: false) == ["TVSignIn/VP9"])
+        // The regular stream is there and has 1080p as well.
+        #expect(tried(blocked: false) == [])
+    }
+}

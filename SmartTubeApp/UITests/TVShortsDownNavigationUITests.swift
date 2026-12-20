@@ -52,14 +52,13 @@ final class TVShortsDownNavigationUITests: XCTestCase {
     func test_DownFromShortsRow_ReachesNextRow() throws {
         let feed = app.descendants(matching: .any)["home.feed"]
         guard feed.waitForExistence(timeout: 20) else {
-            try captureAndSkip("home.feed did not appear — Home tab not loaded", in: app)
+            try captureAndFail("home.feed did not appear — Home tab not loaded", in: app)
         }
         // The rows are lazy: the Shorts row joins the accessibility tree only once it is
         // scrolled into view, so move down first and check afterwards.
-        let cards = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'"))
-        guard cards.firstMatch.waitForExistence(timeout: 30) else {
-            try captureAndSkip("No video cards on Home after 30 s — network unavailable or feed empty", in: app)
+        let featured = app.descendants(matching: .any)["home.featured.play"]
+        guard featured.waitForExistence(timeout: 30) else {
+            try captureAndSkip("No featured videos after 30 s — network unavailable or feed empty", in: app)
         }
 
         var downs = 0

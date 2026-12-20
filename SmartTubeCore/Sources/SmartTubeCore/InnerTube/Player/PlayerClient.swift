@@ -1,0 +1,50 @@
+/// A client the app can ask for a video's streams.
+public enum PlayerClient: Hashable, Sendable {
+    case iOS
+    case visionOS
+    /// The Google app for iOS. Like `iOSProducer`, its HLS manifest has VP9 up to 2160p (SDR and HDR)
+    /// plus H.264 up to 1080p, without a PO token or the player script.
+    case iOSGoogleApp
+    /// YouTube Studio for iOS.
+    case iOSProducer
+    /// The Oculus app. Asked for `HTML5_PREF_WANTS` it answers with an HLS manifest; without, with
+    /// SABR only, which AVPlayer can't play.
+    case androidVR
+    /// Its files are signed for the Android user agent and, unlike the TV client's, need no cookies.
+    case android
+
+    // With the TV sign-in, also on a network YouTube bot-checks: adaptive formats with direct or
+    // scrambled URLs up to 2160p (AV1 and VP9). Their `n` and signature are solved with the player
+    // script whose timestamp is sent.
+
+    /// Throws `notAuthenticated` without a TV sign-in, as `tvDowngraded` does.
+    case tvSamsung(signatureTimestamp: Int)
+    /// The generic Cobalt client, the second identity: it takes the `tcl` player script.
+    case tvDowngraded(signatureTimestamp: Int)
+
+    var profile: ClientProfile {
+        switch self {
+        case .iOS: .iOS
+        case .visionOS: .visionOS
+        case .iOSGoogleApp: .iOSGoogleApp
+        case .iOSProducer: .iOSProducer
+        case .androidVR: .androidVR
+        case .android: .android
+        case .tvSamsung: .tvSamsung
+        case .tvDowngraded: .tvDowngraded
+        }
+    }
+
+    /// The player script its scrambled streams are solved with; nil for a client that has none.
+    var signatureTimestamp: Int? {
+        switch self {
+        case .tvSamsung(let timestamp), .tvDowngraded(let timestamp): timestamp
+        default: nil
+        }
+    }
+
+    var isSignedIn: Bool { signatureTimestamp != nil }
+
+    /// Whether the request asks for HTML5 playback, as current JS-less clients do.
+    var wantsHTML5: Bool { self != .iOS && self != .android }
+}

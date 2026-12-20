@@ -12,6 +12,7 @@ enum AppRoute: Hashable {
     case playlist(id: String, title: String)
     /// Home's See All for a Shorts or Recommended row.
     case homeSeeAll(rowID: String)
+    case signIn
 }
 
 /// Pushes a route onto the stack the view is in.
@@ -77,6 +78,7 @@ private struct AppRouteDestination: View {
         case .channel(let id): ChannelView(channelId: id, api: api)
         case .playlist(let id, let title): PlaylistView(playlistId: id, playlistTitle: title)
         case .homeSeeAll(let rowID): TVHomeSeeAllView(rowID: rowID)
+        case .signIn: SignInView()
         }
     }
 }

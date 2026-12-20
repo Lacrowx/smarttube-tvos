@@ -74,4 +74,18 @@ struct NowPlayingCommandsTests {
         #expect(vm.cachedArtwork != nil)
         #expect(vm.cachedArtworkVideoID == "sameVideo")
     }
+
+    @Test("The next video doesn't show the last one's picture")
+    func artworkOfTheLastVideo() throws {
+        let vm = PlaybackViewModel()
+        vm.cachedArtworkVideoID = "last"
+        vm.cachedArtwork = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { _ in }
+        vm.currentVideo = Video(
+            id: "next", title: "Next", channelTitle: "Chan", thumbnailURL: URL(string: "file:///missing.jpg"))
+
+        vm.updateNowPlayingInfo()
+
+        let artwork = try #require(vm.nowPlayingInfoCache[MPMediaItemPropertyArtwork] as? MPMediaItemArtwork)
+        #expect((artwork.image(at: CGSize(width: 2, height: 2))?.size ?? .zero) == .zero)
+    }
 }

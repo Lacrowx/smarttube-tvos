@@ -106,6 +106,25 @@ struct AuthTokenRefreshTests {
         #expect(auth.accessToken == "fresh-token")
     }
 
+    @Test("a sign-in cancelled while its code is on the way doesn't wait for the code to be entered")
+    func cancelledSignIn() async throws {
+        let auth = signedInAuth()
+        auth.signOut()
+        let signIn = Task { await auth.beginSignIn() }
+        try await nextRequest().fail()  // the page with the OAuth client
+        let code = try await nextRequest()
+        auth.cancelSignIn()
+        code.respond(
+            status: 200,
+            json:
+                #"{"device_code":"d","user_code":"ABCD","verification_url":"https://yt.be/activate","expires_in":1800}"#
+        )
+        await signIn.value
+        #expect(auth.pendingActivation == nil)
+        #expect(auth.pollTask == nil)
+        #expect(auth.error == nil)
+    }
+
     @Test("the proactive refresh schedules itself again after a failure")
     func proactiveRefreshReschedules() async throws {
         let auth = signedInAuth(expiresIn: 0)

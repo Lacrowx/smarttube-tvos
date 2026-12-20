@@ -81,3 +81,18 @@ struct VideoAgeTests {
         #expect(none == nil)
     }
 }
+
+@Suite("Video age on cards")
+struct LocalizedAgeTests {
+    @Test("The date gives the age; YouTube's text is the fallback, and nothing without one")
+    func localizedAge() {
+        let twoYearsAgo = Date(timeIntervalSinceNow: -2 * 365 * 86_400)
+        func age(_ text: String?, _ date: Date?) -> String? {
+            Video(id: "v", title: "", channelTitle: "", publishedAt: date, publishedTimeText: text).localizedAge
+        }
+        #expect(age("Streamed 2 years ago", twoYearsAgo) == VideoAge.label(publishedAt: twoYearsAgo))
+        #expect(age("2 years ago", nil) == "2 years ago")
+        #expect(age(nil, twoYearsAgo) == nil)
+        #expect(age("", twoYearsAgo) == nil)
+    }
+}

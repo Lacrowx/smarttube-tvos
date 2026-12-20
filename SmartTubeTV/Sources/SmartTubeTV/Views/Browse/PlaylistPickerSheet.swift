@@ -1,6 +1,8 @@
 import SmartTubeCore
 import SwiftUI
 
+private let pickerLog = AppLogger(category: "PlaylistPicker")
+
 // MARK: - PlaylistPickerSheet (#8 — move/copy videos between playlists)
 //
 // Presented from VideoCardView's "Copy to Playlist" / "Move to Playlist" context menu
@@ -9,23 +11,14 @@ import SwiftUI
 // and performs the add (copy, save) or add+remove (move).
 
 struct PlaylistPickerSheet: View {
-    enum Mode: Identifiable {
-        case copy
-        case move
-        /// The player's "Save to Playlist…": adds, like `copy`.
-        case save
-
-        var id: Self { self }
-    }
-
-    let mode: Mode
+    let mode: PlaylistActions.Mode
     let video: Video
     /// The playlist this card is currently being browsed from, if any. Excluded from the
     /// destination list (copying/moving a video into the playlist it's already in is a no-op),
-    /// and required (along with `video.setVideoId`) for `.move` to know what to remove from.
+    /// and required (along with the video's entry token) for `.move` to know what to remove from.
     let sourcePlaylistId: String?
     let api: any InnerTubeAPIProtocol
-    let onFinished: (Result<PlaylistInfo, Error>) -> Void
+    let onFinished: (PlaylistActions.Outcome) -> Void
     /// Closes the picker when it isn't a SwiftUI sheet (the player presents it from UIKit,
     /// where `dismiss` can't reach it). Back closes it too.
     var close: (@MainActor () -> Void)?
@@ -34,51 +27,57 @@ struct PlaylistPickerSheet: View {
     @State private var playlists: [PlaylistInfo] = []
     @State private var isLoading = true
     @State private var loadErrorMessage: String?
+    @FocusState private var focusedPlaylist: PlaylistInfo.ID?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if isLoading {
-                    ProgressView()
-                } else if let loadErrorMessage {
-                    ContentUnavailableView(
-                        String(localized: "Could Not Load Playlists"),
-                        systemImage: AppSymbol.warningOutline,
-                        description: Text(loadErrorMessage)
-                    )
-                } else if playlists.isEmpty {
-                    ContentUnavailableView(
-                        String(localized: "No Playlists"),
-                        systemImage: AppSymbol.playlistEmpty
-                    )
-                } else {
-                    List(playlists) { playlist in
-                        Button {
-                            select(playlist)
-                        } label: {
-                            HStack {
-                                Text(playlist.title)
-                                Spacer()
-                                if let count = playlist.videoCount {
-                                    Text("\(count)")
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        .disabled(isSubmitting)
-                    }
-                    .unclippedFocusedRows()
-                }
-            }
-            .navigationTitle(title)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel")) { finish() }
-                }
-            }
-            .onExitCommand(perform: close == nil ? nil : { finish() })
+        VStack(spacing: 30) {
+            Text(title)
+                .font(.title3)
+                .multilineTextAlignment(.center)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Also what the remote can focus while the playlists load.
+            Button("Cancel") { finish() }
         }
+        .padding(50)
+        // A sheet is as large as its content, which would be the spinner first.
+        .frame(width: 1000, height: 840)
+        .onExitCommand(perform: close == nil ? nil : { finish() })
         .task { await load() }
+    }
+
+    @ViewBuilder private var content: some View {
+        if isLoading {
+            ProgressView()
+        } else if let loadErrorMessage {
+            LoadFailedView(title: "Could Not Load Playlists", reason: loadErrorMessage) {
+                Task { await load() }
+            }
+        } else if playlists.isEmpty {
+            EmptyStateView(symbol: AppSymbol.playlistEmpty, title: "No Playlists")
+        } else {
+            List(playlists) { playlist in
+                Button {
+                    select(playlist)
+                } label: {
+                    HStack {
+                        Text(playlist.title)
+                        Spacer()
+                        if let count = playlist.videoCount {
+                            Text("\(count)")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .disabled(isSubmitting)
+                .focused($focusedPlaylist, equals: playlist.id)
+            }
+            .unclippedFocusedRows()
+            // Room for a focused row, and an end before the title and Cancel.
+            .padding(20)
+            .clipped()
+            .onAppear { focusedPlaylist = playlists.first?.id }
+        }
     }
 
     private var title: String {
@@ -100,6 +99,8 @@ struct PlaylistPickerSheet: View {
     @State private var isSubmitting = false
 
     private func load() async {
+        isLoading = true
+        loadErrorMessage = nil
         do {
             var fetched = try await api.fetchUserPlaylists()
             if let sourcePlaylistId {
@@ -107,6 +108,7 @@ struct PlaylistPickerSheet: View {
             }
             playlists = fetched
         } catch {
+            pickerLog.error("playlists failed: \(error.localizedDescription)")
             loadErrorMessage = error.localizedDescription
         }
         isLoading = false
@@ -115,19 +117,8 @@ struct PlaylistPickerSheet: View {
     private func select(_ playlist: PlaylistInfo) {
         isSubmitting = true
         Task {
-            do {
-                try await api.addToPlaylist(playlistId: playlist.id, videoId: video.id)
-                if playlist.id == "WL" { WatchLaterMembershipStore.shared.markSaved(video, setVideoId: nil) }
-                if mode == .move, let sourcePlaylistId, let setVideoId = video.setVideoId {
-                    try await api.removeFromPlaylist(playlistId: sourcePlaylistId, setVideoId: setVideoId)
-                    if sourcePlaylistId == "WL" {
-                        WatchLaterMembershipStore.shared.markRemoved(video.id, entryToken: setVideoId)
-                    }
-                }
-                onFinished(.success(playlist))
-            } catch {
-                onFinished(.failure(error))
-            }
+            onFinished(
+                await PlaylistActions(api: api).add(video, to: playlist, mode: mode, source: sourcePlaylistId))
             finish()
         }
     }

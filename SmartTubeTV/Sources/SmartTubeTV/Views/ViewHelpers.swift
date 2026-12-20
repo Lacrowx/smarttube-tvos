@@ -72,6 +72,11 @@ extension AppSettings.AccentColorChoice {
         }
     }
 
+    /// The colour this choice tints with: its own, else red. For a tint that takes a colour, such
+    /// as a glass effect's, where `nil` would mean no tint at all. Not the `AccentColor` asset's:
+    /// with a colour there, every toggle and plain button label in the app turned red too.
+    var resolved: Color { color ?? .red }
+
     var displayName: String {
         switch self {
         case .system: return String(localized: "Default")
@@ -126,6 +131,7 @@ enum AppSymbol {
     // MARK: - Navigation / chevrons
     static let chevronLeft = "chevron.left"
     static let chevronRight = "chevron.right"
+    static let chevronDown = "chevron.down"
 
     // MARK: - Playback controls
     static let previousTrack = "backward.end.fill"
@@ -147,7 +153,6 @@ enum AppSymbol {
 
     // MARK: - Actions
     static let checkmark = "checkmark"
-    static let xmark = "xmark"
     static let update = "arrow.down.circle"
     static let watchLater = "clock.badge"
     static let addToPlaylist = "rectangle.stack.badge.plus"
@@ -171,7 +176,6 @@ enum AppSymbol {
     static let views = "eye"
     static let published = "calendar"
     static let qrcode = "qrcode"
-    static let warningOutline = "exclamationmark.triangle"
     static let sourceCode = "chevron.left.forwardslash.chevron.right"
     static let deleteBackward = "delete.left"
     static let playlistEmpty = "list.bullet.rectangle"
@@ -225,6 +229,7 @@ enum AccessibilityID {
     static let channelFilterPicker = "channel.filterPicker"
     static let channelSponsorBlockButton = "channel.sponsorBlockButton"
     static let channelSubscribeButton = "channel.subscribeButton"
+    static let channelFollowButton = "channel.followButton"
     static func homeRowSeeAll(_ rowId: String) -> String { "home.row.\(rowId).seeAll" }
     static let homeSignInBanner = "home.signInBanner"
     static let homeRecommendedAge = "home.recommendedAge"
@@ -232,14 +237,16 @@ enum AccessibilityID {
 
     // MARK: Search
     static let searchResults = "search.results"
-    static let searchFilterButton = "search.filterButton"
+    static let searchFilterBar = "search.filterBar"
 
     // MARK: tvOS Settings
     static let settingsHomeRowsLink = "settings.homeRowsLink"
+    static let settingsShowFeatured = "settings.showFeatured"
     static func settingsHomeRow(_ rowKind: String) -> String { "settings.homeRow.\(rowKind)" }
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
     static let settingsCheckForUpdates = "settings.checkForUpdates"
     static let settingsRunPlaybackCheck = "settings.runPlaybackCheck"
+    static let settingsRecordAnswers = "settings.recordYouTubeAnswers"
     static func settingsPlaybackCheckFinding(_ title: String) -> String { "settings.playbackCheck.\(title)" }
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
     static let settingsBlockedChannels = "settings.blockedChannels"
@@ -253,6 +260,7 @@ enum AccessibilityID {
 
     // MARK: Player
     static let playerEndScreen = "player.endScreen"
+    static let playerStatsForNerds = "player.statsForNerds"
     static func playerEndCard(_ cardId: String) -> String { "player.endCard.\(cardId)" }
     static let settingsEndCards = "settings.endCards"
 
@@ -260,4 +268,5 @@ enum AccessibilityID {
     static func videoCard(_ videoId: String) -> String { "video.card.\(videoId)" }
     static func shortsCard(_ videoId: String) -> String { "shorts.card.\(videoId)" }
     static func playlistCard(_ playlistId: String) -> String { "playlist.card.\(playlistId)" }
+    static func channelCard(_ channelId: String) -> String { "channel.card.\(channelId)" }
 }

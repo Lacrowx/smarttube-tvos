@@ -92,7 +92,7 @@ struct TVSamsungSignedInTests {
         config.protocolClasses = [PlayerStubURLProtocol.self]
         let api = InnerTubeAPI(authToken: "tv-token", session: URLSession(configuration: config))
 
-        let info = try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: "video-a", signatureTimestamp: 20779)
+        let info = try await api.fetchPlayerInfo(videoId: "video-a", client: .tvSamsung(signatureTimestamp: 20779))
 
         let sent = try #require(PlayerStubURLProtocol.captured.first)
         #expect(sent.request.url?.host == "youtubei.googleapis.com")
@@ -118,7 +118,7 @@ struct TVSamsungSignedInTests {
         let api = InnerTubeAPI(authToken: nil, session: URLSession(configuration: config))
 
         await #expect(throws: APIError.self) {
-            try await api.fetchPlayerInfoTVSamsungSignedIn(videoId: "video-a", signatureTimestamp: 20779)
+            try await api.fetchPlayerInfo(videoId: "video-a", client: .tvSamsung(signatureTimestamp: 20779))
         }
         #expect(PlayerStubURLProtocol.captured.isEmpty)
     }

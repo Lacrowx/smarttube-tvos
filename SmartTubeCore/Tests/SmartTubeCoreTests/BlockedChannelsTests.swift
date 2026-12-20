@@ -34,6 +34,18 @@ struct BlockedChannelsTests {
         #expect(FeedFilter(settings, for: .home).apply(videos).map(\.id) == ["b", "c"])
     }
 
+    @Test("A video without a channel ID goes by its channel's name; one with another ID doesn't")
+    func withoutChannelID() {
+        var settings = AppSettings()
+        settings.blockedChannels = ["UC1": "One", "UC2": ""]
+        let videos = [
+            Video(id: "a", title: "a", channelTitle: "One"),
+            Video(id: "b", title: "b", channelTitle: "One", channelId: "UCother"),
+            Video(id: "c", title: "c", channelTitle: ""),
+        ]
+        #expect(FeedFilter(settings, for: .home).apply(videos).map(\.id) == ["b", "c"])
+    }
+
     @Test("Home leaves a blocked channel out of every row and the featured strip")
     func home() {
         let blocked = "UC-blocked"

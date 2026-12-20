@@ -72,8 +72,7 @@ final class TVNativePlayerUITests: XCTestCase {
         // AVKit keeps the menu buttons in the accessibility tree while the bar is hidden, so
         // wait until one of them has focus.
         for _ in 0..<3 where !focusedMenuButton.exists {
-            remote.press(.select)
-            _ = cell("More").waitForExistence(timeout: 5)
+            // Up, not Select: with the bar still up, Select can press Like, which changes a real account.
             remote.press(.up)
             _ = focusedMenuButton.waitForExistence(timeout: 3)
             // Signed in, Previous/Next Video sit left of the menus and can take the focus.
@@ -83,7 +82,7 @@ final class TVNativePlayerUITests: XCTestCase {
             }
         }
         guard focusedMenuButton.exists else {
-            try captureAndSkip("The transport bar's menu buttons did not take focus", in: app)
+            try captureAndFail("The transport bar's menu buttons did not take focus", in: app)
         }
     }
 
@@ -134,6 +133,10 @@ final class TVNativePlayerUITests: XCTestCase {
     }
 
     func testGoToChannelOpensTheChannel() throws {
+        try goToChannel()
+    }
+
+    private func goToChannel() throws {
         try showMenuButtons()
         try openMenu("More")
         let goToChannel = cell("Go to Channel")
@@ -142,6 +145,112 @@ final class TVNativePlayerUITests: XCTestCase {
         remote.press(.select)
         let channel = app.descendants(matching: .any).matching(identifier: "channel.view").firstMatch
         XCTAssertTrue(channel.waitForExistence(timeout: 15), "The channel page did not open")
+    }
+
+    /// The channel's buttons are on the filter chips' line and as high as they are, so Right leads
+    /// from the chips to them.
+    func testChannelButtonsAreInLineWithTheChips() throws {
+        try goToChannel()
+        let chip = app.buttons.matching(NSPredicate(format: "label == 'All' AND hasFocus == true")).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "The page did not open on the All chip")
+        let skipSponsors = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Skip Sponsors'")).firstMatch
+        XCTAssertTrue(skipSponsors.waitForExistence(timeout: 5), "The page has no Skip Sponsors button")
+        let shorts = app.buttons["Shorts"].firstMatch
+        XCTAssertEqual(skipSponsors.frame.midY, shorts.frame.midY, accuracy: 1)
+        XCTAssertEqual(skipSponsors.frame.height, shorts.frame.height, accuracy: 1)
+
+        for _ in 0..<2 { press(.right, in: app) }
+        XCTAssertTrue(skipSponsors.hasFocus, "Right did not reach Skip Sponsors")
+        XCTAssertTrue(press(.right, in: app), "Right did not reach the button next to it")
+        for _ in 0..<3 { press(.left, in: app) }
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "Left did not go back to the chips")
+    }
+
+    /// Opens the channel's Shorts from the filter chips. The chip must keep the focus: it used to
+    /// jump to the first one.
+    private func showChannelShorts() throws {
+        try goToChannel()
+        let chip = app.buttons.matching(NSPredicate(format: "label == 'Shorts' AND hasFocus == true")).firstMatch
+        for _ in 0..<4 where !chip.exists {
+            remote.press(.right)
+            _ = chip.waitForExistence(timeout: 1.5)
+        }
+        guard chip.exists else { try captureAndFail("Focus did not reach the Shorts chip", in: app) }
+        remote.press(.select)
+        let chosen = app.buttons.matching(NSPredicate(format: "label == 'Shorts' AND isSelected == true")).firstMatch
+        XCTAssertTrue(chosen.waitForExistence(timeout: 5), "Select did not choose Shorts")
+        assertStays(chip, for: 2, "The focus left the Shorts chip")
+    }
+
+    /// Up plays the next short and Down the previous one, whether the controls show or not.
+    func testUpAndDownSwitchShortsOfAChannel() throws {
+        try showChannelShorts()
+        let short = app.focusedElement(prefix: "shorts.card.")
+        for _ in 0..<3 where !short.exists {
+            remote.press(.down)
+            _ = short.waitForExistence(timeout: 1.5)
+        }
+        guard short.exists else { try captureAndSkip("The channel's home page has no Shorts", in: app) }
+        remote.press(.select)
+
+        let position = app.staticTexts["shorts.indexLabel"].firstMatch
+        XCTAssertTrue(position.waitForExistence(timeout: 10), "The Shorts player did not open")
+        let first = position.label
+        remote.press(.up)
+        waitForLabel(of: position, "!=", first, "Up did not play the next short")
+        remote.press(.down)
+        waitForLabel(of: position, "==", first, "Down did not go back to the short before")
+
+        remote.press(.right)
+        let controls = app.descendants(matching: .any).matching(identifier: "shorts.controlsOverlay").firstMatch
+        XCTAssertTrue(controls.waitForExistence(timeout: 5), "Right did not show the controls")
+        remote.press(.up)
+        waitForLabel(of: position, "!=", first, "Up did not play the next short with the controls showing")
+
+        remote.press(.menu)
+        XCTAssertTrue(position.waitForNonExistence(timeout: 5), "Back did not close the Shorts player")
+    }
+
+    private func waitForLabel(of element: XCUIElement, _ comparison: String, _ label: String, _ message: String) {
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label \(comparison) %@", label), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 10), .completed, message)
+    }
+
+    /// Turns Stats for Nerds on from the More menu; the transport bar still shows afterwards.
+    private func showStatsForNerds() throws -> XCUIElement {
+        try showMenuButtons()
+        try openMenu("More")
+        XCTAssertTrue(cell("Stats for Nerds").waitForExistence(timeout: 5), "More menu has no Stats for Nerds row")
+        XCTAssertTrue(press(.down, untilFocused: "Stats for Nerds", limit: 8), "Focus did not reach Stats for Nerds")
+        remote.press(.select)
+        let stats = app.descendants(matching: .any).matching(identifier: "player.statsForNerds").firstMatch
+        XCTAssertTrue(stats.waitForExistence(timeout: 5), "Stats for Nerds did not show")
+        return stats
+    }
+
+    /// Back hides Stats for Nerds and leaves the video playing; the next Back closes the player.
+    func testBackHidesStatsForNerdsBeforeClosingThePlayer() throws {
+        let stats = try showStatsForNerds()
+        XCTAssertTrue(focusedMenuButton.waitForNonExistence(timeout: 20), "The transport bar did not hide")
+
+        remote.press(.menu)
+        XCTAssertTrue(stats.waitForNonExistence(timeout: 5), "Back did not hide Stats for Nerds")
+        let title = app.staticTexts["player.titleLabel"].firstMatch
+        XCTAssertTrue(title.exists, "Back closed the player instead of hiding Stats for Nerds")
+
+        remote.press(.menu)
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "The second Back did not close the player")
+    }
+
+    /// With the controls showing, Back hides Stats for Nerds first and leaves the controls up.
+    func testBackHidesStatsForNerdsBeforeTheControls() throws {
+        let stats = try showStatsForNerds()
+        XCTAssertTrue(focusedMenuButton.waitForExistence(timeout: 5), "The transport bar is not showing")
+
+        remote.press(.menu)
+        XCTAssertTrue(stats.waitForNonExistence(timeout: 5), "Back did not hide Stats for Nerds")
+        XCTAssertTrue(focusedMenuButton.exists, "Back hid the controls instead of Stats for Nerds")
     }
 }
 
@@ -162,7 +271,6 @@ final class TVEndScreenUITests: XCTestCase {
             "--uitesting-deeplink-video=dQw4w9WgXcQ", "--uitesting-seek-to-end-screen",
             "--uitesting-disable-sponsorblock",
         ]
-        app.launchInEnglish()
     }
 
     override func tearDownWithError() throws {
@@ -173,12 +281,28 @@ final class TVEndScreenUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'player.endCard.'"))
     }
 
-    /// Right highlights the first card without opening the transport bar, and Select plays it.
-    func testRemoteChoosesAnEndCard() throws {
+    /// Launches the app and returns the end-screen bubble. Skips when the video doesn't play or
+    /// its end cards don't load, which the network can explain; the app posts both signals.
+    private func endScreen() throws -> XCUIElement {
+        let playing = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.player.ready")
+        let cardsLoaded = XCTDarwinNotificationExpectation(notificationName: "com.void.smarttube.endcards.ready")
+        app.launchInEnglish()
+        guard XCTWaiter().wait(for: [playing], timeout: 45) == .completed else {
+            try captureAndSkip("The video did not play — network unavailable?", in: app)
+        }
+        guard XCTWaiter().wait(for: [cardsLoaded], timeout: 30) == .completed else {
+            try captureAndSkip("The video's end cards did not load — network unavailable?", in: app)
+        }
         let bubble = app.descendants(matching: .any).matching(identifier: "player.endScreen").firstMatch
         guard bubble.waitForExistence(timeout: 90) else {
-            try captureAndSkip("The end screen did not show — network unavailable?", in: app)
+            try captureAndFail("The video loaded, but its end screen did not show", in: app)
         }
+        return bubble
+    }
+
+    /// Right highlights the first card without opening the transport bar, and Select plays it.
+    func testRemoteChoosesAnEndCard() throws {
+        let bubble = try endScreen()
         XCTAssertGreaterThanOrEqual(cards.count, 2, "The bubble has too few cards")
         let title = app.staticTexts["player.titleLabel"].firstMatch
         let firstTitle = title.label
@@ -194,5 +318,19 @@ final class TVEndScreenUITests: XCTestCase {
         let changed = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label != '' AND label != %@", firstTitle), object: title)
         XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 30), .completed, "The card's video did not play")
+    }
+
+    /// Down highlights the first card, and the next Down lets go of it again.
+    func testDownEntersAndLeavesTheEndCards() throws {
+        _ = try endScreen()
+        let first = cards.element(boundBy: 0)
+
+        remote.press(.down)
+        let highlighted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: first)
+        XCTAssertEqual(XCTWaiter().wait(for: [highlighted], timeout: 5), .completed, "Down did not highlight a card")
+
+        remote.press(.down)
+        let released = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == false"), object: first)
+        XCTAssertEqual(XCTWaiter().wait(for: [released], timeout: 5), .completed, "Down did not let go of the card")
     }
 }

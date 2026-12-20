@@ -27,6 +27,9 @@ struct TVFeaturedView: View {
 
     @State private var index = 0
     @FocusState private var isFocused: Bool
+    @Environment(SettingsStore.self) private var store
+
+    private var thumbnails: ThumbnailOptions { ThumbnailOptions(store.settings) }
 
     private var current: FeaturedVideo? {
         items.isEmpty ? nil : items[min(index, items.count - 1)]
@@ -83,12 +86,12 @@ struct TVFeaturedView: View {
             }
         }
         .accessibilityIdentifier(AccessibilityID.homeFeaturedPlay)
-        .accessibilityLabel(OriginalTitles.shared.cached(current.video.id) ?? current.video.title)
+        .accessibilityLabel(VideoTitle.known(for: current.video, deArrow: thumbnails.deArrow))
         .accessibilityHint("Swipe left or right for more videos. Press and hold for more options.")
         .onChange(of: isFocused) { _, focused in
             if focused { onFocusEnter() }
         }
-        .task(id: isFocused || isPaused) {
+        .task(id: isFocused || isPaused ? 0 : items.count) {
             // Auto-advance only while focus is elsewhere and no player is open.
             guard !isFocused, !isPaused, items.count > 1 else { return }
             while !Task.isCancelled {
@@ -106,25 +109,19 @@ struct TVFeaturedView: View {
         // One image: the largest that exists, the feed's own thumbnail last.
         let urls = [video.maxResThumbnailURL].compactMap { $0 } + video.highResThumbnailFallbackURLs
         return ThumbnailImage(
-            urls: (urls + [video.thumbnailURL].compactMap { $0 }).uniqued(), maxPointSize: Self.artworkWidth
+            urls: (urls + [video.thumbnailURL].compactMap { $0 }).uniqued(), maxPointSize: Self.artworkWidth,
+            deArrowVideoId: thumbnails.deArrowVideoId(for: video)
         ) { _ in
-            Color.black
+            ArtworkPlaceholder()
         }
         .id(video.id)
         .transition(.opacity)
         .frame(height: Self.height)
         .frame(maxWidth: .infinity)
         .clipped()
-        // Keeps the text legible over any artwork; plain shading on the image, not glass.
-        .overlay {
-            LinearGradient(
-                stops: [.init(color: .black.opacity(0.85), location: 0), .init(color: .clear, location: 0.75)],
-                startPoint: .bottomLeading, endPoint: .topTrailing)
-        }
-        .overlay(alignment: .bottom) {
-            LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .bottom, endPoint: .top)
-                .frame(height: 160)
-        }
+        // Fades into the page below and toward the text on the left, so the text sits on the
+        // page's own background.
+        .fadesIntoPage(fadeStart: 0.4, leadingOpacity: 0.35)
     }
 
     // MARK: - Text
@@ -134,15 +131,14 @@ struct TVFeaturedView: View {
         return VStack(alignment: .leading, spacing: 12) {
             Text(label(for: item))
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.8))
-            VideoTitle(video: video)
+                .foregroundStyle(.secondary)
+            VideoTitle(video: video, deArrow: thumbnails.deArrow)
                 .font(.title2.weight(.bold))
-                .foregroundStyle(.white)
                 .lineLimit(2)
                 .frame(maxWidth: 1100, alignment: .leading)
             Text(metadata(video))
                 .font(.callout)
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
             playHint
                 .padding(.top, 16)
@@ -154,9 +150,7 @@ struct TVFeaturedView: View {
         Label("Play", systemImage: AppSymbol.play)
             .font(.headline)
             .foregroundStyle(.white)
-            .padding(.horizontal, 32)
-            .padding(.vertical, 16)
-            .glassEffect(.regular.tint(.red), in: Capsule())
+            .glassCapsule(tint: store.settings.accentColor.resolved)
             .opacity(isFocused ? 1 : 0)
             .animation(.easeInOut(duration: 0.2), value: isFocused)
             .accessibilityHidden(true)
@@ -168,14 +162,13 @@ struct TVFeaturedView: View {
                 .opacity(isFocused ? 0.8 : 0)
             ForEach(items.indices, id: \.self) { dot in
                 Circle()
-                    .fill(.white.opacity(dot == index ? 1 : 0.4))
+                    .fill(.primary.opacity(dot == index ? 1 : 0.35))
                     .frame(width: 10, height: 10)
             }
             Image(systemName: AppSymbol.chevronRight)
                 .opacity(isFocused ? 0.8 : 0)
         }
         .font(.callout.weight(.semibold))
-        .foregroundStyle(.white)
         .opacity(items.count > 1 ? 1 : 0)
         .accessibilityHidden(true)
     }
@@ -201,7 +194,7 @@ struct TVFeaturedView: View {
     private func metadata(_ video: Video) -> String {
         [
             video.channelTitle,
-            video.publishedTimeText ?? "",
+            video.localizedAge ?? "",
             video.formattedDuration,
             video.formattedViewCount,
         ]

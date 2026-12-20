@@ -148,10 +148,8 @@ private struct VideoGridLine: View, Equatable {
         } else if kind == .shorts {
             HStack(alignment: .top, spacing: TVHomeRowView.cardSpacing) {
                 ForEach(videos, id: \.gridID) { video in
-                    ShortsCardView(video: video, onTap: { actions.onSelect(video) })
-                        .frame(
-                            width: TVHomeRowView.shortsCardWidth, height: TVHomeRowView.shortsCardWidth * 16 / 9
-                        )
+                    ShortsCardView(video: video, deArrow: thumbnails.deArrow, onTap: { actions.onSelect(video) })
+                        .frame(width: TVHomeRowView.shortsCardWidth)
                         .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
                 }
             }

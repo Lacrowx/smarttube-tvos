@@ -99,4 +99,76 @@ struct ChannelViewModelTests {
         #expect(vm.shorts.map(\.id) == ["homeShort1"])
         #expect(vm.error == nil)
     }
+
+    @Test("A Home page without videos is not paged on with the Home token")
+    func homeFallbackIsNotPaged() async {
+        let (vm, mock) = await loadedVM(home: [], videosTab: VideoGroup(videos: []))
+        await vm.loadMoreAsync()
+
+        #expect(mock.calls.map(\.method) == ["fetchChannel", "fetchChannelVideos"])
+        #expect(vm.error == nil)
+        #expect(!vm.isLoading)
+    }
+
+    @Test("Leaving the page stops its load; the next visit starts it again, a later one keeps the videos")
+    func leavingStopsTheLoad() async {
+        let mock = MockInnerTubeAPI()
+        mock.channelResult = (Channel(id: "UCchannel", title: "Channel"), VideoGroup(videos: []))
+        mock.channelVideosResult = VideoGroup(videos: [video("grid1")])
+        let vm = ChannelViewModel(api: mock)
+
+        vm.loadIfNeeded(channelId: "UCchannel")
+        vm.cancelLoading()
+        #expect(!vm.isLoading)
+        vm.loadIfNeeded(channelId: "UCchannel")
+        await waitForTasks { !vm.isLoading }
+        #expect(vm.videos.map(\.id) == ["grid1"])
+
+        vm.loadIfNeeded(channelId: "UCchannel")
+        #expect(!vm.isLoading)
+    }
+
+    @Test("Only a loaded channel without videos Settings let through has none")
+    func noVideos() async {
+        let (hidden, _) = await loadedVM(
+            home: [], videosTab: VideoGroup(videos: [video("short1", isShort: true)]))
+        #expect(!hidden.hasNoVideos)
+        hidden.filter.hidesShorts = true
+        #expect(hidden.hasNoVideos)
+        #expect(!ChannelViewModel(api: MockInnerTubeAPI()).hasNoVideos)
+    }
+
+    @Test("Only a loaded channel whose home page lists no Shorts has none")
+    func noShorts() async {
+        let mock = MockInnerTubeAPI()
+        mock.channelResult = (Channel(id: "UCchannel", title: "Channel"), VideoGroup(videos: []))
+        mock.channelVideosResult = VideoGroup(videos: [video("grid1")])
+        let vm = ChannelViewModel(api: mock)
+        #expect(!vm.hasNoShorts)
+        await vm.loadAsync(channelId: "UCchannel")
+        #expect(vm.hasNoShorts)
+
+        let (withShorts, _) = await loadedVM(
+            home: [video("short1", isShort: true)], videosTab: VideoGroup(videos: [video("grid1")]))
+        #expect(!withShorts.hasNoShorts)
+    }
+
+    @Test("Retry after a failed next page keeps the videos and fetches that page")
+    func retryKeepsVideos() async {
+        let (vm, mock) = await loadedVM(
+            home: [], videosTab: VideoGroup(title: "V", videos: [video("grid1")], nextPageToken: "grid_p2"))
+        mock.channelVideosError = FetchFailure()
+        await vm.loadMoreAsync()
+        #expect(vm.error is FetchFailure)
+
+        mock.channelVideosError = nil
+        mock.channelVideosResult = VideoGroup(title: "V", videos: [video("grid2")])
+        vm.retry()
+        #expect(vm.videos.map(\.id) == ["grid1"])
+        await waitForTasks { !vm.isLoading }
+
+        #expect(vm.error == nil)
+        #expect(vm.videos.map(\.id) == ["grid1", "grid2"])
+        #expect(mock.calls.filter { $0.method == "fetchChannel" }.count == 1)
+    }
 }

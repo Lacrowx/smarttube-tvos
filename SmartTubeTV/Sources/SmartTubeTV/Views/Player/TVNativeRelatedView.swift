@@ -1,8 +1,6 @@
 import SmartTubeCore
 import SwiftUI
 
-private let relatedLog = AppLogger(category: "NativePlayer")
-
 /// Related videos for the playing video, as one horizontal row of cards. Selecting a card
 /// plays it in the same player, like Next Video does with the first one.
 struct TVNativeRelatedView: View {
@@ -11,7 +9,7 @@ struct TVNativeRelatedView: View {
     private static let cardWidth: CGFloat = 360
 
     var body: some View {
-        Group {
+        TVInfoPanel {
             if vm.relatedVideos.isEmpty {
                 Text("No related videos")
                     .foregroundStyle(.secondary)
@@ -22,7 +20,9 @@ struct TVNativeRelatedView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 40) {
                         ForEach(vm.relatedVideos) { video in
-                            TVRelatedCard(video: video, width: Self.cardWidth) {
+                            TVRelatedCard(
+                                video: video, width: Self.cardWidth, thumbnails: ThumbnailOptions(vm.settings)
+                            ) {
                                 AppLogger.logIntendedVideo(id: video.id, title: video.title)
                                 vm.load(video: video)
                             }
@@ -34,67 +34,37 @@ struct TVNativeRelatedView: View {
                 .focusSection()
             }
         }
-        .frame(height: TVNativeInfoPanel.height)
     }
 }
 
-/// A video card for the Related tab. Self-contained on purpose: the info panel's hosting
-/// controllers sit outside the app's SwiftUI tree, so VideoCardView's @Environment services
-/// (AuthService, SettingsStore, ...) are missing there and it traps on first draw.
+/// A video card for the Related tab: without VideoCardView's menu, whose pages can't open from the
+/// info panel.
 private struct TVRelatedCard: View {
     let video: Video
     let width: CGFloat
+    let thumbnails: ThumbnailOptions
     let action: () -> Void
-
-    /// Index into `video.thumbnailFallbackURLs`; -1 = the API-provided `thumbnailURL`.
-    @State private var thumbnailFallbackIndex = -1
-
-    /// The thumbnail to try now: the API's URL first, then the static CDN fallbacks
-    /// (sddefault, hqdefault, mqdefault) one by one as each fails, like VideoCardView.
-    private var thumbnailURL: URL? {
-        let fallbacks = video.thumbnailFallbackURLs
-        if thumbnailFallbackIndex < 0 { return video.thumbnailURL ?? fallbacks.first }
-        return thumbnailFallbackIndex < fallbacks.count ? fallbacks[thumbnailFallbackIndex] : nil
-    }
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .bottomTrailing) {
-                    AsyncImage(url: thumbnailURL) { phase in
-                        switch phase {
-                        case .success(let image):
-                            image.resizable().scaledToFill()
-                        case .failure:
-                            Color.secondary.opacity(0.2)
-                                .onAppear {
-                                    relatedLog.notice(
-                                        "[related] thumbnail failed id=\(video.id) url=\(thumbnailURL?.absoluteString ?? "nil")"
-                                    )
-                                    if thumbnailFallbackIndex + 1 < video.thumbnailFallbackURLs.count {
-                                        thumbnailFallbackIndex += 1
-                                    }
-                                }
-                        default:
-                            Color.secondary.opacity(0.2)
-                        }
+                    ThumbnailImage(
+                        urls: ([video.thumbnailURL].compactMap { $0 } + video.thumbnailFallbackURLs).uniqued(),
+                        maxPointSize: width * 1.2, deArrowVideoId: thumbnails.deArrowVideoId(for: video)
+                    ) { _ in
+                        ArtworkPlaceholder()
                     }
-                    .id(thumbnailURL)
                     .frame(width: width, height: width * 9 / 16)
                     .clipped()
                     if let duration = video.duration, duration > 0 {
-                        Text(video.formattedDuration)
-                            .font(.caption2.monospacedDigit())
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 4))
-                            .padding(8)
+                        Text(video.formattedDuration).thumbnailBadge()
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                 .hoverEffect(.highlight)
                 VStack(alignment: .leading, spacing: 2) {
-                    VideoTitle(video: video)
+                    VideoTitle(video: video, deArrow: thumbnails.deArrow)
                         .font(.subheadline.weight(.medium))
                         .lineLimit(2)
                     Text(video.channelTitle)

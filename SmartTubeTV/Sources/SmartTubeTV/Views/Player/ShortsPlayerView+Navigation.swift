@@ -13,8 +13,9 @@ extension ShortsPlayerView {
         withAnimation(.easeIn(duration: 0.2)) {
             slideOffset = direction * screenHeight
         }
-        Task { @MainActor in
+        transition = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(220))
+            guard !Task.isCancelled else { return }
             action()  // switch video, clears AVPlayer
             slideOffset = -direction * screenHeight
             withAnimation(.easeOut(duration: 0.25)) {

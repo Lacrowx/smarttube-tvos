@@ -25,3 +25,19 @@ func waitForTasks(
         await Task.yield()
     }
 }
+
+/// Holds requests until a test releases them.
+@MainActor
+final class Gate {
+    private var continuations: [CheckedContinuation<Void, Never>?] = []
+    var waiting: Int { continuations.count }
+
+    func wait() async {
+        await withCheckedContinuation { continuations.append($0) }
+    }
+
+    func release(_ index: Int) {
+        continuations[index]?.resume()
+        continuations[index] = nil
+    }
+}

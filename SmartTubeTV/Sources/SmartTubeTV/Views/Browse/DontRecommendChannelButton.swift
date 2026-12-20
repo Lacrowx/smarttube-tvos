@@ -13,10 +13,11 @@ struct DontRecommendChannelButton: View {
 
     @Environment(AuthService.self) private var authService
     @Environment(SettingsStore.self) private var store
+    @Environment(VideoChannelStore.self) private var videoChannels
     @Environment(\.innerTubeAPI) private var api
 
     var body: some View {
-        if let channelId = VideoChannelStore.shared.channelId(of: video) {
+        if let channelId = videoChannels.channelId(of: video) {
             Button(role: .destructive) {
                 store.settings.blockedChannels[channelId] = video.channelTitle
                 NotificationCenter.default.post(

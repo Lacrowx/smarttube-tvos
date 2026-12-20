@@ -11,8 +11,7 @@ public struct SignInView: View {
     @Environment(AuthService.self) private var auth
     @Environment(\.dismiss) private var dismiss
     @State private var showError = false
-    /// The activation code takes focus once it's shown, so a stray click doesn't hit Cancel
-    /// (the only button on the screen).
+    /// The activation code takes focus once it's shown: it is the screen's one focusable view.
     @FocusState private var codeFocused: Bool
 
     public init() {}
@@ -21,29 +20,22 @@ public struct SignInView: View {
         tvBody
     }
 
+    /// Back closes the screen, which cancels the sign-in (`onDisappear`).
     private var tvBody: some View {
-        ZStack(alignment: .topTrailing) {
-            Color.black.opacity(0.85).ignoresSafeArea()
-
+        Group {
             if let info = auth.pendingActivation {
                 tvActivationView(info: info)
             } else {
                 tvLoadingView
             }
-
-            Button {
-                auth.cancelSignIn()
-                dismiss()
-            } label: {
-                Label("Cancel", systemImage: AppSymbol.xmark)
-                    .font(.headline)
-            }
-            .secondaryActionButtonStyle()
-            .padding(40)
         }
         .alert("Sign-In Failed", isPresented: $showError, presenting: auth.error) { _ in
             Button("Try Again") { Task { await auth.beginSignIn() } }
-            Button("Cancel", role: .cancel) { auth.error = nil }
+            // The failed sign-in left no code to show, only a spinner with nothing to press.
+            Button("Cancel", role: .cancel) {
+                auth.error = nil
+                dismiss()
+            }
         } message: { err in
             Text(err.localizedDescription)
         }
@@ -76,7 +68,7 @@ public struct SignInView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Image(systemName: AppSymbol.tvMediabox)
                         .font(.system(size: 56))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.tint)
 
                     Text("Sign in to SmartTube")
                         .font(.largeTitle).fontWeight(.bold)
@@ -92,7 +84,7 @@ public struct SignInView: View {
                         .foregroundStyle(.secondary)
                     Text(info.verificationURL.absoluteString)
                         .font(.title3).fontWeight(.semibold)
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(.tint)
                 }
 
                 Text(info.userCode)
@@ -100,8 +92,7 @@ public struct SignInView: View {
                     .tracking(10)
                     .padding(.vertical, 20)
                     .padding(.horizontal, 32)
-                    .background(Color.secondary.opacity(0.15))
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .focusPlatter(isFocused: codeFocused)
                     .focusable()
                     .focused($codeFocused)
                     .accessibilityIdentifier("signIn.userCode")
@@ -120,11 +111,7 @@ public struct SignInView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(spacing: 16) {
-                QRCodeView(content: activationQRURL(info: info))
-                    .frame(width: 280, height: 280)
-                    .padding(16)
-                    .background(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                QRCodePlate(content: activationQRURL(info: info))
 
                 Text("Scan to open activation page")
                     .font(.callout)
@@ -147,6 +134,21 @@ public struct SignInView: View {
         return components.url?.absoluteString ?? info.verificationURL.absoluteString
     }
 
+}
+
+// MARK: - QRCodePlate
+
+/// A QR code to scan from the couch: on a white plate, which a phone's camera needs around the
+/// code to read it, whatever the theme.
+struct QRCodePlate: View {
+    let content: String
+
+    var body: some View {
+        QRCodeView(content: content)
+            .frame(width: 280, height: 280)
+            .padding(16)
+            .background(.white, in: .rect(cornerRadius: TVCornerRadius.row))
+    }
 }
 
 // MARK: - QRCodeView

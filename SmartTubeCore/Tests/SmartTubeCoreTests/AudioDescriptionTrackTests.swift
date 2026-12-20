@@ -25,6 +25,13 @@ struct AudioDescriptionTrackTests {
         #expect(AudioTrack.autoSelect(from: tracks, preferredLanguage: nil)?.id == "de")
     }
 
+    @Test func autoSelectMatchesTheSameLanguageNotTheSameLetters() {
+        let tracks = [("fil", "Filipino"), ("fi-FI", "Finnish")].map {
+            AudioTrack(id: $0.0, name: $0.1, languageCode: $0.0, isOriginal: false)
+        }
+        #expect(AudioTrack.autoSelect(from: tracks, preferredLanguage: "fi")?.id == "fi-FI")
+    }
+
     @Test func autoSelectFallsBackToAudioDescriptionWhenItIsTheOnlyTrack() {
         let tracks = [
             AudioTrack(id: "en.2", name: "English AD", languageCode: "en", isOriginal: false, isAudioDescription: true)

@@ -159,8 +159,10 @@ final class AppUpdateModel {
         else { return }
         do {
             let app = try await server.installedApp(bundleID: bundleID, tvAddress: tvAddress())
+            let channel = channel
             try await server.follow(channel, app: app)
-            defaults.removeObject(forKey: Key.channelUnsynced)
+            // Another one chosen meanwhile is still to be told.
+            if channel == self.channel { defaults.removeObject(forKey: Key.channelUnsynced) }
         } catch {
             updateLog.error("atvloadly didn't take the update channel: \(error)")
         }
@@ -272,21 +274,26 @@ final class AppUpdateModel {
         // Without a known failure, the Apple TV may be about to replace the app.
         if reason == nil { await sleep(.seconds(15)) }
         defaults.removeObject(forKey: Key.installing)
-        step = .failed(reason.map { "atvloadly: \($0)" } ?? "atvloadly didn't install the update. Its log shows why.")
+        step = .failed(
+            reason.map { "atvloadly: \($0)" }
+                ?? String(localized: "atvloadly didn't install the update. Its log shows why."))
     }
 
     private static func message(for error: Error) -> String {
         switch error as? ATVLoadlyClient.Failure {
         case .severalTVs:
-            "atvloadly installed SmartTube on several Apple TVs and can't tell which one this is. Start the update in atvloadly."
+            String(
+                localized:
+                    "atvloadly installed SmartTube on several Apple TVs and can't tell which one this is. Start the update in atvloadly."
+            )
         case .followsOtherSource(let source):
-            "atvloadly gets SmartTube from \(source). Start the update in atvloadly."
+            String(localized: "atvloadly gets SmartTube from \(source). Start the update in atvloadly.")
         case .outdated:
-            "This atvloadly is too old to install updates. Update atvloadly, then try again."
+            String(localized: "This atvloadly is too old to install updates. Update atvloadly, then try again.")
         case .refused(let reason):
-            "atvloadly couldn't start the update: \(reason)"
+            String(localized: "atvloadly couldn't start the update: \(reason)")
         case .notInstalledByIt, nil:
-            "atvloadly stopped answering."
+            String(localized: "atvloadly stopped answering.")
         }
     }
 }

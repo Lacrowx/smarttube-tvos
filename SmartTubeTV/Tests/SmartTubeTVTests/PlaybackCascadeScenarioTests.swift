@@ -72,14 +72,14 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api, cache: cache)
             vm.hasAuthToken = true
             vm.tvSignInFormatsForTesting = { id in
-                try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: id, signatureTimestamp: 0)
+                try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
 
             vm.load(video: PlaybackFixtures.video(videoId))
             await vm.session.loadTask?.value
 
             #expect(vm.playerInfo?.video.title == "TVSignIn")
-            #expect(vm.session.blockedWithoutHLS)
+            #expect(vm.session.signedInWithoutHLS)
             #expect(await api.requests == ["iOS \(videoId)", "TVSignIn \(videoId)"])
             #expect(await cache.pausedForNetworkBlock)
             #expect(await cache.storedPlayerInfoIds.isEmpty)
@@ -97,7 +97,7 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api)
             vm.hasAuthToken = true
             vm.tvSignInFormatsForTesting = { id in
-                try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: id, signatureTimestamp: 0)
+                try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
             vm.load(video: PlaybackFixtures.video(videoId))
             let replacedLoad = vm.session.loadTask
@@ -109,7 +109,7 @@ extension CurrentQueueStoreSharedSuites {
             await replacedLoad?.value
 
             #expect(vm.playerInfo?.video.title == "iOS")
-            #expect(!vm.session.blockedWithoutHLS)
+            #expect(!vm.session.signedInWithoutHLS)
             #expect(vm.session.tvSignInAdaptive == nil)
         }
 
@@ -179,6 +179,28 @@ extension CurrentQueueStoreSharedSuites {
             #expect(!vm.isLoading)
         }
 
+        @Test("A block that only the fallback cascade meets plays through the TV sign-in too")
+        func blockInCascadeUsesTVSignIn() async {
+            let api = FakePlaybackAPI()
+            let cache = FakePreloadCache()
+            await api.answer(.visionOS, with: .failure(APIError.ipBlocked("blocked")))
+            await api.answer(.tvSignIn, with: .success(PlaybackFixtures.streamlessInfo(videoId, from: "TVSignIn")))
+            let vm = PlaybackFixtures.player(api: api, cache: cache)
+            vm.hasAuthToken = true
+            vm.tvSignInFormatsForTesting = { id in
+                try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
+            }
+
+            let video = PlaybackFixtures.video(videoId)
+            vm.currentVideo = video
+
+            await vm.exhaustiveRetry(video: video, originalError: nil)
+
+            #expect(await api.requests == ["VisionOS \(videoId)", "TVSignIn \(videoId)"])
+            #expect(await cache.pausedForNetworkBlock)
+            #expect(vm.session.answerSource == .tvSignIn)
+        }
+
         @Test("A VisionOS block after iOS answered this load asks the other clients")
         func visionOSBlockAfterIOSAnswerRunsCascade() async {
             let api = FakePlaybackAPI()
@@ -186,7 +208,7 @@ extension CurrentQueueStoreSharedSuites {
             let vm = PlaybackFixtures.player(api: api)
             let video = PlaybackFixtures.video(videoId)
             vm.currentVideo = video
-            vm.session.iOSAnswered = true
+            vm.session.answerSource = .iOS
 
             await vm.exhaustiveRetry(video: video, originalError: nil)
 

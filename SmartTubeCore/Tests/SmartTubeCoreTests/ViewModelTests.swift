@@ -38,6 +38,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     /// Thrown only by `fetchChannelVideos`, so a test can fail the Videos tab while Home succeeds.
     var channelVideosError: Error?
     var searchResult = VideoGroup(title: "Search", videos: [])
+    /// Later search pages, by the continuation token that fetches each.
+    var searchPagesByToken: [String: VideoGroup] = [:]
     var suggestionsResult: [String] = []
     var playlistVideosResult = VideoGroup(title: "Playlist", videos: [])
     /// Later pages of a playlist, by the continuation token that fetches each.
@@ -53,7 +55,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     var subscriptionGate: (@MainActor () async -> Void)?
     /// Awaited by `fetchChannelVideos` before it answers (a test can hold the requests).
     var channelVideosGate: (@MainActor () async -> Void)?
-    /// Awaited by `fetchHomeRows`, `fetchSubscriptions` and `fetchHistory` (method, token).
+    /// Awaited by `fetchHomeRows`, `fetchSubscriptions`, `fetchHistory` and `fetchShorts` (method, token).
     var feedGate: (@MainActor (String, String?) async -> Void)?
     /// When set, answers `search` instead of `searchResult` (a test can hold a query's answer).
     var searchHandler: (@MainActor (String) async -> VideoGroup)?
@@ -91,6 +93,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     func fetchShorts() async throws -> VideoGroup {
         calls.append(Call(method: "fetchShorts", args: []))
+        let shortsResult = shortsResult
+        await feedGate?("fetchShorts", nil)
         if let e = errorToThrow { throw e }
         return shortsResult
     }
@@ -158,6 +162,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         calls.append(Call(method: "search", args: [query, continuationToken ?? "nil"]))
         if let e = errorToThrow { throw e }
         if let searchHandler { return await searchHandler(query) }
+        if let token = continuationToken, let page = searchPagesByToken[token] { return page }
         return searchResult
     }
 
@@ -169,6 +174,7 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     func fetchPlaylistVideos(playlistId: String, continuationToken: String?) async throws -> VideoGroup {
         calls.append(Call(method: "fetchPlaylistVideos", args: [playlistId, continuationToken ?? "nil"]))
+        await feedGate?("fetchPlaylistVideos", continuationToken)
         if let e = errorToThrow { throw e }
         if let token = continuationToken, let page = playlistPagesByToken[token] { return page }
         return playlistVideosResult
@@ -363,7 +369,7 @@ struct PlaylistViewModelTests {
         #expect(vm.videos[0].id == "vid_BBBBBBB")
     }
 
-    @Test("loadMoreIfNeeded appends next page when on last video")
+    @Test("loadMore appends the next page")
     func loadMoreAppendsNextPage() async {
         let mock = MockInnerTubeAPI()
         let page1Video = makeVideo("page1_AAAAA")
@@ -376,7 +382,7 @@ struct PlaylistViewModelTests {
         await waitForTasks(until: { vm.videos.count == 1 })
 
         mock.playlistVideosResult = VideoGroup(title: "PL", videos: [makeVideo("page2_BBBBB")])
-        vm.loadMoreIfNeeded(lastVideo: page1Video)
+        vm.loadMore()
         await waitForTasks(until: { vm.videos.count == 2 })
 
         #expect(vm.videos.count == 2)

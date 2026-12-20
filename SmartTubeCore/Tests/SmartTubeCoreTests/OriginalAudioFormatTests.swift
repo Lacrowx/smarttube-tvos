@@ -24,7 +24,7 @@ struct OriginalAudioFormatTests {
             "audioTrack": ["displayName": "English (United States)", "audioIsDefault": false],
             "xtags": xtags("original"),
         ]
-        #expect(InnerTubeAPI.isOriginalAudio(format: format) == true)
+        #expect(PlayerAnswer.isOriginalAudio(JSONNode(format)) == true)
     }
 
     @Test func xtagsDubbedMarksDub_evenWhenDefault() {
@@ -32,21 +32,21 @@ struct OriginalAudioFormatTests {
             "audioTrack": ["displayName": "German (Germany)", "audioIsDefault": true],
             "xtags": xtags("dubbed-auto"),
         ]
-        #expect(InnerTubeAPI.isOriginalAudio(format: format) == false)
+        #expect(PlayerAnswer.isOriginalAudio(JSONNode(format)) == false)
     }
 
     @Test func displayNameOriginalMarksOriginal() {
         let format: [String: Any] = ["audioTrack": ["displayName": "English original", "audioIsDefault": false]]
-        #expect(InnerTubeAPI.isOriginalAudio(format: format) == true)
+        #expect(PlayerAnswer.isOriginalAudio(JSONNode(format)) == true)
     }
 
     @Test func fallsBackToAudioIsDefault() {
         let format: [String: Any] = ["audioTrack": ["displayName": "Spanish", "audioIsDefault": false]]
-        #expect(InnerTubeAPI.isOriginalAudio(format: format) == false)
+        #expect(PlayerAnswer.isOriginalAudio(JSONNode(format)) == false)
     }
 
     @Test func noAudioTrackMeansUnknown() {
-        #expect(InnerTubeAPI.isOriginalAudio(format: ["mimeType": "audio/mp4"]) == nil)
+        #expect(PlayerAnswer.isOriginalAudio(JSONNode(["mimeType": "audio/mp4"])) == nil)
     }
 
     @Test func bestAdaptiveAudioURL_prefersOriginalOverHigherBitrateDub() {

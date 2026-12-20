@@ -43,7 +43,7 @@ final class TVSettingsUITests: XCTestCase {
         remote.press(.select)
         // The first category is the sentinel that Settings has rendered.
         guard element("settings.category.account").waitForExistence(timeout: 12) else {
-            try captureAndSkip("settings.category.account not found — Settings tab did not open", in: app)
+            try captureAndFail("settings.category.account not found — Settings tab did not open", in: app)
         }
     }
 
@@ -58,11 +58,8 @@ final class TVSettingsUITests: XCTestCase {
     func testSignInButtonVisibleWhenSignedOut() throws {
         open(.account)
         let signInButton = element("settings.signInButton")
-        guard signInButton.waitForExistence(timeout: 5) else {
-            try captureAndSkip(
-                "settings.signInButton not found — device may already be signed in (expected a signed-out state for this test)",
-                in: app
-            )
+        if !signInButton.waitForExistence(timeout: 5), element("settings.signOutButton").exists {
+            try captureAndSkip("Signed in — this test needs a signed-out simulator", in: app)
         }
         XCTAssertTrue(signInButton.exists, "settings.signInButton must be in the accessibility tree when signed out")
     }
@@ -111,6 +108,22 @@ final class TVSettingsUITests: XCTestCase {
             element("settings.resetAllButton").waitForExistence(timeout: 10),
             "settings.resetAllButton must be in the accessibility tree"
         )
+    }
+
+    /// With a page open and focus up in the tab bar, Back closes the page and stays in the app.
+    func testBackInTabBarClosesTheOpenPage() {
+        open(.player)
+        let playerRow = element("settings.preferredQualityPicker")
+        XCTAssertTrue(playerRow.waitForExistence(timeout: 10), "The Player page did not open")
+
+        for _ in 0..<3 { remote.press(.up) }
+        remote.press(.menu)
+
+        XCTAssertTrue(
+            element("settings.category.account").waitForExistence(timeout: 10),
+            "Back must return to the list of categories")
+        XCTAssertFalse(playerRow.exists, "Back must close the Player page")
+        XCTAssertEqual(app.state, .runningForeground, "Back must not leave the app")
     }
 
     /// Regression test for #149: the Settings tab must open on the first select press.

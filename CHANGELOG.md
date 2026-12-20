@@ -4,6 +4,313 @@ All notable changes to SmartTube for Apple TV are documented here.
 
 ---
 
+## [6.1.1] – 2026-12-20
+
+SmartTube 6.1.1 puts DeArrow titles and thumbnails on every screen, makes the search filters work
+and Liquid Glass consistent across the app, and fixes many bugs in the player, on Home and in the
+Library. I also rebuilt the inside of the player and everything that reads YouTube's answers,
+which makes the app easier to maintain and to add to.
+
+### New
+- DeArrow titles and thumbnails show everywhere: on Home, in search, channels, playlists and the
+  Library, in Related and Up Next, on the end cards and in the player. Settings › SponsorBlock &
+  DeArrow turns them on
+  ([f14dc38](https://github.com/Lacrowx/smarttube-tvos/commit/f14dc38))
+- Search filters are drop-downs above the results (Sort by, Upload date, Type, Duration). Picking
+  one searches again at once
+  ([3eb2961](https://github.com/Lacrowx/smarttube-tvos/commit/3eb2961))
+- The screens that still used dark boxes now sit on Liquid Glass like the rest of the app: the
+  player's title and Stats for Nerds, toasts, the end-screen bubble, the comments, description and
+  related panels, the sign-in and update screens, the PIN keypad and the channel switcher.
+  Captions use the caption style chosen in Settings › Accessibility
+  ([d603688](https://github.com/Lacrowx/smarttube-tvos/commit/d603688))
+- Each chapter in the player's Chapters tab has a preview image
+  ([a35912d](https://github.com/Lacrowx/smarttube-tvos/commit/a35912d))
+- Settings › Home & Feeds › Home Rows has a Featured Videos switch that takes the large video off
+  the top of Home
+  ([8c351f7](https://github.com/Lacrowx/smarttube-tvos/commit/8c351f7),
+   [1f33723](https://github.com/Lacrowx/smarttube-tvos/commit/1f33723),
+   closes [#22](https://github.com/Lacrowx/smarttube-tvos/issues/22))
+- Shorts from channels you subscribe to come first in the Shorts row on Home
+  ([f37bf7a](https://github.com/Lacrowx/smarttube-tvos/commit/f37bf7a))
+- Hide Shorts is now the only switch for Shorts. If you had turned off only the Shorts row on
+  Home, it is back until you turn on Hide Shorts
+  ([9826f47](https://github.com/Lacrowx/smarttube-tvos/commit/9826f47))
+- When YouTube sends something the app can't read, it keeps that answer on your Apple TV, without
+  account names, session IDs or IP addresses. Settings › Playback Check › Record YouTube Answers
+  keeps every answer, to find out why something went wrong
+  ([06b9f7d](https://github.com/Lacrowx/smarttube-tvos/commit/06b9f7d),
+   [7dc68e9](https://github.com/Lacrowx/smarttube-tvos/commit/7dc68e9))
+- Stats for Nerds shows the last steps of a video's load: what was tried and how it ended
+  ([514de2f](https://github.com/Lacrowx/smarttube-tvos/commit/514de2f))
+
+### Playback
+- The picture keeps moving while you fast-forward or rewind AV1 videos
+  ([257bcda](https://github.com/Lacrowx/smarttube-tvos/commit/257bcda),
+   closes [#21](https://github.com/Lacrowx/smarttube-tvos/issues/21))
+- Some videos that stopped with "Unable to play this video" now play when you are signed in
+  ([787b093](https://github.com/Lacrowx/smarttube-tvos/commit/787b093))
+- The remote reacts at once after you leave a video, instead of holding presses back for a few
+  seconds
+  ([6028dbb](https://github.com/Lacrowx/smarttube-tvos/commit/6028dbb))
+- The video's thumbnail fills the screen while it loads
+  ([f2bec37](https://github.com/Lacrowx/smarttube-tvos/commit/f2bec37))
+- When a stream fails, the next one starts clean and in the quality you picked, and no source is
+  asked twice
+  ([21fd6db](https://github.com/Lacrowx/smarttube-tvos/commit/21fd6db),
+   [30b93bd](https://github.com/Lacrowx/smarttube-tvos/commit/30b93bd))
+- Going back to a quality you picked before no longer reloads the video
+  ([afeedc7](https://github.com/Lacrowx/smarttube-tvos/commit/afeedc7))
+- A video you leave before it starts keeps its saved position, and so does one you start while
+  another is still loading
+  ([0a87ab1](https://github.com/Lacrowx/smarttube-tvos/commit/0a87ab1),
+   [6c94c11](https://github.com/Lacrowx/smarttube-tvos/commit/6c94c11))
+- A video goes on where it was after you open a page over it, and nothing starts playing under
+  that page, not even after Siri or a call
+  ([7ae11a1](https://github.com/Lacrowx/smarttube-tvos/commit/7ae11a1),
+   [a48a22c](https://github.com/Lacrowx/smarttube-tvos/commit/a48a22c))
+- A seek no longer moves the next video, and a reload no longer moves the same video when you open
+  it again
+  ([3ee35c3](https://github.com/Lacrowx/smarttube-tvos/commit/3ee35c3),
+   [24fb49a](https://github.com/Lacrowx/smarttube-tvos/commit/24fb49a))
+- Closing a video the moment you open it no longer keeps it from opening again
+  ([c585c7f](https://github.com/Lacrowx/smarttube-tvos/commit/c585c7f))
+- Audio-only keeps your position, stays paused when the video was paused and remembers a quality
+  you pick meanwhile. When it fails at the start, the picture comes back at your saved position
+  and in full quality
+  ([1175810](https://github.com/Lacrowx/smarttube-tvos/commit/1175810),
+   [77ed248](https://github.com/Lacrowx/smarttube-tvos/commit/77ed248))
+- Turning audio-only off right before the next video no longer brings the last one back
+  ([79eb96d](https://github.com/Lacrowx/smarttube-tvos/commit/79eb96d))
+- Chapters are no longer listed twice, and new ones show right away when you open a video again
+  ([a76fe65](https://github.com/Lacrowx/smarttube-tvos/commit/a76fe65),
+   [9074b75](https://github.com/Lacrowx/smarttube-tvos/commit/9074b75),
+   [0150b10](https://github.com/Lacrowx/smarttube-tvos/commit/0150b10))
+- A video you open again keeps its related videos, description and skipped segments when a request
+  fails
+  ([0cb008b](https://github.com/Lacrowx/smarttube-tvos/commit/0cb008b))
+- Videos from blocked channels stay out of Related and no longer play by themselves
+  ([60e6024](https://github.com/Lacrowx/smarttube-tvos/commit/60e6024))
+- Playing a video from the queue's page no longer deletes the queue's hidden Shorts
+  ([e453589](https://github.com/Lacrowx/smarttube-tvos/commit/e453589))
+- Now Playing no longer shows the last video's picture for the next one
+  ([a4c4525](https://github.com/Lacrowx/smarttube-tvos/commit/a4c4525))
+- Audio and subtitles are no longer picked in a language whose code only starts the same, and
+  subtitles without a name show their language
+  ([7006a31](https://github.com/Lacrowx/smarttube-tvos/commit/7006a31),
+   [a44641a](https://github.com/Lacrowx/smarttube-tvos/commit/a44641a))
+- Streams are no longer refused because their address was encoded a second time
+  ([77a2710](https://github.com/Lacrowx/smarttube-tvos/commit/77a2710))
+- Jumping around in some 4K videos no longer cancels a part that is still needed
+  ([7b871c9](https://github.com/Lacrowx/smarttube-tvos/commit/7b871c9))
+- Scrub previews keep loading when the clock is set back
+  ([bb9da98](https://github.com/Lacrowx/smarttube-tvos/commit/bb9da98))
+- Shorts stay paused when you leave the app
+  ([afdb5c3](https://github.com/Lacrowx/smarttube-tvos/commit/afdb5c3))
+- Up and Down switch Shorts opened from a channel
+  ([c333e94](https://github.com/Lacrowx/smarttube-tvos/commit/c333e94))
+- Closing the player during a swipe no longer loads the next Short
+  ([87bb966](https://github.com/Lacrowx/smarttube-tvos/commit/87bb966))
+
+### Player controls
+- Back hides Stats for Nerds before it closes the player, and the stats name the stream that
+  plays, not the one before it
+  ([cb1fdc4](https://github.com/Lacrowx/smarttube-tvos/commit/cb1fdc4),
+   [f052862](https://github.com/Lacrowx/smarttube-tvos/commit/f052862))
+- Up and Down reach the end cards, and a click is no longer lost while a thumb rests on the touch
+  surface
+  ([3702e38](https://github.com/Lacrowx/smarttube-tvos/commit/3702e38))
+- Long comments scroll with Down and Up instead of getting stuck
+  ([37f65ae](https://github.com/Lacrowx/smarttube-tvos/commit/37f65ae))
+- The player's menus always belong to the video that plays, and Shuffle Queue stays in the More
+  menu
+  ([3467fe7](https://github.com/Lacrowx/smarttube-tvos/commit/3467fe7))
+
+### Home and search
+- Channel and playlist searches show their results, in their own rows above the videos
+  ([e3010d5](https://github.com/Lacrowx/smarttube-tvos/commit/e3010d5))
+- The Duration filter finds the right videos again (under 3, 3 – 20, over 20 minutes), and Shorts
+  is a new type
+  ([e3010d5](https://github.com/Lacrowx/smarttube-tvos/commit/e3010d5),
+   [b4a9d8e](https://github.com/Lacrowx/smarttube-tvos/commit/b4a9d8e))
+- Search results no longer end early, for example with an upload date filter, and stay in place
+  after a page that failed once
+  ([25c0549](https://github.com/Lacrowx/smarttube-tvos/commit/25c0549),
+   [8072760](https://github.com/Lacrowx/smarttube-tvos/commit/8072760),
+   [085a211](https://github.com/Lacrowx/smarttube-tvos/commit/085a211))
+- Try Again searches again when nothing was found, and a search of only spaces no longer shows an
+  empty result
+  ([710fd2b](https://github.com/Lacrowx/smarttube-tvos/commit/710fd2b),
+   [f571222](https://github.com/Lacrowx/smarttube-tvos/commit/f571222))
+- Videos you watched to the end stay out of Continue Watching
+  ([3737c80](https://github.com/Lacrowx/smarttube-tvos/commit/3737c80))
+- Home loads its feeds only once at launch and keeps the last feed on screen when a refresh finds
+  no connection
+  ([b159bf7](https://github.com/Lacrowx/smarttube-tvos/commit/b159bf7),
+   [909dfa0](https://github.com/Lacrowx/smarttube-tvos/commit/909dfa0))
+- The featured videos move on by themselves once they have loaded, and their artwork starts at the
+  very top of Home
+  ([76d6587](https://github.com/Lacrowx/smarttube-tvos/commit/76d6587),
+   [5073c49](https://github.com/Lacrowx/smarttube-tvos/commit/5073c49))
+- Feeds keep loading their own videos as you scroll, and some lists that ended early now load
+  their next page
+  ([6afed19](https://github.com/Lacrowx/smarttube-tvos/commit/6afed19),
+   [e9061ab](https://github.com/Lacrowx/smarttube-tvos/commit/e9061ab))
+- A channel's videos show the channel's name, views and date, and more videos elsewhere show their
+  date
+  ([b023c2c](https://github.com/Lacrowx/smarttube-tvos/commit/b023c2c),
+   [9aea468](https://github.com/Lacrowx/smarttube-tvos/commit/9aea468),
+   [72c7b32](https://github.com/Lacrowx/smarttube-tvos/commit/72c7b32),
+   [6afed19](https://github.com/Lacrowx/smarttube-tvos/commit/6afed19))
+- Channel pages show the subscriber count and description again
+  ([72c7b32](https://github.com/Lacrowx/smarttube-tvos/commit/72c7b32))
+- Skip Sponsors and Subscribe on a channel page sit next to the filter chips, where the remote
+  reaches them, and choosing a chip keeps the focus on it
+  ([9b92dd1](https://github.com/Lacrowx/smarttube-tvos/commit/9b92dd1),
+   [0967020](https://github.com/Lacrowx/smarttube-tvos/commit/0967020))
+- A channel without Shorts says so, and channels and playlists say when your settings hide every
+  video
+  ([0681e30](https://github.com/Lacrowx/smarttube-tvos/commit/0681e30),
+   [a8ca5f7](https://github.com/Lacrowx/smarttube-tvos/commit/a8ca5f7))
+- Leaving a channel page stops its loading, and Retry fetches the page that failed instead of
+  starting over
+  ([0d3c427](https://github.com/Lacrowx/smarttube-tvos/commit/0d3c427),
+   [85090c6](https://github.com/Lacrowx/smarttube-tvos/commit/85090c6))
+- Pictures that were missing in Now Playing, Up Next and on some pages are back
+  ([6faa4ee](https://github.com/Lacrowx/smarttube-tvos/commit/6faa4ee),
+   [860fb56](https://github.com/Lacrowx/smarttube-tvos/commit/860fb56))
+- Not Interested no longer hides a related video instead of the one that plays, and an @ in a
+  title is no longer taken for the channel
+  ([860fb56](https://github.com/Lacrowx/smarttube-tvos/commit/860fb56))
+- Blocking a channel no longer hides other channels with the same name
+  ([c76946a](https://github.com/Lacrowx/smarttube-tvos/commit/c76946a))
+- View counts of a billion and more show as B
+  ([4c52804](https://github.com/Lacrowx/smarttube-tvos/commit/4c52804))
+
+### Account and library
+- Renewing your sign-in no longer ends the watch history of the video that plays, and no longer
+  brings back an account you just left
+  ([ead5289](https://github.com/Lacrowx/smarttube-tvos/commit/ead5289),
+   [4abb713](https://github.com/Lacrowx/smarttube-tvos/commit/4abb713))
+- A cancelled sign-in stays cancelled
+  ([486f9a2](https://github.com/Lacrowx/smarttube-tvos/commit/486f9a2))
+- Switching the account's channel closes the pages of the last one
+  ([61521c3](https://github.com/Lacrowx/smarttube-tvos/commit/61521c3))
+- Clearing the watch history empties Continue Watching and the History section at once
+  ([b159bf7](https://github.com/Lacrowx/smarttube-tvos/commit/b159bf7),
+   [13e0c15](https://github.com/Lacrowx/smarttube-tvos/commit/13e0c15))
+- The Library says when a section failed to load and offers Try Again, and shows a spinner while
+  the next page loads
+  ([ab255b7](https://github.com/Lacrowx/smarttube-tvos/commit/ab255b7),
+   [f04ed9f](https://github.com/Lacrowx/smarttube-tvos/commit/f04ed9f))
+- Signed out, the Library shows the current queue, and channels you follow or unfollow at once
+  ([a8ca5f7](https://github.com/Lacrowx/smarttube-tvos/commit/a8ca5f7),
+   [13e0c15](https://github.com/Lacrowx/smarttube-tvos/commit/13e0c15))
+- Subscribing to a channel loads its videos into Subscriptions, and a long channel list loads its
+  pictures a few at a time
+  ([227cd88](https://github.com/Lacrowx/smarttube-tvos/commit/227cd88))
+- Long playlists keep loading after you come back from a video, and a playlist keeps its spinner
+  while it reloads
+  ([41101d8](https://github.com/Lacrowx/smarttube-tvos/commit/41101d8),
+   [7c9957a](https://github.com/Lacrowx/smarttube-tvos/commit/7c9957a))
+- A video you just added to Watch Later can be removed again
+  ([1b1ccde](https://github.com/Lacrowx/smarttube-tvos/commit/1b1ccde))
+- Move to Playlist shows only when the video can be moved, instead of leaving a copy behind, and
+  copying or moving says how it went
+  ([cc17420](https://github.com/Lacrowx/smarttube-tvos/commit/cc17420),
+   [d95552f](https://github.com/Lacrowx/smarttube-tvos/commit/d95552f))
+- The playlist picker offers Try Again when the playlists don't load, and Cancel no longer covers
+  its title
+  ([75d98ee](https://github.com/Lacrowx/smarttube-tvos/commit/75d98ee),
+   [f123e3d](https://github.com/Lacrowx/smarttube-tvos/commit/f123e3d),
+   [0793e48](https://github.com/Lacrowx/smarttube-tvos/commit/0793e48),
+   [7903b19](https://github.com/Lacrowx/smarttube-tvos/commit/7903b19))
+- Playlist cards no longer offer actions that only work for videos
+  ([c410acc](https://github.com/Lacrowx/smarttube-tvos/commit/c410acc))
+
+### Language and settings
+- Texts that still showed in English are translated, such as the Home row titles, the Library
+  chips, filters, codec and display choices, video ages, view counts and error messages
+  ([021dcf4](https://github.com/Lacrowx/smarttube-tvos/commit/021dcf4),
+   [e90efa6](https://github.com/Lacrowx/smarttube-tvos/commit/e90efa6),
+   [d603688](https://github.com/Lacrowx/smarttube-tvos/commit/d603688))
+- Corrected wrong translations, most of them in Croatian and Serbian
+  ([bcf746f](https://github.com/Lacrowx/smarttube-tvos/commit/bcf746f))
+- Back in the tab bar closes the open page first, in Settings, Home and Library, and leaves the
+  app only from the top
+  ([b62eeb5](https://github.com/Lacrowx/smarttube-tvos/commit/b62eeb5))
+- Settings pickers open as a page, so Back returns to the category
+  ([d603688](https://github.com/Lacrowx/smarttube-tvos/commit/d603688))
+- With a PIN set, Settings locks again as soon as you leave the app
+  ([e7fb9e4](https://github.com/Lacrowx/smarttube-tvos/commit/e7fb9e4))
+- Labels in Settings stay readable with any accent colour
+  ([fef9b4e](https://github.com/Lacrowx/smarttube-tvos/commit/fef9b4e))
+- An update channel you pick while the last choice is still being sent is no longer lost
+  ([aeb875c](https://github.com/Lacrowx/smarttube-tvos/commit/aeb875c))
+
+### Stability
+- Fixed four crashes: when one request failed just as another one started, on an invalid video
+  date, on an unexpected answer to search suggestions, and when a better stream fails right after
+  the start
+  ([db8f940](https://github.com/Lacrowx/smarttube-tvos/commit/db8f940),
+   [6afed19](https://github.com/Lacrowx/smarttube-tvos/commit/6afed19),
+   [849c601](https://github.com/Lacrowx/smarttube-tvos/commit/849c601),
+   [f9296c9](https://github.com/Lacrowx/smarttube-tvos/commit/f9296c9))
+- Home and the player each keep their own session with YouTube, Home keeps its session from page
+  to page, and both start new ones when the network comes back
+  ([52106fa](https://github.com/Lacrowx/smarttube-tvos/commit/52106fa),
+   [85259d4](https://github.com/Lacrowx/smarttube-tvos/commit/85259d4),
+   [dbff0a6](https://github.com/Lacrowx/smarttube-tvos/commit/dbff0a6))
+- Videos loaded ahead are no longer pushed out of the cache by lookups that find nothing
+  ([1e300e4](https://github.com/Lacrowx/smarttube-tvos/commit/1e300e4))
+- A stream that fails only clears the saved qualities of its own source
+  ([26501c9](https://github.com/Lacrowx/smarttube-tvos/commit/26501c9))
+
+### Under the hood
+- The player is rebuilt from small, separate parts. YouTube offers a video in several formats, and
+  the code for each used to be tangled up with the rest. Now I can fix or add one without breaking
+  the others
+  ([07b6efb](https://github.com/Lacrowx/smarttube-tvos/commit/07b6efb),
+   [4e6fd27](https://github.com/Lacrowx/smarttube-tvos/commit/4e6fd27),
+   [5bfdcc0](https://github.com/Lacrowx/smarttube-tvos/commit/5bfdcc0),
+   [f1cdd31](https://github.com/Lacrowx/smarttube-tvos/commit/f1cdd31))
+- Each video keeps its own state, which ends when the next one starts. Several of the player fixes
+  above come from that
+  ([dc38ffa](https://github.com/Lacrowx/smarttube-tvos/commit/dc38ffa),
+   [ef80a43](https://github.com/Lacrowx/smarttube-tvos/commit/ef80a43),
+   [6ae2d46](https://github.com/Lacrowx/smarttube-tvos/commit/6ae2d46),
+   [7eaeb74](https://github.com/Lacrowx/smarttube-tvos/commit/7eaeb74),
+   [8fb04c9](https://github.com/Lacrowx/smarttube-tvos/commit/8fb04c9))
+- Everything that reads YouTube's answers uses one reader, with a file for each kind of card. When
+  YouTube changes something, there is one place to fix it
+  ([a915b4f](https://github.com/Lacrowx/smarttube-tvos/commit/a915b4f),
+   [de04bfe](https://github.com/Lacrowx/smarttube-tvos/commit/de04bfe),
+   [d154f47](https://github.com/Lacrowx/smarttube-tvos/commit/d154f47),
+   [8a03925](https://github.com/Lacrowx/smarttube-tvos/commit/8a03925),
+   [233437b](https://github.com/Lacrowx/smarttube-tvos/commit/233437b))
+- Search, Library, channels and playlists load further pages with the same code instead of a copy
+  each
+  ([8596a00](https://github.com/Lacrowx/smarttube-tvos/commit/8596a00),
+   [c682e58](https://github.com/Lacrowx/smarttube-tvos/commit/c682e58),
+   [8483965](https://github.com/Lacrowx/smarttube-tvos/commit/8483965),
+   [7535645](https://github.com/Lacrowx/smarttube-tvos/commit/7535645),
+   [f10e174](https://github.com/Lacrowx/smarttube-tvos/commit/f10e174))
+- Files are sorted into folders by what they do, and none is longer than 400 lines. The longest
+  had 940
+  ([0c529ec](https://github.com/Lacrowx/smarttube-tvos/commit/0c529ec),
+   [913e605](https://github.com/Lacrowx/smarttube-tvos/commit/913e605),
+   [27d9d48](https://github.com/Lacrowx/smarttube-tvos/commit/27d9d48),
+   [2847dfc](https://github.com/Lacrowx/smarttube-tvos/commit/2847dfc))
+- 282 more tests, 1,593 in all. They now run each way to play a video from start to finish and
+  check the app against answers YouTube really sent
+  ([625fccb](https://github.com/Lacrowx/smarttube-tvos/commit/625fccb),
+   [e096cc5](https://github.com/Lacrowx/smarttube-tvos/commit/e096cc5),
+   [41c5621](https://github.com/Lacrowx/smarttube-tvos/commit/41c5621))
+
+[All changes since 6.1](https://github.com/Lacrowx/smarttube-tvos/compare/v6.1...v6.1.1)
+
+---
+
 ## [6.1] – 2026-12-15
 
 SmartTube 6.1 brings the creator's end cards, an Up Next countdown and the app in your own

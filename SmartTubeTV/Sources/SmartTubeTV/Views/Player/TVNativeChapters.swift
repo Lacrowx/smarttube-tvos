@@ -7,7 +7,8 @@ private let chapterLog = AppLogger(category: "NativePlayer")
 
 // MARK: - Chapter markers
 
-/// The video's chapters as AVKit navigation markers: marks on the scrubber and the Chapters tab.
+/// The video's chapters as AVKit navigation markers: marks on the scrubber and the Chapters tab,
+/// with the image YouTube has for each.
 @MainActor
 enum TVNativeChapterMarkers {
     static func apply(_ chapters: [Chapter], to item: AVPlayerItem?) {
@@ -23,11 +24,31 @@ enum TVNativeChapterMarkers {
             let range = CMTimeRange(
                 start: CMTime(seconds: chapter.startTime, preferredTimescale: 600),
                 end: CMTime(seconds: max(end, chapter.startTime + 1), preferredTimescale: 600))
-            return AVTimedMetadataGroup(items: [title], timeRange: range)
+            let items = [title] + (chapter.thumbnailURL.map { [artwork($0)] } ?? [])
+            return AVTimedMetadataGroup(items: items, timeRange: range)
         }
         item.navigationMarkerGroups =
             markers.isEmpty ? [] : [AVNavigationMarkersGroup(title: nil, timedNavigationMarkers: markers)]
         chapterLog.notice("[native] chapters=\(markers.count)")
+    }
+
+    /// Downloaded only once AVKit shows the chapter: long videos have dozens.
+    private static func artwork(_ url: URL) -> AVMetadataItem {
+        let properties = AVMutableMetadataItem()
+        properties.identifier = .commonIdentifierArtwork
+        properties.dataType = kCMMetadataBaseDataType_JPEG as String
+        properties.extendedLanguageTag = "und"
+        return AVMetadataItem(propertiesOf: properties) { request in
+            // Not Sendable, but handed over once and only answered from the task.
+            nonisolated(unsafe) let request = request
+            Task {
+                if let data = await ThumbnailLoader.shared.imageData(url) {
+                    request.respond(value: data as NSData)
+                } else {
+                    request.respond(error: URLError(.resourceUnavailable))
+                }
+            }
+        }
     }
 }
 
@@ -90,10 +111,12 @@ final class TVNativePressShortcut: NSObject, UIGestureRecognizerDelegate {
     }
 
     /// AVKit's own handling of the press (it shows the transport bar) waits until the tap fails.
+    /// Other shortcuts don't: a thumb resting on the remote keeps a swipe undecided, and a click
+    /// that waited for it did nothing.
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
-        true
+        !(otherGestureRecognizer.delegate is TVNativePressShortcut)
     }
 }

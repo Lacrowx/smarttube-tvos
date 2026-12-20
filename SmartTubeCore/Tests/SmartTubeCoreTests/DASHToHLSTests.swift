@@ -164,6 +164,20 @@ struct DASHToHLSTests {
         #expect(text.contains("BANDWIDTH=20130000,AVERAGE-BANDWIDTH=15128000,CODECS=\"av01.0.12M.08,mp4a.40.2\""))
     }
 
+    @Test("master playlist lists the keyframe track for scrub previews")
+    func multivariantPlaylistPreviews() {
+        let previews = DASHToHLS.Variant(
+            uri: "previews.m3u8", codecs: "avc1.4D4015", width: 426, height: 240, frameRate: 30,
+            peakBitrate: 300_000, averageBitrate: 200_000)
+        let text = DASHToHLS.multivariantPlaylist(
+            variants: [], audioURI: "a.m3u8", audioCodec: "mp4a.40.2", audioPeakBitrate: 0, audioAverageBitrate: 0,
+            previews: previews)
+        #expect(
+            text.contains(
+                "#EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=300000,CODECS=\"avc1.4D4015\",RESOLUTION=426x240,URI=\"previews.m3u8\""
+            ))
+    }
+
     @Test("VIDEO-RANGE comes from the codec string's transfer characteristics")
     func videoRangeFromCodecs() {
         #expect(DASHToHLS.videoRange(fromCodecs: "av01.0.13M.10.0.110.09.16.09.0") == "PQ")

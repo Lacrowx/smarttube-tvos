@@ -38,7 +38,7 @@ struct PlaylistOrderTests {
         #expect(pageRequests == ["nil", "page2", "page3"])
 
         // Nothing is left to page in.
-        vm.loadMoreIfNeeded(lastVideo: vm.videos[4])
+        vm.loadMore()
         await vm.fetchTask?.value
         #expect(mock.calls.filter { $0.method == "fetchPlaylistVideos" }.count == 3)
     }
@@ -51,7 +51,7 @@ struct PlaylistOrderTests {
         await waitForTasks { !vm.videos.isEmpty }
         #expect(vm.videos.map(\.id) == ["a1", "a2"])
 
-        vm.loadMoreIfNeeded(lastVideo: vm.videos[1])
+        vm.loadMore()
         await waitForTasks { vm.videos.count == 4 }
         #expect(vm.videos.map(\.id) == ["a1", "a2", "b1", "b2"])
     }

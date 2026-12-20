@@ -5,8 +5,8 @@ import Testing
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
-// `didStartPlayback` is the start of every route (the regular path, `attemptURL` and
-// `playPreparedItem`); the Simulator can't make a stream item ready without the network, so these
+// `didStartPlayback` is the start of every route (the regular path and
+// `play(_:for:)`); the Simulator can't make a stream item ready without the network, so these
 // call it with the item a route would have installed.
 // load() writes the shared queue store's playing index.
 extension CurrentQueueStoreSharedSuites {
@@ -80,6 +80,8 @@ extension CurrentQueueStoreSharedSuites {
                     deArrowBranding: nil, staleFields: []),
                 for: video.id)
             let vm = PlaybackFixtures.player(api: api, cache: cache)
+            // The empty item can end at once, and autoplay would go on to "related".
+            vm.settings.autoplayEnabled = false
             // No client answers: the load reads the cache and ends with an error.
             vm.load(video: video)
             await vm.session.loadTask?.value
@@ -106,6 +108,35 @@ extension CurrentQueueStoreSharedSuites {
             await vm.session.phase2Task?.value
 
             #expect(await api.requests.filter { $0 == "next \(video.id)" }.count == 1)
+        }
+
+        @Test("Chapters missing from a stale cached answer come with the fresh one", .timeLimit(.minutes(1)))
+        func staleChaptersAreReplaced() async {
+            let api = FakePlaybackAPI()
+            let cache = FakePreloadCache()
+            let video = PlaybackFixtures.video("v")
+            await api.answerNext(
+                with: NextInfo(
+                    relatedVideos: [], likeStatus: .none, chapters: [Chapter(title: "Intro", startTime: 0)]))
+            await cache.preload(
+                CachedVideoData(
+                    playerInfo: nil, trackingURLs: nil,
+                    nextInfo: NextInfo(
+                        relatedVideos: [PlaybackFixtures.video("related")], likeStatus: .none, chapters: []),
+                    endCards: [], sponsorSegments: nil, deArrowBranding: nil, staleFields: [.nextInfo]),
+                for: video.id)
+            let vm = PlaybackFixtures.player(api: api, cache: cache)
+            // The empty item can end at once, and autoplay would go on to "related".
+            vm.settings.autoplayEnabled = false
+            vm.load(video: video)
+            await vm.session.loadTask?.value
+
+            let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
+
+            await waitUntil { !vm.chapters.isEmpty }
+            #expect(vm.chapters.map(\.title) == ["Intro"])
+            #expect(vm.relatedVideos.map(\.id) == ["related"])
         }
 
         @Test("Fresh end cards replace a stale cached list for the playing video", .timeLimit(.minutes(1)))

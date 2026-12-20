@@ -78,3 +78,19 @@ custom_rules:
     regex: 'Text\(verbatim:(?!.*//\s*verbatim:)'
     message: "Add `// verbatim: <reason>` or use a localized key"
     severity: warning
+  raw_stream_headers:
+    name: "Stream headers outside StreamHeaders"
+    included: "SmartTubeTV/Sources/.*\\.swift"
+    excluded: ".*/StreamHeaders\\.swift"
+    regex: 'AVURLAssetHTTPHeaderFieldsKey|"User-Agent"'
+    match_kinds:
+      - string
+    message: "Use StreamHeaders"
+    severity: warning
+  item_outside_player_stage:
+    name: "Player item installed outside PlayerStage"
+    included: "SmartTubeTV/Sources/.*\\.swift"
+    excluded: ".*/PlayerStage\\.swift"
+    regex: 'replaceCurrentItem\('
+    message: "Use install(_:for:), putBack or removeItem()"
+    severity: warning

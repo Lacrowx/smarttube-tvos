@@ -10,7 +10,7 @@ private let feedLog = Logger(subsystem: appSubsystem, category: "feed")
 extension Notification.Name {
     /// Posted when a feature requests navigation to the Search tab (e.g. empty-state CTA).
     static let navigateToSearch = Notification.Name("com.smarttube.navigateToSearch")
-    // hideVideoFromFeed and hideChannelFromFeed are defined in SmartTubeCore/FeedFeedbackNotifications.swift
+    // hideVideoFromFeed and hideChannelFromFeed are defined in FeedFeedbackNotifications.swift (SmartTubeCore)
 }
 
 // MARK: - VideoCardView
@@ -19,7 +19,7 @@ public struct VideoCardView: View {
     public let video: Video
     public var compact: Bool = false
     /// When set, this is the `playlistId` of the list the user is currently browsing.
-    /// Pass `"WL"` when inside the Watch Later playlist so the context menu shows
+    /// Pass `PlaylistInfo.watchLaterID` inside the Watch Later playlist so the context menu shows
     /// "Remove from Watch Later" instead of "Save to Watch Later".
     public var currentPlaylistId: String?
     public var onSelect: (() -> Void)?
@@ -27,6 +27,8 @@ public struct VideoCardView: View {
     /// every setting.
     public var thumbnails: ThumbnailOptions
 
+    @Environment(WatchLaterMembershipStore.self) private var watchLater
+    @Environment(\.videoStates) private var videoStates
     @State private var localProgress: Double?
     @FocusState private var isFocused: Bool
 
@@ -61,13 +63,21 @@ public struct VideoCardView: View {
         }
     }
 
-    /// The saved progress and the context menu.
-    private func cardBehaviour(_ content: some View) -> some View {
+    /// The saved progress and the context menu, whose actions would fail on a playlist.
+    @ViewBuilder private func cardBehaviour(_ content: some View) -> some View {
+        if video.isPlaylist {
+            content
+        } else {
+            videoCardBehaviour(content)
+        }
+    }
+
+    private func videoCardBehaviour(_ content: some View) -> some View {
         Group {
             content
         }
         .task {
-            localProgress = await VideoStateStore.shared.state(for: video.id)?.watchedFraction
+            localProgress = await videoStates.state(for: video.id)?.watchedFraction
         }
         .contextMenu {
             VideoActionsMenu(video: video, context: .card(playlistId: effectivePlaylistId))
@@ -102,7 +112,7 @@ public struct VideoCardView: View {
             .buttonStyle(.borderless)
             .focused($isFocused)
         )
-        .loadsChannelForMenu(of: video, isFocused: isFocused)
+        .loadsChannelForMenu(of: video, isFocused: isFocused && !video.isPlaylist)
         .onAppear { feedLog.info("[feed] id=\(self.video.id) title=\(self.video.title)") }
         .onChange(of: isFocused) { _, newValue in
             focusLog.info("[VideoCard] isFocused=\(newValue) id=\(self.video.id)")
@@ -127,7 +137,7 @@ public struct VideoCardView: View {
                         watchProgressBar(progress)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                 .overlay(alignment: .bottomTrailing) {
                     let dur = video.formattedDuration
                     if !dur.isEmpty { durationBadge(dur) }
@@ -136,12 +146,12 @@ public struct VideoCardView: View {
                     if video.isLive { liveBadge }
                 }
                 .overlay(alignment: .topTrailing) {
-                    if WatchLaterMembershipStore.shared.contains(video.id) { watchLaterSavedBadge }
+                    if watchLater.contains(video.id) { watchLaterSavedBadge }
                 }
                 .hoverEffect(.highlight)
 
             VStack(alignment: .leading, spacing: 2) {
-                VideoTitle(video: video, deArrowTitle: deArrowTitle)
+                VideoTitle(video: video, deArrow: thumbnails.deArrow)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(2, reservesSpace: true)
                     .accessibilityIdentifier("video.card.title")
@@ -176,16 +186,16 @@ public struct VideoCardView: View {
                         watchProgressBar(progress)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .clipShape(.rect(cornerRadius: TVCornerRadius.smallThumbnail))
                 .overlay(alignment: .bottomTrailing) {
                     let dur = video.formattedDuration
                     if !dur.isEmpty { durationBadge(dur) }
                 }
                 .overlay(alignment: .topTrailing) {
-                    if WatchLaterMembershipStore.shared.contains(video.id) { watchLaterSavedBadge }
+                    if watchLater.contains(video.id) { watchLaterSavedBadge }
                 }
             VStack(alignment: .leading, spacing: 3) {
-                VideoTitle(video: video, deArrowTitle: deArrowTitle)
+                VideoTitle(video: video, deArrow: thumbnails.deArrow)
                     .font(.subheadline)
                     .lineLimit(2)
                     .accessibilityIdentifier("video.card.title")
@@ -206,65 +216,44 @@ public struct VideoCardView: View {
 
     // MARK: Shared
 
-    private var deArrowThumbnailURL: URL? {
-        guard thumbnails.deArrowThumbnails,
-            let ts = video.deArrowThumbnailTimestamp
-        else { return nil }
-        return DeArrowService.thumbnailURL(videoId: video.id, timestamp: ts)
-    }
-
-    /// The community de-arrow title, when enabled.
-    private var deArrowTitle: String? {
-        guard thumbnails.deArrow else { return nil }
-        return video.deArrowTitle
-    }
-
     @ViewBuilder
     private var thumbnailView: some View {
-        if video.thumbnailURL == nil, video.id == "WL" || video.id == "LL" {
+        if video.thumbnailURL == nil, [PlaylistInfo.watchLaterID, PlaylistInfo.likedVideosID].contains(video.id) {
             systemPlaylistThumbnail
         } else {
             // Playlist placeholders and Shorts must not get /vi/<id>/ URLs: the chain would end on a grey
             // placeholder or swap portrait for landscape.
-            let highRes = thumbnails.highResolution && video.playlistId != video.id && !video.isShort
+            let highRes = thumbnails.highResolution && !video.isPlaylist && !video.isShort
             let fallbacks = highRes ? video.highResThumbnailFallbackURLs : video.thumbnailFallbackURLs
-            let primary = deArrowThumbnailURL ?? (highRes ? video.maxResThumbnailURL : video.thumbnailURL)
+            let primary = highRes ? video.maxResThumbnailURL : video.thumbnailURL
             ThumbnailImage(
                 urls: ([primary].compactMap { $0 } + fallbacks).uniqued(),
-                maxPointSize: compact ? Self.compactThumbnailPoints : Self.gridThumbnailPoints
+                maxPointSize: compact ? Self.compactThumbnailPoints : Self.gridThumbnailPoints,
+                deArrowVideoId: thumbnails.deArrowVideoId(for: video)
             ) { failed in
-                if failed { placeholderThumbnail } else { placeholderThumbnail.overlay(ProgressView()) }
+                ArtworkPlaceholder(isLoading: !failed)
             }
         }
     }
 
     /// How far the focused thumbnail's lift reaches below its frame: the text moves down by this
-    /// much so the thumbnail and its badges don't cover the title.
-    private static let focusLiftClearance: CGFloat = 16
+    /// much so the thumbnail and its badges don't cover the title. Shorts cards too.
+    static let focusLiftClearance: CGFloat = 16
 
     /// The widest a thumbnail shows, focused (a grid card is about 410 points wide).
     private static let gridThumbnailPoints: CGFloat = 480
     private static let compactThumbnailPoints: CGFloat = 160
 
     private var systemPlaylistThumbnail: some View {
-        let icon = video.id == "WL" ? AppSymbol.watchLaterPlaylist : AppSymbol.likedPlaylist
-        return ZStack {
-            Rectangle().fill(Color.secondary.opacity(0.15))
-            Image(systemName: icon)
-                .font(.system(size: 36, weight: .light))
-                .foregroundStyle(Color.secondary)
-        }
-    }
-
-    private var placeholderThumbnail: some View {
-        Rectangle().fill(Color.secondary.opacity(0.2))
+        ArtworkPlaceholder(
+            symbol: video.id == PlaylistInfo.watchLaterID ? AppSymbol.watchLaterPlaylist : AppSymbol.likedPlaylist)
     }
 
     private func watchProgressBar(_ fraction: Double) -> some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Rectangle()
-                    .fill(Color.black.opacity(0.3))
+                    .fill(.ultraThinMaterial)
                 Rectangle()
                     .fill(Color.red)
                     .frame(width: geo.size.width * fraction)
@@ -275,15 +264,7 @@ public struct VideoCardView: View {
     }
 
     private func durationBadge(_ text: String) -> some View {
-        Text(text)
-            .font(.caption2)
-            .fontWeight(.semibold)
-            .padding(.horizontal, 4)
-            .padding(.vertical, 2)
-            .background(.black.opacity(0.75))
-            .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
-            .padding(4)
+        Text(text).thumbnailBadge()
     }
 
     /// Made once: a formatter is costly to create, and every card's label needs one.
@@ -313,31 +294,24 @@ public struct VideoCardView: View {
             guard let date = video.publishedAt else { return nil }
             let cal = Calendar.current
             if cal.isDateInToday(date) {
-                return "Scheduled: Today, \(Self.timeFormatter.string(from: date))"
+                return String(localized: "Scheduled: Today, \(Self.timeFormatter.string(from: date))")
             }
             if cal.isDateInTomorrow(date) {
-                return "Scheduled: Tomorrow, \(Self.timeFormatter.string(from: date))"
+                return String(localized: "Scheduled: Tomorrow, \(Self.timeFormatter.string(from: date))")
             }
-            return "Scheduled: \(Self.dateTimeFormatter.string(from: date))"
+            return String(localized: "Scheduled: \(Self.dateTimeFormatter.string(from: date))")
         }
         guard let date = video.publishedAt else { return nil }
         let now = Date()
         let elapsed = now.timeIntervalSince(date)
-        if elapsed < 86_400 { return "Today" }
+        if elapsed < 86_400 { return String(localized: "Today") }
         let days = Int(elapsed / 86_400)
         // For recent videos (<7 days) always compute fresh relative label — avoids
         // showing a stale "2 hours ago" from a cached `publishedTimeText`.
-        if days < 7 { return days == 1 ? "1 day ago" : "\(days) days ago" }
-        // For older videos, prefer the raw API text (e.g. "2 years ago", "3 months ago").
+        if days < 7 { return VideoAge.label(publishedAt: date, now: now) }
+        // For older videos, keep YouTube's steps ("2 years ago", "3 months ago").
         // Formatting an approximate publishedAt as "May 12" looks precise but can be weeks off.
-        if let raw = video.publishedTimeText, !raw.isEmpty {
-            let cleaned = raw.replacingOccurrences(
-                of: #"^(Streamed|Premiered|Started)\s+"#,
-                with: "",
-                options: .regularExpression
-            ).trimmingCharacters(in: .whitespaces)
-            if !cleaned.isEmpty { return cleaned }
-        }
+        if let age = video.localizedAge { return age }
         // Fallback: format the computed Date (exact for RSS feed videos, approximate for others).
         let sameYear = Calendar.current.component(.year, from: date) == Calendar.current.component(.year, from: now)
         return sameYear
@@ -347,14 +321,8 @@ public struct VideoCardView: View {
 
     private var liveBadge: some View {
         Text("LIVE")
-            .font(.caption2)
-            .fontWeight(.bold)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(.red)
             .foregroundStyle(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
-            .padding(4)
+            .thumbnailBadge(tint: .red)
     }
 
     /// #39: shown when this video was saved to Watch Later via this app. See
@@ -362,12 +330,7 @@ public struct VideoCardView: View {
     /// Later state from other clients.
     private var watchLaterSavedBadge: some View {
         Image(systemName: AppSymbol.savedToWatchLater)
-            .font(.caption2)
-            .padding(5)
-            .background(.black.opacity(0.75))
-            .foregroundStyle(.white)
-            .clipShape(Circle())
-            .padding(4)
+            .thumbnailBadge()
             .accessibilityLabel(Text("Saved to Watch Later"))
     }
 }
@@ -387,5 +350,6 @@ public struct VideoCardView: View {
     )
     .frame(width: 320)
     .padding()
+    .appServices(AppServices())
 }
 #endif

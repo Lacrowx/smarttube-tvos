@@ -1,0 +1,185 @@
+import AVFoundation
+import Foundation
+import SmartTubeCore
+import os
+
+private let blockedLog = Logger(subsystem: appSubsystem, category: "BlockedNetworkPlayback")
+
+// MARK: - Playback on a blocked network
+//
+// When YouTube answers "Sign in to confirm you're not a bot", the TV clients with the TV
+// sign-in still get adaptive formats with direct URLs (`PlayerClient.tvSamsung`,
+// `.tvDowngraded`). Their `n`, and the scrambled signature some videos
+// carry, are solved with `NChallengeSolver`.
+
+/// A TV identity the TV sign-in route asks for formats.
+enum TVSignInIdentity: String, CaseIterable, Sendable {
+    case samsung = "Samsung"
+    case downgraded = "Cobalt"
+
+    /// The player script build this identity's timestamp and `n` solutions belong to.
+    var playerVariant: YouTubePlayerScript.Variant {
+        switch self {
+        case .samsung: .main
+        case .downgraded: .tcl
+        }
+    }
+
+    func client(signatureTimestamp: Int) -> PlayerClient {
+        switch self {
+        case .samsung: .tvSamsung(signatureTimestamp: signatureTimestamp)
+        case .downgraded: .tvDowngraded(signatureTimestamp: signatureTimestamp)
+        }
+    }
+
+    /// Every identity, the one that last got formats first: switching identities means
+    /// preparing another player script (a download and a few seconds of parsing).
+    static func order(preferring preferred: TVSignInIdentity) -> [TVSignInIdentity] {
+        [preferred] + allCases.filter { $0 != preferred }
+    }
+}
+
+/// What the TV sign-in route got for a load's video.
+struct TVSignInAnswer {
+    /// The Samsung TV client's formats; nil when the request failed.
+    let info: PlayerInfo?
+}
+
+extension PlaybackViewModel {
+
+    /// The identity that last got formats, for the rest of the app's run.
+    static var preferredTVSignInIdentity = TVSignInIdentity.samsung
+
+    /// After a network block: the Samsung TV client with the TV sign-in, with every format's `n`
+    /// solved, for the tvOS UHD paths. Nil when signed out, when no request gets formats or when
+    /// the files can't be prepared.
+    func adaptivePlayerInfoWithTVSignIn(for load: PlaybackSession) async -> PlayerInfo? {
+        if let answer = load.tvSignInAdaptive { return answer.info }
+        guard hasAuthToken else { return nil }
+        let info: PlayerInfo?
+        if let prepare = tvSignInFormatsForTesting {
+            info = await prepare(load.video.id)
+        } else {
+            info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: load.video.id)
+        }
+        // A cancelled request's nil says nothing about the video.
+        if !Task.isCancelled { load.tvSignInAdaptive = TVSignInAnswer(info: info) }
+        return info
+    }
+
+    private func fetchAdaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
+        let api = self.api
+        // The second identity is also a second request: some videos' files are all refused for
+        // a while, and fresh URLs are sometimes served where the first ones weren't. So an
+        // identity whose player script can't be fetched or prepared gives its turn to Samsung.
+        for preferred in TVSignInIdentity.order(preferring: Self.preferredTVSignInIdentity) {
+            var identity = preferred
+            if identity != .samsung, await !NChallengeSolver.shared.prepares(identity.playerVariant) {
+                identity = .samsung
+            }
+            if let info = await solvedAdaptivePlayerInfo(
+                videoId: videoId, route: "TV sign-in (\(identity.rawValue))", variant: identity.playerVariant,
+                fetch: {
+                    try await api.fetchPlayerInfo(videoId: videoId, client: identity.client(signatureTimestamp: $0))
+                })
+            {
+                Self.preferredTVSignInIdentity = identity
+                return info
+            }
+            guard !Task.isCancelled else { return nil }
+        }
+        return nil
+    }
+
+    /// Runs `fetch` with the current player script's signatureTimestamp, solves the scrambled
+    /// URLs some videos come with and every format's `n`, and waits until the CDN serves the top
+    /// file of the codec this device plays. Some videos' top file stays refused (403) while the
+    /// lower ones are served: those refused files are dropped, so the video plays from the best
+    /// one that is served.
+    private func solvedAdaptivePlayerInfo(
+        videoId: String, route: String, variant: YouTubePlayerScript.Variant,
+        fetch: (Int) async throws -> PlayerInfo
+    ) async -> PlayerInfo? {
+        do {
+            let player = try await NChallengeSolver.shared.currentPlayer(variant)
+            var info = try await fetch(player.signatureTimestamp)
+            if !info.signatureChallenges.isEmpty {
+                let signatures = try await NChallengeSolver.shared.solve(
+                    info.signatureChallenges, kind: "sig", player: player)
+                info = info.solvingSignatures(signatures)
+                blockedLog.notice(
+                    "\(route, privacy: .public): solved \(signatures.count) scrambled URLs for \(videoId, privacy: .public)"
+                )
+            }
+            let solutions = try await NChallengeSolver.shared.solve(info.nChallenges, player: player)
+            var solved = info.solvingNChallenges(solutions)
+            // The CDN refuses fresh URLs for a moment; wait until the top file is served.
+            let ladder = Self.checkedLadder(of: solved, decodesAV1: decodesAV1).compactMap(\.url)
+            if !ladder.isEmpty {
+                let refused = await Self.refusedTop(of: ladder, http: environment.http)
+                guard refused.count < ladder.count else {
+                    blockedLog.error(
+                        "\(route, privacy: .public): every file refused for \(videoId, privacy: .public)")
+                    return nil
+                }
+                if !refused.isEmpty {
+                    solved = solved.droppingFormats(at: Set(refused))
+                    blockedLog.notice(
+                        "\(route, privacy: .public): dropped \(refused.count) refused top file(s) for \(videoId, privacy: .public)"
+                    )
+                }
+            }
+            blockedLog.notice(
+                "\(route, privacy: .public): adaptive formats ready for \(videoId, privacy: .public)")
+            return solved
+        } catch {
+            blockedLog.error(
+                "\(route, privacy: .public) adaptive failed: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
+    /// The files that stand for what the device would play of `info`: AV1 where it decodes it, else VP9.
+    static func checkedLadder(of info: PlayerInfo, decodesAV1: Bool) -> [VideoFormat] {
+        decodesAV1 ? info.av1VideoLadder(maximumHeight: nil) : info.vp9VideoLadder(hdr: false, maximumHeight: nil)
+    }
+
+    /// The URLs at the top of `ladder` (best first) the CDN refuses, up to the first one it
+    /// serves: the top gets the usual wait for fresh URLs, the rest one check each.
+    private static func refusedTop(of ladder: [URL], http: any MediaHTTP) async -> [URL] {
+        var refused: [URL] = []
+        for (index, url) in ladder.enumerated() {
+            let served =
+                index == 0
+                ? (200..<300).contains(await CDNReadiness.waitUntilServed(url, http: http))
+                : await CDNReadiness.isServed(url, http: http)
+            if served { break }
+            blockedLog.notice("refused: \(url.host() ?? "?", privacy: .public) rung \(index + 1)/\(ladder.count)")
+            refused.append(url)
+        }
+        return refused
+    }
+
+    /// Testing only: `--uitesting-force-vp9-remux` treats the player request and the VP9
+    /// path's VisionOS request as bot-checked and skips AV1, so the blocked-network flow and
+    /// the WebM path run on any network.
+    static var forcesWebMRemux: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--uitesting-force-vp9-remux")
+        #else
+        false
+        #endif
+    }
+
+    /// Testing only: `--uitesting-force-bot-check` treats the same requests as bot-checked
+    /// but keeps AV1, so the TV sign-in's AV1 path runs on any network. Also true with
+    /// `--uitesting-force-vp9-remux`.
+    static var forcesBotCheck: Bool {
+        #if DEBUG
+        forcesWebMRemux || ProcessInfo.processInfo.arguments.contains("--uitesting-force-bot-check")
+        #else
+        false
+        #endif
+    }
+
+}

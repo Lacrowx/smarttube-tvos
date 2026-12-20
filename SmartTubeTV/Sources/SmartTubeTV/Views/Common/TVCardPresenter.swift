@@ -13,14 +13,33 @@ import SwiftUI
 final class TVCardPresenter {
     struct PlaylistPickerRequest: Identifiable {
         let id = UUID()
-        let mode: PlaylistPickerSheet.Mode
+        let mode: PlaylistActions.Mode
         let video: Video
         let sourcePlaylistId: String?
-        let onFinished: (Result<PlaylistInfo, Error>) -> Void
     }
 
     var alert: DownloadAlertItem?
-    var playlistPicker: PlaylistPickerRequest?
+    var playlistPicker: PlaylistPickerRequest? {
+        didSet { if playlistPicker != nil { isPickerOnScreen = true } }
+    }
+    /// Until the picker has closed completely: an alert asked for before that never shows.
+    @ObservationIgnored private var isPickerOnScreen = false
+    @ObservationIgnored private var outcomeBehindPicker: PlaylistActions.Outcome?
+
+    func show(_ outcome: PlaylistActions.Outcome) {
+        if isPickerOnScreen {
+            outcomeBehindPicker = outcome
+        } else {
+            alert = DownloadAlertItem(title: outcome.title, message: outcome.message)
+        }
+    }
+
+    func pickerDidClose() {
+        isPickerOnScreen = false
+        guard let outcome = outcomeBehindPicker else { return }
+        outcomeBehindPicker = nil
+        show(outcome)
+    }
 }
 
 extension View {
@@ -33,10 +52,10 @@ extension View {
             .alert(item: $presenter.alert) { item in
                 Alert(title: Text(item.title), message: Text(item.message), dismissButton: .default(Text("OK")))
             }
-            .sheet(item: $presenter.playlistPicker) { request in
+            .sheet(item: $presenter.playlistPicker, onDismiss: presenter.pickerDidClose) { request in
                 PlaylistPickerSheet(
                     mode: request.mode, video: request.video, sourcePlaylistId: request.sourcePlaylistId, api: api,
-                    onFinished: request.onFinished)
+                    onFinished: { presenter.show($0) })
             }
     }
 }

@@ -31,9 +31,13 @@ Naming a new module after a concept not listed here requires adding the term in 
 - **AVPlayer path** — how every video plays: resolve a raw stream URL and hand it to AVPlayer,
   shown in AVKit's native tvOS player.
 - **Playback session** — the state of one load of a video (`PlaybackSession`): its generation,
-  route, tasks, answers, timings and position. The next load replaces it whole.
+  answers, stream, menus, position and running work. The next load replaces it whole.
 - **Playback route** — what plays the current video (`PlaybackRoute`): the load's own answer, a
   stream attempt, or a route used after a network block. Set when its item starts.
+- **Stream route** — a way to play an answer (`StreamRoute`): it prepares the item and whatever serves it
+  as a *prepared stream* (`PreparedStream`), which the player then installs.
+- **Stream plan** — which stream routes are tried for an answer, best first, and why others are left
+  out (`StreamPlan`).
 - **Stream attempt** — one try at playing a client's answer (`StreamAttempt`): the client, why it
   was asked and the stream method; its label is what the device log shows.
 - **Queue** — the ordered list of upcoming videos (`CurrentQueueStore`), independent of any one

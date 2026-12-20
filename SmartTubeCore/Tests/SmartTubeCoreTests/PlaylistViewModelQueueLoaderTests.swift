@@ -51,6 +51,22 @@ struct PlaylistViewModelQueueLoaderTests {
         #expect(vm.videos.first?.id == "aaa")
     }
 
+    @Test("Back on the queue's page it is read again, and the old list shows until then")
+    func queueIsReadAgain() async {
+        let loader = MockQueueLoader(stubbedVideos: [makeVideo(id: "aaa")], expectedPlaylistId: "QUEUE_PLAYLIST")
+        let vm = PlaylistViewModel(api: MockInnerTubeAPI(), queueLoader: loader)
+        vm.load(playlistId: "QUEUE_PLAYLIST")
+        await vm.fetchTask?.value
+
+        vm.load(playlistId: "QUEUE_PLAYLIST")
+        #expect(vm.isLoading)
+        #expect(vm.videos.map(\.id) == ["aaa"])
+        await vm.fetchTask?.value
+
+        #expect(vm.videos.map(\.id) == ["aaa"])
+        #expect(!vm.isLoading)
+    }
+
     @Test("Loader returning nil falls through to API path")
     func loaderReturningNilFallsThrough() async {
         let loader = MockQueueLoader(

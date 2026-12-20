@@ -1,0 +1,216 @@
+import Foundation
+import os
+
+private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
+
+// MARK: - Browse endpoints
+
+extension InnerTubeAPI {
+
+    // MARK: - Visitor data helper
+
+    /// `responseContext.visitorData` of a browse response, if any.
+    static func responseVisitorData(_ response: [String: Any]) -> String? {
+        guard let vd = JSONNode(response)["responseContext", "visitorData"].string, !vd.isEmpty else { return nil }
+        return vd
+    }
+
+    /// Stores a browse response's `visitorData` (`responseVisitorData`). The stored token is
+    /// included in subsequent home-feed requests so YouTube can tailor recommendations to this
+    /// specific device/session.
+    func updateVisitorData(_ value: String?) {
+        guard let value else { return }
+        homeVisitorData = value
+    }
+
+    // MARK: - Home
+
+    /// Fetches the home feed as multiple named shelves (TYPE_ROW in Android).
+    /// Returns one VideoGroup per shelf; each has layout == .row.
+    /// Falls back to a single flat VideoGroup if no shelves are found.
+    public func fetchHomeRows(continuationToken: String? = nil) async throws -> [VideoGroup] {
+        let isAuth = authToken != nil
+        var body = makeBody(
+            client: isAuth ? .tv : .web,
+            continuationToken: continuationToken, visitorData: homeVisitorData)
+        if continuationToken == nil {
+            body["browseId"] = "FEwhat_to_watch"
+        }
+        let data =
+            isAuth
+            ? try await sendRecorded(profile: .tv, endpoint: "browse", body: body)
+            : try await sendRecorded(profile: .web, endpoint: "browse", body: body)
+        updateVisitorData(Self.responseVisitorData(data.json))
+        let rows = try await parsedFeed(
+            data, of: .videos, isEmpty: { $0.allSatisfy(\.videos.isEmpty) },
+            { self.parseVideoGroupRows(from: $0) })
+        tubeLog.notice("fetchHomeRows → \(rows.count, privacy: .public) shelves")
+        let rowShortsDetail = rows.map { row -> String in
+            let s = row.videos.filter { $0.isShort }.count
+            return "'\(row.title ?? "?")': \(s)/\(row.videos.count) shorts"
+        }.joined(separator: ", ")
+        tubeLog.notice("fetchHomeRows shelf detail: [\(rowShortsDetail, privacy: .public)]")
+        return rows
+    }
+
+    // MARK: - Subscriptions
+
+    /// Requires auth. TVHTML5 on youtubei.googleapis.com is the only endpoint that accepts the TV OAuth token.
+    public func fetchSubscriptions(continuationToken: String? = nil) async throws -> VideoGroup {
+        var body = makeBody(client: .tv, continuationToken: continuationToken)
+        if continuationToken == nil {
+            body["browseId"] = "FEsubscriptions"
+        }
+        let data = try await sendRecorded(profile: .tv, endpoint: "browse", body: body)
+        let group = try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {
+            try self.parseVideoGroup(from: $0, title: "Subscriptions")
+        }
+        // Preserve the API's arrival order — YouTube returns tiles in the order
+        // it considers most relevant. Sorting by date re-inserts new pages'
+        // videos between existing ones instead of appending them.
+        return group
+    }
+
+    /// Requires auth. Uses `/guide` (TV client); falls back to channels parsed from the subscription tiles
+    /// (no avatars).
+    public func fetchSubscribedChannels() async throws -> [Channel] {
+        let guideBody = makeBody(client: .tv)
+        let guideData = try await sendRecorded(profile: .tv, endpoint: "guide", body: guideBody)
+        let guideKeys = Array(guideData.json.keys.sorted().prefix(8))
+        tubeLog.notice("fetchSubscribedChannels guide top-level keys: \(guideKeys, privacy: .public)")
+        let guideChannels = try await parsedFeed(guideData, of: .channels, isEmpty: \.isEmpty) {
+            self.parseGuideChannels(from: $0)
+        }
+        tubeLog.notice("fetchSubscribedChannels guide → \(guideChannels.count, privacy: .public) channels")
+        if !guideChannels.isEmpty { return guideChannels }
+
+        // Fallback: TV subscription video-tile feed — extract unique channels (no avatars)
+        tubeLog.notice("fetchSubscribedChannels: guide returned 0 — falling back to video tile parse")
+        var tvBody = makeBody(client: .tv)
+        tvBody["browseId"] = "FEsubscriptions"
+        let tvData = try await sendRecorded(profile: .tv, endpoint: "browse", body: tvBody)
+        return try await parsedFeed(tvData, of: .channels, isEmpty: \.isEmpty) {
+            self.parseSubscribedChannels(from: $0)
+        }
+    }
+
+    public func fetchHistory(continuationToken: String? = nil) async throws -> VideoGroup {
+        var body = makeBody(client: .tv, continuationToken: continuationToken)
+        if continuationToken == nil {
+            body["browseId"] = "FEhistory"
+        }
+        let data = try await sendRecorded(profile: .tv, endpoint: "browse", body: body)
+        return try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {
+            try self.parseVideoGroup(from: $0, title: "History")
+        }
+    }
+
+    // MARK: - Search
+
+    public func search(
+        query: String,
+        continuationToken: String? = nil,
+        filter: SearchFilter = .default
+    ) async throws -> VideoGroup {
+        var body = makeBody(client: .web, continuationToken: continuationToken)
+        if continuationToken == nil {
+            body["query"] = query
+            if let params = filter.encodedParams() {
+                body["params"] = params
+            }
+        }
+        let data = try await sendRecorded(profile: .web, endpoint: "search", body: body)
+        return try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {
+            try self.parseSearchResults(from: $0, title: "Search: \(query)")
+        }
+    }
+
+    public func fetchSearchSuggestions(query: String) async throws -> [String] {
+        guard var components = URLComponents(string: "https://suggestqueries-clients6.youtube.com/complete/search")
+        else {
+            return []
+        }
+        components.queryItems = [
+            URLQueryItem(name: "client", value: "youtube"),
+            URLQueryItem(name: "ds", value: "yt"),
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "callback", value: ""),
+        ]
+        guard let url = components.url else { return [] }
+        tubeLog.debug("[Suggestions] fetching for \(query, privacy: .private)")
+        let (data, response) = try await session.data(from: url)
+        let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+        tubeLog.debug("[Suggestions] HTTP \(statusCode, privacy: .public), \(data.count, privacy: .public) bytes")
+        guard (200..<300).contains(statusCode) else { throw APIError.httpError(statusCode) }
+        // Response format: [query, [[suggestion, 0, []], ...], ...]
+        guard let raw = String(data: data, encoding: .utf8) else {
+            tubeLog.error("[Suggestions] response is not UTF-8")
+            return []
+        }
+        tubeLog.debug("[Suggestions] raw prefix: \(raw.prefix(120), privacy: .private)")
+        // Extract the outermost JSON array — works regardless of callback wrapper name
+        guard let arrayStart = raw.firstIndex(of: "["),
+            let arrayEnd = raw.lastIndex(of: "]"), arrayStart < arrayEnd
+        else {
+            tubeLog.error("[Suggestions] no JSON array in the response")
+            return []
+        }
+        let jsonString = String(raw[arrayStart...arrayEnd])
+        tubeLog.debug("[Suggestions] JSON prefix: \(jsonString.prefix(120), privacy: .private)")
+        guard let jsonData = jsonString.data(using: .utf8),
+            let json = try? JSONSerialization.jsonObject(with: jsonData) as? [Any]
+        else {
+            tubeLog.error("[Suggestions] JSON parse failed")
+            return []
+        }
+        guard let suggestions = json[safe: 1] as? [[Any]] else {
+            tubeLog.error("[Suggestions] unexpected JSON shape")
+            return []
+        }
+        let results = suggestions.compactMap { $0[safe: 0] as? String }
+        tubeLog.debug("[Suggestions] parsed \(results.count, privacy: .public)")
+        return results
+    }
+
+    // MARK: - Shorts
+
+    public func fetchShorts() async throws -> VideoGroup {
+        // FEshorts was removed: YouTube rejects the browseId (HTTP 400 on every client, 2026-05-24);
+        // search is the only working path.
+        // TODO: re-add a FEshorts attempt if YouTube re-enables it, or find a replacement
+        // browseId/params that yields a Shorts feed.
+
+        // Search "#shorts" with the YouTube Shorts duration filter (EgIYAQ== / sp=EgIYAQ%3D%3D).
+        // WEB client videoRenderer items in search results rarely carry reelWatchEndpoint or
+        // the SHORTS overlay style, so `VideoRenderer` leaves isShort=false for most of them
+        // even though they are genuine Shorts. Since the duration:short filter guarantees
+        // every result is ≤ 4 min and we searched for "#shorts", we treat any video that fits
+        // `ShortsLength` as a Short and override isShort in-place (`shortsFromSearch`).
+        let shortsFilter = SearchFilter(duration: .short)
+        let searchGroup = try await search(query: "#shorts", filter: shortsFilter)
+        let (shorts, dropped) = Self.shortsFromSearch(searchGroup.videos, label: "fetchShorts")
+        tubeLog.notice(
+            "fetchShorts search → \(searchGroup.videos.count, privacy: .public) total, \(shorts.count, privacy: .public) kept as shorts (\(dropped.count, privacy: .public) dropped), token=\(searchGroup.nextPageToken.map { String($0.prefix(16)) + "\u{2026}" } ?? "nil", privacy: .public)"
+        )
+        return VideoGroup(title: "Shorts", videos: shorts, nextPageToken: searchGroup.nextPageToken)
+    }
+
+    /// Splits "#shorts" search results into Shorts and the rest. Videos the parser flagged
+    /// (shortsLockupViewModel sets isShort directly, with no duration) are kept, and so is any
+    /// unflagged video that fits `ShortsLength`, which is then flagged; unknown length is not.
+    static func shortsFromSearch(_ videos: [Video], label: String) -> (shorts: [Video], dropped: [Video]) {
+        var (shorts, dropped): ([Video], [Video]) = ([], [])
+        for var video in videos {
+            if video.isShort || ShortsLength.fits(video.duration, unknown: false) {
+                video.isShort = true
+                shorts.append(video)
+            } else {
+                dropped.append(video)
+                tubeLog.notice(
+                    "\(label, privacy: .public) DROPPED: id=\(video.id, privacy: .public) dur=\(video.duration.map { "\($0)" } ?? "nil", privacy: .public) title=\(video.title.prefix(40), privacy: .public)"
+                )
+            }
+        }
+        return (shorts, dropped)
+    }
+}

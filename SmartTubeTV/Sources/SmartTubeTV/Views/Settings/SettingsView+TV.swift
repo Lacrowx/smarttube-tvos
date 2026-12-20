@@ -5,52 +5,47 @@ import SwiftUI
 
 // MARK: - GitHubQRView (tvOS)
 
+/// Back closes it.
 struct GitHubQRView: View {
-    @Environment(\.dismiss) private var dismiss
-
     private let githubURL = ProjectLinks.page
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            Color.black.opacity(0.85).ignoresSafeArea()
+        VStack(spacing: 32) {
+            VStack(spacing: 12) {
+                Image(systemName: AppSymbol.sourceCode)
+                    .font(.system(size: 56))
 
-            VStack(spacing: 32) {
-                VStack(spacing: 12) {
-                    Image(systemName: AppSymbol.sourceCode)
-                        .font(.system(size: 56))
-                        .foregroundStyle(.white)
+                Text("SmartTube on GitHub")
+                    .font(.largeTitle).fontWeight(.bold)
 
-                    Text("SmartTube on GitHub")
-                        .font(.largeTitle).fontWeight(.bold)
-
-                    Text("Scan the QR code with your phone to view the project on GitHub.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-
-                QRCodeView(content: githubURL)
-                    .frame(width: 280, height: 280)
-                    .padding(16)
-                    .background(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-
-                Text(githubURL)
+                Text("Scan the QR code with your phone to view the project on GitHub.")
                     .font(.title3)
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
-            .padding(60)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            Button {
-                dismiss()
-            } label: {
-                Label("Close", systemImage: AppSymbol.xmark)
-                    .font(.headline)
-            }
-            .padding(40)
+            QRCodePlate(content: githubURL)
+
+            Text(githubURL)
+                .font(.title3)
+                .foregroundStyle(.secondary)
         }
+        .padding(60)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+}
+
+// MARK: - SettingsRoute
+
+/// The pages the Settings stack can push, so Back in the tab bar can close them
+/// (`MainTVTabView.closeTopPage`).
+enum SettingsRoute: Hashable {
+    case category(SettingsView.TVCategory)
+    case homeRows
+    case channelSwitcher
+    case blockedChannels
+    case excludedChannels
+    case choice(SettingsChoicePage)
 }
 
 // MARK: - tvOS: categories
@@ -99,9 +94,7 @@ extension SettingsView {
                 .accessibilityHidden(true)
             List {
                 ForEach(TVCategory.allCases) { category in
-                    NavigationLink {
-                        tvCategoryPage(category)
-                    } label: {
+                    NavigationLink(value: SettingsRoute.category(category)) {
                         HStack(spacing: 24) {
                             Image(systemName: category.symbol)
                                 .frame(width: 48)
@@ -120,29 +113,15 @@ extension SettingsView {
 
     /// A category's page, laid out like the top level: the category's symbol and name on the
     /// left (where you are), its options on the right. Back (Menu) returns to the categories.
-    private func tvCategoryPage(_ category: TVCategory) -> some View {
-        HStack(spacing: 80) {
-            VStack(spacing: 40) {
-                Image(systemName: category.symbol)
-                    .font(.system(size: 220, weight: .light))
-                    .foregroundStyle(.secondary)
-                VStack(spacing: 8) {
-                    Text("Settings")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
-                    Text(category.title)
-                        .font(.title2.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        .accessibilityAddTraits(.isHeader)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(AccessibilityID.settingsPageHeader)
+    func tvCategoryPage(_ category: TVCategory) -> some View {
+        SettingsPageLayout(symbol: category.symbol) {
+            Text("Settings")
+        } title: {
+            Text(category.title)
+        } content: {
             tvCategoryForm(category)
-                .frame(maxWidth: .infinity)
         }
-        .toolbar(.hidden, for: .navigationBar)
+        .environment(\.settingsCategory, category)
     }
 
     private func tvCategoryForm(_ category: TVCategory) -> some View {
@@ -178,10 +157,46 @@ extension SettingsView {
 
     /// tvOS Home is rows, not chips.
     var homeRowsLink: some View {
-        NavigationLink("Home Rows") {
-            TVHomeRowsSettingsView()
+        NavigationLink("Home Rows", value: SettingsRoute.homeRows)
+            .accessibilityIdentifier(AccessibilityID.settingsHomeRowsLink)
+    }
+}
+
+// MARK: - SettingsPageLayout
+
+/// A Settings page below the top level: on the left the page's symbol, where it is and its name;
+/// on the right its rows. Back returns to the page before.
+struct SettingsPageLayout<Caption: View, Title: View, Content: View>: View {
+    let symbol: String?
+    @ViewBuilder let caption: Caption
+    @ViewBuilder let title: Title
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(spacing: 80) {
+            VStack(spacing: 40) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 220, weight: .light))
+                        .foregroundStyle(.secondary)
+                }
+                VStack(spacing: 8) {
+                    caption
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                    title
+                        .font(.title2.weight(.semibold))
+                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(AccessibilityID.settingsPageHeader)
+            content
+                .frame(maxWidth: .infinity)
         }
-        .accessibilityIdentifier(AccessibilityID.settingsHomeRowsLink)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 

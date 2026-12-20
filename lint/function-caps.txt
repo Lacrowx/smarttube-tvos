@@ -1,0 +1,8 @@
+# Line caps for functions over the 60-line default (without comments and blank lines); checked by
+# `just function-caps` (scripts/check-function-caps.sh). Format: `<max lines> <path> <function>`.
+# Don't add functions or raise a cap: split the function instead.
+# Lower a cap when its function shrinks; drop the line once it is at 60 lines or fewer.
+68 SmartTubeCore/Sources/SmartTubeCore/Feeds/HomeFeedComposer.swift compose
+80 SmartTubeTV/Sources/SmartTubeTV/Player/Streams/YTHLSProxyLoader.swift resourceLoader
+67 SmartTubeTV/Sources/SmartTubeTV/Player/Stage/PlaybackViewModel+Observers.swift setupRateObserver
+80 SmartTubeTV/Sources/SmartTubeTV/Player/Features/PlaybackViewModel+StatsForNerds.swift updateStatsSnapshot

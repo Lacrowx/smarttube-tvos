@@ -1,0 +1,748 @@
+{
+ "playbackTracking": {
+  "videostatsScheduledFlushWalltimeSeconds": [
+   10,
+   20,
+   30
+  ],
+  "ptrackingUrl": {
+   "baseUrl": "https://example.invalid/1",
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLUS_PAGE_ID"
+    }
+   ]
+  },
+  "videostatsDelayplayUrl": {
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLUS_PAGE_ID"
+    }
+   ],
+   "baseUrl": "https://stream.example.invalid/api/stats/delayplay?docid=video000001&n=1"
+  },
+  "videostatsPlaybackUrl": {
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLUS_PAGE_ID"
+    }
+   ],
+   "baseUrl": "https://stream.example.invalid/api/stats/playback?docid=video000001&n=2"
+  },
+  "videostatsDefaultFlushIntervalSeconds": 300,
+  "qoeUrl": {
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLUS_PAGE_ID"
+    }
+   ],
+   "baseUrl": "https://stream.example.invalid/api/stats/qoe?docid=video000001&n=3"
+  },
+  "atrUrl": {
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLUS_PAGE_ID"
+    }
+   ],
+   "baseUrl": "https://stream.example.invalid/api/stats/atr?c=ANDROID_VR&docid=video000001&n=4",
+   "elapsedMediaTimeSeconds": 3
+  },
+  "videostatsWatchtimeUrl": {
+   "headers": [
+    {
+     "headerType": "USER_AUTH"
+    },
+    {
+     "headerType": "VISITOR_ID"
+    },
+    {
+     "headerType": "PLUS_PAGE_ID"
+    }
+   ],
+   "baseUrl": "https://stream.example.invalid/api/stats/watchtime?docid=video000001&n=5"
+  }
+ },
+ "playabilityStatus": {
+  "miniplayer": {
+   "miniplayerRenderer": {
+    "playbackMode": "PLAYBACK_MODE_ALLOW"
+   }
+  },
+  "playableInEmbed": true,
+  "contextParams": "contextParams A",
+  "status": "OK"
+ },
+ "streamingData": {
+  "expiresInSeconds": "21540",
+  "adaptiveFormats": [
+   {
+    "averageBitrate": 18517889,
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "url": "https://stream.example.invalid/videoplayback?itag=315&source=youtube&mime=video%2Fwebm&rqh=1&clen=1468852876&dur=634.566&c=ANDROID_VR&n=6",
+    "height": 2160,
+    "approxDurationMs": "634566",
+    "itag": 315,
+    "quality": "hd2160",
+    "qualityOrdinal": "QUALITY_ORDINAL_2160P",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "fps": 60,
+    "width": 3840,
+    "bitrate": 26529656,
+    "projectionType": "RECTANGULAR",
+    "contentLength": "1468852876",
+    "qualityLabel": "2160p60"
+   },
+   {
+    "fps": 60,
+    "url": "https://stream.example.invalid/videoplayback?itag=401&source=youtube&mime=video%2Fmp4&rqh=1&clen=701544095&dur=634.566&c=ANDROID_VR&n=7",
+    "mimeType": "video/mp4; codecs=\"av01.0.13M.08\"",
+    "contentLength": "701544095",
+    "averageBitrate": 8844395,
+    "width": 3840,
+    "itag": 401,
+    "projectionType": "RECTANGULAR",
+    "approxDurationMs": "634566",
+    "quality": "hd2160",
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "bitrate": 14778824,
+    "height": 2160,
+    "qualityOrdinal": "QUALITY_ORDINAL_2160P",
+    "qualityLabel": "2160p60"
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "quality": "hd1440",
+    "itag": 308,
+    "contentLength": "521880793",
+    "qualityOrdinal": "QUALITY_ORDINAL_1440P",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "height": 1440,
+    "averageBitrate": 6579372,
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "width": 2560,
+    "approxDurationMs": "634566",
+    "qualityLabel": "1440p60",
+    "url": "https://stream.example.invalid/videoplayback?itag=308&source=youtube&mime=video%2Fwebm&rqh=1&clen=521880793&dur=634.566&c=ANDROID_VR&n=8",
+    "fps": 60,
+    "bitrate": 13188954
+   },
+   {
+    "qualityOrdinal": "QUALITY_ORDINAL_1440P",
+    "bitrate": 7029953,
+    "fps": 60,
+    "quality": "hd1440",
+    "height": 1440,
+    "projectionType": "RECTANGULAR",
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "averageBitrate": 4110766,
+    "mimeType": "video/mp4; codecs=\"av01.0.12M.08\"",
+    "itag": 400,
+    "contentLength": "326069088",
+    "qualityLabel": "1440p60",
+    "approxDurationMs": "634566",
+    "width": 2560,
+    "url": "https://stream.example.invalid/videoplayback?itag=400&source=youtube&mime=video%2Fmp4&rqh=1&clen=326069088&dur=634.566&c=ANDROID_VR&n=9"
+   },
+   {
+    "fps": 60,
+    "qualityLabel": "1080p60",
+    "itag": 299,
+    "approxDurationMs": "634566",
+    "quality": "hd1080",
+    "qualityOrdinal": "QUALITY_ORDINAL_1080P",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 3557822,
+    "contentLength": "282209171",
+    "mimeType": "video/mp4; codecs=\"avc1.64002A\"",
+    "height": 1080,
+    "width": 1920,
+    "bitrate": 6731967,
+    "url": "https://stream.example.invalid/videoplayback?itag=299&source=youtube&mime=video%2Fmp4&rqh=1&clen=282209171&dur=634.566&c=ANDROID_VR&n=10"
+   },
+   {
+    "itag": 303,
+    "height": 1080,
+    "fps": 60,
+    "quality": "hd1080",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "averageBitrate": 3289564,
+    "contentLength": "260930709",
+    "qualityLabel": "1080p60",
+    "projectionType": "RECTANGULAR",
+    "url": "https://stream.example.invalid/videoplayback?itag=303&source=youtube&mime=video%2Fwebm&rqh=1&clen=260930709&dur=634.566&c=ANDROID_VR&n=11",
+    "bitrate": 5117752,
+    "approxDurationMs": "634566",
+    "width": 1920,
+    "qualityOrdinal": "QUALITY_ORDINAL_1080P",
+    "mimeType": "video/webm; codecs=\"vp9\""
+   },
+   {
+    "mimeType": "video/mp4; codecs=\"av01.0.09M.08\"",
+    "projectionType": "RECTANGULAR",
+    "url": "https://stream.example.invalid/videoplayback?itag=399&source=youtube&mime=video%2Fmp4&rqh=1&clen=135906768&dur=634.566&c=ANDROID_VR&n=12",
+    "height": 1080,
+    "qualityLabel": "1080p60",
+    "itag": 399,
+    "fps": 60,
+    "quality": "hd1080",
+    "approxDurationMs": "634566",
+    "contentLength": "135906768",
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "averageBitrate": 1713382,
+    "width": 1920,
+    "bitrate": 3356214,
+    "qualityOrdinal": "QUALITY_ORDINAL_1080P"
+   },
+   {
+    "approxDurationMs": "634566",
+    "qualityOrdinal": "QUALITY_ORDINAL_720P",
+    "contentLength": "159981757",
+    "projectionType": "RECTANGULAR",
+    "qualityLabel": "720p60",
+    "averageBitrate": 2016896,
+    "fps": 60,
+    "width": 1280,
+    "quality": "hd720",
+    "height": 720,
+    "mimeType": "video/mp4; codecs=\"avc1.4D4020\"",
+    "itag": 298,
+    "bitrate": 3489032,
+    "url": "https://stream.example.invalid/videoplayback?itag=298&source=youtube&mime=video%2Fmp4&rqh=1&clen=159981757&dur=634.566&c=ANDROID_VR&n=13"
+   },
+   {
+    "bitrate": 2844991,
+    "qualityOrdinal": "QUALITY_ORDINAL_720P",
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "quality": "hd720",
+    "width": 1280,
+    "url": "https://stream.example.invalid/videoplayback?itag=302&source=youtube&mime=video%2Fwebm&rqh=1&clen=128361513&dur=634.566&c=ANDROID_VR&n=14",
+    "height": 720,
+    "contentLength": "128361513",
+    "approxDurationMs": "634566",
+    "averageBitrate": 1618258,
+    "itag": 302,
+    "fps": 60,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "qualityLabel": "720p60",
+    "projectionType": "RECTANGULAR"
+   },
+   {
+    "qualityOrdinal": "QUALITY_ORDINAL_720P",
+    "averageBitrate": 877894,
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "url": "https://stream.example.invalid/videoplayback?itag=398&source=youtube&mime=video%2Fmp4&rqh=1&clen=69635267&dur=634.566&c=ANDROID_VR&n=15",
+    "height": 720,
+    "approxDurationMs": "634566",
+    "contentLength": "69635267",
+    "width": 1280,
+    "mimeType": "video/mp4; codecs=\"av01.0.08M.08\"",
+    "itag": 398,
+    "quality": "hd720",
+    "bitrate": 1752178,
+    "qualityLabel": "720p60",
+    "projectionType": "RECTANGULAR",
+    "fps": 60
+   },
+   {
+    "itag": 135,
+    "fps": 30,
+    "contentLength": "32178329",
+    "qualityOrdinal": "QUALITY_ORDINAL_480P",
+    "height": 480,
+    "width": 854,
+    "approxDurationMs": "634566",
+    "bitrate": 1129343,
+    "mimeType": "video/mp4; codecs=\"avc1.4D401F\"",
+    "qualityLabel": "480p",
+    "projectionType": "RECTANGULAR",
+    "quality": "large",
+    "url": "https://stream.example.invalid/videoplayback?itag=135&source=youtube&mime=video%2Fmp4&rqh=1&clen=32178329&dur=634.566&c=ANDROID_VR&n=16",
+    "averageBitrate": 405673
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "url": "https://stream.example.invalid/videoplayback?itag=244&source=youtube&mime=video%2Fwebm&rqh=1&clen=41033461&dur=634.566&c=ANDROID_VR&n=17",
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "approxDurationMs": "634566",
+    "height": 480,
+    "qualityOrdinal": "QUALITY_ORDINAL_480P",
+    "fps": 30,
+    "width": 854,
+    "averageBitrate": 517310,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "contentLength": "41033461",
+    "bitrate": 876478,
+    "quality": "large",
+    "itag": 244,
+    "qualityLabel": "480p"
+   },
+   {
+    "quality": "large",
+    "qualityOrdinal": "QUALITY_ORDINAL_480P",
+    "itag": 397,
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 333100,
+    "mimeType": "video/mp4; codecs=\"av01.0.04M.08\"",
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "height": 480,
+    "bitrate": 636127,
+    "width": 854,
+    "url": "https://stream.example.invalid/videoplayback?itag=397&source=youtube&mime=video%2Fmp4&rqh=1&clen=26421747&dur=634.566&c=ANDROID_VR&n=18",
+    "fps": 30,
+    "contentLength": "26421747",
+    "qualityLabel": "480p",
+    "approxDurationMs": "634566"
+   },
+   {
+    "width": 640,
+    "qualityLabel": "360p",
+    "height": 360,
+    "mimeType": "video/mp4; codecs=\"avc1.4D401E\"",
+    "averageBitrate": 250177,
+    "bitrate": 648111,
+    "contentLength": "19844234",
+    "projectionType": "RECTANGULAR",
+    "approxDurationMs": "634566",
+    "itag": 134,
+    "quality": "medium",
+    "url": "https://stream.example.invalid/videoplayback?itag=134&source=youtube&mime=video%2Fmp4&rqh=1&clen=19844234&dur=634.566&c=ANDROID_VR&n=19",
+    "highReplication": true,
+    "qualityOrdinal": "QUALITY_ORDINAL_360P",
+    "fps": 30
+   },
+   {
+    "width": 640,
+    "bitrate": 506268,
+    "approxDurationMs": "634566",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "contentLength": "25547214",
+    "averageBitrate": 322074,
+    "projectionType": "RECTANGULAR",
+    "colorInfo": {
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "quality": "medium",
+    "fps": 30,
+    "url": "https://stream.example.invalid/videoplayback?itag=243&source=youtube&mime=video%2Fwebm&rqh=1&clen=25547214&dur=634.566&c=ANDROID_VR&n=20",
+    "itag": 243,
+    "qualityLabel": "360p",
+    "height": 360,
+    "qualityOrdinal": "QUALITY_ORDINAL_360P"
+   },
+   {
+    "qualityOrdinal": "QUALITY_ORDINAL_360P",
+    "width": 640,
+    "url": "https://stream.example.invalid/videoplayback?itag=396&source=youtube&mime=video%2Fmp4&rqh=1&clen=15379821&dur=634.566&c=ANDROID_VR&n=21",
+    "height": 360,
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "bitrate": 366327,
+    "itag": 396,
+    "qualityLabel": "360p",
+    "projectionType": "RECTANGULAR",
+    "contentLength": "15379821",
+    "approxDurationMs": "634566",
+    "averageBitrate": 193894,
+    "mimeType": "video/mp4; codecs=\"av01.0.01M.08\"",
+    "fps": 30,
+    "quality": "medium"
+   },
+   {
+    "mimeType": "video/mp4; codecs=\"avc1.4D4015\"",
+    "itag": 133,
+    "url": "https://stream.example.invalid/videoplayback?itag=133&source=youtube&mime=video%2Fmp4&rqh=1&clen=9826041&dur=634.566&c=ANDROID_VR&n=22",
+    "projectionType": "RECTANGULAR",
+    "contentLength": "9826041",
+    "approxDurationMs": "634566",
+    "bitrate": 245271,
+    "width": 426,
+    "averageBitrate": 123877,
+    "qualityLabel": "240p",
+    "fps": 30,
+    "quality": "small",
+    "height": 240,
+    "qualityOrdinal": "QUALITY_ORDINAL_240P"
+   },
+   {
+    "bitrate": 204954,
+    "quality": "small",
+    "itag": 242,
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 132749,
+    "qualityOrdinal": "QUALITY_ORDINAL_240P",
+    "width": 426,
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "fps": 30,
+    "contentLength": "10529818",
+    "url": "https://stream.example.invalid/videoplayback?itag=242&source=youtube&mime=video%2Fwebm&rqh=1&clen=10529818&dur=634.566&c=ANDROID_VR&n=23",
+    "qualityLabel": "240p",
+    "approxDurationMs": "634566",
+    "height": 240,
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    }
+   },
+   {
+    "quality": "small",
+    "qualityOrdinal": "QUALITY_ORDINAL_240P",
+    "projectionType": "RECTANGULAR",
+    "approxDurationMs": "634566",
+    "bitrate": 174441,
+    "fps": 30,
+    "averageBitrate": 94584,
+    "mimeType": "video/mp4; codecs=\"av01.0.00M.08\"",
+    "height": 240,
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709"
+    },
+    "contentLength": "7502521",
+    "width": 426,
+    "qualityLabel": "240p",
+    "url": "https://stream.example.invalid/videoplayback?itag=395&source=youtube&mime=video%2Fmp4&rqh=1&clen=7502521&dur=634.566&c=ANDROID_VR&n=24",
+    "itag": 395
+   },
+   {
+    "bitrate": 111324,
+    "qualityLabel": "144p",
+    "quality": "tiny",
+    "height": 144,
+    "url": "https://stream.example.invalid/videoplayback?itag=160&source=youtube&mime=video%2Fmp4&rqh=1&clen=4541422&dur=634.566&c=ANDROID_VR&n=25",
+    "width": 256,
+    "mimeType": "video/mp4; codecs=\"avc1.4D400C\"",
+    "averageBitrate": 57253,
+    "qualityOrdinal": "QUALITY_ORDINAL_144P",
+    "fps": 30,
+    "itag": 160,
+    "projectionType": "RECTANGULAR",
+    "contentLength": "4541422",
+    "approxDurationMs": "634566"
+   },
+   {
+    "averageBitrate": 69025,
+    "qualityLabel": "144p",
+    "projectionType": "RECTANGULAR",
+    "quality": "tiny",
+    "width": 256,
+    "height": 144,
+    "url": "https://stream.example.invalid/videoplayback?itag=278&source=youtube&mime=video%2Fwebm&rqh=1&clen=5475167&dur=634.566&c=ANDROID_VR&n=26",
+    "qualityOrdinal": "QUALITY_ORDINAL_144P",
+    "contentLength": "5475167",
+    "bitrate": 105718,
+    "fps": 30,
+    "approxDurationMs": "634566",
+    "itag": 278,
+    "colorInfo": {
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "mimeType": "video/webm; codecs=\"vp9\""
+   },
+   {
+    "itag": 394,
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709"
+    },
+    "fps": 30,
+    "contentLength": "4479962",
+    "mimeType": "video/mp4; codecs=\"av01.0.00M.08\"",
+    "width": 256,
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 56479,
+    "qualityLabel": "144p",
+    "bitrate": 86719,
+    "height": 144,
+    "url": "https://stream.example.invalid/videoplayback?itag=394&source=youtube&mime=video%2Fmp4&rqh=1&clen=4479962&dur=634.566&c=ANDROID_VR&n=27",
+    "quality": "tiny",
+    "approxDurationMs": "634566",
+    "qualityOrdinal": "QUALITY_ORDINAL_144P"
+   },
+   {
+    "projectionType": "RECTANGULAR",
+    "loudnessDb": -4.709999,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "approxDurationMs": "634694",
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "url": "https://stream.example.invalid/videoplayback?itag=139&source=youtube&mime=audio%2Fmp4&rqh=1&clen=3871021&dur=634.694&c=ANDROID_VR&n=28",
+    "averageBitrate": 48792,
+    "audioSampleRate": "22050",
+    "quality": "tiny",
+    "itag": 139,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "contentLength": "3871021",
+    "audioChannels": 2,
+    "bitrate": 50452
+   },
+   {
+    "url": "https://stream.example.invalid/videoplayback?itag=140&source=youtube&mime=audio%2Fmp4&rqh=1&clen=10271496&dur=634.624&c=ANDROID_VR&n=29",
+    "itag": 140,
+    "approxDurationMs": "634624",
+    "audioChannels": 2,
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "highReplication": true,
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "audioSampleRate": "44100",
+    "contentLength": "10271496",
+    "projectionType": "RECTANGULAR",
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "loudnessDb": -4.709999,
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "bitrate": 130992,
+    "averageBitrate": 129481,
+    "quality": "tiny"
+   },
+   {
+    "quality": "tiny",
+    "loudnessDb": -4.709999,
+    "itag": 249,
+    "audioChannels": 2,
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "projectionType": "RECTANGULAR",
+    "contentLength": "3933552",
+    "audioSampleRate": "48000",
+    "averageBitrate": 49587,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "bitrate": 58390,
+    "approxDurationMs": "634601",
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "url": "https://stream.example.invalid/videoplayback?itag=249&source=youtube&mime=audio%2Fwebm&rqh=1&clen=3933552&dur=634.601&c=ANDROID_VR&n=30"
+   },
+   {
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "averageBitrate": 128668,
+    "quality": "tiny",
+    "bitrate": 144306,
+    "audioChannels": 2,
+    "audioSampleRate": "48000",
+    "url": "https://stream.example.invalid/videoplayback?itag=251&source=youtube&mime=audio%2Fwebm&rqh=1&clen=10206682&dur=634.601&c=ANDROID_VR&n=31",
+    "trackAbsoluteLoudnessLkfs": -18.71,
+    "approxDurationMs": "634601",
+    "projectionType": "RECTANGULAR",
+    "contentLength": "10206682",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "itag": 251,
+    "loudnessDb": -4.709999
+   },
+   {
+    "contentLength": "15479228",
+    "trackAbsoluteLoudnessLkfs": -19.14,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "projectionType": "RECTANGULAR",
+    "audioSampleRate": "24000",
+    "approxDurationMs": "634709",
+    "bitrate": 196702,
+    "quality": "tiny",
+    "audioChannels": 6,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "url": "https://stream.example.invalid/videoplayback?itag=256&source=youtube&mime=audio%2Fmp4&rqh=1&clen=15479228&dur=634.709&c=ANDROID_VR&n=32",
+    "averageBitrate": 195103,
+    "loudnessDb": -5.1399994,
+    "itag": 256
+   },
+   {
+    "averageBitrate": 387853,
+    "loudnessDb": -5.1399994,
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 389665,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN",
+    "trackAbsoluteLoudnessLkfs": -19.14,
+    "projectionType": "RECTANGULAR",
+    "audioChannels": 6,
+    "url": "https://stream.example.invalid/videoplayback?itag=258&source=youtube&mime=audio%2Fmp4&rqh=1&clen=30767611&dur=634.624&c=ANDROID_VR&n=33",
+    "contentLength": "30767611",
+    "quality": "tiny",
+    "approxDurationMs": "634624",
+    "audioQuality": "AUDIO_QUALITY_HIGH",
+    "itag": 258,
+    "audioSampleRate": "48000"
+   }
+  ],
+  "formats": [
+   {
+    "projectionType": "RECTANGULAR",
+    "quality": "medium",
+    "url": "https://stream.example.invalid/videoplayback?itag=18&source=youtube&mime=video%2Fmp4&rqh=1&dur=634.624&c=ANDROID_VR&n=34",
+    "qualityLabel": "360p",
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "mimeType": "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
+    "fps": 30,
+    "bitrate": 379141,
+    "width": 640,
+    "audioSampleRate": "44100",
+    "qualityOrdinal": "QUALITY_ORDINAL_360P",
+    "audioChannels": 2,
+    "height": 360,
+    "approxDurationMs": "634624",
+    "itag": 18
+   }
+  ],
+  "serverAbrStreamingUrl": "https://stream.example.invalid/videoplayback?source=youtube&rqh=1&c=ANDROID_VR&n=35"
+ },
+ "videoDetails": {
+  "isPrivate": false,
+  "isUnpluggedCorpus": false,
+  "shortDescription": "shortDescription B",
+  "author": "author C",
+  "lengthSeconds": "635",
+  "isTvfilmVideo": false,
+  "title": "title D",
+  "videoId": "video000001",
+  "isOwnerViewing": false,
+  "viewCount": "41852307",
+  "isCrawlable": true,
+  "isLiveContent": false,
+  "allowRatings": true,
+  "thumbnail": {
+   "thumbnails": [
+    {
+     "width": 120,
+     "height": 90,
+     "url": "https://i.ytimg.com/vi/video000001/default.jpg"
+    },
+    {
+     "url": "https://i.ytimg.com/vi/video000001/mqdefault.jpg",
+     "width": 320,
+     "height": 180
+    },
+    {
+     "height": 360,
+     "url": "https://i.ytimg.com/vi/video000001/hqdefault.jpg",
+     "width": 480
+    }
+   ]
+  },
+  "keywords": [
+   "keywords E",
+   "keywords F",
+   "4K"
+  ],
+  "channelId": "UCchannel000000000000001"
+ },
+ "captions": {
+  "playerCaptionsTracklistRenderer": {
+   "captionTracks": [
+    {
+     "kind": "asr",
+     "trackName": "",
+     "isTranslatable": true,
+     "vssId": "a.en",
+     "languageCode": "en",
+     "baseUrl": "https://example.invalid/2",
+     "name": {
+      "runs": [
+       {
+        "text": "text G"
+       }
+      ]
+     }
+    }
+   ],
+   "defaultAudioTrackIndex": 0,
+   "audioTracks": [
+    {
+     "captionTrackIndices": [
+      0
+     ]
+    }
+   ]
+  }
+ },
+ "adBreakHeartbeatParams": "adBreakHeartbeatParams H",
+ "responseContext": {
+  "maxAgeSeconds": 0,
+  "visitorData": "removed",
+  "responseId": "responseId I",
+  "rolloutToken": "removed"
+ },
+ "storyboards": {
+  "playerStoryboardSpecRenderer": {
+   "recommendedLevel": 2,
+   "spec": "https://example.invalid/3"
+  }
+ }
+}

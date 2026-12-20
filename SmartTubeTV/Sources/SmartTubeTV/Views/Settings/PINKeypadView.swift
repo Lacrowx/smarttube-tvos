@@ -50,6 +50,8 @@ struct PINKeypadView: View {
     }
 
     private static let deleteKey = -1
+    /// A key's width and height, glass included.
+    fileprivate static let keySize: CGFloat = 96
 
     private var keypad: some View {
         let rows: [[Int?]] = [
@@ -73,26 +75,23 @@ struct PINKeypadView: View {
     private func keyButton(for value: Int?) -> some View {
         switch value {
         case nil:
-            Color.clear.frame(width: 64, height: 64)
+            Color.clear.frame(width: Self.keySize, height: Self.keySize)
         case Self.deleteKey:
             Button {
                 guard !digits.isEmpty else { return }
                 digits.removeLast()
             } label: {
-                Image(systemName: AppSymbol.deleteBackward)
-                    .font(.title2)
-                    .frame(width: 64, height: 64)
+                Image(systemName: AppSymbol.deleteBackward).modifier(PINKeyLabel())
             }
+            .modifier(PINKeyStyle())
             .accessibilityIdentifier("pinKeypad.delete")
         case .some(let digit):
             Button {
                 appendDigit(digit)
             } label: {
-                Text("\(digit)")
-                    .font(.title2)
-                    .frame(width: 64, height: 64)
-                    .background(Circle().fill(.secondary.opacity(0.15)))
+                Text("\(digit)").modifier(PINKeyLabel())
             }
+            .modifier(PINKeyStyle())
             .accessibilityIdentifier("pinKeypad.digit\(digit)")
         }
     }
@@ -105,5 +104,24 @@ struct PINKeypadView: View {
             digits.removeAll()
             onSubmit(pin)
         }
+    }
+}
+
+/// A key's digit or symbol, centred in the key.
+private struct PINKeyLabel: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.title2)
+            .frame(width: 48, height: 48)
+    }
+}
+
+/// A key: a round glass button, like the system's number pads.
+private struct PINKeyStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .frame(width: PINKeypadView.keySize, height: PINKeypadView.keySize)
     }
 }

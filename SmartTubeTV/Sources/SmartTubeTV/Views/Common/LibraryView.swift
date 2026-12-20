@@ -8,6 +8,7 @@ import SwiftUI
 public struct LibraryView: View {
     @Environment(AuthService.self) private var auth
     @Environment(\.innerTubeAPI) private var api
+    @Environment(\.queueStore) private var queueStore
     @Environment(\.videoPlayer) private var player
     @Environment(\.navigate) private var navigate
     @Environment(SettingsStore.self) private var store
@@ -28,7 +29,23 @@ public struct LibraryView: View {
 
         var id: String { rawValue }
         /// The chip's label; `rawValue` stays the identifier.
-        var title: String { self == .subscriptions ? "Subscriptions" : rawValue }
+        var title: String {
+            switch self {
+            case .subscriptions: String(localized: "Subscriptions")
+            case .history: String(localized: "History")
+            case .playlists: String(localized: "Playlists")
+            case .channels: String(localized: "Channels")
+            }
+        }
+        /// Whole sentences: the section's name can't be put into one in every language.
+        var signInPrompt: LocalizedStringKey {
+            switch self {
+            case .subscriptions: "Sign in to see your subscriptions"
+            case .history: "Sign in to see your history"
+            case .playlists: "Sign in to see your playlists"
+            case .channels: "Sign in to see your channels"
+            }
+        }
         /// The settings this section's videos follow.
         var feed: FeedFilter.Feed {
             switch self {
@@ -100,10 +117,14 @@ public struct LibraryView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("library.chipBar")
 
+            // Above videos it scrolls with them.
+            if selectedSection == .playlists, queueVideosCount > 0, !auth.isSignedIn || vm.displayedVideos.isEmpty {
+                currentQueueRow
+            }
             Group {
                 if selectedSection == .channels {
                     if vm.channels.isEmpty && vm.isAwaitingContent {
-                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                        PageSpinner()
                     } else if vm.channels.isEmpty {
                         emptyLibraryView
                     } else {
@@ -114,7 +135,7 @@ public struct LibraryView: View {
                 } else if !auth.isSignedIn && selectedSection != .subscriptions {
                     segmentSignInPrompt
                 } else if vm.isAwaitingContent && vm.displayedVideos.isEmpty {
-                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    PageSpinner()
                 } else if vm.displayedVideos.isEmpty {
                     emptyLibraryView
                 } else {
@@ -124,16 +145,13 @@ public struct LibraryView: View {
                         ScrollOffsetReader(store: scrollStore)
                             .frame(width: 0, height: 0)
 
-                        if vm.isLoading && videos.isEmpty {
-                            ProgressView().frame(maxWidth: .infinity).padding()
-                        }
                         if selectedSection == .playlists, queueVideosCount > 0 {
                             currentQueueRow
                         }
                         VideoGrid(
                             videos: videos,
                             onSelect: { video in
-                                if video.playlistId == video.id {
+                                if video.isPlaylist {
                                     navigate?(.playlist(id: video.id, title: video.title))
                                 } else {
                                     player?.play(video)
@@ -146,9 +164,7 @@ public struct LibraryView: View {
                         }
                         .frame(width: 0, height: 0)
 
-                        if vm.isLoading && !videos.isEmpty {
-                            ProgressView().frame(maxWidth: .infinity).padding()
-                        }
+                        if vm.isLoading { NextPageSpinner() }
                     }
                 }
             }
@@ -189,7 +205,7 @@ public struct LibraryView: View {
         }
         .task(id: selectedSection) {
             guard selectedSection == .playlists else { return }
-            queueVideosCount = await CurrentQueueStore.shared.videos.count
+            queueVideosCount = await queueStore.videos.count
         }
     }
 
@@ -231,7 +247,9 @@ public struct LibraryView: View {
     }
 
     @ViewBuilder private var emptyLibraryView: some View {
-        if !auth.isSignedIn && selectedSection == .subscriptions {
+        if vm.error != nil {
+            LoadFailedView(title: "Couldn't Load Your Library") { reloadSection() }
+        } else if !auth.isSignedIn && selectedSection == .subscriptions {
             EmptyStateView(symbol: AppSymbol.followChannels, title: "Follow channels to see their latest videos here") {
                 Button("Search") {
                     NotificationCenter.default.post(name: .navigateToSearch, object: nil)
@@ -240,7 +258,6 @@ public struct LibraryView: View {
             }
         } else {
             EmptyStateView(symbol: AppSymbol.stackLayers, title: "Nothing here yet") {
-                // Also the way back after a failed load (tvOS has no pull-to-refresh).
                 Button("Refresh") { reloadSection() }
                     .primaryActionButtonStyle()
                     .accessibilityIdentifier("library.refreshButton")
@@ -251,12 +268,10 @@ public struct LibraryView: View {
     private var segmentSignInPrompt: some View {
         EmptyStateView(
             symbol: AppSymbol.personCircleQuestion,
-            title: "Sign in to see your \(selectedSection.title.lowercased())"
+            title: selectedSection.signInPrompt
         ) {
-            NavigationLink("Sign In") {
-                SignInView()
-            }
-            .primaryActionButtonStyle()
+            NavigationLink("Sign In", value: AppRoute.signIn)
+                .primaryActionButtonStyle()
         }
     }
 }

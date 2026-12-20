@@ -41,6 +41,20 @@ struct LibraryViewModelTests {
         #expect(vm.loadedAt != nil)
     }
 
+    @Test("Subscriptions is sorted by date, so Shorts without one stay out")
+    func subscriptionsWithoutUndatedShorts() async {
+        var dated = video("dated_short", short: true)
+        dated.publishedAt = Date(timeIntervalSince1970: 1_000)
+        let mock = MockInnerTubeAPI()
+        mock.subscriptionsResult = VideoGroup(
+            title: "Subs", videos: [video("undated_short", short: true), video("subvid_AAAA"), dated])
+        let vm = LibraryViewModel(api: mock)
+        await vm.updateAuthToken("fake-token")
+        await waitForTasks(until: { !vm.videos.isEmpty })
+
+        #expect(vm.videos.map(\.id) == ["dated_short", "subvid_AAAA"])
+    }
+
     @Test("History shows the account's history")
     func history() async {
         let mock = MockInnerTubeAPI()
@@ -79,6 +93,18 @@ struct LibraryViewModelTests {
 
         #expect(vm.videos.map(\.id) == ["localonly_CCCC"])
         #expect(vm.error == nil)
+    }
+
+    @Test("History: the failure shows when the account's fails and this device has none")
+    func historyFailure() async {
+        struct Failure: Error {}
+        let mock = MockInnerTubeAPI()
+        mock.errorToThrow = Failure()
+        let vm = LibraryViewModel(api: mock, section: .history, localHistory: emptyLocalHistory())
+        vm.loadIfNeeded()
+        await waitForTasks(until: { !vm.isLoading })
+
+        #expect(vm.error is Failure)
     }
 
     @Test("History off in Settings: History shows nothing and fetches nothing")
@@ -198,6 +224,25 @@ struct LibraryViewModelTests {
         #expect(mock.calls.contains { $0.method == "fetchSubscriptions" && $0.args == ["page2"] })
     }
 
+    @Test("the next page counts as loading until it is there")
+    func nextPageIsLoading() async {
+        let mock = MockInnerTubeAPI()
+        let vm = subscriptionsVM(mock)
+        await vm.updateAuthToken("token")
+        await waitForTasks(until: { !vm.isLoading })
+        let gate = Gate()
+        mock.feedGate = { _, _ in await gate.wait() }
+
+        vm.loadMore()
+        await waitForTasks(until: { gate.waiting == 1 })
+        #expect(vm.isLoading)
+
+        mock.subscriptionsResult = VideoGroup(title: "Subs", videos: [video("subvid_BBBB")])
+        gate.release(0)
+        await waitForTasks(until: { !vm.isLoading })
+        #expect(vm.videos.map(\.id) == ["subvid_AAAA", "subvid_BBBB"])
+    }
+
     @Test("a first page the filter hides entirely fetches on to the next")
     func hiddenFirstPage() async {
         let mock = MockInnerTubeAPI()
@@ -212,6 +257,55 @@ struct LibraryViewModelTests {
         await waitForTasks(until: { !vm.displayedVideos.isEmpty })
 
         #expect(vm.displayedVideos.map(\.id) == ["v2"])
+    }
+
+    // MARK: Changes on this device
+
+    @Test("signed out, the open Channels section follows a follow and an unfollow")
+    func localFollows() async {
+        let store = LocalSubscriptionStore(suiteName: scratchSuiteName("library-follows"))
+        await store.follow(LocalChannel(id: "UCa", title: "A", thumbnailURL: nil))
+        let vm = LibraryViewModel(api: MockInnerTubeAPI(), section: .channels, localSubscriptions: store)
+        vm.loadIfNeeded()
+        await waitForTasks(until: { vm.channels.map(\.id) == ["UCa"] && !vm.isLoading })
+
+        await store.follow(LocalChannel(id: "UCb", title: "B", thumbnailURL: nil))
+        await waitForTasks(until: { vm.channels.count == 2 && !vm.isLoading })
+        #expect(Set(vm.channels.map(\.id)) == ["UCa", "UCb"])
+
+        let load = vm.loadTask
+        await store.unfollow(channelId: "UCa")
+        await waitForTasks(until: { vm.channels.count == 1 })
+        #expect(vm.channels.map(\.id) == ["UCb"])
+        #expect(vm.loadTask == load, "an unfollowed channel leaves in place, without a reload")
+    }
+
+    @Test("signed in, subscribing while Subscriptions is open fetches the channel's videos")
+    func subscribingReloadsSubscriptions() async {
+        let mock = MockInnerTubeAPI()
+        let vm = subscriptionsVM(mock)
+        await vm.updateAuthToken("token")
+        await vm.loadTask?.value
+        mock.calls = []
+
+        vm.applySubscriptionChange(channelId: "UCnew", subscribed: true, channel: nil)
+        await vm.loadTask?.value
+
+        #expect(mock.calls.map(\.method) == ["fetchSubscriptions"])
+    }
+
+    @Test("clearing this device's history empties the open History section")
+    func clearedHistory() async {
+        let history = emptyLocalHistory()
+        history.record(video("local_AAAAA"))
+        let vm = LibraryViewModel(api: MockInnerTubeAPI(), section: .history, localHistory: history)
+        vm.loadIfNeeded()
+        await waitForTasks(until: { !vm.videos.isEmpty && !vm.isLoading })
+
+        history.clear()
+        await waitForTasks(until: { vm.videos.isEmpty && !vm.isLoading })
+
+        #expect(vm.videos.isEmpty)
     }
 
     // MARK: Replaced loads
@@ -238,21 +332,5 @@ struct LibraryViewModelTests {
         gate.release(1)
         await waitForTasks(until: { !vm.isLoading })
         #expect(vm.videos.map(\.id) == ["new"])
-    }
-}
-
-/// Holds requests until a test releases them.
-@MainActor
-private final class Gate {
-    private var continuations: [CheckedContinuation<Void, Never>?] = []
-    var waiting: Int { continuations.count }
-
-    func wait() async {
-        await withCheckedContinuation { continuations.append($0) }
-    }
-
-    func release(_ index: Int) {
-        continuations[index]?.resume()
-        continuations[index] = nil
     }
 }

@@ -64,15 +64,24 @@ final class ThumbnailLoader: Sendable {
         return image
     }
 
+    /// The image file of `url` as downloaded, for system views that decode it themselves.
+    func imageData(_ url: URL) async -> Data? {
+        await Self.download(url, session: session)
+    }
+
     private static func key(_ url: URL, _ maxPixelSize: Int) -> String {
         "\(maxPixelSize)|\(url.absoluteString)"
     }
 
     private static func load(_ url: URL, maxPixelSize: Int, session: URLSession) async -> UIImage? {
+        await download(url, session: session).flatMap { downsample($0, maxPixelSize: maxPixelSize) }
+    }
+
+    private static func download(_ url: URL, session: URLSession) async -> Data? {
         do {
             let (data, response) = try await session.data(from: url)
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) { return nil }
-            return downsample(data, maxPixelSize: maxPixelSize)
+            return data
         } catch {
             if !(error is CancellationError) {
                 thumbnailLog.debug("thumbnail failed: \(error.localizedDescription, privacy: .public)")

@@ -1,0 +1,2043 @@
+{
+ "microformat": {
+  "microformatDataRenderer": {
+   "urlApplinksWeb": "https://www.youtube.com/channel/UCchannel000000000000001",
+   "availableCountries": [
+    "availableCountries A",
+    "availableCountries B",
+    "availableCountries C"
+   ],
+   "unlisted": false,
+   "tags": [
+    "tags D",
+    "tags E",
+    "tags F"
+   ],
+   "urlCanonical": "https://www.youtube.com/channel/UCchannel000000000000001",
+   "familySafe": true,
+   "twitterSiteHandle": "@handle1",
+   "title": "title G",
+   "urlApplinksIos": "urlApplinksIos H",
+   "schemaDotOrgType": "http://example.invalid/1",
+   "thumbnail": {
+    "thumbnails": [
+     {
+      "height": 200,
+      "width": 200,
+      "url": "https://example.invalid/2"
+     }
+    ]
+   },
+   "description": "description I",
+   "channelProfileMicroformatDetails": {
+    "profilePage": {
+     "mainEntity": {
+      "image": "https://example.invalid/3",
+      "sameAs": [
+       "https://example.invalid/4",
+       "https://example.invalid/5",
+       "https://example.invalid/6"
+      ],
+      "interactionStatistic": [
+       {
+        "interactionType": {
+         "@handle2": "@type J"
+        },
+        "@handle2": "@type K",
+        "userInteractionCount": "1260000"
+       }
+      ],
+      "description": "description L",
+      "alternateName": "@handle3",
+      "url": "https://www.youtube.com/channel/UCchannel000000000000001",
+      "name": "title G",
+      "@handle2": "@type M"
+     },
+     "url": "https://www.youtube.com/channel/UCchannel000000000000001",
+     "@handle2": "@type N",
+     "description": "description L",
+     "@handle4": "https://example.invalid/7",
+     "name": "name O"
+    }
+   },
+   "linkAlternates": [
+    {
+     "hrefUrl": "https://m.youtube.com/channel/UCchannel000000000000001"
+    },
+    {
+     "hrefUrl": "hrefUrl P"
+    },
+    {
+     "hrefUrl": "hrefUrl Q"
+    }
+   ],
+   "iosAppArguments": "https://www.youtube.com/channel/UCchannel000000000000001",
+   "urlApplinksAndroid": "urlApplinksIos H",
+   "urlTwitterAndroid": "urlTwitterAndroid R",
+   "siteName": "siteName S",
+   "urlTwitterIos": "urlTwitterAndroid R",
+   "androidPackage": "androidPackage T",
+   "twitterCardType": "twitterCardType U",
+   "ogType": "ogType V",
+   "noindex": false,
+   "appName": "siteName S",
+   "iosAppStoreId": "544007664"
+  }
+ },
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "title": "Home",
+      "endpoint": {
+       "browseEndpoint": {
+        "canonicalBaseUrl": "/@handle3",
+        "browseId": "UCchannel000000000000001",
+        "params": "params W"
+       }
+      }
+     }
+    },
+    {
+     "tabRenderer": {
+      "title": "Videos",
+      "endpoint": {
+       "browseEndpoint": {
+        "canonicalBaseUrl": "/@handle3",
+        "params": "params X",
+        "browseId": "UCchannel000000000000001"
+       }
+      },
+      "content": {
+       "richGridRenderer": {
+        "targetId": "targetId Y",
+        "style": "RICH_GRID_STYLE_SLIM",
+        "contents": [
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+             "contentId": "video000001",
+             "contentImage": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "width": 360,
+                  "height": 202,
+                  "url": "https://i.ytimg.com/vi/video000001/hq720.jpg"
+                 },
+                 {
+                  "height": 404,
+                  "width": 720,
+                  "url": "https://i.ytimg.com/vi/video000001/hq720.jpg"
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailBottomOverlayViewModel": {
+                  "badges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "lottieData": {
+                      "url": "https://example.invalid/8",
+                      "settings": {
+                       "autoplay": true,
+                       "loop": true
+                      }
+                     },
+                     "rendererContext": {
+                      "accessibilityContext": {
+                       "label": "28 minutes, 1 second"
+                      }
+                     },
+                     "animationActivationTargetId": "video000001",
+                     "animationActivationEntityKey": "animationActivationEntityKey Z",
+                     "text": "28:01",
+                     "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                     "animatedText": "animatedText AA"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "thumbnailHoverOverlayToggleActionsViewModel": {
+                  "buttons": [
+                   {
+                    "toggleButtonViewModel": {
+                     "isToggled": false,
+                     "toggledButtonViewModel": {
+                      "buttonViewModel": {
+                       "iconName": "CHECK",
+                       "accessibilityText": "accessibilityText AB",
+                       "onTap": {
+                        "innertubeCommand": {
+                         "playlistEditEndpoint": {
+                          "actions": [
+                           {
+                            "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+                            "removedVideoId": "video000001"
+                           }
+                          ],
+                          "playlistId": "WL"
+                         }
+                        }
+                       },
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK"
+                      }
+                     },
+                     "defaultButtonViewModel": {
+                      "buttonViewModel": {
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                       "accessibilityText": "Watch later",
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                       "onTap": {
+                        "innertubeCommand": {
+                         "playlistEditEndpoint": {
+                          "playlistId": "WL",
+                          "actions": [
+                           {
+                            "action": "ACTION_ADD_VIDEO",
+                            "addedVideoId": "video000001"
+                           }
+                          ]
+                         }
+                        }
+                       },
+                       "iconName": "WATCH_LATER",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL"
+                      }
+                     }
+                    }
+                   },
+                   {
+                    "toggleButtonViewModel": {
+                     "isToggled": false,
+                     "defaultButtonViewModel": {
+                      "buttonViewModel": {
+                       "onTap": {
+                        "innertubeCommand": {
+                         "signalServiceEndpoint": {
+                          "signal": "CLIENT_SIGNAL",
+                          "actions": [
+                           {
+                            "addToPlaylistCommand": {
+                             "onCreateListCommand": {
+                              "createPlaylistServiceEndpoint": {
+                               "videoIds": [
+                                "video000001"
+                               ],
+                               "params": "params AC"
+                              }
+                             },
+                             "openMiniplayer": true,
+                             "videoId": "video000001",
+                             "videoCommand": {
+                              "watchEndpoint": {
+                               "watchEndpointSupportedOnesieConfig": {
+                                "html5PlaybackOnesieConfig": {
+                                 "commonConfig": {
+                                  "url": "https://stream.example.invalid/videoplayback?source=youtube&c=WEB&n=1"
+                                 }
+                                }
+                               },
+                               "videoId": "video000001"
+                              }
+                             },
+                             "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                             "videoIds": [
+                              "video000001"
+                             ]
+                            }
+                           }
+                          ]
+                         }
+                        }
+                       },
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                       "iconName": "ADD_TO_QUEUE_TAIL",
+                       "accessibilityText": "accessibilityText AD",
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT"
+                      }
+                     },
+                     "toggledButtonViewModel": {
+                      "buttonViewModel": {
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                       "accessibilityText": "accessibilityText AB",
+                       "iconName": "CHECK",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL"
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             "rendererContext": {
+              "commandContext": {
+               "onTap": {
+                "innertubeCommand": {
+                 "watchEndpoint": {
+                  "params": "params AE",
+                  "playerParams": "playerParams AF",
+                  "videoId": "video000001",
+                  "watchEndpointSupportedOnesieConfig": {
+                   "html5PlaybackOnesieConfig": {
+                    "commonConfig": {
+                     "url": "https://stream.example.invalid/videoplayback?source=youtube&c=WEB&n=1"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "loggingContext": {},
+              "accessibilityContext": {
+               "label": "label AG"
+              }
+             },
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "title": {
+                "content": "content AH"
+               },
+               "metadata": {
+                "contentMetadataViewModel": {
+                 "delimiter": " • ",
+                 "metadataRows": [
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "365K views"
+                     }
+                    },
+                    {
+                     "accessibilityLabel": "1 month ago",
+                     "text": {
+                      "content": "1 month ago"
+                     }
+                    }
+                   ]
+                  }
+                 ]
+                }
+               },
+               "menuButton": {
+                "buttonViewModel": {
+                 "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                 "accessibilityText": "accessibilityText AI",
+                 "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                 "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                 "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                 "iconName": "MORE_VERT",
+                 "onTap": {
+                  "innertubeCommand": {
+                   "showSheetCommand": {
+                    "panelLoadingStrategy": {
+                     "inlineContent": {
+                      "sheetViewModel": {
+                       "content": {
+                        "listViewModel": {
+                         "listItems": [
+                          {
+                           "listItemViewModel": {
+                            "leadingImage": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "ADD_TO_QUEUE_TAIL"
+                               }
+                              }
+                             ]
+                            },
+                            "rendererContext": {
+                             "commandContext": {
+                              "onTap": {
+                               "innertubeCommand": {
+                                "signalServiceEndpoint": {
+                                 "actions": [
+                                  {
+                                   "addToPlaylistCommand": {
+                                    "onCreateListCommand": {
+                                     "createPlaylistServiceEndpoint": {
+                                      "params": "params AC",
+                                      "videoIds": [
+                                       "video000001"
+                                      ]
+                                     }
+                                    },
+                                    "videoId": "video000001",
+                                    "videoCommand": {
+                                     "watchEndpoint": {
+                                      "videoId": "video000001",
+                                      "watchEndpointSupportedOnesieConfig": {
+                                       "html5PlaybackOnesieConfig": {
+                                        "commonConfig": {
+                                         "url": "https://stream.example.invalid/videoplayback?source=youtube&c=WEB&n=1"
+                                        }
+                                       }
+                                      }
+                                     }
+                                    },
+                                    "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                                    "openMiniplayer": true,
+                                    "videoIds": [
+                                     "video000001"
+                                    ]
+                                   }
+                                  }
+                                 ],
+                                 "signal": "CLIENT_SIGNAL"
+                                }
+                               }
+                              }
+                             },
+                             "loggingContext": {}
+                            },
+                            "title": {
+                             "content": "accessibilityText AD"
+                            }
+                           }
+                          },
+                          {
+                           "listItemViewModel": {
+                            "title": {
+                             "content": "content AJ"
+                            },
+                            "rendererContext": {
+                             "loggingContext": {},
+                             "commandContext": {
+                              "onTap": {
+                               "innertubeCommand": {
+                                "signInEndpoint": {
+                                 "nextEndpoint": {
+                                  "showSheetCommand": {
+                                   "panelLoadingStrategy": {
+                                    "requestTemplate": {
+                                     "panelId": "panelId AK",
+                                     "params": "params AL"
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            },
+                            "leadingImage": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "BOOKMARK_BORDER"
+                               }
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          {
+                           "listItemViewModel": {
+                            "rendererContext": {
+                             "commandContext": {
+                              "onTap": {
+                               "innertubeCommand": {
+                                "shareEntityServiceEndpoint": {
+                                 "commands": [
+                                  {
+                                   "openPopupAction": {
+                                    "beReused": true,
+                                    "popup": {
+                                     "unifiedSharePanelRenderer": {
+                                      "showLoadingSpinner": true
+                                     }
+                                    },
+                                    "popupType": "popupType AM"
+                                   }
+                                  }
+                                 ]
+                                }
+                               }
+                              }
+                             }
+                            },
+                            "title": {
+                             "content": "content AN"
+                            },
+                            "leadingImage": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "SHARE"
+                               }
+                              }
+                             ]
+                            }
+                           }
+                          }
+                         ]
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentImage": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "width": 360,
+                  "height": 202,
+                  "url": "https://i.ytimg.com/vi/video000002/hq720.jpg"
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/video000002/hq720.jpg",
+                  "width": 720,
+                  "height": 404
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailBottomOverlayViewModel": {
+                  "badges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "animatedText": "animatedText AA",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                     "animationActivationTargetId": "video000002",
+                     "text": "4:40",
+                     "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+                     "animationActivationEntityKey": "animationActivationEntityKey Z",
+                     "lottieData": {
+                      "settings": {
+                       "loop": true,
+                       "autoplay": true
+                      },
+                      "url": "https://example.invalid/8"
+                     },
+                     "rendererContext": {
+                      "accessibilityContext": {
+                       "label": "4 minutes, 40 seconds"
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "thumbnailHoverOverlayToggleActionsViewModel": {
+                  "buttons": [
+                   {
+                    "toggleButtonViewModel": {
+                     "isToggled": false,
+                     "toggledButtonViewModel": {
+                      "buttonViewModel": {
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                       "iconName": "CHECK",
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                       "onTap": {
+                        "innertubeCommand": {
+                         "playlistEditEndpoint": {
+                          "actions": [
+                           {
+                            "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+                            "removedVideoId": "video000002"
+                           }
+                          ],
+                          "playlistId": "WL"
+                         }
+                        }
+                       },
+                       "accessibilityText": "accessibilityText AB",
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                      }
+                     },
+                     "defaultButtonViewModel": {
+                      "buttonViewModel": {
+                       "onTap": {
+                        "innertubeCommand": {
+                         "playlistEditEndpoint": {
+                          "playlistId": "WL",
+                          "actions": [
+                           {
+                            "addedVideoId": "video000002",
+                            "action": "ACTION_ADD_VIDEO"
+                           }
+                          ]
+                         }
+                        }
+                       },
+                       "iconName": "WATCH_LATER",
+                       "accessibilityText": "Watch later",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                      }
+                     }
+                    }
+                   },
+                   {
+                    "toggleButtonViewModel": {
+                     "isToggled": false,
+                     "toggledButtonViewModel": {
+                      "buttonViewModel": {
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                       "iconName": "CHECK",
+                       "accessibilityText": "accessibilityText AB"
+                      }
+                     },
+                     "defaultButtonViewModel": {
+                      "buttonViewModel": {
+                       "accessibilityText": "accessibilityText AD",
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                       "onTap": {
+                        "innertubeCommand": {
+                         "signalServiceEndpoint": {
+                          "actions": [
+                           {
+                            "addToPlaylistCommand": {
+                             "onCreateListCommand": {
+                              "createPlaylistServiceEndpoint": {
+                               "params": "params AC",
+                               "videoIds": [
+                                "video000002"
+                               ]
+                              }
+                             },
+                             "videoCommand": {
+                              "watchEndpoint": {
+                               "videoId": "video000002",
+                               "watchEndpointSupportedOnesieConfig": {
+                                "html5PlaybackOnesieConfig": {
+                                 "commonConfig": {
+                                  "url": "https://stream.example.invalid/videoplayback?source=youtube&c=WEB&n=2"
+                                 }
+                                }
+                               }
+                              }
+                             },
+                             "videoId": "video000002",
+                             "videoIds": [
+                              "video000002"
+                             ],
+                             "openMiniplayer": true,
+                             "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE"
+                            }
+                           }
+                          ],
+                          "signal": "CLIENT_SIGNAL"
+                         }
+                        }
+                       },
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                       "iconName": "ADD_TO_QUEUE_TAIL",
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK"
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             "rendererContext": {
+              "loggingContext": {},
+              "commandContext": {
+               "onTap": {
+                "innertubeCommand": {
+                 "watchEndpoint": {
+                  "params": "params AE",
+                  "videoId": "video000002",
+                  "watchEndpointSupportedOnesieConfig": {
+                   "html5PlaybackOnesieConfig": {
+                    "commonConfig": {
+                     "url": "https://stream.example.invalid/videoplayback?source=youtube&c=WEB&n=2"
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              },
+              "accessibilityContext": {
+               "label": "label AO"
+              }
+             },
+             "contentId": "video000002",
+             "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "menuButton": {
+                "buttonViewModel": {
+                 "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                 "onTap": {
+                  "innertubeCommand": {
+                   "showSheetCommand": {
+                    "panelLoadingStrategy": {
+                     "inlineContent": {
+                      "sheetViewModel": {
+                       "content": {
+                        "listViewModel": {
+                         "listItems": [
+                          {
+                           "listItemViewModel": {
+                            "leadingImage": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "ADD_TO_QUEUE_TAIL"
+                               }
+                              }
+                             ]
+                            },
+                            "title": {
+                             "content": "accessibilityText AD"
+                            },
+                            "rendererContext": {
+                             "commandContext": {
+                              "onTap": {
+                               "innertubeCommand": {
+                                "signalServiceEndpoint": {
+                                 "signal": "CLIENT_SIGNAL",
+                                 "actions": [
+                                  {
+                                   "addToPlaylistCommand": {
+                                    "videoCommand": {
+                                     "watchEndpoint": {
+                                      "watchEndpointSupportedOnesieConfig": {
+                                       "html5PlaybackOnesieConfig": {
+                                        "commonConfig": {
+                                         "url": "https://stream.example.invalid/videoplayback?source=youtube&c=WEB&n=2"
+                                        }
+                                       }
+                                      },
+                                      "videoId": "video000002"
+                                     }
+                                    },
+                                    "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                                    "onCreateListCommand": {
+                                     "createPlaylistServiceEndpoint": {
+                                      "videoIds": [
+                                       "video000002"
+                                      ],
+                                      "params": "params AC"
+                                     }
+                                    },
+                                    "openMiniplayer": true,
+                                    "videoId": "video000002",
+                                    "videoIds": [
+                                     "video000002"
+                                    ]
+                                   }
+                                  }
+                                 ]
+                                }
+                               }
+                              }
+                             },
+                             "loggingContext": {}
+                            }
+                           }
+                          },
+                          {
+                           "listItemViewModel": {
+                            "rendererContext": {
+                             "commandContext": {
+                              "onTap": {
+                               "innertubeCommand": {
+                                "signInEndpoint": {
+                                 "nextEndpoint": {
+                                  "showSheetCommand": {
+                                   "panelLoadingStrategy": {
+                                    "requestTemplate": {
+                                     "params": "params AP",
+                                     "panelId": "panelId AK"
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             },
+                             "loggingContext": {}
+                            },
+                            "title": {
+                             "content": "content AJ"
+                            },
+                            "leadingImage": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "BOOKMARK_BORDER"
+                               }
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          {
+                           "listItemViewModel": {
+                            "leadingImage": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "SHARE"
+                               }
+                              }
+                             ]
+                            },
+                            "title": {
+                             "content": "content AN"
+                            },
+                            "rendererContext": {
+                             "commandContext": {
+                              "onTap": {
+                               "innertubeCommand": {
+                                "shareEntityServiceEndpoint": {
+                                 "commands": [
+                                  {
+                                   "openPopupAction": {
+                                    "popupType": "popupType AM",
+                                    "beReused": true,
+                                    "popup": {
+                                     "unifiedSharePanelRenderer": {
+                                      "showLoadingSpinner": true
+                                     }
+                                    }
+                                   }
+                                  }
+                                 ]
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         ]
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                 "iconName": "MORE_VERT",
+                 "accessibilityText": "accessibilityText AI",
+                 "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                 "style": "BUTTON_VIEW_MODEL_STYLE_MONO"
+                }
+               },
+               "title": {
+                "content": "content AQ"
+               },
+               "metadata": {
+                "contentMetadataViewModel": {
+                 "metadataRows": [
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "21K views"
+                     }
+                    },
+                    {
+                     "text": {
+                      "content": "1 month ago"
+                     },
+                     "accessibilityLabel": "1 month ago"
+                    }
+                   ]
+                  }
+                 ],
+                 "delimiter": " • "
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "lockupViewModel": {
+             "contentImage": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "width": 360,
+                  "height": 202,
+                  "url": "https://i.ytimg.com/vi/video000003/hq720.jpg"
+                 },
+                 {
+                  "height": 404,
+                  "url": "https://i.ytimg.com/vi/video000003/hq720.jpg",
+                  "width": 720
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailBottomOverlayViewModel": {
+                  "badges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "rendererContext": {
+                      "accessibilityContext": {
+                       "label": "2 hours, 4 minutes, 42 seconds"
+                      }
+                     },
+                     "animatedText": "animatedText AA",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                     "lottieData": {
+                      "settings": {
+                       "autoplay": true,
+                       "loop": true
+                      },
+                      "url": "https://example.invalid/8"
+                     },
+                     "animationActivationEntitySelectorType": "THUMBNAIL_BADGE_ANIMATION_ENTITY_SELECTOR_TYPE_PLAYER_STATE",
+                     "animationActivationTargetId": "video000003",
+                     "animationActivationEntityKey": "animationActivationEntityKey Z",
+                     "text": "2:04:42"
+                    }
+                   }
+                  ]
+                 }
+                },
+                {
+                 "thumbnailHoverOverlayToggleActionsViewModel": {
+                  "buttons": [
+                   {
+                    "toggleButtonViewModel": {
+                     "isToggled": false,
+                     "defaultButtonViewModel": {
+                      "buttonViewModel": {
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                       "iconName": "WATCH_LATER",
+                       "onTap": {
+                        "innertubeCommand": {
+                         "playlistEditEndpoint": {
+                          "actions": [
+                           {
+                            "addedVideoId": "video000003",
+                            "action": "ACTION_ADD_VIDEO"
+                           }
+                          ],
+                          "playlistId": "WL"
+                         }
+                        }
+                       },
+                       "accessibilityText": "Watch later",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                      }
+                     },
+                     "toggledButtonViewModel": {
+                      "buttonViewModel": {
+                       "accessibilityText": "accessibilityText AB",
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                       "onTap": {
+                        "innertubeCommand": {
+                         "playlistEditEndpoint": {
+                          "actions": [
+                           {
+                            "removedVideoId": "video000003",
+                            "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID"
+                           }
+                          ],
+                          "playlistId": "WL"
+                         }
+                        }
+                       },
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                       "iconName": "CHECK"
+                      }
+                     }
+                    }
+                   },
+                   {
+                    "toggleButtonViewModel": {
+                     "defaultButtonViewModel": {
+                      "buttonViewModel": {
+                       "accessibilityText": "accessibilityText AD",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                       "iconName": "ADD_TO_QUEUE_TAIL",
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                       "onTap": {
+                        "innertubeCommand": {
+                         "signalServiceEndpoint": {
+                          "actions": [
+                           {
+                            "addToPlaylistCommand": {
+                             "videoCommand": {
+                              "watchEndpoint": {
+                               "videoId": "video000003",
+                               "playerParams": "playerParams AR",
+                               "watchEndpointSupportedOnesieConfig": {
+                                "html5PlaybackOnesieConfig": {
+                                 "commonConfig": {
+                                  "url": "https://stream.example.invalid/videoplayback?source=youtube&c=WEB&n=3"
+                                 }
+                                }
+                               }
+                              }
+                             },
+                             "videoId": "video000003",
+                             "openMiniplayer": true,
+                             "onCreateListCommand": {
+                              "createPlaylistServiceEndpoint": {
+                               "videoIds": [
+                                "video000003"
+                               ],
+                               "params": "params AC"
+                              }
+                             },
+                             "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE",
+                             "videoIds": [
+                              "video000003"
+                             ]
+                            }
+                           }
+                          ],
+                          "signal": "CLIENT_SIGNAL"
+                         }
+                        }
+                       },
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT"
+                      }
+                     },
+                     "isToggled": false,
+                     "toggledButtonViewModel": {
+                      "buttonViewModel": {
+                       "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                       "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                       "iconName": "CHECK",
+                       "accessibilityText": "accessibilityText AB",
+                       "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                       "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT"
+                      }
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             "rendererContext": {
+              "loggingContext": {},
+              "accessibilityContext": {
+               "label": "label AS"
+              },
+              "commandContext": {
+               "onTap": {
+                "innertubeCommand": {
+                 "watchEndpoint": {
+                  "watchEndpointSupportedOnesieConfig": {
+                   "html5PlaybackOnesieConfig": {
+                    "commonConfig": {
+                     "url": "https://stream.example.invalid/videoplayback?source=youtube&c=WEB&n=3"
+                    }
+                   }
+                  },
+                  "videoId": "video000003"
+                 }
+                }
+               }
+              }
+             },
+             "contentId": "video000003",
+             "metadata": {
+              "lockupMetadataViewModel": {
+               "menuButton": {
+                "buttonViewModel": {
+                 "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                 "onTap": {
+                  "innertubeCommand": {
+                   "showSheetCommand": {
+                    "panelLoadingStrategy": {
+                     "inlineContent": {
+                      "sheetViewModel": {
+                       "content": {
+                        "listViewModel": {
+                         "listItems": [
+                          {
+                           "listItemViewModel": {
+                            "rendererContext": {
+                             "commandContext": {
+                              "onTap": {
+                               "innertubeCommand": {
+                                "signalServiceEndpoint": {
+                                 "signal": "CLIENT_SIGNAL",
+                                 "actions": [
+                                  {
+                                   "addToPlaylistCommand": {
+                                    "openMiniplayer": true,
+                                    "videoCommand": {
+                                     "watchEndpoint": {
+                                      "watchEndpointSupportedOnesieConfig": {
+                                       "html5PlaybackOnesieConfig": {
+                                        "commonConfig": {
+                                         "url": "https://stream.example.invalid/videoplayback?source=youtube&c=WEB&n=3"
+                                        }
+                                       }
+                                      },
+                                      "videoId": "video000003"
+                                     }
+                                    },
+                                    "videoId": "video000003",
+                                    "videoIds": [
+                                     "video000003"
+                                    ],
+                                    "onCreateListCommand": {
+                                     "createPlaylistServiceEndpoint": {
+                                      "params": "params AC",
+                                      "videoIds": [
+                                       "video000003"
+                                      ]
+                                     }
+                                    },
+                                    "listType": "PLAYLIST_EDIT_LIST_TYPE_QUEUE"
+                                   }
+                                  }
+                                 ]
+                                }
+                               }
+                              }
+                             },
+                             "loggingContext": {}
+                            },
+                            "leadingImage": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "ADD_TO_QUEUE_TAIL"
+                               }
+                              }
+                             ]
+                            },
+                            "title": {
+                             "content": "accessibilityText AD"
+                            }
+                           }
+                          },
+                          {
+                           "listItemViewModel": {
+                            "title": {
+                             "content": "content AJ"
+                            },
+                            "leadingImage": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "BOOKMARK_BORDER"
+                               }
+                              }
+                             ]
+                            },
+                            "rendererContext": {
+                             "loggingContext": {},
+                             "commandContext": {
+                              "onTap": {
+                               "innertubeCommand": {
+                                "signInEndpoint": {
+                                 "nextEndpoint": {
+                                  "showSheetCommand": {
+                                   "panelLoadingStrategy": {
+                                    "requestTemplate": {
+                                     "panelId": "panelId AK",
+                                     "params": "params AT"
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          },
+                          {
+                           "listItemViewModel": {
+                            "title": {
+                             "content": "content AN"
+                            },
+                            "leadingImage": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "SHARE"
+                               }
+                              }
+                             ]
+                            },
+                            "rendererContext": {
+                             "commandContext": {
+                              "onTap": {
+                               "innertubeCommand": {
+                                "shareEntityServiceEndpoint": {
+                                 "commands": [
+                                  {
+                                   "openPopupAction": {
+                                    "popup": {
+                                     "unifiedSharePanelRenderer": {
+                                      "showLoadingSpinner": true
+                                     }
+                                    },
+                                    "popupType": "popupType AM",
+                                    "beReused": true
+                                   }
+                                  }
+                                 ]
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         ]
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                 "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                 "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+                 "accessibilityText": "accessibilityText AI",
+                 "iconName": "MORE_VERT"
+                }
+               },
+               "metadata": {
+                "contentMetadataViewModel": {
+                 "metadataRows": [
+                  {
+                   "metadataParts": [
+                    {
+                     "text": {
+                      "content": "14K views"
+                     }
+                    },
+                    {
+                     "accessibilityLabel": "1 month ago",
+                     "text": {
+                      "content": "1 month ago"
+                     }
+                    }
+                   ]
+                  }
+                 ],
+                 "delimiter": " • "
+                }
+               },
+               "title": {
+                "content": "content AU"
+               }
+              }
+             },
+             "contentType": "LOCKUP_CONTENT_TYPE_VIDEO"
+            }
+           }
+          }
+         },
+         {
+          "continuationItemRenderer": {
+           "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+           "continuationEndpoint": {
+            "continuationCommand": {
+             "token": "token AV",
+             "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+            }
+           }
+          }
+         }
+        ],
+        "header": {
+         "chipBarViewModel": {
+          "chips": [
+           {
+            "chipViewModel": {
+             "tapCommand": {
+              "innertubeCommand": {
+               "continuationCommand": {
+                "token": "token AW",
+                "command": {
+                 "showReloadUiCommand": {
+                  "targetId": "targetId Y"
+                 }
+                },
+                "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+               }
+              }
+             },
+             "displayType": "CHIP_VIEW_MODEL_DISPLAY_TYPE_UNSPECIFIED",
+             "accessibilityLabel": "accessibilityLabel AX",
+             "text": "accessibilityLabel AX",
+             "selected": true
+            }
+           },
+           {
+            "chipViewModel": {
+             "text": "text AY",
+             "selected": false,
+             "tapCommand": {
+              "innertubeCommand": {
+               "continuationCommand": {
+                "command": {
+                 "showReloadUiCommand": {
+                  "targetId": "targetId Y"
+                 }
+                },
+                "token": "token AZ",
+                "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+               }
+              }
+             },
+             "displayType": "CHIP_VIEW_MODEL_DISPLAY_TYPE_UNSPECIFIED",
+             "accessibilityLabel": "text AY"
+            }
+           },
+           {
+            "chipViewModel": {
+             "displayType": "CHIP_VIEW_MODEL_DISPLAY_TYPE_UNSPECIFIED",
+             "selected": false,
+             "text": "text BA",
+             "tapCommand": {
+              "innertubeCommand": {
+               "continuationCommand": {
+                "token": "token BB",
+                "request": "CONTINUATION_REQUEST_TYPE_BROWSE",
+                "command": {
+                 "showReloadUiCommand": {
+                  "targetId": "targetId Y"
+                 }
+                }
+               }
+              }
+             },
+             "accessibilityLabel": "text BA"
+            }
+           }
+          ]
+         }
+        }
+       }
+      },
+      "selected": true
+     }
+    },
+    {
+     "tabRenderer": {
+      "title": "Shorts",
+      "endpoint": {
+       "browseEndpoint": {
+        "canonicalBaseUrl": "/@handle3",
+        "params": "params BC",
+        "browseId": "UCchannel000000000000001"
+       }
+      }
+     }
+    },
+    {
+     "tabRenderer": {
+      "title": "Live",
+      "endpoint": {
+       "browseEndpoint": {
+        "params": "params BD",
+        "browseId": "UCchannel000000000000001",
+        "canonicalBaseUrl": "/@handle3"
+       }
+      }
+     }
+    },
+    {
+     "expandableTabRenderer": {
+      "title": "title BE",
+      "endpoint": {
+       "browseEndpoint": {
+        "canonicalBaseUrl": "/@handle3",
+        "params": "params BF",
+        "browseId": "UCchannel000000000000001"
+       }
+      },
+      "selected": false
+     }
+    }
+   ]
+  }
+ },
+ "header": {
+  "pageHeaderRenderer": {
+   "content": {
+    "pageHeaderViewModel": {
+     "title": {
+      "dynamicTextViewModel": {
+       "maxLines": 2,
+       "text": {
+        "content": "title G",
+        "styleRuns": [
+         {
+          "styleRunExtensions": {
+           "styleRunColorMapExtension": {
+            "colorMap": [
+             {
+              "value": 4294967295,
+              "key": "USER_INTERFACE_THEME_DARK"
+             },
+             {
+              "key": "USER_INTERFACE_THEME_LIGHT",
+              "value": 4279440147
+             }
+            ]
+           }
+          },
+          "startIndex": 7
+         }
+        ],
+        "attachmentRuns": [
+         {
+          "alignment": "ALIGNMENT_VERTICAL_CENTER",
+          "startIndex": 7,
+          "length": 0,
+          "element": {
+           "type": {
+            "imageType": {
+             "image": {
+              "sources": [
+               {
+                "clientResource": {
+                 "imageName": "CHECK_CIRCLE_FILLED"
+                },
+                "width": 24,
+                "height": 24
+               }
+              ]
+             }
+            }
+           },
+           "properties": {
+            "layoutProperties": {
+             "margin": {
+              "left": {
+               "unit": "DIMENSION_UNIT_POINT",
+               "value": 8
+              }
+             },
+             "width": {
+              "value": 24,
+              "unit": "DIMENSION_UNIT_POINT"
+             },
+             "height": {
+              "unit": "DIMENSION_UNIT_POINT",
+              "value": 24
+             }
+            }
+           }
+          }
+         }
+        ]
+       },
+       "rendererContext": {
+        "loggingContext": {},
+        "accessibilityContext": {
+         "label": "label BG"
+        }
+       }
+      }
+     },
+     "rendererContext": {
+      "loggingContext": {}
+     },
+     "metadata": {
+      "contentMetadataViewModel": {
+       "delimiter": "•",
+       "metadataRows": [
+        {
+         "metadataParts": [
+          {
+           "enableTruncation": true,
+           "text": {
+            "content": "@handle3",
+            "styleRuns": [
+             {
+              "styleRunExtensions": {
+               "styleRunColorMapExtension": {
+                "colorMap": [
+                 {
+                  "value": 4279440147,
+                  "key": "USER_INTERFACE_THEME_LIGHT"
+                 },
+                 {
+                  "key": "USER_INTERFACE_THEME_DARK",
+                  "value": 4294967295
+                 }
+                ]
+               }
+              },
+              "weightLabel": "FONT_WEIGHT_MEDIUM"
+             }
+            ]
+           }
+          }
+         ]
+        },
+        {
+         "metadataParts": [
+          {
+           "accessibilityLabel": "1.26 million subscribers",
+           "text": {
+            "content": "1.26M subscribers"
+           }
+          },
+          {
+           "text": {
+            "styleRuns": [
+             {
+              "startIndex": 0,
+              "length": 11
+             }
+            ],
+            "content": "1.5K videos"
+           }
+          }
+         ]
+        }
+       ],
+       "rendererContext": {
+        "loggingContext": {}
+       }
+      }
+     },
+     "attribution": {
+      "attributionViewModel": {
+       "text": {
+        "commandRuns": [
+         {
+          "onTap": {
+           "innertubeCommand": {
+            "urlEndpoint": {
+             "target": "TARGET_NEW_WINDOW",
+             "url": "https://example.invalid/9"
+            }
+           }
+          },
+          "startIndex": 0,
+          "length": 17
+         }
+        ],
+        "attachmentRuns": [
+         {
+          "startIndex": 0,
+          "element": {
+           "type": {
+            "imageType": {
+             "image": {
+              "sources": [
+               {
+                "customImageSource": {
+                 "youtubeIconSource": {
+                  "clientResource": {
+                   "icon": "YTICON_OUTLINE_LINK_S24"
+                  }
+                 }
+                }
+               }
+              ]
+             }
+            }
+           },
+           "properties": {
+            "layoutProperties": {
+             "height": {
+              "value": 14,
+              "unit": "DIMENSION_UNIT_POINT"
+             },
+             "width": {
+              "value": 14,
+              "unit": "DIMENSION_UNIT_POINT"
+             }
+            }
+           }
+          },
+          "length": 0,
+          "alignment": "ALIGNMENT_VERTICAL_CENTER"
+         }
+        ],
+        "styleRuns": [
+         {
+          "styleRunExtensions": {
+           "styleRunColorMapExtension": {
+            "colorMap": [
+             {
+              "key": "USER_INTERFACE_THEME_LIGHT",
+              "value": 4278607828
+             },
+             {
+              "value": 4282296063,
+              "key": "USER_INTERFACE_THEME_DARK"
+             }
+            ]
+           }
+          },
+          "weightLabel": "FONT_WEIGHT_NORMAL"
+         }
+        ],
+        "content": "content BH"
+       },
+       "rendererContext": {
+        "loggingContext": {}
+       },
+       "suffix": {
+        "styleRuns": [
+         {
+          "weightLabel": "FONT_WEIGHT_MEDIUM",
+          "fontSize": 0,
+          "fontName": ""
+         }
+        ],
+        "commandRuns": [
+         {
+          "length": 16,
+          "onTap": {
+           "innertubeCommand": {
+            "showEngagementPanelEndpoint": {
+             "engagementPanel": {
+              "engagementPanelSectionListRenderer": {
+               "targetId": "targetId BI",
+               "content": {
+                "sectionListRenderer": {
+                 "scrollPaneStyle": {
+                  "scrollable": true
+                 },
+                 "contents": [
+                  {
+                   "itemSectionRenderer": {
+                    "contents": [
+                     {
+                      "continuationItemRenderer": {
+                       "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+                       "continuationEndpoint": {
+                        "continuationCommand": {
+                         "request": "CONTINUATION_REQUEST_TYPE_BROWSE",
+                         "token": "token BJ"
+                        }
+                       }
+                      }
+                     }
+                    ],
+                    "sectionIdentifier": "sectionIdentifier BK",
+                    "targetId": "sectionIdentifier BK"
+                   }
+                  }
+                 ]
+                }
+               },
+               "identifier": {
+                "tag": "targetId BI",
+                "surface": "ENGAGEMENT_PANEL_SURFACE_BROWSE"
+               },
+               "header": {
+                "engagementPanelTitleHeaderRenderer": {
+                 "title": {
+                  "simpleText": "title G"
+                 },
+                 "visibilityButton": {
+                  "buttonRenderer": {
+                   "size": "SIZE_DEFAULT",
+                   "style": "STYLE_DEFAULT",
+                   "isDisabled": false,
+                   "command": {
+                    "changeEngagementPanelVisibilityAction": {
+                     "targetId": "targetId BI",
+                     "visibility": "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"
+                    }
+                   },
+                   "accessibilityData": {
+                    "accessibilityData": {
+                     "label": "label BL"
+                    }
+                   },
+                   "icon": {
+                    "iconType": "CLOSE"
+                   },
+                   "accessibility": {
+                    "label": "label BL"
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "identifier": {
+              "surface": "ENGAGEMENT_PANEL_SURFACE_BROWSE",
+              "tag": "targetId BI"
+             },
+             "engagementPanelPresentationConfigs": {
+              "engagementPanelPopupPresentationConfig": {
+               "popupType": "PANEL_POPUP_TYPE_DIALOG"
+              }
+             }
+            }
+           }
+          },
+          "startIndex": 0
+         }
+        ],
+        "content": "content BM"
+       }
+      }
+     },
+     "actions": {
+      "flexibleActionsViewModel": {
+       "minimumRowHeight": 48,
+       "justifyContent": "FLEXIBLE_ACTIONS_JUSTIFY_CONTENT_START",
+       "actionsRows": [
+        {
+         "actions": [
+          {
+           "buttonViewModel": {
+            "isFullWidth": false,
+            "onTap": {
+             "innertubeCommand": {
+              "modalEndpoint": {
+               "modal": {
+                "modalWithTitleAndButtonRenderer": {
+                 "button": {
+                  "buttonRenderer": {
+                   "text": {
+                    "simpleText": "simpleText BN"
+                   },
+                   "style": "STYLE_MONO_FILLED",
+                   "isDisabled": false,
+                   "navigationEndpoint": {
+                    "signInEndpoint": {
+                     "continueAction": "continueAction BO",
+                     "nextEndpoint": {
+                      "browseEndpoint": {
+                       "browseId": "UCchannel000000000000001",
+                       "params": "params BP",
+                       "canonicalBaseUrl": "/@handle3"
+                      }
+                     },
+                     "idamTag": "66429"
+                    }
+                   },
+                   "size": "SIZE_DEFAULT"
+                  }
+                 },
+                 "content": {
+                  "simpleText": "simpleText BQ"
+                 },
+                 "title": {
+                  "simpleText": "simpleText BR"
+                 }
+                }
+               }
+              }
+             }
+            },
+            "type": "BUTTON_VIEW_MODEL_TYPE_FILLED",
+            "title": "Subscribe",
+            "accessibilityText": "Subscribe",
+            "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+            "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+            "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT"
+           }
+          }
+         ]
+        }
+       ],
+       "rendererContext": {
+        "loggingContext": {}
+       }
+      }
+     },
+     "description": {
+      "descriptionPreviewViewModel": {
+       "rendererContext": {
+        "loggingContext": {},
+        "commandContext": {
+         "onTap": {
+          "innertubeCommand": {
+           "showEngagementPanelEndpoint": {
+            "engagementPanel": {
+             "engagementPanelSectionListRenderer": {
+              "content": {
+               "sectionListRenderer": {
+                "contents": [
+                 {
+                  "itemSectionRenderer": {
+                   "sectionIdentifier": "sectionIdentifier BS",
+                   "contents": [
+                    {
+                     "continuationItemRenderer": {
+                      "continuationEndpoint": {
+                       "continuationCommand": {
+                        "request": "CONTINUATION_REQUEST_TYPE_BROWSE",
+                        "token": "token BT"
+                       }
+                      },
+                      "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN"
+                     }
+                    }
+                   ],
+                   "targetId": "sectionIdentifier BS"
+                  }
+                 }
+                ],
+                "scrollPaneStyle": {
+                 "scrollable": true
+                }
+               }
+              },
+              "targetId": "targetId BU",
+              "identifier": {
+               "tag": "targetId BU",
+               "surface": "ENGAGEMENT_PANEL_SURFACE_BROWSE"
+              },
+              "header": {
+               "engagementPanelTitleHeaderRenderer": {
+                "visibilityButton": {
+                 "buttonRenderer": {
+                  "accessibilityData": {
+                   "accessibilityData": {
+                    "label": "label BL"
+                   }
+                  },
+                  "isDisabled": false,
+                  "command": {
+                   "changeEngagementPanelVisibilityAction": {
+                    "visibility": "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN",
+                    "targetId": "targetId BU"
+                   }
+                  },
+                  "size": "SIZE_DEFAULT",
+                  "icon": {
+                   "iconType": "CLOSE"
+                  },
+                  "style": "STYLE_DEFAULT",
+                  "accessibility": {
+                   "label": "label BL"
+                  }
+                 }
+                },
+                "title": {
+                 "simpleText": "title G"
+                }
+               }
+              }
+             }
+            },
+            "identifier": {
+             "surface": "ENGAGEMENT_PANEL_SURFACE_BROWSE",
+             "tag": "targetId BU"
+            },
+            "engagementPanelPresentationConfigs": {
+             "engagementPanelPopupPresentationConfig": {
+              "popupType": "PANEL_POPUP_TYPE_DIALOG"
+             }
+            }
+           }
+          }
+         }
+        },
+        "accessibilityContext": {
+         "label": "label BV"
+        }
+       },
+       "maxLines": 2,
+       "alwaysShowTruncationText": true,
+       "description": {
+        "content": "content BW"
+       },
+       "truncationText": {
+        "content": "content BX",
+        "styleRuns": [
+         {
+          "length": 7,
+          "weight": 500,
+          "startIndex": 0
+         }
+        ]
+       }
+      }
+     },
+     "image": {
+      "decoratedAvatarViewModel": {
+       "avatar": {
+        "avatarViewModel": {
+         "avatarImageSize": "AVATAR_SIZE_XL",
+         "image": {
+          "processor": {
+           "borderImageProcessor": {
+            "circular": true
+           }
+          },
+          "sources": [
+           {
+            "height": 72,
+            "url": "https://example.invalid/10",
+            "width": 72
+           },
+           {
+            "width": 120,
+            "height": 120,
+            "url": "https://example.invalid/11"
+           },
+           {
+            "url": "https://example.invalid/12",
+            "width": 160,
+            "height": 160
+           }
+          ]
+         }
+        }
+       }
+      }
+     },
+     "banner": {
+      "imageBannerViewModel": {
+       "style": "IMAGE_BANNER_STYLE_INSET",
+       "image": {
+        "sources": [
+         {
+          "width": 1060,
+          "height": 175,
+          "url": "https://example.invalid/13"
+         },
+         {
+          "width": 1138,
+          "height": 188,
+          "url": "https://example.invalid/14"
+         },
+         {
+          "height": 283,
+          "url": "https://example.invalid/15",
+          "width": 1707
+         },
+         {
+          "height": 351,
+          "url": "https://example.invalid/16",
+          "width": 2120
+         },
+         {
+          "width": 2276,
+          "height": 377,
+          "url": "https://example.invalid/17"
+         },
+         {
+          "width": 2560,
+          "height": 424,
+          "url": "https://example.invalid/18"
+         }
+        ]
+       },
+       "rendererContext": {
+        "loggingContext": {}
+       }
+      }
+     }
+    }
+   },
+   "pageTitle": "title G"
+  }
+ },
+ "responseContext": {
+  "responseId": "responseId BY",
+  "maxAgeSeconds": 300,
+  "visitorData": "removed"
+ },
+ "metadata": {
+  "channelMetadataRenderer": {
+   "iosAppindexingLink": "iosAppindexingLink BZ",
+   "androidDeepLink": "androidDeepLink CA",
+   "isFamilySafe": true,
+   "description": "description L",
+   "title": "title G",
+   "androidAppindexingLink": "androidDeepLink CA",
+   "availableCountryCodes": [
+    "availableCountries A",
+    "availableCountries B",
+    "availableCountries C"
+   ],
+   "channelUrl": "https://www.youtube.com/channel/UCchannel000000000000001",
+   "avatar": {
+    "thumbnails": [
+     {
+      "height": 900,
+      "width": 900,
+      "url": "https://example.invalid/19"
+     }
+    ]
+   },
+   "keywords": "keywords CB",
+   "externalId": "UCchannel000000000000001",
+   "rssUrl": "https://example.invalid/20",
+   "ownerUrls": [
+    "http://www.youtube.com/@handle3"
+   ],
+   "vanityChannelUrl": "http://www.youtube.com/@handle3"
+  }
+ }
+}

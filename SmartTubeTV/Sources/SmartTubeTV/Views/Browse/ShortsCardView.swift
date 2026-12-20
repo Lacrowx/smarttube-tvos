@@ -5,6 +5,8 @@ import SwiftUI
 
 struct ShortsCardView: View {
     let video: Video
+    /// Settings › DeArrow: community titles.
+    var deArrow = false
     let onTap: () -> Void
 
     /// Primary thumbnail URL: portrait oardefault.jpg when the API provided one
@@ -18,53 +20,43 @@ struct ShortsCardView: View {
     /// A 9:16 card is about 360 points tall; a 16:9 image filling it is 640 wide.
     private static let thumbnailPoints: CGFloat = 640
 
+    @FocusState private var isFocused: Bool
+
     var body: some View {
         // The card is the button, so a long press reaches its context menu (inside a
-        // button's label it never would) and Select plays.
+        // button's label it never would) and Select plays. Only the thumbnail lifts; the title
+        // sits under it, like a video card's.
         Button(action: onTap) {
-            card.hoverEffect(.highlight)
+            VStack(alignment: .leading, spacing: 8) {
+                thumbnail.hoverEffect(.highlight)
+                VideoTitle(video: video, deArrow: deArrow)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(2, reservesSpace: true)
+                    .offset(y: isFocused ? VideoCardView.focusLiftClearance : 0)
+                    .animation(.easeOut(duration: 0.2), value: isFocused)
+            }
         }
         .buttonStyle(.borderless)
+        .focused($isFocused)
         .contextMenu { VideoActionsMenu(video: video, context: .short) }
     }
 
-    private var card: some View {
-        ZStack(alignment: .bottom) {
-            // A landscape fallback is cropped to portrait: loaded wide enough for the card's height.
-            ThumbnailImage(
-                urls: ([primaryURL].compactMap { $0 } + video.thumbnailFallbackURLs).uniqued(),
-                maxPointSize: Self.thumbnailPoints
-            ) { failed in
-                Color.secondary.opacity(0.15)
-                    .overlay { if !failed { ProgressView().tint(.white) } }
+    private var thumbnail: some View {
+        Color.clear
+            .aspectRatio(9 / 16, contentMode: .fit)
+            .overlay {
+                // A landscape fallback is cropped to portrait: loaded wide enough for the card's height.
+                ThumbnailImage(
+                    urls: ([primaryURL].compactMap { $0 } + video.thumbnailFallbackURLs).uniqued(),
+                    maxPointSize: Self.thumbnailPoints
+                ) { failed in
+                    ArtworkPlaceholder(isLoading: !failed)
+                }
             }
-
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.75)],
-                startPoint: .center,
-                endPoint: .bottom
-            )
-            .overlay(alignment: .bottomLeading) {
-                VideoTitle(video: video)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .padding(8)
+            .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
+            .overlay(alignment: .bottomTrailing) {
+                let duration = video.formattedDuration
+                if !duration.isEmpty { Text(duration).thumbnailBadge() }
             }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(alignment: .bottomTrailing) {
-            let dur = video.formattedDuration
-            if !dur.isEmpty {
-                Text(dur)
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
-                    .background(.black.opacity(0.75))
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                    .padding(6)
-            }
-        }
     }
 }

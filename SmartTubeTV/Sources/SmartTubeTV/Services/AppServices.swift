@@ -18,6 +18,13 @@ public final class AppServices {
     public let settings: SettingsStore
     public let search: SearchViewModel
     public let home: TVHomeFeedViewModel
+    // The player, which sits outside the environment, reaches the same stores as `.shared`.
+    public let watchLater = WatchLaterMembershipStore.shared
+    public let subscriptions = SubscriptionStateStore.shared
+    public let videoChannels = VideoChannelStore.shared
+    public let queue = CurrentQueueStore.shared
+    public let localSubscriptions = LocalSubscriptionStore.shared
+    public let videoStates = VideoStateStore.shared
 
     public init() {
         let settings = SettingsStore()
@@ -37,7 +44,7 @@ public final class AppServices {
     /// The signed-in account changed (or its token was refreshed).
     func authTokenChanged(_ token: String?) async {
         await api.setAuthToken(token)
-        if token != nil { await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
+        if token != nil { await subscriptions.loadListIfNeeded(api: api) }
     }
 
     /// Another account, or none (`AuthService.accountGeneration`). The feeds hear of it only
@@ -45,29 +52,51 @@ public final class AppServices {
     func accountChanged() async {
         let token = auth.accessToken
         await api.setAuthToken(token)
-        SubscriptionStateStore.shared.reset()
-        WatchLaterMembershipStore.shared.reset()
+        subscriptions.reset()
+        watchLater.reset()
         // Cached like status and tracking URLs belong to the previous account.
         await VideoPreloadCache.shared.evictAuthSensitiveData()
         NotificationCenter.default.post(name: .accountDidChange, object: nil, userInfo: ["signedIn": token != nil])
-        if token != nil { await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
+        if token != nil { await subscriptions.loadListIfNeeded(api: api) }
     }
 }
 
+/// The stores that are actors: those aren't `@Observable`, so the environment needs a key for each.
+extension EnvironmentValues {
+    @Entry var queueStore = CurrentQueueStore.shared
+    @Entry var localSubscriptions = LocalSubscriptionStore.shared
+    @Entry var videoStates = VideoStateStore.shared
+}
+
 extension View {
-    /// Puts the app's services into the environment of everything below.
+    /// Puts the app's services into the environment of everything below, and has them follow the
+    /// account and the settings. For the app's root; a page outside its tree takes `servicesEnvironment`.
     public func appServices(_ services: AppServices) -> some View {
+        servicesEnvironment(services)
+            .onChange(of: services.auth.accessToken, initial: true) { _, token in
+                Task { await services.authTokenChanged(token) }
+            }
+            .onChange(of: services.settings.settings.recordsYouTubeAnswers, initial: true) { _, records in
+                ResponseJournal.shared.recordsEverything = records
+            }
+            .onChange(of: services.auth.accountGeneration) {
+                Task { await services.accountChanged() }
+            }
+    }
+
+    /// The services for views that read them.
+    func servicesEnvironment(_ services: AppServices) -> some View {
         environment(services)
             .environment(services.auth)
             .environment(services.settings)
             .environment(services.search)
             .environment(services.home)
+            .environment(services.watchLater)
+            .environment(services.subscriptions)
+            .environment(services.videoChannels)
+            .environment(\.queueStore, services.queue)
+            .environment(\.localSubscriptions, services.localSubscriptions)
+            .environment(\.videoStates, services.videoStates)
             .environment(\.innerTubeAPI, services.api)
-            .onChange(of: services.auth.accessToken, initial: true) { _, token in
-                Task { await services.authTokenChanged(token) }
-            }
-            .onChange(of: services.auth.accountGeneration) {
-                Task { await services.accountChanged() }
-            }
     }
 }

@@ -11,6 +11,7 @@ public struct PlaylistView: View {
 
     @Environment(SettingsStore.self) private var store
     @Environment(\.innerTubeAPI) private var api
+    @Environment(\.queueStore) private var queueStore
     @Environment(\.videoPlayer) private var player
     @Environment(\.dismiss) private var dismiss
     @State private var model = LazyModel<PlaylistViewModel>()
@@ -24,7 +25,7 @@ public struct PlaylistView: View {
 
     public var body: some View {
         Group {
-            if vm.isLoading && vm.videos.isEmpty {
+            if vm.isAwaitingContent && vm.videos.isEmpty {
                 ProgressView("Loading…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if vm.videos.isEmpty {
@@ -59,7 +60,7 @@ public struct PlaylistView: View {
 
     private func clearQueue() {
         Task {
-            await CurrentQueueStore.shared.clear()
+            await queueStore.clear()
             dismiss()
         }
     }
@@ -96,39 +97,40 @@ public struct PlaylistView: View {
     private var content: some View {
         ScrollView {
             header
-            VideoGrid(
-                videos: displayVideos, kind: .video(playlistId: playlistId), onSelect: play,
-                onNearEnd: { if let last = displayVideos.last { vm.loadMoreIfNeeded(lastVideo: last) } }
-            )
-            // Compact cards bring their own padding.
-            .padding(.horizontal, store.settings.compactThumbnails ? 0 : nil)
-            if vm.isLoading {
-                ProgressView().frame(maxWidth: .infinity).padding()
+            if displayVideos.isEmpty, !vm.isLoading {
+                // Settings hide every video.
+                emptyState
+            } else {
+                VideoGrid(
+                    videos: displayVideos, kind: .video(playlistId: playlistId), onSelect: play,
+                    onNearEnd: { vm.loadMore() }
+                )
+                // Compact cards bring their own padding.
+                .padding(.horizontal, store.settings.compactThumbnails ? 0 : nil)
             }
+            if vm.isLoading { NextPageSpinner() }
         }
         .accessibilityIdentifier("playlistView.feed")
     }
 
     private var displayVideos: [Video] { vm.displayedVideos }
 
-    /// Plays from `video` on, the page's videos becoming the queue.
+    /// Plays from `video` on, the page's videos becoming the queue. The queue's own page plays
+    /// on in it as it is: it may hold videos the page hides.
     private func play(_ video: Video) {
+        if playlistId == CurrentQueueStore.playlistID {
+            player?.playFromQueue(video)
+            return
+        }
         let videos = displayVideos
         player?.play(video, queue: videos, at: videos.firstIndex { $0.gridID == video.gridID } ?? 0)
     }
 
     private var emptyState: some View {
-        VStack(spacing: 16) {
-            Image(systemName: AppSymbol.stackLayers)
-                .font(.system(size: 60))
-                .foregroundStyle(.secondary)
-            Text("No videos in this playlist")
-                .font(.headline)
-                .foregroundStyle(.secondary)
+        EmptyStateView(symbol: AppSymbol.stackLayers, title: "No videos in this playlist") {
             Button("Refresh") { vm.load(playlistId: playlistId, refresh: true) }
                 .primaryActionButtonStyle()
                 .accessibilityIdentifier("playlistView.refreshButton")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

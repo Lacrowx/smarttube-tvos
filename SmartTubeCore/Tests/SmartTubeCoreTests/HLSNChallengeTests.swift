@@ -14,4 +14,12 @@ struct HLSNChallengeTests {
         #expect(solved.absoluteString.contains("itag=401"))
         #expect(HLSNChallenge.solvingQueryValue(in: url, with: [:]) == url)
     }
+
+    @Test func keepsTheSignaturesEncoding() throws {
+        let url = try #require(
+            URL(string: "https://rr1.googlevideo.com/videoplayback?sig=A%2BB%3D&n=abc&sparams=ei%2Cip"))
+        #expect(
+            HLSNChallenge.solvingQueryValue(in: url, with: ["abc": "x+z"]).absoluteString
+                == "https://rr1.googlevideo.com/videoplayback?sig=A%2BB%3D&n=x%2Bz&sparams=ei%2Cip")
+    }
 }

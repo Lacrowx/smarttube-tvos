@@ -142,6 +142,7 @@ struct AppSettingsMigrationTests {
         original.sponsorBlockEnabled = false
         original.deArrowEnabled = true
         original.deArrowThumbnailsEnabled = true
+        original.recordsYouTubeAnswers = true
 
         let encoded = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(AppSettings.self, from: encoded)
@@ -156,6 +157,7 @@ struct AppSettingsMigrationTests {
         #expect(decoded.sponsorBlockEnabled == original.sponsorBlockEnabled)
         #expect(decoded.deArrowEnabled == original.deArrowEnabled)
         #expect(decoded.deArrowThumbnailsEnabled == original.deArrowThumbnailsEnabled)
+        #expect(decoded.recordsYouTubeAnswers == original.recordsYouTubeAnswers)
     }
 
     // MARK: - Home rows
@@ -165,6 +167,17 @@ struct AppSettingsMigrationTests {
         let json = #"{"tvHomeRows": ["subscriptions", "becauseYouWatched"]}"#.data(using: .utf8)!
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
         #expect(settings.tvHomeRows == [.subscriptions])
+    }
+
+    @Test("Turning the featured videos off is saved, and they are on in settings saved before that existed")
+    func showFeaturedPersists() throws {
+        var settings = AppSettings()
+        settings.tvShowFeatured = false
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(!saved.tvShowFeatured)
+
+        let older = Data(#"{"tvHomeRows": ["subscriptions"]}"#.utf8)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: older).tvShowFeatured)
     }
 
     @Test("The Recommended age filter is saved, and is off in settings saved before it existed")

@@ -38,6 +38,7 @@ let package = Package(
                 .product(name: "SmartTubeCore", package: "SmartTubeCore"),
             ],
             path: "Tests/SmartTubeTVTests",
+            resources: [.copy("Media")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]

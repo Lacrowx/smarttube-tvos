@@ -11,17 +11,18 @@ struct TVSearchView: View {
     @Environment(SearchViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
     @Environment(\.videoPlayer) private var player
-    @State private var showFilterSheet = false
+    @Environment(\.navigate) private var navigate
 
     private static let keystrokeDebounce: Duration = .milliseconds(600)
     private static let historySuggestionCount = 5
+    private static let channelColumns = 6
 
     var body: some View {
         @Bindable var vm = vm
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                if !vm.query.isEmpty {
-                    filterBar
+                if hasQuery {
+                    SearchFilterBar(filter: vm.filter, onChange: vm.applyFilter)
                 }
                 content
             }
@@ -34,17 +35,19 @@ struct TVSearchView: View {
             }
         }
         .onSubmit(of: .search) { vm.search() }
+        .onChange(of: FeedFilter(store.settings, for: .search), initial: true) { _, feedFilter in
+            vm.feedFilter = feedFilter
+        }
         .task(id: vm.query) {
             await vm.updateSuggestions(for: vm.query)
-            guard !vm.query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            guard hasQuery else { return }
             try? await Task.sleep(for: Self.keystrokeDebounce)
             guard !Task.isCancelled else { return }
             vm.search(recordHistory: false)
         }
-        .sheet(isPresented: $showFilterSheet) {
-            SearchFilterSheet(current: vm.filter) { vm.applyFilter($0) }
-        }
     }
+
+    private var hasQuery: Bool { !vm.query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     // MARK: - Suggestions
 
@@ -57,31 +60,31 @@ struct TVSearchView: View {
     // MARK: - Results
 
     @ViewBuilder private var content: some View {
-        let results = displayResults
-        if vm.isLoading && results.isEmpty {
+        let results = vm.displayedResults
+        let hasResults = !results.isEmpty || !vm.channels.isEmpty || !vm.playlists.isEmpty
+        if vm.isLoading && !hasResults {
             ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
-        } else if !results.isEmpty {
-            VideoGrid(videos: results, onSelect: { play($0, from: results) }, onNearEnd: vm.loadMore)
-                .accessibilityIdentifier(AccessibilityID.searchResults)
-            if vm.isLoading {
-                ProgressView().frame(maxWidth: .infinity).padding()
+        } else if hasResults {
+            // The last kind of result shown loads the next page.
+            if !vm.channels.isEmpty {
+                channelResults(loadsMore: results.isEmpty && vm.playlists.isEmpty)
             }
-        } else if !vm.query.isEmpty, vm.error != nil {
-            ContentUnavailableView {
-                Label("Couldn't Search", systemImage: AppSymbol.warning)
-            } description: {
-                Text("Check your connection and try again.")
-            } actions: {
-                Button("Try Again") { vm.search() }
-                    .primaryActionButtonStyle()
+            if !vm.playlists.isEmpty {
+                playlistResults(loadsMore: results.isEmpty)
             }
-            .padding(.top, 60)
-        } else if !vm.query.isEmpty, !vm.isLoading {
-            ContentUnavailableView {
-                Label("No Results for “\(vm.query)”", systemImage: AppSymbol.search)
-            } description: {
-                Text("Check the spelling or try another search.")
-            } actions: {
+            if !results.isEmpty {
+                VideoGrid(videos: results, onSelect: { play($0, from: results) }, onNearEnd: vm.loadMore)
+                    .accessibilityIdentifier(AccessibilityID.searchResults)
+            }
+            if vm.isLoading { NextPageSpinner() }
+        } else if hasQuery, vm.error != nil {
+            LoadFailedView(title: "Couldn't Search") { vm.search() }
+                .padding(.top, 60)
+        } else if hasQuery, !vm.isLoading {
+            EmptyStateView(
+                symbol: AppSymbol.search, title: "No Results for “\(vm.query)”",
+                message: "Check the spelling or try another search."
+            ) {
                 Button("Try Again") { vm.search() }
                     .primaryActionButtonStyle()
             }
@@ -89,66 +92,26 @@ struct TVSearchView: View {
         }
     }
 
-    private var displayResults: [Video] {
-        FeedFilter(store.settings, for: .search).apply(vm.results)
+    private func channelResults(loadsMore: Bool) -> some View {
+        TVCardGrid(
+            items: vm.channels, columns: Self.channelColumns, onNearEnd: loadsMore ? { vm.loadMore() } : nil
+        ) { channel, width in
+            TVChannelCard(channel: channel, width: width) { navigate?(.channel(id: channel.id)) }
+        }
+    }
+
+    private func playlistResults(loadsMore: Bool) -> some View {
+        TVCardGrid(
+            items: vm.playlists, columns: VideoCardKind.video().columns, onNearEnd: loadsMore ? { vm.loadMore() } : nil
+        ) { playlist, width in
+            TVPlaylistCard(playlist: playlist, width: width) {
+                navigate?(.playlist(id: playlist.id, title: playlist.title))
+            }
+        }
     }
 
     /// Plays from `video` on, the results becoming the queue.
     private func play(_ video: Video, from results: [Video]) {
         player?.play(video, queue: results, at: results.firstIndex(where: { $0.id == video.id }) ?? 0)
-    }
-
-    // MARK: - Filters (glass)
-
-    private var filterBar: some View {
-        GlassEffectContainer(spacing: 16) {
-            HStack(spacing: 16) {
-                Button {
-                    showFilterSheet = true
-                } label: {
-                    Label("Filters", systemImage: AppSymbol.filter)
-                }
-                .buttonStyle(.glass)
-                .accessibilityIdentifier(AccessibilityID.searchFilterButton)
-                ForEach(activeFilters, id: \.label) { filter in
-                    Button {
-                        vm.applyFilter(filter.cleared)
-                    } label: {
-                        Label(filter.label, systemImage: AppSymbol.xmark)
-                            .labelStyle(.titleAndIcon)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .accessibilityHint("Removes this filter")
-                }
-            }
-        }
-        .focusSection()
-    }
-
-    /// The filters that differ from the default, each with the filter set it leaves when removed.
-    private var activeFilters: [(label: String, cleared: SearchFilter)] {
-        let current = vm.filter
-        var result: [(String, SearchFilter)] = []
-        if current.sortOrder != .relevance {
-            var cleared = current
-            cleared.sortOrder = .relevance
-            result.append((current.sortOrder.label, cleared))
-        }
-        if current.uploadDate != .anytime {
-            var cleared = current
-            cleared.uploadDate = .anytime
-            result.append((current.uploadDate.label, cleared))
-        }
-        if current.type != .any {
-            var cleared = current
-            cleared.type = .any
-            result.append((current.type.label, cleared))
-        }
-        if current.duration != .any {
-            var cleared = current
-            cleared.duration = .any
-            result.append((current.duration.label, cleared))
-        }
-        return result
     }
 }

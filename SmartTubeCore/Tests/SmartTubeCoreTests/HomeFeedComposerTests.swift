@@ -64,6 +64,18 @@ struct HomeFeedComposerTests {
         #expect(feed.featured.map(\.video.id) == ["s3", "r1", "r2"])
     }
 
+    @Test("With the featured videos off, the videos they would show stay in their rows")
+    func featuredOff() {
+        var input = input(
+            subscriptions: (1...3).map { video("s\($0)", channel: "sub") },
+            recommendations: (1...3).map { video("r\($0)") })
+        input.showFeatured = false
+        let feed = HomeFeedComposer.compose(input)
+        #expect(feed.featured.isEmpty)
+        #expect(row(.subscriptions, in: feed)?.videos.map(\.id) == ["s1", "s2", "s3"])
+        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["r1", "r2", "r3"])
+    }
+
     @Test("When one source runs short, the other fills the featured slots")
     func featuredFallback() {
         let feed = HomeFeedComposer.compose(
@@ -220,7 +232,7 @@ struct HomeFeedComposerTests {
         #expect(order == ["new", "mid", "old", "undated"])
     }
 
-    @Test("Shorts stay out of video rows and go to the Shorts row")
+    @Test("Shorts stay out of video rows and go to the Shorts row, the subscriptions' first")
     func shortsSeparate() {
         let feed = HomeFeedComposer.compose(
             input(
@@ -229,7 +241,7 @@ struct HomeFeedComposerTests {
                 ],
                 shorts: [video("x1", short: true)]))
         #expect(row(.subscriptions, in: feed)?.videos.contains { $0.isShort } == false)
-        #expect(row(.shorts, in: feed)?.videos.map(\.id) == ["x1", "ss"])
+        #expect(row(.shorts, in: feed)?.videos.map(\.id) == ["ss", "x1"])
     }
 
     @Test("Disabled rows are hidden")

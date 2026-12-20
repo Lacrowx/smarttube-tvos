@@ -66,31 +66,34 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier == 'home.feed'"))
             .firstMatch
         guard homeFeed.waitForExistence(timeout: 30) else {
-            try captureAndSkip("home.feed did not appear — app failed to reach Home", in: app)
+            try captureAndFail("home.feed did not appear — app failed to reach Home", in: app)
         }
-        let cardPredicate = NSPredicate(format: "identifier BEGINSWITH 'video.card.'")
+        // Home's video rows are lazy: below the screen they have no cards until Home scrolls.
+        let cardPredicate = NSPredicate(
+            format:
+                "identifier == 'home.featured' OR identifier BEGINSWITH 'video.card.' OR identifier BEGINSWITH 'shorts.card.'"
+        )
         let cards = app.descendants(matching: .any).matching(cardPredicate)
         let cardExp = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "count > 0"), object: cards
         )
         guard XCTWaiter().wait(for: [cardExp], timeout: 60) == .completed else {
-            try captureAndSkip("No video cards — network unavailable or feed empty", in: app)
+            try captureAndSkip("Home showed nothing — network unavailable or feed empty", in: app)
         }
 
         // Give the app 4 s to settle before the cold timer starts.
         assertStays(homeFeed, for: 4, "Home must stay up while the app settles")
 
-        press(.down, in: app)
-        press(.down, in: app)
+        guard let firstCard = focusVideoCard(in: app) else {
+            try captureAndFail("Home loaded, but moving down never focused a video card", in: app)
+        }
+        var openedCards: Set<String> = [firstCard]
 
         let coldStart = Date()
         remote.press(.select)
 
         guard playerTitle.waitForExistence(timeout: 35) else {
-            try captureAndSkip(
-                "First video did not load within 35 s — network unavailable or video inaccessible",
-                in: app
-            )
+            try captureAndFail("The first video's player did not open within 35 s", in: app)
         }
         let coldElapsed = Date().timeIntervalSince(coldStart)
         var timings: [(id: String, elapsed: Double, hot: Bool)] = [
@@ -106,15 +109,14 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
                 // Let video play briefly so pre-warm has time to warm the next cards.
                 assertStays(playerTitle, for: 3, "The player must stay open while the video plays")
 
-                remote.press(.menu)
-                XCTAssertTrue(playerTitle.waitForNonExistence(timeout: 10), "Menu must close the player")
+                XCTAssertTrue(closePlayer(playerTitle), "Menu must close the player")
 
-                // Down to the card list (same as cold start).
-                press(.down, in: app)
-                press(.down, in: app)
-
-                // Move right `index` steps to reach a different (pre-warmed) card.
-                for _ in 0..<index { press(.right, in: app) }
+                // The next card along, which the video just played pre-warmed.
+                guard let card = focusUnopenedVideoCard(opened: openedCards) else {
+                    XCTFail("No video card not opened yet took focus on Home")
+                    return
+                }
+                openedCards.insert(card)
 
                 let readyExp = XCTDarwinNotificationExpectation(
                     notificationName: "com.void.smarttube.player.ready"
@@ -162,5 +164,18 @@ final class TVVideoPlaybackBenchmarkUITests: XCTestCase {
         XCTAssertEqual(
             timings.count, videoIDs.count,
             "Expected \(videoIDs.count) timing entries, got \(timings.count)")
+    }
+
+    /// Focuses a video card on Home that no earlier run opened, moving right along its row, or
+    /// down at the end of a line of a grid.
+    private func focusUnopenedVideoCard(opened: Set<String>) -> String? {
+        guard var card = focusVideoCard(in: app) else { return nil }
+        while opened.contains(card) {
+            guard press(.right, in: app) || press(.down, in: app), let next = focusVideoCard(in: app) else {
+                return nil
+            }
+            card = next
+        }
+        return card
     }
 }

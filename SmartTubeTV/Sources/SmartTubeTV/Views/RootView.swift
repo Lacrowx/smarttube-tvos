@@ -75,16 +75,23 @@ struct MainTVTabView: View {
     @State private var settingsStackID = UUID()
     /// What each tab's stack has pushed.
     @State private var paths: [AppSection: [AppRoute]] = [:]
+    @State private var settingsPath: [SettingsRoute] = []
     /// The one player presenter, for every tab.
     @State private var player = VideoPlayerPresenter()
+    @Environment(SettingsStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView(selection: $selectedTab) {
             ForEach(AppSection.allCases) { section in
                 Tab(value: section, role: section == .search ? .search : nil) {
                     if section == .settings {
-                        NavigationStack { SettingsView() }
+                        NavigationStack(path: $settingsPath) { SettingsView() }
+                            .environment(
+                                \.openSettingsChoice, OpenSettingsChoiceAction { settingsPath.append(.choice($0)) }
+                            )
                             .id(settingsStackID)
+                            .toggleStyle(PlatterLabelToggleStyle())
                     } else {
                         NavigationStack(path: path(for: section)) {
                             destination(for: section).appRoutes(path(for: section))
@@ -96,8 +103,14 @@ struct MainTVTabView: View {
             }
         }
         .onChange(of: selectedTab) { old, _ in
-            if old == .settings { settingsStackID = UUID() }
+            if old == .settings { resetSettings() }
         }
+        // Whoever opens the app next has to enter the PIN, also when Settings was left open.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background, store.settings.settingsPINHash != nil { resetSettings() }
+        }
+        // With focus in the tab bar, Back would leave the app even with a page open below it.
+        .onExitCommand(perform: closeTopPage)
         // Clicking the selected Home tab again scrolls Home to the top, then reloads it.
         .background(
             TVTabReselectDetector {
@@ -118,6 +131,8 @@ struct MainTVTabView: View {
             selectedTab = .search
         }
         .onReceive(NotificationCenter.default.publisher(for: .activeChannelDidChange)) { _ in
+            // The pages left open are the last channel's.
+            paths = [:]
             selectedTab = .home
         }
         #if DEBUG
@@ -131,6 +146,19 @@ struct MainTVTabView: View {
         }
         #endif
         .presentsVideoPlayer(player)
+    }
+
+    private func resetSettings() {
+        settingsPath = []
+        settingsStackID = UUID()
+    }
+
+    /// Closes the selected tab's top page; nil at its top level, where Back leaves the app.
+    private var closeTopPage: (() -> Void)? {
+        if selectedTab == .settings {
+            return settingsPath.isEmpty ? nil : { _ = settingsPath.popLast() }
+        }
+        return path(for: selectedTab).wrappedValue.isEmpty ? nil : { _ = paths[selectedTab]?.popLast() }
     }
 
     private func path(for section: AppSection) -> Binding<[AppRoute]> {

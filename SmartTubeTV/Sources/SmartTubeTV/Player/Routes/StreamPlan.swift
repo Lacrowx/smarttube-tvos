@@ -1,0 +1,92 @@
+import SmartTubeCore
+
+/// Which streams of an answer are tried, best first, and why others are left out. Depends on nothing
+/// but what it is given, so the choice for an answer can be tested as a table. The clients that are
+/// asked for an answer, and their order, are in `FallbackCascade`.
+@MainActor
+struct StreamPlan {
+    private(set) var routes: [any StreamRoute] = []
+    private(set) var leftOut: [String] = []
+
+    /// What the choice depends on besides the answer.
+    struct Conditions {
+        /// The quality picked for the video, else the default; nil for Auto.
+        var maximumHeight: Int?
+        /// The same for a composition, which has one quality: for Auto the display's height.
+        var compositionHeight: Int
+        /// Whether the display can show HDR.
+        var allowsHDR: Bool
+        /// Whether the device decodes AV1.
+        var decodesAV1: Bool
+        /// What AV1 and WebM files must reach to be worth it: more than the 1080p of the regular
+        /// stream, or anything when there is no regular stream.
+        var minimumUHDHeight: Int
+    }
+
+    /// The streams any client's answer can have.
+    /// - Parameter progressive: also the 360p file, the last resort.
+    init(_ info: PlayerInfo, _ attempt: StreamAttempt, progressive: Bool, conditions: Conditions) {
+        if let playlist = info.hlsURL {
+            routes.append(HLSRoute(attempt: attempt.using(.hls), info: info, playlist: playlist))
+        }
+        addComposition(of: info, attempt, height: conditions.compositionHeight)
+        if progressive, let file = info.bestMuxedDownloadURL {
+            // They serve binary data, which AVPlayer can't open (-11828).
+            if file.absoluteString.contains("c=TVHTML5") {
+                leftOut.append("progressive file: SABR")
+            } else {
+                routes.append(ProgressiveRoute(attempt: attempt.using(.muxed), info: info, file: file))
+            }
+        }
+    }
+
+    private mutating func addComposition(of info: PlayerInfo, _ attempt: StreamAttempt, height: Int) {
+        // H.264 is preferred because Android-client AV1 needs a proof-of-origin token (HTTP 403).
+        let best = PlaybackQualityManager.selectBestVideoFormat(
+            from: info.formats, preferredMaxHeight: height, preferH264: true)
+        guard let video = best?.url, let audio = info.bestAdaptiveAudioURL else { return }
+        let composition = CompositionRoute(
+            attempt: attempt.using(.composition), info: info, video: video, audio: audio)
+        if info.containsSabrFormats {
+            // Loading their tracks stalls for 60 s and then fails (-11828).
+            leftOut.append("composition: SABR")
+        } else if !info.containsRqhAdaptiveFormats {
+            routes += [composition, LateHLSRoute(attempt: attempt, info: info)]
+        } else if attempt.profile.exemptFromRqh {
+            routes.append(composition)
+        } else {
+            // Loading their tracks stalls for 8 s.
+            leftOut.append("composition: rqh=1")
+        }
+    }
+
+    /// The streams of the VisionOS answer for the chosen `codecs`, best first.
+    init(visionOS info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: Conditions) {
+        for codec in codecs {
+            switch codec {
+            case .av1: add(AV1Route(info, blocked: false, conditions: conditions), else: "no AV1 above 1080p")
+            case .vp9:
+                let vp9 = StreamPlan(
+                    info, StreamAttempt(.visionOS, .firstChoice), progressive: false, conditions: conditions)
+                routes += vp9.routes
+                leftOut += vp9.leftOut
+            case .h264: break
+            }
+        }
+    }
+
+    /// The streams of the TV sign-in's answer after a network block: AV1 whenever the device decodes
+    /// it, also for the VP9 setting.
+    init(signedIn info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: Conditions) {
+        if conditions.decodesAV1 {
+            add(AV1Route(info, blocked: true, conditions: conditions), else: "no AV1")
+        }
+        guard codecs.contains(.vp9) else { return }
+        if conditions.allowsHDR { add(WebMRoute(info, hdr: true, conditions: conditions), else: "no HDR VP9") }
+        add(WebMRoute(info, hdr: false, conditions: conditions), else: "no VP9 or no MP4 audio")
+    }
+
+    private mutating func add(_ route: (any StreamRoute)?, else reason: String) {
+        if let route { routes.append(route) } else { leftOut.append(reason) }
+    }
+}

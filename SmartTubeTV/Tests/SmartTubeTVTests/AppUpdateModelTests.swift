@@ -9,6 +9,8 @@ private final class ServerCalls: @unchecked Sendable {
     var followed: [UpdateChannel] = []
     var updatedOn: [UpdateChannel] = []
     var builds: [String] = []
+    /// Runs while atvloadly takes a channel.
+    var whileFollowing: (@MainActor () async -> Void)?
 }
 
 private struct FakeServer: UpdateServer {
@@ -26,7 +28,10 @@ private struct FakeServer: UpdateServer {
         let record = #"{"ID":2,"udid":"tv","bundle_identifier":"app","source":\#(source)}"#
         return try JSONDecoder().decode(ATVLoadlyClient.App.self, from: Data(record.utf8))
     }
-    func follow(_ channel: UpdateChannel, app: ATVLoadlyClient.App) { calls.followed.append(channel) }
+    func follow(_ channel: UpdateChannel, app: ATVLoadlyClient.App) async {
+        calls.followed.append(channel)
+        await calls.whileFollowing?()
+    }
     func startUpdate(of app: ATVLoadlyClient.App, to update: AppUpdate, channel: UpdateChannel) {
         calls.updatedOn.append(channel)
         calls.builds.append(update.buildID)
@@ -273,6 +278,24 @@ struct AppUpdateModelTests {
         world.now += 25 * 60 * 60
         await world.model.checkIfDue()
         #expect(server?.calls.followed == [.beta])
+    }
+
+    @Test("A channel chosen while atvloadly still took the last one is told later")
+    func channelChangedWhileSyncing() async throws {
+        let world = try World()
+        try world.startServer()
+        await world.install()
+        let server = try #require(world.server)
+        server.calls.whileFollowing = {
+            server.calls.whileFollowing = nil
+            world.server = nil
+            await world.model.choose(.stable)
+        }
+        await world.model.choose(.beta)
+        world.server = server
+
+        await world.model.checkIfDue()
+        #expect(server.calls.followed == [.beta, .stable])
     }
 
     @Test("Without a known atvloadly, choosing a channel searches no network")

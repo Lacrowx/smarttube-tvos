@@ -91,7 +91,7 @@ struct UnauthorizedRefreshTests {
         #expect(StatusQueueURLProtocol.recordedAuthHeaders().count == 2)
     }
 
-    @Test("a request without a token never asks for a refresh")
+    @Test("signed out, a TV request isn't sent and asks for no refresh")
     func signedOutRequestDoesNotRefresh() async {
         StatusQueueURLProtocol.reset(statuses: [401])
         let counter = RefreshCounter()
@@ -102,7 +102,39 @@ struct UnauthorizedRefreshTests {
             try await api.postBrowseTV()
         }
         #expect(await counter.calls == 0)
-        #expect(StatusQueueURLProtocol.recordedAuthHeaders().count == 1)
+        #expect(StatusQueueURLProtocol.recordedAuthHeaders().isEmpty)
+    }
+
+    @Test("an account changed while the token refreshes stays changed", arguments: [nil, "other-account"] as [String?])
+    func accountChangesDuringRefresh(newToken: String?) async {
+        StatusQueueURLProtocol.reset(statuses: [401])
+        let api = makeAPI(token: "stale-token")
+        await api.setTokenRefresher { [weak api] _ in
+            await api?.setAuthToken(newToken)
+            return "fresh-token"
+        }
+
+        await #expect(throws: APIError.self) {
+            try await api.postBrowseTV()
+        }
+        #expect(await api.authToken == newToken)
+        #expect(StatusQueueURLProtocol.recordedAuthHeaders() == ["Bearer stale-token"])
+    }
+
+    @Test("a watch-history ping refreshes and retries too")
+    func pingRefreshesAndRetries() async throws {
+        StatusQueueURLProtocol.reset(statuses: [401, 200])
+        let counter = RefreshCounter()
+        let api = makeAPI(token: "stale-token")
+        await api.setTokenRefresher { _ in await counter.next() }
+        let url = try #require(URL(string: "https://s.youtube.com/api/stats/watchtime?ei=e&vm=v&of=o"))
+
+        await api.reportWatchtime(
+            videoId: "vid", cpn: "cpn", trackingURLs: PlaybackTrackingURLs(playbackURL: url, watchtimeURL: url),
+            lengthSeconds: 100, segmentStart: 0, segmentEnd: 10)
+
+        #expect(await counter.calls == 1)
+        #expect(StatusQueueURLProtocol.recordedAuthHeaders() == ["Bearer stale-token", "Bearer fresh-token"])
     }
 
     @Test("the signed-in Samsung TV /player refreshes and retries too")
@@ -113,7 +145,7 @@ struct UnauthorizedRefreshTests {
         await api.setTokenRefresher { _ in await counter.next() }
 
         // The stub answers `{}`, which has no streams; only the requests matter here.
-        _ = try? await api.fetchPlayerInfoTVSamsungSignedIn(videoId: "vid", signatureTimestamp: 20437)
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .tvSamsung(signatureTimestamp: 20437))
 
         #expect(await counter.calls == 1)
         #expect(StatusQueueURLProtocol.recordedAuthHeaders() == ["Bearer stale-token", "Bearer fresh-token"])

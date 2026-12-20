@@ -15,6 +15,9 @@ extension XCUIApplication {
 
 // MARK: - XCTestCase diagnostic helpers
 
+/// Ends a test after `captureAndFail` recorded its failure.
+struct UITestFailure: Error {}
+
 extension XCTestCase {
 
     /// The `throws -> Never` signature lets Swift treat every call site as a
@@ -43,6 +46,19 @@ extension XCTestCase {
         }
 
         throw XCTSkip(reason, file: file, line: line)
+    }
+
+    /// Like `captureAndSkip`, for a state the app reaches whatever the network or account: not
+    /// reaching it is a bug, so the test fails.
+    func captureAndFail(
+        _ reason: String,
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws -> Never {
+        captureState(String(reason.prefix(60)), in: app)
+        XCTFail(reason, file: file, line: line)
+        throw UITestFailure()
     }
 
     /// Call just before an assertion that may fail, so the result bundle has visual context.
@@ -90,6 +106,29 @@ extension XCTestCase {
         let moved = NSPredicate(
             format: "hasFocus == true AND NOT (identifier == %@ AND label == %@)", identifier, label)
         return app.descendants(matching: .any).matching(moved).firstMatch.waitForExistence(timeout: timeout)
+    }
+
+    /// Moves focus down Home until a regular video card has it, as which rows come first
+    /// (Continue Watching, Shorts, Playlists) depends on the account and its history. Returns the
+    /// card's identifier, or nil when no press reaches one.
+    func focusVideoCard(in app: XCUIApplication, maxPresses: Int = 8) -> String? {
+        let card = app.focusedElement(prefix: "video.card.")
+        for _ in 0..<maxPresses {
+            if card.exists { return card.identifier }
+            guard press(.down, in: app) else { return nil }
+        }
+        return card.exists ? card.identifier : nil
+    }
+
+    /// Presses Back until the player whose title is `title` closes. Every video starts with the
+    /// transport bar showing, and Back while it shows only hides it, so a second press can be
+    /// needed. Returns false if the player is still open after two presses.
+    func closePlayer(_ title: XCUIElement, timeout: TimeInterval = 4) -> Bool {
+        for _ in 0..<2 {
+            XCUIRemote.shared.press(.menu)
+            if title.waitForNonExistence(timeout: timeout) { return true }
+        }
+        return false
     }
 
     func assertStays(

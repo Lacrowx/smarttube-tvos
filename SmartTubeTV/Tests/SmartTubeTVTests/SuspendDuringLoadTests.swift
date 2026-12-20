@@ -34,6 +34,55 @@ extension CurrentQueueStoreSharedSuites {
             #expect(!vm.restartLoadStoppedBySuspend())
         }
 
+        @Test("The way back goes on where the video was, not where it was saved earlier")
+        func restartKeepsPosition() async {
+            let api = FakePlaybackAPI()
+            let video = PlaybackFixtures.video("restart-\(UUID().uuidString)")
+            await api.answer(.iOS, with: .success(PlaybackFixtures.streamlessInfo(video.id, from: "iOS")))
+            await VideoStateStore.shared.save(videoId: video.id, position: 20, duration: 100)
+            let vm = PlaybackFixtures.player(api: api)
+            vm.load(video: video)
+            let stoppedLoad = vm.session.loadTask
+            vm.currentTime = 70
+
+            vm.suspend()
+            await stoppedLoad?.value
+            #expect(vm.restartLoadStoppedBySuspend())
+            await vm.session.loadTask?.value
+
+            #expect(vm.session.savedPositionToRestore == 70)
+            await VideoStateStore.shared.clear(videoId: video.id)
+        }
+
+        @Test("An interruption that ends under a page doesn't start the video there")
+        func interruptionUnderAPage() {
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            vm.currentVideo = PlaybackFixtures.video("v")
+            vm.setupAudioSessionObserver()
+            vm.wasPlayingBeforeInterruption = true
+            vm.isHandlingAudioInterruption = true
+
+            vm.suspend()
+
+            #expect(vm.audioSessionObserver == nil)
+            #expect(!vm.wasPlayingBeforeInterruption && !vm.isHandlingAudioInterruption)
+        }
+
+        @Test("A load stopped before it began asks nobody and can start again", arguments: [true, false])
+        func loadStoppedBeforeItBegan(suspended: Bool) async {
+            let api = FakePlaybackAPI()
+            let vm = PlaybackFixtures.player(api: api)
+            vm.load(video: PlaybackFixtures.video("v"))
+            let stoppedLoad = vm.session.loadTask
+
+            if suspended { vm.suspend() } else { vm.close() }
+            await stoppedLoad?.value
+
+            #expect(!vm.isLoading)
+            #expect(vm.rateObserver == nil && vm.remoteCommandTargets.isEmpty)
+            #expect(await api.requests.isEmpty)
+        }
+
         @Test("Suspending a playing video restarts nothing on the way back")
         func playingVideoIsNotRestarted() {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
@@ -54,7 +103,7 @@ extension CurrentQueueStoreSharedSuites {
             let qualitySwitch = Task<Void, Never> { for await _ in gate {} }
             vm.session.backgroundUpgradeTask = upgrade
             vm.itemObserverTask = itemObserver
-            vm.qualityManager.qualityTask = qualitySwitch
+            vm.session.work[.qualitySwitch] = qualitySwitch
 
             vm.suspend()
 

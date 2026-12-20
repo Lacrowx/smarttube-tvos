@@ -15,12 +15,26 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
         case iOS, visionOS = "VisionOS", iOSGoogleApp = "iOSGoogleApp", iOSProducer = "iOSProducer"
         case androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
         case tvDowngraded = "TVDowngraded"
+
+        init(_ client: PlayerClient) {
+            switch client {
+            case .iOS: self = .iOS
+            case .visionOS: self = .visionOS
+            case .iOSGoogleApp: self = .iOSGoogleApp
+            case .iOSProducer: self = .iOSProducer
+            case .androidVR: self = .androidVR
+            case .android: self = .android
+            case .tvSamsung: self = .tvSignIn
+            case .tvDowngraded: self = .tvDowngraded
+            }
+        }
     }
 
     private(set) var requests: [String] = []
     private var answers: [String: Result<PlayerInfo, any Error>] = [:]
     private var searchVideos: [Video] = []
     private var watchPageEndCards: [EndCard] = []
+    private var nextInfo: NextInfo?
     private var heldKeys: Set<String> = []
     private var held: [String: CheckedContinuation<Void, Never>] = [:]
     private var arrivalWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
@@ -33,6 +47,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func answerSearch(with videos: [Video]) { searchVideos = videos }
 
     func answerEndCards(with cards: [EndCard]) { watchPageEndCards = cards }
+
+    func answerNext(with info: NextInfo) { nextInfo = info }
 
     /// The request recorded as `key` waits for `release(key)`.
     func hold(_ key: String) { heldKeys.insert(key) }
@@ -64,27 +80,13 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
 
     // MARK: Playback
 
-    func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo { try await respond(.iOS, videoId) }
-    func fetchPlayerInfoVisionOS(videoId: String) async throws -> PlayerInfo { try await respond(.visionOS, videoId) }
-    func fetchPlayerInfoIOSGoogleApp(videoId: String) async throws -> PlayerInfo {
-        try await respond(.iOSGoogleApp, videoId)
-    }
-    func fetchPlayerInfoIOSProducer(videoId: String) async throws -> PlayerInfo {
-        try await respond(.iOSProducer, videoId)
-    }
-    func fetchPlayerInfoAndroidVR(videoId: String) async throws -> PlayerInfo {
-        try await respond(.androidVR, videoId)
-    }
-    func fetchPlayerInfoAndroid(videoId: String) async throws -> PlayerInfo { try await respond(.android, videoId) }
-    func fetchPlayerInfoTVSamsungSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
-        try await respond(.tvSignIn, videoId)
-    }
-    func fetchPlayerInfoTVDowngradedSignedIn(videoId: String, signatureTimestamp: Int) async throws -> PlayerInfo {
-        try await respond(.tvDowngraded, videoId)
+    func fetchPlayerInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo {
+        try await respond(Client(client), videoId)
     }
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         await record("next \(videoId)")
-        throw APIError.unavailable("no /next")
+        guard let nextInfo else { throw APIError.unavailable("no /next") }
+        return nextInfo
     }
     func search(query: String, continuationToken: String?, filter: SearchFilter) async throws -> VideoGroup {
         await record("search \(query)")
@@ -96,7 +98,9 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func reportPlaybackStarted(
         videoId: String, cpn: String, trackingURLs: PlaybackTrackingURLs?, lengthSeconds: TimeInterval,
         startPosition: TimeInterval, final: Bool
-    ) {}
+    ) { startedWith.append(trackingURLs) }
+    /// The tracking URLs each playback record was opened with.
+    private(set) var startedWith: [PlaybackTrackingURLs?] = []
     // swiftlint:disable:next function_parameter_count
     func reportWatchtime(
         videoId: String, cpn: String, trackingURLs: PlaybackTrackingURLs?, lengthSeconds: TimeInterval,
@@ -148,8 +152,12 @@ actor FakePreloadCache: PlaybackPreloadCache {
     /// What `consume(videoId:)` hands out for `videoId` (once, as the real cache does).
     func preload(_ data: CachedVideoData, for videoId: String) { prefetched[videoId] = data }
 
-    func consume(videoId: String) -> CachedVideoData {
-        prefetched.removeValue(forKey: videoId)
+    /// Held at "consume <video id>".
+    let gate = Gate()
+
+    func consume(videoId: String) async -> CachedVideoData {
+        await gate.pass("consume \(videoId)")
+        return prefetched.removeValue(forKey: videoId)
             ?? CachedVideoData(
                 playerInfo: nil, trackingURLs: nil, nextInfo: nil, endCards: nil, sponsorSegments: nil,
                 deArrowBranding: nil, staleFields: [])
@@ -177,12 +185,16 @@ actor FakePreloadCache: PlaybackPreloadCache {
 enum PlaybackFixtures {
     /// A player on the fakes, with nothing that writes device state (history, SponsorBlock)
     /// and the H.264 codec setting, so no VP9/AV1 path runs.
-    static func player(api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache()) -> PlaybackViewModel {
+    static func player(
+        api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache(),
+        environment: PlaybackEnvironment = PlaybackEnvironment()
+    ) -> PlaybackViewModel {
         var settings = AppSettings()
         settings.historyState = .disabled
         settings.sponsorBlockEnabled = false
         settings.tvVideoCodec = .h264
-        let player = PlaybackViewModel(api: api, preloadCache: cache, settings: settings)
+        let player = PlaybackViewModel(
+            api: api, preloadCache: cache, settings: settings, environment: environment)
         player.upNextCountdownSeconds = 0
         return player
     }

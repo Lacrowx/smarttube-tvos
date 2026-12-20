@@ -43,7 +43,7 @@ final class TVLibraryUITests: XCTestCase {
         for _ in 0..<2 { remote.press(.right) }
         remote.press(.select)
         guard chipBar.waitForExistence(timeout: 12) else {
-            try captureAndSkip(
+            try captureAndFail(
                 "library.chipBar not found — Library tab did not open (check right-press count)", in: app)
         }
     }
@@ -78,7 +78,7 @@ final class TVLibraryUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier == 'library.chip.history'"))
             .firstMatch
         guard historyChip.waitForExistence(timeout: 5) else {
-            try captureAndSkip("library.chip.history not found in accessibility tree", in: app)
+            try captureAndFail("library.chip.history not found in accessibility tree", in: app)
         }
         selectChip(rightPresses: 1)
         XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting History chip")
@@ -88,7 +88,7 @@ final class TVLibraryUITests: XCTestCase {
         selectChip(rightPresses: 1)
         let hasCards = videoCardsPresent(timeout: 8)
         if !hasCards && !chipBar.exists {
-            try captureAndSkip(
+            try captureAndFail(
                 "History section shows neither video cards nor the Library chip bar — unexpected state", in: app)
         }
     }
@@ -98,7 +98,7 @@ final class TVLibraryUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier == 'library.chip.subs'"))
             .firstMatch
         guard subsChip.waitForExistence(timeout: 5) else {
-            try captureAndSkip("library.chip.subs not found in accessibility tree", in: app)
+            try captureAndFail("library.chip.subs not found in accessibility tree", in: app)
         }
         selectChip(rightPresses: 0)
         XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting Subscriptions chip")
@@ -108,7 +108,7 @@ final class TVLibraryUITests: XCTestCase {
         selectChip(rightPresses: 0)
         let hasCards = videoCardsPresent(timeout: 12)
         if !hasCards && !chipBar.exists {
-            try captureAndSkip(
+            try captureAndFail(
                 "Subscriptions section shows neither cards nor Library screen — unexpected state", in: app)
         }
     }
@@ -118,7 +118,7 @@ final class TVLibraryUITests: XCTestCase {
             .matching(NSPredicate(format: "identifier == 'library.chip.playlists'"))
             .firstMatch
         guard playlistsChip.waitForExistence(timeout: 5) else {
-            try captureAndSkip("library.chip.playlists not found in accessibility tree", in: app)
+            try captureAndFail("library.chip.playlists not found in accessibility tree", in: app)
         }
         selectChip(rightPresses: 2)
         XCTAssertTrue(chipBar.exists, "library.chipBar must still exist after selecting Playlists chip")
@@ -138,8 +138,7 @@ final class TVLibraryUITests: XCTestCase {
         _ = app.focusedElement(prefix: "library.chip.").waitForNonExistence(timeout: 5)
         for _ in 0..<2 { press(.left, in: app) }
         guard homeFeed.waitForExistence(timeout: 10) else {
-            try captureAndSkip("home.feed did not reappear after Menu and moving to the Home tab", in: app)
+            try captureAndFail("home.feed did not reappear after Menu and moving to the Home tab", in: app)
         }
-        XCTAssertTrue(homeFeed.exists, "home.feed must reappear after returning from Library")
     }
 }

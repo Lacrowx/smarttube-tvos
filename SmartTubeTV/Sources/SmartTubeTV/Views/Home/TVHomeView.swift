@@ -30,21 +30,25 @@ struct TVHomeView: View {
     private static let topID = "tvHome.top"
     /// How far down still counts as the top: the featured card can sit a little below it.
     private static let atTopTolerance: CGFloat = 200
+    /// Room for the tab bar above a Home that doesn't start with the featured artwork.
+    private static let tabBarClearance: CGFloat = 140
     private static let refreshBadgeMinimum: Duration = .seconds(1.2)
 
     var body: some View {
         let thumbnails = ThumbnailOptions(store.settings)
+        // Without featured videos, the sign-in banner or the first row is at the top.
+        let topRowID = vm.feed.featured.isEmpty && auth.isSignedIn ? vm.feed.rows.first?.id : nil
         return ScrollViewReader { proxy in
+            let scrollToTop = { withAnimation { proxy.scrollTo(Self.topID, anchor: .top) } }
             ScrollView(.vertical) {
-                // Scroll anchor outside the stack, so the stack spacing doesn't push the
-                // artwork below the top edge.
-                Color.clear.frame(height: 0).id(Self.topID)
+                // The stack is its own scroll anchor: a view above it, even an empty one, added
+                // the scroll view's spacing and left a strip above the artwork.
                 LazyVStack(alignment: .leading, spacing: 40) {
                     if !vm.feed.featured.isEmpty {
                         TVFeaturedView(
                             items: vm.feed.featured,
                             onPlay: { play($0) },
-                            onFocusEnter: { withAnimation { proxy.scrollTo(Self.topID, anchor: .top) } },
+                            onFocusEnter: scrollToTop,
                             isPaused: player?.video != nil)
                     }
                     // Below the featured video, not above it: Down from the tab bar then reaches
@@ -52,6 +56,7 @@ struct TVHomeView: View {
                     // shows below the artwork.
                     if !auth.isSignedIn {
                         signInBanner
+                            .onFocusEnter(vm.feed.featured.isEmpty ? scrollToTop : nil)
                     }
                     ForEach(vm.feed.rows) { row in
                         if row.kind == .recommended {
@@ -59,7 +64,8 @@ struct TVHomeView: View {
                                 row: row,
                                 age: Bindable(store).settings.tvRecommendedAge,
                                 onSelectVideo: { play($0) },
-                                onNearEnd: { vm.loadMoreRecommended() })
+                                onNearEnd: { vm.loadMoreRecommended() },
+                                onHeaderFocus: row.id == topRowID ? scrollToTop : nil)
                         } else {
                             TVHomeRowView(
                                 row: row, thumbnails: thumbnails,
@@ -68,10 +74,13 @@ struct TVHomeView: View {
                                 onSeeAll: seeAllAction(for: row)
                             )
                             .equatable()
+                            .onFocusEnter(row.id == topRowID ? scrollToTop : nil)
                         }
                     }
                 }
+                .padding(.top, vm.feed.featured.isEmpty ? Self.tabBarClearance : 0)
                 .padding(.bottom, 60)
+                .id(Self.topID)
             }
             // The featured artwork runs under the glass tab bar.
             .ignoresSafeArea(edges: [.horizontal, .top])
@@ -90,7 +99,7 @@ struct TVHomeView: View {
                     isManualRefresh = true
                     vm.load()
                 } else {
-                    withAnimation { proxy.scrollTo(Self.topID, anchor: .top) }
+                    scrollToTop()
                 }
             }
             // A first paint can take well under a second: keep the badge up long enough to read.
@@ -103,6 +112,7 @@ struct TVHomeView: View {
         }
         .sheet(isPresented: $showSignIn) { SignInView() }
         .task(id: auth.accessToken) {
+            vm.showFeatured = store.settings.tvShowFeatured
             vm.enabledRows = store.settings.tvHomeRows
             apply(FeedFilter(store.settings, for: .home))
             vm.recommendedAge = store.settings.tvRecommendedAge
@@ -114,6 +124,7 @@ struct TVHomeView: View {
         .onChange(of: player?.video) { old, new in
             if old != nil, new == nil { vm.refreshContinueWatching() }
         }
+        .onChange(of: store.settings.tvShowFeatured) { _, show in vm.showFeatured = show }
         .onChange(of: store.settings.tvHomeRows) { _, rows in vm.enabledRows = rows }
         .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
@@ -136,10 +147,10 @@ struct TVHomeView: View {
         }
         .padding(.horizontal, 40)
         .padding(.vertical, 24)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 32))
+        // Part of the page, not glass: its Sign In button is the glass, and glass on glass
+        // would hide it.
+        .background(.fill.tertiary, in: .rect(cornerRadius: TVCornerRadius.panel))
         .padding(.horizontal, TVHomeRowView.horizontalInset)
-        // Without featured videos (still loading, or none), the banner is first: below the tab bar.
-        .padding(.top, vm.feed.featured.isEmpty ? 140 : 0)
         .focusSection()
         .accessibilityIdentifier(AccessibilityID.homeSignInBanner)
     }
@@ -152,29 +163,25 @@ struct TVHomeView: View {
                 Text("Refreshing")
                     .font(.headline)
             }
-            .padding(.horizontal, 32)
-            .padding(.vertical, 16)
-            .glassEffect(.regular, in: Capsule())
-            .padding(.top, 140)  // below the tab bar
+            .glassCapsule()
+            .padding(.top, Self.tabBarClearance)
             .transition(.opacity)
             .accessibilityIdentifier(AccessibilityID.homeRefreshing)
         }
     }
 
     @ViewBuilder private var emptyState: some View {
-        if vm.feed.featured.isEmpty && vm.feed.rows.isEmpty {
-            if vm.isLoading || vm.loadedAt == nil {
-                ProgressView()
-            } else {
-                ContentUnavailableView {
-                    Label("Couldn't Load Your Feed", systemImage: AppSymbol.warning)
-                } description: {
-                    Text("Check your connection and try again.")
-                } actions: {
-                    Button("Try Again") { vm.load() }
-                        .primaryActionButtonStyle()
-                }
-            }
+        switch vm.emptyReason {
+        case .loading:
+            ProgressView()
+        case .failed:
+            LoadFailedView(title: "Couldn't Load Your Feed") { vm.load() }
+        case .nothingToShow:
+            EmptyStateView(
+                symbol: AppSymbol.home, title: "Nothing to Show",
+                message: "Turn on more rows in Settings › Home & Feeds › Home Rows.")
+        case nil:
+            EmptyView()
         }
     }
 
@@ -206,11 +213,35 @@ struct TVHomeView: View {
 
     /// A playlist's card (in Recommended) opens the playlist; a video plays.
     static func open(_ video: Video, player: VideoPlayerPresenter?, navigate: NavigateAction?) {
-        if video.playlistId == video.id, let playlistId = video.playlistId {
-            navigate?(.playlist(id: playlistId, title: video.title))
+        if video.isPlaylist {
+            navigate?(.playlist(id: video.id, title: video.title))
         } else {
             player?.play(video)
         }
+    }
+}
+
+// MARK: - Focus at the top
+
+extension View {
+    /// Runs `action` when focus moves into this view. For whatever is at the top of Home: coming
+    /// back up, tvOS scrolls only until the focused card shows, and the tab bar, which moves with
+    /// the scroll view, stays partly off the screen.
+    func onFocusEnter(_ action: (() -> Void)?) -> some View {
+        modifier(FocusEnterModifier(action: action))
+    }
+}
+
+private struct FocusEnterModifier: ViewModifier {
+    let action: (() -> Void)?
+    @FocusState private var isFocused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focused($isFocused)
+            .onChange(of: isFocused) { _, focused in
+                if focused { action?() }
+            }
     }
 }
 
@@ -227,7 +258,7 @@ struct TVHomeSeeAllView: View {
         let videos = row?.videos ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text(row?.title ?? "")
+                Text(LocalizedStringKey(row?.title ?? ""))
                     .font(.title2.weight(.bold))
                 VideoGrid(
                     videos: videos, kind: row?.kind == .shorts ? .shorts : .video(),

@@ -66,8 +66,8 @@ struct TVHomeRowView: View, Equatable {
             }
         case .shorts:
             ForEach(row.videos) { video in
-                ShortsCardView(video: video, onTap: { onSelectVideo(video) })
-                    .frame(width: Self.shortsCardWidth, height: Self.shortsCardWidth * 16 / 9)
+                ShortsCardView(video: video, deArrow: thumbnails.deArrow, onTap: { onSelectVideo(video) })
+                    .frame(width: Self.shortsCardWidth)
                     .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
             }
         default:
@@ -91,7 +91,7 @@ struct TVHomeRowHeader: View {
     let title: String
 
     var body: some View {
-        Text(title)
+        Text(LocalizedStringKey(title))
             .font(.title3.weight(.semibold))
             .lineLimit(1)
             .padding(.leading, TVHomeRowView.horizontalInset)
@@ -109,6 +109,7 @@ struct TVHomeGridLines: View {
     @Binding var age: RecommendedAge
     let onSelectVideo: (Video) -> Void
     var onNearEnd: (() -> Void)?
+    var onHeaderFocus: (() -> Void)?
 
     var body: some View {
         HStack(spacing: 32) {
@@ -118,6 +119,7 @@ struct TVHomeGridLines: View {
         // Full width, so Up and Down reach the button from every column.
         .frame(maxWidth: .infinity, alignment: .leading)
         .focusSection()
+        .onFocusEnter(onHeaderFocus)
         if row.videos.isEmpty {
             Text("No recommendations this recent yet.")
                 .foregroundStyle(.secondary)
@@ -154,9 +156,9 @@ struct TVSeeAllCard: View {
 
     var body: some View {
         Button(action: action) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(.fill.tertiary)
+            ArtworkPlaceholder()
                 .aspectRatio(isPortrait ? 9 / 16 : 16 / 9, contentMode: .fit)
+                .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                 .overlay {
                     VStack(spacing: 12) {
                         Image(systemName: AppSymbol.seeAll)
@@ -174,7 +176,7 @@ struct TVSeeAllCard: View {
 
 // MARK: - Playlist card
 
-private struct TVPlaylistCard: View {
+struct TVPlaylistCard: View {
     let playlist: PlaylistInfo
     let width: CGFloat
     let action: () -> Void
@@ -184,7 +186,7 @@ private struct TVPlaylistCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 thumbnail
                     .frame(width: width, height: width * 9 / 16)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                     .hoverEffect(.highlight)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.title)
@@ -206,15 +208,11 @@ private struct TVPlaylistCard: View {
     @ViewBuilder private var thumbnail: some View {
         if let url = playlist.thumbnailURL {
             ThumbnailImage(urls: [url], maxPointSize: width * 1.2) { _ in
-                Color.secondary.opacity(0.2)
+                ArtworkPlaceholder()
             }
         } else {
-            ZStack {
-                Color.secondary.opacity(0.2)
-                Image(systemName: playlist.id == "WL" ? AppSymbol.clock : AppSymbol.stackLayers)
-                    .font(.largeTitle)
-                    .foregroundStyle(.secondary)
-            }
+            ArtworkPlaceholder(
+                symbol: playlist.id == PlaylistInfo.watchLaterID ? AppSymbol.clock : AppSymbol.stackLayers)
         }
     }
 }

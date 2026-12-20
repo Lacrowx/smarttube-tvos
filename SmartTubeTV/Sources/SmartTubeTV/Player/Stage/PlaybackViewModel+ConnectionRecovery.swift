@@ -1,0 +1,123 @@
+import AVFoundation
+import SmartTubeCore
+
+// MARK: - Recovering from a connection stuck slow
+//
+// Now and then YouTube slows one connection to a crawl for minutes, and a 4K video drops to
+// 480p although the internet is fine. AVPlayer keeps using that connection, even across
+// reloads, so this reloads the video from the other server its URLs name (`StreamHosts`),
+// but only once a test download from there has proved faster.
+
+/// The current item's speed readings, and the reloads tried for its video.
+struct ConnectionWatch {
+    static let maximumAttempts = 2
+    /// Least time between two attempts for one video.
+    static let retryAfter: TimeInterval = 3 * 60
+
+    var detector = ThroughputDropDetector()
+    var item: ObjectIdentifier?
+    var videoId: String?
+    var nextReading = Date.distantPast
+    var attempts = 0
+    var lastAttempt = Date.distantPast
+
+    /// Whether a reading is due; starts over for a new item or video.
+    mutating func isDue(item newItem: ObjectIdentifier, videoId newVideoId: String, now: Date) -> Bool {
+        if videoId != newVideoId { self = ConnectionWatch(videoId: newVideoId) }
+        if item != newItem {
+            item = newItem
+            detector = ThroughputDropDetector()
+        }
+        guard now >= nextReading, now.timeIntervalSince(lastAttempt) >= Self.retryAfter,
+            attempts < Self.maximumAttempts
+        else { return false }
+        nextReading = now.addingTimeInterval(ThroughputDropDetector.interval)
+        return true
+    }
+}
+
+extension PlaybackViewModel {
+    /// Called on every time-observer tick: takes a speed reading when one is due and reloads
+    /// the video when its connection got stuck.
+    func watchConnectionSpeed(now: Date = Date()) {
+        // Only the VP9/AV1/H.264 streams up to 4K; not the local server, live streams or a pause.
+        guard isPlaying, route?.isLocallyServed != true,
+            route?.isAV1 == true || session.stream?.hls?.servedPlaylist != nil,
+            let video = currentVideo, playerInfo?.video.isLive != true, let item = player.currentItem,
+            connectionWatch.isDue(item: ObjectIdentifier(item), videoId: video.id, now: now),
+            let events = item.accessLog()?.events
+        else { return }
+        let reading = ThroughputDropDetector.Reading(
+            bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
+            transferSeconds: events.reduce(0) { $0 + max(0, $1.transferDuration) },
+            playingBitrate: events.last?.indicatedBitrate ?? 0)
+        recoverIfStuckSlow(after: reading, of: item, for: session, now: now)
+    }
+
+    /// Reloads the load's video when its `item`'s next `reading` shows that the connection got stuck.
+    func recoverIfStuckSlow(
+        after reading: ThroughputDropDetector.Reading, of item: AVPlayerItem, for load: PlaybackSession, now: Date
+    ) {
+        guard connectionWatch.detector.isStuckSlow(after: reading) else { return }
+        connectionWatch.attempts += 1
+        connectionWatch.lastAttempt = now
+        // Cancelled like any other retry when another video loads or the player closes.
+        load.run(.retry) { await self.reloadFromMirror(for: load, item: item) }
+    }
+
+    private func reloadFromMirror(for load: PlaybackSession, item: AVPlayerItem) async {
+        let slowSpeed = connectionWatch.detector.speed
+        let bestBitrate = connectionWatch.detector.bestBitrate
+        load.logStep(
+            "[recovery] \(load.video.id) stuck at \(Int(slowSpeed / 1000)) kbit/s, had \(Int(bestBitrate / 1000)) kbit/s video"
+        )
+        guard let url = await currentStreamFileURL(of: load), let host = url.host(),
+            let mirror = StreamHosts.mirror(of: url)
+        else {
+            load.logStep("[recovery] no other server for \(load.video.id)")
+            return
+        }
+        let speed = await Self.downloadSpeed(of: mirror, in: environment)
+        guard speed > max(bestBitrate, slowSpeed * 2) else {
+            load.logStep("[recovery] \(mirror.host() ?? "?") isn't faster: \(Int(speed / 1000)) kbit/s")
+            return
+        }
+        guard !Task.isCancelled, load.isPlaying, player.currentItem === item else { return }
+        load.logStep("[recovery] \(host) → \(mirror.host() ?? "?") at \(Int(speed / 1000)) kbit/s")
+        StreamHosts.shared.markSlow(host)
+        load.savedPositionToRestore = load.currentTime
+        load.startLatency.startedAt = Date()
+        // Keeps the position while the new item isn't ready.
+        let hold = beginPositionHold()
+        defer { load.endPositionHold(hold) }
+        if await tryTVPreferredCodecPlayback(for: load) { return }
+        await reloadInPlace(for: load, originalError: nil)
+    }
+
+    /// A media file of the stream playing now, on the server it comes from.
+    private func currentStreamFileURL(of load: PlaybackSession) async -> URL? {
+        if load.route?.isAV1 == true { return load.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
+        guard let variant = load.quality.hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
+        var request = URLRequest(url: variant, timeoutInterval: 8)
+        request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))
+        guard let (data, _) = try? await environment.http.data(for: request, over: .shared) else { return nil }
+        let lines = String(bytes: data, encoding: .utf8)?.split(whereSeparator: \.isNewline) ?? []
+        let segments = lines.filter { $0.hasPrefix("https://") }
+        // One from the middle: an intro's can be too small to time.
+        guard !segments.isEmpty, let url = URL(string: String(segments[segments.count / 2])) else { return nil }
+        return StreamHosts.shared.reroute(url)
+    }
+
+    /// Bits per second of a test download of up to 4 MB, 0 when it fails.
+    nonisolated private static func downloadSpeed(of url: URL, in environment: PlaybackEnvironment) async -> Double {
+        var request = URLRequest(url: url, timeoutInterval: 10)
+        request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))
+        request.setValue("bytes=0-4194303", forHTTPHeaderField: "Range")
+        let start = environment.clock.now()
+        guard let (data, response) = try? await environment.http.data(for: request, over: .fresh),
+            let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
+        else { return 0 }
+        let elapsed = start.duration(to: environment.clock.now()) / .seconds(1)
+        return elapsed > 0 ? Double(data.count) * 8 / elapsed : 0
+    }
+}

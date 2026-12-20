@@ -1,0 +1,148 @@
+{
+ "header": {
+  "feedTabbedHeaderRenderer": {
+   "title": {
+    "runs": [
+     {
+      "text": "Home"
+     }
+    ]
+   }
+  }
+ },
+ "responseContext": {
+  "visitorData": "removed",
+  "maxAgeSeconds": 0,
+  "responseId": "responseId A"
+ },
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "selected": true,
+      "tabIdentifier": "FEwhat_to_watch",
+      "content": {
+       "richGridRenderer": {
+        "layoutSizing": "RICH_GRID_LAYOUT_SIZING_STANDARD",
+        "contents": [
+         {
+          "richSectionRenderer": {
+           "content": {
+            "feedNudgeRenderer": {
+             "contentsLocation": "FEED_NUDGE_CONTENTS_LOCATION_UNKNOWN",
+             "trimStyle": "FEED_NUDGE_TRIM_STYLE_NO_TRIM",
+             "enableHorizontalButtons": false,
+             "backgroundStyle": "FEED_NUDGE_BACKGROUND_STYLE_UNKNOWN",
+             "applyModernizedStyle": true,
+             "impressionEndpoint": {
+              "feedbackEndpoint": {
+               "feedbackToken": "feedbackToken B"
+              }
+             },
+             "style": "FEED_NUDGE_STYLE_BUTTONS",
+             "subtitle": {
+              "accessibility": {
+               "accessibilityData": {
+                "label": "label C"
+               }
+              },
+              "runs": [
+               {
+                "text": "text D"
+               },
+               {
+                "navigationEndpoint": {
+                 "urlEndpoint": {
+                  "target": "TARGET_NEW_WINDOW",
+                  "url": "https://example.invalid/1"
+                 }
+                },
+                "text": "text E"
+               }
+              ]
+             },
+             "primaryButton": {
+              "buttonRenderer": {
+               "text": {
+                "accessibility": {
+                 "accessibilityData": {
+                  "label": "label F"
+                 }
+                },
+                "runs": [
+                 {
+                  "text": "label F"
+                 }
+                ]
+               },
+               "isDisabled": false,
+               "style": "STYLE_MONO_TONAL",
+               "command": {
+                "commandExecutorCommand": {
+                 "commands": [
+                  {
+                   "urlEndpoint": {
+                    "url": "https://example.invalid/2",
+                    "target": "TARGET_NONE"
+                   }
+                  },
+                  {
+                   "feedbackEndpoint": {
+                    "feedbackToken": "feedbackToken G"
+                   }
+                  }
+                 ]
+                }
+               },
+               "size": "SIZE_DEFAULT"
+              }
+             },
+             "disableDropShadow": true,
+             "title": {
+              "accessibility": {
+               "accessibilityData": {
+                "label": "label H"
+               }
+              },
+              "runs": [
+               {
+                "text": "label H"
+               }
+              ]
+             }
+            }
+           }
+          }
+         }
+        ],
+        "targetId": "targetId I",
+        "reflowOptions": {
+         "minimumRowsOfVideosAtStart": 2,
+         "minimumRowsOfVideosBetweenSections": 1
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "frameworkUpdates": {
+  "entityBatchUpdate": {
+   "mutations": [
+    {
+     "entityKey": "entityKey J",
+     "options": {
+      "persistenceOption": "ENTITY_PERSISTENCE_OPTION_INMEMORY_AND_PERSIST"
+     },
+     "type": "ENTITY_MUTATION_TYPE_DELETE"
+    }
+   ],
+   "timestamp": {
+    "seconds": "1797613482",
+    "nanos": 764720250
+   }
+  }
+ }
+}

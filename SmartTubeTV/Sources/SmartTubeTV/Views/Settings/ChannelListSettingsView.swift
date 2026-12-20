@@ -20,8 +20,7 @@ struct ChannelListSettingsView: View {
         let sorted = channels.sorted { $0.value.localizedCompare($1.value) == .orderedAscending }
         List {
             if sorted.isEmpty {
-                ContentUnavailableView(
-                    emptyTitle, systemImage: emptySymbol, description: Text(emptyDescription))
+                EmptyStateView(symbol: emptySymbol, title: emptyTitle, message: emptyDescription)
             } else {
                 Section {
                     ForEach(sorted, id: \.key) { channelId, channelTitle in
@@ -29,6 +28,7 @@ struct ChannelListSettingsView: View {
                             channels.removeValue(forKey: channelId)
                         } label: {
                             Text(verbatim: channelTitle.isEmpty ? channelId : channelTitle)  // verbatim: a name
+                                .platterLabelColor()
                         }
                         .accessibilityIdentifier(AccessibilityID.settingsChannelRow(channelId))
                     }

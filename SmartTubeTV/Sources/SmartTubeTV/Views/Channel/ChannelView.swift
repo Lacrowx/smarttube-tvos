@@ -41,6 +41,8 @@ private struct ChannelPage: View {
     @State private var isFollowedLocally = false
     @Environment(SettingsStore.self) private var store
     @Environment(AuthService.self) private var auth
+    @Environment(SubscriptionStateStore.self) private var subscriptions
+    @Environment(\.localSubscriptions) private var localSubscriptions
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.videoPlayer) private var player
 
@@ -54,20 +56,19 @@ private struct ChannelPage: View {
                 content
             }
         }
-        .navigationTitle(vm.channel?.title ?? "Channel")
-        // Only the first time: coming back from the player must keep the loaded videos (and
-        // with them focus and scroll position).
-        .onAppear { if vm.channel == nil, !vm.isLoading { vm.load(channelId: channelId) } }
+        .navigationTitle(vm.channel?.title ?? String(localized: "Channel"))
+        .onAppear { vm.loadIfNeeded(channelId: channelId) }
+        .onDisappear { vm.cancelLoading() }
         .onChange(of: FeedFilter(store.settings, for: .channelVideos), initial: true) { _, feedFilter in
             vm.filter = feedFilter
         }
         .task(id: vm.channel?.id) {
             guard let id = vm.channel?.id else { return }
-            isFollowedLocally = await LocalSubscriptionStore.shared.isFollowing(id)
+            isFollowedLocally = await localSubscriptions.isFollowing(id)
             // The channel's own response is anonymous: the account's list says whether it subscribes.
             if auth.isSignedIn { await subscriptions.loadListIfNeeded(api: api) }
         }
-        .opensChannels(except: channelId)
+        .opensChannels(except: vm.channel?.id ?? channelId)
         .fullScreenCover(item: $shortsPresentation) { target in
             ShortsPlayerView(videos: target.videos, startIndex: target.startIndex, api: api)
         }
@@ -76,10 +77,7 @@ private struct ChannelPage: View {
             isPresented: Binding(get: { vm.error != nil }, set: { if !$0 { vm.error = nil } }),
             presenting: vm.error
         ) { _ in
-            Button("Retry") {
-                vm.error = nil
-                vm.load(channelId: channelId)
-            }
+            Button("Retry") { vm.retry() }
             Button("Dismiss", role: .cancel) { vm.error = nil }
         } message: { err in
             Text(err.localizedDescription)
@@ -98,25 +96,14 @@ private struct ChannelPage: View {
                     channelHeader(channel)
                 }
 
-                // The same glass chips as Library.
-                GlassEffectContainer(spacing: 8) {
-                    HStack(spacing: 8) {
-                        ForEach(ChannelFilter.allCases, id: \.self) { tab in
-                            Button {
-                                filter = tab
-                            } label: {
-                                Text(tab.rawValue).font(.headline)
-                            }
-                            .buttonStyle(.tvChip(isSelected: filter == tab))
-                            .accessibilityAddTraits(filter == tab ? [.isSelected] : [])
-                        }
-                    }
+                HStack(spacing: 16) {
+                    filterChips
+                    Spacer()
+                    if let channel = vm.channel { channelButtons(channel) }
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 10)
                 .focusSection()
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier(AccessibilityID.channelFilterPicker)
 
                 // Lines of this stack, not a grid stack nested in it.
                 if filter == .shorts {
@@ -131,12 +118,41 @@ private struct ChannelPage: View {
                         onSelect: { player?.play($0) }, onNearEnd: { vm.loadMore() })
                 }
 
-                if vm.isLoading {
-                    ProgressView().frame(maxWidth: .infinity).padding()
+                if filter == .shorts, vm.hasNoShorts {
+                    EmptyStateView(symbol: AppSymbol.stackLayers, title: "No Shorts on this channel's home page")
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
                 }
+
+                if filter == .all, vm.hasNoVideos {
+                    EmptyStateView(symbol: AppSymbol.stackLayers, title: "Nothing here yet")
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                }
+
+                if vm.isLoading { NextPageSpinner() }
             }
         }
         .accessibilityIdentifier("channel.view")
+    }
+
+    /// The same glass chips as Library.
+    private var filterChips: some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(ChannelFilter.allCases, id: \.self) { tab in
+                    Button {
+                        filter = tab
+                    } label: {
+                        Text(LocalizedStringKey(tab.rawValue)).font(.headline)
+                    }
+                    .buttonStyle(.tvChip(isSelected: filter == tab))
+                    .accessibilityAddTraits(filter == tab ? [.isSelected] : [])
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.channelFilterPicker)
     }
 
     private func selectShort(_ video: Video, from videos: [Video]) {
@@ -154,13 +170,7 @@ private struct ChannelPage: View {
 
     private func channelHeader(_ channel: Channel) -> some View {
         HStack(spacing: 16) {
-            AsyncImage(url: channel.thumbnailURL) { img in
-                img.resizable().scaledToFill()
-            } placeholder: {
-                Circle().fill(Color.secondary.opacity(0.3))
-            }
-            .frame(width: 72, height: 72)
-            .clipShape(Circle())
+            AvatarImage(url: channel.thumbnailURL, size: 72)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(channel.title)
@@ -179,39 +189,42 @@ private struct ChannelPage: View {
                         .lineLimit(2)
                 }
             }
-            Spacer()
-            let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
-            Button {
-                toggleSponsorBlockExclusion(for: channel)
-            } label: {
-                Label(isExcluded ? "Skip Sponsors: Off" : "Skip Sponsors: On", systemImage: AppSymbol.skipSegment)
-            }
-            .secondaryActionButtonStyle()
-            .accessibilityHint(
-                isExcluded ? "Skips sponsors on this channel again" : "Stops skipping sponsors on this channel"
-            )
-            .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
-            if auth.isSignedIn {
-                subscribeButton(channel)
-            }
-            if !auth.isSignedIn {
-                Button {
-                    Task { await toggleFollow(channel) }
-                } label: {
-                    Label(
-                        isFollowedLocally ? "Unfollow" : "Follow",
-                        systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
-                    )
-                }
-                .secondaryActionButtonStyle()
-                .accessibilityIdentifier("channel.followButton")
-            }
         }
         .padding()
         .accessibilityIdentifier("channel.header")
     }
 
-    private var subscriptions: SubscriptionStateStore { .shared }
+    /// On the chips' line and as high as they are.
+    @ViewBuilder private func channelButtons(_ channel: Channel) -> some View {
+        let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
+        Button {
+            toggleSponsorBlockExclusion(for: channel)
+        } label: {
+            Label(isExcluded ? "Skip Sponsors: Off" : "Skip Sponsors: On", systemImage: AppSymbol.skipSegment)
+                .font(.headline)
+        }
+        .secondaryActionButtonStyle()
+        .accessibilityHint(
+            isExcluded ? "Skips sponsors on this channel again" : "Stops skipping sponsors on this channel"
+        )
+        .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
+        if auth.isSignedIn {
+            subscribeButton(channel)
+        }
+        if !auth.isSignedIn {
+            Button {
+                Task { await toggleFollow(channel) }
+            } label: {
+                Label(
+                    isFollowedLocally ? "Unfollow" : "Follow",
+                    systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
+                )
+                .font(.headline)
+            }
+            .secondaryActionButtonStyle()
+            .accessibilityIdentifier(AccessibilityID.channelFollowButton)
+        }
+    }
 
     /// Subscribe / Subscribed for the signed-in account; hidden until the subscriptions list
     /// says which. Selecting it changes at once and changes back if YouTube refuses.
@@ -222,7 +235,9 @@ private struct ChannelPage: View {
             } label: {
                 Label(
                     subscribed ? "Subscribed" : "Subscribe",
-                    systemImage: subscribed ? AppSymbol.subscribed : AppSymbol.subscribe)
+                    systemImage: subscribed ? AppSymbol.subscribed : AppSymbol.subscribe
+                )
+                .font(.headline)
             }
             // Not disabled while the request runs (focus would leave it); the store ignores
             // a second press until the first is answered.
@@ -232,7 +247,8 @@ private struct ChannelPage: View {
         }
     }
 
-    /// The channel art, full width; the background extension carries it to the screen edges.
+    /// The channel art, full width; the background extension carries it to the screen edges,
+    /// and it fades into the page below.
     private func channelBanner(_ url: URL) -> some View {
         AsyncImage(url: url) { image in
             image.resizable().scaledToFill()
@@ -243,12 +259,13 @@ private struct ChannelPage: View {
         .frame(maxWidth: .infinity)
         .clipped()
         .backgroundExtensionEffect()
+        .fadesIntoPage(fadeStart: 0.6)
         .accessibilityHidden(true)
     }
 
     private func toggleFollow(_ channel: Channel) async {
         if isFollowedLocally {
-            await LocalSubscriptionStore.shared.unfollow(channelId: channel.id)
+            await localSubscriptions.unfollow(channelId: channel.id)
             isFollowedLocally = false
         } else {
             let local = LocalChannel(
@@ -256,7 +273,7 @@ private struct ChannelPage: View {
                 title: channel.title,
                 thumbnailURL: channel.thumbnailURL
             )
-            await LocalSubscriptionStore.shared.follow(local)
+            await localSubscriptions.follow(local)
             isFollowedLocally = true
         }
     }

@@ -36,9 +36,7 @@ private struct ToastModifier: ViewModifier {
         if let text = message {
             Text(text)
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .glassEffect(.regular, in: Capsule())
+                .glassCapsule(.small)
                 .padding(.bottom, 32)
                 .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
                 .accessibilityIdentifier("player.toast")

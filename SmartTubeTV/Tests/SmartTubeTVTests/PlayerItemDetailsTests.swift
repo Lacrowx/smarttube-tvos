@@ -1,7 +1,6 @@
 import AVFoundation
 import Foundation
 import Testing
-import UIKit
 
 @testable import SmartTubeCore
 @testable import SmartTubeTV
@@ -45,10 +44,19 @@ struct PlayerItemDetailsTests {
         #expect(!vm.isPlaying)
     }
 
-    @Test("The display cap for Auto is the window scene screen's shorter side, else 2160")
-    func displayCapIsShorterSide() {
-        let screen = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen }.first
-        let expected = screen.map { Int(min($0.nativeBounds.width, $0.nativeBounds.height)) } ?? 2160
-        #expect(PlaybackViewModel.displayMaxVideoHeight() == expected)
+    @Test(
+        "The display cap for Auto is the screen's shorter side",
+        arguments: [
+            (CGRect(x: 0, y: 0, width: 3840, height: 2160), 2160),
+            (CGRect(x: 0, y: 0, width: 1920, height: 1080), 1080),
+            (CGRect(x: 0, y: 0, width: 1080, height: 1920), 1080),
+        ])
+    func displayCapIsShorterSide(nativeBounds: CGRect, cap: Int) {
+        #expect(PlaybackViewModel.displayMaxVideoHeight(nativeBounds: nativeBounds) == cap)
+    }
+
+    @Test("Without a screen the display cap for Auto is 2160")
+    func displayCapWithoutScreen() {
+        #expect(PlaybackViewModel.displayMaxVideoHeight(nativeBounds: nil) == 2160)
     }
 }

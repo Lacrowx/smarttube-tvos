@@ -10,6 +10,7 @@ struct PlaybackCheckSections: View {
     @State private var model = PlaybackCheckModel()
 
     var body: some View {
+        @Bindable var store = store
         Section {
             ForEach(model.deviceFindings(codecSetting: store.settings.tvVideoCodec)) { FindingRow(finding: $0) }
         } header: {
@@ -23,7 +24,9 @@ struct PlaybackCheckSections: View {
                     if model.network == .running { ProgressView() }
                 } label: {
                     Label(
-                        model.network == .idle ? "Check YouTube" : "Check Again", systemImage: AppSymbol.playbackCheck)
+                        model.network == .idle ? "Check YouTube" : "Check Again", systemImage: AppSymbol.playbackCheck
+                    )
+                    .platterLabelColor()
                 }
             }
             .disabled(model.network == .running)
@@ -33,6 +36,16 @@ struct PlaybackCheckSections: View {
             }
         } header: {
             Text("YouTube on This Network")
+        }
+        Section {
+            Toggle("Record YouTube Answers", isOn: $store.settings.recordsYouTubeAnswers)
+                .accessibilityIdentifier(AccessibilityID.settingsRecordAnswers)
+        } header: {
+            Text("Troubleshooting")
+        } footer: {
+            Text(
+                "Keeps everything YouTube sends, to find out why something went wrong. Broken answers are always kept. Recordings stay on this Apple TV and show what you watched."
+            )
         }
     }
 
@@ -50,18 +63,21 @@ private struct FindingRow: View {
         Button {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                LabeledContent(LocalizedStringKey(finding.title)) {
+                LabeledContent {
                     HStack(spacing: 12) {
                         Text(finding.value)
                         if let symbol {
                             Image(systemName: symbol).foregroundStyle(color)
                         }
                     }
+                } label: {
+                    Text(LocalizedStringKey(finding.title)).platterLabelColor()
                 }
                 if let detail = finding.detail {
                     Text(detail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .platterLabelColor()
                 }
             }
         }

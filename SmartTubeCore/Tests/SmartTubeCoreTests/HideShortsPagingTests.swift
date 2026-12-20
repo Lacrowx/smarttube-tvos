@@ -33,7 +33,7 @@ struct HideShortsPagingTests {
         return mock
     }
 
-    @Test("Channel: the last shown video asks for the next page when a Short ends the list")
+    @Test("Channel: a Short that ends the list doesn't stop the next page")
     func channelPagesFromLastShown() async {
         let mock = channelMock(firstPage: group([video("v1"), video("s1", short: true)], next: "p2"))
         mock.channelVideosPagesByToken = ["p2": group([video("v2")])]
@@ -42,7 +42,7 @@ struct HideShortsPagingTests {
         await vm.loadAsync(channelId: "UCc")
         #expect(vm.displayedVideos.map(\.id) == ["v1"])
 
-        vm.loadMoreIfNeeded(lastVideo: video("v1"))
+        vm.loadMore()
         await waitForTasks { vm.displayedVideos.count == 2 }
 
         #expect(vm.displayedVideos.map(\.id) == ["v1", "v2"])
@@ -79,7 +79,7 @@ struct HideShortsPagingTests {
 
     // MARK: Playlist
 
-    @Test("Playlist: the last shown video asks for the next page when a Short ends the list")
+    @Test("Playlist: a Short that ends the list doesn't stop the next page")
     func playlistPagesFromLastShown() async {
         let mock = MockInnerTubeAPI()
         mock.playlistVideosResult = group([video("v1"), video("s1", short: true)], next: "p2")
@@ -89,7 +89,7 @@ struct HideShortsPagingTests {
         vm.load(playlistId: "PL1")
         await waitForTasks { !vm.videos.isEmpty && !vm.isLoading }
 
-        vm.loadMoreIfNeeded(lastVideo: vm.displayedVideos[0])
+        vm.loadMore()
         await waitForTasks { vm.displayedVideos.count == 2 }
 
         #expect(vm.displayedVideos.map(\.id) == ["v1", "v2"])
