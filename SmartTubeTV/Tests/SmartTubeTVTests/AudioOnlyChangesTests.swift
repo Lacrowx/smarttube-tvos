@@ -67,6 +67,23 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
+        @Test("The sound of a partly watched video starts where it was left, on every other route too")
+        func savedPosition() async throws {
+            let videoId = "audio-only-\(UUID().uuidString)"
+            await VideoStateStore.shared.save(videoId: videoId, position: 10, duration: 20)
+            let player = ScriptedPlayer(items: [.ready, .ready], passing: [])
+            try await PlayerRoute.composition.prepare(player, videoId: videoId)
+            player.vm.isAudioOnlyMode = true
+
+            player.vm.load(video: PlaybackFixtures.video(videoId))
+            _ = try await player.statuses.item(2)
+            await waitUntil { player.vm.currentTime > 0 }
+
+            #expect(player.vm.currentTime >= 10)
+            player.vm.close()
+            await VideoStateStore.shared.clear(videoId: videoId)
+        }
+
         @Test("Without its item and an HLS stream, the video is loaded again where the sound was")
         func videoWithoutHLS() async throws {
             let (player, _) = try await playingAudio(then: [.neverReady])

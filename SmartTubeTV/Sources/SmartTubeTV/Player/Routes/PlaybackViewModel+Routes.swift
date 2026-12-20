@@ -44,9 +44,10 @@ extension PlaybackViewModel {
             switch outcome {
             case .ready:
                 loadedItemBecameReady(stream.item, for: load, label: label)
-                guard await didStartPlayback(stream.item, for: load, info: stream.info, route: stream.route) else {
-                    return false
-                }
+                guard
+                    await didStartPlayback(
+                        stream.item, for: load, info: stream.info, route: stream.route, resumingAt: resumePosition)
+                else { return false }
                 startQualityPrefetch(for: load, info: stream.info)
                 return true
             case .failed, .timedOut:

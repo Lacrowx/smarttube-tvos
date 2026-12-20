@@ -16,17 +16,19 @@ extension PlaybackViewModel {
     /// the playing item for stalls, sets the rate and starts the second loading phase (once per
     /// load, with the data the load found prefetched). False once another load took the player
     /// over during the audio-only swap: the route must then drop what it prepared.
+    /// - Parameter resumePosition: where the load resumes, if `item` has already taken that over.
     @discardableResult
     func didStartPlayback(
-        _ item: AVPlayerItem, for load: PlaybackSession, info: PlayerInfo, route: PlaybackRoute
+        _ item: AVPlayerItem, for load: PlaybackSession, info: PlayerInfo, route: PlaybackRoute,
+        resumingAt resumePosition: TimeInterval? = nil
     ) async -> Bool {
         load.route = route
         load.logStep("playing through \(route)")
         // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure. The
-        // audio starts where the load resumes: the saved position `item` hasn't applied yet,
-        // else where `item` already is.
+        // audio starts where the load resumes: the saved position, else where `item` already is.
         load.isStarting = true
-        await loadAudioOnlyItemIfEnabled(for: load, seekTo: load.savedPositionToRestore ?? load.currentTime)
+        await loadAudioOnlyItemIfEnabled(
+            for: load, seekTo: resumePosition ?? load.savedPositionToRestore ?? load.currentTime)
         load.isStarting = false
         // The audio stream took the position over; `item`, now replaced, never applies it.
         if load.route?.audioOnly == true { load.savedPositionToRestore = nil }
