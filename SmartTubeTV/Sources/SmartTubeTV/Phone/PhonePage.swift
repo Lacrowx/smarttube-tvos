@@ -16,13 +16,10 @@ public final class PhonePage {
     /// A fixed port, so a bookmarked page keeps working.
     private static let port: NWEndpoint.Port = 8899
     private static let keyDefaultsKey = "smarttube_phone_page_key"
-    private static let connectedDefaultsKey = "smarttube_phone_page_connected"
     private static let keyCharacters = Array("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789")
     private static let keyLength = 12
     private static let retryDelay: Duration = .seconds(5)
 
-    /// Whether a phone has opened the page with the current key.
-    private(set) var hasConnectedPhone: Bool
     /// What the QR code holds. Whoever has it can use the page.
     private(set) var key: String
     private var isListening = false
@@ -40,7 +37,6 @@ public final class PhonePage {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         key = defaults.string(forKey: Self.keyDefaultsKey) ?? ""
-        hasConnectedPhone = defaults.bool(forKey: Self.connectedDefaultsKey)
         if key.isEmpty { replaceKey() }
     }
 
@@ -51,17 +47,9 @@ public final class PhonePage {
         return "http://\(networkAddress):\(Self.port)/#\(key)"
     }
 
-    func phoneConnected() {
-        guard !hasConnectedPhone else { return }
-        hasConnectedPhone = true
-        defaults.set(true, forKey: Self.connectedDefaultsKey)
-    }
-
     /// Every phone has to scan the new code.
     func disconnectPhones() {
         replaceKey()
-        hasConnectedPhone = false
-        defaults.set(false, forKey: Self.connectedDefaultsKey)
     }
 
     private func replaceKey() {

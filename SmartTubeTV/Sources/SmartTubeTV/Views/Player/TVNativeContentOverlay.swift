@@ -200,7 +200,6 @@ struct TVNativeControlsOverlay: View {
     let vm: PlaybackViewModel
     let model: TVNativeOverlayModel
     let video: Video
-    @Environment(AppServices.self) private var services
 
     /// tvOS's title-safe area, which the safe area itself can't be relied on for here.
     static let titleSafeInsets = EdgeInsets(top: 60, leading: 80, bottom: 60, trailing: 80)
@@ -216,11 +215,6 @@ struct TVNativeControlsOverlay: View {
             if vm.statsForNerdsVisible {
                 StatsForNerdsOverlay(snapshot: vm.statsSnapshot, steps: vm.timelineLines)
             }
-            if let phoneCode {
-                PhoneCornerCode(url: phoneCode)
-                    .padding(Self.titleSafeInsets)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            }
             if model.transportBarVisible, let control = model.focusedControl {
                 focusedControlLabel(control)
             }
@@ -232,13 +226,9 @@ struct TVNativeControlsOverlay: View {
         .allowsHitTesting(false)
     }
 
-    /// Stats for Nerds shows in the same corner.
-    private var phoneCode: String? { vm.statsForNerdsVisible ? nil : services.cornerPhoneCode }
-
     /// What the title leaves to the top right corner.
     private var titleTrailingRoom: CGFloat {
-        if vm.statsForNerdsVisible { return StatsForNerdsOverlay.panelWidth + 40 }
-        return phoneCode == nil ? 0 : PhoneCornerCode.size + 64
+        vm.statsForNerdsVisible ? StatsForNerdsOverlay.panelWidth + 40 : 0
     }
 
     /// With Apple's controls (the transport bar and its tabs): they fade out as the video plays

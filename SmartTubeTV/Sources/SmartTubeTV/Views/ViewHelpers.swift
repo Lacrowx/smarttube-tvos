@@ -280,7 +280,6 @@ enum AccessibilityID {
     static let settingsRecordAnswers = "settings.recordYouTubeAnswers"
     static func settingsPlaybackCheckFinding(_ title: String) -> String { "settings.playbackCheck.\(title)" }
     static let settingsPhonePage = "settings.phonePage"
-    static let settingsPhoneCodePlacement = "settings.phoneCodePlacement"
     static let settingsDisconnectPhones = "settings.disconnectPhones"
     static let settingsSendToDevice = "settings.sendToDevice"
     static let phoneCode = "phone.code"

@@ -52,7 +52,6 @@ extension AppSettings {
         case deArrowEnabled
         case deArrowThumbnailsEnabled
         case phonePageEnabled
-        case phoneCodePlacement
         case recordsYouTubeAnswers
         case audioOnlyMode
         case tvVideoCodec
@@ -116,8 +115,6 @@ extension AppSettings {
         deArrowThumbnailsEnabled = c.safeDecode(
             Bool.self, forKey: .deArrowThumbnailsEnabled, default: defaults.deArrowThumbnailsEnabled)
         phonePageEnabled = c.safeDecode(Bool.self, forKey: .phonePageEnabled, default: defaults.phonePageEnabled)
-        phoneCodePlacement = c.safeDecode(
-            PhoneCodePlacement.self, forKey: .phoneCodePlacement, default: defaults.phoneCodePlacement)
         recordsYouTubeAnswers = c.safeDecode(
             Bool.self, forKey: .recordsYouTubeAnswers, default: defaults.recordsYouTubeAnswers)
         audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: defaults.audioOnlyMode)

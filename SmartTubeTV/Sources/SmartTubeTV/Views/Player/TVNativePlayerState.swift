@@ -42,7 +42,7 @@ struct TVNativePlayerState: Equatable {
     var endScreenPickCount: Int
     var endScreenPick: Int?
     var hasError: Bool
-    /// Settings: the transport bar has a button for the phone page's QR code.
+    /// Settings: the phone page is on, so the transport bar has a button for its QR code.
     var offersPhoneCode: Bool
 
     @MainActor init(vm: PlaybackViewModel, video: Video, settings: AppSettings) {
@@ -75,7 +75,7 @@ struct TVNativePlayerState: Equatable {
         endScreenPickCount = vm.showsEndScreenBubble ? vm.endScreenCards.count : 0
         endScreenPick = vm.endScreenPick
         hasError = vm.error != nil
-        offersPhoneCode = settings.phonePageEnabled && settings.phoneCodePlacement == .controls
+        offersPhoneCode = settings.phonePageEnabled
     }
 
     /// The state without what the transport bar's menus don't show: while it stays the same,

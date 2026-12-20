@@ -48,9 +48,7 @@ final class PhonePageAnswers {
         if request.method == "GET", request.path == "/" { return PhonePageDocument.response() }
         guard request.headers["x-key"] == page.key else { return .unauthorized }
         switch (request.method, request.path) {
-        case ("GET", "/api/now"):
-            page.phoneConnected()
-            return .json(nowPlaying)
+        case ("GET", "/api/now"): return .json(nowPlaying)
         case ("GET", "/api/comments"): return await comments(request.query)
         case ("GET", "/api/chat"): return await chat(request.query)
         case ("POST", "/api/unlock"): return unlock(request)

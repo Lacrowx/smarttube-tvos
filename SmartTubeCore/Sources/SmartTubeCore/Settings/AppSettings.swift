@@ -119,7 +119,6 @@ public struct AppSettings: Codable, Equatable {
     // MARK: Phone page
     /// Serves a page on the local network, for settings, comments and live chat on a phone.
     public var phonePageEnabled: Bool
-    public var phoneCodePlacement: PhoneCodePlacement
 
     // MARK: Diagnostics
     /// Keeps every answer of YouTube in the `ResponseJournal`, not only the broken ones.
@@ -326,7 +325,6 @@ public struct AppSettings: Codable, Equatable {
         deArrowEnabled = false
         deArrowThumbnailsEnabled = false
         phonePageEnabled = true
-        phoneCodePlacement = .controls
         recordsYouTubeAnswers = false
         audioOnlyMode = false
         tvVideoCodec = .vp9

@@ -34,7 +34,7 @@ struct TVNativePlayerStateTests {
         #expect(after.menuState != before.menuState)
     }
 
-    @Test("The QR code's button shows while it is chosen and the phone page is on")
+    @Test("The QR code's button shows while the phone page is on")
     func phoneCodeButton() {
         var settings = AppSettings()
         func offersPhoneCode() -> Bool {
@@ -42,9 +42,6 @@ struct TVNativePlayerStateTests {
                 .offersPhoneCode
         }
         #expect(offersPhoneCode())
-        settings.phoneCodePlacement = .corner
-        #expect(!offersPhoneCode())
-        settings.phoneCodePlacement = .controls
         settings.phonePageEnabled = false
         #expect(!offersPhoneCode())
     }

@@ -39,7 +39,6 @@ struct PhonePageAnswersTests {
         #expect(html.contains("<!doctype html>"))
         #expect(!html.contains(page.key))
         #expect(!html.contains("{{"))
-        #expect(!page.hasConnectedPhone)
     }
 
     @Test(
@@ -48,7 +47,6 @@ struct PhonePageAnswersTests {
     func wrongKey(path: String) async {
         #expect(await ask(path, key: "wrong").status == "401 Unauthorized")
         #expect(await ask(path, key: "wrong", body: #"{"reset":{}}"#).status == "401 Unauthorized")
-        #expect(!page.hasConnectedPhone)
     }
 
     @Test("A website's name that points here gets nothing")
@@ -57,13 +55,11 @@ struct PhonePageAnswersTests {
         #expect(await ask("/api/now", host: "evil.example").status == "404 Not Found")
     }
 
-    @Test("The first request with the key counts as a phone, until the phones are disconnected")
+    @Test("Disconnecting the phones makes a new key")
     func connecting() async {
         let oldKey = page.key
         #expect(await ask("/api/now").status == "200 OK")
-        #expect(page.hasConnectedPhone)
         page.disconnectPhones()
-        #expect(!page.hasConnectedPhone)
         #expect(page.key != oldKey)
         #expect(await ask("/api/now", key: oldKey).status == "401 Unauthorized")
     }

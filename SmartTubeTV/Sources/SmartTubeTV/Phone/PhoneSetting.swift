@@ -89,9 +89,6 @@ extension PhoneSetting {
                     av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
             },
             choice("Display Mode", \.tvDisplayMode, options: AppSettings.TVDisplayMode.allCases, name: \.pickerLabel),
-            choice(
-                "QR Code While Watching", \.phoneCodePlacement, options: PhoneCodePlacement.allCases
-            ) { String(localized: $0.title) },
         ]
     }
 

@@ -71,7 +71,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 ### Settings
 - Playback Check shows what is wrong when videos don't play, or play below 4K
 - All of it on your phone as well, from a page the app serves in your network while it is open. The
-  QR code is in Settings and, as you choose, in the player's controls or a corner of the video
+  QR code is in Settings and in the player's controls
 - Parental controls: a PIN for Settings
 - Theme, accent color and thumbnail size
 - A default quality, video codec and audio language

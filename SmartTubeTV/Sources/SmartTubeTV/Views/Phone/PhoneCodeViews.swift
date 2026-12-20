@@ -1,15 +1,6 @@
 import SmartTubeCore
 import SwiftUI
 
-extension PhoneCodePlacement {
-    var title: LocalizedStringResource {
-        switch self {
-        case .controls: "Button in the Controls"
-        case .corner: "In a Corner Until a Phone Connects"
-        }
-    }
-}
-
 // MARK: - Settings › Phone
 
 struct PhoneSettingsSections: View {
@@ -31,11 +22,6 @@ struct PhoneSettingsSections: View {
                     }
                     .accessibilityIdentifier(AccessibilityID.settingsSendToDevice)
                 }
-                SettingsPicker(
-                    "QR Code While Watching", selection: $store.settings.phoneCodePlacement,
-                    options: PhoneCodePlacement.allCases
-                ) { Text($0.title) }
-                .accessibilityIdentifier(AccessibilityID.settingsPhoneCodePlacement)
                 Button {
                     services.phonePage.disconnectPhones()
                 } label: {
@@ -81,47 +67,50 @@ struct PhoneCode: View {
 
 // MARK: - In the player
 
-/// From the transport bar's button. Back closes it, as does Done.
-struct PhoneCodeSheet: View {
+/// From the transport bar's button: pops up above it, as the Quality menu does, and leaves the
+/// video uncovered. Back closes it.
+struct PhoneCodePopover: View {
+    /// The button's frame in the player's coordinates; nil puts the panel at the bottom right.
+    let anchor: CGRect?
     let close: @MainActor () -> Void
 
+    private static let width: CGFloat = 400
+    /// The bottom right of the title-safe area, for when there is no button to go above.
+    private static let safeInset: CGFloat = 80
+    /// Between the button and the panel.
+    private static let gap: CGFloat = 24
+
     var body: some View {
-        VStack(spacing: 32) {
+        GeometryReader { screen in
+            panel
+                .padding(.trailing, trailingInset(in: screen.size))
+                .padding(.bottom, anchor.map { screen.size.height - $0.minY + Self.gap } ?? Self.safeInset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        }
+        .ignoresSafeArea()
+    }
+
+    private var panel: some View {
+        VStack(spacing: 20) {
             Text("Open on Phone")
-                .font(.title2.weight(.semibold))
+                .font(.headline)
             PhoneCode()
             Text("Scan the code to read comments and change settings on your phone.")
-                .font(.callout)
+                .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Done", action: close)
         }
-        .padding(50)
-        .frame(width: 900)
+        .frame(width: Self.width)
+        .glassPanel()
+        // Takes focus, without which Back would go to the player instead of closing the panel.
+        .focusable()
         .onExitCommand(perform: close)
     }
-}
 
-/// Small in a corner of the video, until the first phone has opened the page.
-struct PhoneCornerCode: View {
-    let url: String
-    static let size: CGFloat = 180
-
-    var body: some View {
-        QRCodeView(content: url)
-            .frame(width: Self.size, height: Self.size)
-            .padding(12)
-            .background(.white, in: .rect(cornerRadius: TVCornerRadius.thumbnail))
-            .accessibilityElement()
-            .accessibilityLabel("QR Code")
-            .accessibilityIdentifier(AccessibilityID.phoneCode)
-    }
-}
-
-extension AppServices {
-    /// What the corner's code holds; nil while there is none to show.
-    var cornerPhoneCode: String? {
-        guard settings.settings.phoneCodePlacement == .corner, !phonePage.hasConnectedPhone else { return nil }
-        return phonePage.url
+    /// Centred over the button, but not past the title-safe area.
+    private func trailingInset(in screen: CGSize) -> CGFloat {
+        guard let anchor else { return Self.safeInset }
+        let panelWidth = Self.width + 2 * TVCornerRadius.panelPadding
+        return max(Self.safeInset, screen.width - anchor.midX - panelWidth / 2)
     }
 }
