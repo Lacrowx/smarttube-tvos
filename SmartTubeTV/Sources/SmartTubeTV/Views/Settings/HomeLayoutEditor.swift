@@ -178,7 +178,7 @@ private struct HomeLayoutRowLabel: View {
                     .accessibilityHidden(true)
             }
         }
-        .foregroundStyle(isPickedUp ? AnyShapeStyle(.white) : AnyShapeStyle(.foreground))
+        .foregroundStyle(isPickedUp ? AnyShapeStyle(store.settings.accentColor.labelColor) : AnyShapeStyle(.foreground))
         .background {
             // Leaves a rim of the white shape the system draws around the focused row.
             if isPickedUp {
