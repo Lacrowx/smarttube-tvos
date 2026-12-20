@@ -179,6 +179,9 @@ final class TVNativePlayerUITests: XCTestCase {
         remote.press(.select)
         let chosen = app.buttons.matching(NSPredicate(format: "label == 'Shorts' AND isSelected == true")).firstMatch
         XCTAssertTrue(chosen.waitForExistence(timeout: 5), "Select did not choose Shorts")
+        let video = app.scrollViews["channel.view"].descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'video.card.'")).firstMatch
+        XCTAssertTrue(video.waitForNonExistence(timeout: 5), "Videos still show above the Shorts")
         assertStays(chip, for: 2, "The focus left the Shorts chip")
     }
 

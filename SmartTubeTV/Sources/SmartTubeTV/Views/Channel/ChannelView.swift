@@ -107,18 +107,16 @@ private struct ChannelPage: View {
                 .padding(.bottom, 32)
                 .focusSection()
 
-                // Lines of this stack, not a grid stack nested in it.
-                if filter == .shorts {
-                    VideoGridLines(
-                        videos: vm.shorts, kind: .shorts, horizontalPadding: nil,
-                        onSelect: { selectShort($0, from: vm.shorts) })
-                } else {
+                // Lines of this stack, not a grid stack nested in it. One view for both filters: with
+                // one each, the stack took their first lines for the same one and kept the old.
+                let showsShorts = filter == .shorts
+                let compact = store.settings.compactThumbnails && !showsShorts
+                VideoGridLines(
+                    videos: showsShorts ? vm.shorts : vm.displayedVideos, kind: showsShorts ? .shorts : .video(),
                     // Compact cards bring their own padding.
-                    let compact = store.settings.compactThumbnails
-                    VideoGridLines(
-                        videos: vm.displayedVideos, compact: compact, horizontalPadding: compact ? 0 : nil,
-                        onSelect: { player?.play($0) }, onNearEnd: { vm.loadMore() })
-                }
+                    compact: compact, horizontalPadding: compact ? 0 : nil,
+                    onSelect: { showsShorts ? selectShort($0, from: vm.shorts) : player?.play($0) },
+                    onNearEnd: showsShorts ? nil : { vm.loadMore() })
 
                 if filter == .shorts, vm.hasNoShorts {
                     EmptyStateView(symbol: AppSymbol.stackLayers, title: "No Shorts on this channel's home page")
