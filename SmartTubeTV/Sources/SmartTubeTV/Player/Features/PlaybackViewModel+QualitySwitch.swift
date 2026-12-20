@@ -62,13 +62,16 @@ extension PlaybackViewModel {
             return
         }
         let policy = hlsPolicy(of: load)
-        let (asset, proxy) = policy.makeAsset(url: playlist)
+        // The same stream again, so what loads its segments goes on.
+        let segmentServer = load.stream?.helper as? IPv4StreamServer
+        let (asset, proxy) = policy.makeAsset(url: playlist, segmentServer: segmentServer)
         let item = AVPlayerItem(asset: asset)
         item.capQuality(at: policy.cappedHeight(requested: height))
         let stream = PreparedStream(
             item: item, route: load.route ?? PlaybackRoute(.regular(hls: true)), info: info, url: playlist,
             formats: load.quality.availableFormats,
-            hls: PreparedStream.HLS(policy: policy, variants: load.quality.hlsVariantURLs, proxy: proxy))
+            hls: PreparedStream.HLS(policy: policy, variants: load.quality.hlsVariantURLs, proxy: proxy),
+            helper: segmentServer)
         load.logStep("[quality] trying \(playlist.logDescription)")
         install(item, for: load, startupBuffer: 2) {
             isQualityChangePending = true

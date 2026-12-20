@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import os
 
 /// The servers video streams come from. Every stream URL names two that have the file
@@ -51,6 +52,12 @@ public final class StreamHosts: Sendable {
         let hosts = ["rr\(first)---\(servers[0]).googlevideo.com", "rr\(second)---\(servers[1]).googlevideo.com"]
         guard let other = hosts.last(where: { $0 != host }) else { return nil }
         return URL(string: url.absoluteString.replacingOccurrences(of: "https://\(host)/", with: "https://\(other)/"))
+    }
+
+    /// Whether YouTube gave `url` to an IPv4 address. Its servers may refuse it to any other (403),
+    /// also to the IPv6 address of the same device.
+    public static func isIssuedToIPv4(_ url: URL) -> Bool {
+        parameter("ip", of: url).flatMap { IPv4Address($0) } != nil
     }
 
     /// A stream URL's parameter, from its query or, in HLS URLs, its path (`/mn/a,b/mvi/4/`).

@@ -20,8 +20,9 @@ struct HLSRoute: StreamRoute {
             requested: load.quality.effectiveQuality(preferred: context.settings.preferredQuality).maxHeight)
         let url = streamURL(variants: variants, areCached: fromCache, policy: policy, height: height)
 
+        let segmentServer = await context.segmentServer(for: playlist, policy: policy)
         // AVFoundation's native HLS sends our user agent on playlist and segment requests.
-        let (asset, proxy) = policy.makeAsset(url: url)
+        let (asset, proxy) = policy.makeAsset(url: url, segmentServer: segmentServer)
         let item = AVPlayerItem(asset: asset)
         item.capQuality(at: height)
         playerLog.notice(
@@ -30,7 +31,8 @@ struct HLSRoute: StreamRoute {
         return PreparedStream(
             item: item, route: route, info: info, url: url,
             formats: menu(for: load, variants: variants, policy: policy),
-            hls: PreparedStream.HLS(policy: policy, variants: variants, proxy: proxy))
+            hls: PreparedStream.HLS(policy: policy, variants: variants, proxy: proxy),
+            helper: segmentServer)
     }
 
     /// The variant playlists by height, fetched fresh. When the fetch returns nothing, the ones cached

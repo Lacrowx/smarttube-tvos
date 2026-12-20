@@ -133,6 +133,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     /// Related videos per video ID for `fetchNextInfo`.
     var relatedResults: [String: [Video]] = [:]
 
+    func playsOnlyOverIPv4(_ stream: URL) -> Bool { false }
+
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         calls.append(Call(method: "fetchNextInfo", args: [videoId]))
         if let e = errorToThrow { throw e }

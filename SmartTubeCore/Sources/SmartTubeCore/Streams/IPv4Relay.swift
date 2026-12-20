@@ -6,15 +6,19 @@ private let relayLog = Logger(subsystem: appSubsystem, category: "IPv4Relay")
 
 /// A session through the relay, closed once the relay and every request using it let go of it:
 /// starting a request on a closed URLSession crashes the app.
-final class RelaySession: Sendable {
+public final class RelaySession: Sendable {
     private let session: URLSession
 
     init(_ session: URLSession) { self.session = session }
 
     deinit { session.finishTasksAndInvalidate() }
 
-    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    public func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         try await session.data(for: request)
+    }
+
+    public func streamedResponse(for request: URLRequest) async throws -> StreamedResponse {
+        try await session.streamedResponse(for: request)
     }
 }
 
@@ -23,9 +27,12 @@ final class RelaySession: Sendable {
 /// URLSession can't be told which IP version to use. A session that goes through this relay
 /// (`session()`) reaches YouTube over IPv4, while every other request keeps the system's
 /// choice, which on a dual-stack network is usually IPv6. Only YouTube's hosts are relayed.
-final class IPv4Relay: @unchecked Sendable {
+public final class IPv4Relay: @unchecked Sendable {
 
-    static let allowedHostSuffixes = [".youtube.com", ".googleapis.com"]
+    /// For the stream servers, where a connection that breaks must not take player requests with it.
+    public static let streams = IPv4Relay()
+
+    static let allowedHostSuffixes = [".youtube.com", ".googleapis.com", ".googlevideo.com"]
 
     private let lock = NSLock()
     private var listener: NWListener?
@@ -35,7 +42,7 @@ final class IPv4Relay: @unchecked Sendable {
 
     /// A session whose requests go through the relay, started on first use and again after
     /// the listener died (`reset`). Nil when the relay can't listen.
-    func session(configuration: URLSessionConfiguration) async -> RelaySession? {
+    public func session(configuration: URLSessionConfiguration) async -> RelaySession? {
         let (session, start): (RelaySession?, Task<RelaySession?, Never>?) = lock.withLock {
             if let relaySession { return (relaySession, nil) }
             if let starting { return (nil, starting) }
@@ -48,7 +55,7 @@ final class IPv4Relay: @unchecked Sendable {
     }
 
     /// Stops the listener and its session; the next `session` starts new ones.
-    func reset() {
+    public func reset() {
         let listener = lock.withLock {
             defer {
                 self.listener = nil

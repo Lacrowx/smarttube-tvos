@@ -41,7 +41,10 @@ final class PlaybackCheckModel {
                 { try await api.fetchPlayerInfo(videoId: $0, client: .iOSProducer) },
             ],
             usesIPv4: { await api.playerRequestsUseIPv4() },
-            signedInStreams: signedIn ? Self.signedInStreams(api: api) : nil)
+            signedInStreams: signedIn ? Self.signedInStreams(api: api) : nil,
+            download: {
+                await PlaybackCheck.Network.measureDownload($0, overIPv4: await api.playsOnlyOverIPv4($0))
+            })
         // Holds the model only weakly, so leaving the page can release it.
         networkCheck = Task { [weak self] in
             let findings = await check.run()

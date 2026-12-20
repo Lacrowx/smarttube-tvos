@@ -4,7 +4,7 @@
 /// On the way it filters the multivariant playlist to the allowed codecs and height, keeps
 /// the original-audio variants, adds the scrub-preview track and fills in missing segment
 /// durations. Media segments are not proxied: AVPlayer fetches them itself, the preview track's
-/// once their turn comes (`ScrubPreviews`).
+/// once their turn comes (`ScrubPreviews`), or from `IPv4StreamServer` where it can't.
 
 import AVFoundation
 import Foundation
@@ -42,6 +42,8 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     /// The filter runs only when `allowedVideoCodecs` is set; `maximumVideoHeight` is optional.
     let maximumVideoHeight: Int?
     let allowedVideoCodecs: [String]?
+    /// Serves the media segments; nil when AVPlayer loads them itself.
+    private let segmentServer: IPv4StreamServer?
     private let lock = NSLock()
     private var _lastMultivariantManifest: String?
     /// The master manifest as handed to AVFoundation (after filtering) — Stats for Nerds
@@ -53,8 +55,10 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     init(
         ua: String,
         maximumVideoHeight: Int? = nil,
-        allowedVideoCodecs: [String]? = nil
+        allowedVideoCodecs: [String]? = nil,
+        segmentServer: IPv4StreamServer? = nil
     ) {
+        self.segmentServer = segmentServer
         self.ua = ua
         self.maximumVideoHeight = maximumVideoHeight
         self.allowedVideoCodecs = allowedVideoCodecs
@@ -73,7 +77,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             return false
         }
         if let segment = ScrubPreviews.segment(of: realURL) {
-            previewSegments.redirect(loadingRequest, to: segment)
+            previewSegments.redirect(loadingRequest, to: segmentServer?.address(of: segment) ?? segment)
             return true
         }
 
@@ -190,7 +194,9 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         let withPreviews = ScrubPreviews.added(toMultivariant: playlist, scheme: proxyScheme)
         let rewritten = rewritePlaylist(withPreviews, baseURL: url)
         let rerouted = StreamHosts.shared.reroute(playlist: rewritten)
-        guard ScrubPreviews.variant(of: url) != nil else { return rerouted }
+        guard ScrubPreviews.variant(of: url) != nil else {
+            return segmentServer?.localized(playlist: rerouted) ?? rerouted
+        }
         return ScrubPreviews.keyframePlaylist(fromMedia: rerouted, scheme: proxyScheme)
     }
 

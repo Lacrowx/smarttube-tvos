@@ -136,7 +136,7 @@ final class PlaybackSession {
 
     /// The stream whose item the player got last, also while audio-only plays over it.
     @ObservationIgnored var stream: PreparedStream? {
-        didSet { if oldValue !== stream { oldValue?.helper?.stop() } }
+        didSet { if oldValue?.helper !== stream?.helper { oldValue?.helper?.stop() } }
     }
     /// True from when a quality-change replaceCurrentItem fires until readyToPlay is
     /// handled. The time observer skips currentTime updates during this window so the

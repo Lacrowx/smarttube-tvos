@@ -32,6 +32,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
 
     private(set) var requests: [String] = []
     private var answers: [String: Result<PlayerInfo, any Error>] = [:]
+    private var isOnlyOverIPv4: @Sendable (URL) -> Bool = { _ in false }
     private var searchVideos: [Video] = []
     private var watchPageEndCards: [EndCard] = []
     private var nextInfo: NextInfo?
@@ -43,6 +44,9 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func answer(_ client: Client, for videoId: String? = nil, with result: Result<PlayerInfo, any Error>) {
         answers[[client.rawValue, videoId].compactMap { $0 }.joined(separator: " ")] = result
     }
+
+    /// The streams AVPlayer can't load itself.
+    func onlyOverIPv4(_ streams: @escaping @Sendable (URL) -> Bool) { isOnlyOverIPv4 = streams }
 
     func answerSearch(with videos: [Video]) { searchVideos = videos }
 
@@ -92,6 +96,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
         await record("search \(query)")
         return VideoGroup(title: query, videos: searchVideos)
     }
+    func playsOnlyOverIPv4(_ stream: URL) -> Bool { isOnlyOverIPv4(stream) }
     func fetchEndCards(videoId: String) throws -> [EndCard] { watchPageEndCards }
     func fetchAuthenticatedTrackingURLs(videoId: String) -> PlaybackTrackingURLs? { nil }
     // swiftlint:disable:next function_parameter_count

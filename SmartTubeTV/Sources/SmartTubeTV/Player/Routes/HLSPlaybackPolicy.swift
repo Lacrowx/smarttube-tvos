@@ -63,14 +63,16 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
     var headers: StreamHeaders { StreamHeaders(userAgent: userAgent, fromYouTubePage: true) }
 
     /// The asset of the playlist at `url`, and the proxy that filters it when only some codecs are
-    /// allowed. Keep the proxy as long as the asset plays: the resource loader holds it weakly.
+    /// allowed, or leads to `segmentServer`. Keep the proxy as long as the asset plays: the
+    /// resource loader holds it weakly.
     @MainActor
-    func makeAsset(url: URL) -> (asset: AVURLAsset, proxy: YTHLSProxyLoader?) {
-        guard let allowedVideoCodecs, let proxyURL = url.proxyURL else {
+    func makeAsset(url: URL, segmentServer: IPv4StreamServer?) -> (asset: AVURLAsset, proxy: YTHLSProxyLoader?) {
+        guard allowedVideoCodecs != nil || segmentServer != nil, let proxyURL = url.proxyURL else {
             return (AVURLAsset(url: url, options: headers.assetOptions), nil)
         }
         let proxy = YTHLSProxyLoader(
-            ua: userAgent, maximumVideoHeight: maximumHeight, allowedVideoCodecs: allowedVideoCodecs)
+            ua: userAgent, maximumVideoHeight: maximumHeight, allowedVideoCodecs: allowedVideoCodecs,
+            segmentServer: segmentServer)
         let asset = AVURLAsset(url: proxyURL, options: headers.assetOptions)
         asset.resourceLoader.setDelegate(proxy, queue: .global(qos: .userInitiated))
         return (asset, proxy)
@@ -79,9 +81,11 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
     /// An asset for an audio rendition playlist of the stream, requested as the stream's own playlists
     /// are, with a proxy of its own: the video item's must outlive a rendition that fails to open.
     @MainActor
-    func makeAudioRenditionAsset(url: URL) -> (asset: AVURLAsset, proxy: YTHLSProxyLoader)? {
+    func makeAudioRenditionAsset(
+        url: URL, segmentServer: IPv4StreamServer?
+    ) -> (asset: AVURLAsset, proxy: YTHLSProxyLoader)? {
         guard let proxyURL = url.proxyURL else { return nil }
-        let proxy = YTHLSProxyLoader(ua: userAgent)
+        let proxy = YTHLSProxyLoader(ua: userAgent, segmentServer: segmentServer)
         let asset = AVURLAsset(url: proxyURL, options: headers.assetOptions)
         asset.resourceLoader.setDelegate(proxy, queue: .global(qos: .userInitiated))
         return (asset, proxy)

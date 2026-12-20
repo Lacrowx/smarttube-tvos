@@ -147,8 +147,10 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
     private let lock = NSLock()
     private var answers: [URL: (status: Int, body: Data)] = [:]
     private var received: [Request] = []
+    private var receivedOverIPv4: [URLRequest] = []
 
     var requests: [Request] { lock.withLock { received } }
+    var requestsOverIPv4: [URLRequest] { lock.withLock { receivedOverIPv4 } }
 
     func answer(_ url: URL, status: Int, with body: Data) { lock.withLock { answers[url] = (status, body) } }
 
@@ -162,6 +164,27 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
             throw URLError(.badServerResponse)
         }
         return (body, response)
+    }
+
+    /// Sends the body in two pieces.
+    func streamOverIPv4(_ request: URLRequest) throws -> StreamedResponse {
+        guard let url = request.url else { throw URLError(.badURL) }
+        let (status, body) = lock.withLock {
+            receivedOverIPv4.append(request)
+            return answers[url] ?? (404, Data())
+        }
+        let fields = ["Content-Type": "video/mp2t", "Content-Length": "\(body.count)"]
+        guard let head = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: fields) else {
+            throw URLError(.badServerResponse)
+        }
+        let half = body.count / 2
+        return StreamedResponse(
+            head: head,
+            body: AsyncThrowingStream { pieces in
+                pieces.yield(body.prefix(half))
+                pieces.yield(body.suffix(from: body.startIndex + half))
+                pieces.finish()
+            })
     }
 }
 

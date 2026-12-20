@@ -35,6 +35,19 @@ struct StreamHostsTests {
         }
     }
 
+    @Test("A URL issued to an IPv4 address, in its path or query")
+    func issuedToIPv4() throws {
+        for (string, expected) in [
+            ("https://rr4---sn-aaaa.googlevideo.com/videoplayback/ip/203.0.113.7/id/x/file/seg.ts", true),
+            ("https://rr4---sn-aaaa.googlevideo.com/videoplayback?itag=401&ip=203.0.113.7", true),
+            ("https://rr4---sn-aaaa.googlevideo.com/videoplayback/ip/2001:db8::7/id/x/file/seg.ts", false),
+            ("https://rr4---sn-aaaa.googlevideo.com/videoplayback?itag=401&ip=2001%3Adb8%3A%3A7", false),
+            (hls, false),
+        ] {
+            #expect(StreamHosts.isIssuedToIPv4(try #require(URL(string: string))) == expected, "\(string)")
+        }
+    }
+
     @Test("Only URLs on a slow host move to their mirror")
     func reroute() throws {
         let hosts = StreamHosts()

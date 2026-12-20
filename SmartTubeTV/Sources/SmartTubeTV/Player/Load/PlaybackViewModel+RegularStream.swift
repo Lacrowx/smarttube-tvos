@@ -18,7 +18,7 @@ extension PlaybackViewModel {
 
     /// Plays `playlist`, the HLS stream of the load's answer `info`.
     func startRegularStream(for load: PlaybackSession, info: PlayerInfo, playlist: URL) async {
-        let stream = RegularRoute(info: info, playlist: playlist).prepare(for: load, in: routeContext)
+        let stream = await RegularRoute(info: info, playlist: playlist).prepare(for: load, in: routeContext)
         let item = stream.item
         let label = stream.route.description
         install(item, for: load) {

@@ -172,6 +172,20 @@ struct IPv4FallbackTests {
         await #expect(throws: APIError.self) { try await api.fetchPlayerInfo(videoId: "v", client: .iOS) }
         #expect(IPv4StubURLProtocol.requests == 0)
     }
+
+    @Test("A stream issued to the IPv4 address needs IPv4 only where the system would take IPv6")
+    func streamOverIPv4() async throws {
+        let api = makeAPI(ipv6: .botCheck, ipv4: .served)
+        let issuedToIPv4 = try #require(
+            URL(string: "https://manifest.googlevideo.com/api/manifest/hls_variant/ip/203.0.113.7/file/index.m3u8"))
+        let issuedToIPv6 = try #require(
+            URL(string: "https://manifest.googlevideo.com/api/manifest/hls_variant/ip/2001:db8::7/file/index.m3u8"))
+        #expect(await api.playsOnlyOverIPv4(issuedToIPv4))
+        #expect(await api.playsOnlyOverIPv4(issuedToIPv6) == false)
+
+        await api.setPathHasIPv6(false)
+        #expect(await api.playsOnlyOverIPv4(issuedToIPv4) == false)
+    }
 }
 
 @Suite("IPv4 relay CONNECT header")
@@ -189,6 +203,9 @@ struct IPv4RelayHeaderTests {
         #expect(
             target("CONNECT youtubei.googleapis.com:443 HTTP/1.1\r\n\r\n")
                 == .target(host: "youtubei.googleapis.com", port: 443))
+        #expect(
+            target("CONNECT rr4---sn-aaaa.googlevideo.com:443 HTTP/1.1\r\n\r\n")
+                == .target(host: "rr4---sn-aaaa.googlevideo.com", port: 443))
     }
 
     @Test("A header without its blank line is read further")

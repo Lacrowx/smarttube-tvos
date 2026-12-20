@@ -1,4 +1,5 @@
 import Foundation
+import SmartTubeCore
 
 /// Which connections a media request goes over.
 enum MediaConnections: Sendable {
@@ -17,6 +18,8 @@ enum MediaConnections: Sendable {
 /// probes, the speed test. What AVPlayer loads doesn't pass here.
 protocol MediaHTTP: Sendable {
     func data(for request: URLRequest, over connections: MediaConnections) async throws -> (Data, URLResponse)
+    /// For what was issued to this network's IPv4 address (`InnerTubeAPI.playsOnlyOverIPv4`).
+    func streamOverIPv4(_ request: URLRequest) async throws -> StreamedResponse
 }
 
 struct URLSessionMediaHTTP: MediaHTTP {
@@ -34,5 +37,22 @@ struct URLSessionMediaHTTP: MediaHTTP {
             defer { session.finishTasksAndInvalidate() }
             return try await session.data(for: request)
         }
+    }
+
+    func streamOverIPv4(_ request: URLRequest) async throws -> StreamedResponse {
+        do {
+            return try await Self.relayed(request)
+        } catch let error where !Task.isCancelled && (error as? URLError)?.code != .timedOut {
+            // The relay may have lost its listener while the app was suspended.
+            IPv4Relay.streams.reset()
+            return try await Self.relayed(request)
+        }
+    }
+
+    private static func relayed(_ request: URLRequest) async throws -> StreamedResponse {
+        guard let session = await IPv4Relay.streams.session(configuration: .ephemeral) else {
+            throw URLError(.cannotConnectToHost)
+        }
+        return try await session.streamedResponse(for: request)
     }
 }

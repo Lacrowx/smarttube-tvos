@@ -7,7 +7,7 @@ private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackViewModel {
     var routeContext: RouteContext {
-        RouteContext(settings: settings, environment: environment, preloadCache: preloadCache)
+        RouteContext(api: api, settings: settings, environment: environment, preloadCache: preloadCache)
     }
 
     /// Plays the first stream of `plan` that works: true once it plays.

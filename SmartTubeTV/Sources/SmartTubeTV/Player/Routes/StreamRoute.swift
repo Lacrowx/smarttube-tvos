@@ -21,6 +21,7 @@ struct StreamUnavailable: Error, CustomStringConvertible {
 
 /// What the routes read besides the load.
 struct RouteContext {
+    let api: any InnerTubeAPIProtocol
     let settings: AppSettings
     let environment: PlaybackEnvironment
     let preloadCache: any PlaybackPreloadCache
@@ -32,6 +33,14 @@ struct RouteContext {
     @MainActor
     func hlsPolicy(of source: FallbackSource) -> HLSPlaybackPolicy {
         .resolve(source: source, isHLS: true, allowsVP9: allowsVP9, allowsHDR: AVPlayer.eligibleForHDRPlayback)
+    }
+
+    /// What loads the segments of `playlist`, played with `policy`; nil when AVPlayer can.
+    @MainActor
+    func segmentServer(for playlist: URL, policy: HLSPlaybackPolicy) async -> IPv4StreamServer? {
+        guard await api.playsOnlyOverIPv4(playlist) else { return nil }
+        let server = IPv4StreamServer(headers: policy.headers, http: environment.http)
+        return await server.start() ? server : nil
     }
 }
 

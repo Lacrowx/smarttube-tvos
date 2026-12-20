@@ -163,4 +163,20 @@ struct LoopbackHLSTests {
         let stale = waiters.unwaited(among: ["v0/5", "v0/6", "v1/9"], keeping: ["v0/6"])
         #expect(stale == ["v1/9"])
     }
+
+    @Test("What a stream server answers is passed on without its other headers")
+    func headerPassedOn() throws {
+        let url = try #require(URL(string: "https://example.invalid/seg.ts"))
+        let response = try #require(
+            HTTPURLResponse(
+                url: url, statusCode: 206, httpVersion: "HTTP/1.1",
+                headerFields: [
+                    "Content-Type": "video/mp2t", "Content-Length": "4", "Content-Range": "bytes 0-3/9",
+                    "Set-Cookie": "a=b",
+                ]))
+        #expect(
+            LoopbackHTTPResponse.header(passingOn: response)
+                == "HTTP/1.1 206 \r\nContent-Type: video/mp2t\r\nContent-Length: 4\r\n"
+                + "Content-Range: bytes 0-3/9\r\nConnection: close\r\n\r\n")
+    }
 }

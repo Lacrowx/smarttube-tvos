@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Loopback HLS server parts
 //
-// The pure parts of the blocked-network WebM server (`WebMRemuxServer` in SmartTubeTV): HTTP
+// The pure parts of the local servers in SmartTubeTV (`WebMRemuxServer`, `IPv4StreamServer`): HTTP
 // request reading, byte ranges, path routing, download partitioning, playlists and the
 // bookkeeping of who waits for a segment download.
 
@@ -87,6 +87,16 @@ public enum LoopbackHTTPResponse {
             + "\(contentRange)Accept-Ranges: bytes\r\nConnection: close\r\n\r\n"
     }
 
+    /// The status line and headers that pass on `response`, whose body follows as it arrives.
+    public static func header(passingOn response: HTTPURLResponse) -> String {
+        let passedOn = ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"]
+        let fields = passedOn.compactMap { name in
+            response.value(forHTTPHeaderField: name).map { "\(name): \($0)\r\n" }
+        }
+        return "HTTP/1.1 \(response.statusCode) \r\n\(fields.joined())Connection: close\r\n\r\n"
+    }
+
+    public static let badGateway = "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     public static let notFound = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 }
 

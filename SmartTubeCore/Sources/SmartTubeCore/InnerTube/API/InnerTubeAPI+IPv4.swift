@@ -7,7 +7,8 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 //
 // YouTube's bot check can hit a network's IPv6 address while its IPv4 address is still served
 // (seen 2026-12-14: every client refused over IPv6, all of them served over IPv4). The stream
-// URLs an IPv4 request gets also play over IPv6, so only the `/player` request needs IPv4.
+// servers then refuse the URLs of most videos over IPv6 too (seen 2026-12-20), so the player
+// loads those over IPv4 as well (`playsOnlyOverIPv4`).
 
 extension InnerTubeAPI {
 
@@ -104,5 +105,11 @@ extension InnerTubeAPI {
     /// Whether player requests go over IPv4 first right now (Settings → Playback Check).
     public func playerRequestsUseIPv4() -> Bool {
         ipv4PreferredUntil.map { $0 > Date() } ?? false
+    }
+
+    /// Whether `stream` was issued to this network's IPv4 address while the system would load it
+    /// over IPv6.
+    public func playsOnlyOverIPv4(_ stream: URL) -> Bool {
+        pathHasIPv6 && pathHasIPv4 && StreamHosts.isIssuedToIPv4(stream)
     }
 }

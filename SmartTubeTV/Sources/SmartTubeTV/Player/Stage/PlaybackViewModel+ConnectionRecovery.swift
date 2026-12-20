@@ -40,8 +40,8 @@ extension PlaybackViewModel {
     /// Called on every time-observer tick: takes a speed reading when one is due and reloads
     /// the video when its connection got stuck.
     func watchConnectionSpeed(now: Date = Date()) {
-        // Only the VP9/AV1/H.264 streams up to 4K; not the local server, live streams or a pause.
-        guard isPlaying, route?.isLocallyServed != true,
+        // Only the VP9/AV1/H.264 streams up to 4K; not a local server's, live streams or a pause.
+        guard isPlaying, route?.isLocallyServed != true, !(session.stream?.helper is IPv4StreamServer),
             route?.isAV1 == true || session.stream?.hls?.servedPlaylist != nil,
             let video = currentVideo, playerInfo?.video.isLive != true, let item = player.currentItem,
             connectionWatch.isDue(item: ObjectIdentifier(item), videoId: video.id, now: now),

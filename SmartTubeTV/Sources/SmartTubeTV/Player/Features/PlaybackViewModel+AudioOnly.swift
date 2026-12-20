@@ -71,7 +71,8 @@ extension PlaybackViewModel {
         // adaptive audio file below takes about a minute per 20 minutes of video to open.
         if let hls = load.stream?.hls, let manifest = hls.servedPlaylist,
             let url = hlsAudioRenditionURL(in: manifest, for: load.audio.selectedAudioTrack),
-            let (asset, proxy) = hls.policy.makeAudioRenditionAsset(url: url)
+            let (asset, proxy) = hls.policy.makeAudioRenditionAsset(
+                url: url, segmentServer: load.stream?.helper as? IPv4StreamServer)
         {
             let stream = AudioOnlyStream(url: url, proxy: proxy)
             if await tryLoadAudio(asset, of: stream, for: load, seekTo: seekTime, liveToggle: liveToggle) { return }
