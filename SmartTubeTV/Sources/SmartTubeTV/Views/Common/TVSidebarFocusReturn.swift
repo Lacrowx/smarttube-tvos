@@ -19,11 +19,14 @@ final class TVSidebarFocusReturn {
 
     /// Takes `UIFocusSystem.didUpdateNotification`.
     func focusDidUpdate(_ note: Notification) {
-        let context = note.userInfo?[UIFocusSystem.focusUpdateContextUserInfoKey] as? UIFocusUpdateContext
-        guard let item = context?.nextFocusedItem else { return }
+        guard let context = note.userInfo?[UIFocusSystem.focusUpdateContextUserInfoKey] as? UIFocusUpdateContext,
+            let item = context.nextFocusedItem
+        else { return }
         let wasInSidebar = isInSidebar
-        // The sidebar's entries are the app's only collection view.
-        isInSidebar = item is UICollectionViewCell
+        // The sidebar's sections are the app's only collection view. The account below them is a
+        // SwiftUI button like any card, but reached only up or down from inside the sidebar.
+        let staysInSidebar = wasInSidebar && !context.focusHeading.isDisjoint(with: [.up, .down])
+        isInSidebar = item is UICollectionViewCell || staysInSidebar
         if wasInSidebar, !isInSidebar { focusedCard?.focus() }
     }
 

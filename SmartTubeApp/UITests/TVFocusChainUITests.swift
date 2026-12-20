@@ -161,6 +161,23 @@ final class TVFocusChainUITests: XCTestCase {
         }
     }
 
+    /// The account below the sections is part of the sidebar: Right from it also returns to the card.
+    func testRightFromTheAccountReturnsToTheSameCard() throws {
+        _ = try moveDownToFirstVideoCard()
+        let card = app.focusedElement(prefix: "video.card.")
+        press(.down, in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "Down reached no card")
+        var before = card.identifier
+        while press(.left, in: app, timeout: 2), card.exists { before = card.identifier }
+        XCTAssertNotNil(app.focusedSidebarSection, "Left did not open the sidebar")
+        let account = app.focusedElement("sidebar.account")
+        for _ in 0..<SidebarSection.allCases.count where !account.exists { press(.down, in: app, timeout: 1) }
+        XCTAssertTrue(account.exists, "Down did not reach the account")
+        remote.press(.right)
+        XCTAssertTrue(app.sidebarItem(.home).waitForNonExistence(timeout: 5), "Right did not close the sidebar")
+        XCTAssertTrue(app.focusedElement(before).waitForExistence(timeout: 5), "Right led to another card")
+    }
+
     /// Add to Home asks where the new row goes; Back adds nothing.
     func testAddToHomeAsksForThePlace() throws {
         _ = try moveDownToFirstVideoCard()
