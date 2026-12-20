@@ -31,6 +31,46 @@ struct PhoneSettingsTests {
         #expect(Set(all.flatMap(\.settings).map(\.id)).count == all.flatMap(\.settings).count)
     }
 
+    /// What no `PhoneSetting` changes. Home's rows and the channel lists have changes of their own; the
+    /// PIN and the phone page itself stay on the TV; the player keeps the others as last used, and no
+    /// screen changes `controlsHideTimeout`.
+    private static let notPhoneSettings: Set<String> = [
+        "tvHomeLayout", "blockedChannels", "sponsorBlockExcludedChannels",
+        "settingsPINHash", "phonePageEnabled",
+        "audioOnlyMode", "preferredCaptionLanguage", "queueShuffleEnabled", "channelPlaybackSpeeds",
+        "controlsHideTimeout",
+    ]
+
+    @Test("Every setting is on the phone page, but those that have a reason not to be")
+    func everySettingIsOnThePhone() {
+        var settings = AppSettings()
+        settings.deArrowEnabled = true
+        let all = PhoneSetting.sections(for: settings) + [PhoneSetting.homeLook(for: settings)]
+        var reached = Set<String>()
+        for setting in all.flatMap(\.settings) {
+            for option in 0..<(setting.options?.count ?? 2) {
+                var changed = settings
+                setting.set(&changed, option)
+                reached.formUnion(Self.properties(changedFrom: settings, to: changed))
+            }
+        }
+        let properties = Set(Mirror(reflecting: settings).children.compactMap(\.label))
+        #expect(properties.subtracting(reached) == Self.notPhoneSettings)
+    }
+
+    /// The names of the properties of `new` whose values differ from `old`'s.
+    private static func properties(changedFrom old: AppSettings, to new: AppSettings) -> Set<String> {
+        let before = Dictionary(
+            uniqueKeysWithValues: Mirror(reflecting: old).children.compactMap { child in
+                child.label.map { ($0, String(describing: child.value)) }
+            })
+        return Set(
+            Mirror(reflecting: new).children.compactMap { child in
+                guard let label = child.label, before[label] != String(describing: child.value) else { return nil }
+                return label
+            })
+    }
+
     @Test("Videos per Line counts a line's cards as the TV does, also when they are compact")
     func videosPerLine() {
         var settings = AppSettings()
