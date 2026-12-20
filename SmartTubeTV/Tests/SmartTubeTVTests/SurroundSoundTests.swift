@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 
@@ -16,9 +17,11 @@ extension CurrentQueueStoreSharedSuites {
         /// A signed-in player whose VisionOS answer has a VP9 HLS stream and whose TV sign-in answer
         /// has VP9 files with stereo sound, and surround sound if `surround`.
         private func player(
-            channels: Int, surround: Bool = true, blocked: Bool = false, codec: AppSettings.TVVideoCodec = .vp9
+            channels: Int, surround: Bool = true, blocked: Bool = false, codec: AppSettings.TVVideoCodec = .vp9,
+            items: Int = 2
         ) async throws -> ScriptedPlayer {
-            let player = ScriptedPlayer(items: [.ready, .ready], decoding: [.vp9], audioChannels: channels)
+            let player = ScriptedPlayer(
+                items: Array(repeating: .ready, count: items), decoding: [.vp9], audioChannels: channels)
             player.vm.settings.tvVideoCodec = codec
             let api = player.api
             let video = try ScriptedMedia.remote("vp9-2160.webm")
@@ -109,6 +112,33 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.blockedNetworkRoute == .vp9(hdr: false))
             #expect(vm.session.stream?.audio?.audioChannels == 6)
             #expect(await tvSignInRequests(of: player) == 1)
+            vm.close()
+        }
+
+        /// The playing item fails as the CDN's refusals make it fail.
+        private func failMidPlay(_ player: ScriptedPlayer) throws {
+            let item = try #require(player.vm.player.currentItem)
+            player.vm.playingItem = item
+            player.vm.currentTime = 7
+            NotificationCenter.default.post(name: AVPlayerItem.failedToPlayToEndTimeNotification, object: item)
+        }
+
+        @Test("Surround sound that fails mid-play again after a reload gives way to the stereo streams")
+        func failsMidPlayTwice() async throws {
+            let player = try await player(channels: 6, items: 4)
+            await play(player)
+            let vm = player.vm
+            let played = player.statuses.items.count
+
+            try failMidPlay(player)
+            _ = try await player.statuses.item(played + 1)
+            await vm.session.exhaustiveRetryTask?.value
+            #expect(vm.route?.description == "TVSignIn/VP9 surround")
+
+            try failMidPlay(player)
+            _ = try await player.statuses.item(played + 2)
+            await vm.session.exhaustiveRetryTask?.value
+            #expect(vm.route?.description == "VisionOS/HLS")
             vm.close()
         }
 

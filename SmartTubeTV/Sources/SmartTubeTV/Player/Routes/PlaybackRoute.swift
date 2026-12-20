@@ -59,6 +59,14 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         }
     }
 
+    /// Whether the stream plays the video's surround sound from the TV sign-in's answer.
+    var playsSurroundSound: Bool {
+        switch stream {
+        case .av1(tvSignIn: .surroundSound), .webM(_, tvSignIn: .surroundSound): true
+        case .regular, .attempt, .av1, .webM: false
+        }
+    }
+
     /// The route shown to the user after a network block; nil when the stream came the normal way.
     var blockedNetworkRoute: BlockedNetworkRoute? {
         switch stream {

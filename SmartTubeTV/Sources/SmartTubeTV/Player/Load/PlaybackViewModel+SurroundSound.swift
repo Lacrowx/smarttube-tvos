@@ -26,6 +26,7 @@ extension PlaybackViewModel {
     /// Plays the video's surround sound from the TV sign-in's answer. False when the video or the
     /// output has none, or its streams don't play: the other answers' streams play then.
     func trySurroundSound(for load: PlaybackSession, order: [AppSettings.TVVideoCodec]) async -> Bool {
+        guard !load.refusesSurroundSound else { return false }
         let fetch = load.surroundSoundFetch ?? (asksForSurroundSound ? surroundSoundFetch(for: load) : nil)
         load.surroundSoundFetch = fetch
         guard let info = await fetch?.value, !Task.isCancelled else { return false }

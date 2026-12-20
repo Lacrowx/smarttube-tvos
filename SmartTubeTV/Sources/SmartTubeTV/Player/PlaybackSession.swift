@@ -193,6 +193,11 @@ final class PlaybackSession {
     /// The clients whose files the CDN kept refusing mid-play, even after a reload with fresh
     /// URLs: the reloads of this load ask the others.
     @ObservationIgnored var refusedSources: Set<FallbackSource> = []
+    /// The video's surround sound failed mid-play once; a second failure sets `refusesSurroundSound`.
+    @ObservationIgnored var surroundSoundFailedMidPlay = false
+    /// The video's surround sound kept failing mid-play, even after a reload: the reloads of this
+    /// load play its stereo streams.
+    @ObservationIgnored var refusesSurroundSound = false
     /// The video's item while the audio-only item plays, to go back to.
     @ObservationIgnored var videoItemBeforeAudioOnly: AVPlayerItem?
 

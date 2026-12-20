@@ -85,7 +85,7 @@ extension PlaybackViewModel {
             load.logStep("\(failure) already reloaded \(reloads) times, leaving it stopped", failed: true)
             return
         }
-        noteMidPlayFailure(of: load.route?.answeringSource, in: load)
+        noteMidPlayFailure(of: load.route, in: load)
         load.logStep("\(failure) reloading where it stopped")
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
@@ -113,9 +113,18 @@ extension PlaybackViewModel {
     }
 
     /// A client's stream failing again after a reload with fresh URLs is refused for the rest of
-    /// the load: some videos' files are refused for a while, and another client's may play.
-    private func noteMidPlayFailure(of source: FallbackSource?, in load: PlaybackSession) {
-        guard let source else { return }
+    /// the load: some videos' files are refused for a while, and another client's may play. So is
+    /// the video's surround sound, whose stereo streams play then.
+    private func noteMidPlayFailure(of route: PlaybackRoute?, in load: PlaybackSession) {
+        if route?.playsSurroundSound == true {
+            if load.surroundSoundFailedMidPlay {
+                load.refusesSurroundSound = true
+                load.logStep("[recovery] surround sound refused again — the reload plays stereo")
+            }
+            load.surroundSoundFailedMidPlay = true
+            return
+        }
+        guard let source = route?.answeringSource else { return }
         if load.sourcesFailedMidPlay.insert(source).inserted { return }
         load.refusedSources.insert(source)
         load.logStep("[recovery] \(source.profile.name) refused again — the reload asks another source")
