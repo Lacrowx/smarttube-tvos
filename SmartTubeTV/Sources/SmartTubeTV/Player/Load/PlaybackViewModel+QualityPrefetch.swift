@@ -69,9 +69,7 @@ extension PlaybackViewModel {
             )?.url,
             let audioURL = info.bestAdaptiveAudioURL
         else { return }
-        let files = CompositionFiles(
-            video: videoURL, audio: audioURL, userAgent: InnerTubeClients.iOS.userAgent, server: load.stream?.ipv4Server
-        )
+        let files = CompositionFiles(playingAnswersVideo: videoURL, audio: audioURL, through: load.stream?.ipv4Server)
         do {
             try await files.loadTracks(timeout: .seconds(60), cached: true, in: environment)
             playerLog.notice("⚡ [prefetch] tracks cached for \(maxH)p: \(files.logDescription)")

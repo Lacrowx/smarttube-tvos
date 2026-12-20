@@ -25,10 +25,7 @@ enum CompositionSwitch {
             self = .stalls
             return
         }
-        // The iOS UA works for Android-signed URLs too; the Android UA caused HTTP 403.
-        self = .files(
-            CompositionFiles(
-                video: video, audio: audio, userAgent: InnerTubeClients.iOS.userAgent, server: server))
+        self = .files(CompositionFiles(playingAnswersVideo: video, audio: audio, through: server))
     }
 
     /// The menu may hold another client's files (SABR, -11828), so one from the answer that plays comes

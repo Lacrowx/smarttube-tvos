@@ -49,4 +49,16 @@ struct CompositionSwitchTests {
         #expect(result(nil, in: try answer([(720, "720?rqh=1")])) == "stalls")
         #expect(result(nil, in: try answer([(720, "720")], audio: "audio?rqh=1")) == "stalls")
     }
+
+    @Test("Through the playing stream's server, the files say the user agent it sends")
+    func serversUserAgent() throws {
+        let server = IPv4StreamServer(headers: StreamHeaders(userAgent: "the route's"), http: ScriptedMediaHTTP())
+        let switched = CompositionSwitch(to: nil, in: try answer([(720, "720")]), prefersH264: true, server: server)
+        guard case .files(let files) = switched else {
+            Issue.record("no files: \(switched)")
+            return
+        }
+        #expect(files.userAgent == "the route's")
+        #expect(files.server === server)
+    }
 }

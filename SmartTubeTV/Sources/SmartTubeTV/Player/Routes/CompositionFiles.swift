@@ -15,6 +15,16 @@ struct CompositionFiles {
     var logDescription: String { "video \(video.logDescription), audio \(audio.logDescription)" }
 }
 
+extension CompositionFiles {
+    /// Other files of the answer that plays. The iOS user agent works for Android-signed URLs too
+    /// (the Android one caused HTTP 403); `server` sends the headers it was made with instead.
+    init(playingAnswersVideo video: URL, audio: URL, through server: IPv4StreamServer?) {
+        self.init(
+            video: video, audio: audio, userAgent: server?.headers.userAgent ?? InnerTubeClients.iOS.userAgent,
+            server: server)
+    }
+}
+
 enum CompositionError: Error, CustomStringConvertible {
     /// Refused, or not there after this long.
     case tracksNotLoaded(Duration)
