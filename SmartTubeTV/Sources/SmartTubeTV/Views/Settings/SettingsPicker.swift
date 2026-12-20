@@ -114,9 +114,7 @@ private struct SettingsChoiceList<SelectionValue: Hashable, Title: View, OptionL
     }
 
     var body: some View {
-        SettingsPageLayout(symbol: category?.symbol) {
-            if let category { Text(category.title) } else { Text("Settings") }
-        } title: {
+        SettingsPageLayout(category: category) {
             title
         } content: {
             Form {

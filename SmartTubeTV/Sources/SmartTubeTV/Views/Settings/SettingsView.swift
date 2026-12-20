@@ -50,7 +50,7 @@ public struct SettingsView: View {
         @Bindable var store = store
         switch route {
         case .category(let category): tvCategoryPage(category)
-        case .homeRows: TVHomeRowsSettingsView()
+        case .homeRows: TVHomeRowsSettingsView().environment(\.settingsCategory, .homeAndFeeds)
         case .choice(let page): page.view.environment(\.settingsCategory, page.category)
         case .channelSwitcher: ChannelSwitcherView()
         case .blockedChannels:
@@ -59,13 +59,17 @@ public struct SettingsView: View {
                 emptyDescription:
                     "Choose \u{201C}Don't Recommend Channel\u{201D} on a video to hide its channel from Home, Subscriptions and Search.",
                 emptySymbol: AppSymbol.blockChannel, footer: "Select a channel to show its videos again.",
-                channels: $store.settings.blockedChannels)
+                channels: $store.settings.blockedChannels
+            )
+            .environment(\.settingsCategory, .homeAndFeeds)
         case .excludedChannels:
             ChannelListSettingsView(
                 title: "Excluded Channels", emptyTitle: "No Excluded Channels",
                 emptyDescription: "Open a channel and select \u{201C}Skip Sponsors: On\u{201D} to add it here.",
                 emptySymbol: AppSymbol.unsubscribe, footer: "Select a channel to skip sponsors on it again.",
-                channels: $store.settings.sponsorBlockExcludedChannels)
+                channels: $store.settings.sponsorBlockExcludedChannels
+            )
+            .environment(\.settingsCategory, .sponsorBlock)
         }
     }
 

@@ -7,20 +7,24 @@ import SwiftUI
 
 struct TVHomeRowsSettingsView: View {
     @Environment(SettingsStore.self) private var store
+    @Environment(\.settingsCategory) private var category
 
     var body: some View {
-        Form {
-            Section {
-                Toggle("Featured Videos", isOn: Bindable(store).settings.tvShowFeatured)
-                    .accessibilityIdentifier(AccessibilityID.settingsShowFeatured)
-                ForEach(HomeRowKind.switchable, id: \.self) { kind in
-                    Toggle(LocalizedStringKey(kind.settingsTitle), isOn: binding(for: kind))
-                        .accessibilityIdentifier(AccessibilityID.settingsHomeRow(kind.rawValue))
+        SettingsPageLayout(category: category) {
+            Text("Home Rows")
+        } content: {
+            Form {
+                Section {
+                    Toggle("Featured Videos", isOn: Bindable(store).settings.tvShowFeatured)
+                        .accessibilityIdentifier(AccessibilityID.settingsShowFeatured)
+                    ForEach(HomeRowKind.switchable, id: \.self) { kind in
+                        Toggle(LocalizedStringKey(kind.settingsTitle), isOn: binding(for: kind))
+                            .accessibilityIdentifier(AccessibilityID.settingsHomeRow(kind.rawValue))
+                    }
                 }
             }
+            .unclippedFocusedRows()
         }
-        .unclippedFocusedRows()
-        .navigationTitle("Home Rows")
     }
 
     private func binding(for kind: HomeRowKind) -> Binding<Bool> {

@@ -200,6 +200,21 @@ struct SettingsPageLayout<Caption: View, Title: View, Content: View>: View {
     }
 }
 
+extension SettingsPageLayout where Caption == Text {
+    /// A page opened from a category's page.
+    init(
+        category: SettingsView.TVCategory?, @ViewBuilder title: () -> Title, @ViewBuilder content: () -> Content
+    ) {
+        self.init(symbol: category?.symbol) {
+            Text(category?.title ?? "Settings")
+        } title: {
+            title()
+        } content: {
+            content()
+        }
+    }
+}
+
 /// Red while unfocused; the system's focused label colour on the white focus platter.
 struct TVDestructiveRowLabel: View {
     let title: LocalizedStringKey

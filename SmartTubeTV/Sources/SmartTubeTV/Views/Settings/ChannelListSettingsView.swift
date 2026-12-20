@@ -15,29 +15,33 @@ struct ChannelListSettingsView: View {
     /// Under the rows: what Select does.
     let footer: LocalizedStringKey
     @Binding var channels: [String: String]
+    @Environment(\.settingsCategory) private var category
 
     var body: some View {
         let sorted = channels.sorted { $0.value.localizedCompare($1.value) == .orderedAscending }
-        List {
-            if sorted.isEmpty {
-                EmptyStateView(symbol: emptySymbol, title: emptyTitle, message: emptyDescription)
-            } else {
-                Section {
-                    ForEach(sorted, id: \.key) { channelId, channelTitle in
-                        Button {
-                            channels.removeValue(forKey: channelId)
-                        } label: {
-                            Text(verbatim: channelTitle.isEmpty ? channelId : channelTitle)  // verbatim: a name
-                                .platterLabelColor()
+        SettingsPageLayout(category: category) {
+            Text(title)
+        } content: {
+            Form {
+                if sorted.isEmpty {
+                    EmptyStateView(symbol: emptySymbol, title: emptyTitle, message: emptyDescription)
+                } else {
+                    Section {
+                        ForEach(sorted, id: \.key) { channelId, channelTitle in
+                            Button {
+                                channels.removeValue(forKey: channelId)
+                            } label: {
+                                Text(verbatim: channelTitle.isEmpty ? channelId : channelTitle)  // verbatim: a name
+                                    .platterLabelColor()
+                            }
+                            .accessibilityIdentifier(AccessibilityID.settingsChannelRow(channelId))
                         }
-                        .accessibilityIdentifier(AccessibilityID.settingsChannelRow(channelId))
+                    } footer: {
+                        Text(footer)
                     }
-                } footer: {
-                    Text(footer)
                 }
             }
+            .unclippedFocusedRows()
         }
-        .unclippedFocusedRows()
-        .navigationTitle(title)
     }
 }
