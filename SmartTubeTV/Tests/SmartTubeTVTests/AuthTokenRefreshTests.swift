@@ -195,6 +195,27 @@ struct AuthTokenRefreshTests {
         #expect(GatedTokenURLProtocol.requestCount == 0)
     }
 
+    @Test("a feed waits for the token of a sign-in that expired while the app was closed")
+    func feedWaitsForTheToken() async throws {
+        let auth = signedInAuth(expiresIn: 0)
+        auth.accessToken = nil
+        let feed = Task { await auth.tokenForFeeds() }
+        try await nextRequest().respond(status: 200, json: freshToken)
+        #expect(await feed.value == "fresh-token")
+        auth.signOut()
+    }
+
+    @Test("without a connection a feed goes on signed out, and the sign-in stays")
+    func feedWithoutAConnection() async throws {
+        let auth = signedInAuth(expiresIn: 0)
+        auth.accessToken = nil
+        let feed = Task { await auth.tokenForFeeds() }
+        try await nextRequest().fail()
+        #expect(await feed.value == nil)
+        #expect(auth.isSignedIn)
+        auth.signOut()
+    }
+
     @Test("refreshes use the OAuth client that issued the token")
     func refreshUsesIssuingClient() async throws {
         let auth = signedInAuth()

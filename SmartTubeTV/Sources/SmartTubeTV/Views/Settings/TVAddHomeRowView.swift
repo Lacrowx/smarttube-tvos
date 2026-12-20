@@ -68,7 +68,7 @@ private struct HomeRowChoices: View {
             }
         }
         .task(id: auth.accessToken) {
-            await vm.updateAuthToken(auth.accessToken)
+            await vm.updateAuthToken(auth.tokenForFeeds())
             if !needsSignIn { vm.loadIfNeeded() }
         }
     }

@@ -127,7 +127,7 @@ struct TVHomeView: View {
             vm.layout = store.settings.tvHomeLayout
             apply(FeedFilter(store.settings, for: .home))
             vm.recommendedAge = store.settings.tvRecommendedAge
-            await vm.updateAuthToken(auth.accessToken)
+            await vm.updateAuthToken(auth.tokenForFeeds())
         }
         // Back from the player or another tab: the app can stay in the foreground for days.
         .onAppear { vm.refreshIfStale() }

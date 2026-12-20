@@ -234,6 +234,13 @@ public final class AuthService {
         return try await sharedRefresh(maxAttempts: 2)
     }
 
+    /// The access token a feed loads with. At the app's start the stored one has often expired: this
+    /// waits for the next one, or the feed would first load signed out. Nil when there is none to get.
+    public func tokenForFeeds() async -> String? {
+        guard isSignedIn, accessToken == nil else { return accessToken }
+        return try? await sharedRefresh(maxAttempts: 1)
+    }
+
     // MARK: - Proactive token refresh
 
     /// Schedules a background Task that sleeps until 5 minutes before expiry, then refreshes.

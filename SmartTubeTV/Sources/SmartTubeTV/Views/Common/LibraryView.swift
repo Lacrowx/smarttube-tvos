@@ -140,7 +140,7 @@ struct LibraryView: View {
         }
         // Signing in or out reloads; the first time, this is the first load.
         .task(id: auth.accessToken) {
-            await vm.updateAuthToken(auth.accessToken)
+            await vm.updateAuthToken(auth.tokenForFeeds())
             vm.loadIfNeeded()
         }
         .onChange(of: player?.video) { old, new in
