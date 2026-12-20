@@ -48,6 +48,7 @@ struct SidebarSample: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(entries) { line($0, mark: mark) }
+                        label(.settings)
                         if !pinned.isEmpty {
                             Text("Pinned")
                                 .font(.system(size: 17, weight: .semibold))
@@ -56,8 +57,6 @@ struct SidebarSample: View {
                                 .padding(.top, 14)
                             ForEach(pinned) { line($0, mark: mark) }
                         }
-                        // Settings is in a section of its own, always last.
-                        label(.settings).padding(.top, 10)
                     }
                     .padding(.vertical, 10)
                 }

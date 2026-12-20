@@ -75,7 +75,8 @@ enum AppSection: Hashable {
 
 // MARK: - MainTVTabView  (tvOS)
 // The system sidebar: it opens from the left edge and closes to a label while focus is in the page.
-// Its entries are the viewer's (Settings › Interface › Sidebar), and Settings is always last.
+// Its entries are the viewer's (Settings › Interface › Sidebar); Settings is always there, after them
+// and above the Pinned heading.
 // Each section contains a NavigationStack so drill-down is available within it.
 
 struct MainTVTabView: View {
@@ -101,14 +102,12 @@ struct MainTVTabView: View {
     var body: some View {
         TabView(selection: selection) {
             ForEach(sidebar.entries, id: \.self) { tab($0) }
+            // With the app's pages: the pinned entries' heading would take it in if it came after them.
+            tab(.settings)
             if !sidebar.pinned.isEmpty {
                 TabSection("Pinned") {
                     ForEach(sidebar.pinned, id: \.self) { tab($0) }
                 }
-            }
-            // In a section of its own: the sidebar lists tabs outside any section first.
-            TabSection {
-                tab(.settings)
             }
         }
         .tabViewStyle(.sidebarAdaptable)

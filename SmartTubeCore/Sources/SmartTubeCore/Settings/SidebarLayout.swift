@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - SidebarEntry
 
-/// One of the app's pages in the tvOS sidebar. Settings is always there, last, so it isn't one.
+/// One of the app's pages in the tvOS sidebar. Settings is always there, so it isn't one.
 public enum SidebarEntryKind: String, CaseIterable, Codable, Sendable {
     case home, search, subscriptions, history, playlists, channels
 }

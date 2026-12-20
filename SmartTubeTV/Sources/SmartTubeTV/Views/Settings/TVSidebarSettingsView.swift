@@ -4,7 +4,8 @@ import SwiftUI
 // MARK: - TVSidebarSettingsView
 //
 // Settings › Interface › Sidebar: the sidebar's entries in the viewer's order (`RowLayoutEditor`), and
-// the channels, playlists and videos pinned to it. Settings itself is always there, last.
+// the channels, playlists and videos pinned to it. Settings itself is always there, above the Pinned
+// heading.
 
 struct TVSidebarSettingsView: View {
     @Environment(SettingsStore.self) private var store
