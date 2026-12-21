@@ -39,11 +39,12 @@ extension WebMRemuxServer {
         let expected = end.map { Int($0 - start + 1) }
         func tryOnce(_ remaining: Duration) async -> (value: [UInt8]?, retry: Bool) {
             var request = URLRequest(
-                url: url, timeoutInterval: FreshURLRetry.requestTimeout(remaining: remaining, cap: 30))
+                url: StreamHosts.shared.reroute(url),
+                timeoutInterval: FreshURLRetry.requestTimeout(remaining: remaining, cap: 30))
             request.setHeaders(StreamHeaders(userAgent: client.userAgent))
             request.setValue("bytes=\(start)-" + (end.map(String.init) ?? ""), forHTTPHeaderField: "Range")
             do {
-                let (data, response) = try await client.http.data(for: request, over: .shared)
+                let (data, response) = try await client.http.data(for: request, over: client.connections)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 guard status == 206 else { return (nil, FreshURLRetry.isRetryable(status: status, error: nil)) }
                 if let expected, exact ? data.count != expected : data.count > expected {

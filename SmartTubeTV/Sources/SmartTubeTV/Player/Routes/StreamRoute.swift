@@ -67,7 +67,11 @@ final class PreparedStream {
     var ipv4Server: IPv4StreamServer? { helper as? IPv4StreamServer }
     /// Also when a playlist loader holds the server (AV1), which `ipv4Server` leaves out: a stream
     /// that took it over would lose it once the loader stops.
-    var loadsOverIPv4: Bool { ipv4Server != nil || (helper as? InMemoryPlaylistLoader)?.segmentServer != nil }
+    var loadsOverIPv4: Bool {
+        ipv4Server != nil || (helper as? InMemoryPlaylistLoader)?.segmentServer != nil
+            || remuxServer?.client.connections == .ipv4
+    }
+    var remuxServer: WebMRemuxServer? { helper as? WebMRemuxServer }
     /// The item itself starts at the load's resume position, so nothing seeks there afterwards.
     let startsAtResumePosition: Bool
 

@@ -44,19 +44,30 @@ extension PlaybackViewModel {
             connectionWatch.isDue(item: ObjectIdentifier(item), videoId: video.id, now: now),
             let events = item.accessLog()?.events
         else { return }
-        let reading = ThroughputDropDetector.Reading(
-            bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
-            transferSeconds: events.reduce(0) { $0 + max(0, $1.transferDuration) },
-            playingBitrate: events.last?.indicatedBitrate ?? 0)
+        let playingBitrate = events.last?.indicatedBitrate ?? 0
+        let reading =
+            if let downloads = session.stream?.remuxServer?.downloads {
+                ThroughputDropDetector.Reading(
+                    bytes: downloads.bytes, transferSeconds: downloads.seconds, playingBitrate: playingBitrate)
+            } else {
+                ThroughputDropDetector.Reading(
+                    bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
+                    transferSeconds: events.reduce(0) { $0 + max(0, $1.transferDuration) },
+                    playingBitrate: playingBitrate)
+            }
         recoverIfStuckSlow(after: reading, of: item, for: session, now: now)
     }
 
     /// Only the VP9/AV1/H.264 streams up to 4K, also those loaded over IPv4 (`IPv4StreamServer`, which
-    /// passes the bytes on as they arrive, so the item's speed is still the connection's); not the
-    /// WebM remux or live streams.
+    /// passes the bytes on as they arrive, so the item's speed is still the connection's); not live
+    /// streams.
     var watchesConnectionSpeed: Bool {
-        route?.isLocallyServed != true && (route?.isAV1 == true || session.stream?.hls?.servedPlaylist != nil)
+        (playsSeparateFiles(session) || session.stream?.hls?.servedPlaylist != nil)
             && playerInfo?.video.isLive != true
+    }
+
+    private func playsSeparateFiles(_ load: PlaybackSession) -> Bool {
+        load.route?.isAV1 == true || load.route?.isLocallyServed == true
     }
 
     /// Reloads the load's video when its `item`'s next `reading` shows that the connection got stuck.
@@ -102,7 +113,7 @@ extension PlaybackViewModel {
 
     /// A media file of the stream playing now, on the server it comes from.
     private func currentStreamFileURL(of load: PlaybackSession) async -> URL? {
-        if load.route?.isAV1 == true { return load.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
+        if playsSeparateFiles(load) { return load.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
         guard let variant = load.quality.hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
         var request = URLRequest(url: variant, timeoutInterval: 8)
         request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))

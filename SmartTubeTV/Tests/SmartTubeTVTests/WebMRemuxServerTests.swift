@@ -12,7 +12,9 @@ import Testing
 @Suite("WebM remux server resources")
 struct WebMRemuxServerTests {
 
-    private func server() -> WebMRemuxServer {
+    private func server(
+        video: URL = URL(string: "https://example.invalid/video")!, http: any MediaHTTP = ScriptedMediaHTTP()
+    ) -> WebMRemuxServer {
         var index = WebMIndex()
         index.segmentDataStart = 40
         index.durationMs = 9000
@@ -24,7 +26,7 @@ struct WebMRemuxServerTests {
             url: URL(string: "https://example.invalid/video"), bitrate: 16_000)
         let configuration = VP9Configuration(index: index, hdr: false)
         let variant = WebMRemuxServer.Variant(
-            format: format, url: URL(string: "https://example.invalid/video")!, index: index,
+            format: format, url: video, index: index,
             configuration: configuration, initSegment: [1, 2, 3], segments: index.segments)
         let audioIndex = DASHSegmentIndex(
             initLength: 10, segments: [DASHSegmentIndex.Segment(offset: 10, length: 500, duration: 5)])
@@ -32,7 +34,7 @@ struct WebMRemuxServerTests {
             variants: [variant],
             audio: WebMRemuxServer.Audio(
                 url: URL(string: "https://example.invalid/audio")!, index: audioIndex, codec: "mp4a.40.2"),
-            userAgent: "test")
+            userAgent: "test", http: http)
     }
 
     @Test func servesThePrecomputedPlaylists() async throws {
@@ -59,5 +61,23 @@ struct WebMRemuxServerTests {
     @Test(arguments: ["/v1/video.m3u8", "/v1/init.mp4", "/v0/2.m4s", "/nothing", "/v0/video.m3u8/x"])
     func unknownPathsAreNotFound(path: String) async {
         #expect(await server().resource(path) == nil)
+    }
+
+    @Test("Downloaded segments count towards the connection's speed, and come from the faster server")
+    func measuresDownloads() async throws {
+        let id = UUID().uuidString.prefix(8).lowercased()
+        let path = "googlevideo.com/videoplayback/mn/sn-\(id)a,sn-\(id)b/mvi/4/fvip/3/video.webm"
+        let file = try #require(URL(string: "https://rr4---sn-\(id)a.\(path)"))
+        let mirror = try #require(URL(string: "https://rr3---sn-\(id)b.\(path)"))
+        let http = ScriptedMediaHTTP()
+        http.answer(mirror, status: 206, with: Data(count: 1000))
+        StreamHosts.shared.markSlow(try #require(file.host()))
+        let server = server(video: file, http: http)
+
+        _ = await server.resource("/v0/0.m4s")
+
+        #expect(http.requests.first?.url == mirror)
+        #expect(server.downloads.bytes == 1000)
+        #expect(server.downloads.seconds > 0)
     }
 }

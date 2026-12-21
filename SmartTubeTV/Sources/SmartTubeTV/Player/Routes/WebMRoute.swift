@@ -29,8 +29,11 @@ struct WebMRoute: StreamRoute {
     }
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
-        let client = WebMRemuxServer.Client(
+        var client = WebMRemuxServer.Client(
             userAgent: InnerTubeClients.MWEB.userAgent, http: context.environment.http)
+        if let video = ladder.first?.url, await context.api.playsOnlyOverIPv4(video) {
+            client.connections = .ipv4
+        }
         // The playlist starts at the resume position (EXT-X-START).
         guard
             let server = await WebMRemuxServer.prepare(ladder: ladder, hdr: hdr, audio: audio, client: client),

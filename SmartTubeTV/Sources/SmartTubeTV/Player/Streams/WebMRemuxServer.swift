@@ -32,6 +32,13 @@ final class WebMRemuxServer: @unchecked Sendable {
     struct Client {
         let userAgent: String
         let http: any MediaHTTP
+        var connections = MediaConnections.shared
+    }
+
+    /// The video segments downloaded so far.
+    struct Downloads {
+        var bytes: Int64 = 0
+        var seconds: Double = 0
     }
 
     struct SegmentKey: Hashable, Sendable {
@@ -42,6 +49,7 @@ final class WebMRemuxServer: @unchecked Sendable {
 
     let variants: [Variant]
     private let audio: Audio
+    /// Downloads the video files.
     let client: Client
     /// Playlists, built once: they never change while the server runs.
     private let mediaPlaylists: [[UInt8]]
@@ -54,17 +62,20 @@ final class WebMRemuxServer: @unchecked Sendable {
     private var waiters = SegmentWaiters<SegmentKey>()
     private var server: LoopbackHTTPServer?
     private var startSeconds: Double?
+    private var finishedDownloads = Downloads()
     private static let cacheLimit = 4
 
     /// Internal (not private) for tests; the app builds servers with `prepare`.
     init(
-        variants: [Variant], audio: Audio, userAgent: String, http: any MediaHTTP = URLSessionMediaHTTP()
+        variants: [Variant], audio: Audio, userAgent: String, http: any MediaHTTP = URLSessionMediaHTTP(),
+        connections: MediaConnections = .shared
     ) {
         self.variants = variants
         self.audio = audio
-        client = Client(userAgent: userAgent, http: http)
+        client = Client(userAgent: userAgent, http: http, connections: connections)
         mediaPlaylists = variants.map { Array(WebMRemuxPlaylists.media(segments: $0.segments).utf8) }
-        audioPlaylist = Array(DASHToHLS.mediaPlaylist(url: audio.url, index: audio.index).utf8)
+        audioPlaylist = Array(
+            DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(audio.url), index: audio.index).utf8)
         multivariantWithoutStart = Self.multivariant(variants: variants, audio: audio)
     }
 
@@ -80,7 +91,9 @@ final class WebMRemuxServer: @unchecked Sendable {
         guard let audioURL = audioFormat.url,
             let audioCodec = DASHToHLS.codecs(fromMimeType: audioFormat.mimeType)
         else { return nil }
-        async let audioIndex = fetchAudioIndex(audioURL, client: client)
+        // The TV sign-in's, while the video files can be another answer's (`Client.connections`).
+        let audioClient = Client(userAgent: client.userAgent, http: client.http)
+        async let audioIndex = fetchAudioIndex(audioURL, client: audioClient)
         let variants = await withTaskGroup(of: Variant?.self) { group in
             for format in ladder {
                 guard let url = format.url else { continue }
@@ -108,7 +121,7 @@ final class WebMRemuxServer: @unchecked Sendable {
         return WebMRemuxServer(
             variants: variants,
             audio: Audio(url: audioURL, index: audioIndex, codec: audioCodec, channels: audioFormat.audioChannels),
-            userAgent: client.userAgent, http: client.http)
+            userAgent: client.userAgent, http: client.http, connections: client.connections)
     }
 
     // MARK: Serving
@@ -240,6 +253,9 @@ final class WebMRemuxServer: @unchecked Sendable {
         Task { _ = await segment(key, waits: false) }
     }
 
+    /// The item's own speed readings would be those of the loopback connection.
+    var downloads: Downloads { lock.withLock { finishedDownloads } }
+
     private func remux(_ key: SegmentKey) async -> [UInt8]? {
         let variant = variants[key.variant]
         let segment = variant.segments[key.number]
@@ -250,6 +266,10 @@ final class WebMRemuxServer: @unchecked Sendable {
         else {
             remuxLog.error("segment \(variant.index.height)p #\(key.number) fetch failed or cancelled")
             return nil
+        }
+        lock.withLock {
+            finishedDownloads.bytes += Int64(data.count)
+            finishedDownloads.seconds += Date().timeIntervalSince(started)
         }
         let frames = variant.index.frames(inClusters: data)
         guard !frames.isEmpty else {
