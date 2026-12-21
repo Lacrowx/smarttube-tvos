@@ -167,4 +167,30 @@ struct StreamPlanTests {
         #expect(plan.routes.isEmpty)
         #expect(plan.leftOut == ["dubbed: the stereo streams have the language menu"])
     }
+
+    @Test("Surround sound takes the regular answer's picture only where that is taller")
+    func surroundSoundWithTallerPicture() throws {
+        var conditions = conditions(hdr: false)
+        conditions.audioChannels = 6
+        func picture(_ regular: [Stream], upTo height: Int? = nil) throws -> [String] {
+            conditions.maximumHeight = height
+            let plan = StreamPlan(
+                surroundSound: try answer([.vp9(1440), .av1(1440), .audio, .surroundAudio]),
+                beside: try answer(regular + [.audio]), codecs: [.av1, .vp9], conditions: conditions)
+            #expect(
+                plan.routes.allSatisfy {
+                    ($0 as? WebMRoute)?.info.surroundSoundFormat(upToChannels: 6) != nil
+                        || ($0 as? AV1Route)?.info.surroundSoundFormat(upToChannels: 6) != nil
+                })
+            return plan.routes.map { route in
+                let info = (route as? WebMRoute)?.info ?? (route as? AV1Route)?.info
+                return "\(route.route) \(info?.formats.map(\.height).max() ?? 0)"
+            }
+        }
+        #expect(try picture([.vp9(2160), .av1(2160)]) == ["TVSignIn/AV1 surround 2160", "TVSignIn/VP9 surround 2160"])
+        #expect(try picture([.vp9(2160)]) == ["TVSignIn/AV1 surround 1440", "TVSignIn/VP9 surround 2160"])
+        #expect(try picture([.vp9(1080)]) == ["TVSignIn/AV1 surround 1440", "TVSignIn/VP9 surround 1440"])
+        #expect(
+            try picture([.vp9(2160)], upTo: 1440) == ["TVSignIn/AV1 surround 1440", "TVSignIn/VP9 surround 1440"])
+    }
 }

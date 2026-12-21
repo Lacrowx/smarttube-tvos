@@ -40,6 +40,13 @@ struct AV1Route: StreamRoute {
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
         let previewFormat = ScrubPreviews.source(among: info.formats)
+        // One server loads all segments. Video files of another answer than the audio's may need it alone.
+        if let video = ladder.first?.url {
+            let videoNeedsIPv4 = await context.api.playsOnlyOverIPv4(video)
+            guard await context.api.playsOnlyOverIPv4(audioURL) == videoNeedsIPv4 else {
+                throw StreamUnavailable("video and audio need different connections")
+            }
+        }
         let segmentServer = await context.streamServer(for: audioURL, headers: Self.headers)
         let indexes = await Self.indexes(
             of: ladder.compactMap(\.url) + [audioURL] + [previewFormat?.url].compactMap(\.self),

@@ -204,6 +204,15 @@ public struct PlayerInfo: Sendable {
     /// Whether there are audio tracks in other languages than the original.
     public var isDubbed: Bool { formats.contains { $0.isPlayableAudio && $0.isOriginalAudio == false } }
 
+    /// A copy with the video files of `other`, another answer for the same video, beside its own audio.
+    public func takingVideoFiles(of other: PlayerInfo) -> PlayerInfo {
+        var paired = self
+        paired.formats =
+            other.formats.filter { $0.mimeType.hasPrefix("video/") }
+            + formats.filter { $0.mimeType.hasPrefix("audio/") }
+        return paired
+    }
+
     /// Original language, channels, bitrate and codec, compared in that order; higher is better.
     /// At the same bitrate Dolby Digital Plus comes before Dolby Digital, as the newer codec:
     /// YouTube serves both as 5.1 at 384 kbit/s.

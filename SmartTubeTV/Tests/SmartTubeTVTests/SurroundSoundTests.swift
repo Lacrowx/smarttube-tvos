@@ -212,5 +212,40 @@ extension CurrentQueueStoreSharedSuites {
                 return
             }
         }
+
+        @Test(
+            "The regular answer's 4K picture plays with the surround sound when the TV sign-in's stops below",
+            arguments: [false, true])
+        func pairedPicture(onlyOverIPv4: Bool) async throws {
+            let player = try await player(channels: 6)
+            let picture = try ScriptedMedia.remote("regular-2160.webm")
+            player.http.answer(picture, status: 206, with: try ScriptedMedia.data("video.webm"))
+            await player.api.onlyOverIPv4 { onlyOverIPv4 && $0 == picture }
+            await player.api.answer(
+                .visionOS, for: videoId,
+                with: ScriptedMedia.answer(
+                    videoId, formats: [ScriptedMedia.video(2160, codec: "video/webm; codecs=\"vp9\"", url: picture)],
+                    hls: try ScriptedMedia.remote("visionos.m3u8")))
+            await player.api.answer(
+                .tvSignIn, for: videoId,
+                with: ScriptedMedia.answer(
+                    videoId,
+                    formats: [
+                        ScriptedMedia.video(
+                            1440, codec: "video/webm; codecs=\"vp9\"", url: try ScriptedMedia.remote("vp9-2160.webm")),
+                        ScriptedMedia.surroundAudio(url: try ScriptedMedia.remote("ec-3.m4a")),
+                    ]))
+            await play(player)
+
+            let stream = try #require(player.vm.session.stream)
+            #expect(stream.route.description == "TVSignIn/VP9 surround")
+            #expect(stream.formats.map(\.url) == [picture])
+            #expect(stream.audio?.audioChannels == 6)
+            #expect(stream.loadsOverIPv4 == onlyOverIPv4)
+            let connections = player.http.requests.filter { $0.url == picture }.map(\.connections)
+            #expect(!connections.isEmpty && connections.allSatisfy { $0 == (onlyOverIPv4 ? .ipv4 : .shared) })
+            #expect(player.vm.watchesConnectionSpeed)
+            player.vm.close()
+        }
     }
 }

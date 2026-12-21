@@ -98,7 +98,12 @@ struct StreamPlan {
     /// The streams of the TV sign-in's answer for its surround sound, in the order of `codecs`, at
     /// any height; none when the answer has no more channels than stereo for the output, or has
     /// dubs: these streams have one language.
-    init(surroundSound info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: Conditions) {
+    /// - Parameter regular: the answer whose stereo streams play otherwise. Its picture goes with the
+    ///   surround sound where it is taller: the CDN refuses some videos' top file from the TV sign-in.
+    init(
+        surroundSound info: PlayerInfo, beside regular: PlayerInfo? = nil, codecs: [AppSettings.TVVideoCodec],
+        conditions: Conditions
+    ) {
         guard info.surroundSoundFormat(upToChannels: conditions.audioChannels) != nil else {
             leftOut.append("no surround sound for \(conditions.audioChannels) channels")
             return
@@ -111,17 +116,32 @@ struct StreamPlan {
         conditions.minimumUHDHeight = 0
         for codec in codecs {
             switch codec {
-            case .av1: add(AV1Route(info, tvSignIn: .surroundSound, conditions: conditions), else: "no AV1")
-            case .vp9:
-                if conditions.allowsHDR {
-                    add(
-                        WebMRoute(info, hdr: true, tvSignIn: .surroundSound, conditions: conditions), else: "no HDR VP9"
-                    )
+            case .av1:
+                let info = Self.withTallerPicture(info, of: regular) {
+                    $0.av1VideoLadder(maximumHeight: conditions.maximumHeight, allowsHDR: conditions.allowsHDR)
                 }
-                add(WebMRoute(info, hdr: false, tvSignIn: .surroundSound, conditions: conditions), else: "no VP9")
+                add(AV1Route(info, tvSignIn: .surroundSound, conditions: conditions), else: "no AV1")
+            case .vp9:
+                for hdr in conditions.allowsHDR ? [true, false] : [false] {
+                    let info = Self.withTallerPicture(info, of: regular) {
+                        $0.vp9VideoLadder(hdr: hdr, maximumHeight: conditions.maximumHeight)
+                    }
+                    add(
+                        WebMRoute(info, hdr: hdr, tvSignIn: .surroundSound, conditions: conditions),
+                        else: hdr ? "no HDR VP9" : "no VP9")
+                }
             case .h264: break
             }
         }
+    }
+
+    /// `info`, with `other`'s video files when its `ladder` reaches higher.
+    private static func withTallerPicture(
+        _ info: PlayerInfo, of other: PlayerInfo?, ladder: (PlayerInfo) -> [VideoFormat]
+    ) -> PlayerInfo {
+        guard let other, let height = ladder(other).first?.height, height > ladder(info).first?.height ?? 0
+        else { return info }
+        return info.takingVideoFiles(of: other)
     }
 
     private mutating func add(_ route: (any StreamRoute)?, else reason: String) {

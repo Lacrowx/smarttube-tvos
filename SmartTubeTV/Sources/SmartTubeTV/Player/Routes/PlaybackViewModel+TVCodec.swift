@@ -71,7 +71,7 @@ extension PlaybackViewModel {
         } else {
             result = await visionOSInfo(for: load)
         }
-        if await trySurroundSound(for: load, order: order) { return true }
+        if await trySurroundSound(for: load, beside: try? result.get(), order: order) { return true }
         let info: PlayerInfo
         switch result {
         case .success(let visionOSInfo):
