@@ -117,7 +117,8 @@ public struct AppSettings: Codable, Equatable {
     public var deArrowThumbnailsEnabled: Bool
 
     // MARK: Phone page
-    /// Serves a page on the local network, for settings, comments and live chat on a phone.
+    /// Serves a page on the local network, for settings, comments and live chat on a phone. Off by
+    /// default: not everyone wants a server on their Apple TV.
     public var phonePageEnabled: Bool
 
     // MARK: Diagnostics
@@ -335,7 +336,7 @@ public struct AppSettings: Codable, Equatable {
         preferredCaptionLanguage = nil
         deArrowEnabled = false
         deArrowThumbnailsEnabled = false
-        phonePageEnabled = true
+        phonePageEnabled = false
         recordsYouTubeAnswers = false
         audioOnlyMode = false
         tvVideoCodec = .vp9

@@ -15,6 +15,7 @@ struct AppSettingsTests {
         #expect(settings.autoplayEnabled)
         #expect(settings.sponsorBlockEnabled)
         #expect(!settings.deArrowEnabled)
+        #expect(!settings.phonePageEnabled)
         #expect(settings.themeName == .system)
         #expect(settings.preferredAudioLanguage == nil)
     }

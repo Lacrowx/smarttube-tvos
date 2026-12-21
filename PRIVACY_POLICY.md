@@ -38,9 +38,10 @@ privacy policies apply to those connections:
 When you press Install Update, the app also looks for atvloadly on your own network and asks it to
 install the update.
 
-While the app is open, it serves a page on your own network, for settings, comments and live chat on
-your phone. It answers only devices that have the key in its QR code. The phone loads the profile
-pictures next to comments from Google. You can turn the page off in Settings › Phone.
+If you turn on Phone Page in Settings › Phone, the app serves a page on your own network while it is
+open, for settings, comments and live chat on your phone. It is off by default. It answers only
+devices that have the key in its QR code. The phone loads the profile pictures next to comments from
+Google.
 
 If you sign in, the app stores the access token it receives from Google on the device so you stay
 signed in. You can sign out in Settings at any time.

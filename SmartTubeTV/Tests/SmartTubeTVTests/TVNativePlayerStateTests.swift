@@ -41,9 +41,9 @@ struct TVNativePlayerStateTests {
             TVNativePlayerState(vm: PlaybackViewModel(), video: PlaybackFixtures.video("v"), settings: settings)
                 .offersPhoneCode
         }
-        #expect(offersPhoneCode())
-        settings.phonePageEnabled = false
         #expect(!offersPhoneCode())
+        settings.phonePageEnabled = true
+        #expect(offersPhoneCode())
     }
 
     @Test("After the player moved on, the menus are the new video's")
