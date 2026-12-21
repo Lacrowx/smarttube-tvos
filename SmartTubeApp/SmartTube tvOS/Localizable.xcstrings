@@ -37677,96 +37677,96 @@
         }
       }
     },
-    "This also removes the Settings PIN and your lists of excluded and blocked channels." : {
+    "This also removes the Settings PIN, your lists of excluded and blocked channels, your Home layout and your sidebar with its pinned entries." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سيؤدي هذا أيضًا إلى إزالة رمز PIN للإعدادات وقائمتي القنوات المستثناة والمحظورة."
+            "value" : "سيؤدي هذا أيضًا إلى إزالة رمز PIN للإعدادات وقائمتي القنوات المستثناة والمحظورة وتخطيط الرئيسية والشريط الجانبي مع عناصره المثبّتة."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dadurch werden auch die PIN der Einstellungen und deine Listen ausgeschlossener und blockierter Kanäle entfernt."
+            "value" : "Dadurch werden auch die PIN der Einstellungen, deine Listen ausgeschlossener und blockierter Kanäle, dein Startseiten-Layout und deine Seitenleiste mit ihren angehefteten Einträgen entfernt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "También se quitarán el PIN de los ajustes y tus listas de canales excluidos y bloqueados."
+            "value" : "También se quitarán el PIN de los ajustes, tus listas de canales excluidos y bloqueados, tu diseño de Inicio y tu barra lateral con sus elementos fijados."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cela supprime aussi le code PIN des réglages et vos listes de chaînes exclues et bloquées."
+            "value" : "Cela supprime aussi le code PIN des réglages, vos listes de chaînes exclues et bloquées, votre disposition de l’accueil et votre barre latérale avec ses éléments épinglés."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इससे सेटिंग का PIN और बाहर किए गए व ब्लॉक किए गए चैनलों की आपकी सूचियाँ भी हट जाएँगी।"
+            "value" : "इससे सेटिंग का PIN, बाहर किए गए व ब्लॉक किए गए चैनलों की आपकी सूचियाँ, आपका होम का लेआउट और पिन की गई प्रविष्टियों सहित आपका साइडबार भी हट जाएगा।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Time se uklanjaju i PIN postavki te vaši popisi isključenih i blokiranih kanala."
+            "value" : "Time se uklanjaju i PIN postavki, vaši popisi isključenih i blokiranih kanala, vaš raspored početne te vaša bočna traka s prikvačenim stavkama."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tindakan ini juga menghapus PIN Pengaturan serta daftar saluran yang dikecualikan dan diblokir."
+            "value" : "Tindakan ini juga menghapus PIN Pengaturan, daftar saluran yang dikecualikan dan diblokir, tata letak Beranda, serta bar samping beserta entri yang disematkan."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verranno rimossi anche il PIN delle impostazioni e i tuoi elenchi di canali esclusi e bloccati."
+            "value" : "Verranno rimossi anche il PIN delle impostazioni, i tuoi elenchi di canali esclusi e bloccati, il tuo layout della Home e la tua barra laterale con le voci fissate."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定のPINと、除外チャンネルおよびブロックしたチャンネルのリストも削除されます。"
+            "value" : "設定のPIN、除外チャンネルおよびブロックしたチャンネルのリスト、ホームのレイアウト、サイドバーとピン留めした項目も削除されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "설정 PIN과 제외된 채널 및 차단된 채널 목록도 삭제됩니다."
+            "value" : "설정 PIN, 제외된 채널 및 차단된 채널 목록, 홈 레이아웃, 고정된 항목을 포함한 사이드바도 삭제됩니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Isso também remove o PIN das Configurações e suas listas de canais excluídos e bloqueados."
+            "value" : "Isso também remove o PIN das Configurações, suas listas de canais excluídos e bloqueados, seu layout do Início e sua barra lateral com os itens fixados."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Также будут удалены PIN-код настроек и ваши списки исключённых и заблокированных каналов."
+            "value" : "Также будут удалены PIN-код настроек, ваши списки исключённых и заблокированных каналов, ваш вид главной и ваше боковое меню с закреплёнными пунктами."
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ово уклања и PIN за подешавања и ваше листе изузетих и блокираних канала."
+            "value" : "Ово уклања и PIN за подешавања, ваше листе изузетих и блокираних канала, ваш распоред почетне и вашу бочну траку са закаченим ставкама."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu işlem Ayarlar PIN'ini ve hariç tutulan ile engellenen kanal listelerinizi de kaldırır."
+            "value" : "Bu işlem Ayarlar PIN'ini, hariç tutulan ile engellenen kanal listelerinizi, Ana Sayfa düzeninizi ve sabitlenen öğeleriyle birlikte kenar çubuğunuzu da kaldırır."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这也会移除设置 PIN 码，以及您的已排除频道和已屏蔽频道列表。"
+            "value" : "这也会移除设置 PIN 码、您的已排除频道和已屏蔽频道列表、首页布局，以及边栏及其已固定的项目。"
           }
         }
       }

@@ -260,7 +260,9 @@ public struct SettingsView: View {
                     Button("Reset All Settings", role: .destructive) { store.reset() }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text("This also removes the Settings PIN and your lists of excluded and blocked channels.")
+                    Text(
+                        "This also removes the Settings PIN, your lists of excluded and blocked channels, your Home layout and your sidebar with its pinned entries."
+                    )
                 }
         } header: {
             Text("About")

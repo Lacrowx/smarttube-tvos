@@ -66,7 +66,9 @@ enum PhonePageDocument {
             "reset": String(localized: "Reset All Settings"),
             "resetQuestion": String(localized: "Reset all settings?"),
             "resetExplanation": String(
-                localized: "This also removes the Settings PIN and your lists of excluded and blocked channels."),
+                localized:
+                    "This also removes the Settings PIN, your lists of excluded and blocked channels, your Home layout and your sidebar with its pinned entries."
+            ),
         ]
     }
 }
