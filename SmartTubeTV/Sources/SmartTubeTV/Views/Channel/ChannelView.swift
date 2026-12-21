@@ -39,6 +39,7 @@ private struct ChannelPage: View {
     @State private var shortsPresentation: ShortsPresentation?
     @State private var filter: ChannelFilter = .all
     @State private var isFollowedLocally = false
+    @State private var compactButtons = false
     @Environment(SettingsStore.self) private var store
     @Environment(AuthService.self) private var auth
     @Environment(SubscriptionStateStore.self) private var subscriptions
@@ -101,10 +102,15 @@ private struct ChannelPage: View {
                     Spacer()
                     if let channel = vm.channel {
                         // In longer languages Add to Home and Add to Sidebar show only their symbols.
+                        // Hidden copies find the line that fits, and one shown line follows them: with
+                        // the shown lines swapped, a label that changed the width took the focus away.
                         ViewThatFits(in: .horizontal) {
-                            channelButtons(channel, compact: false)
-                            channelButtons(channel, compact: true)
+                            channelButtons(channel, compact: false).hidden()
+                                .onAppear { compactButtons = false }
+                            channelButtons(channel, compact: true).hidden()
+                                .onAppear { compactButtons = true }
                         }
+                        .overlay(alignment: .trailing) { channelButtons(channel, compact: compactButtons) }
                     }
                 }
                 .padding(.horizontal)
