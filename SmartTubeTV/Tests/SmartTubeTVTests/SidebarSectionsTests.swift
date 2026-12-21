@@ -96,4 +96,18 @@ struct SidebarSectionsTests {
         for row in layout.rows { layout.setOn(false, for: row.source) }
         #expect(AppSection.open(nil, in: AppSection.sidebar(layout)) == .settings)
     }
+
+    @Test("A page unpinned while it is open and pinned again under a changed name is one entry, still open")
+    func renamedOpenPage() {
+        var settings = AppSettings()
+        settings.setInSidebar(true, channel)
+        let shown = AppSection.sidebar(settings)
+        settings.setInSidebar(false, channel)
+        settings.setInSidebar(true, .channel(id: "UC1", title: "New Name"))
+        let open = AppSection.channel(id: "UC1", title: "One")
+
+        let sidebar = AppSection.sidebar(settings).keeping(open, from: shown)
+        #expect(sidebar.pinned.map(\.title) == ["New Name"])
+        #expect(AppSection.open(open, in: sidebar.all).title == "One")
+    }
 }

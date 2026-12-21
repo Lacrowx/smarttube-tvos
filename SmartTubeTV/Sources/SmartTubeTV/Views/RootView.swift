@@ -73,6 +73,24 @@ enum AppSection: Hashable {
     }
 }
 
+extension AppSection {
+    private var id: String {
+        switch self {
+        case .home: "home"
+        case .search: "search"
+        case .library(let section): "library.\(section.rawValue)"
+        case .settings: "settings"
+        case .channel(let id, _): "channel.\(id)"
+        case .playlist(let id, _): "playlist.\(id)"
+        case .video(let id, _): "video.\(id)"
+        }
+    }
+
+    /// Without the title, which can change while the page is open.
+    static func == (one: AppSection, other: AppSection) -> Bool { one.id == other.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
 // MARK: - MainTVTabView  (tvOS)
 // The system sidebar: it opens from the left edge and closes to a label while focus is in the page.
 // Its entries are the viewer's (Settings › Interface › Sidebar); Settings is always there, after them
@@ -80,7 +98,8 @@ enum AppSection: Hashable {
 // Each section contains a NavigationStack so drill-down is available within it.
 
 struct MainTVTabView: View {
-    /// The section picked last; while it is nil or no longer in the sidebar, the top one is open.
+    /// The section picked last, at first the top one; while it is nil or no longer in the sidebar, the
+    /// top one is open.
     @State private var pickedTab: AppSection?
     /// How often each section was picked in the sidebar: a page reloads or goes to its top then.
     @State private var picks: [AppSection: Int] = [:]
@@ -118,7 +137,11 @@ struct MainTVTabView: View {
         .onChange(of: selectedTab) { old, _ in
             if old == .settings { resetSettings() }
         }
-        .onChange(of: sidebar, initial: true) { _, shown in shownSidebar = shown }
+        .onChange(of: sidebar, initial: true) { _, shown in
+            shownSidebar = shown
+            // Later another entry can come to the top, which must not take over from the open page.
+            if pickedTab == nil { pickedTab = AppSection.open(nil, in: shown.all) }
+        }
         // Whoever opens the app next has to enter the PIN, also when Settings was left open.
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, store.settings.settingsPINHash != nil { resetSettings() }
@@ -138,7 +161,7 @@ struct MainTVTabView: View {
         .onReceive(NotificationCenter.default.publisher(for: .activeChannelDidChange)) { _ in
             // The pages left open are the last channel's.
             paths = [:]
-            pickedTab = nil
+            pickedTab = AppSection.open(nil, in: AppSection.sidebar(store.settings).all)
         }
         #if DEBUG
         // Testing only (no remote in automated runs): `--uitesting-deeplink-video=<id>` opens the player.
