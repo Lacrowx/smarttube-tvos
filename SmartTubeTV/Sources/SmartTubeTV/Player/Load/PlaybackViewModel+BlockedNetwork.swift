@@ -34,8 +34,11 @@ enum TVSignInIdentity: String, CaseIterable, Sendable {
 
     /// Every identity, the one that last got formats first: switching identities means
     /// preparing another player script (a download and a few seconds of parsing).
-    static func order(preferring preferred: TVSignInIdentity) -> [TVSignInIdentity] {
-        [preferred] + allCases.filter { $0 != preferred }
+    /// - Parameter failed: has already been asked for the video, without success.
+    static func order(
+        preferring preferred: TVSignInIdentity, without failed: TVSignInIdentity? = nil
+    ) -> [TVSignInIdentity] {
+        ([preferred] + allCases.filter { $0 != preferred }).filter { $0 != failed }
     }
 }
 
@@ -67,25 +70,31 @@ extension PlaybackViewModel {
         guard hasAuthToken else { return nil }
         // The request for the video's surround sound is this one, when it got an answer.
         var info: PlayerInfo?
+        var failed: TVSignInIdentity?
         switch await load.surroundSoundFetch?.value {
         case .surround(let surroundSound): info = surroundSound
-        case .stereo(let solve): info = await solve()
+        case .stereo(let identity, let solve):
+            info = await solve()
+            failed = identity
+        case .failed(let identity): failed = identity
         case nil: break
         }
         if info == nil, !Task.isCancelled {
-            info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: load.video.id)
+            info = await fetchAdaptivePlayerInfoWithTVSignIn(videoId: load.video.id, without: failed)
         }
         // A cancelled request's nil says nothing about the video.
         if !Task.isCancelled { load.tvSignInAdaptive = TVSignInAnswer(info: info) }
         return info
     }
 
-    private func fetchAdaptivePlayerInfoWithTVSignIn(videoId: String) async -> PlayerInfo? {
+    private func fetchAdaptivePlayerInfoWithTVSignIn(
+        videoId: String, without failed: TVSignInIdentity?
+    ) async -> PlayerInfo? {
         if let prepare = tvSignInFormatsForTesting { return await prepare(videoId) }
         // The second identity is also a second request: some videos' files are all refused for
         // a while, and fresh URLs are sometimes served where the first ones weren't. So an
         // identity whose player script can't be fetched or prepared gives its turn to Samsung.
-        for preferred in TVSignInIdentity.order(preferring: Self.preferredTVSignInIdentity) {
+        for preferred in TVSignInIdentity.order(preferring: Self.preferredTVSignInIdentity, without: failed) {
             let identity = await usableIdentity(preferred)
             if let answer = await unsolvedAnswer(videoId: videoId, as: identity), let info = await solved(answer) {
                 Self.preferredTVSignInIdentity = identity
@@ -96,23 +105,23 @@ extension PlaybackViewModel {
         return nil
     }
 
-    /// The TV sign-in's answer for the video's surround sound. Without surround sound its files
-    /// aren't solved, so the video doesn't wait for the player script. One identity only: another
-    /// would be another request.
-    func fetchSurroundSoundWithTVSignIn(videoId: String) async -> SurroundSoundAnswer? {
-        let listsSurroundSound = { (info: PlayerInfo) in
-            info.formats.contains { $0.isPlayableAudio && ($0.audioChannels ?? 2) > 2 }
+    /// The TV sign-in's answer for the video's surround sound. Without surround sound to play its
+    /// files aren't solved, so the video doesn't wait for the player script. One identity only:
+    /// another would be another request.
+    func fetchSurroundSoundWithTVSignIn(videoId: String) async -> SurroundSoundAnswer {
+        let hasSurroundSound = { (info: PlayerInfo) in
+            !info.isDubbed && info.formats.contains { $0.isPlayableAudio && ($0.audioChannels ?? 2) > 2 }
         }
         if let prepare = tvSignInFormatsForTesting {
-            guard let info = await prepare(videoId) else { return nil }
-            return listsSurroundSound(info) ? .surround(info) : .stereo(solve: { info })
+            guard let info = await prepare(videoId) else { return .failed(.samsung) }
+            return hasSurroundSound(info) ? .surround(info) : .stereo(.samsung, solve: { info })
         }
         let identity = await usableIdentity(Self.preferredTVSignInIdentity)
-        guard let answer = await unsolvedAnswer(videoId: videoId, as: identity) else { return nil }
-        guard listsSurroundSound(answer.info) else {
-            return .stereo(solve: { [weak self] in await self?.solved(answer) })
+        guard let answer = await unsolvedAnswer(videoId: videoId, as: identity) else { return .failed(identity) }
+        guard hasSurroundSound(answer.info) else {
+            return .stereo(identity, solve: { [weak self] in await self?.solved(answer) })
         }
-        return await solved(answer).map { .surround($0) }
+        return await solved(answer).map { .surround($0) } ?? .failed(identity)
     }
 
     /// `preferred`, or Samsung when `preferred`'s player script can't be fetched or prepared.

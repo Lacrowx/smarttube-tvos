@@ -44,4 +44,10 @@ struct TVSignInIdentityTests {
         let checked = PlaybackViewModel.checkedLadder(of: info, decodesAV1: decodesAV1)
         #expect(checked.map(\.url) == [decodesAV1 ? av1.url : vp9.url])
     }
+
+    @Test("An identity that was already asked for the video isn't asked again")
+    func withoutTheFailedOne() {
+        #expect(TVSignInIdentity.order(preferring: .samsung, without: .samsung) == [.downgraded])
+        #expect(TVSignInIdentity.order(preferring: .downgraded, without: .downgraded) == [.samsung])
+    }
 }

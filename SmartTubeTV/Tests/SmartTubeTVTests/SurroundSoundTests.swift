@@ -18,10 +18,11 @@ extension CurrentQueueStoreSharedSuites {
         /// has VP9 files with stereo sound, and surround sound if `surround`.
         private func player(
             channels: Int, surround: Bool = true, blocked: Bool = false, codec: AppSettings.TVVideoCodec = .vp9,
-            items: Int = 2
+            items: Int = 2, passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout]
         ) async throws -> ScriptedPlayer {
             let player = ScriptedPlayer(
-                items: Array(repeating: .ready, count: items), decoding: [.vp9], audioChannels: channels)
+                items: Array(repeating: .ready, count: items), decoding: [.vp9], passing: passing,
+                audioChannels: channels)
             player.vm.settings.tvVideoCodec = codec
             let api = player.api
             let video = try ScriptedMedia.remote("vp9-2160.webm")
@@ -179,6 +180,37 @@ extension CurrentQueueStoreSharedSuites {
             #expect(playlist.contains("CODECS=\"av01.0.12M.08,ec-3\""))
             #expect(stream.audio?.url == surroundSound)
             stream.helper?.stop()
+        }
+
+        @Test("Surround sound that takes too long gives way to the stereo streams, which are ready")
+        func answerTakesTooLong() async throws {
+            let player = try await player(channels: 6, passing: [PlaybackTuning.surroundSoundDeadline])
+            let gate = Gate()
+            await gate.hold("TV sign-in")
+            player.vm.tvSignInFormatsForTesting = { _ in
+                await gate.pass("TV sign-in")
+                return nil
+            }
+            await play(player)
+
+            #expect(player.vm.route?.description == "VisionOS/HLS")
+            await gate.release("TV sign-in")
+            player.vm.close()
+        }
+
+        @Test("A dubbed video's files aren't prepared for its surround sound")
+        func dubbedIsStereo() async throws {
+            let player = try await player(channels: 6)
+            var dub = ScriptedMedia.audio(url: try ScriptedMedia.remote("dub.m4a"))
+            dub.isOriginalAudio = false
+            let formats = [dub, ScriptedMedia.surroundAudio(url: try ScriptedMedia.remote("ec-3.m4a"))]
+            await player.api.answer(.tvSignIn, for: videoId, with: ScriptedMedia.answer(videoId, formats: formats))
+
+            let answer = await player.vm.fetchSurroundSoundWithTVSignIn(videoId: videoId)
+            guard case .stereo = answer else {
+                Issue.record("got \(answer)")
+                return
+            }
         }
     }
 }

@@ -103,7 +103,7 @@ struct StreamPlan {
             leftOut.append("no surround sound for \(conditions.audioChannels) channels")
             return
         }
-        guard !info.formats.contains(where: { $0.isPlayableAudio && $0.isOriginalAudio == false }) else {
+        guard !info.isDubbed else {
             leftOut.append("dubbed: the stereo streams have the language menu")
             return
         }

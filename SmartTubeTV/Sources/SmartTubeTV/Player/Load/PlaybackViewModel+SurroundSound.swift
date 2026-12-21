@@ -10,9 +10,12 @@ import SmartTubeCore
 enum SurroundSoundAnswer: Sendable {
     /// The answer lists surround sound; its files are solved.
     case surround(PlayerInfo)
-    /// The answer has stereo sound only. Its files aren't solved, so the video doesn't wait for the
-    /// player script; after a network block `solve` gets them instead of a second request.
-    case stereo(solve: @MainActor @Sendable () async -> PlayerInfo?)
+    /// The answer has stereo sound only, or is dubbed, which plays in stereo. Its files aren't solved, so
+    /// the video doesn't wait for the player script; after a network block `solve` gets them instead of
+    /// a second request.
+    case stereo(TVSignInIdentity, solve: @MainActor @Sendable () async -> PlayerInfo?)
+    /// `identity` got no answer, or none whose files can be played.
+    case failed(TVSignInIdentity)
 }
 
 extension PlaybackViewModel {
@@ -33,14 +36,44 @@ extension PlaybackViewModel {
     }
 
     /// Plays the video's surround sound from the TV sign-in's answer. False when the video or the
-    /// output has none, or its streams don't play: the other answers' streams play then.
-    func trySurroundSound(for load: PlaybackSession, order: [AppSettings.TVVideoCodec]) async -> Bool {
+    /// output has none, its answer takes too long, or its streams don't play: the other answers'
+    /// streams play then.
+    func trySurroundSound(
+        for load: PlaybackSession, order: [AppSettings.TVVideoCodec]
+    ) async -> Bool {
         guard !load.refusesSurroundSound else { return false }
         let fetch = load.surroundSoundFetch ?? (asksForSurroundSound ? surroundSoundFetch(for: load) : nil)
         load.surroundSoundFetch = fetch
-        guard case .surround(let info)? = await fetch?.value, !Task.isCancelled else { return false }
+        guard let fetch, case .surround(let info)? = await inTime(fetch, for: load), !Task.isCancelled
+        else { return false }
         return await play(
-            StreamPlan(surroundSound: info, codecs: order, conditions: planConditions(for: load)), for: load)
+            StreamPlan(
+                surroundSound: info, codecs: order, conditions: planConditions(for: load)),
+            for: load)
+    }
+
+    /// `fetch`'s answer, or nil once `PlaybackTuning.surroundSoundDeadline` has passed. The fetch goes
+    /// on: after a network block its answer is still needed.
+    private func inTime(
+        _ fetch: Task<SurroundSoundAnswer?, Never>, for load: PlaybackSession
+    ) async -> SurroundSoundAnswer? {
+        let (answers, continuation) = AsyncStream.makeStream(of: SurroundSoundAnswer?.self)
+        let answer = Task {
+            continuation.yield(await fetch.value)
+            continuation.finish()
+        }
+        let deadline = Task { [clock = environment.clock] in
+            await clock.sleep(PlaybackTuning.surroundSoundDeadline)
+            guard !Task.isCancelled else { return }
+            load.logStep("[surround] no answer in time — playing stereo")
+            continuation.finish()
+        }
+        defer {
+            answer.cancel()
+            deadline.cancel()
+        }
+        for await answer in answers { return answer }
+        return nil
     }
 
     private func surroundSoundFetch(for load: PlaybackSession) -> Task<SurroundSoundAnswer?, Never> {
@@ -50,7 +83,7 @@ extension PlaybackViewModel {
             // answer after a block plays surround sound too.
             guard await !preloadCache.isPausedForNetworkBlock else { return nil }
             let answer = await fetchSurroundSoundWithTVSignIn(videoId: load.video.id)
-            let found = if case .surround? = answer { "yes" } else { "none" }
+            let found = if case .surround = answer { "yes" } else { "none" }
             load.logStep("[surround] output of up to \(channels) channels; surround sound: \(found)")
             return answer
         }

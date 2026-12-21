@@ -64,7 +64,6 @@ extension PlaybackViewModel {
         guard !order.isEmpty else { return false }
         // The regular request was already refused; don't send the VisionOS one too.
         if load.signedInWithoutHLS { return await tryUHDWithTVSignIn(for: load, order: order) }
-        if await trySurroundSound(for: load, order: order) { return true }
         // One VisionOS request serves both AV1 and VP9; reuse the one loadAsync started.
         let result: Result<PlayerInfo, any Error>
         if Self.forcesBotCheck {
@@ -72,6 +71,7 @@ extension PlaybackViewModel {
         } else {
             result = await visionOSInfo(for: load)
         }
+        if await trySurroundSound(for: load, order: order) { return true }
         let info: PlayerInfo
         switch result {
         case .success(let visionOSInfo):

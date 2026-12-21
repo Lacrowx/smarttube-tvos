@@ -201,6 +201,9 @@ public struct PlayerInfo: Sendable {
         bestAdaptiveAudioFormat(upToChannels: maximumChannels).flatMap { ($0.audioChannels ?? 2) > 2 ? $0 : nil }
     }
 
+    /// Whether there are audio tracks in other languages than the original.
+    public var isDubbed: Bool { formats.contains { $0.isPlayableAudio && $0.isOriginalAudio == false } }
+
     /// Original language, channels, bitrate and codec, compared in that order; higher is better.
     /// At the same bitrate Dolby Digital Plus comes before Dolby Digital, as the newer codec:
     /// YouTube serves both as 5.1 at 384 kbit/s.
