@@ -189,4 +189,14 @@ struct PhoneSettingsTests {
         try change(#"{"removeChannel":{"list":"blocked","id":"UC1"}}"#, &settings)
         #expect(settings.blockedChannels == ["UC2": "Alpha"])
     }
+
+    @Test("A reset from the phone leaves the phone page as it is", arguments: [true, false])
+    func resetKeepsThePhonePage(isOn: Bool) throws {
+        var settings = AppSettings()
+        settings.phonePageEnabled = isOn
+        settings.surroundSound = false
+        try change(#"{"reset": {}}"#, &settings)
+        #expect(settings.phonePageEnabled == isOn)
+        #expect(settings.surroundSound)
+    }
 }

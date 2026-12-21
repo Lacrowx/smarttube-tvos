@@ -121,10 +121,13 @@ enum PhoneSettingsChange: Decodable {
     case removeChannel(list: ChannelList, id: String)
     case reset
 
-    /// As the TV's Settings change them, so a reset is the store's own.
+    /// As the TV's Settings change them, so a reset is the store's own, but the phone page stays on:
+    /// it would close under whoever pressed the button.
     @MainActor func apply(to store: SettingsStore) {
         guard case .reset = self else { return apply(to: &store.settings) }
+        let phonePageEnabled = store.settings.phonePageEnabled
         store.reset()
+        store.settings.phonePageEnabled = phonePageEnabled
     }
 
     @MainActor private func apply(to settings: inout AppSettings) {
