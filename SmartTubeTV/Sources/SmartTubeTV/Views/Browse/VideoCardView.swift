@@ -151,10 +151,9 @@ public struct VideoCardView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .accessibilityIdentifier("video.card.channelName")
-                Text(metadataLine)
+                VideoMetadataLine(video: video, text: metadataLine)
                     .font(.caption2)
                     .foregroundStyle(metadataStyle)
-                    .lineLimit(1)
             }
             .padding(.horizontal, 2)
             .clearsFocusedCardLift()

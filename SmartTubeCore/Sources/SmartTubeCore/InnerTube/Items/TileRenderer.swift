@@ -64,6 +64,7 @@ struct TileRenderer {
             isShort: isShort(id: id),
             watchProgress: overlays.watchProgress,
             setVideoId: setVideoId,
+            badges: details.compactMap { $0["badge", "metadataBadgeRenderer", "label"].string },
             feedbackPanel: tile.object.flatMap(FeedbackPanelRef.parse(fromTile:))
         )
     }

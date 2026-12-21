@@ -152,10 +152,9 @@ struct TVFeaturedView: View {
                 .font(.title2.weight(.bold))
                 .lineLimit(2)
                 .frame(maxWidth: 1100, alignment: .leading)
-            Text(metadata(video))
+            VideoMetadataLine(video: video, text: metadata(video))
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
             playHint
                 .padding(.top, 16)
         }
