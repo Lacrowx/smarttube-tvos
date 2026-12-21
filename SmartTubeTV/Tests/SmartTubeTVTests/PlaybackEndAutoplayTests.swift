@@ -67,6 +67,23 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.error != nil, "an answer without a stream ends the load")
         }
 
+        @Test("Shuffle picks what autoplay plays: with autoplay off, nothing plays")
+        func shuffleNeedsAutoplay() async {
+            await CurrentQueueStore.shared.clear()
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            vm.settings.loopEnabled = false
+            vm.settings.shuffleEnabled = true
+            vm.settings.autoplayEnabled = false
+            vm.currentVideo = PlaybackFixtures.video("ended")
+            vm.relatedVideos = [PlaybackFixtures.video("recommended")]
+
+            vm.handlePlaybackEnd()
+            await vm.playbackEndTask?.value
+
+            #expect(vm.currentVideo?.id == "ended")
+            #expect(vm.videoEnded)
+        }
+
         @Test("Queue exhausted + autoplay disabled + no related videos → videoEnded becomes true")
         func queueExhaustionWithNoFallbackEndsVideo() async throws {
             await CurrentQueueStore.shared.clear()

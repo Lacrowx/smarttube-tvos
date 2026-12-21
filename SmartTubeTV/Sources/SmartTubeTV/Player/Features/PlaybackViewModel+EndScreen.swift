@@ -31,12 +31,11 @@ extension PlaybackViewModel {
     }
 
     /// The Up Next countdown that will follow the video: only for a recommendation that autoplay
-    /// picks (a queue plays on at once; shuffle and loop don't count down).
+    /// picks (a queue plays on at once; loop doesn't count down).
     private var expectedUpNextSeconds: Int {
         let fromQueue = currentVideo?.isInQueue == true
         let countsDown =
-            settings.autoplayEnabled && !settings.shuffleEnabled && !settings.loopEnabled && !fromQueue
-            && !relatedVideos.isEmpty
+            settings.autoplayEnabled && !settings.loopEnabled && !fromQueue && !relatedVideos.isEmpty
         return countsDown ? upNextCountdownSeconds : 0
     }
 
