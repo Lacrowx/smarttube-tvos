@@ -30,11 +30,8 @@ public final class TVHomeFeedViewModel {
             loadMissingOwnRows()
         }
     }
-    public var hideShorts: Bool { didSet { if hideShorts != oldValue { recompose() } } }
-    /// Channels left out of Home (`AppSettings.blockedChannels`).
-    public var blockedChannelIDs: Set<String> = [] {
-        didSet { if blockedChannelIDs != oldValue { recompose() } }
-    }
+    /// What Home leaves out in every row. The Shorts row goes with Hide Shorts.
+    public var filter: FeedFilter { didSet { if filter != oldValue { recompose() } } }
     /// How old the videos in Recommended for You may be.
     public var recommendedAge = RecommendedAge.anyTime {
         didSet {
@@ -112,13 +109,13 @@ public final class TVHomeFeedViewModel {
     public init(
         api: any InnerTubeAPIProtocol,
         layout: HomeLayout = HomeLayout(),
-        hideShorts: Bool = false,
+        filter: FeedFilter = FeedFilter(),
         localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory
     ) {
         self.api = api
         self.localHistory = localHistory
         self.layout = layout
-        self.hideShorts = hideShorts
+        self.filter = filter
         observeFeedHideNotifications()
     }
 
@@ -320,24 +317,21 @@ public final class TVHomeFeedViewModel {
     // MARK: - Composition
 
     func recompose() {
-        let rows = layout.rows.filter { $0.isOn && !(hideShorts && $0.source == .builtIn(.shorts)) }
-        let ownRowVideos = sources.ownRows.mapValues { row in
-            hideShorts ? row.videos.filter { !$0.isShort } : row.videos
-        }
+        let rows = layout.rows.filter { $0.isOn && !(filter.hidesShorts && $0.source == .builtIn(.shorts)) }
         feed = HomeFeedComposer.compose(
             HomeFeedInput(
                 subscriptions: sources.subscriptions,
                 recommendations: sources.recommendations,
                 historyPickIDs: sources.historyPickIDs,
                 history: sources.history,
-                shorts: hideShorts ? [] : sources.shorts,
+                shorts: sources.shorts,
                 playlists: sources.playlists,
                 isSignedIn: hasAuthToken,
                 showFeatured: showFeatured,
                 rows: rows.map(\.source),
-                ownRowVideos: ownRowVideos,
+                ownRowVideos: sources.ownRows.mapValues(\.videos),
                 recommendedAge: recommendedAge,
-                blockedChannelIDs: blockedChannelIDs))
+                filter: filter))
     }
 
     // MARK: - Feed hiding ("Not interested", "Don't recommend channel")

@@ -48,6 +48,7 @@ struct LockupViewModel {
         let namesChannel = !firstRow.contains(where: Self.isCountsText)
         let counts = rows.dropFirst(namesChannel ? 1 : 0).flatMap(Self.texts)
         let age = counts.first { YouTubeText.relativeDate($0) != nil }.map(YouTubeText.spellingOutRelativeDate)
+        let start = counts.lazy.compactMap(YouTubeText.scheduledDate).first
         let badges = badges
         let images = thumbnail["image"].viewModelImages
         if !isShort, images.hasPortraitImage {
@@ -62,9 +63,10 @@ struct LockupViewModel {
             // "LIVE" and the like are no duration.
             duration: badges.lazy.compactMap { $0.text.flatMap(YouTubeText.duration) }.first,
             viewCount: counts.lazy.compactMap(YouTubeText.viewCount).first,
-            publishedAt: age.flatMap(YouTubeText.relativeDate),
+            publishedAt: start ?? age.flatMap(YouTubeText.relativeDate),
             publishedTimeText: age,
             isLive: badges.contains(where: \.isLive),
+            isUpcoming: start != nil,
             isShort: isShort
         )
     }

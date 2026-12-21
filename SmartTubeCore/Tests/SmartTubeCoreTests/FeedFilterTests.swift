@@ -5,8 +5,7 @@ import Testing
 
 // MARK: - FeedFilterTests
 //
-// `FeedFilter`: each setting leaves out its videos, and each feed follows the settings it
-// followed before the filters were unified.
+// `FeedFilter`: each setting leaves out its videos, and which settings each feed follows.
 
 @Suite("Feed filter")
 struct FeedFilterTests {
@@ -44,16 +43,22 @@ struct FeedFilterTests {
             FeedFilter(blockedChannelIDs: ["UCblocked"]).apply(all).map(\.id) == ["v", "s", "ls", "p", "n"])
     }
 
-    @Test("Search follows every setting")
-    func search() {
-        #expect(FeedFilter(settings(), for: .search).apply(all).map(\.id) == ["v", "n"])
+    @Test(
+        "Search, Library Subscriptions, Home and related videos follow every setting",
+        arguments: [FeedFilter.Feed.search, .subscriptions, .home, .related])
+    func everySetting(feed: FeedFilter.Feed) {
+        #expect(FeedFilter(settings(), for: feed).apply(all).map(\.id) == ["v", "n"])
     }
 
-    @Test("Library Subscriptions and Home: Hide Shorts and blocked channels only")
-    func subscriptionsAndHome() {
-        for feed in [FeedFilter.Feed.subscriptions, .home] {
-            #expect(FeedFilter(settings(), for: feed).apply(all).map(\.id) == ["v", "p", "n"])
-        }
+    @Test(
+        "Hide Live Shorts alone follows Hide Shorts to every feed",
+        arguments: [
+            FeedFilter.Feed.search, .subscriptions, .home, .related, .playlists, .playlist, .channelVideos,
+        ])
+    func liveShortsAlone(feed: FeedFilter.Feed) {
+        var settings = AppSettings()
+        settings.hideLiveShorts = true
+        #expect(FeedFilter(settings, for: feed).apply(all).map(\.id) == ["v", "s", "p", "b", "n"])
     }
 
     @Test("History shows what was watched, whatever the settings")
@@ -61,7 +66,7 @@ struct FeedFilterTests {
         #expect(FeedFilter(settings(), for: .history).apply(all).map(\.id) == all.map(\.id))
     }
 
-    @Test("Playlists and a channel's Videos tab: Hide Shorts only")
+    @Test("Playlists and a channel's Videos tab: no Shorts, but premieres and blocked channels")
     func playlistsAndChannel() {
         for feed in [FeedFilter.Feed.playlists, .playlist, .channelVideos] {
             #expect(FeedFilter(settings(), for: feed).apply(all).map(\.id) == ["v", "p", "b", "n"])

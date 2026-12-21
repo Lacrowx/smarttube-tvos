@@ -62,7 +62,7 @@ struct ThumbnailOverlays {
     private func timeStatus(_ overlay: JSONNode) -> JSONNode { overlay["thumbnailOverlayTimeStatusRenderer"] }
 
     var lengthText: String? { overlays.lazy.compactMap { timeStatus($0)["text"].text }.first }
-    /// The style of the length badge: `DEFAULT`, `LIVE` or `SHORTS`.
+    /// The style of the length badge: `DEFAULT`, `LIVE`, `UPCOMING` or `SHORTS`.
     func hasStyle(_ style: String) -> Bool { overlays.contains { timeStatus($0)["style"].string == style } }
     /// 0…1.
     var watchProgress: Double? {

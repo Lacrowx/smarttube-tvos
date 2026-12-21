@@ -125,7 +125,7 @@ struct TVHomeView: View {
         .task(id: auth.accessToken) {
             vm.showFeatured = store.settings.tvShowFeatured
             vm.layout = store.settings.tvHomeLayout
-            apply(FeedFilter(store.settings, for: .home))
+            vm.filter = FeedFilter(store.settings, for: .home)
             vm.recommendedAge = store.settings.tvRecommendedAge
             await vm.updateAuthToken(auth.tokenForFeeds())
         }
@@ -137,7 +137,7 @@ struct TVHomeView: View {
         }
         .onChange(of: store.settings.tvShowFeatured) { _, show in vm.showFeatured = show }
         .onChange(of: store.settings.tvHomeLayout) { _, layout in vm.layout = layout }
-        .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in apply(filter) }
+        .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in vm.filter = filter }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { vm.refreshIfStale() }
@@ -213,12 +213,6 @@ struct TVHomeView: View {
     private func showLibrary(_ section: LibraryView.LibrarySection) {
         NotificationCenter.default.post(
             name: .tvShowLibrarySection, object: nil, userInfo: ["section": section.rawValue])
-    }
-
-    /// Home leaves out what the filter does row by row (the Shorts row goes with Hide Shorts).
-    private func apply(_ filter: FeedFilter) {
-        vm.hideShorts = filter.hidesShorts
-        vm.blockedChannelIDs = filter.blockedChannelIDs
     }
 
     /// In a playlist's row the rest of the playlist follows, as on its page.

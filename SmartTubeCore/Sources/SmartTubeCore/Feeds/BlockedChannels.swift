@@ -29,11 +29,3 @@ extension Video {
     /// channels can have one name, so it only counts for a video without an ID.
     fileprivate static func matchWithoutChannelID(_ channelTitle: String) -> String { "name:" + channelTitle }
 }
-
-extension Sequence where Element == Video {
-    /// The videos not from one of `channelIDs` (`AppSettings.blockedChannelMatches`).
-    public func excludingChannels(_ channelIDs: Set<String>) -> [Video] {
-        guard !channelIDs.isEmpty else { return Array(self) }
-        return filter { !$0.isFromChannel(in: channelIDs) }
-    }
-}

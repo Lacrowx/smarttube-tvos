@@ -139,7 +139,7 @@ struct HomeFeedComposerTests {
         var input = input(subscriptions: uploads)
         input.rows = [own, .builtIn(.subscriptions)]
         input.ownRowVideos = [own.id: uploads + [video("b1", channel: "blocked")]]
-        input.blockedChannelIDs = ["blocked"]
+        input.filter = FeedFilter(blockedChannelIDs: ["blocked"])
         let feed = HomeFeedComposer.compose(input)
         #expect(feed.rows.map(\.source) == [own, .builtIn(.subscriptions)])
         #expect(feed.rows[0].videos.map(\.id) == ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"])

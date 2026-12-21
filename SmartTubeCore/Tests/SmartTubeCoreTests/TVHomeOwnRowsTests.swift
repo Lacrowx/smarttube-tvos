@@ -160,7 +160,8 @@ struct TVHomeOwnRowsTests {
     func hideShorts() async {
         let mock = mock()
         mock.playlistVideosResult = VideoGroup(videos: [video("p1"), video("short", short: true)])
-        let vm = TVHomeFeedViewModel(api: mock, layout: layout(playlist), hideShorts: true, localHistory: { [] })
+        let vm = TVHomeFeedViewModel(
+            api: mock, layout: layout(playlist), filter: FeedFilter(hidesShorts: true), localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken(nil)
         await waitForTasks { ids(of: playlist, in: vm) != nil }

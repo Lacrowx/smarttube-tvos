@@ -59,7 +59,8 @@ struct TVHomeFeedViewModelTests {
     @Test("Home with everything turned off says so, not that loading failed")
     func everythingOff() async {
         let vm = TVHomeFeedViewModel(
-            api: signedInMock(), layout: HomeLayout(builtInRows: []), hideShorts: true, localHistory: { [] })
+            api: signedInMock(), layout: HomeLayout(builtInRows: []), filter: FeedFilter(hidesShorts: true),
+            localHistory: { [] })
         defer { vm.cancel() }
         vm.showFeatured = false
         #expect(vm.emptyReason == .loading)
@@ -81,7 +82,7 @@ struct TVHomeFeedViewModelTests {
         await settle { vm.feed.rows.contains { $0.kind == .shorts } }
         #expect(vm.feed.rows.map(\.kind) == [.subscriptions, .shorts])
 
-        vm.hideShorts = true
+        vm.filter = FeedFilter(hidesShorts: true)
         #expect(vm.feed.rows.map(\.kind) == [.subscriptions])
     }
 
@@ -123,12 +124,37 @@ struct TVHomeFeedViewModelTests {
 
     @Test("Hide Shorts removes the Shorts row")
     func hideShorts() async {
-        let vm = TVHomeFeedViewModel(api: signedInMock(), hideShorts: true, localHistory: { [] })
+        let vm = TVHomeFeedViewModel(api: signedInMock(), filter: FeedFilter(hidesShorts: true), localHistory: { [] })
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         await settle { vm.feed.rows.contains { $0.kind == .playlists } }
 
         #expect(!vm.feed.rows.contains { $0.kind == .shorts })
+    }
+
+    @Test("Hide Video Premieres and Hide Live Shorts take effect at once, featured videos and own rows included")
+    func hidePremieresAndLiveShorts() async {
+        let mock = signedInMock()
+        let premiere = Video(id: "premiere", title: "p", channelTitle: "sub", isUpcoming: true)
+        let liveShort = Video(id: "live", title: "l", channelTitle: "sub", isLive: true, isShort: true)
+        mock.subscriptionsResult = VideoGroup(
+            title: "Subs", videos: [premiere, liveShort, video("s1", channel: "sub")])
+        mock.playlistVideosResult = VideoGroup(videos: [premiere, liveShort, video("p1")])
+        var layout = HomeLayout()
+        layout.add(.playlist(id: "PL", title: "Mine"))
+        let vm = TVHomeFeedViewModel(api: mock, layout: layout, localHistory: { [] })
+        defer { vm.cancel() }
+        func shown() -> [String] { vm.feed.featured.map(\.video.id) + vm.feed.rows.flatMap(\.videos).map(\.id) }
+        await vm.updateAuthToken("token")
+        await settle { shown().contains("p1") && shown().contains("x1") }
+        #expect(shown().filter { $0 == "premiere" }.count == 2)
+        #expect(shown().filter { $0 == "live" }.count == 2)
+
+        vm.filter = FeedFilter(hidesLiveShorts: true, hidesPremieres: true)
+        #expect(!shown().contains("premiere"))
+        #expect(!shown().contains("live"))
+        #expect(shown().contains("x1"))
+        #expect(shown().contains("p1"))
     }
 
     @Test("Not interested removes the video from the page")

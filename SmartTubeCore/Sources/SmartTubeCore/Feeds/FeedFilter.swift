@@ -8,19 +8,15 @@ import Foundation
 public struct FeedFilter: Equatable, Sendable {
     /// The feeds and the settings each one follows.
     public enum Feed: Sendable {
-        /// Search results: every setting.
-        case search
-        /// Library › Subscriptions: Hide Shorts and blocked channels.
-        case subscriptions
+        /// Search results, Library › Subscriptions and Home: every setting.
+        case search, subscriptions, home
+        /// The player's Related videos, which autoplay picks from: every setting.
+        case related
         /// Library › History: what was watched, as it was; nothing is left out.
         case history
-        /// Library › Playlists, a playlist's videos and a channel's Videos tab: Hide Shorts.
-        /// (A channel's own page shows its videos even when the channel is blocked.)
+        /// Library › Playlists, a playlist's videos and a channel's Videos tab: Hide Shorts and
+        /// Hide Live Shorts. (A channel's own page shows its videos even when the channel is blocked.)
         case playlists, playlist, channelVideos
-        /// Home: Hide Shorts and blocked channels (the Home view model applies them per row).
-        case home
-        /// The player's Related videos, which autoplay picks from: as Home.
-        case related
     }
 
     public var hidesShorts = false
@@ -39,18 +35,15 @@ public struct FeedFilter: Equatable, Sendable {
     }
 
     public init(_ settings: AppSettings, for feed: Feed) {
-        let blocked = settings.blockedChannelMatches
         switch feed {
-        case .search:
+        case .search, .subscriptions, .home, .related:
             self.init(
                 hidesShorts: settings.hideShorts, hidesLiveShorts: settings.hideLiveShorts,
-                hidesPremieres: settings.hideVideoPremieres, blockedChannelIDs: blocked)
-        case .subscriptions, .home, .related:
-            self.init(hidesShorts: settings.hideShorts, blockedChannelIDs: blocked)
+                hidesPremieres: settings.hideVideoPremieres, blockedChannelIDs: settings.blockedChannelMatches)
         case .history:
             self.init()
         case .playlists, .playlist, .channelVideos:
-            self.init(hidesShorts: settings.hideShorts)
+            self.init(hidesShorts: settings.hideShorts, hidesLiveShorts: settings.hideLiveShorts)
         }
     }
 

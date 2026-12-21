@@ -100,8 +100,8 @@ public struct HomeFeedInput: Sendable {
     /// Filters Recommended for You. Not the featured videos, which shouldn't change as more
     /// recommendations load.
     public var recommendedAge: RecommendedAge
-    /// Channels whose videos Home leaves out everywhere (`AppSettings.blockedChannels`).
-    public var blockedChannelIDs: Set<String>
+    /// What Home leaves out everywhere.
+    public var filter: FeedFilter
 
     public init(
         subscriptions: [Video] = [],
@@ -115,7 +115,7 @@ public struct HomeFeedInput: Sendable {
         rows: [HomeRowSource] = HomeRowKind.allCases.map(HomeRowSource.builtIn),
         ownRowVideos: [String: [Video]] = [:],
         recommendedAge: RecommendedAge = .anyTime,
-        blockedChannelIDs: Set<String> = []
+        filter: FeedFilter = FeedFilter()
     ) {
         self.subscriptions = subscriptions
         self.recommendations = recommendations
@@ -128,7 +128,7 @@ public struct HomeFeedInput: Sendable {
         self.rows = rows
         self.ownRowVideos = ownRowVideos
         self.recommendedAge = recommendedAge
-        self.blockedChannelIDs = blockedChannelIDs
+        self.filter = filter
     }
 }
 
@@ -154,11 +154,11 @@ public enum HomeFeedComposer {
 
     public static func compose(_ input: HomeFeedInput) -> HomeFeed {
         var input = input
-        let blocked = input.blockedChannelIDs
-        input.subscriptions = input.subscriptions.excludingChannels(blocked)
-        input.recommendations = input.recommendations.excludingChannels(blocked)
-        input.history = input.history.excludingChannels(blocked)
-        input.shorts = input.shorts.excludingChannels(blocked)
+        let filter = input.filter
+        input.subscriptions = filter.apply(input.subscriptions)
+        input.recommendations = filter.apply(input.recommendations)
+        input.history = filter.apply(input.history)
+        input.shorts = filter.apply(input.shorts)
         var seen = Set<String>()
 
         let signedIn = input.isSignedIn
@@ -237,7 +237,7 @@ public enum HomeFeedComposer {
                 row.videos = videos[kind] ?? []
                 row.isGrid = kind == .recommended && source == sources.last
             case .channel, .playlist, .topic:
-                row.videos = (input.ownRowVideos[source.id] ?? []).excludingChannels(input.blockedChannelIDs)
+                row.videos = input.filter.apply(input.ownRowVideos[source.id] ?? [])
             }
             let isEmpty = row.videos.isEmpty && row.playlists.isEmpty
             return isEmpty && !(source.kind == .recommended && keepsRecommended) ? nil : row
