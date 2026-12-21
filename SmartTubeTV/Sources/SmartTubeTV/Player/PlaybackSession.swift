@@ -138,7 +138,11 @@ final class PlaybackSession {
 
     /// The stream whose item the player got last, also while audio-only plays over it.
     @ObservationIgnored var stream: PreparedStream? {
-        didSet { if oldValue?.helper !== stream?.helper { oldValue?.helper?.stop() } }
+        didSet { stopHelper(of: oldValue) }
+    }
+    /// The progressive file's stream while a better one is tried: its item comes back when that fails.
+    @ObservationIgnored var progressiveStream: PreparedStream? {
+        didSet { stopHelper(of: oldValue) }
     }
     /// True from when a quality-change replaceCurrentItem fires until readyToPlay is
     /// handled. The time observer skips currentTime updates during this window so the
@@ -367,7 +371,15 @@ final class PlaybackSession {
         forgetVisionOSAnswer()
         forgetSurroundSoundAnswer()
         stream = nil
+        progressiveStream = nil
         audioOnlyStream = nil
+    }
+
+    /// Stops what served `stream`, unless one of the load's streams still uses it.
+    private func stopHelper(of stream: PreparedStream?) {
+        guard let helper = stream?.helper, helper !== self.stream?.helper, helper !== progressiveStream?.helper
+        else { return }
+        helper.stop()
     }
 
     /// No new item is on its way any more: a switched item's handlers would restart playback or a

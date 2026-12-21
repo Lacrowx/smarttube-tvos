@@ -139,6 +139,8 @@ extension PlaybackViewModel {
             let vrPos = load.currentTime
             if vrPos > 0.5 { load.savedPositionToRestore = vrPos }
             let progressive = player.currentItem
+            load.progressiveStream = load.stream
+            defer { load.progressiveStream = nil }
             // Keeps the position while the new item loads.
             let hold = beginPositionHold()
             defer { load.endPositionHold(hold) }
@@ -174,6 +176,7 @@ extension PlaybackViewModel {
         let time = progressive.currentTime()
         let position = time.isNumeric ? time.seconds : load.currentTime
         load.logStep("[upgrade] back to the progressive file at \(Int(position))s")
+        load.stream = load.progressiveStream
         // Stopped or suspended meanwhile: the player resumes it, if at all.
         putBack(progressive, at: position, playing: !Task.isCancelled && load.playsAfterQualityChange)
     }
