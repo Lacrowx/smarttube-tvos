@@ -25,7 +25,9 @@ struct CompositionSwitchTests {
     }
 
     private func result(_ format: VideoFormat?, in info: PlayerInfo) -> String {
-        switch CompositionSwitch(to: format, in: info, prefersH264: true, audioChannels: 2, server: nil) {
+        switch CompositionSwitch(
+            to: format, in: info, prefersH264: true, audioChannels: 2, audioLanguage: nil, server: nil)
+        {
         case .files(let files): files.video.lastPathComponent
         case .stalls: "stalls"
         case .missing(let reason): reason
@@ -50,11 +52,27 @@ struct CompositionSwitchTests {
         #expect(result(nil, in: try answer([(720, "720")], audio: "audio?rqh=1")) == "stalls")
     }
 
+    @Test("The files play in the language picked in Settings")
+    func pickedLanguage() throws {
+        var info = try answer([(720, "720")])
+        var dub = ScriptedMedia.audio(url: try ScriptedMedia.remote("dub"))
+        (dub.audioLanguage, dub.isOriginalAudio) = ("de", false)
+        info.formats.append(dub)
+        let switched = CompositionSwitch(
+            to: nil, in: info, prefersH264: true, audioChannels: 2, audioLanguage: "de", server: nil)
+        guard case .files(let files) = switched else {
+            Issue.record("no files: \(switched)")
+            return
+        }
+        #expect(files.audio.lastPathComponent == "dub")
+    }
+
     @Test("Through the playing stream's server, the files say the user agent it sends")
     func serversUserAgent() throws {
         let server = IPv4StreamServer(headers: StreamHeaders(userAgent: "the route's"), http: ScriptedMediaHTTP())
         let switched = CompositionSwitch(
-            to: nil, in: try answer([(720, "720")]), prefersH264: true, audioChannels: 2, server: server)
+            to: nil, in: try answer([(720, "720")]), prefersH264: true, audioChannels: 2, audioLanguage: nil,
+            server: server)
         guard case .files(let files) = switched else {
             Issue.record("no files: \(switched)")
             return

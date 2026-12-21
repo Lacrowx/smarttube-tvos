@@ -69,6 +69,10 @@ extension PlaybackViewModel {
             return
         }
 
+        // Which language to play is known once the video's tracks are.
+        await load.audio.tracksTask?.value
+        guard swapsToAudio(for: load) else { return }
+
         // Attempt 1: the playing HLS stream's audio rendition, which starts within seconds. The
         // adaptive audio file below takes about a minute per 20 minutes of video to open.
         if let hls = load.stream?.hls, let manifest = hls.servedPlaylist,
@@ -83,7 +87,7 @@ extension PlaybackViewModel {
         }
 
         // Attempt 2: iOS client URL (already in memory, zero extra network cost).
-        if let url = info.bestAdaptiveAudioURL {
+        if let url = audioOnlyURL(in: info) {
             let success = await tryLoadAudioURL(
                 url, userAgent: InnerTubeClients.iOS.userAgent, for: load, seekTo: seekTime, liveToggle: liveToggle)
             if success { return }
@@ -93,6 +97,10 @@ extension PlaybackViewModel {
 
         // Attempt 3: android_vr client — no PO Token required for unauthenticated users.
         await retryAudioOnlyWithAndroidVR(for: load, seekTo: seekTime, liveToggle: liveToggle)
+    }
+
+    private func audioOnlyURL(in info: PlayerInfo) -> URL? {
+        info.bestAdaptiveAudioFormat(upToChannels: 2, preferredLanguage: settings.preferredAudioLanguage)?.url
     }
 
     /// Whether the load's swap to audio may still go on: no other load came, and
@@ -220,7 +228,7 @@ extension PlaybackViewModel {
         } else {
             do {
                 let vrInfo = try await api.fetchPlayerInfo(videoId: load.video.id, client: .androidVR)
-                if let url = vrInfo.bestAdaptiveAudioURL, swapsToAudio(for: load) {
+                if let url = audioOnlyURL(in: vrInfo), swapsToAudio(for: load) {
                     let success = await tryLoadAudioURL(
                         url, userAgent: InnerTubeClients.AndroidVR.userAgent, for: load, seekTo: seekTime,
                         liveToggle: liveToggle)

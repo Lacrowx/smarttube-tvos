@@ -49,6 +49,19 @@ struct OriginalAudioFormatTests {
         #expect(PlayerAnswer.isOriginalAudio(JSONNode(["mimeType": "audio/mp4"])) == nil)
     }
 
+    @Test func languageComesFromTheTrackID() {
+        #expect(PlayerAnswer.audioLanguage(JSONNode(["audioTrack": ["id": "en-US.4"]])) == "en-US")
+        #expect(PlayerAnswer.audioLanguage(JSONNode(["audioTrack": ["id": "de.10"]])) == "de")
+        #expect(PlayerAnswer.audioLanguage(JSONNode(["mimeType": "audio/mp4"])) == nil)
+    }
+
+    @Test func audioDescriptionHasNoLanguageToPick() {
+        let byName: [String: Any] = ["audioTrack": ["id": "en.2", "displayName": "English descriptive"]]
+        let byTags: [String: Any] = ["audioTrack": ["id": "en.2"], "xtags": xtags("descriptive")]
+        #expect(PlayerAnswer.audioLanguage(JSONNode(byName)) == nil)
+        #expect(PlayerAnswer.audioLanguage(JSONNode(byTags)) == nil)
+    }
+
     @Test func bestAdaptiveAudioURL_prefersOriginalOverHigherBitrateDub() {
         let dub = VideoFormat(
             label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"mp4a.40.2\"",

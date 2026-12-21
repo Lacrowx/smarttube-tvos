@@ -8,12 +8,13 @@ import Testing
 @Suite("Audio format choice")
 struct AudioFormatChoiceTests {
     private func audio(
-        _ codecs: String, bitrate: Int, path: String, channels: Int? = nil, isOriginal: Bool? = nil
+        _ codecs: String, bitrate: Int, path: String, channels: Int? = nil, isOriginal: Bool? = nil,
+        language: String? = nil
     ) -> VideoFormat {
         VideoFormat(
             label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"\(codecs)\"",
             url: URL(string: "https://example.com/\(path)"), bitrate: bitrate, isOriginalAudio: isOriginal,
-            audioChannels: channels)
+            audioLanguage: language, audioChannels: channels)
     }
 
     /// The audio files of the TV answer for a video with surround sound.
@@ -61,6 +62,23 @@ struct AudioFormatChoiceTests {
         ])
 
         #expect(answer.bestAdaptiveAudioFormat(upToChannels: 6)?.url == URL(string: "https://example.com/ec-3"))
+    }
+
+    @Test(
+        "The language picked in Settings comes first, the original where a video doesn't have it",
+        arguments: [("de", "de"), ("pt-BR", "pt-BR"), ("ja", "original"), (nil, "original")])
+    func preferredLanguage(language: String?, path: String) {
+        let answer = info([
+            audio("mp4a.40.2", bitrate: 160_000, path: "pt-PT", isOriginal: false, language: "pt-PT"),
+            audio("mp4a.40.2", bitrate: 130_000, path: "original", isOriginal: true, language: "en-US"),
+            audio("mp4a.40.5", bitrate: 50_000, path: "de-he", isOriginal: false, language: "de-DE"),
+            audio("mp4a.40.2", bitrate: 130_000, path: "de", isOriginal: false, language: "de-DE"),
+            audio("mp4a.40.2", bitrate: 130_000, path: "pt-BR", isOriginal: false, language: "pt-BR"),
+        ])
+
+        #expect(
+            answer.bestAdaptiveAudioFormat(upToChannels: 2, preferredLanguage: language)?.url
+                == URL(string: "https://example.com/\(path)"))
     }
 
     @Test("The original language comes before more channels")

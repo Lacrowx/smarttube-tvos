@@ -47,7 +47,9 @@ extension AppSettings {
         case sponsorBlockMinSegmentDuration
         case sponsorBlockExcludedChannels
         case blockedChannels
-        case preferredAudioLanguage
+        /// Under a new name: a language saved as `preferredAudioLanguage` hardly ever applied, and would now
+        /// turn on dubs nobody expects.
+        case preferredAudioLanguage = "audioLanguage"
         case preferredCaptionLanguage
         case deArrowEnabled
         case deArrowThumbnailsEnabled

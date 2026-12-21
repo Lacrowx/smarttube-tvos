@@ -59,15 +59,12 @@ extension SettingsView {
         }
     }
 
-    /// Preferred Audio Language choices: `nil` is the system default, "original" the video's
-    /// own track.
-    static let audioLanguageCodes: [String?] = [
-        nil, "en", "es", "fr", "de", "ja", "ko", "pt-BR", "zh-Hans", "original",
-    ]
+    /// Preferred Audio Language choices: `nil` is the video's own track.
+    static let audioLanguageCodes: [String?] = [nil, "en", "es", "fr", "de", "ja", "ko", "pt-BR", "zh-Hans"]
 
     static func audioLanguageName(_ code: String?) -> String {
         switch code {
-        case nil: return String(localized: "System Default")
+        case nil: return String(localized: "Original")
         case "en"?: return String(localized: "English")
         case "es"?: return String(localized: "Spanish")
         case "fr"?: return String(localized: "French")
@@ -76,7 +73,6 @@ extension SettingsView {
         case "ko"?: return String(localized: "Korean")
         case "pt-BR"?: return String(localized: "Portuguese (Brazil)")
         case "zh-Hans"?: return String(localized: "Chinese (Simplified)")
-        case "original"?: return String(localized: "Original Track Only")
         case let other?: return other
         }
     }

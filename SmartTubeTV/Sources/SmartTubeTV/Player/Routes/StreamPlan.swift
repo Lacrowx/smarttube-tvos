@@ -23,6 +23,13 @@ struct StreamPlan {
         var minimumUHDHeight: Int
         /// The most audio channels the output plays (2 for stereo).
         var audioChannels = 2
+        /// The language picked in Settings; nil for the original.
+        var audioLanguage: String?
+
+        /// The audio file for a stream of separate files.
+        func audio(of info: PlayerInfo) -> VideoFormat? {
+            info.bestAdaptiveAudioFormat(upToChannels: audioChannels, preferredLanguage: audioLanguage)
+        }
     }
 
     /// The streams any client's answer can have.
@@ -31,7 +38,7 @@ struct StreamPlan {
         if let playlist = info.hlsURL {
             routes.append(HLSRoute(attempt: attempt.using(.hls), info: info, playlist: playlist))
         }
-        addComposition(of: info, attempt, height: conditions.compositionHeight, audioChannels: conditions.audioChannels)
+        addComposition(of: info, attempt, conditions: conditions)
         if progressive, let file = info.bestMuxedDownloadURL {
             // They serve binary data, which AVPlayer can't open (-11828).
             if file.absoluteString.contains("c=TVHTML5") {
@@ -42,14 +49,11 @@ struct StreamPlan {
         }
     }
 
-    private mutating func addComposition(
-        of info: PlayerInfo, _ attempt: StreamAttempt, height: Int, audioChannels: Int
-    ) {
+    private mutating func addComposition(of info: PlayerInfo, _ attempt: StreamAttempt, conditions: Conditions) {
         // H.264 is preferred because Android-client AV1 needs a proof-of-origin token (HTTP 403).
         let best = PlaybackQualityManager.selectBestVideoFormat(
-            from: info.formats, preferredMaxHeight: height, preferH264: true)
-        guard let video = best?.url, let audio = info.bestAdaptiveAudioFormat(upToChannels: audioChannels)?.url
-        else { return }
+            from: info.formats, preferredMaxHeight: conditions.compositionHeight, preferH264: true)
+        guard let video = best?.url, let audio = conditions.audio(of: info)?.url else { return }
         let composition = CompositionRoute(
             attempt: attempt.using(.composition), info: info, video: video, audio: audio)
         if info.containsSabrFormats {

@@ -107,6 +107,24 @@ struct StreamPlanTests {
         #expect(tried([.av1, .vp9], upTo: 1080) == ["VisionOS/HLS"])
     }
 
+    @Test("Separate files play in the language picked in Settings, else in the original")
+    func audioLanguage() throws {
+        var info = try answer([.h264, .audio, .dubbedAudio])
+        info.formats[1].isOriginalAudio = true
+        info.formats[2].audioLanguage = "de"
+        let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+        func file(in language: String?) -> String? {
+            vm.settings.preferredAudioLanguage = language
+            let plan = StreamPlan(
+                info, StreamAttempt(.iOS, .cascade(pass: 1)), progressive: false,
+                conditions: vm.planConditions(for: vm.session))
+            return plan.routes.lazy.compactMap { $0 as? CompositionRoute }.first?.audio.lastPathComponent
+        }
+        #expect(file(in: "de") == "dub")
+        #expect(file(in: "fr") == "audio")
+        #expect(file(in: nil) == "audio")
+    }
+
     @Test("AV1 that only comes in HDR needs a display that shows it", arguments: [true, false])
     func hdrOnly(displayShowsHDR: Bool) throws {
         let plan = StreamPlan(

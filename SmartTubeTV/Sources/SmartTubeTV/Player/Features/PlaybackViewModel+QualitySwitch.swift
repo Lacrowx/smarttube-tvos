@@ -131,7 +131,7 @@ extension PlaybackViewModel {
         guard let info = load.playerInfo else { return }
         switch CompositionSwitch(
             to: format, in: info, prefersH264: settings.prefersH264Formats, audioChannels: audioChannels,
-            server: load.stream?.ipv4Server)
+            audioLanguage: settings.preferredAudioLanguage, server: load.stream?.ipv4Server)
         {
         case .files(let files):
             await compose(files, of: load, seekTo: time)

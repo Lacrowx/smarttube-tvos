@@ -25,7 +25,7 @@ struct AV1Route: StreamRoute {
         // HDR videos only have 10-bit PQ AV1; those count only when the display can show HDR.
         let ladder = info.av1VideoLadder(maximumHeight: conditions.maximumHeight, allowsHDR: conditions.allowsHDR)
         guard ladder.contains(where: { $0.nominalHeight >= minimumHeight }),
-            let audio = info.bestAdaptiveAudioFormat(upToChannels: conditions.audioChannels),
+            let audio = conditions.audio(of: info),
             let audioURL = audio.url,
             let audioCodec = DASHToHLS.codecs(fromMimeType: audio.mimeType)
         else { return nil }

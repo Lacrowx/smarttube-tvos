@@ -67,7 +67,7 @@ extension PlaybackViewModel {
                 from: info.formats, preferredMaxHeight: maxH,
                 preferH264: settings.prefersH264Formats
             )?.url,
-            let audioURL = info.bestAdaptiveAudioFormat(upToChannels: audioChannels)?.url
+            let audioURL = planConditions(for: load).audio(of: info)?.url
         else { return }
         let files = CompositionFiles(playingAnswersVideo: videoURL, audio: audioURL, through: load.stream?.ipv4Server)
         do {

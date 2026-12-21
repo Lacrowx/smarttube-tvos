@@ -65,7 +65,8 @@ struct PlayerAnswer {
         return VideoFormat(
             label: quality, width: entry["width"].int ?? 0, height: height ?? 0, fps: entry["fps"].int ?? 30,
             mimeType: entry["mimeType"].string ?? "", url: url, bitrate: entry["bitrate"].int,
-            isOriginalAudio: isOriginalAudio(entry), audioChannels: entry["audioChannels"].int,
+            isOriginalAudio: isOriginalAudio(entry), audioLanguage: audioLanguage(entry),
+            audioChannels: entry["audioChannels"].int,
             signatureCipher: url == nil ? SignatureCipher(format: fields) : nil
         )
     }
@@ -81,6 +82,17 @@ struct PlayerAnswer {
         if name.contains("original") || tags.contains("original") { return true }
         if name.contains("dubbed") || tags.contains("dubbed") { return false }
         return track["audioIsDefault"].bool
+    }
+
+    /// The language of the same entry: its `audioTrack` has the ID "en-US.4".
+    static func audioLanguage(_ format: JSONNode) -> String? {
+        let track = format["audioTrack"]
+        let isAudioDescription =
+            track["displayName"].string?.lowercased().contains("descriptive") == true
+            || format["xtags"].string.flatMap(decodedTags)?.contains("descriptive") == true
+        guard !isAudioDescription, let code = track["id"].string?.prefix(while: { $0 != "." }), !code.isEmpty
+        else { return nil }
+        return String(code)
     }
 
     private static func decodedTags(_ xtags: String) -> String? {

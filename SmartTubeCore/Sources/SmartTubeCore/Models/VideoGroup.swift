@@ -118,6 +118,8 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
     /// Audio formats of multi-language videos: `true` for the creator's original track,
     /// `false` for a dub, `nil` when YouTube gives no language info (single-track videos).
     public var isOriginalAudio: Bool?
+    /// Audio formats of multi-language videos: the BCP 47 code of the language; nil for an audio description.
+    public var audioLanguage: String?
     /// Audio formats: how many channels they have (2 for stereo, 6 for 5.1); nil when YouTube doesn't say.
     public var audioChannels: Int?
     /// A format whose URL YouTube sent scrambled (`url` is nil until it's solved, see
@@ -126,7 +128,7 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
 
     public init(
         id: UUID = UUID(), label: String, width: Int, height: Int, fps: Int, mimeType: String, url: URL? = nil,
-        bitrate: Int? = nil, isOriginalAudio: Bool? = nil, audioChannels: Int? = nil,
+        bitrate: Int? = nil, isOriginalAudio: Bool? = nil, audioLanguage: String? = nil, audioChannels: Int? = nil,
         signatureCipher: SignatureCipher? = nil
     ) {
         self.id = id
@@ -138,6 +140,7 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
         self.url = url
         self.bitrate = bitrate
         self.isOriginalAudio = isOriginalAudio
+        self.audioLanguage = audioLanguage
         self.audioChannels = audioChannels
         self.signatureCipher = signatureCipher
     }

@@ -127,6 +127,19 @@ struct AppSettingsMigrationTests {
         #expect(settings.playbackSpeed == 2.0)
     }
 
+    @Test("An audio language saved while it hardly ever applied doesn't turn on dubs; one picked since stays")
+    func audioLanguageStartsAtOriginal() throws {
+        let old = Data(#"{"preferredAudioLanguage": "de", "hideShorts": true}"#.utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: old)
+        #expect(settings.preferredAudioLanguage == nil)
+        #expect(settings.hideShorts)
+
+        var picked = AppSettings()
+        picked.preferredAudioLanguage = "de"
+        let saved = try JSONEncoder().encode(picked)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: saved).preferredAudioLanguage == "de")
+    }
+
     // MARK: - Round-trip: encode then decode preserves all values
 
     @Test("Full encode/decode round-trip preserves all settings")

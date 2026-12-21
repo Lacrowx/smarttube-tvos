@@ -100,9 +100,9 @@ public struct AppSettings: Codable, Equatable {
     }
 
     // MARK: Audio
-    /// BCP 47 language code of the user's preferred audio track (e.g. "es", "fr", "pt-BR").
-    /// Only a fallback for videos with no track marked original: playback always starts in the
-    /// original language. Set in Settings; picking a track in the player does not change it.
+    /// BCP 47 language code of the audio track videos start with where they have it (e.g. "es",
+    /// "pt-BR"); nil for the original language. Set in Settings; picking a track in the player does
+    /// not change it.
     public var preferredAudioLanguage: String?
 
     /// BCP 47 language code of the user's last selected caption track (e.g. "en", "es").

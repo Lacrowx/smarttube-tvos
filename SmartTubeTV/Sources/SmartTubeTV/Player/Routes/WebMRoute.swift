@@ -16,10 +16,9 @@ struct WebMRoute: StreamRoute {
     ///   - tvSignIn: why the answer is the TV sign-in's.
     init?(_ info: PlayerInfo, hdr: Bool, tvSignIn: PlaybackRoute.TVSignInUse, conditions: StreamPlan.Conditions) {
         let ladder = info.vp9VideoLadder(hdr: hdr, maximumHeight: conditions.maximumHeight)
-        // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only),
-        // the original-language track first, as on the other routes.
+        // The audio rendition is played from MP4 byte ranges (DASHToHLS reads MP4 indexes only).
         guard ladder.contains(where: { $0.nominalHeight >= conditions.minimumUHDHeight }),
-            let audio = info.bestAdaptiveAudioFormat(upToChannels: conditions.audioChannels)
+            let audio = conditions.audio(of: info)
         else { return nil }
         route = PlaybackRoute(.webM(hdr: hdr, tvSignIn: tvSignIn))
         self.info = info
