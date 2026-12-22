@@ -130,7 +130,8 @@ struct AV1Route: StreamRoute {
         return DASHToHLS.Variant(
             uri: uri, codecs: codecs,
             width: format.width > 0 ? format.width : format.height * 16 / 9, height: format.height,
-            frameRate: format.fps, peakBitrate: index.peakBitrate, averageBitrate: index.averageBitrate)
+            frameRate: DASHToHLS.frameRate(declared: format.fps, exact: index.frameRate),
+            peakBitrate: index.peakBitrate, averageBitrate: index.averageBitrate)
     }
 
     /// Reads the init section and `sidx` index from the start of a DASH file.

@@ -28,7 +28,7 @@ struct WebMRemuxTests {
         element([0x1F, 0x43, 0xB6, 0x75], uint([0xE7], timecode) + blocks.flatMap { $0 })
     }
 
-    /// 3840×2160, 10-bit PQ colour, two cues (0 ms and 5000 ms), 10 s long. With
+    /// 3840×2160, 23.976 fps, 10-bit PQ colour, two cues (0 ms and 5000 ms), 10 s long. With
     /// `sameCluster`, both cues point to the first cluster.
     private func webM(hdrColour: Bool = true, sameCluster: Bool = false) -> (bytes: [UInt8], firstClusterOffset: Int) {
         let durationBits = Double(10_000).bitPattern
@@ -41,7 +41,8 @@ struct WebMRemuxTests {
                 [0x55, 0xB0],
                 uint([0x55, 0xB2], 10) + uint([0x55, 0xBA], 16) + uint([0x55, 0xBB], 9) + uint([0x55, 0xB1], 9))
         }
-        let tracks = element([0x16, 0x54, 0xAE, 0x6B], element([0xAE], element([0xE0], video)))
+        let tracks = element(
+            [0x16, 0x54, 0xAE, 0x6B], element([0xAE], uint([0x23, 0xE3, 0x83], 41_708_333) + element([0xE0], video)))
         let clusterA = cluster(
             timecode: 0,
             blocks: [
@@ -79,6 +80,7 @@ struct WebMRemuxTests {
         let index = try index(bytes)
         #expect(index.width == 3840 && index.height == 2160)
         #expect(index.durationMs == 10_000)
+        #expect(DASHToHLS.frameRateText(try #require(index.frameRate)) == "23.976")
         #expect(
             index.colour
                 == WebMIndex.Colour(

@@ -20,6 +20,7 @@ struct WebMRemuxServerTests {
         index.durationMs = 9000
         index.width = 3840
         index.height = 2160
+        index.frameRate = 30_000 / 1001
         index.cues = [WebMIndex.Cue(timeMs: 0, position: 100), WebMIndex.Cue(timeMs: 5000, position: 1100)]
         let format = VideoFormat(
             label: "2160p", width: 3840, height: 2160, fps: 30, mimeType: "video/webm; codecs=\"vp9\"",
@@ -49,6 +50,7 @@ struct WebMRemuxServerTests {
         let multivariant = try #require(await server.resource("/multivariant.m3u8"))
         let text = try #require(String(bytes: multivariant.body, encoding: .utf8))
         #expect(text.contains("v0/video.m3u8"))
+        #expect(text.contains("FRAME-RATE=29.970"))
         #expect(!text.contains("EXT-X-START"))
     }
 

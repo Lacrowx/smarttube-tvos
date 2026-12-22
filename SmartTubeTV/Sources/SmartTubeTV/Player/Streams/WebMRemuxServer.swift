@@ -193,7 +193,9 @@ final class WebMRemuxServer: @unchecked Sendable {
             let peak = sized.isEmpty ? average : DASHToHLS.peakBitrate(segments: sized, targetDuration: target)
             return DASHToHLS.Variant(
                 uri: "v\(position)/video.m3u8", codecs: variant.configuration.codecString, width: variant.index.width,
-                height: variant.index.height, frameRate: max(variant.format.fps, 1), peakBitrate: max(peak, average),
+                height: variant.index.height,
+                frameRate: DASHToHLS.frameRate(declared: max(variant.format.fps, 1), exact: variant.index.frameRate),
+                peakBitrate: max(peak, average),
                 averageBitrate: average > 0 ? average : peak * 6 / 10)
         }
         return DASHToHLS.multivariantPlaylist(

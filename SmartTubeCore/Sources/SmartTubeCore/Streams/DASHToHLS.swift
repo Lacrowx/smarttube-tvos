@@ -20,6 +20,8 @@ public struct DASHSegmentIndex: Equatable, Sendable {
     /// Length of `ftyp` + `moov`, i.e. the HLS `EXT-X-MAP` byte range `initLength@0`.
     public let initLength: Int64
     public let segments: [Segment]
+    /// The exact frame rate of a video file, e.g. 24000/1001; nil when its first fragment doesn't say.
+    public var frameRate: Double?
 
     /// Peak segment bitrate in bits per second (HLS `BANDWIDTH`), see `DASHToHLS.peakBitrate`.
     public var peakBitrate: Int {
@@ -59,7 +61,9 @@ public struct DASHSegmentIndex: Equatable, Sendable {
                 initLength = Int64(boxEnd)
             case "sidx":
                 guard let initLength, boxEnd <= bytes.count else { return nil }
-                return parseSidx(bytes, body: offset + headerLength, boxEnd: boxEnd, initLength: initLength)
+                var index = parseSidx(bytes, body: offset + headerLength, boxEnd: boxEnd, initLength: initLength)
+                index?.frameRate = frameRate(bytes)
+                return index
             case "moof", "mdat":
                 return nil
             default:
@@ -104,6 +108,41 @@ public struct DASHSegmentIndex: Equatable, Sendable {
         }
         return segments.isEmpty || overflow ? nil : DASHSegmentIndex(initLength: initLength, segments: segments)
     }
+
+    /// The track's timescale over the frames' duration in the first fragment.
+    private static func frameRate(_ bytes: [UInt8]) -> Double? {
+        guard let header = body(of: ["moov", "trak", "mdia", "mdhd"], in: bytes),
+            let fragment = body(of: ["moof", "traf", "tfhd"], in: bytes)
+        else { return nil }
+        // version/flags, then the creation and modification times (64-bit in version 1).
+        let timescaleOffset = header.lowerBound + (bytes[header.lowerBound] == 0 ? 12 : 20)
+        // flags, track ID, then the optional base offset and sample description before the duration.
+        let flags = bytes.u32(at: fragment.lowerBound)
+        let durationOffset = fragment.lowerBound + 8 + (flags & 0x1 != 0 ? 8 : 0) + (flags & 0x2 != 0 ? 4 : 0)
+        guard flags & 0x8 != 0, timescaleOffset + 4 <= header.upperBound, durationOffset + 4 <= fragment.upperBound
+        else { return nil }
+        let duration = bytes.u32(at: durationOffset)
+        return duration > 0 ? Double(bytes.u32(at: timescaleOffset)) / Double(duration) : nil
+    }
+
+    /// The contents of the first box at `path` (at least 4 bytes), when all of it is in `bytes`.
+    private static func body(of path: [String], in bytes: [UInt8]) -> Range<Int>? {
+        var range = bytes.startIndex..<bytes.endIndex
+        for type in path {
+            var offset = range.lowerBound
+            while true {
+                guard offset + 12 <= range.upperBound else { return nil }
+                let size = Int(bytes.u32(at: offset))
+                guard size >= 12, offset + size <= range.upperBound else { return nil }
+                if bytes[offset + 4..<offset + 8].elementsEqual(type.utf8) {
+                    range = offset + 8..<offset + size
+                    break
+                }
+                offset += size
+            }
+        }
+        return range
+    }
 }
 
 /// Builds HLS playlists over byte ranges of DASH files.
@@ -113,14 +152,14 @@ public enum DASHToHLS {
         public let codecs: String
         public let width: Int
         public let height: Int
-        public let frameRate: Int
+        public let frameRate: Double
         public let peakBitrate: Int
         public let averageBitrate: Int
         /// HLS `VIDEO-RANGE` (`SDR`, `PQ`, `HLG`); derived from `codecs` by default.
         public let videoRange: String
 
         public init(
-            uri: String, codecs: String, width: Int, height: Int, frameRate: Int, peakBitrate: Int,
+            uri: String, codecs: String, width: Int, height: Int, frameRate: Double, peakBitrate: Int,
             averageBitrate: Int, videoRange: String? = nil
         ) {
             self.uri = uri
@@ -151,6 +190,18 @@ public enum DASHToHLS {
         case 18: return "HLG"
         default: return "SDR"
         }
+    }
+
+    /// The frame rate to declare for a file: YouTube's answer only has a whole number, and a TV
+    /// switched to 24 Hz for a 23.976 fps video repeats a frame every 42 seconds. `exact`, from the
+    /// file, counts only near that number.
+    public static func frameRate(declared: Int, exact: Double?) -> Double {
+        exact.flatMap { abs($0 - Double(declared)) < 0.5 ? $0 : nil } ?? Double(declared)
+    }
+
+    /// HLS `FRAME-RATE`: at most three decimals, none for a whole number.
+    static func frameRateText(_ frameRate: Double) -> String {
+        frameRate == frameRate.rounded() ? String(Int(frameRate)) : String(format: "%.3f", frameRate)
     }
 
     /// HLS `EXT-X-TARGETDURATION` for segments of these durations: the longest, rounded up,
@@ -245,7 +296,7 @@ public enum DASHToHLS {
                 "#EXT-X-STREAM-INF:BANDWIDTH=\(variant.peakBitrate + audioPeakBitrate),"
                     + "AVERAGE-BANDWIDTH=\(variant.averageBitrate + audioAverageBitrate),"
                     + "CODECS=\"\(variant.codecs),\(audioCodec)\",RESOLUTION=\(variant.width)x\(variant.height),"
-                    + "FRAME-RATE=\(variant.frameRate),VIDEO-RANGE=\(variant.videoRange),AUDIO=\"aud\"")
+                    + "FRAME-RATE=\(frameRateText(variant.frameRate)),VIDEO-RANGE=\(variant.videoRange),AUDIO=\"aud\"")
             lines.append(variant.uri)
         }
         if let previews {

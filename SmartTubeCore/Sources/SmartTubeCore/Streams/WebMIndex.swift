@@ -91,6 +91,8 @@ public struct WebMIndex: Equatable, Sendable {
     public var width = 0
     public var height = 0
     public var colour: Colour?
+    /// The exact frame rate, e.g. 24000/1001; nil when the file doesn't say.
+    public var frameRate: Double?
     public var cues: [Cue] = []
     /// Cluster offsets beyond this (1 PB) are corrupt; it keeps `segments` free of overflow.
     static let maximumPosition: UInt64 = 1 << 50
@@ -155,7 +157,11 @@ public struct WebMIndex: Equatable, Sendable {
 
     private mutating func readTracks(_ bytes: [UInt8], _ tracks: EBMLElement) {
         for entry in tracks.children(bytes) where entry.id == 0xAE {
-            for video in entry.children(bytes) where video.id == 0xE0 {
+            let fields = entry.children(bytes)
+            if let frame = fields.first(where: { $0.id == 0x23_E383 })?.unsigned(bytes), frame > 0 {
+                frameRate = 1_000_000_000 / Double(frame)
+            }
+            for video in fields where video.id == 0xE0 {
                 for field in video.children(bytes) {
                     switch field.id {
                     case 0xB0: width = Int(clamping: field.unsigned(bytes))

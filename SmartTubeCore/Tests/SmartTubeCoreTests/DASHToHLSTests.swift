@@ -59,6 +59,37 @@ struct DASHToHLSTests {
         #expect(index.segments.map(\.duration) == [5, 5, 2.5])
     }
 
+    /// A video file whose frames last `frameDuration` at `timescale`, as YouTube writes it.
+    private func video(timescale: UInt32, frameDuration: UInt32) -> Data {
+        let mdhd = box("mdhd", be32(0) + be32(0) + be32(0) + be32(timescale) + be32(0) + be32(0))
+        let tkhd = box("tkhd", be32(0))
+        let moov = box("moov", box("mvhd", be32(0)) + box("trak", tkhd + box("mdia", mdhd)))
+        let index = sidx(version: 0, timescale: timescale, firstOffset: 0, refs: [(1000, timescale)])
+        // Flags: default-base-is-moof, default duration and sample description index.
+        let tfhd = box("tfhd", be32(0x0002_000A) + be32(1) + be32(1) + be32(frameDuration))
+        let moof = box("moof", box("mfhd", be32(0) + be32(1)) + box("traf", tfhd))
+        return Data(box("ftyp", be32(0)) + moov + index + moof)
+    }
+
+    @Test(
+        "the exact frame rate comes from the file",
+        arguments: [(24000, 1001, "23.976"), (30000, 1001, "29.970"), (60000, 1001, "59.940"), (12800, 512, "25")])
+    func frameRate(timescale: UInt32, frameDuration: UInt32, text: String) throws {
+        let data = video(timescale: timescale, frameDuration: frameDuration)
+        let rate = try #require(DASHSegmentIndex.parse(data)?.frameRate)
+        #expect(DASHToHLS.frameRateText(rate) == text)
+        // The index is complete without the first fragment, or with a part of it.
+        #expect(DASHSegmentIndex.parse(data.dropLast(4))?.frameRate == nil)
+        #expect(DASHSegmentIndex.parse(data.dropLast(4))?.segments.count == 1)
+    }
+
+    @Test("the declared frame rate stays when the file has none or quite another")
+    func declaredFrameRate() {
+        #expect(DASHToHLS.frameRate(declared: 24, exact: 23.976) == 23.976)
+        #expect(DASHToHLS.frameRate(declared: 30, exact: nil) == 30)
+        #expect(DASHToHLS.frameRate(declared: 30, exact: 1000) == 30)
+    }
+
     @Test("honours sidx version 1 and first_offset")
     func parsesVersion1() throws {
         let sample = file(version: 1, firstOffset: 16)
