@@ -6,11 +6,6 @@ import Testing
 /// Hide Video Premieres and the card's "Scheduled: …" both go by `isUpcoming` and the start in `publishedAt`.
 @Suite("Upcoming videos")
 struct UpcomingVideoTests {
-    private func localDate(_ month: Int, _ day: Int, hour: Int) -> Date? {
-        Calendar(identifier: .gregorian).date(
-            from: DateComponents(year: 2026, month: month, day: day, hour: hour))
-    }
-
     @Test("A search result with a start time is upcoming")
     func searchResult() throws {
         let video = try VideoRenderer.video(
@@ -71,7 +66,7 @@ struct UpcomingVideoTests {
                 ],
             ]))
         #expect(video.isUpcoming == isUpcoming)
-        if isUpcoming { #expect(video.publishedAt == localDate(12, 18, hour: 22)) }
+        if isUpcoming { #expect(video.publishedAt == Date(timeIntervalSince1970: 1_797_631_200)) }
     }
 
     @Test("A TV tile is upcoming until it starts", arguments: ["Scheduled for", "Premieres"])
@@ -95,6 +90,6 @@ struct UpcomingVideoTests {
                 ],
             ]))
         #expect(video.isUpcoming)
-        #expect(video.publishedAt == localDate(5, 27, hour: 16))
+        #expect(video.publishedAt == Date(timeIntervalSince1970: 1_779_897_600))
     }
 }

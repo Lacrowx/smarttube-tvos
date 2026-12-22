@@ -77,7 +77,9 @@ extension InnerTubeAPI {
         client profile: ClientProfile, continuationToken: String? = nil, visitorData: String? = nil,
         region: String? = nil
     ) -> [String: Any] {
-        var body: [String: Any] = ["context": Self.context(of: profile, visitorData: visitorData, region: region)]
+        var body: [String: Any] = [
+            "context": Self.context(of: profile, visitorData: visitorData, region: region, utcOffsetMinutes: 0)
+        ]
         if let token = continuationToken {
             body["continuation"] = token
         }
@@ -85,14 +87,16 @@ extension InnerTubeAPI {
     }
 
     /// The profile's context in the session `visitorData`, which YouTube reads only from the client, and
-    /// for `region` instead of the profile's.
+    /// for `region` instead of the profile's. Without `utcOffsetMinutes` YouTube writes the start of an
+    /// upcoming video in US Pacific time; `TextFormats.scheduledDate` reads it as UTC.
     private static func context(
-        of profile: ClientProfile, visitorData: String?, region: String? = nil
+        of profile: ClientProfile, visitorData: String?, region: String? = nil, utcOffsetMinutes: Int? = nil
     ) -> [String: Any] {
         var context = profile.context
         guard var client = context["client"] as? [String: Any] else { return context }
         if let visitorData { client["visitorData"] = visitorData }
         if let region { client["gl"] = region }
+        if let utcOffsetMinutes { client["utcOffsetMinutes"] = utcOffsetMinutes }
         context["client"] = client
         return context
     }

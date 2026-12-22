@@ -288,7 +288,7 @@ struct InnerTubeRequestGoldenTests {
             Origin: https://www.youtube.com
             X-YouTube-Client-Name: 1
             X-YouTube-Client-Version: \(InnerTubeClients.Web.version)
-            {"browseId":"FEwhat_to_watch","context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"US","hl":"en","visitorData":"visitor-1"}}}
+            {"browseId":"FEwhat_to_watch","context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"US","hl":"en","utcOffsetMinutes":0,"visitorData":"visitor-1"}}}
             """)
     }
 
@@ -304,7 +304,7 @@ struct InnerTubeRequestGoldenTests {
             Origin: https://www.youtube.com
             X-YouTube-Client-Name: 1
             X-YouTube-Client-Version: \(InnerTubeClients.Web.version)
-            {"browseId":"UC4R8DWoMoI7CAwX8_LjQHig","context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"DE","hl":"en"}}}
+            {"browseId":"UC4R8DWoMoI7CAwX8_LjQHig","context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"DE","hl":"en","utcOffsetMinutes":0}}}
             """)
     }
 
@@ -321,7 +321,7 @@ struct InnerTubeRequestGoldenTests {
             X-Goog-Pageid: page-1
             X-YouTube-Client-Name: 7
             X-YouTube-Client-Version: \(InnerTubeClients.TV.version)
-            {"browseId":"FEwhat_to_watch","context":{"client":{"clientName":"TVHTML5","clientVersion":"\(InnerTubeClients.TV.version)","gl":"US","hl":"en","visitorData":"visitor-1"}}}
+            {"browseId":"FEwhat_to_watch","context":{"client":{"clientName":"TVHTML5","clientVersion":"\(InnerTubeClients.TV.version)","gl":"US","hl":"en","utcOffsetMinutes":0,"visitorData":"visitor-1"}}}
             """)
     }
 

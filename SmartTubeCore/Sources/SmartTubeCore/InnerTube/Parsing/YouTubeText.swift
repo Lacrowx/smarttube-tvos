@@ -166,10 +166,11 @@ enum YouTubeText {
 
 /// Formatters and patterns the text parsers use for every item, built once.
 enum TextFormats {
-    /// "5/27/26, 4:00 PM" of "Scheduled for 5/27/26, 4:00 PM".
+    /// "5/27/26, 4:00 PM" of "Scheduled for 5/27/26, 4:00 PM" (UTC, as the requests ask for).
     static let scheduledDate: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "M/d/yy, h:mm a"
         return formatter
     }()
