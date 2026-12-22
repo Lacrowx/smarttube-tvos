@@ -51,7 +51,7 @@ struct PlayerAVLayerView: UIViewRepresentable {
 /// - Match each video: the item's own preferred criteria (VIDEO-RANGE, FRAME-RATE); none in
 ///   menus, so the TV returns to its default.
 /// - HDR10 modes: HDR10 in menus and for HDR videos, SDR or HDR10 for SDR videos, at the
-///   video's frame rate (the screen's current rate in menus).
+///   video's frame rate (menus keep the last one's).
 ///
 /// One owner for all player views: SwiftUI can rebuild the player's view while a video plays.
 /// When each view owned the criteria, the outgoing view cleared what the incoming one had just
@@ -73,6 +73,9 @@ final class PlayerDisplayMatcher {
     /// Last request sent, so an identical one is not sent again (even the same criteria can
     /// trigger a mode switch).
     private var appliedKey: String?
+    /// The last request's frame rate. The screen only tells its own as a whole number, and asking for
+    /// 24 Hz after a 23.976 fps video would switch the TV once more.
+    private var appliedRate: Float?
     private var applyTask: Task<Void, Never>?
     private var releaseTask: Task<Void, Never>?
 
@@ -86,6 +89,7 @@ final class PlayerDisplayMatcher {
     /// The app is in the foreground again; tvOS restored its own mode while it was away.
     func sceneBecameActive() {
         appliedKey = nil
+        appliedRate = nil
         apply()
     }
 
@@ -136,7 +140,9 @@ final class PlayerDisplayMatcher {
             else { return }
             let criteria: AVDisplayCriteria?
             let key: String
-            switch mode.request(videoIsHDR: info?.isHDR) {
+            let rate = info?.frameRate ?? self.appliedRate ?? Float(window.screen.maximumFramesPerSecond)
+            let wanted = mode.request(videoIsHDR: info?.isHDR)
+            switch wanted {
             case .systemDefault:
                 criteria = nil
                 key = "default"
@@ -145,11 +151,9 @@ final class PlayerDisplayMatcher {
                 criteria = try? await asset.load(.preferredDisplayCriteria)
                 key = "video \(ObjectIdentifier(asset))"
             case .sdr:
-                let rate = info?.frameRate ?? Float(window.screen.maximumFramesPerSecond)
                 criteria = Self.criteria(hdr: false, refreshRate: rate)
                 key = "SDR @\(rate)"
             case .hdr10:
-                let rate = info?.frameRate ?? Float(window.screen.maximumFramesPerSecond)
                 criteria = Self.criteria(hdr: true, refreshRate: rate)
                 key = "HDR10 @\(rate)"
             }
@@ -160,6 +164,7 @@ final class PlayerDisplayMatcher {
             }
             window.avDisplayManager.preferredDisplayCriteria = criteria
             self.appliedKey = key
+            self.appliedRate = wanted == .sdr || wanted == .hdr10 ? rate : nil
             self.request = .sent(at: .now)
             displayLog.notice("[display] mode=\(mode.rawValue) request=\(key)")
         }
