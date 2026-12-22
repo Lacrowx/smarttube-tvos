@@ -196,7 +196,7 @@ struct TVHomeView: View {
         case .nothingToShow:
             EmptyStateView(
                 symbol: AppSymbol.home, title: "Nothing to Show",
-                message: "Turn on more rows in Settings › Home & Feeds › Home Layout.")
+                message: "Turn on more rows in Settings › Interface › Home Layout.")
         case nil:
             EmptyView()
         }

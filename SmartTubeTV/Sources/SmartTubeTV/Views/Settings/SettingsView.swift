@@ -57,12 +57,12 @@ public struct SettingsView: View {
         @Bindable var store = store
         switch route {
         case .category(let category): tvCategoryPage(category)
-        case .homeLayout: TVHomeLayoutSettingsView().environment(\.settingsCategory, .homeAndFeeds)
+        case .homeLayout: TVHomeLayoutSettingsView().environment(\.settingsCategory, .interface)
         case .addHomeRow(let kind):
-            TVAddOwnRowView<HomeRowSource>(kind: kind).environment(\.settingsCategory, .homeAndFeeds)
+            TVAddOwnRowView<HomeRowSource>(kind: kind).environment(\.settingsCategory, .interface)
         case .editHomeRow(let source):
             let name = store.settings.tvHomeLayout.rows.first { $0.id == source.id }?.name
-            TVEditHomeRowView(source: source, name: name).environment(\.settingsCategory, .homeAndFeeds)
+            TVEditHomeRowView(source: source, name: name).environment(\.settingsCategory, .interface)
         case .sidebar: TVSidebarSettingsView().environment(\.settingsCategory, .interface)
         case .addSidebarEntry(let kind):
             TVAddOwnRowView<SidebarEntry>(kind: kind).environment(\.settingsCategory, .interface)
@@ -76,7 +76,7 @@ public struct SettingsView: View {
                 emptySymbol: AppSymbol.blockChannel, footer: "Select a channel to show its videos again.",
                 channels: $store.settings.blockedChannels
             )
-            .environment(\.settingsCategory, .homeAndFeeds)
+            .environment(\.settingsCategory, .feeds)
         case .channelSettings(let category): ChannelSettingsView().environment(\.settingsCategory, category)
         }
     }

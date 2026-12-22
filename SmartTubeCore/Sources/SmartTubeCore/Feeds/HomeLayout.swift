@@ -87,7 +87,7 @@ public enum HomeTopicPeriod: String, Codable, CaseIterable, Sendable {
 
 // MARK: - HomeLayout
 
-/// The rows of tvOS Home in the viewer's order (Settings › Home & Feeds › Home Layout).
+/// The rows of tvOS Home in the viewer's order (Settings › Interface › Home Layout).
 public typealias HomeLayout = RowLayout<HomeRowSource>
 
 extension HomeRowSource: RowLayoutSource {

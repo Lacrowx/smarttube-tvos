@@ -16,14 +16,14 @@ struct PhoneSettingsTests {
 
     private func row(_ id: String, in settings: AppSettings) -> PhoneSettings.Row? {
         let page = PhoneSettings(settings)
-        return (page.sections + [page.homeLook]).flatMap(\.rows).first { $0.id == id }
+        return (page.sections + [page.interface, page.homeLook, page.sidebarLook]).flatMap(\.rows).first { $0.id == id }
     }
 
     @Test("Every setting shows the value it is set to, for each of its options")
     func everySettingComesBack() {
         var settings = AppSettings()
         settings.deArrowEnabled = true
-        let all = PhoneSetting.sections(for: settings) + [PhoneSetting.homeLook(for: settings)]
+        let all = PhoneSetting.all(for: settings)
         for setting in all.flatMap(\.settings) {
             for option in 0..<(setting.options?.count ?? 2) {
                 var changed = settings
@@ -48,7 +48,7 @@ struct PhoneSettingsTests {
     func everySettingIsOnThePhone() {
         var settings = AppSettings()
         settings.deArrowEnabled = true
-        let all = PhoneSetting.sections(for: settings) + [PhoneSetting.homeLook(for: settings)]
+        let all = PhoneSetting.all(for: settings)
         var reached = Set<String>()
         for setting in all.flatMap(\.settings) {
             for option in 0..<(setting.options?.count ?? 2) {

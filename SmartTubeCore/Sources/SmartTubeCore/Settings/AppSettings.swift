@@ -234,7 +234,7 @@ public struct AppSettings: Codable, Equatable {
     /// top.
     public var tvShowFeatured: Bool
 
-    /// tvOS: Home's rows and their order (Settings › Home & Feeds › Home Layout).
+    /// tvOS: Home's rows and their order (Settings › Interface › Home Layout).
     public var tvHomeLayout: HomeLayout
     public var tvHomeSeeAll: HomeSeeAllPosition
     /// Videos on a line of Home's Recommended for You grid (one of `homeGridColumnOptions`).

@@ -95,7 +95,7 @@ input[switch] { accent-color: var(--accent); margin: 0; flex: none; }
 <main>
   <p id="move" class="card" hidden><a id="brave"></a></p>
   <section id="watch"><div id="comments"></div><div id="chat"></div></section>
-  <section id="home" hidden></section>
+  <section id="interface" hidden></section>
   <section id="settings" hidden></section>
 </main>
 <input id="backup" type="file" accept=".json,application/json" hidden>
@@ -161,14 +161,14 @@ function tellProblem(text) {
 // --- Tabs
 
 function showTabs() {
-  const names = { watch: playing.isLive ? texts.chat : texts.comments, home: texts.home, settings: texts.settings };
+  const names = { watch: playing.isLive ? texts.chat : texts.comments, interface: texts.interface, settings: texts.settings };
   $("tabs").replaceChildren(...Object.entries(names).map(([id, name]) =>
     make("label", {}, make("input", { type: "radio", name: "tab", checked: id === tab, onchange: () => open(id) }), name)));
 }
 
 function open(id) {
   tab = id;
-  for (const name of ["watch", "home", "settings"]) $(name).hidden = name !== id;
+  for (const name of ["watch", "interface", "settings"]) $(name).hidden = name !== id;
   scrollTo(0, 0);
   if (id !== "watch") return loadSettings();
   if (playing.isLive) scrollTo(0, document.documentElement.scrollHeight);
@@ -346,7 +346,7 @@ function askPIN() {
     pin.focus();
   } }, make("h2", {}, texts.enterPIN),
     make("div", { className: "card" }, make("div", { className: "row" }, pin, make("button", {}, texts.unlock))), wrong);
-  $("home").replaceChildren();
+  $("interface").replaceChildren();
   $("settings").replaceChildren();
   $(tab).replaceChildren(form);
 }
@@ -356,15 +356,17 @@ function showSettings(settings) {
   if (isDragging) return;
   // A change draws the page anew: the control that was used keeps the focus.
   const focused = document.activeElement?.dataset?.focus;
-  $("home").replaceChildren(
+  $("interface").replaceChildren(
+    ...section(settings.interface),
     ...section(settings.homeLook), make("h2", {}, texts.rows), layoutRows(settings.homeRows, homeCommands),
-    ...addRows());
-  $("settings").replaceChildren(
-    ...settings.sections.flatMap(section),
+    ...addRows(),
+    ...section(settings.sidebarLook),
     make("h2", {}, texts.entries), layoutRows(settings.sidebarEntries, sidebarCommands),
     ...(settings.pinnedEntries.length
       ? [make("h2", {}, texts.pinned), layoutRows(settings.pinnedEntries, sidebarCommands)] : []),
-    make("h2", {}, texts.addEntries), make("div", { className: "card" }, ...addFromLibrary(sidebarCommands)),
+    make("h2", {}, texts.addEntries), make("div", { className: "card" }, ...addFromLibrary(sidebarCommands)));
+  $("settings").replaceChildren(
+    ...settings.sections.flatMap(section),
     ...settings.channelLists.filter((one) => one.channels.length).flatMap(channels),
     make("h2", {}, texts.backup), make("div", { className: "card" },
       button(texts.saveBackup, saveBackup, "wide"), button(texts.restoreBackup, () => $("backup").click(), "wide")),
@@ -563,9 +565,11 @@ const addFromLibrary = ({ addChannel, addPlaylist, addLabel }) => [
 /** Shows in the opened lists what is on Home or in the sidebar already. */
 function markAdded() {
   const { homeRows, sidebarEntries, pinnedEntries } = knownSettings;
-  for (const [page, rows] of [["home", homeRows], ["settings", [...sidebarEntries, ...pinnedEntries]]]) {
+  for (const [{ addChannel, addPlaylist }, rows] of [
+    [homeCommands, homeRows], [sidebarCommands, [...sidebarEntries, ...pinnedEntries]],
+  ]) {
     const ids = new Set(rows.map((row) => row.id));
-    for (const add of $(page).querySelectorAll("[data-row]")) {
+    for (const add of document.querySelectorAll(`[data-add="${addChannel}"], [data-add="${addPlaylist}"]`)) {
       add.disabled = ids.has(add.dataset.row);
       add.textContent = add.disabled ? "✓" : "＋";
     }
@@ -587,6 +591,7 @@ function library(kind, title, command, label) {
         const add = make("button", {
           type: "button", "aria-label": `${label}: ${item.title}`, onclick: () => change({ [command]: item }),
         });
+        add.dataset.add = command;
         add.dataset.row = item.rowId;
         return make("li", { className: "row" }, make("span", { className: "title" }, item.title), add);
       }));

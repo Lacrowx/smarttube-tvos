@@ -39,7 +39,9 @@ struct PhoneSettings: Encodable {
     }
 
     let sections: [Section]
+    let interface: Section
     let homeLook: Section
+    let sidebarLook: Section
     let homeRows: [LayoutRow]
     let sidebarEntries: [LayoutRow]
     /// Below the other entries under a heading of their own, or empty while they are mixed in.
@@ -48,6 +50,8 @@ struct PhoneSettings: Encodable {
 
     @MainActor init(_ settings: AppSettings) {
         sections = PhoneSetting.sections(for: settings).map { Section($0, of: settings) }
+        interface = Section(PhoneSetting.interface, of: settings)
+        sidebarLook = Section(PhoneSetting.sidebarLook, of: settings)
         homeLook = Section(PhoneSetting.homeLook(for: settings), of: settings)
         homeRows = settings.tvHomeLayout.rows
             .filter { $0.source.isListed(in: settings) }
@@ -159,8 +163,7 @@ enum PhoneSettingsChange: Decodable {
         }
         switch self {
         case .set(let id, let value):
-            let all = PhoneSetting.sections(for: settings) + [PhoneSetting.homeLook(for: settings)]
-            guard let setting = all.flatMap(\.settings).first(where: { $0.id == id }),
+            guard let setting = PhoneSetting.all(for: settings).flatMap(\.settings).first(where: { $0.id == id }),
                 (0..<(setting.options?.count ?? 2)).contains(value)
             else { return }
             setting.set(&settings, value)

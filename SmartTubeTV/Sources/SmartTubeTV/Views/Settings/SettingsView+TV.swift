@@ -58,14 +58,14 @@ enum SettingsRoute: Hashable {
 extension SettingsView {
     /// The top level of tvOS Settings; each category opens its own page.
     enum TVCategory: String, CaseIterable, Identifiable {
-        case account, homeAndFeeds, player, sponsorBlock, interface, phone, playbackCheck, about
+        case account, feeds, player, sponsorBlock, interface, phone, playbackCheck, about
 
         var id: Self { self }
 
         var title: LocalizedStringKey {
             switch self {
             case .account: return "Account"
-            case .homeAndFeeds: return "Home & Feeds"
+            case .feeds: return "Feeds"
             case .player: return "Player"
             case .sponsorBlock: return "SponsorBlock & DeArrow"
             case .interface: return "Interface"
@@ -78,7 +78,7 @@ extension SettingsView {
         var symbol: String {
             switch self {
             case .account: return AppSymbol.personCircle
-            case .homeAndFeeds: return AppSymbol.home
+            case .feeds: return AppSymbol.stackLayers
             case .player: return AppSymbol.tvPlay
             case .sponsorBlock: return AppSymbol.skipSegment
             case .interface: return AppSymbol.appearance
@@ -145,9 +145,8 @@ extension SettingsView {
             case .account:
                 accountSection
                 parentalControlsSection
-            case .homeAndFeeds:
+            case .feeds:
                 Section {
-                    homeLayoutLink
                     feedRows
                 } footer: {
                     Text(
@@ -163,6 +162,7 @@ extension SettingsView {
                 deArrowSection
             case .interface:
                 Section {
+                    homeLayoutLink
                     sidebarLink
                     appearanceRows
                 }

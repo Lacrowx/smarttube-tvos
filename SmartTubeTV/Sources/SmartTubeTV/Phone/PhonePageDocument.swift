@@ -32,7 +32,7 @@ enum PhonePageDocument {
             "openInBrave": String(localized: "Open in Brave"),
             "comments": String(localized: "Comments"),
             "chat": String(localized: "Live Chat"),
-            "home": String(localized: "Home Layout"),
+            "interface": String(localized: "Interface"),
             "settings": String(localized: "Settings"),
             "nothingPlaying": String(localized: "Play a video on your Apple TV to see its comments here."),
             "noComments": String(localized: "No comments"),

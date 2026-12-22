@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - FeedFilter
 //
-// Which videos a feed leaves out, from Settings › Home & Feeds. Every feed filters through this
+// Which videos a feed leaves out, from Settings › Feeds. Every feed filters through this
 // one predicate; `init(_:for:)` says, in one place, which settings apply to which feed.
 
 public struct FeedFilter: Equatable, Sendable {

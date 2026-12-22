@@ -40,19 +40,33 @@ struct PhoneSetting {
 // MARK: - The app's settings
 
 extension PhoneSetting {
+    static func all(for settings: AppSettings) -> [Section] {
+        sections(for: settings) + [interface, homeLook(for: settings), sidebarLook]
+    }
+
+    /// Those of the page's Settings tab; the others are on its Interface tab.
     static func sections(for settings: AppSettings) -> [Section] {
         [
             Section(title: String(localized: "Picture & Sound"), settings: pictureAndSound),
             Section(title: String(localized: "Speed"), settings: speed),
             Section(title: String(localized: "End of Video"), settings: endOfVideo),
             Section(title: String(localized: "Remote & Live"), settings: remoteAndLive),
-            Section(title: String(localized: "Home & Feeds"), settings: feeds),
+            Section(title: String(localized: "Feeds"), settings: feeds),
             Section(title: String(localized: "SponsorBlock & DeArrow"), settings: sponsorBlock(for: settings)),
-            Section(title: String(localized: "Interface"), settings: interface),
-            Section(
-                title: String(localized: "Sidebar"),
-                settings: [toggle("Group Pinned Entries", \.tvSidebarGroupsPinned)]),
         ]
+    }
+
+    static var interface: Section {
+        Section(
+            title: String(localized: "Interface"),
+            settings: [
+                choice("Theme", \.themeName, options: AppSettings.ThemeName.allCases) { String(localized: $0.title) },
+                choice(
+                    "Accent Color", \.accentColor, options: AppSettings.AccentColorChoice.allCases,
+                    name: \.displayName),
+                choice("Card Size", \.cardSize, options: CardSize.allCases) { String(localized: $0.title) },
+                toggle("High-Resolution Thumbnails", \.highResThumbnails),
+            ])
     }
 
     /// As the TV shows them: Videos per Line counts the cards a line holds at the chosen size.
@@ -69,6 +83,11 @@ extension PhoneSetting {
                 },
                 choice("Recommended for You", \.tvRecommendedAge, options: RecommendedAge.allCases, name: \.title),
             ])
+    }
+
+    static var sidebarLook: Section {
+        Section(
+            title: String(localized: "Sidebar"), settings: [toggle("Group Pinned Entries", \.tvSidebarGroupsPinned)])
     }
 
     private static var pictureAndSound: [PhoneSetting] {
@@ -151,15 +170,5 @@ extension PhoneSetting {
             options: actions.map { String(localized: $0.title) },
             value: { actions.firstIndex(of: $0.sponsorAction(for: category)) ?? 0 },
             set: { $0.sponsorBlockActions[category] = actions[$1] })
-    }
-
-    private static var interface: [PhoneSetting] {
-        [
-            choice("Theme", \.themeName, options: AppSettings.ThemeName.allCases) { String(localized: $0.title) },
-            choice(
-                "Accent Color", \.accentColor, options: AppSettings.AccentColorChoice.allCases, name: \.displayName),
-            choice("Card Size", \.cardSize, options: CardSize.allCases) { String(localized: $0.title) },
-            toggle("High-Resolution Thumbnails", \.highResThumbnails),
-        ]
     }
 }

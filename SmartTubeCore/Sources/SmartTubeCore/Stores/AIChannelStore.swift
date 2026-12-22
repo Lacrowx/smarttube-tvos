@@ -7,7 +7,7 @@ private let aiChannelLog = Logger(subsystem: appSubsystem, category: "AIChannels
 // MARK: - AIChannelStore
 //
 // The channels on AiSList's blocklist (https://github.com/Override92/AiSList), a community list of
-// channels that publish AI-generated videos, for Settings › Home & Feeds › Hide AI Channels. The
+// channels that publish AI-generated videos, for Settings › Feeds › Hide AI Channels. The
 // list's licence (CC BY-NC 4.0) doesn't fit the app's, so it is downloaded and never part of the app.
 
 @MainActor

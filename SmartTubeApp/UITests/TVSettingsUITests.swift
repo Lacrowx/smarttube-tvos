@@ -14,7 +14,7 @@ final class TVSettingsUITests: XCTestCase {
 
     /// The categories in the order Settings lists them.
     private enum Category: Int {
-        case account, homeAndFeeds, player, sponsorBlock, interface, phone, playbackCheck, about
+        case account, feeds, player, sponsorBlock, interface, phone, playbackCheck, about
     }
 
     // MARK: - Lifecycle
@@ -63,14 +63,18 @@ final class TVSettingsUITests: XCTestCase {
         XCTAssertTrue(signInButton.exists, "settings.signInButton must be in the accessibility tree when signed out")
     }
 
-    func testHomeAndFeedsShowsHomeLayoutAndHideShorts() {
-        open(.homeAndFeeds)
-        XCTAssertTrue(
-            element("settings.homeLayoutLink").waitForExistence(timeout: 10),
-            "settings.homeLayoutLink must be on the Home & Feeds page")
+    func testFeedsShowsHideShorts() {
+        open(.feeds)
         XCTAssertTrue(
             element("settings.hideShortsToggle").waitForExistence(timeout: 10),
-            "settings.hideShortsToggle must be on the Home & Feeds page")
+            "settings.hideShortsToggle must be on the Feeds page")
+    }
+
+    func testInterfaceHoldsHomeLayoutSidebarAndCardSize() {
+        open(.interface)
+        for row in ["settings.homeLayoutLink", "settings.sidebarLink", "settings.cardSize"] {
+            XCTAssertTrue(element(row).waitForExistence(timeout: 10), "\(row) must be on the Interface page")
+        }
     }
 
     /// Select picks a row up: Down takes it one row further and focus goes along, at the list's end it
@@ -202,9 +206,9 @@ final class TVSettingsUITests: XCTestCase {
     }
 
     private func openHomeLayout() throws {
-        open(.homeAndFeeds)
+        open(.interface)
         guard focusedRow("settings.homeLayoutLink").waitForExistence(timeout: 10) else {
-            try captureAndFail("Home Layout does not have focus on the Home & Feeds page", in: app)
+            try captureAndFail("Home Layout does not have focus on the Interface page", in: app)
         }
         remote.press(.select)
         guard element("settings.showFeatured").waitForExistence(timeout: 10) else {
@@ -350,7 +354,7 @@ final class TVSettingsUITests: XCTestCase {
     }
 
     func testBackLeavesEmptyBlockedChannels() throws {
-        open(.homeAndFeeds)
+        open(.feeds)
         try backReturns(from: "No Blocked Channels", to: "settings.blockedChannels")
     }
 

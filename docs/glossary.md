@@ -12,7 +12,7 @@ Naming a new module after a concept not listed here requires adding the term in 
 - **Feed / Feed row / Continuation** — a screen section (Home, Subscriptions, Search results, …)
   is a *feed*; a horizontal group within it is a *row*; the pagination token to fetch more of a
   feed is a *continuation*.
-- **Feed filter** — which videos a feed leaves out (`FeedFilter`), from Settings › Home & Feeds;
+- **Feed filter** — which videos a feed leaves out (`FeedFilter`), from Settings › Feeds;
   every feed filters through it.
 - **Stream source / Stream method** — one way of resolving a playable stream for a video: an HLS
   manifest, a DASH composition of separate video and audio streams, or a progressive (muxed) file.

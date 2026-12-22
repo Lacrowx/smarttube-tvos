@@ -13895,6 +13895,101 @@
         }
       }
     },
+    "Feeds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الخلاصات"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feeds"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feeds"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flux"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फ़ीड"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feedovi"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feed"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フィード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "피드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feeds"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ленты"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фидови"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akışlar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容"
+          }
+        }
+      }
+    },
     "Filler Tangent" : {
       "comment" : "SponsorBlock category display name",
       "extractionState" : "manual",
@@ -16269,101 +16364,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首页"
-          }
-        }
-      }
-    },
-    "Home & Feeds" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الرئيسية والخلاصات"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Startseite & Feeds"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inicio y feeds"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accueil et flux"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "होम और फ़ीड"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Početna i feedovi"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beranda & Feed"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Home e feed"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ホームとフィード"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "홈 및 피드"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Início e feeds"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Главная и ленты"
-          }
-        },
-        "sr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Почетна и фидови"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ana Sayfa ve Akışlar"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "首页与内容"
           }
         }
       }
@@ -42815,97 +42815,97 @@
         }
       }
     },
-    "Turn on more rows in Settings › Home & Feeds › Home Layout." : {
+    "Turn on more rows in Settings › Interface › Home Layout." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "فعّل المزيد من الصفوف في الإعدادات › الرئيسية والخلاصات › تخطيط الرئيسية."
+            "value" : "فعّل المزيد من الصفوف في الإعدادات › الواجهة › تخطيط الرئيسية."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schalte unter Einstellungen › Startseite & Feeds › Startseiten-Layout weitere Zeilen ein."
+            "value" : "Schalte unter Einstellungen › Oberfläche › Startseiten-Layout weitere Zeilen ein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activa más filas en Ajustes › Inicio y feeds › Diseño de Inicio."
+            "value" : "Activa más filas en Ajustes › Interfaz › Diseño de Inicio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activez d’autres rangées dans Réglages › Accueil et flux › Disposition de l’accueil."
+            "value" : "Activez d’autres rangées dans Réglages › Interface › Disposition de l’accueil."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "सेटिंग › होम और फ़ीड › होम का लेआउट में और पंक्तियाँ चालू करें।"
+            "value" : "सेटिंग › इंटरफ़ेस › होम का लेआउट में और पंक्तियाँ चालू करें।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uključite više redaka u Postavke › Početna i feedovi › Raspored početne."
+            "value" : "Uključite više redaka u Postavke › Sučelje › Raspored početne."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktifkan lebih banyak baris di Pengaturan › Beranda & Feed › Tata Letak Beranda."
+            "value" : "Aktifkan lebih banyak baris di Pengaturan › Antarmuka › Tata Letak Beranda."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Attiva altre righe in Impostazioni › Home e feed › Layout della Home."
+            "value" : "Attiva altre righe in Impostazioni › Interfaccia › Layout della Home."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定 › ホームとフィード › ホームのレイアウト でほかのセクションをオンにしてください。"
+            "value" : "設定 › インターフェース › ホームのレイアウト でほかのセクションをオンにしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "설정 › 홈 및 피드 › 홈 레이아웃에서 더 많은 섹션을 켜세요."
+            "value" : "설정 › 인터페이스 › 홈 레이아웃에서 더 많은 섹션을 켜세요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ative mais linhas em Configurações › Início e feeds › Layout do Início."
+            "value" : "Ative mais linhas em Configurações › Interface › Layout do Início."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Включите другие разделы в меню «Настройки › Главная и ленты › Вид главной»."
+            "value" : "Включите другие разделы в меню «Настройки › Интерфейс › Вид главной»."
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Укључите још редова у Подешавања › Почетна и фидови › Распоред почетне."
+            "value" : "Укључите још редова у Подешавања › Интерфејс › Распоред почетне."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ayarlar › Ana Sayfa ve Akışlar › Ana Sayfa Düzeni bölümünde daha fazla satır açın."
+            "value" : "Ayarlar › Arayüz › Ana Sayfa Düzeni bölümünde daha fazla satır açın."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“设置 › 首页与内容 › 首页布局”中开启更多栏目。"
+            "value" : "请在“设置 › 界面 › 首页布局”中开启更多栏目。"
           }
         }
       }
