@@ -14,6 +14,8 @@ import SwiftUI
 struct TVHomeRowView: View, Equatable {
     let row: HomeRow
     var thumbnails = ThumbnailOptions()
+    /// Not from the environment: `==` can't see that, and the cards kept their old width.
+    let cardSize: CardSize
     var seeAllPosition = HomeSeeAllPosition.end
     /// Recommended for You: the age filter beside its title.
     var age: Binding<RecommendedAge>?
@@ -24,15 +26,13 @@ struct TVHomeRowView: View, Equatable {
     var onEmpty: (() -> Void)?
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.row == rhs.row && lhs.thumbnails == rhs.thumbnails
+        lhs.row == rhs.row && lhs.thumbnails == rhs.thumbnails && lhs.cardSize == rhs.cardSize
             && lhs.seeAllPosition == rhs.seeAllPosition && lhs.age?.wrappedValue == rhs.age?.wrappedValue
     }
 
     /// Recommended for You and topics go on without end: the rest is on their See All page.
     private static let maxVideos = 20
     static let horizontalInset: CGFloat = 80
-
-    @Environment(\.cardSize) private var cardSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

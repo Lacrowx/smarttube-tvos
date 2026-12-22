@@ -73,7 +73,7 @@ struct TVHomeView: View {
                                 onHeaderFocus: row.id == topRowID ? scrollToTop : nil)
                         } else {
                             TVHomeRowView(
-                                row: row, thumbnails: thumbnails,
+                                row: row, thumbnails: thumbnails, cardSize: cardSize,
                                 seeAllPosition: store.settings.tvHomeSeeAll,
                                 age: row.kind == .recommended ? Bindable(store).settings.tvRecommendedAge : nil,
                                 onSelectVideo: { play($0, in: row) },
