@@ -97,21 +97,19 @@ extension SettingsView {
         }
     }
 
-    /// Preferred Audio Language choices: `nil` is the video's own track.
-    static let audioLanguageCodes: [String?] = [nil, "en", "es", "fr", "de", "ja", "ko", "pt-BR", "zh-Hans"]
+    /// Preferred Audio Language choices: `nil`, the video's own track, then by name the app's languages
+    /// and others YouTube has dubs in.
+    static let audioLanguageCodes: [String?] =
+        [nil]
+        + [
+            "ar", "bn", "de", "en", "es", "fr", "hi", "hr", "id", "it", "ja", "ko", "ml", "nl", "pa", "pl", "pt-BR",
+            "ro", "ru", "sr", "ta", "te", "th", "tr", "uk", "vi", "zh-Hans",
+        ].sorted { audioLanguageName($0).localizedStandardCompare(audioLanguageName($1)) == .orderedAscending }
 
     static func audioLanguageName(_ code: String?) -> String {
-        switch code {
-        case nil: return String(localized: "Original")
-        case "en"?: return String(localized: "English")
-        case "es"?: return String(localized: "Spanish")
-        case "fr"?: return String(localized: "French")
-        case "de"?: return String(localized: "German")
-        case "ja"?: return String(localized: "Japanese")
-        case "ko"?: return String(localized: "Korean")
-        case "pt-BR"?: return String(localized: "Portuguese (Brazil)")
-        case "zh-Hans"?: return String(localized: "Chinese (Simplified)")
-        case let other?: return other
-        }
+        guard let code else { return String(localized: "Original") }
+        let name = Locale.appLanguage.localizedString(forIdentifier: code) ?? code
+        // Many languages write their names in lower case.
+        return name.prefix(1).localizedUppercase + name.dropFirst()
     }
 }
