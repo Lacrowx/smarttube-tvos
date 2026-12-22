@@ -13,6 +13,7 @@ struct TVLiveView: View {
     @Environment(AIChannelStore.self) private var aiChannels
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.cardSize) private var cardSize
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model = LazyModel<LiveViewModel>()
     private var vm: LiveViewModel { model { LiveViewModel(api: api, region: region) } }
     private var region: String { LiveRegion.code(chosen: store.settings.tvLiveRegion) }
@@ -58,6 +59,9 @@ struct TVLiveView: View {
         .onChange(of: region) { _, region in vm.region = region }
         .task(id: auth.accessToken) { await vm.updateAuthToken(auth.tokenForFeeds()) }
         .onAppear { vm.refreshIfStale() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { vm.refreshIfStale() }
+        }
     }
 
     private var regionMenu: some View {
