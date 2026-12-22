@@ -54,6 +54,8 @@ enum PhonePageDocument {
             "pinned": String(localized: "Pinned"),
             "removeFromSidebar": String(localized: "Remove from Sidebar"),
             "removeChannel": String(localized: "Remove"),
+            "addEntries": String(localized: "Add or Remove Entries"),
+            "addToSidebar": String(localized: "Add to Sidebar"),
             "addRows": String(localized: "Add or Remove Rows"),
             "channel": String(localized: "Channel"),
             "playlist": String(localized: "Playlist"),

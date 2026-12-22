@@ -40,6 +40,7 @@ main { max-width: 700px; margin: 0 auto; padding: 8px var(--inset) calc(32px + e
 .row > .title { flex: 1; min-width: 0; }
 form.row { flex-wrap: wrap; }
 form.row > input[type="text"] { flex: 1 1 100%; }
+form.row > select { flex: 1; min-width: 0; }
 #brave { display: block; text-align: center; padding: 13px; color: var(--accent); text-decoration: none; }
 #done { float: inline-end; margin-inline-start: 12px; color: var(--accent); font-weight: 600; text-decoration: none;
   padding: 10px 0 10px 10px; margin-block: -10px; }
@@ -106,10 +107,12 @@ const key = () => location.hash.slice(1);
 const pollSeconds = 3, chatLimit = 300;
 const homeCommands = {
   move: "moveRow", switch: "switchRow", remove: "removeRow", removeLabel: texts.remove, rename: "renameRow",
+  addChannel: "addChannel", addPlaylist: "addPlaylist", addLabel: texts.addToHome,
 };
 const sidebarCommands = {
   move: "moveSidebarEntry", switch: "switchSidebarEntry", remove: "removeSidebarEntry",
   removeLabel: texts.removeFromSidebar,
+  addChannel: "addSidebarChannel", addPlaylist: "addSidebarPlaylist", addLabel: texts.addToSidebar,
 };
 let tab = "watch", playing = {}, timesShown = 0, unlockToken = "";
 let knownSettings = null, needsSettings = false, isDragging = false, libraries = {};
@@ -360,6 +363,7 @@ function showSettings(settings) {
     make("h2", {}, texts.entries), layoutRows(settings.sidebarEntries, sidebarCommands),
     ...(settings.pinnedEntries.length
       ? [make("h2", {}, texts.pinned), layoutRows(settings.pinnedEntries, sidebarCommands)] : []),
+    make("h2", {}, texts.addEntries), make("div", { className: "card" }, ...addFromLibrary(sidebarCommands)),
     ...settings.channelLists.filter((one) => one.channels.length).flatMap(channels),
     make("h2"), make("div", { className: "card" }, button(texts.reset, () => {
       if (confirm(`${texts.resetQuestion}\n\n${texts.resetExplanation}`)) change({ reset: {} });
@@ -514,8 +518,7 @@ function addRows() {
   return [
     make("h2", {}, texts.addRows),
     make("div", { className: "card" },
-      libraries.channel ??= library("channel", texts.channel, "addChannel"),
-      libraries.playlist ??= library("playlist", texts.playlist, "addPlaylist"),
+      ...addFromLibrary(homeCommands),
       make("form", { className: "row", onsubmit: (event) => {
         event.preventDefault();
         change({ addTopic: { query: topic.value, order: order.value, period: period.value } });
@@ -523,12 +526,20 @@ function addRows() {
   ];
 }
 
-/** Shows in the opened lists what is on Home already. */
+const addFromLibrary = ({ addChannel, addPlaylist, addLabel }) => [
+  libraries[addChannel] ??= library("channel", texts.channel, addChannel, addLabel),
+  libraries[addPlaylist] ??= library("playlist", texts.playlist, addPlaylist, addLabel),
+];
+
+/** Shows in the opened lists what is on Home or in the sidebar already. */
 function markAdded() {
-  const rows = new Set(knownSettings.homeRows.map((row) => row.id));
-  for (const add of document.querySelectorAll("[data-row]")) {
-    add.disabled = rows.has(add.dataset.row);
-    add.textContent = add.disabled ? "✓" : "＋";
+  const { homeRows, sidebarEntries, pinnedEntries } = knownSettings;
+  for (const [page, rows] of [["home", homeRows], ["settings", [...sidebarEntries, ...pinnedEntries]]]) {
+    const ids = new Set(rows.map((row) => row.id));
+    for (const add of $(page).querySelectorAll("[data-row]")) {
+      add.disabled = ids.has(add.dataset.row);
+      add.textContent = add.disabled ? "✓" : "＋";
+    }
   }
 }
 
@@ -536,7 +547,7 @@ function markAdded() {
  * Asks the Apple TV for the channels or playlists once it is opened. Kept while changes draw the page
  * anew (`libraries`): it stays open to add another.
  */
-function library(kind, title, command) {
+function library(kind, title, command, label) {
   const list = make("ul", { className: "card", hidden: true });
   const opener = button(title, async () => {
     list.hidden = !list.hidden;
@@ -545,7 +556,7 @@ function library(kind, title, command) {
       const items = await ask(`/api/library?kind=${kind}`);
       list.append(...items.map((item) => {
         const add = make("button", {
-          type: "button", "aria-label": `${texts.addToHome}: ${item.title}`, onclick: () => change({ [command]: item }),
+          type: "button", "aria-label": `${label}: ${item.title}`, onclick: () => change({ [command]: item }),
         });
         add.dataset.row = item.rowId;
         return make("li", { className: "row" }, make("span", { className: "title" }, item.title), add);

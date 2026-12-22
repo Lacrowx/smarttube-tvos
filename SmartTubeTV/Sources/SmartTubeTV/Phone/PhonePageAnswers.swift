@@ -150,12 +150,12 @@ final class PhonePageAnswers {
         }
     }
 
-    // MARK: Rows for Home
+    // MARK: Rows for Home and entries for the sidebar
 
     struct LibraryItem: Encodable {
         let id: String
         let title: String
-        /// The `PhoneSettings.HomeRow` it becomes.
+        /// The `PhoneSettings.LayoutRow` it becomes, on Home or in the sidebar.
         let rowId: String
 
         static func channel(_ id: String, _ title: String) -> Self {
@@ -166,7 +166,7 @@ final class PhonePageAnswers {
         }
     }
 
-    /// The channels or playlists that can be a row of Home.
+    /// The channels or playlists that can be a row of Home or an entry of the sidebar.
     private func library(_ kind: String?) async -> PhoneHTTPResponse {
         do {
             switch kind {

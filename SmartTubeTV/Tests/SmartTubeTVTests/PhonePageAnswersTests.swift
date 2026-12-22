@@ -119,17 +119,19 @@ struct PhonePageAnswersTests {
     }
 
     @Test(
-        "A channel or playlist from the library is marked as on Home by the row it became",
+        "A channel or playlist from the library is marked as added by the row or entry it became",
         arguments: [
-            (PhonePageAnswers.LibraryItem.channel("UC1", "Channel"), "addChannel"),
-            (PhonePageAnswers.LibraryItem.playlist("PL1", "Playlist"), "addPlaylist"),
+            (PhonePageAnswers.LibraryItem.channel("UC1", "Channel"), "addChannel", "homeRows"),
+            (PhonePageAnswers.LibraryItem.playlist("PL1", "Playlist"), "addPlaylist", "homeRows"),
+            (PhonePageAnswers.LibraryItem.channel("UC1", "Channel"), "addSidebarChannel", "pinnedEntries"),
+            (PhonePageAnswers.LibraryItem.playlist("PL1", "Playlist"), "addSidebarPlaylist", "pinnedEntries"),
         ])
-    func libraryRows(item: PhonePageAnswers.LibraryItem, command: String) async throws {
+    func libraryRows(item: PhonePageAnswers.LibraryItem, command: String, list: String) async throws {
         defer { settings.reset() }
         let body = String(data: try JSONEncoder().encode([command: item]), encoding: .utf8)
         let answer = await ask("/api/settings", body: body)
         let rows = try JSONSerialization.jsonObject(with: answer.body) as? [String: Any]
-        let ids = (rows?["homeRows"] as? [[String: Any]])?.compactMap { $0["id"] as? String }
+        let ids = (rows?[list] as? [[String: Any]])?.compactMap { $0["id"] as? String }
         #expect(ids?.contains(item.rowId) == true)
     }
 

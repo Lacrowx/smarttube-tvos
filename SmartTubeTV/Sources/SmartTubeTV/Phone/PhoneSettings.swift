@@ -133,6 +133,8 @@ enum PhoneSettingsChange: Decodable {
     case moveSidebarEntry(id: String, toPlaceOf: String)
     case switchSidebarEntry(id: String, isOn: Bool)
     case removeSidebarEntry(id: String)
+    case addSidebarChannel(id: String, title: String)
+    case addSidebarPlaylist(id: String, title: String)
     case addChannel(id: String, title: String)
     case addPlaylist(id: String, title: String)
     case addTopic(query: String, order: HomeTopicOrder, period: HomeTopicPeriod)
@@ -183,6 +185,8 @@ enum PhoneSettingsChange: Decodable {
         case .removeSidebarEntry(let id):
             guard let entry = sidebarEntry(id) else { return }
             settings.setInSidebar(false, entry)
+        case .addSidebarChannel(let id, let title): settings.setInSidebar(true, .channel(id: id, title: title))
+        case .addSidebarPlaylist(let id, let title): settings.setInSidebar(true, .playlist(id: id, title: title))
         case .addChannel(let id, let title): settings.setOnHome(true, .channel(id: id, title: title))
         case .addPlaylist(let id, let title): settings.setOnHome(true, .playlist(id: id, title: title))
         case .addTopic(let query, let order, let period):
