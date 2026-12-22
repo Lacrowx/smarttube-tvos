@@ -120,6 +120,7 @@ extension PhoneSetting {
             toggle("Hide Live Shorts", \.hideLiveShorts),
             toggle("Hide Video Premieres", \.hideVideoPremieres),
             toggle("Hide AI Channels", \.hideAIChannels),
+            toggle("More 4K Badges", \.moreResolutionBadges),
             choice(
                 "Live Streams From", \.tvLiveRegion, options: LiveRegion.options, name: LiveRegion.optionName),
             choice("Watch History", \.historyState, options: AppSettings.HistoryState.allCases) {

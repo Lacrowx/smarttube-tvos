@@ -113,7 +113,7 @@ extension TVHomeFeedViewModel {
                 // Related videos of the recommendations come first: they follow the viewer's
                 // taste. Trending (most viewed this week, worldwide) is only a last resort.
                 usedRelatedSeeds.insert(seed.id)
-                let related = (try? await api.fetchNextInfo(videoId: seed.id).relatedVideos) ?? []
+                let related = await Self.relatedVideos(api, of: seed, moreResolutionBadges: moreResolutionBadges)
                 guard generation == loadGeneration else { return }
                 videos = related
                 source = "related"

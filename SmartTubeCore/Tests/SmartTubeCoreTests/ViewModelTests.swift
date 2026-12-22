@@ -141,13 +141,17 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     /// Related videos per video ID for `fetchNextInfo`.
     var relatedResults: [String: [Video]] = [:]
+    /// The same from the list that marks 4K and 8K.
+    var accountRelatedResults: [String: [Video]] = [:]
 
     func playsOnlyOverIPv4(_ stream: URL) -> Bool { false }
 
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         calls.append(Call(method: "fetchNextInfo", args: [videoId]))
         if let e = errorToThrow { throw e }
-        return NextInfo(relatedVideos: relatedResults[videoId] ?? [], likeStatus: .none, chapters: [])
+        return NextInfo(
+            relatedVideos: relatedResults[videoId] ?? [], likeStatus: .none, chapters: [],
+            accountRelatedVideos: accountRelatedResults[videoId])
     }
 
     func fetchChannelThumbnailURL(channelId: String) async throws -> URL? {

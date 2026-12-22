@@ -18,7 +18,8 @@ extension PlaybackViewModel {
         if !sponsorCached { await loadSponsorSegments(for: load, cached: cached) }
         let nextInfo = await nextInfo(for: load, cached: cached)
         guard !Task.isCancelled else { return }
-        await showRelatedVideos(nextInfo?.relatedVideos ?? [], of: load)
+        await showRelatedVideos(
+            nextInfo?.relatedVideos(moreResolutionBadges: settings.moreResolutionBadges) ?? [], of: load)
         if let nextInfo { apply(nextInfo, to: load) }
         if hasAuthToken {
             Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }

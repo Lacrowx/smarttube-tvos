@@ -60,6 +60,8 @@ public struct AppSettings: Codable, Equatable {
     public var hideVideoPremieres: Bool
     /// Leaves out the channels of `AIChannelStore`.
     public var hideAIChannels: Bool
+    /// Shows `NextInfo.accountRelatedVideos` as related videos, in the player and on Home.
+    public var moreResolutionBadges: Bool
     public var themeName: ThemeName
     public var accentColor: AccentColorChoice
 
@@ -327,6 +329,7 @@ public struct AppSettings: Codable, Equatable {
         hideLiveShorts = false
         hideVideoPremieres = false
         hideAIChannels = false
+        moreResolutionBadges = false
         themeName = .system
         accentColor = .system
         historyState = .enabled

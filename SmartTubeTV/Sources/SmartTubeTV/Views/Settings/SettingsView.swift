@@ -212,6 +212,18 @@ public struct SettingsView: View {
         .accessibilityIdentifier(AccessibilityID.settingsBlockedChannels)
     }
 
+    var moreResolutionBadgesSection: some View {
+        @Bindable var store = store
+        return Section {
+            Toggle("More 4K Badges", isOn: $store.settings.moreResolutionBadges)
+                .accessibilityIdentifier(AccessibilityID.settingsMoreResolutionBadges)
+        } footer: {
+            Text(
+                "Takes Related and some of Home's recommendations from a YouTube list that marks 4K and 8K videos. It suggests other videos and only works while you are signed in."
+            )
+        }
+    }
+
     // MARK: - About
 
     var aboutSection: some View {

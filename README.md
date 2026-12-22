@@ -67,6 +67,8 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 - Hide Shorts, live Shorts and premieres
 - Hide AI Channels, off by default, leaves the channels on AiSList, a community list of channels with
   AI-generated videos, out of Home's suggestions, Search, Live and Related. Subscriptions keep them
+- 4K and 8K badges on the videos YouTube marks; More 4K Badges, off by default, takes Related and
+  part of Home's recommendations from a list where it marks more
 
 ### SponsorBlock and DeArrow
 - An action per category, a minimum segment length and excluded channels

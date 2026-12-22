@@ -88,6 +88,12 @@ extension InnerTubeAPI {
         return Array(videos.prefix(25))
     }
 
+    /// The related videos of the signed-in TV response: the rows below its player.
+    nonisolated func parseAccountRelatedVideos(from json: [String: Any]) -> [Video] {
+        let rows = JSONNode(json)["contents", "singleColumnWatchNextResults", "pivot"]
+        return rows.object.map(parseRelatedVideos) ?? []
+    }
+
     /// The video's chapters: `macroMarkersListItemRenderer`s of the engagement panels. Two panels
     /// carry the same list (the chapters one and the description's), so each start time counts once.
     nonisolated func parseChapters(from json: [String: Any]) -> [Chapter] {

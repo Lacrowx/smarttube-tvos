@@ -172,7 +172,8 @@ extension [Chapter] {
 
 public extension Video {
     /// "8K" or "4K" when YouTube marks the video so. It does in the account's feeds and in search,
-    /// not among related videos or on channel pages, and it never marks HDR.
+    /// not on channel pages, among related videos only in `NextInfo.accountRelatedVideos`, and it
+    /// never marks HDR.
     var resolutionBadge: String? {
         ["8K", "4K"].first(where: badges.contains)
     }

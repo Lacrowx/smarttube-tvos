@@ -20169,6 +20169,101 @@
         }
       }
     },
+    "More 4K Badges" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزيد من شارات 4K"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr 4K-Badges"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más distintivos 4K"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de badges 4K"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ज़्यादा 4K बैज"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Više oznaka 4K"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lebih Banyak Lencana 4K"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più badge 4K"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4Kバッジを増やす"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K 배지 더 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais selos 4K"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше значков 4K"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Више ознака 4K"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Fazla 4K Rozeti"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多 4K 标记"
+          }
+        }
+      }
+    },
     "Most Viewed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39575,6 +39670,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跟随系统"
+          }
+        }
+      }
+    },
+    "Takes Related and some of Home's recommendations from a YouTube list that marks 4K and 8K videos. It suggests other videos and only works while you are signed in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يأخذ قسم «ذات صلة» وبعض توصيات الصفحة الرئيسية من قائمة على YouTube تميّز فيديوهات 4K و8K. تقترح هذه القائمة فيديوهات أخرى، ولا يعمل هذا الخيار إلا أثناء تسجيل دخولك."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimmt „Ähnliche Videos“ und einen Teil der Empfehlungen auf der Startseite aus einer YouTube-Liste, die 4K- und 8K-Videos kennzeichnet. Sie schlägt andere Videos vor und funktioniert nur, solange du angemeldet bist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toma «Relacionados» y parte de las recomendaciones de Inicio de una lista de YouTube que marca los vídeos en 4K y 8K. Sugiere otros vídeos y solo funciona con la sesión iniciada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prend « Vidéos similaires » et une partie des recommandations de l’accueil dans une liste YouTube qui signale les vidéos 4K et 8K. Elle propose d’autres vidéos et ne fonctionne que si vous êtes connecté."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“संबंधित” और होम के कुछ सुझाव YouTube की उस सूची से लेता है जो 4K और 8K वीडियो को चिह्नित करती है। यह दूसरे वीडियो सुझाती है और केवल साइन इन रहने पर काम करती है।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uzima „Povezano” i dio preporuka na početnoj stranici s YouTubeova popisa koji označava 4K i 8K videozapise. Predlaže druge videozapise i radi samo dok ste prijavljeni."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengambil “Terkait” dan sebagian rekomendasi di Beranda dari daftar YouTube yang menandai video 4K dan 8K. Daftar ini menyarankan video lain dan hanya berfungsi saat Anda masuk."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prende “Correlati” e parte dei consigli della Home da un elenco di YouTube che contrassegna i video in 4K e 8K. Suggerisce altri video e funziona solo se hai effettuato l’accesso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「関連動画」とホームのおすすめの一部を、4K・8K動画に印が付くYouTubeのリストから取得します。おすすめされる動画が変わります。サインイン中のみ有効です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘관련 동영상’과 홈 추천의 일부를 4K 및 8K 동영상을 표시하는 YouTube 목록에서 가져옵니다. 추천되는 동영상이 달라지며 로그인한 상태에서만 작동합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa, em “Relacionados” e em parte das recomendações do Início, uma lista do YouTube que marca vídeos em 4K e 8K. Ela sugere outros vídeos e só funciona com a sessão iniciada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Берёт раздел «Похожие» и часть рекомендаций на главной из списка YouTube, в котором отмечены видео в 4K и 8K. Он предлагает другие видео и работает, только пока вы вошли в аккаунт."
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Узима „Слично“ и део препорука на почетној страници са YouTube листе која означава 4K и 8K видео снимке. Предлаже друге видео снимке и ради само док сте пријављени."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“İlgili” bölümünü ve Ana Sayfa önerilerinin bir kısmını, 4K ve 8K videoları işaretleyen bir YouTube listesinden alır. Bu liste başka videolar önerir ve yalnızca oturumunuz açıkken çalışır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“相关视频”和首页的部分推荐改用会标注 4K 和 8K 视频的 YouTube 列表。它会推荐不同的视频，且仅在您登录时有效。"
           }
         }
       }

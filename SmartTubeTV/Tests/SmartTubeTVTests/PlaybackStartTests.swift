@@ -94,6 +94,32 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.relatedVideos.map(\.id) == ["related"])
         }
 
+        @Test("With More 4K Badges, a prefetched answer shows the account's related videos")
+        func moreResolutionBadges() async {
+            let cache = FakePreloadCache()
+            let video = PlaybackFixtures.video("v")
+            let next = NextInfo(
+                relatedVideos: [PlaybackFixtures.video("related")], likeStatus: .none, chapters: [],
+                accountRelatedVideos: [PlaybackFixtures.video("marked")])
+            await cache.preload(
+                CachedVideoData(
+                    playerInfo: nil, trackingURLs: nil, nextInfo: next, endCards: [], sponsorSegments: nil,
+                    deArrowBranding: nil, staleFields: []),
+                for: video.id)
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI(), cache: cache)
+            vm.settings.moreResolutionBadges = true
+            // The empty item can end at once, and autoplay would go on to "marked".
+            vm.settings.whenVideoEnds = .stop
+            vm.load(video: video)
+            await vm.session.loadTask?.value
+
+            let info = PlaybackFixtures.streamlessInfo(video.id, from: "AndroidVR")
+            await vm.didStartPlayback(Self.installedItem(in: vm), video: video, info: info, route: Self.fallbackRoute)
+            await vm.session.phase2Task?.value
+
+            #expect(vm.relatedVideos.map(\.id) == ["marked"])
+        }
+
         @Test("A second start for the same load leaves the second loading phase alone")
         func phase2RunsOncePerLoad() async {
             let api = FakePlaybackAPI()

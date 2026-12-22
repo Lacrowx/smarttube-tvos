@@ -127,6 +127,7 @@ struct TVHomeView: View {
             vm.layout = store.settings.tvHomeLayout
             vm.filter = filter
             vm.recommendedAge = store.settings.tvRecommendedAge
+            vm.moreResolutionBadges = store.settings.moreResolutionBadges
             await vm.updateAuthToken(auth.tokenForFeeds())
         }
         // Back from the player or another tab: the app can stay in the foreground for days.
@@ -139,6 +140,7 @@ struct TVHomeView: View {
         .onChange(of: store.settings.tvHomeLayout) { _, layout in vm.layout = layout }
         .onChange(of: filter) { _, filter in vm.filter = filter }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
+        .onChange(of: store.settings.moreResolutionBadges) { _, more in vm.moreResolutionBadges = more }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { vm.refreshIfStale() }
         }

@@ -314,6 +314,7 @@ enum AccessibilityID {
     static let settingsChannelSettingsLink = "settings.channelSettingsLink"
     static let settingsBlockedChannels = "settings.blockedChannels"
     static let settingsHideAIChannels = "settings.hideAIChannelsToggle"
+    static let settingsMoreResolutionBadges = "settings.moreResolutionBadgesToggle"
     static let settingsAIChannelList = "settings.aiChannelListRow"
     static func settingsChannelRow(_ channelId: String) -> String { "settings.channelRow.\(channelId)" }
 

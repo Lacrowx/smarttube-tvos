@@ -39,6 +39,7 @@ extension AppSettings {
         case hideLiveShorts
         case hideVideoPremieres
         case hideAIChannels
+        case moreResolutionBadges
         case themeName
         case accentColor
         case historyState
@@ -107,6 +108,8 @@ extension AppSettings {
         (hideShorts, hideLiveShorts) = Self.hiddenShorts(in: c, defaults: defaults)
         hideVideoPremieres = c.safeDecode(Bool.self, forKey: .hideVideoPremieres, default: defaults.hideVideoPremieres)
         hideAIChannels = c.safeDecode(Bool.self, forKey: .hideAIChannels, default: defaults.hideAIChannels)
+        moreResolutionBadges = c.safeDecode(
+            Bool.self, forKey: .moreResolutionBadges, default: defaults.moreResolutionBadges)
         themeName = c.safeDecode(ThemeName.self, forKey: .themeName, default: defaults.themeName)
         accentColor = c.safeDecode(AccentColorChoice.self, forKey: .accentColor, default: defaults.accentColor)
         historyState = c.safeDecode(HistoryState.self, forKey: .historyState, default: defaults.historyState)
@@ -121,9 +124,7 @@ extension AppSettings {
         blockedChannels = c.safeDecode(
             [String: String].self, forKey: .blockedChannels, default: defaults.blockedChannels)
         (preferredAudioLanguage, preferredCaptionLanguage) = Self.preferredLanguages(in: c, defaults: defaults)
-        deArrowEnabled = c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: defaults.deArrowEnabled)
-        deArrowThumbnailsEnabled = c.safeDecode(
-            Bool.self, forKey: .deArrowThumbnailsEnabled, default: defaults.deArrowThumbnailsEnabled)
+        (deArrowEnabled, deArrowThumbnailsEnabled) = Self.deArrow(in: c, defaults: defaults)
         phonePageEnabled = c.safeDecode(Bool.self, forKey: .phonePageEnabled, default: defaults.phonePageEnabled)
         recordsYouTubeAnswers = c.safeDecode(
             Bool.self, forKey: .recordsYouTubeAnswers, default: defaults.recordsYouTubeAnswers)
@@ -149,6 +150,15 @@ extension AppSettings {
         (
             c.safeDecode(Bool.self, forKey: .hideShorts, default: defaults.hideShorts),
             c.safeDecode(Bool.self, forKey: .hideLiveShorts, default: defaults.hideLiveShorts)
+        )
+    }
+
+    private static func deArrow(
+        in c: KeyedDecodingContainer<CodingKeys>, defaults: AppSettings
+    ) -> (titles: Bool, thumbnails: Bool) {
+        (
+            c.safeDecode(Bool.self, forKey: .deArrowEnabled, default: defaults.deArrowEnabled),
+            c.safeDecode(Bool.self, forKey: .deArrowThumbnailsEnabled, default: defaults.deArrowThumbnailsEnabled)
         )
     }
 

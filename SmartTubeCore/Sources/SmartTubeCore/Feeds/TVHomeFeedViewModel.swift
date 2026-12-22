@@ -42,6 +42,10 @@ public final class TVHomeFeedViewModel {
             Task { await fillRecommendations() }
         }
     }
+    /// Where the related videos in Recommended come from (`NextInfo.relatedVideos(moreResolutionBadges:)`).
+    public var moreResolutionBadges = false {
+        didSet { if moreResolutionBadges != oldValue, hasAuthToken, loadedAt != nil || isLoading { load() } }
+    }
 
     /// Recommended for You is paged until this many videos show, at most
     /// `maxRecommendationPages` pages.
@@ -213,7 +217,7 @@ public final class TVHomeFeedViewModel {
 
             if signedIn {
                 async let playlists = Self.playlists(api)
-                let picks = await Self.historyPicks(api, history: sources.history)
+                let picks = await historyPicks(history: sources.history)
                 let userPlaylists = await playlists
                 guard !Task.isCancelled else { return }
                 // Mixed into what is already there, once: from here on cards stay put.

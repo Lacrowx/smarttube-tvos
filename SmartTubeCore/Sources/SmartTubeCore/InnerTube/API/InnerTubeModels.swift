@@ -29,6 +29,17 @@ public struct NextInfo: Sendable, Codable {
     public var description: String?
     /// The title in English, as the feeds give it (`InnerTubeAPI.parseTitle`).
     public var title: String?
+    /// What YouTube suggests to the account instead of `relatedVideos`: other videos, which it marks
+    /// when they are in 4K or 8K. nil signed out.
+    public var accountRelatedVideos: [Video]?
+
+    /// `accountRelatedVideos` with the setting More 4K Badges, where there are any; else `relatedVideos`.
+    public func relatedVideos(moreResolutionBadges: Bool) -> [Video] {
+        guard moreResolutionBadges, let accountRelatedVideos, !accountRelatedVideos.isEmpty else {
+            return relatedVideos
+        }
+        return accountRelatedVideos
+    }
 }
 
 // MARK: - Comment

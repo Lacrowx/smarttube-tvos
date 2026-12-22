@@ -154,6 +154,7 @@ extension SettingsView {
                         "Hide AI Channels leaves out the channels on AiSList, a community list of channels that publish AI-generated videos. Your subscriptions, and the channels and playlists you open, still show them."
                     )
                 }
+                moreResolutionBadgesSection
                 generalSection
             case .player:
                 playerSections
