@@ -9,6 +9,8 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
     let filtersMasterManifest: Bool
     /// Video codecs the master manifest is filtered to (substring of `CODECS`); `nil` = no filter.
     let allowedVideoCodecs: [String]?
+    /// The video's exact frame rate, for the filtered master manifest; `nil` = as YouTube rounds it.
+    var exactFrameRate: Double?
 
     /// The load's own HLS stream: as served, asked for like a browser does.
     static let webPage = Self(
@@ -72,7 +74,7 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
         }
         let proxy = YTHLSProxyLoader(
             ua: userAgent, maximumVideoHeight: maximumHeight, allowedVideoCodecs: allowedVideoCodecs,
-            segmentServer: segmentServer)
+            exactFrameRate: exactFrameRate, segmentServer: segmentServer)
         let asset = AVURLAsset(url: proxyURL, options: headers.assetOptions)
         asset.resourceLoader.setDelegate(proxy, queue: .global(qos: .userInitiated))
         return (asset, proxy)

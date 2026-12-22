@@ -200,7 +200,7 @@ public enum DASHToHLS {
     }
 
     /// HLS `FRAME-RATE`: at most three decimals, none for a whole number.
-    static func frameRateText(_ frameRate: Double) -> String {
+    public static func frameRateText(_ frameRate: Double) -> String {
         frameRate == frameRate.rounded() ? String(Int(frameRate)) : String(format: "%.3f", frameRate)
     }
 

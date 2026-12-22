@@ -79,7 +79,7 @@ struct AV1Route: StreamRoute {
     ) async -> [URL: DASHSegmentIndex] {
         await withTaskGroup(of: (URL, DASHSegmentIndex?).self) { group in
             for url in urls {
-                group.addTask { (url, await Self.fetchDASHIndex(url, http: http, over: connections)) }
+                group.addTask { (url, await http.dashIndex(of: url, headers: Self.headers, over: connections)) }
             }
             var result: [URL: DASHSegmentIndex] = [:]
             for await (url, index) in group { result[url] = index }
@@ -132,18 +132,5 @@ struct AV1Route: StreamRoute {
             width: format.width > 0 ? format.width : format.height * 16 / 9, height: format.height,
             frameRate: DASHToHLS.frameRate(declared: format.fps, exact: index.frameRate),
             peakBitrate: index.peakBitrate, averageBitrate: index.averageBitrate)
-    }
-
-    /// Reads the init section and `sidx` index from the start of a DASH file.
-    nonisolated private static func fetchDASHIndex(
-        _ url: URL, http: any MediaHTTP, over connections: MediaConnections
-    ) async -> DASHSegmentIndex? {
-        var request = URLRequest(url: url, timeoutInterval: 5)
-        request.setHeaders(headers)
-        request.setValue("bytes=0-262143", forHTTPHeaderField: "Range")
-        guard let (data, response) = try? await http.data(for: request, over: connections),
-            let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
-        else { return nil }
-        return DASHSegmentIndex.parse(data)
     }
 }

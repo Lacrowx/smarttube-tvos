@@ -42,6 +42,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
     /// The filter runs only when `allowedVideoCodecs` is set; `maximumVideoHeight` is optional.
     let maximumVideoHeight: Int?
     let allowedVideoCodecs: [String]?
+    private let exactFrameRate: Double?
     /// Serves the media segments; nil when AVPlayer loads them itself.
     private let segmentServer: IPv4StreamServer?
     private let lock = NSLock()
@@ -56,12 +57,14 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
         ua: String,
         maximumVideoHeight: Int? = nil,
         allowedVideoCodecs: [String]? = nil,
+        exactFrameRate: Double? = nil,
         segmentServer: IPv4StreamServer? = nil
     ) {
         self.segmentServer = segmentServer
         self.ua = ua
         self.maximumVideoHeight = maximumVideoHeight
         self.allowedVideoCodecs = allowedVideoCodecs
+        self.exactFrameRate = exactFrameRate
     }
 
     // MARK: AVAssetResourceLoaderDelegate
@@ -209,7 +212,7 @@ final class YTHLSProxyLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecke
             return m3u8.contains("#EXTINF") ? m3u8 : HLSPlaylistRewriting.withSegmentDurations(m3u8)
         }
 
-        var text = m3u8
+        var text = exactFrameRate.map { HLSPlaylistRewriting.withFrameRate($0, multivariant: m3u8) } ?? m3u8
         if let allowedVideoCodecs {
             text = filterHLSMasterManifest(
                 text,
