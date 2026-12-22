@@ -91,6 +91,24 @@ struct AudioFormatChoiceTests {
         #expect(answer.bestAdaptiveAudioFormat(upToChannels: 6)?.url == URL(string: "https://example.com/original"))
     }
 
+    @Test("A copy with levelled volume isn't chosen over the track itself, also at a higher bitrate")
+    func levelledVolume() async throws {
+        let api = answeringAPI(
+            ResponseJournal(folder: nil),
+            answer: """
+                {"playabilityStatus": {"status": "OK"}, "videoDetails": {"title": "A video"},
+                 "streamingData": {"adaptiveFormats": [
+                   {"itag": 140, "mimeType": "audio/mp4; codecs=\\"mp4a.40.2\\"", "bitrate": 130990,
+                    "url": "https://example.com/track"},
+                   {"itag": 140, "mimeType": "audio/mp4; codecs=\\"mp4a.40.2\\"", "bitrate": 130992,
+                    "url": "https://example.com/levelled", "xtags": "CggKA2RyYxIBMQ"}]}}
+                """)
+        let answer = try await api.fetchPlayerInfo(videoId: "v", client: .androidVR)
+
+        #expect(answer.formats.count == 2)
+        #expect(answer.bestAdaptiveAudioURL == URL(string: "https://example.com/track"))
+    }
+
     @Test("With only surround files, a stereo output still gets one, which the player mixes down")
     func onlySurroundFiles() {
         let answer = info([audio("ac-3", bitrate: 384_000, path: "ac-3", channels: 6)])

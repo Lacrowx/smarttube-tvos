@@ -122,6 +122,8 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
     public var audioLanguage: String?
     /// Audio formats: how many channels they have (2 for stereo, 6 for 5.1); nil when YouTube doesn't say.
     public var audioChannels: Int?
+    /// Audio formats: YouTube's copy of a track with loud and quiet parts brought closer together.
+    public var isVolumeLevelled: Bool
     /// A format whose URL YouTube sent scrambled (`url` is nil until it's solved, see
     /// `PlayerInfo.solvingSignatures`).
     public var signatureCipher: SignatureCipher?
@@ -129,7 +131,7 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
     public init(
         id: UUID = UUID(), label: String, width: Int, height: Int, fps: Int, mimeType: String, url: URL? = nil,
         bitrate: Int? = nil, isOriginalAudio: Bool? = nil, audioLanguage: String? = nil, audioChannels: Int? = nil,
-        signatureCipher: SignatureCipher? = nil
+        isVolumeLevelled: Bool = false, signatureCipher: SignatureCipher? = nil
     ) {
         self.id = id
         self.label = label
@@ -142,6 +144,7 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
         self.isOriginalAudio = isOriginalAudio
         self.audioLanguage = audioLanguage
         self.audioChannels = audioChannels
+        self.isVolumeLevelled = isVolumeLevelled
         self.signatureCipher = signatureCipher
     }
 

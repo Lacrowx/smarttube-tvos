@@ -87,6 +87,7 @@ struct PlayerAnswer {
             mimeType: entry["mimeType"].string ?? "", url: url, bitrate: entry["bitrate"].int,
             isOriginalAudio: isOriginalAudio(entry), audioLanguage: audioLanguage(entry),
             audioChannels: entry["audioChannels"].int,
+            isVolumeLevelled: entry["xtags"].decodedProtobuf?.contains("drc") == true,
             signatureCipher: url == nil ? SignatureCipher(format: fields) : nil
         )
     }

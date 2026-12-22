@@ -202,8 +202,9 @@ public struct PlayerInfo: Sendable {
     public var bestAdaptiveAudioFormat: VideoFormat? { bestAdaptiveAudioFormat(upToChannels: 2) }
 
     /// The audio-only MP4 format to play on an output of `maximumChannels` channels: a track in
-    /// `preferredLanguage` first, then the original-language one, then the most channels up to that,
-    /// then the highest bitrate. A video with only more channels gets those, which the player mixes down.
+    /// `preferredLanguage` first, then the original-language one, then the most channels up to that, then one
+    /// whose volume isn't levelled, then the highest bitrate. A video with only more channels gets those, which
+    /// the player mixes down.
     public func bestAdaptiveAudioFormat(
         upToChannels maximumChannels: Int, preferredLanguage: String? = nil
     ) -> VideoFormat? {
@@ -231,7 +232,7 @@ public struct PlayerInfo: Sendable {
         return paired
     }
 
-    /// Preferred language, original language, channels, bitrate and codec, compared in that order;
+    /// Preferred language, original language, channels, volume, bitrate and codec, compared in that order;
     /// higher is better.
     /// At the same bitrate Dolby Digital Plus comes before Dolby Digital, as the newer codec:
     /// YouTube serves both as 5.1 at 384 kbit/s.
@@ -246,7 +247,8 @@ public struct PlayerInfo: Sendable {
             case false: 0
             }
         let isEAC3 = DASHToHLS.codecs(fromMimeType: format.mimeType) == "ec-3" ? 1 : 0
-        return [preferred ?? 0, language, format.audioChannels ?? 2, format.bitrate ?? 0, isEAC3]
+        let volume = format.isVolumeLevelled ? 0 : 1
+        return [preferred ?? 0, language, format.audioChannels ?? 2, volume, format.bitrate ?? 0, isEAC3]
     }
 
     /// AV1 video-only MP4 formats from `minimumHeight` up to `maximumHeight` (`nil` = up to 4K),
