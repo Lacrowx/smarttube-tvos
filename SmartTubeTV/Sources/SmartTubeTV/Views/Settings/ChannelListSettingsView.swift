@@ -23,6 +23,7 @@ struct ChannelListSettingsView: View {
             Form {
                 if channels.isEmpty {
                     EmptyStateView(symbol: emptySymbol, title: emptyTitle, message: emptyDescription)
+                        .keepsBackInApp()
                 }
                 ChannelListSection(footer: footer, channels: channels) { channels.removeValue(forKey: $0) }
             }

@@ -65,10 +65,12 @@ private struct OwnRowChoices<Source: EditableRowSource>: View {
                 list
             } else if needsSignIn {
                 EmptyStateView(symbol: section.icon, title: section.signInPrompt)
+                    .keepsBackInApp()
             } else if vm.isAwaitingContent {
-                PageSpinner()
+                PageSpinner().keepsBackInApp()
             } else {
                 EmptyStateView(symbol: section.icon, title: "Nothing here yet")
+                    .keepsBackInApp()
             }
         }
         .task(id: auth.accessToken) {

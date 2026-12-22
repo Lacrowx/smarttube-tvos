@@ -23,6 +23,7 @@ struct ChannelSettingsView: View {
                         message:
                             "Pick another speed in the player, or open a channel and select \u{201C}Skip Sponsors: On\u{201D}, to see the channel here."
                     )
+                    .keepsBackInApp()
                 }
                 ChannelListSection(
                     title: "Remembered Speeds", footer: "Select a channel to forget its speed.",

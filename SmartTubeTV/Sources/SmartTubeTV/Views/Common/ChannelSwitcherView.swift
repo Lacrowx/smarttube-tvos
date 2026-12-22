@@ -25,11 +25,13 @@ struct ChannelSwitcherView: View {
                 }
             } else if auth.channels.isEmpty {
                 if isLoading {
-                    PageSpinner()
+                    PageSpinner().keepsBackInApp()
                 } else {
                     EmptyStateView(
                         symbol: AppSymbol.channel, title: "No Channels",
-                        message: "Could not load the channels of this account.")
+                        message: "Could not load the channels of this account."
+                    )
+                    .keepsBackInApp()
                 }
             } else {
                 List(auth.channels.filter(\.isPrimary) + auth.channels.filter { !$0.isPrimary }) { channel in

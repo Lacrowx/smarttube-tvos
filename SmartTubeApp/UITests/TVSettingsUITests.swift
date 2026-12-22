@@ -344,6 +344,34 @@ final class TVSettingsUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "Back must not leave the app")
     }
 
+    func testBackLeavesEmptyChannelSettings() throws {
+        open(.player)
+        try backReturns(from: "No Channel Settings", to: "settings.channelSettingsLink")
+    }
+
+    func testBackLeavesEmptyBlockedChannels() throws {
+        open(.homeAndFeeds)
+        try backReturns(from: "No Blocked Channels", to: "settings.blockedChannels")
+    }
+
+    func testBackLeavesPlaylistsWhenSignedOut() throws {
+        try openHomeLayout()
+        try backReturns(from: "Sign in to see your playlists", to: "settings.addHomePlaylist")
+    }
+
+    /// Opens `link`, whose page is empty. With nothing on it that takes focus, Back would leave the app.
+    private func backReturns(from emptyTitle: String, to link: String) throws {
+        try focusRow(link)
+        remote.press(.select)
+        let empty = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", emptyTitle)).firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 10), "The page does not say \(emptyTitle)")
+
+        remote.press(.menu)
+        XCTAssertTrue(focusedRow(link).waitForExistence(timeout: 10), "Back did not return to \(link)")
+        XCTAssertEqual(app.state, .runningForeground, "Back must not leave the app")
+    }
+
     /// Regression test for #149: Settings must open on the first select press.
     /// Before the fix, MainTVTabView used an unbound TabView which made the tvOS focus
     /// engine require two presses — the first focused the tab, the second activated it.
