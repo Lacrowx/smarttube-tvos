@@ -16,7 +16,7 @@ public struct SABRStream: Sendable {
 
     public struct Format: Sendable {
         public let id: FormatID
-        /// Without a `url`.
+        /// Some clients' files have a `url` as well.
         public let description: VideoFormat
         /// How many bytes the file has.
         public var length: Int64?
@@ -75,6 +75,8 @@ struct SABRClient: Sendable {
 
     static let iOSGoogleApp = SABRClient(nameID: InnerTubeClients.IOSGoogleApp.nameID, profile: .iOSGoogleApp)
     static let iOSProducer = SABRClient(nameID: InnerTubeClients.IOSProducer.nameID, profile: .iOSProducer)
+    static let androidGoogleApp = SABRClient(
+        nameID: InnerTubeClients.AndroidGoogleApp.nameID, profile: .androidGoogleApp)
     static let visionOS = SABRClient(nameID: InnerTubeClients.VisionOS.nameID, profile: .visionOS)
 
     /// Nil for a client whose streams stop after a minute, or that has none.
@@ -82,6 +84,7 @@ struct SABRClient: Sendable {
         switch client {
         case .iOSGoogleApp: self = .iOSGoogleApp
         case .iOSProducer: self = .iOSProducer
+        case .androidGoogleApp: self = .androidGoogleApp
         case .visionOS: self = .visionOS
         default: return nil
         }

@@ -109,6 +109,18 @@ public enum InnerTubeClients {
         public static let maximumHLSHeight = 1080
     }
 
+    /// The Google app for Android, asked for a video's sound only: signed out it lists the surround sound, but no
+    /// picture above 30 fps or in HDR. YouTube accepts few of its versions: 17.26 to 17.31 (observed 2026-12-23).
+    public enum AndroidGoogleApp {
+        public static let name = "ANDROID_GOOGLE_APP"
+        public static let nameID = "105"
+        public static let version = "17.31"
+        public static let osVersion = "14"
+        public static let androidSdkVersion = 34
+        public static let userAgent =
+            "Mozilla/5.0 (Linux; Android \(osVersion); Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 GSA/\(version)"
+    }
+
     /// Mobile web client (YouTube m.youtube.com, iPad Safari). Only its browser user agent
     /// is still used.
     public enum MWEB {

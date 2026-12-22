@@ -175,6 +175,21 @@ struct ClientProfile: Sendable {
             sendsVisitorIdHeader: true, auth: .none, client: client)
     }()
 
+    /// The Google app for Android `/player` on www.youtube.com, no sign-in.
+    static let androidGoogleApp: ClientProfile = {
+        typealias Client = InnerTubeClients.AndroidGoogleApp
+        let client: [String: ContextValue] = [
+            "clientName": .string(Client.name), "clientVersion": .string(Client.version),
+            "deviceMake": .string("Google"), "deviceModel": .string("Pixel 8"),
+            "androidSdkVersion": .int(Client.androidSdkVersion), "osName": .string("Android"),
+            "osVersion": .string(Client.osVersion),
+        ]
+        return ClientProfile(
+            label: "androidGoogleApp", baseURL: webBaseURL, apiKey: webAPIKey, compactResponse: true,
+            headers: ["User-Agent": Client.userAgent, "Origin": origin],
+            sendsVisitorIdHeader: true, auth: .none, client: client)
+    }()
+
     /// TVHTML5 with a Samsung TV identity and the TV sign-in, on youtubei.googleapis.com. No
     /// Origin: googleapis.com answers 400 to a Bearer request that carries one.
     static let tvSamsung: ClientProfile = {

@@ -219,6 +219,23 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
+    @Test("Google app for Android /player")
+    func androidGoogleAppPlayer() async throws {
+        let api = await makeAPI(token: "tv-token")
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .androidGoogleApp)
+        typealias Client = InnerTubeClients.AndroidGoogleApp
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://www.youtube.com/youtubei/v1/player?key=\(Self.webKey)&prettyPrint=false
+            Content-Type: application/json
+            Origin: https://www.youtube.com
+            User-Agent: \(Client.userAgent)
+            X-Goog-Visitor-Id: visitor-1
+            {"contentCheckOk":true,"context":{"client":{"androidSdkVersion":34,"clientName":"ANDROID_GOOGLE_APP","clientVersion":"\(Client.version)","deviceMake":"Google","deviceModel":"Pixel 8","osName":"Android","osVersion":"14","visitorData":"visitor-1"}},"playbackContext":{"contentPlaybackContext":{"html5Preference":"HTML5_PREF_WANTS"}},"racyCheckOk":true,"videoId":"vid"}
+            """)
+    }
+
     @Test("Samsung TV /player with the TV sign-in")
     func tvSamsungPlayer() async throws {
         let api = await makeAPI(token: "tv-token", pageId: "page-1")

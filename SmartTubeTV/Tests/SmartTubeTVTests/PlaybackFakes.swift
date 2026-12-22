@@ -14,7 +14,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     enum Client: String {
         case iOS, visionOS = "VisionOS", iOSGoogleApp = "iOSGoogleApp", iOSProducer = "iOSProducer"
         case androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
-        case tvDowngraded = "TVDowngraded"
+        case tvDowngraded = "TVDowngraded", androidGoogleApp
 
         init(_ client: PlayerClient) {
             switch client {
@@ -22,6 +22,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
             case .visionOS: self = .visionOS
             case .iOSGoogleApp: self = .iOSGoogleApp
             case .iOSProducer: self = .iOSProducer
+            case .androidGoogleApp: self = .androidGoogleApp
             case .androidVR: self = .androidVR
             case .android: self = .android
             case .tvSamsung: self = .tvSignIn

@@ -7,6 +7,8 @@ public enum PlayerClient: Hashable, Sendable {
     case iOSGoogleApp
     /// YouTube Studio for iOS.
     case iOSProducer
+    /// The Google app for Android, for a video's surround sound.
+    case androidGoogleApp
     /// The Oculus app. Asked for `HTML5_PREF_WANTS` it answers with an HLS manifest; without, with
     /// SABR only, which AVPlayer can't play.
     case androidVR
@@ -28,6 +30,7 @@ public enum PlayerClient: Hashable, Sendable {
         case .visionOS: .visionOS
         case .iOSGoogleApp: .iOSGoogleApp
         case .iOSProducer: .iOSProducer
+        case .androidGoogleApp: .androidGoogleApp
         case .androidVR: .androidVR
         case .android: .android
         case .tvSamsung: .tvSamsung
