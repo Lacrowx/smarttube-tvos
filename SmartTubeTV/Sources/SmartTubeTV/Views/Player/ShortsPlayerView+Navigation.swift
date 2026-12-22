@@ -26,11 +26,11 @@ extension ShortsPlayerView {
         }
     }
 
-    /// At the end of a short the next one plays (with Autoplay on), not a related video inside
+    /// At the end of a short the next one plays (unless playback stops there), not a related video inside
     /// the Shorts player: the player itself doesn't autoplay here (`loadVideo`).
     func advanceAfterEnd() {
         let next = currentIndex + 1
-        guard store.settings.autoplayEnabled, !isTransitioning, next < videos.count else { return }
+        guard store.settings.whenVideoEnds.playsRecommendation, !isTransitioning, next < videos.count else { return }
         performVerticalTransition(direction: -1) { goTo(next) }
     }
 
@@ -80,8 +80,8 @@ extension ShortsPlayerView {
         let video = videos[index]
         AppLogger.logIntendedVideo(id: video.id, title: video.title)
         var settings = store.settings
-        settings.autoplayEnabled = false  // `advanceAfterEnd` plays the next short instead
-        settings.shuffleEnabled = false
+        // `advanceAfterEnd` plays the next short instead.
+        if settings.whenVideoEnds.playsRecommendation { settings.whenVideoEnds = .stop }
         vm.updateSettings(settings)
         vm.playsPlayNextPickAtEnd = false
         vm.updateAuthToken(authService.accessToken)

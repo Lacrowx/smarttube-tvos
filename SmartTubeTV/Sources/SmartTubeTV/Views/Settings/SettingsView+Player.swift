@@ -3,19 +3,28 @@ import SwiftUI
 
 // MARK: - Player
 
-extension SettingsView {
-    var playerSection: some View {
-        @Bindable var store = store
-        return Section("Player") {
-            SettingsPicker(
-                "Playback Speed", selection: $store.settings.playbackSpeed, options: AppSettings.availableSpeeds
-            ) { speed in
-                Text(speed == 1.0 ? "Normal" : "\(speed, specifier: "%.2g")×")
-            }
-            // A speed picked in the player is kept for the video's channel.
-            Toggle("Remember Speed per Channel", isOn: $store.settings.rememberSpeedPerChannel)
-                .accessibilityIdentifier(AccessibilityID.settingsRememberSpeedPerChannel)
+extension AppSettings.VideoEndAction {
+    var title: LocalizedStringResource {
+        switch self {
+        case .stop: "Stop"
+        case .playNext: "Play Next Video"
+        case .shuffle: "Shuffle"
+        case .loop: "Repeat"
+        }
+    }
+}
 
+extension SettingsView {
+    @ViewBuilder var playerSections: some View {
+        pictureAndSoundSection
+        speedSection
+        endOfVideoSection
+        remoteAndLiveSection
+    }
+
+    private var pictureAndSoundSection: some View {
+        @Bindable var store = store
+        return Section("Picture & Sound") {
             SettingsPicker(
                 "Default Quality", selection: $store.settings.preferredQuality,
                 options: AppSettings.VideoQuality.allCases
@@ -23,24 +32,6 @@ extension SettingsView {
                 Text(LocalizedStringKey(quality.rawValue.capitalized))
             }
             .accessibilityIdentifier("settings.preferredQualityPicker")
-
-            SettingsPicker(
-                "Preferred Audio Language", selection: $store.settings.preferredAudioLanguage,
-                options: Self.audioLanguageCodes
-            ) { code in
-                Text(verbatim: Self.audioLanguageName(code))  // verbatim: localized already
-            }
-            .accessibilityIdentifier("settings.preferredAudioLanguageRow")
-
-            Toggle("Loop Video", isOn: $store.settings.loopEnabled)
-            Toggle("Keep Up with Live", isOn: $store.settings.keepUpWithLive)
-            Toggle("Up Button Skips to Next Chapter", isOn: $store.settings.upSkipsToNextChapter)
-            Toggle("Shuffle", isOn: $store.settings.shuffleEnabled)
-
-            Toggle("Autoplay next video", isOn: $store.settings.autoplayEnabled)
-            // The creator's end screen, in a bubble in a corner.
-            Toggle("End Cards", isOn: $store.settings.endCardsEnabled)
-                .accessibilityIdentifier(AccessibilityID.settingsEndCards)
             SettingsPicker(
                 "Video Codec", selection: $store.settings.tvVideoCodec, options: AppSettings.TVVideoCodec.allCases
             ) { codec in
@@ -49,13 +40,58 @@ extension SettingsView {
                         vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
                         av1Supported: HLSPlaybackPolicy.av1DecoderAvailable))
             }
-            // Where the Apple TV's output has more than two channels.
-            Toggle("Surround Sound", isOn: $store.settings.surroundSound)
             SettingsPicker(
                 "Display Mode", selection: $store.settings.tvDisplayMode, options: AppSettings.TVDisplayMode.allCases
             ) { mode in
                 Text(mode.pickerLabel)
             }
+            // Where the Apple TV's output has more than two channels.
+            Toggle("Surround Sound", isOn: $store.settings.surroundSound)
+            SettingsPicker(
+                "Preferred Audio Language", selection: $store.settings.preferredAudioLanguage,
+                options: Self.audioLanguageCodes
+            ) { code in
+                Text(verbatim: Self.audioLanguageName(code))  // verbatim: localized already
+            }
+            .accessibilityIdentifier("settings.preferredAudioLanguageRow")
+        }
+    }
+
+    private var speedSection: some View {
+        @Bindable var store = store
+        return Section("Speed") {
+            SettingsPicker(
+                "Playback Speed", selection: $store.settings.playbackSpeed, options: AppSettings.availableSpeeds
+            ) { speed in
+                Text(speed == 1.0 ? "Normal" : "\(speed, specifier: "%.2g")×")
+            }
+            // A speed picked in the player is kept for the video's channel.
+            Toggle("Remember Speed per Channel", isOn: $store.settings.rememberSpeedPerChannel)
+                .accessibilityIdentifier(AccessibilityID.settingsRememberSpeedPerChannel)
+        }
+    }
+
+    private var endOfVideoSection: some View {
+        @Bindable var store = store
+        return Section("End of Video") {
+            SettingsPicker(
+                "When a Video Ends", selection: $store.settings.whenVideoEnds,
+                options: AppSettings.VideoEndAction.allCases
+            ) { action in
+                Text(action.title)
+            }
+            .accessibilityIdentifier(AccessibilityID.settingsWhenVideoEnds)
+            // The creator's end screen, in a bubble in a corner.
+            Toggle("End Cards", isOn: $store.settings.endCardsEnabled)
+                .accessibilityIdentifier(AccessibilityID.settingsEndCards)
+        }
+    }
+
+    private var remoteAndLiveSection: some View {
+        @Bindable var store = store
+        return Section("Remote & Live") {
+            Toggle("Up Button Skips to Next Chapter", isOn: $store.settings.upSkipsToNextChapter)
+            Toggle("Keep Up with Live", isOn: $store.settings.keepUpWithLive)
         }
     }
 

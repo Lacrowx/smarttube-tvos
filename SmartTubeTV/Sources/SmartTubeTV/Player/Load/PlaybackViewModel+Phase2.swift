@@ -169,8 +169,7 @@ extension PlaybackViewModel {
 
     /// Prefetches the video autoplay will play next: none with shuffle or loop, or from a queue.
     private func prefetchAutoplayVideo(after load: PlaybackSession) {
-        guard settings.autoplayEnabled, !settings.shuffleEnabled, !settings.loopEnabled,
-            !load.video.isInQueue,
+        guard settings.whenVideoEnds == .playNext, !load.video.isInQueue,
             let nextId = relatedVideos(of: load).first?.id
         else { return }
         let (categories, deArrowEnabled, token) = (

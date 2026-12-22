@@ -70,16 +70,16 @@ struct PhonePageAnswersTests {
 
     @Test("A change is saved and answered with the new settings")
     func changesSettings() async {
-        let response = await ask("/api/settings", body: #"{"set":{"id":"Loop Video","value":1}}"#)
+        let response = await ask("/api/settings", body: #"{"set":{"id":"When a Video Ends","value":3}}"#)
         #expect(response.status == "200 OK")
-        #expect(settings.settings.loopEnabled)
+        #expect(settings.settings.whenVideoEnds == .loop)
         settings.reset()
         #expect(await ask("/api/settings", body: "nonsense").status == "400 Bad Request")
     }
 
     @Test("A reset from the phone sets everything back, as the TV's does")
     func reset() async {
-        settings.settings.loopEnabled = true
+        settings.settings.whenVideoEnds = .loop
         #expect(await ask("/api/settings", body: #"{"reset":{}}"#).status == "200 OK")
         #expect(settings.settings == AppSettings())
     }

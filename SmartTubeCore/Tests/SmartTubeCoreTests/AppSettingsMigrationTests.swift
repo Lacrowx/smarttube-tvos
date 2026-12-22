@@ -58,9 +58,8 @@ struct AppSettingsMigrationTests {
 
         #expect(settings.preferredQuality == .q1080)
         #expect(settings.playbackSpeed == 1.5)
-        #expect(settings.autoplayEnabled == false)
         #expect(settings.controlsHideTimeout == 6)
-        #expect(settings.loopEnabled == true)
+        #expect(settings.whenVideoEnds == .loop)
         #expect(settings.hideShorts == true)
         #expect(settings.themeName == .dark)
         #expect(settings.historyState == .disabled)
@@ -140,6 +139,22 @@ struct AppSettingsMigrationTests {
         #expect(try JSONDecoder().decode(AppSettings.self, from: saved).preferredAudioLanguage == "de")
     }
 
+    @Test(
+        "The Loop, Autoplay and Shuffle switches of older versions become one choice",
+        arguments: [
+            ("{}", .playNext),
+            (#"{"autoplayEnabled": true, "loopEnabled": false, "shuffleEnabled": false}"#, .playNext),
+            (#"{"autoplayEnabled": true, "loopEnabled": false, "shuffleEnabled": true}"#, .shuffle),
+            (#"{"autoplayEnabled": false, "loopEnabled": false, "shuffleEnabled": false}"#, .stop),
+            (#"{"autoplayEnabled": false, "loopEnabled": false, "shuffleEnabled": true}"#, .stop),
+            (#"{"autoplayEnabled": true, "loopEnabled": true, "shuffleEnabled": true}"#, .loop),
+            (#"{"autoplayEnabled": false, "whenVideoEnds": "shuffle"}"#, .shuffle),
+        ] as [(String, AppSettings.VideoEndAction)])
+    func endOfVideoSwitches(json: String, expected: AppSettings.VideoEndAction) throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        #expect(settings.whenVideoEnds == expected)
+    }
+
     // MARK: - Round-trip: encode then decode preserves all values
 
     @Test("Full encode/decode round-trip preserves all settings")
@@ -147,7 +162,7 @@ struct AppSettingsMigrationTests {
         var original = AppSettings()
         original.preferredQuality = .q1440
         original.playbackSpeed = 0.75
-        original.autoplayEnabled = false
+        original.whenVideoEnds = .shuffle
         original.controlsHideTimeout = 8
         original.hideShorts = true
         original.themeName = .dark
@@ -162,7 +177,7 @@ struct AppSettingsMigrationTests {
 
         #expect(decoded.preferredQuality == original.preferredQuality)
         #expect(decoded.playbackSpeed == original.playbackSpeed)
-        #expect(decoded.autoplayEnabled == original.autoplayEnabled)
+        #expect(decoded.whenVideoEnds == original.whenVideoEnds)
         #expect(decoded.controlsHideTimeout == original.controlsHideTimeout)
         #expect(decoded.hideShorts == original.hideShorts)
         #expect(decoded.themeName == original.themeName)
@@ -296,7 +311,7 @@ struct AppSettingsMigrationTests {
 
         #expect(settings.preferredQuality == defaults.preferredQuality)
         #expect(settings.playbackSpeed == defaults.playbackSpeed)
-        #expect(settings.autoplayEnabled == defaults.autoplayEnabled)
+        #expect(settings.whenVideoEnds == defaults.whenVideoEnds)
         #expect(settings.sponsorBlockEnabled == defaults.sponsorBlockEnabled)
     }
 }

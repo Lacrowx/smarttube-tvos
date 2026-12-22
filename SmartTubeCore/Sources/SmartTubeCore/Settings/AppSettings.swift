@@ -13,13 +13,18 @@ public struct AppSettings: Codable, Equatable {
     /// Channel ID → speed picked in the player for that channel. Only speeds that differ from
     /// `playbackSpeed` are kept (see `ChannelPlaybackSpeed`).
     public var channelPlaybackSpeeds: [String: Double]
-    public var autoplayEnabled: Bool
     /// Seconds before the player controls auto-hide after the last interaction.
     /// Mirrors Android's `PlayerData.controlsHideTimeoutMs`. Default: 4.
     public var controlsHideTimeout: Int
 
-    /// When `true`, the current video replays from the start instead of advancing.
-    public var loopEnabled: Bool
+    public enum VideoEndAction: String, Codable, CaseIterable, Sendable {
+        case stop, playNext, shuffle, loop
+
+        /// Whether a recommendation plays: the first one, or with `shuffle` any of them.
+        public var playsRecommendation: Bool { self == .playNext || self == .shuffle }
+    }
+    /// What follows a video. The queue and "Play Next" picks come first, except with `loop`.
+    public var whenVideoEnds: VideoEndAction
     /// When `true`, a live stream that falls behind the live edge jumps back to it
     /// (see `LiveEdgePolicy`). Off by default.
     public var keepUpWithLive: Bool
@@ -29,10 +34,8 @@ public struct AppSettings: Codable, Equatable {
     /// When `true` (default), a video's end cards (the creator's end screen) are offered in a
     /// bubble in a corner. Off skips loading them.
     public var endCardsEnabled: Bool
-    /// When `true`, autoplay picks a random video from the related-videos list.
-    public var shuffleEnabled: Bool
     /// When `true`, playing from the Current Queue picks a random remaining video instead of the next sequential one.
-    /// Independent from `shuffleEnabled` (which shuffles YouTube recommendations after non-queue playback).
+    /// Independent from `whenVideoEnds` (whose `shuffle` picks from YouTube recommendations after non-queue playback).
     public var queueShuffleEnabled: Bool
 
     // MARK: UI
@@ -298,13 +301,11 @@ public struct AppSettings: Codable, Equatable {
         playbackSpeed = 1.0
         rememberSpeedPerChannel = true
         channelPlaybackSpeeds = [:]
-        autoplayEnabled = true
         controlsHideTimeout = 4
-        loopEnabled = false
+        whenVideoEnds = .playNext
         keepUpWithLive = false
         upSkipsToNextChapter = false
         endCardsEnabled = true
-        shuffleEnabled = false
         queueShuffleEnabled = false
         compactThumbnails = false
         highResThumbnails = false

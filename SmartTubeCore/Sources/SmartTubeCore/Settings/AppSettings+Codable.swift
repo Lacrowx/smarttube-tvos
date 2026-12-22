@@ -25,13 +25,11 @@ extension AppSettings {
         case playbackSpeed
         case rememberSpeedPerChannel
         case channelPlaybackSpeeds
-        case autoplayEnabled
         case controlsHideTimeout
-        case loopEnabled
+        case whenVideoEnds
         case keepUpWithLive
         case upSkipsToNextChapter
         case endCardsEnabled
-        case shuffleEnabled
         case queueShuffleEnabled
         case compactThumbnails
         case highResThumbnails
@@ -73,6 +71,9 @@ extension AppSettings {
     private enum LegacyCodingKeys: String, CodingKey {
         case preferH264
         case tvHomeRows
+        case autoplayEnabled
+        case loopEnabled
+        case shuffleEnabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -85,15 +86,13 @@ extension AppSettings {
             Bool.self, forKey: .rememberSpeedPerChannel, default: defaults.rememberSpeedPerChannel)
         channelPlaybackSpeeds = c.safeDecode(
             [String: Double].self, forKey: .channelPlaybackSpeeds, default: defaults.channelPlaybackSpeeds)
-        autoplayEnabled = c.safeDecode(Bool.self, forKey: .autoplayEnabled, default: defaults.autoplayEnabled)
         controlsHideTimeout = c.safeDecode(
             Int.self, forKey: .controlsHideTimeout, default: defaults.controlsHideTimeout)
-        loopEnabled = c.safeDecode(Bool.self, forKey: .loopEnabled, default: defaults.loopEnabled)
+        whenVideoEnds = Self.whenVideoEnds(in: c, of: decoder)
         keepUpWithLive = c.safeDecode(Bool.self, forKey: .keepUpWithLive, default: defaults.keepUpWithLive)
         upSkipsToNextChapter = c.safeDecode(
             Bool.self, forKey: .upSkipsToNextChapter, default: defaults.upSkipsToNextChapter)
         endCardsEnabled = c.safeDecode(Bool.self, forKey: .endCardsEnabled, default: defaults.endCardsEnabled)
-        shuffleEnabled = c.safeDecode(Bool.self, forKey: .shuffleEnabled, default: defaults.shuffleEnabled)
         queueShuffleEnabled = c.safeDecode(
             Bool.self, forKey: .queueShuffleEnabled, default: defaults.queueShuffleEnabled)
         compactThumbnails = c.safeDecode(Bool.self, forKey: .compactThumbnails, default: defaults.compactThumbnails)
@@ -152,6 +151,17 @@ extension AppSettings {
             c.safeDecode(String?.self, forKey: .preferredAudioLanguage, default: defaults.preferredAudioLanguage),
             c.safeDecode(String?.self, forKey: .preferredCaptionLanguage, default: defaults.preferredCaptionLanguage)
         )
+    }
+
+    /// Settings saved before this was one choice have a switch each for Loop, Autoplay and Shuffle.
+    private static func whenVideoEnds(
+        in container: KeyedDecodingContainer<CodingKeys>, of decoder: any Decoder
+    ) -> VideoEndAction {
+        if let action = try? container.decode(VideoEndAction.self, forKey: .whenVideoEnds) { return action }
+        guard let legacy = try? decoder.container(keyedBy: LegacyCodingKeys.self) else { return .playNext }
+        if legacy.safeDecode(Bool.self, forKey: .loopEnabled, default: false) { return .loop }
+        guard legacy.safeDecode(Bool.self, forKey: .autoplayEnabled, default: true) else { return .stop }
+        return legacy.safeDecode(Bool.self, forKey: .shuffleEnabled, default: false) ? .shuffle : .playNext
     }
 
     /// Settings saved before Home's rows could be moved have the names of the rows that were on.

@@ -150,7 +150,7 @@ extension SettingsView {
                 }
                 generalSection
             case .player:
-                playerSection
+                playerSections
             case .sponsorBlock:
                 sponsorBlockSection
                 deArrowSection

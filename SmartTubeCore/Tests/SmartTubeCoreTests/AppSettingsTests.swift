@@ -12,7 +12,7 @@ struct AppSettingsTests {
         let settings = AppSettings()
         #expect(settings.preferredQuality == .auto)
         #expect(settings.playbackSpeed == 1.0)
-        #expect(settings.autoplayEnabled)
+        #expect(settings.whenVideoEnds == .playNext)
         #expect(settings.sponsorBlockEnabled)
         #expect(!settings.deArrowEnabled)
         #expect(!settings.phonePageEnabled)

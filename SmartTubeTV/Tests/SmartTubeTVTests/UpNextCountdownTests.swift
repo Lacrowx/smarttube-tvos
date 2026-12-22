@@ -14,9 +14,7 @@ extension CurrentQueueStoreSharedSuites {
         private func endOfVideo(shuffle: Bool = false) async throws -> PlaybackViewModel {
             await CurrentQueueStore.shared.clear()
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
-            vm.settings.loopEnabled = false
-            vm.settings.shuffleEnabled = shuffle
-            vm.settings.autoplayEnabled = true
+            vm.settings.whenVideoEnds = shuffle ? .shuffle : .playNext
             vm.upNextCountdownSeconds = 8
             vm.currentVideo = current
             vm.relatedVideos = [recommended]
@@ -110,8 +108,7 @@ extension CurrentQueueStoreSharedSuites {
         func skipToEndPauses() async throws {
             await CurrentQueueStore.shared.clear()
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
-            vm.settings.loopEnabled = false
-            vm.settings.autoplayEnabled = false
+            vm.settings.whenVideoEnds = .stop
             vm.currentVideo = current
             vm.isPlaying = true
 

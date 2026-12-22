@@ -42,7 +42,10 @@ struct PhoneSetting {
 extension PhoneSetting {
     static func sections(for settings: AppSettings) -> [Section] {
         [
-            Section(title: String(localized: "Player"), settings: player),
+            Section(title: String(localized: "Picture & Sound"), settings: pictureAndSound),
+            Section(title: String(localized: "Speed"), settings: speed),
+            Section(title: String(localized: "End of Video"), settings: endOfVideo),
+            Section(title: String(localized: "Remote & Live"), settings: remoteAndLive),
             Section(title: String(localized: "Home & Feeds"), settings: feeds),
             Section(title: String(localized: "SponsorBlock & DeArrow"), settings: sponsorBlock(for: settings)),
             Section(title: String(localized: "Interface"), settings: interface),
@@ -69,31 +72,46 @@ extension PhoneSetting {
             ])
     }
 
-    private static var player: [PhoneSetting] {
+    private static var pictureAndSound: [PhoneSetting] {
         [
-            choice("Playback Speed", \.playbackSpeed, options: AppSettings.availableSpeeds) {
-                $0 == 1 ? String(localized: "Normal") : "\($0.formatted())×"
-            },
-            toggle("Remember Speed per Channel", \.rememberSpeedPerChannel),
             choice("Default Quality", \.preferredQuality, options: AppSettings.VideoQuality.allCases) {
                 $0 == .auto ? String(localized: "Auto") : $0.rawValue
             },
-            choice(
-                "Preferred Audio Language", \.preferredAudioLanguage, options: SettingsView.audioLanguageCodes,
-                name: SettingsView.audioLanguageName),
-            toggle("Loop Video", \.loopEnabled),
-            toggle("Keep Up with Live", \.keepUpWithLive),
-            toggle("Up Button Skips to Next Chapter", \.upSkipsToNextChapter),
-            toggle("Shuffle", \.shuffleEnabled),
-            toggle("Autoplay next video", \.autoplayEnabled),
-            toggle("End Cards", \.endCardsEnabled),
             choice("Video Codec", \.tvVideoCodec, options: AppSettings.TVVideoCodec.allCases) {
                 $0.pickerLabel(
                     vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
                     av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
             },
-            toggle("Surround Sound", \.surroundSound),
             choice("Display Mode", \.tvDisplayMode, options: AppSettings.TVDisplayMode.allCases, name: \.pickerLabel),
+            toggle("Surround Sound", \.surroundSound),
+            choice(
+                "Preferred Audio Language", \.preferredAudioLanguage, options: SettingsView.audioLanguageCodes,
+                name: SettingsView.audioLanguageName),
+        ]
+    }
+
+    private static var speed: [PhoneSetting] {
+        [
+            choice("Playback Speed", \.playbackSpeed, options: AppSettings.availableSpeeds) {
+                $0 == 1 ? String(localized: "Normal") : "\($0.formatted())×"
+            },
+            toggle("Remember Speed per Channel", \.rememberSpeedPerChannel),
+        ]
+    }
+
+    private static var endOfVideo: [PhoneSetting] {
+        [
+            choice("When a Video Ends", \.whenVideoEnds, options: AppSettings.VideoEndAction.allCases) {
+                String(localized: $0.title)
+            },
+            toggle("End Cards", \.endCardsEnabled),
+        ]
+    }
+
+    private static var remoteAndLive: [PhoneSetting] {
+        [
+            toggle("Up Button Skips to Next Chapter", \.upSkipsToNextChapter),
+            toggle("Keep Up with Live", \.keepUpWithLive),
         ]
     }
 

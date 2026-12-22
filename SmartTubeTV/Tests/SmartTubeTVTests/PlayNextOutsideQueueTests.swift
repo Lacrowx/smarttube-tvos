@@ -17,10 +17,8 @@ extension CurrentQueueStoreSharedSuites {
 
         private func makeViewModel(autoplay: Bool) -> PlaybackViewModel {
             let vm = PlaybackViewModel()
-            vm.settings.loopEnabled = false
             vm.settings.queueShuffleEnabled = false
-            vm.settings.shuffleEnabled = false
-            vm.settings.autoplayEnabled = autoplay
+            vm.settings.whenVideoEnds = autoplay ? .playNext : .stop
             vm.currentVideo = Video(id: "home-video", title: "From Home", channelTitle: "Ch")
             vm.relatedVideos = [Video(id: "related-1", title: "Related", channelTitle: "Ch")]
             return vm

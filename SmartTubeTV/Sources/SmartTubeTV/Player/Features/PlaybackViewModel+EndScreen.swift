@@ -35,7 +35,7 @@ extension PlaybackViewModel {
     private var expectedUpNextSeconds: Int {
         let fromQueue = currentVideo?.isInQueue == true
         let countsDown =
-            settings.autoplayEnabled && !settings.loopEnabled && !fromQueue && !relatedVideos.isEmpty
+            settings.whenVideoEnds.playsRecommendation && !fromQueue && !relatedVideos.isEmpty
         return countsDown ? upNextCountdownSeconds : 0
     }
 
