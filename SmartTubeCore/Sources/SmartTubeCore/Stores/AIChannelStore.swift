@@ -44,6 +44,10 @@ public final class AIChannelStore {
 
     /// What `FeedFilter.aiChannels` matches; empty while the setting is off.
     public private(set) var matches: Set<String> = []
+    /// The channels the viewer subscribes to or follows, channel ID → name: they stay visible.
+    public var ownChannels: [String: String] = [:] {
+        didSet { if ownChannels != oldValue, let list { show(list) } }
+    }
     /// nil while the setting is off, and until the first download is there.
     private var list: Copy?
     public private(set) var isDownloading = false
@@ -123,6 +127,8 @@ public final class AIChannelStore {
         list = copy
         let names = accounts.filter { copy.entries.contains($0.value) }.keys
         matches = copy.entries.union(names.map(Video.matchWithoutChannelID))
+            .subtracting(ownChannels.keys)
+            .subtracting(ownChannels.values.map(Video.matchWithoutChannelID))
     }
 
     // MARK: - The list

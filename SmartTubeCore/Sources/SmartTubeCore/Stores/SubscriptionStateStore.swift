@@ -22,8 +22,8 @@ private let subscriptionLog = Logger(subsystem: appSubsystem, category: "Subscri
 public final class SubscriptionStateStore {
     public static let shared = SubscriptionStateStore()
 
-    /// Channel IDs in the account's subscriptions list; `nil` until it loaded.
-    public private(set) var listedChannelIds: Set<String>?
+    /// The account's subscriptions list, channel ID → name; `nil` until it loaded.
+    public private(set) var listedChannels: [String: String]?
     /// The last attempt to load the list failed (an unknown state then shows as "not subscribed").
     public private(set) var listLoadFailed = false
     /// Changes made in this app: channel ID → subscribed.
@@ -47,13 +47,13 @@ public final class SubscriptionStateStore {
     public func isSubscribed(to channelId: String, reported: Bool? = nil) -> Bool? {
         if let change = localChanges[channelId] { return change }
         if let reported { return reported }
-        if let listedChannelIds { return listedChannelIds.contains(channelId) }
+        if let listedChannels { return listedChannels[channelId] != nil }
         return listLoadFailed ? false : nil
     }
 
     /// Loads the account's subscriptions list unless it already has (one request at a time).
     public func loadListIfNeeded(api: any InnerTubeAPIProtocol) async {
-        guard listedChannelIds == nil else { return }
+        guard listedChannels == nil else { return }
         if let listTask {
             await listTask.value
             return
@@ -63,7 +63,7 @@ public final class SubscriptionStateStore {
             do {
                 let channels = try await api.fetchSubscribedChannels()
                 guard let self, generation == self.generation else { return }
-                self.updateList(channelIds: channels.map(\.id))
+                self.updateList(channels)
             } catch {
                 guard let self, generation == self.generation else { return }
                 self.listLoadFailed = true
@@ -76,8 +76,8 @@ public final class SubscriptionStateStore {
     }
 
     /// The account's subscriptions list, from whoever fetched it (the Library's Channels tab too).
-    public func updateList(channelIds: [String]) {
-        listedChannelIds = Set(channelIds)
+    public func updateList(_ channels: [Channel]) {
+        listedChannels = Dictionary(channels.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         listLoadFailed = false
     }
 
@@ -86,7 +86,7 @@ public final class SubscriptionStateStore {
         generation += 1
         listTask?.cancel()
         listTask = nil
-        listedChannelIds = nil
+        listedChannels = nil
         listLoadFailed = false
         localChanges = [:]
         pending = []
@@ -125,9 +125,9 @@ public final class SubscriptionStateStore {
         guard generation == self.generation else { return false }
         pending.remove(channelId)
         if subscribed {
-            listedChannelIds?.insert(channelId)
+            listedChannels?[channelId] = channel?.title ?? ""
         } else {
-            listedChannelIds?.remove(channelId)
+            listedChannels?[channelId] = nil
         }
         var userInfo: [String: Any] = ["channelId": channelId, "subscribed": subscribed]
         if let channel { userInfo["channel"] = channel }

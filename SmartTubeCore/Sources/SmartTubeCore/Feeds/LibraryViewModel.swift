@@ -189,7 +189,7 @@ public final class LibraryViewModel {
             if hasAuthToken {
                 let channels = try await api.fetchSubscribedChannels()
                 try Task.checkCancellation()
-                subscriptionState.updateList(channelIds: channels.map(\.id))
+                subscriptionState.updateList(channels)
                 return Self.page(of: channels)
             }
             let local = await localSubscriptions.allChannelsSortedBySubscriptionDate()

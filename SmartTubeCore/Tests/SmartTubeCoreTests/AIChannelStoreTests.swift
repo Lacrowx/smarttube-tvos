@@ -125,6 +125,26 @@ struct AIChannelStoreTests {
         #expect(await server.downloads == 2)
     }
 
+    @Test("A listed channel the viewer subscribes to stays visible, with and without its ID, until they leave it")
+    func sparesOwnChannels() async {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = store(Server(authorURLs: ["b": "https://www.youtube.com/@slop-shop"]))
+        let videos = [
+            video("a", channel: "Slop", channelId: "UCslop"), video("b", channel: "Slop"),
+            video("c", channel: "No Handle", channelId: "UCnoHandle"),
+        ]
+        store.ownChannels = ["UCslop": "Slop"]
+        store.setOn(true)
+        await settle { !store.matches.isEmpty }
+        _ = await store.lookUp(videos)
+        #expect(shown(videos, store) == ["a", "b"])
+
+        store.ownChannels = [:]
+        #expect(shown(videos, store).isEmpty)
+        store.ownChannels = ["UCnoHandle": "No Handle"]
+        #expect(shown(videos, store) == ["c"])
+    }
+
     @Test("A day later the list is downloaded again; a failed download keeps the saved one")
     func refreshes() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -64,6 +64,12 @@ public final class AppServices {
         NotificationCenter.default.post(name: .accountDidChange, object: nil, userInfo: ["signedIn": token != nil])
         if token != nil { await subscriptions.loadListIfNeeded(api: api) }
     }
+
+    /// Hide AI Channels leaves the account's subscriptions and the channels followed without one visible.
+    func updateOwnChannels() async {
+        let followed = await localSubscriptions.allChannels().map { ($0.id, $0.title) }
+        aiChannels.ownChannels = (subscriptions.listedChannels ?? [:]).merging(followed) { listed, _ in listed }
+    }
 }
 
 /// The stores that are actors: those aren't `@Observable`, so the environment needs a key for each.
@@ -86,6 +92,12 @@ extension View {
             }
             .onChange(of: services.settings.settings.hideAIChannels, initial: true) { _, hides in
                 services.aiChannels.setOn(hides)
+            }
+            .onChange(of: services.subscriptions.listedChannels, initial: true) {
+                Task { await services.updateOwnChannels() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .localSubscriptionsDidChange)) { _ in
+                Task { await services.updateOwnChannels() }
             }
             .onChange(of: services.auth.accountGeneration) {
                 Task { await services.accountChanged() }
