@@ -43,10 +43,18 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.load(video: video)
             await player.vm.session.loadTask?.value
             await waitUntil { !player.vm.isLoading }
+            keepsPlaying(player.vm)
             let playlist = try ScriptedMedia.remote("1080.m3u8")
             player.http.answer(playlist, status: 200, with: Data("#EXTM3U\n#EXTINF:5,\n\(file)\n".utf8))
             player.vm.hlsVariantURLs = [1080: playlist]
             return player
+        }
+
+        /// The item can't really play here. The rate drops once AVPlayer notices, which would count as paused
+        /// and end the recovery; during an interruption it doesn't.
+        private func keepsPlaying(_ vm: PlaybackViewModel) {
+            vm.isHandlingAudioInterruption = true
+            vm.isPlaying = true
         }
 
         /// The item's readings: 40 Mbit/s while an 8 Mbit/s quality plays, then 2 Mbit/s four times.
@@ -123,8 +131,7 @@ extension CurrentQueueStoreSharedSuites {
             vm.load(video: video)
             await vm.session.loadTask?.value
             try #require(vm.route?.isAV1 == true)
-            // The item can't really play here, which would count as paused.
-            vm.isPlaying = true
+            keepsPlaying(vm)
             #expect(vm.session.stream?.loadsOverIPv4 == onlyOverIPv4)
             #expect(vm.watchesConnectionSpeed)
             try await answerSpeedTest(player, of: mirror, bytes: 2_000_000)
