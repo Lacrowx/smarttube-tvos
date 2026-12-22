@@ -223,6 +223,17 @@ public struct PlayerInfo: Sendable {
     /// Whether there are audio tracks in other languages than the original.
     public var isDubbed: Bool { formats.contains { $0.isPlayableAudio && $0.isOriginalAudio == false } }
 
+    /// Whether the video has audio in several languages, but this answer none in `language`: not every client is
+    /// told of all of them. YouTube names the language only for such a video.
+    public func lacksAudio(in language: String?) -> Bool {
+        guard let language else { return false }
+        let tracks = formats.filter { $0.isPlayableAudio && $0.isOriginalAudio != nil }
+        return !tracks.isEmpty
+            && tracks.allSatisfy {
+                $0.audioLanguage?.audioFit(for: language, isOriginal: $0.isOriginalAudio == true) ?? 0 == 0
+            }
+    }
+
     /// A copy with the video files of `other`, another answer for the same video, beside its own audio.
     public func takingVideoFiles(of other: PlayerInfo) -> PlayerInfo {
         var paired = self

@@ -19,23 +19,38 @@ extension CurrentQueueStoreSharedSuites {
         nonisolated private static let (vp9, vp9HDR) = ("video/webm; codecs=\"vp9\"", "video/webm; codecs=\"vp9.2\"")
         private static let audio = SABRStream.format(140, "audio/mp4; codecs=\"mp4a.40.2\"")
 
+        private static func audio(in language: String, isOriginal: Bool) -> SABRStream.Format {
+            var description = audio.description
+            description.audioLanguage = language
+            description.isOriginalAudio = isOriginal
+            return SABRStream.Format(id: audio.id, description: description)
+        }
+
         private func answer(
-            _ video: [SABRStream.Format], from title: String = "SABR", at address: URL = SABRServer.address
+            _ video: [SABRStream.Format], audio: [SABRStream.Format] = [Self.audio], from title: String = "SABR",
+            at address: URL = SABRServer.address
         ) -> PlayerInfo {
             PlayerInfo(
                 video: Video(id: videoId, title: title, channelTitle: ""),
-                sabr: .scripted(video + [Self.audio], at: address), captionTracks: [], trackingURLs: nil, endCards: [])
+                sabr: .scripted(video + audio, at: address), captionTracks: [], trackingURLs: nil, endCards: [])
         }
 
         /// A client's answer in H.264, at an address of its own.
-        private func answer(from client: PlayerClient) throws -> (address: URL, answer: Result<PlayerInfo, any Error>) {
+        /// - Parameter languages: the audio's, the original first; none for a video with one track.
+        private func answer(
+            from client: PlayerClient, languages: [String] = []
+        ) throws -> (address: URL, answer: Result<PlayerInfo, any Error>) {
             let address = try ScriptedMedia.remote("\(client)")
             let formats = [
                 SABRStream.format(137, height: 1080, Self.h264), SABRStream.format(135, height: 480, Self.h264),
             ]
             let header = try ScriptedMedia.data("indexed.m4a").prefix(764)
             for format in formats + [Self.audio] { http.serve(header: header, of: format) }
-            return (address, .success(answer(formats, from: "\(client)", at: address)))
+            let audio = languages.enumerated().map { Self.audio(in: $1, isOriginal: $0 == 0) }
+            return (
+                address,
+                .success(answer(formats, audio: audio.isEmpty ? [Self.audio] : audio, from: "\(client)", at: address))
+            )
         }
 
         /// A player whose regular request gets no stream addresses, and whose other clients don't answer.
@@ -113,6 +128,115 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
+        @Test(
+            "A client without the preferred language plays only when none of the others has it",
+            arguments: [
+                (["en-US", "de"], FallbackSource.visionOS, [PlayerClient.iOSGoogleApp, .visionOS]),
+                (["en-US"], .iOSGoogleApp, [.iOSGoogleApp, .visionOS, .iOSProducer]),
+            ])
+        func preferredLanguage(visionOS: [String], plays: FallbackSource, asked: [PlayerClient]) async throws {
+            let player = await player(items: [.ready])
+            player.vm.settings.preferredAudioLanguage = "de"
+            await player.api.answerSABR(
+                .iOSGoogleApp, with: try answer(from: .iOSGoogleApp, languages: ["en-US"]).answer)
+            await player.api.answerSABR(.visionOS, with: try answer(from: .visionOS, languages: visionOS).answer)
+            player.vm.load(video: PlaybackFixtures.video(videoId))
+            _ = try await player.statuses.item(1)
+            await waitUntil { !player.vm.isLoading }
+
+            #expect(player.vm.route?.stream == .sabr(plays))
+            #expect(await player.api.sabrRequests == asked)
+            player.vm.close()
+        }
+
+        @Test("A client without the preferred language still gets its turn when the others took all the time")
+        func otherLanguageAfterTheDeadline() async throws {
+            let player = await player(items: [.neverReady, .neverReady, .ready])
+            player.vm.settings.preferredAudioLanguage = "de"
+            await player.api.answerSABR(
+                .iOSGoogleApp, with: try answer(from: .iOSGoogleApp, languages: ["en-US"]).answer)
+            for client in [PlayerClient.visionOS, .iOSProducer] {
+                await player.api.answerSABR(client, with: try answer(from: client, languages: ["en-US", "de"]).answer)
+            }
+            player.vm.load(video: PlaybackFixtures.video(videoId))
+            _ = try await player.statuses.item(3)
+            await waitUntil { !player.vm.isLoading }
+
+            #expect(player.vm.route?.stream == .sabr(.iOSGoogleApp))
+            #expect(player.vm.error == nil)
+            player.vm.close()
+        }
+
+        @Test("A stream that failed in the preferred language is replaced by one in another")
+        func otherLanguageAfterAFailure() async throws {
+            let player = await player(items: [.ready, .ready])
+            let vm = player.vm
+            vm.settings.preferredAudioLanguage = "de"
+            await player.api.answerSABR(
+                .iOSGoogleApp, with: try answer(from: .iOSGoogleApp, languages: ["en-US"]).answer)
+            await player.api.answerSABR(
+                .visionOS, with: try answer(from: .visionOS, languages: ["en-US", "de"]).answer)
+            vm.load(video: PlaybackFixtures.video(videoId))
+            let failed = try await player.statuses.item(1)
+            await waitUntil { !vm.isLoading }
+            vm.playingItem = failed
+            #expect(vm.route?.stream == .sabr(.visionOS))
+
+            vm.recoverFromPlaybackFailure(of: failed, error: nil, trigger: "failed to play to end")
+            _ = try await player.statuses.item(2)
+            await vm.session.exhaustiveRetryTask?.value
+
+            #expect(vm.route?.stream == .sabr(.iOSGoogleApp))
+            vm.close()
+        }
+
+        @Test("A video with one audio track isn't asked for in another language")
+        func oneAudioTrack() async throws {
+            let player = await player(items: [.ready])
+            player.vm.settings.preferredAudioLanguage = "de"
+            await player.api.answerSABR(.iOSGoogleApp, with: try answer(from: .iOSGoogleApp).answer)
+            player.vm.load(video: PlaybackFixtures.video(videoId))
+            _ = try await player.statuses.item(1)
+            await waitUntil { !player.vm.isLoading }
+
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp])
+            player.vm.close()
+        }
+
+        @Test("Streams that never get ready don't keep the error waiting for every client")
+        func runsOutOfTime() async throws {
+            let player = await player(items: [.neverReady, .neverReady, .neverReady])
+            for client in [PlayerClient.iOSGoogleApp, .visionOS, .iOSProducer] {
+                await player.api.answerSABR(client, with: try answer(from: client).answer)
+            }
+            player.vm.load(video: PlaybackFixtures.video(videoId))
+            await player.vm.session.loadTask?.value
+            await player.vm.session.exhaustiveRetryTask?.value
+
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS])
+            #expect(player.vm.error != nil)
+            player.vm.close()
+        }
+
+        @Test("A file whose header doesn't come is left out, and the others play")
+        func hangingHeader() async throws {
+            let (address, info) = try answer(from: .iOSGoogleApp)
+            let hanging = SABRStream.format(137, height: 1080, Self.h264)
+            http.hang(hanging)
+            let player = await player(items: [])
+            let conditions = StreamPlan.Conditions(
+                maximumHeight: nil, compositionHeight: 2160, allowsHDR: false, decodesAV1: false, minimumUHDHeight: 0)
+            let route = try #require(
+                SABRRoute(try info.get(), from: .iOSGoogleApp, codecs: [], conditions: conditions))
+            let context = RouteContext(
+                api: player.api, settings: player.vm.settings,
+                environment: PlaybackEnvironment(clock: LastWait(of: 3).clock, http: http), preloadCache: player.cache)
+            let stream = try await route.prepare(for: player.vm.session, in: context)
+            #expect(stream.formats.map(\.height) == [480])
+            #expect(stream.url == address)
+            stream.helper?.stop()
+        }
+
         struct Choice: Sendable {
             let formats: [SABRStream.Format]
             var codecs: [AppSettings.TVVideoCodec] = [.av1, .vp9]
@@ -159,6 +283,36 @@ extension CurrentQueueStoreSharedSuites {
             let names = [Self.av1: "AV1", Self.vp9: "vp9", Self.vp9HDR: "vp9.2", Self.h264: "H.264"]
             #expect(route.ladder.map { "\(names[$0.mimeType] ?? "") \($0.height)" } == choice.expected)
         }
+    }
+}
+
+/// A clock whose waits last until they are cancelled, but for the last one left of a number of them: that one passes.
+private final class LastWait: @unchecked Sendable {
+    private let lock = NSLock()
+    private var expected: Int
+    private var waits: [UUID: AsyncStream<Void>.Continuation] = [:]
+
+    init(of number: Int) { expected = number }
+
+    var clock: PlaybackClock { PlaybackClock(sleep: { _ in await self.wait() }) }
+
+    private func wait() async {
+        let (passing, continuation) = AsyncStream.makeStream(of: Void.self)
+        let id = UUID()
+        change {
+            expected -= 1
+            waits[id] = continuation
+        }
+        for await _ in passing {}
+        change { waits[id] = nil }
+    }
+
+    private func change(_ change: () -> Void) {
+        let last = lock.withLock {
+            change()
+            return expected == 0 && waits.count == 1 ? waits.values.first : nil
+        }
+        last?.finish()
     }
 }
 

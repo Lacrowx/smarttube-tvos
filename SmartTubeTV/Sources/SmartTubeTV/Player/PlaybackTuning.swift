@@ -13,6 +13,12 @@ enum PlaybackTuning {
     static let sabrRequestTimeout: TimeInterval = 10
     /// The longest wait YouTube may ask for before a SABR request is repeated: AVPlayer gives up on a segment then.
     static let sabrMaximumPause: Duration = .seconds(5)
+    /// How long the header of a SABR file may take, retries included. It is a few kilobytes: a file without one by
+    /// then is left out.
+    static let sabrHeaderDeadline: Duration = .seconds(8)
+    /// How long clients are asked for a SABR stream. One whose item never gets ready (`itemStatusTimeout`) leaves
+    /// time for the next, a second one doesn't.
+    static let sabrDeadline: Duration = .seconds(45)
     /// How long a new item may stay neither ready nor failed before its route gives up.
     static let itemStatusTimeout: Duration = .seconds(30)
     /// How long the fallback cascade may go on asking sources: each of its attempts can wait out

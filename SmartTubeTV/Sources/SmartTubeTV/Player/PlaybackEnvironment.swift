@@ -16,6 +16,23 @@ struct PlaybackEnvironment: Sendable {
 struct PlaybackClock: Sendable {
     var now: @Sendable () -> ContinuousClock.Instant = { .now }
     var sleep: @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+
+    /// What `operation` returns. After `limit` it is cancelled, and this throws `URLError.timedOut`.
+    func within<Value: Sendable>(
+        _ limit: Duration, _ operation: @escaping @Sendable () async throws -> Value
+    ) async throws -> Value {
+        try await withThrowingTaskGroup(of: Value.self) { group in
+            defer { group.cancelAll() }
+            group.addTask(operation: operation)
+            group.addTask {
+                await sleep(limit)
+                try Task.checkCancellation()
+                throw URLError(.timedOut)
+            }
+            guard let value = try await group.next() else { throw CancellationError() }
+            return value
+        }
+    }
 }
 
 /// The codecs this device decodes in hardware, apart from H.264.

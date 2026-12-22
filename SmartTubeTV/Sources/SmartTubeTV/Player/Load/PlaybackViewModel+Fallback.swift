@@ -112,21 +112,45 @@ extension PlaybackViewModel {
         return await tryTVPreferredCodecPlayback(for: load)
     }
 
-    /// YouTube's own way of streaming, which needs no address for a file: the last one left. Returns whether a stream
-    /// started.
+    /// YouTube's own way of streaming, which needs no address for a file: the last one left. Clients whose stream
+    /// failed while it played come last. Returns whether a stream started.
     func playSABR(for load: PlaybackSession) async -> Bool {
         let failed = load.sabrSourcesFailedMidPlay
+        let deadline = environment.clock.now() + PlaybackTuning.sabrDeadline
         let sources = FallbackCascade.sabrSources
-        for source in sources.filter({ !failed.contains($0) }) + sources.filter(failed.contains) {
-            guard !Task.isCancelled else { return false }
+        if await playSABR(from: sources.filter { !failed.contains($0) }, until: deadline, for: load) { return true }
+        return await playSABR(from: sources.filter(failed.contains), until: deadline, for: load)
+    }
+
+    /// A client without the language picked in Settings has to wait for those that may have it, but gets its turn
+    /// even when they took all the time.
+    private func playSABR(
+        from sources: [FallbackSource], until deadline: ContinuousClock.Instant, for load: PlaybackSession
+    ) async -> Bool {
+        var inOtherLanguages: [StreamPlan] = []
+        for source in sources where !Task.isCancelled {
+            guard environment.clock.now() < deadline else {
+                load.logStep("❌ out of time for SABR streams", failed: true)
+                break
+            }
             do {
                 let info = try await api.fetchSABRInfo(videoId: load.video.id, client: source.profile.client)
                 let plan = StreamPlan(
                     sabr: info, source, codecs: tvCodecPlaybackOrder, conditions: planConditions(for: load))
+                guard !info.lacksAudio(in: settings.preferredAudioLanguage) else {
+                    load.logStep(
+                        "[\(source.profile.name)/SABR] not in the preferred language — asking the others first")
+                    inOtherLanguages.append(plan)
+                    continue
+                }
                 if await play(plan, for: load) { return true }
             } catch {
                 load.logStep("[\(source.profile.name)/SABR] player request failed: \(error)")
             }
+        }
+        for (index, plan) in inOtherLanguages.enumerated() where !Task.isCancelled {
+            guard index == 0 || environment.clock.now() < deadline else { break }
+            if await play(plan, for: load) { return true }
         }
         return false
     }

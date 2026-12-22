@@ -44,17 +44,18 @@ struct SABRRoute: StreamRoute {
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
         let overIPv4 = await context.api.playsOnlyOverIPv4(stream.url)
-        let http = context.environment.http
+        let (http, clock) = (context.environment.http, context.environment.clock)
         func files(of formats: [VideoFormat]) -> [SABRFile] {
             formats.compactMap { format in
                 stream.formats.first { $0.description.id == format.id }
                     .map { SABRFile(stream: stream, format: $0, http: http, overIPv4: overIPv4) }
             }
         }
-        async let anyAudioTrack = files(of: [audio]).first?.audioTrack()
+        let audioFile = files(of: [audio]).first
+        async let anyAudioTrack = clock.within(PlaybackTuning.sabrHeaderDeadline) { try await audioFile?.audioTrack() }
         let (video, audioTrack): ([VideoTrack], StreamTrack?)
         do {
-            video = try await Self.videoTracks(of: files(of: ladder))
+            video = try await Self.videoTracks(of: files(of: ladder), clock: clock)
             audioTrack = try await anyAudioTrack
         } catch SABRAnswer.Refusal.attestationRequired {
             throw StreamUnavailable("the stream would stop after a minute")
@@ -73,13 +74,13 @@ struct SABRRoute: StreamRoute {
             formats: video.map(\.format), audio: audio, helper: server, startsAtResumePosition: true)
     }
 
-    /// The tracks of the files whose header could be read, the highest first.
-    private static func videoTracks(of files: [SABRFile]) async throws -> [VideoTrack] {
+    /// The tracks of the files whose header came in time and could be read, the highest first.
+    private static func videoTracks(of files: [SABRFile], clock: PlaybackClock) async throws -> [VideoTrack] {
         try await withThrowingTaskGroup(of: VideoTrack?.self) { group in
             for file in files {
                 group.addTask {
                     do {
-                        return try await file.videoTrack()
+                        return try await clock.within(PlaybackTuning.sabrHeaderDeadline) { try await file.videoTrack() }
                     } catch  where error as? SABRAnswer.Refusal != .attestationRequired {
                         return nil
                     }
