@@ -177,8 +177,8 @@ extension InnerTubeAPI {
     /// YouTube's own Live channel: live streams have no feed (`FE…`) of their own any more.
     private static let liveChannelID = "UC4R8DWoMoI7CAwX8_LjQHig"
 
-    public func fetchLive() async throws -> [LiveShelf] {
-        var body = makeBody(client: .web)
+    public func fetchLive(region: String) async throws -> [LiveShelf] {
+        var body = makeBody(client: .web, region: region)
         body["browseId"] = Self.liveChannelID
         let data = try await sendRecorded(profile: .web, endpoint: "browse", body: body)
         return try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {

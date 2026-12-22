@@ -63,6 +63,7 @@ extension AppSettings {
         case tvHomeSeeAll
         case tvHomeGridColumns
         case tvRecommendedAge
+        case tvLiveRegion
         case tvSidebarLayout
         case tvSidebarGroupsPinned
     }
@@ -134,6 +135,7 @@ extension AppSettings {
         tvHomeGridColumns = Self.homeGridColumns(in: c, default: defaults.tvHomeGridColumns)
         tvRecommendedAge = c.safeDecode(
             RecommendedAge.self, forKey: .tvRecommendedAge, default: defaults.tvRecommendedAge)
+        tvLiveRegion = c.safeDecode(String?.self, forKey: .tvLiveRegion, default: defaults.tvLiveRegion)
         (tvSidebarLayout, tvSidebarGroupsPinned) = Self.sidebar(in: c, defaults: defaults)
     }
 

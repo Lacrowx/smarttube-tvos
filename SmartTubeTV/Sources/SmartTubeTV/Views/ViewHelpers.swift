@@ -219,6 +219,7 @@ enum AppSymbol {
     static let isOnHome = "house.fill"
     static let moveRow = "arrow.up.and.down"
     static let hidden = "eye.slash"
+    static let region = "globe"
 
     // MARK: - tvOS sidebar
     static let addToSidebar = "pin"
@@ -271,6 +272,7 @@ enum AccessibilityID {
     // MARK: Live
     static let live = "live"
     static let liveEmpty = "live.empty"
+    static let liveRegion = "live.region"
 
     // MARK: Search
     static let searchResults = "search.results"

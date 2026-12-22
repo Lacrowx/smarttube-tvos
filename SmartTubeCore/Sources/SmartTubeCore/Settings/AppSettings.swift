@@ -230,6 +230,8 @@ public struct AppSettings: Codable, Equatable {
 
     /// tvOS: how old the videos in Home's Recommended for You may be.
     public var tvRecommendedAge: RecommendedAge
+    /// tvOS: the country the Live page shows streams of (`LiveRegion.codes`); nil for the Apple TV's.
+    public var tvLiveRegion: String?
 
     /// tvOS: the sidebar's entries and their order (Settings › Interface › Sidebar).
     public var tvSidebarLayout: SidebarLayout
@@ -349,6 +351,7 @@ public struct AppSettings: Codable, Equatable {
         tvHomeSeeAll = .end
         tvHomeGridColumns = 4
         tvRecommendedAge = .anyTime
+        tvLiveRegion = nil
         tvSidebarLayout = SidebarLayout()
         tvSidebarGroupsPinned = true
     }

@@ -242,6 +242,15 @@ struct AppSettingsMigrationTests {
         #expect(older.tvRecommendedAge == .anyTime)
     }
 
+    @Test("The Live page's region is saved, and is the Apple TV's in settings saved before it existed")
+    func liveRegionPersists() throws {
+        var settings = AppSettings()
+        settings.tvLiveRegion = "FR"
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(saved.tvLiveRegion == "FR")
+        #expect(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).tvLiveRegion == nil)
+    }
+
     @Test("SponsorBlock choices are saved, and one a newer release added doesn't reset the others")
     func sponsorBlockActionsSurviveUnknownCategory() throws {
         var settings = AppSettings()

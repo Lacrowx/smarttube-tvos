@@ -24,6 +24,15 @@ public final class LiveViewModel {
     public private(set) var error: Error?
     /// What Settings leave out (`FeedFilter`): `displayedShelves` doesn't show it.
     public var filter = FeedFilter()
+    /// Whose streams YouTube's rows show (`LiveRegion.code`). Another region loads at once, without the
+    /// old one's rows.
+    public var region: String {
+        didSet {
+            guard region != oldValue else { return }
+            shelves.removeAll { $0.kind != .subscriptions }
+            load()
+        }
+    }
 
     private let api: any InnerTubeAPIProtocol
     private var shelves: [LiveShelf] = []
@@ -33,8 +42,9 @@ public final class LiveViewModel {
     private(set) var loadTask: Task<Void, Never>?  // internal for tests
     private var observerTasks: [Task<Void, Never>] = []
 
-    public init(api: any InnerTubeAPIProtocol) {
+    public init(api: any InnerTubeAPIProtocol, region: String) {
         self.api = api
+        self.region = region
         observerTasks = observeFeedHides(for: self) { owner, isHidden in
             for index in owner.shelves.indices { owner.shelves[index].videos.removeAll(where: isHidden) }
         }
@@ -64,12 +74,12 @@ public final class LiveViewModel {
     public func load() {
         loadTask?.cancel()
         isLoading = true
-        let (api, signedIn) = (api, hasAuthToken)
+        let (api, region, signedIn) = (api, region, hasAuthToken)
         loadTask = Task {
             async let subscriptions = signedIn ? Self.subscriptions(api) : []
             var loaded: [LiveShelf] = []
             var failure: Error?
-            do { loaded = try await api.fetchLive() } catch { failure = error }
+            do { loaded = try await api.fetchLive(region: region) } catch { failure = error }
             let streams = await subscriptions
             guard !Task.isCancelled else { return }
             if let failure {

@@ -58,7 +58,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
   Subscriptions, Recommended, Shorts, Playlists, and rows of your own for a channel, a playlist or
   a topic. Card size, videos per line and the place of See All are up to you
 - A Live page with the subscriptions that are streaming now and YouTube's live news, gaming and
-  sports; search and your own Home rows can show only live streams too
+  sports for a region of your choice; search and your own Home rows can show only live streams too
 - Library with subscriptions, history, playlists and channels
 - Native tvOS search with suggestions and filters
 - Long-press a video to open its channel, subscribe, play it next, add it to the queue or save it

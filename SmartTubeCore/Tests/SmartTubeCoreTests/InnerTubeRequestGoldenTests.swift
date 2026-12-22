@@ -292,6 +292,22 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
+    @Test("WEB /browse of the Live page, for the region asked for")
+    func webBrowseLive() async throws {
+        let api = await makeAPI()
+        _ = try? await api.fetchLive(region: "DE")
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://www.youtube.com/youtubei/v1/browse?key=\(Self.webKey)
+            Content-Type: application/json
+            Origin: https://www.youtube.com
+            X-YouTube-Client-Name: 1
+            X-YouTube-Client-Version: \(InnerTubeClients.Web.version)
+            {"browseId":"UC4R8DWoMoI7CAwX8_LjQHig","context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"DE","hl":"en"}}}
+            """)
+    }
+
     @Test("TV /browse, signed in")
     func tvBrowseSignedIn() async throws {
         let api = await makeAPI(token: "tv-token", pageId: "page-1")

@@ -127,7 +127,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func fetchHomeRows(continuationToken: String?) -> [VideoGroup] { [] }
     func fetchSubscriptions(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
     func fetchHistory(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
-    func fetchLive() -> [LiveShelf] { [] }
+    func fetchLive(region: String) -> [LiveShelf] { [] }
     func fetchShorts() throws -> VideoGroup { throw APIError.unavailable("feed") }
     func fetchUserPlaylists() -> [PlaylistInfo] { [] }
     func addToPlaylist(playlistId: String, videoId: String) {}

@@ -32,7 +32,7 @@ struct LiveTests {
     }
 
     private func loaded(_ mock: MockInnerTubeAPI, token: String? = nil) async -> LiveViewModel {
-        let vm = LiveViewModel(api: mock)
+        let vm = LiveViewModel(api: mock, region: "DE")
         await vm.updateAuthToken(token)
         await vm.loadTask?.value
         return vm
@@ -62,7 +62,7 @@ struct LiveTests {
             shelf("Live Now - News", item("video000004", "UPCOMING"), item("video000005", "LIVE")),
         ]
         let answer = #"{"contents":{"richGridRenderer":{"contents":[\#(shelves.joined(separator: ","))]}}}"#
-        let live = try await answeringAPI(ResponseJournal(folder: nil), answer: answer).fetchLive()
+        let live = try await answeringAPI(ResponseJournal(folder: nil), answer: answer).fetchLive(region: "DE")
         #expect(live.map(\.kind) == [.liveNow, .news])
         #expect(live.map { $0.videos.map(\.id) } == [["video000001"], ["video000005"]])
     }
@@ -115,6 +115,25 @@ struct LiveTests {
         vm.refreshIfStale()
         await vm.loadTask?.value
         #expect(mock.calls.count == requests, "Fresh rows were loaded again")
+    }
+
+    @Test("Another region loads at once, and the old one's rows don't stay, not even when that fails")
+    func otherRegion() async {
+        let mock = mock()
+        let vm = await loaded(mock, token: "token")
+        mock.liveError = APIError.unavailable("live")
+        vm.region = "FR"
+        await vm.loadTask?.value
+        #expect(mock.calls.filter { $0.method == "fetchLive" }.map(\.args) == [["DE"], ["FR"]])
+        #expect(shown(vm) == [.subscriptions: ["s", "a"]])
+    }
+
+    @Test("The region is the viewer's choice, else the Apple TV's, else the US where YouTube has none")
+    func regionCode() {
+        #expect(LiveRegion.code(chosen: "FR", device: "DE") == "FR")
+        #expect(LiveRegion.code(chosen: nil, device: "DE") == "DE")
+        #expect(LiveRegion.code(chosen: nil, device: "VA") == "US")
+        #expect(LiveRegion.code(chosen: nil, device: nil) == "US")
     }
 
     @Test("When YouTube's list fails, the subscriptions' streams still show")

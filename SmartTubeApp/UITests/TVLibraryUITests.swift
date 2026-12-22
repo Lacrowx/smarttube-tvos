@@ -44,6 +44,39 @@ final class TVLibraryUITests: XCTestCase {
         }
     }
 
+    /// The first stream has the focus, not the region above it. Picks another region and puts the first one back.
+    func testLiveRegionCanBeSwitched() throws {
+        try openSection(.live, in: app)
+        XCTAssertTrue(
+            app.focusedElement(prefix: "video.card.").waitForExistence(timeout: 20), "No stream has the focus")
+        XCUIRemote.shared.press(.up)
+        let region = element("live.region")
+        XCTAssertTrue(app.focusedElement(prefix: "video.card.").waitForNonExistence(timeout: 5), "Up did nothing")
+        let ownRegion = region.label
+
+        try pickRegion(.down)
+        expectRegion(region, toBe: false, ownRegion)
+        try pickRegion(.up)
+        expectRegion(region, toBe: true, ownRegion)
+    }
+
+    /// Down from the Apple TV's region, the first one, leads to a country; Up from there leads back.
+    private func pickRegion(_ direction: XCUIRemote.Button) throws {
+        XCUIRemote.shared.press(.select)
+        let own = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Apple TV's Region")).firstMatch
+        XCTAssertTrue(own.waitForExistence(timeout: 5), "The regions did not open")
+        XCUIRemote.shared.press(direction)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(own.waitForNonExistence(timeout: 5), "The regions did not close")
+    }
+
+    private func expectRegion(_ region: XCUIElement, toBe isSame: Bool, _ label: String) {
+        let predicate = NSPredicate(format: isSame ? "label == %@" : "label != %@", label)
+        let result = XCTWaiter().wait(for: [expectation(for: predicate, evaluatedWith: region)], timeout: 5)
+        XCTAssertEqual(result, .completed, "The region is \(region.label), after \(label)")
+    }
+
     func testNavigatingBackFromLibraryRestoresHomeFeed() throws {
         try openSection(.subscriptions, in: app)
         XCTAssertTrue(element("library.subs").waitForExistence(timeout: 10), "Subscriptions did not open")

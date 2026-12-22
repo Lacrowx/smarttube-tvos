@@ -102,8 +102,8 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         return shortsResult
     }
 
-    func fetchLive() throws -> [LiveShelf] {
-        calls.append(Call(method: "fetchLive", args: []))
+    func fetchLive(region: String) throws -> [LiveShelf] {
+        calls.append(Call(method: "fetchLive", args: [region]))
         if let e = liveError ?? errorToThrow { throw e }
         return liveResult
     }
