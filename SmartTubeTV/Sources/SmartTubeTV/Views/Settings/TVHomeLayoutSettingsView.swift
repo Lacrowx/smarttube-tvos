@@ -32,11 +32,6 @@ struct TVHomeLayoutSettingsView: View {
             Toggle("Featured Videos", isOn: $store.settings.tvShowFeatured)
                 .accessibilityIdentifier(AccessibilityID.settingsShowFeatured)
             SettingsPicker(
-                "Card Size", selection: $store.settings.tvHomeCardSize, options: HomeCardSize.allCases
-            ) { Text($0.title) }
-            .showingSample { size in HomeLayoutSample { $0.tvHomeCardSize = size } }
-            .accessibilityIdentifier(AccessibilityID.settingsHomeCardSize)
-            SettingsPicker(
                 "See All Card", selection: $store.settings.tvHomeSeeAll, options: HomeSeeAllPosition.allCases
             ) { Text($0.title) }
             .showingSample { position in HomeLayoutSample { $0.tvHomeSeeAll = position } }
@@ -44,7 +39,7 @@ struct TVHomeLayoutSettingsView: View {
             SettingsPicker(
                 "Videos per Line", selection: $store.settings.tvHomeGridColumns,
                 options: AppSettings.homeGridColumnOptions
-            ) { Text(CardDensity(store.settings).columns($0), format: .number) }
+            ) { Text(store.settings.cardSize.columns($0), format: .number) }
             .showingSample { columns in
                 HomeLayoutSample(currentRow: HomeRowKind.recommended.rawValue) { $0.tvHomeGridColumns = columns }
             }

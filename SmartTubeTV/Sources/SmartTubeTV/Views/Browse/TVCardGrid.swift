@@ -12,7 +12,7 @@ struct TVCardGrid<Item: Identifiable, Card: View>: View {
     let card: (Item, CGFloat) -> Card
 
     @State private var width: CGFloat = 0
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
 
     init(
         items: [Item], columns: Int, onNearEnd: (() -> Void)? = nil,
@@ -25,13 +25,13 @@ struct TVCardGrid<Item: Identifiable, Card: View>: View {
     }
 
     private var cardWidth: CGFloat {
-        max((width - density.spacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
+        max((width - cardSize.spacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
     }
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: density.spacing) {
+        LazyVStack(alignment: .leading, spacing: cardSize.spacing) {
             ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { start in
-                HStack(alignment: .top, spacing: density.spacing) {
+                HStack(alignment: .top, spacing: cardSize.spacing) {
                     ForEach(items[start..<min(start + columns, items.count)]) { card($0, cardWidth) }
                 }
                 .focusSection()
@@ -62,7 +62,7 @@ struct TVChannelCard: View {
     let channel: Channel
     let width: CGFloat
     let action: () -> Void
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
 
     var body: some View {
         Button(action: action) {
@@ -71,11 +71,11 @@ struct TVChannelCard: View {
                     .modifier(FocusRing(cornerRadius: width / 2))
                 VStack(spacing: 2) {
                     Text(channel.title.isEmpty ? String(localized: "Unknown channel") : channel.title)
-                        .font(density.titleFont)
+                        .font(cardSize.titleFont)
                         .lineLimit(1)
                     if let subscribers = channel.subscriberCount {
                         Text(subscribers)
-                            .font(density.detailFont)
+                            .font(cardSize.detailFont)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }

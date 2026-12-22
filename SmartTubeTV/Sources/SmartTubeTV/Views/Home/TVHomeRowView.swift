@@ -14,7 +14,6 @@ import SwiftUI
 struct TVHomeRowView: View, Equatable {
     let row: HomeRow
     var thumbnails = ThumbnailOptions()
-    var cardSize = HomeCardSize.medium
     var seeAllPosition = HomeSeeAllPosition.end
     /// Recommended for You: the age filter beside its title.
     var age: Binding<RecommendedAge>?
@@ -25,7 +24,7 @@ struct TVHomeRowView: View, Equatable {
     var onEmpty: (() -> Void)?
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.row == rhs.row && lhs.thumbnails == rhs.thumbnails && lhs.cardSize == rhs.cardSize
+        lhs.row == rhs.row && lhs.thumbnails == rhs.thumbnails
             && lhs.seeAllPosition == rhs.seeAllPosition && lhs.age?.wrappedValue == rhs.age?.wrappedValue
     }
 
@@ -33,9 +32,7 @@ struct TVHomeRowView: View, Equatable {
     private static let maxVideos = 20
     static let horizontalInset: CGFloat = 80
 
-    @Environment(\.cardDensity) private var density
-    private var videoWidth: CGFloat { cardSize.videoWidth * density.scale }
-    private var shortsWidth: CGFloat { cardSize.shortsWidth * density.scale }
+    @Environment(\.cardSize) private var cardSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -53,11 +50,11 @@ struct TVHomeRowView: View, Equatable {
 
     private var strip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: density.spacing) {
+            HStack(alignment: .top, spacing: cardSize.spacing) {
                 // Outside the lazy stack, which takes its height from its first card: See All has no
                 // text under it, and the videos' thumbnails shrank to fit.
                 if seeAllPosition == .start { seeAllCard }
-                LazyHStack(alignment: .top, spacing: density.spacing) {
+                LazyHStack(alignment: .top, spacing: cardSize.spacing) {
                     cards
                     if seeAllPosition == .end { seeAllCard }
                 }
@@ -72,7 +69,7 @@ struct TVHomeRowView: View, Equatable {
     @ViewBuilder private var seeAllCard: some View {
         if let onSeeAll {
             TVSeeAllCard(isPortrait: row.kind == .shorts, action: onSeeAll)
-                .frame(width: row.kind == .shorts ? shortsWidth : videoWidth)
+                .frame(width: row.kind == .shorts ? cardSize.shortsWidth : cardSize.videoWidth)
                 .accessibilityIdentifier(AccessibilityID.homeRowSeeAll(row.id))
         }
     }
@@ -87,25 +84,25 @@ struct TVHomeRowView: View, Equatable {
         switch row.kind {
         case .playlists:
             ForEach(row.playlists) { playlist in
-                TVPlaylistCard(playlist: playlist, width: videoWidth) { onSelectPlaylist(playlist) }
+                TVPlaylistCard(playlist: playlist, width: cardSize.videoWidth) { onSelectPlaylist(playlist) }
             }
         case .shorts:
             ForEach(row.videos) { video in
                 ShortsCardView(video: video, deArrow: thumbnails.deArrow, onTap: { onSelectVideo(video) })
-                    .frame(width: shortsWidth)
+                    .frame(width: cardSize.shortsWidth)
                     .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
             }
         default:
             ForEach(Array(videos)) { video in
                 videoCard(video)
-                    .frame(width: videoWidth)
+                    .frame(width: cardSize.videoWidth)
             }
         }
     }
 
     private func videoCard(_ video: Video) -> some View {
         VideoCardView(
-            video: video, thumbnails: thumbnails, width: videoWidth, onSelect: { onSelectVideo(video) }
+            video: video, thumbnails: thumbnails, width: cardSize.videoWidth, onSelect: { onSelectVideo(video) }
         )
         .accessibilityIdentifier(AccessibilityID.videoCard(video.id))
     }
@@ -119,7 +116,7 @@ struct TVHomeRowHeader: View {
     let source: HomeRowSource
     var age: Binding<RecommendedAge>?
     @Environment(SettingsStore.self) private var store
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
 
     var body: some View {
         if let age {
@@ -137,7 +134,7 @@ struct TVHomeRowHeader: View {
 
     private var title: some View {
         store.settings.tvHomeLayout.title(of: source)
-            .font(density.rowTitleFont)
+            .font(cardSize.rowTitleFont)
             .lineLimit(1)
             .padding(.leading, TVHomeRowView.horizontalInset)
             .accessibilityAddTraits(.isHeader)
@@ -202,7 +199,7 @@ struct TVSeeAllCard: View {
     /// Shorts rows: a 9:16 tile.
     var isPortrait = false
     let action: () -> Void
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
 
     var body: some View {
         Button(action: action) {
@@ -210,11 +207,11 @@ struct TVSeeAllCard: View {
                 .aspectRatio(isPortrait ? 9 / 16 : 16 / 9, contentMode: .fit)
                 .clipShape(.rect(cornerRadius: TVCornerRadius.thumbnail))
                 .overlay {
-                    VStack(spacing: 12 * density.scale) {
+                    VStack(spacing: cardSize == .small ? 8 : 12) {
                         Image(systemName: AppSymbol.seeAll)
-                            .font(density == .compact ? .headline : .title)
+                            .font(cardSize == .small ? .headline : .title)
                         Text("See All")
-                            .font(density == .compact ? density.titleFont : .headline)
+                            .font(cardSize == .small ? cardSize.titleFont : .headline)
                     }
                     .foregroundStyle(.secondary)
                 }
@@ -231,7 +228,7 @@ struct TVPlaylistCard: View {
     let playlist: PlaylistInfo
     let width: CGFloat
     let action: () -> Void
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
 
     var body: some View {
         Button(action: action) {
@@ -242,11 +239,11 @@ struct TVPlaylistCard: View {
                     .focusedCardLift()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.title)
-                        .font(density.titleFont)
+                        .font(cardSize.titleFont)
                         .lineLimit(1)
                     if let count = playlist.videoCount {
                         Text("\(count) videos")
-                            .font(density.detailFont)
+                            .font(cardSize.detailFont)
                             .foregroundStyle(.secondary)
                     }
                 }

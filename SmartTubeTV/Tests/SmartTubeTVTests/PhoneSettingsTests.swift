@@ -74,12 +74,14 @@ struct PhoneSettingsTests {
             })
     }
 
-    @Test("Videos per Line counts a line's cards as the TV does, also when they are compact")
+    @Test("Videos per Line counts a line's cards as the TV does, also when they are small or large")
     func videosPerLine() {
         var settings = AppSettings()
         #expect(row("Videos per Line", in: settings)?.options == ["3", "4", "5", "6"])
-        settings.compactThumbnails = true
+        settings.cardSize = .small
         #expect(row("Videos per Line", in: settings)?.options == ["5", "6", "7", "8"])
+        settings.cardSize = .large
+        #expect(row("Videos per Line", in: settings)?.options == ["2", "3", "4", "5"])
     }
 
     @Test("A switch and a choice change the setting they show")
@@ -87,9 +89,9 @@ struct PhoneSettingsTests {
         var settings = AppSettings()
         try change(#"{"set":{"id":"Hide Shorts","value":1}}"#, &settings)
         try change(#"{"set":{"id":"Card Size","value":2}}"#, &settings)
-        try change(#"{"set":{"id":"Thumbnails","value":1}}"#, &settings)
+        try change(#"{"set":{"id":"High-Resolution Thumbnails","value":1}}"#, &settings)
         #expect(settings.hideShorts)
-        #expect(settings.tvHomeCardSize == .large)
+        #expect(settings.cardSize == .large)
         #expect(settings.highResThumbnails)
         #expect(row("Card Size", in: settings)?.value == 2)
     }

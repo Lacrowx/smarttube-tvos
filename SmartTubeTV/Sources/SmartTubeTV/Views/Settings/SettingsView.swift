@@ -173,34 +173,6 @@ public struct SettingsView: View {
 
     // MARK: - UI
 
-    private enum ThumbnailStyle: Hashable, CaseIterable {
-        case standard, highResolution, compact
-
-        var title: LocalizedStringKey {
-            switch self {
-            case .standard: return "Standard"
-            case .highResolution: return "High Resolution"
-            case .compact: return "Compact"
-            }
-        }
-
-        func apply(to settings: inout AppSettings) {
-            settings.compactThumbnails = self == .compact
-            settings.highResThumbnails = self == .highResolution
-        }
-    }
-
-    /// UI-only view over the two independent `compactThumbnails` / `highResThumbnails` flags.
-    private var thumbnailStyle: Binding<ThumbnailStyle> {
-        Binding(
-            get: {
-                if store.settings.compactThumbnails { return .compact }
-                return store.settings.highResThumbnails ? .highResolution : .standard
-            },
-            set: { $0.apply(to: &store.settings) }
-        )
-    }
-
     @ViewBuilder var appearanceRows: some View {
         @Bindable var store = store
         SettingsPicker(
@@ -221,11 +193,13 @@ public struct SettingsView: View {
         }
         .showingSample { choice in AppearanceSample { $0.accentColor = choice } }
         .accessibilityIdentifier("settings.accentColorPicker")
-        SettingsPicker("Thumbnails", selection: thumbnailStyle, options: ThumbnailStyle.allCases) { style in
-            Text(style.title)
+        SettingsPicker("Card Size", selection: $store.settings.cardSize, options: CardSize.allCases) {
+            Text($0.title)
         }
-        .showingSample { style in AppearanceSample { style.apply(to: &$0) } }
-        .accessibilityIdentifier("settings.thumbnailStylePicker")
+        .showingSample { size in AppearanceSample { $0.cardSize = size } }
+        .accessibilityIdentifier(AccessibilityID.settingsCardSize)
+        Toggle("High-Resolution Thumbnails", isOn: $store.settings.highResThumbnails)
+            .accessibilityIdentifier(AccessibilityID.settingsHighResThumbnails)
     }
 
     @ViewBuilder var feedRows: some View {

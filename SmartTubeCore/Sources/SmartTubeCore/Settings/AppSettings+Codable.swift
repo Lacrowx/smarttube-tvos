@@ -31,7 +31,7 @@ extension AppSettings {
         case upSkipsToNextChapter
         case endCardsEnabled
         case queueShuffleEnabled
-        case compactThumbnails
+        case cardSize
         case highResThumbnails
         case settingsPINHash
         case hideShorts
@@ -60,7 +60,6 @@ extension AppSettings {
         case tvDisplayMode
         case tvShowFeatured
         case tvHomeLayout
-        case tvHomeCardSize
         case tvHomeSeeAll
         case tvHomeGridColumns
         case tvRecommendedAge
@@ -72,6 +71,8 @@ extension AppSettings {
     /// Keys of removed settings that decoding still reads to migrate them.
     private enum LegacyCodingKeys: String, CodingKey {
         case preferH264
+        case compactThumbnails
+        case tvHomeCardSize
         case tvHomeRows
         case autoplayEnabled
         case loopEnabled
@@ -97,7 +98,7 @@ extension AppSettings {
         endCardsEnabled = c.safeDecode(Bool.self, forKey: .endCardsEnabled, default: defaults.endCardsEnabled)
         queueShuffleEnabled = c.safeDecode(
             Bool.self, forKey: .queueShuffleEnabled, default: defaults.queueShuffleEnabled)
-        compactThumbnails = c.safeDecode(Bool.self, forKey: .compactThumbnails, default: defaults.compactThumbnails)
+        cardSize = Self.cardSize(in: c, of: decoder)
         highResThumbnails = c.safeDecode(Bool.self, forKey: .highResThumbnails, default: defaults.highResThumbnails)
         settingsPINHash = c.safeDecode(String?.self, forKey: .settingsPINHash, default: defaults.settingsPINHash)
         (hideShorts, hideLiveShorts) = Self.hiddenShorts(in: c, defaults: defaults)
@@ -131,7 +132,6 @@ extension AppSettings {
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: defaults.tvDisplayMode)
         tvShowFeatured = c.safeDecode(Bool.self, forKey: .tvShowFeatured, default: defaults.tvShowFeatured)
         tvHomeLayout = Self.homeLayout(in: c, of: decoder)
-        tvHomeCardSize = c.safeDecode(HomeCardSize.self, forKey: .tvHomeCardSize, default: defaults.tvHomeCardSize)
         tvHomeSeeAll = c.safeDecode(HomeSeeAllPosition.self, forKey: .tvHomeSeeAll, default: defaults.tvHomeSeeAll)
         tvHomeGridColumns = Self.homeGridColumns(in: c, default: defaults.tvHomeGridColumns)
         tvRecommendedAge = c.safeDecode(
@@ -174,6 +174,17 @@ extension AppSettings {
         if legacy.safeDecode(Bool.self, forKey: .loopEnabled, default: false) { return .loop }
         guard legacy.safeDecode(Bool.self, forKey: .autoplayEnabled, default: true) else { return .stop }
         return legacy.safeDecode(Bool.self, forKey: .shuffleEnabled, default: false) ? .shuffle : .playNext
+    }
+
+    /// Settings saved before the whole app had one size have compact thumbnails, which are small cards, or
+    /// a size of Home's cards alone.
+    private static func cardSize(
+        in container: KeyedDecodingContainer<CodingKeys>, of decoder: any Decoder
+    ) -> CardSize {
+        if let size = try? container.decode(CardSize.self, forKey: .cardSize) { return size }
+        guard let legacy = try? decoder.container(keyedBy: LegacyCodingKeys.self) else { return .medium }
+        if legacy.safeDecode(Bool.self, forKey: .compactThumbnails, default: false) { return .small }
+        return legacy.safeDecode(CardSize.self, forKey: .tvHomeCardSize, default: .medium)
     }
 
     /// Settings saved before Home's rows could be moved have the names of the rows that were on.

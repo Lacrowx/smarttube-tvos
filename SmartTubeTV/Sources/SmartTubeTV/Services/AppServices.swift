@@ -108,6 +108,6 @@ extension View {
             .environment(\.videoStates, services.videoStates)
             .environment(\.innerTubeAPI, services.api)
             .environment(\.accentChoice, services.settings.settings.accentColor)
-            .environment(\.cardDensity, CardDensity(services.settings.settings))
+            .environment(\.cardSize, services.settings.settings.cardSize)
     }
 }

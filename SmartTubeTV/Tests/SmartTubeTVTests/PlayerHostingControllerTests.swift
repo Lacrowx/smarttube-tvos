@@ -20,11 +20,11 @@ struct PlayerHostingControllerTests {
 
     private struct LookPage: View {
         @Environment(\.accentChoice) private var accent
-        @Environment(\.cardDensity) private var density
-        let read: (AppSettings.AccentColorChoice, CardDensity) -> Void
+        @Environment(\.cardSize) private var cardSize
+        let read: (AppSettings.AccentColorChoice, CardSize) -> Void
 
         var body: some View {
-            read(accent, density)
+            read(accent, cardSize)
             return Color.clear
         }
     }
@@ -59,18 +59,18 @@ struct PlayerHostingControllerTests {
         let before = services.settings.settings
         defer { services.settings.settings = before }
         services.settings.settings.accentColor = .mint
-        services.settings.settings.compactThumbnails = true
+        services.settings.settings.cardSize = .small
         var accent: AppSettings.AccentColorChoice?
-        var density: CardDensity?
+        var cardSize: CardSize?
         show(
             PlayerHostingController(
                 services: services,
                 page: LookPage {
                     accent = $0
-                    density = $1
+                    cardSize = $1
                 }))
 
         #expect(accent == .mint)
-        #expect(density == .compact)
+        #expect(cardSize == .small)
     }
 }

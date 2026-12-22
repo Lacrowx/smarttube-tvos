@@ -1,7 +1,7 @@
 import SmartTubeCore
 import SwiftUI
 
-// How tvOS draws what Settings › Home Layout offers: the rows' names and symbols, and the cards' sizes.
+// How tvOS draws what Settings › Home Layout offers: the rows' names and symbols.
 
 extension HomeRowSource {
     /// A channel's, a playlist's and a topic's names are shown as they are, not translated.
@@ -50,26 +50,6 @@ extension HomeTopicOrder {
         case .liveNow: return "Live Now"
         }
     }
-}
-
-extension HomeCardSize {
-    var title: LocalizedStringResource {
-        switch self {
-        case .small: return "Small"
-        case .medium: return "Medium"
-        case .large: return "Large"
-        }
-    }
-
-    var videoWidth: CGFloat {
-        switch self {
-        case .small: return 300
-        case .medium: return 400
-        case .large: return 520
-        }
-    }
-
-    var shortsWidth: CGFloat { videoWidth / 2 }
 }
 
 extension HomeSeeAllPosition {

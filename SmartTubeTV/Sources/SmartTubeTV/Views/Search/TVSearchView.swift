@@ -8,7 +8,7 @@ import SwiftUI
 // Only a submitted search is saved to the history.
 
 struct TVSearchView: View {
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
     @Environment(SearchViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
     @Environment(AIChannelStore.self) private var aiChannels
@@ -97,7 +97,7 @@ struct TVSearchView: View {
 
     private func channelResults(loadsMore: Bool) -> some View {
         TVCardGrid(
-            items: vm.channels, columns: density.columns(TVChannelCard.columns),
+            items: vm.channels, columns: cardSize.columns(TVChannelCard.columns),
             onNearEnd: loadsMore ? { vm.loadMore() } : nil
         ) { channel, width in
             TVChannelCard(channel: channel, width: width) { navigate?(.channel(id: channel.id)) }
@@ -106,7 +106,7 @@ struct TVSearchView: View {
 
     private func playlistResults(loadsMore: Bool) -> some View {
         TVCardGrid(
-            items: vm.playlists, columns: density.columns(VideoCardKind.video().columns),
+            items: vm.playlists, columns: cardSize.columns(VideoCardKind.video().columns),
             onNearEnd: loadsMore ? { vm.loadMore() } : nil
         ) { playlist, width in
             TVPlaylistCard(playlist: playlist, width: width) {

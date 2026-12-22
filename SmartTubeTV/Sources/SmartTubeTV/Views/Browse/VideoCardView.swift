@@ -31,7 +31,7 @@ public struct VideoCardView: View {
     @Environment(WatchLaterMembershipStore.self) private var watchLater
     @Environment(\.videoStates) private var videoStates
     @Environment(\.accentChoice) private var accentChoice
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
     @State private var localProgress: Double?
     @FocusState private var isFocused: Bool
 
@@ -143,11 +143,11 @@ public struct VideoCardView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 VideoTitle(video: video, deArrow: thumbnails.deArrow)
-                    .font(density.titleFont)
+                    .font(cardSize.titleFont)
                     .lineLimit(2, reservesSpace: true)
                     .accessibilityIdentifier("video.card.title")
                 Text(video.channelTitle)
-                    .font(density.detailFont)
+                    .font(cardSize.detailFont)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .accessibilityIdentifier("video.card.channelName")

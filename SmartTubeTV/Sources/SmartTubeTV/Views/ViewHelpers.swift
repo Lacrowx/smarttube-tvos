@@ -282,7 +282,8 @@ enum AccessibilityID {
     static let settingsHomeLayoutLink = "settings.homeLayoutLink"
     static let settingsShowFeatured = "settings.showFeatured"
     static func settingsHomeRow(_ rowId: String) -> String { "settings.homeRow.\(rowId)" }
-    static let settingsHomeCardSize = "settings.homeCardSize"
+    static let settingsCardSize = "settings.cardSize"
+    static let settingsHighResThumbnails = "settings.highResThumbnails"
     static let settingsHomeSeeAllPosition = "settings.homeSeeAllPosition"
     static let settingsHomeGridColumns = "settings.homeGridColumns"
     static let settingsAddHomeChannel = "settings.addHomeChannel"

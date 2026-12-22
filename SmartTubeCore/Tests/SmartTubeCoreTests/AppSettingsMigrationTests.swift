@@ -202,7 +202,6 @@ struct AppSettingsMigrationTests {
         var settings = AppSettings()
         settings.tvHomeLayout.add(.topic("Formula 1", order: .mostViewed))
         settings.tvHomeLayout.setOn(false, for: .builtIn(.playlists))
-        settings.tvHomeCardSize = .large
         settings.tvHomeSeeAll = .start
         settings.tvHomeGridColumns = 6
         let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
@@ -210,7 +209,6 @@ struct AppSettingsMigrationTests {
 
         let older = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         #expect(older.tvHomeLayout == HomeLayout())
-        #expect(older.tvHomeCardSize == .medium)
         #expect(older.tvHomeSeeAll == .end)
         #expect(older.tvHomeGridColumns == 4)
     }

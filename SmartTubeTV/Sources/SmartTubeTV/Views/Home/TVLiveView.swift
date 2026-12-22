@@ -12,7 +12,7 @@ struct TVLiveView: View {
     @Environment(SettingsStore.self) private var store
     @Environment(AIChannelStore.self) private var aiChannels
     @Environment(\.innerTubeAPI) private var api
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
     @State private var model = LazyModel<LiveViewModel>()
     private var vm: LiveViewModel { model { LiveViewModel(api: api, region: region) } }
     private var region: String { LiveRegion.code(chosen: store.settings.tvLiveRegion) }
@@ -32,7 +32,7 @@ struct TVLiveView: View {
                     .disabled(!hasLoaded)
                     .padding(.top, Self.buttonLineTop)
                     .frame(height: TVHomeView.sidebarLabelClearance, alignment: .top)
-                LazyVStack(alignment: .leading, spacing: density.spacing) {
+                LazyVStack(alignment: .leading, spacing: cardSize.spacing) {
                     ForEach(shelves) { TVLiveRow(shelf: $0) }
                 }
                 .focused($isInRows)
@@ -103,18 +103,18 @@ struct TVLiveView: View {
 private struct TVLiveRow: View {
     let shelf: LiveShelf
     @Environment(SettingsStore.self) private var store
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
     @Environment(\.videoPlayer) private var player
 
     var body: some View {
-        let width = store.settings.tvHomeCardSize.videoWidth * density.scale
+        let width = cardSize.videoWidth
         VStack(alignment: .leading, spacing: 16) {
             Text(shelf.kind.title)
-                .font(density.rowTitleFont)
+                .font(cardSize.rowTitleFont)
                 .padding(.leading, TVHomeRowView.horizontalInset)
                 .accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: density.spacing) {
+                LazyHStack(alignment: .top, spacing: cardSize.spacing) {
                     ForEach(shelf.videos) { video in
                         VideoCardView(
                             video: video, thumbnails: ThumbnailOptions(store.settings), width: width,

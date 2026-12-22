@@ -50,7 +50,7 @@ struct HomeLayoutSample: View {
         }
         .animation(.smooth, value: rows)
         .animation(.smooth, value: settings.tvShowFeatured)
-        .animation(.smooth, value: settings.tvHomeCardSize)
+        .animation(.smooth, value: settings.cardSize)
         .animation(.smooth, value: settings.tvHomeSeeAll)
         .animation(.smooth, value: settings.tvHomeGridColumns)
         .frame(width: Self.width, height: Self.height)
@@ -74,8 +74,8 @@ struct HomeLayoutSample: View {
                 .lineLimit(1)
             if isLast, row.source == .builtIn(.recommended) {
                 grid(
-                    columns: CardDensity(settings).columns(settings.tvHomeGridColumns),
-                    spacing: CardDensity(settings).spacing)
+                    columns: settings.cardSize.columns(settings.tvHomeGridColumns),
+                    spacing: settings.cardSize.spacing)
             } else {
                 strip(row.source, settings)
             }
@@ -87,12 +87,11 @@ struct HomeLayoutSample: View {
 
     private func strip(_ source: HomeRowSource, _ settings: AppSettings) -> some View {
         let isShorts = source == .builtIn(.shorts)
-        let density = CardDensity(settings)
-        let cardSize = settings.tvHomeCardSize
-        let width = (isShorts ? cardSize.shortsWidth : cardSize.videoWidth) * density.scale
-        let fitting = Int((Self.lineWidth + density.spacing) / (width + density.spacing))
+        let cardSize = settings.cardSize
+        let width = isShorts ? cardSize.shortsWidth : cardSize.videoWidth
+        let fitting = Int((Self.lineWidth + cardSize.spacing) / (width + cardSize.spacing))
         let seeAll = settings.tvHomeSeeAll
-        return HStack(alignment: .top, spacing: density.spacing * Self.scale) {
+        return HStack(alignment: .top, spacing: cardSize.spacing * Self.scale) {
             if seeAll == .start { seeAllCard(isPortrait: isShorts, width: width) }
             // At the end, See All is in view only when the cards before it fit.
             ForEach(0..<(seeAll == .end ? fitting - 1 : fitting + 1), id: \.self) { index in

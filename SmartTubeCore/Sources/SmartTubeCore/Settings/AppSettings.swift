@@ -1,5 +1,12 @@
 import Foundation
 
+// MARK: - CardSize
+
+/// How large the cards of videos, Shorts, channels and playlists are on every page.
+public enum CardSize: String, Codable, CaseIterable, Sendable {
+    case small, medium, large
+}
+
 // MARK: - AppSettings
 
 /// Persisted app-wide preferences.
@@ -39,7 +46,7 @@ public struct AppSettings: Codable, Equatable {
     public var queueShuffleEnabled: Bool
 
     // MARK: UI
-    public var compactThumbnails: Bool
+    public var cardSize: CardSize
     /// Loads 1280×720 CDN thumbnails instead of the smaller API-provided ones.
     public var highResThumbnails: Bool
     /// #126: SHA256 hex digest of the Settings-screen parental-control PIN (see
@@ -225,7 +232,6 @@ public struct AppSettings: Codable, Equatable {
 
     /// tvOS: Home's rows and their order (Settings › Home & Feeds › Home Layout).
     public var tvHomeLayout: HomeLayout
-    public var tvHomeCardSize: HomeCardSize
     public var tvHomeSeeAll: HomeSeeAllPosition
     /// Videos on a line of Home's Recommended for You grid (one of `homeGridColumnOptions`).
     public var tvHomeGridColumns: Int
@@ -311,7 +317,7 @@ public struct AppSettings: Codable, Equatable {
         upSkipsToNextChapter = false
         endCardsEnabled = true
         queueShuffleEnabled = false
-        compactThumbnails = false
+        cardSize = .medium
         highResThumbnails = false
         settingsPINHash = nil
         hideShorts = false
@@ -350,7 +356,6 @@ public struct AppSettings: Codable, Equatable {
         tvDisplayMode = .matchVideo
         tvShowFeatured = true
         tvHomeLayout = HomeLayout()
-        tvHomeCardSize = .medium
         tvHomeSeeAll = .end
         tvHomeGridColumns = 4
         tvRecommendedAge = .anyTime

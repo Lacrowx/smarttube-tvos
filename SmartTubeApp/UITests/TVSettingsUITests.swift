@@ -134,11 +134,10 @@ final class TVSettingsUITests: XCTestCase {
         }
 
         for (picker, option, direction) in [
-            ("settings.homeCardSize", "Large", XCUIRemote.Button.down),
-            ("settings.homeSeeAllPosition", "Start of Row", .down), ("settings.homeGridColumns", "6", .down),
+            ("settings.homeSeeAllPosition", "Start of Row", XCUIRemote.Button.down),
+            ("settings.homeGridColumns", "6", .down),
             // As they were, for the other tests.
             ("settings.homeGridColumns", "4", .up), ("settings.homeSeeAllPosition", "End of Row", .up),
-            ("settings.homeCardSize", "Medium", .up),
         ] {
             try change(picker, to: option, with: direction)
         }
@@ -149,9 +148,9 @@ final class TVSettingsUITests: XCTestCase {
         XCTAssertTrue(element("settings.themeRow").waitForExistence(timeout: 10), "No Interface page")
         for (picker, option, direction) in [
             ("settings.themeRow", "Light", XCUIRemote.Button.down), ("settings.accentColorPicker", "Red", .down),
-            ("settings.thumbnailStylePicker", "Compact", .down),
+            ("settings.cardSize", "Large", .down),
             // As they were, for the other tests.
-            ("settings.thumbnailStylePicker", "Standard", .up), ("settings.accentColorPicker", "Default", .up),
+            ("settings.cardSize", "Medium", .up), ("settings.accentColorPicker", "Default", .up),
             ("settings.themeRow", "System", .up),
         ] {
             try change(picker, to: option, with: direction)

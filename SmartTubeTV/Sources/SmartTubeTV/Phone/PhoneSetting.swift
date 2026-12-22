@@ -61,12 +61,11 @@ extension PhoneSetting {
             title: String(localized: "Home Layout"),
             settings: [
                 toggle("Featured Videos", \.tvShowFeatured),
-                choice("Card Size", \.tvHomeCardSize, options: HomeCardSize.allCases) { String(localized: $0.title) },
                 choice("See All Card", \.tvHomeSeeAll, options: HomeSeeAllPosition.allCases) {
                     String(localized: $0.title)
                 },
                 choice("Videos per Line", \.tvHomeGridColumns, options: AppSettings.homeGridColumnOptions) {
-                    CardDensity(settings).columns($0).formatted()
+                    settings.cardSize.columns($0).formatted()
                 },
                 choice("Recommended for You", \.tvRecommendedAge, options: RecommendedAge.allCases, name: \.title),
             ])
@@ -158,18 +157,8 @@ extension PhoneSetting {
             choice("Theme", \.themeName, options: AppSettings.ThemeName.allCases) { String(localized: $0.title) },
             choice(
                 "Accent Color", \.accentColor, options: AppSettings.AccentColorChoice.allCases, name: \.displayName),
-            thumbnails,
+            choice("Card Size", \.cardSize, options: CardSize.allCases) { String(localized: $0.title) },
+            toggle("High-Resolution Thumbnails", \.highResThumbnails),
         ]
-    }
-
-    /// One choice over two settings, as on the TV.
-    private static var thumbnails: PhoneSetting {
-        PhoneSetting(
-            id: "Thumbnails", title: String(localized: "Thumbnails"),
-            options: [
-                String(localized: "Standard"), String(localized: "High Resolution"), String(localized: "Compact"),
-            ],
-            value: { $0.compactThumbnails ? 2 : $0.highResThumbnails ? 1 : 0 },
-            set: { ($0.highResThumbnails, $0.compactThumbnails) = ($1 == 1, $1 == 2) })
     }
 }

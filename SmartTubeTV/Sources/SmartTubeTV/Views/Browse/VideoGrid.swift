@@ -51,7 +51,7 @@ struct VideoGrid: View {
 struct VideoGridLines: View {
     let videos: [Video]
     var kind: VideoCardKind = .video()
-    /// Regular cards on a line; `nil`: the kind's own number.
+    /// Medium cards on a line; `nil`: the kind's own number.
     var columns: Int?
     var lineSpacing: CGFloat?
     var horizontalPadding: CGFloat? = 0
@@ -59,18 +59,18 @@ struct VideoGridLines: View {
     var onNearEnd: (() -> Void)?
 
     @Environment(SettingsStore.self) private var store
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
     @State private var actions = VideoGridActions()
 
     var body: some View {
         let thumbnails = ThumbnailOptions(store.settings)
-        let columns = density.columns(columns ?? kind.columns)
+        let columns = cardSize.columns(columns ?? kind.columns)
         actions.update(onSelect: onSelect, onNearEnd: onNearEnd)
         return ForEach(Array(stride(from: 0, to: videos.count, by: columns)), id: \.self) { start in
             VideoGridLine(
                 videos: Array(videos[start..<min(start + columns, videos.count)]),
                 kind: kind, thumbnails: thumbnails, columns: columns,
-                spacing: lineSpacing ?? density.spacing,
+                spacing: lineSpacing ?? cardSize.spacing,
                 horizontalPadding: horizontalPadding,
                 isNearEnd: VideoPaging.isNearEnd(lineStart: start, itemCount: videos.count, columns: columns),
                 actions: actions
@@ -103,7 +103,7 @@ private struct VideoGridLine: View, Equatable {
     let horizontalPadding: CGFloat?
     let isNearEnd: Bool
     let actions: VideoGridActions
-    @Environment(\.cardDensity) private var density
+    @Environment(\.cardSize) private var cardSize
 
     /// A card's width with three to a line, for its thumbnail.
     private static let wideCardWidth: CGFloat = 560
@@ -134,15 +134,15 @@ private struct VideoGridLine: View, Equatable {
 
     @ViewBuilder private var content: some View {
         if kind == .shorts {
-            HStack(alignment: .top, spacing: density.spacing) {
+            HStack(alignment: .top, spacing: cardSize.spacing) {
                 ForEach(videos, id: \.gridID) { video in
                     ShortsCardView(video: video, deArrow: thumbnails.deArrow, onTap: { actions.onSelect(video) })
-                        .frame(width: density.shortsWidth)
+                        .frame(width: cardSize.shortsGridWidth)
                         .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
                 }
             }
         } else {
-            HStack(alignment: .top, spacing: density.spacing) {
+            HStack(alignment: .top, spacing: cardSize.spacing) {
                 ForEach(videos, id: \.gridID) { video in
                     VideoCardView(
                         video: video, currentPlaylistId: playlistId, thumbnails: thumbnails,

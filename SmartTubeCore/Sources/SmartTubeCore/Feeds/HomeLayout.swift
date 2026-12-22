@@ -110,11 +110,6 @@ extension RowLayout where Source == HomeRowSource {
 
 // MARK: - Look
 
-/// How large the cards of Home's rows are.
-public enum HomeCardSize: String, Codable, CaseIterable, Sendable {
-    case small, medium, large
-}
-
 /// Where a Home row has its See All card.
 public enum HomeSeeAllPosition: String, Codable, CaseIterable, Sendable {
     case start, end

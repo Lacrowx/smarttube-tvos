@@ -26,7 +26,7 @@ struct AppearanceSample: View {
         let scheme = settings.themeName.colorScheme ?? Self.systemScheme
         VStack(alignment: .leading, spacing: 24) {
             filters(accent: accent.resolved)
-            grid(CardDensity(settings), isSharp: settings.highResThumbnails, accent: accent)
+            grid(settings.cardSize, isSharp: settings.highResThumbnails, accent: accent)
             Spacer(minLength: 0)
         }
         .padding(Self.inset)
@@ -35,7 +35,7 @@ struct AppearanceSample: View {
         .environment(\.colorScheme, scheme)
         .animation(.smooth, value: settings.themeName)
         .animation(.smooth, value: settings.accentColor)
-        .animation(.smooth, value: settings.compactThumbnails)
+        .animation(.smooth, value: settings.cardSize)
         .sampleFrame()
     }
 
@@ -63,13 +63,13 @@ struct AppearanceSample: View {
 
     /// The first card has the outline of a focused one, the second is partly watched.
     private func grid(
-        _ density: CardDensity, isSharp: Bool, accent: AppSettings.AccentColorChoice
+        _ cardSize: CardSize, isSharp: Bool, accent: AppSettings.AccentColorChoice
     ) -> some View {
-        let columns = density.columns(3)
-        let spacing = density.spacing * 0.6
+        let columns = cardSize.columns(3)
+        let spacing = cardSize.spacing * 0.6
         let width = (Self.width - 2 * Self.inset - spacing * CGFloat(columns - 1)) / CGFloat(columns)
         return VStack(spacing: spacing) {
-            ForEach(0..<(density == .compact ? 4 : 2), id: \.self) { line in
+            ForEach(0..<(cardSize == .small ? 4 : 2), id: \.self) { line in
                 HStack(spacing: spacing) {
                     ForEach(0..<columns, id: \.self) { column in
                         let index = line * columns + column
