@@ -1,4 +1,5 @@
 import AVFoundation
+import AVKit
 import Foundation
 import Observation
 import SmartTubeCore
@@ -26,7 +27,10 @@ final class PlaybackCheckModel {
     func deviceFindings(codecSetting: AppSettings.TVVideoCodec) -> [PlaybackCheck.Finding] {
         PlaybackCheck.Device(
             modelIdentifier: Self.modelIdentifier, displayHeight: PlaybackViewModel.displayMaxVideoHeight(),
-            hdrDisplay: AVPlayer.eligibleForHDRPlayback, vp9Decoder: HLSPlaybackPolicy.vp9DecoderAvailable,
+            hdrDisplay: AVPlayer.eligibleForHDRPlayback,
+            matchesContent: PlayerDisplayMatcher.appWindow()?.avDisplayManager.isDisplayCriteriaMatchingEnabled
+                ?? false,
+            vp9Decoder: HLSPlaybackPolicy.vp9DecoderAvailable,
             av1Decoder: HLSPlaybackPolicy.av1DecoderAvailable, codecSetting: codecSetting
         ).findings
     }

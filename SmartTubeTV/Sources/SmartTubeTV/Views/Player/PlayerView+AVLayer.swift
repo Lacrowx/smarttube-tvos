@@ -198,7 +198,7 @@ final class PlayerDisplayMatcher {
         return AVDisplayCriteria(refreshRate: refreshRate, formatDescription: description)
     }
 
-    private static func appWindow() -> UIWindow? {
+    static func appWindow() -> UIWindow? {
         UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
     }
 }

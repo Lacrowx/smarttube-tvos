@@ -44,17 +44,20 @@ extension PlaybackCheck {
         public let displayHeight: Int
         /// The display mode and the TV allow HDR.
         public let hdrDisplay: Bool
+        /// Match Content is on in the Apple TV's settings, for the frame rate, the dynamic range or both.
+        public let matchesContent: Bool
         public let vp9Decoder: Bool
         public let av1Decoder: Bool
         public let codecSetting: AppSettings.TVVideoCodec
 
         public init(
-            modelIdentifier: String, displayHeight: Int, hdrDisplay: Bool, vp9Decoder: Bool, av1Decoder: Bool,
-            codecSetting: AppSettings.TVVideoCodec
+            modelIdentifier: String, displayHeight: Int, hdrDisplay: Bool, matchesContent: Bool, vp9Decoder: Bool,
+            av1Decoder: Bool, codecSetting: AppSettings.TVVideoCodec
         ) {
             self.modelIdentifier = modelIdentifier
             self.displayHeight = displayHeight
             self.hdrDisplay = hdrDisplay
+            self.matchesContent = matchesContent
             self.vp9Decoder = vp9Decoder
             self.av1Decoder = av1Decoder
             self.codecSetting = codecSetting
@@ -80,6 +83,7 @@ extension PlaybackCheck {
             [
                 Finding("Model", modelName, .info),
                 Finding("Display", displayValue, displayHeight >= 2160 ? .ok : .notice, detail: displayDetail),
+                contentMatching,
                 Finding("Video Decoding", decodingValue, vp9Decoder ? .ok : .notice, detail: decodingDetail),
                 bestQuality,
             ]
@@ -97,6 +101,16 @@ extension PlaybackCheck {
                     localized:
                         "Videos play up to \(String(displayHeight))p. For a 4K TV, set the Apple TV's Settings → Video and Audio → Format to 4K."
                 )
+        }
+
+        private var contentMatching: Finding {
+            guard !matchesContent else { return Finding("Match Content", String(localized: "On"), .ok) }
+            return Finding(
+                "Match Content", String(localized: "Off"), .notice,
+                detail: String(
+                    localized:
+                        "Display Mode has no effect. For the TV to follow each video's frame rate and HDR, turn on both options in the Apple TV's Settings → Video and Audio → Match Content."
+                ))
         }
 
         private var decodingValue: String {

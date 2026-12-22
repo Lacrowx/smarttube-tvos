@@ -11802,6 +11802,101 @@
         }
       }
     },
+    "Display Mode has no effect. For the TV to follow each video's frame rate and HDR, turn on both options in the Apple TV's Settings → Video and Audio → Match Content." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد تأثير لوضع العرض. لكي يتبع التلفاز معدل الإطارات وHDR لكل فيديو، شغّل الخيارين في الإعدادات → الفيديو والصوت → مطابقة المحتوى في Apple TV."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Anzeigemodus hat keine Wirkung. Damit der Fernseher Bildrate und HDR jedes Videos übernimmt, aktiviere am Apple TV beide Optionen unter Einstellungen → Video und Audio → An Inhalt anpassen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo de pantalla no tiene efecto. Para que el televisor siga la frecuencia de fotogramas y el HDR de cada vídeo, activa las dos opciones en Ajustes → Vídeo y audio → Hacer coincidir con contenido del Apple TV."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode d’affichage n’a aucun effet. Pour que le téléviseur suive la fréquence d’images et le HDR de chaque vidéo, activez les deux options dans Réglages → Vidéo et audio → Adapter au contenu sur l’Apple TV."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिस्प्ले मोड का कोई असर नहीं है। टीवी हर वीडियो के फ़्रेम रेट और HDR के अनुसार चले, इसके लिए Apple TV की सेटिंग्ज़ → वीडियो और ऑडियो → कॉन्टेंट से मिलान में दोनों विकल्प चालू करें।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Način prikaza nema učinka. Da bi televizor pratio brzinu sličica i HDR svakog videozapisa, na Apple TV-u uključite obje opcije u Postavke → Slika i zvuk → Usklađivanje sadržaja."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode Tampilan tidak berpengaruh. Agar TV mengikuti laju bingkai dan HDR tiap video, aktifkan kedua opsi di Pengaturan → Video dan Audio → Cocokkan dengan Konten di Apple TV."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La modalità video non ha effetto. Perché la TV segua la frequenza dei fotogrammi e l'HDR di ogni video, attiva entrambe le opzioni in Impostazioni → Video e audio → Adatta ai contenuti sull'Apple TV."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示モードは効果がありません。テレビを動画ごとのフレームレートとHDRに合わせるには、Apple TVの設定 → ビデオとオーディオ → コンテンツに合わせるで両方のオプションをオンにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "디스플레이 모드가 적용되지 않습니다. TV가 각 동영상의 프레임률과 HDR을 따르게 하려면 Apple TV의 설정 → 비디오 및 오디오 → 콘텐츠에 맞추기에서 두 옵션을 모두 켜세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O modo de exibição não tem efeito. Para que a TV acompanhe a taxa de quadros e o HDR de cada vídeo, ative as duas opções em Ajustes → Vídeo e Áudio → Corresponder ao Conteúdo na Apple TV."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим отображения не действует. Чтобы телевизор подстраивался под частоту кадров и HDR каждого видео, включите на Apple TV оба параметра: Настройки → Видео и аудио → Согласование контента."
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Режим приказа нема ефекта. Да би телевизор пратио брзину кадрова и HDR сваког видеа, на Apple TV-у укључите обе опције у Подешавања → Видео и аудио → Усклађивање садржаја."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekran Modu etkisizdir. TV'nin her videonun kare hızına ve HDR'sine uyması için Apple TV'de Ayarlar → Görüntü ve Ses → İçerikle Eşle bölümündeki iki seçeneği de açın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示模式不起作用。要让电视跟随每个视频的帧率和 HDR，请在 Apple TV 的设置 → 视频和音频 → 匹配内容中打开两个选项。"
+          }
+        }
+      }
+    },
     "Don't Like This Video" : {
       "localizations" : {
         "ar" : {
@@ -19407,6 +19502,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在查找 atvloadly…"
+          }
+        }
+      }
+    },
+    "Match Content" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مطابقة المحتوى"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An Inhalt anpassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacer coincidir con contenido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adapter au contenu"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कॉन्टेंट से मिलान"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usklađivanje sadržaja"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cocokkan dengan Konten"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adatta ai contenuti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンテンツに合わせる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "콘텐츠에 맞추기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corresponder ao Conteúdo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Согласование контента"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Усклађивање садржаја"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İçerikle Eşle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匹配内容"
           }
         }
       }

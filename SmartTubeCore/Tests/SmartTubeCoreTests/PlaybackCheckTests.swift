@@ -132,12 +132,12 @@ struct PlaybackCheckNetworkTests {
 struct PlaybackCheckDeviceTests {
 
     private func device(
-        _ model: String = "AppleTV11,1", height: Int = 2160, hdr: Bool = true, vp9: Bool = true, av1: Bool = false,
-        codec: AppSettings.TVVideoCodec = .vp9
+        _ model: String = "AppleTV11,1", height: Int = 2160, hdr: Bool = true, matchesContent: Bool = true,
+        vp9: Bool = true, av1: Bool = false, codec: AppSettings.TVVideoCodec = .vp9
     ) -> PlaybackCheck.Device {
         PlaybackCheck.Device(
-            modelIdentifier: model, displayHeight: height, hdrDisplay: hdr, vp9Decoder: vp9, av1Decoder: av1,
-            codecSetting: codec)
+            modelIdentifier: model, displayHeight: height, hdrDisplay: hdr, matchesContent: matchesContent,
+            vp9Decoder: vp9, av1Decoder: av1, codecSetting: codec)
     }
 
     @Test("A 4K HDR Apple TV with VP9 plays 2160p HDR")
@@ -163,6 +163,15 @@ struct PlaybackCheckDeviceTests {
         let findings = device(height: 1080).findings
         #expect(finding("Display", in: findings)?.status == .notice)
         #expect(finding("Best Quality Here", in: findings)?.value == "1080p HDR (VP9)")
+    }
+
+    @Test("Match Content turned off is a notice that says where to turn it on")
+    func contentMatching() {
+        #expect(finding("Match Content", in: device().findings)?.value == "On")
+        let off = finding("Match Content", in: device(matchesContent: false).findings)
+        #expect(off?.value == "Off")
+        #expect(off?.status == .notice)
+        #expect(off?.detail?.contains("Settings → Video and Audio → Match Content") == true)
     }
 
     @Test("H.264 chosen on a VP9 Apple TV suggests VP9")
