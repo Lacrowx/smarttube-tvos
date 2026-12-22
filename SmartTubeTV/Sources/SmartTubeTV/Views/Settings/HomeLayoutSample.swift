@@ -69,7 +69,7 @@ struct HomeLayoutSample: View {
 
     private func line(_ row: HomeLayout.Row, isLast: Bool, _ settings: AppSettings) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            row.source.title
+            row.title
                 .font(.system(size: 20, weight: .semibold))
                 .lineLimit(1)
             if isLast, row.source == .builtIn(.recommended) {

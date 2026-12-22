@@ -38,6 +38,8 @@ main { max-width: 700px; margin: 0 auto; padding: 8px var(--inset) calc(32px + e
 .row { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 14px; }
 .row + .row { border-top: 1px solid var(--line); }
 .row > .title { flex: 1; min-width: 0; }
+form.row { flex-wrap: wrap; }
+form.row > input[type="text"] { flex: 1 1 100%; }
 #brave { display: block; text-align: center; padding: 13px; color: var(--accent); text-decoration: none; }
 #done { float: inline-end; margin-inline-start: 12px; color: var(--accent); font-weight: 600; text-decoration: none;
   padding: 10px 0 10px 10px; margin-block: -10px; }
@@ -102,7 +104,9 @@ const texts = {{texts}};
 const $ = (id) => document.getElementById(id);
 const key = () => location.hash.slice(1);
 const pollSeconds = 3, chatLimit = 300;
-const homeCommands = { move: "moveRow", switch: "switchRow", remove: "removeRow", removeLabel: texts.remove };
+const homeCommands = {
+  move: "moveRow", switch: "switchRow", remove: "removeRow", removeLabel: texts.remove, rename: "renameRow",
+};
 const sidebarCommands = {
   move: "moveSidebarEntry", switch: "switchSidebarEntry", remove: "removeSidebarEntry",
   removeLabel: texts.removeFromSidebar,
@@ -402,6 +406,13 @@ function layoutRows(rows, commands) {
     }, "≡"), `${commands.move}.${row.id}`);
     const item = make("li", { className: row.isOn ? "row" : "row off" },
       handle, make("span", { className: "title" }, row.title),
+      row.isOwn && commands.rename ? make("button", {
+        type: "button", "aria-label": `${texts.rename}: ${row.title}`,
+        onclick: () => {
+          const name = prompt(texts.rename, row.title);
+          if (name !== null) change({ [commands.rename]: { id: row.id, name } });
+        },
+      }, "✎") : null,
       row.isOwn ? make("button", {
         type: "button", "aria-label": `${commands.removeLabel}: ${row.title}`,
         onclick: () => change({ [commands.remove]: { id: row.id } }),
@@ -495,6 +506,11 @@ function addRows() {
   const order = make("select", { "aria-label": texts.topic },
     make("option", { value: "newest" }, texts.newest), make("option", { value: "mostViewed" }, texts.mostViewed),
     make("option", { value: "liveNow" }, texts.liveNow));
+  const period = make("select", { "aria-label": texts.uploadDate },
+    make("option", { value: "week" }, texts.thisWeek),
+    make("option", { value: "month", selected: true }, texts.thisMonth),
+    make("option", { value: "year" }, texts.thisYear));
+  order.onchange = () => { period.hidden = order.value === "liveNow"; };
   return [
     make("h2", {}, texts.addRows),
     make("div", { className: "card" },
@@ -502,8 +518,8 @@ function addRows() {
       libraries.playlist ??= library("playlist", texts.playlist, "addPlaylist"),
       make("form", { className: "row", onsubmit: (event) => {
         event.preventDefault();
-        change({ addTopic: { query: topic.value, order: order.value } });
-      } }, topic, order, make("button", { "aria-label": texts.addToHome }, "＋"))),
+        change({ addTopic: { query: topic.value, order: order.value, period: period.value } });
+      } }, topic, order, period, make("button", { "aria-label": texts.addToHome }, "＋"))),
   ];
 }
 

@@ -22,8 +22,10 @@ extension RowLayoutSource {
 /// the app is always in it, turned on or off; the viewer's own rows can be removed.
 public struct RowLayout<Source: RowLayoutSource>: Codable, Equatable, Sendable {
     public struct Row: Codable, Equatable, Identifiable, Sendable {
-        public let source: Source
+        public fileprivate(set) var source: Source
         public fileprivate(set) var isOn = true
+        /// What the viewer calls the row; nil for its own title.
+        public fileprivate(set) var name: String?
         public var id: String { source.id }
     }
 
@@ -84,6 +86,17 @@ public struct RowLayout<Source: RowLayoutSource>: Codable, Equatable, Sendable {
     public mutating func setOn(_ isOn: Bool, for source: Source) {
         guard let index = rows.firstIndex(where: { $0.id == source.id }) else { return }
         rows[index].isOn = isOn
+    }
+
+    /// Changes what one of the viewer's own rows shows and its name, which a blank one takes away. It
+    /// keeps its place, and a row that showed `newSource` already goes.
+    public mutating func edit(_ source: Source, to newSource: Source, name: String) {
+        guard !source.isBuiltIn, contains(source) else { return }
+        if newSource.id != source.id { remove(newSource) }
+        guard let index = rows.firstIndex(where: { $0.id == source.id }) else { return }
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        rows[index].source = newSource
+        rows[index].name = name.isEmpty ? nil : name
     }
 
     /// Moves a row to where `other` is now; the rows between them make room.

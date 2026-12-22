@@ -268,6 +268,7 @@ private struct FocusEnterModifier: ViewModifier {
 
 struct TVHomeSeeAllView: View {
     let rowID: String
+    @Environment(SettingsStore.self) private var store
     @Environment(TVHomeFeedViewModel.self) private var vm
     @Environment(\.videoPlayer) private var player
     @Environment(\.navigate) private var navigate
@@ -277,7 +278,7 @@ struct TVHomeSeeAllView: View {
         let videos = row?.videos ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                row?.source.title
+                row.map { store.settings.tvHomeLayout.title(of: $0.source) }
                     .font(.title2.weight(.bold))
                 VideoGrid(
                     videos: videos, kind: row?.kind == .shorts ? .shorts : .video(),

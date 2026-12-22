@@ -30,6 +30,12 @@ extension EditableRowSource {
     static func ownRowsHeading(in settings: AppSettings) -> LocalizedStringKey? { nil }
 }
 
+extension RowLayout.Row where Source: EditableRowSource {
+    var title: Text {
+        name.map { Text(verbatim: $0) } ?? source.title  // verbatim: what the viewer typed
+    }
+}
+
 /// The kinds of rows a viewer adds: each has a page under Add or Remove.
 enum OwnRowKind: Hashable {
     case channel, playlist, topic, video

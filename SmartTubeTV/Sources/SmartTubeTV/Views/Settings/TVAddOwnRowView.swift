@@ -125,38 +125,27 @@ private struct HomeTopicForm: View {
     @Environment(SettingsStore.self) private var store
     @Environment(\.settingsCategory) private var category
     @Environment(\.dismiss) private var dismiss
-    @State private var query = ""
-    @State private var order = HomeTopicOrder.newest
+    @State private var topic = HomeTopicFields.Topic()
 
     private var topics: [HomeRowSource] {
         store.settings.tvHomeLayout.rows.map(\.source).filter { if case .topic = $0 { true } else { false } }
     }
-    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         SettingsPageLayout(category: category) {
             Text("Topic")
         } content: {
             Form {
-                Section {
-                    TextField("For example Cooking", text: $query)
-                        .accessibilityIdentifier(AccessibilityID.settingsHomeTopicField)
-                    SettingsPicker("Videos", selection: $order, options: HomeTopicOrder.allCases) { Text($0.title) }
-                } footer: {
-                    if order == .liveNow {
-                        Text("Shows live streams that YouTube finds for the topic.")
-                    } else {
-                        Text("Shows videos of the last month that YouTube finds for the topic.")
-                    }
-                }
+                HomeTopicFields(topic: $topic)
                 Button {
-                    store.settings.setOnHome(true, .topic(trimmedQuery, order: order))
+                    guard let source = topic.source else { return }
+                    store.settings.setOnHome(true, source)
                     dismiss()
                 } label: {
                     Text("Add to Home").platterLabelColor()
                 }
-                .disabled(trimmedQuery.isEmpty)
-                .opacity(trimmedQuery.isEmpty ? 0.5 : 1)
+                .disabled(topic.source == nil)
+                .opacity(topic.source == nil ? 0.5 : 1)
                 .accessibilityIdentifier(AccessibilityID.settingsHomeTopicAdd)
                 if !topics.isEmpty {
                     Section("On Home") {

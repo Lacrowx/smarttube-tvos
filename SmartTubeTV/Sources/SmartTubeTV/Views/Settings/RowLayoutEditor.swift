@@ -179,7 +179,7 @@ private struct RowLayoutRowLabel<Source: EditableRowSource>: View {
             Image(systemName: row.source.symbol)
                 .frame(width: 48)
                 .accessibilityHidden(true)
-            row.source.title
+            row.title
                 .fontWeight(isPickedUp ? .bold : nil)
                 .lineLimit(1)
             Spacer()

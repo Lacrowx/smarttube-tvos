@@ -10,14 +10,17 @@ public enum HomeRowSource: Codable, Hashable, Identifiable, Sendable {
     case channel(id: String, title: String)
     case playlist(id: String, title: String)
     /// A search's videos.
-    case topic(String, order: HomeTopicOrder)
+    case topic(String, order: HomeTopicOrder, period: HomeTopicPeriod = .month)
 
     public var id: String {
         switch self {
         case .builtIn(let kind): return kind.rawValue
         case .channel(let id, _): return "channel.\(id)"
         case .playlist(let id, _): return "playlist.\(id)"
-        case .topic(let query, let order): return "topic.\(order.rawValue).\(query.lowercased())"
+        case .topic(let query, let order, let period):
+            // The last month was the only period once: its rows keep their IDs.
+            let suffix = order == .liveNow || period == .month ? "" : "-\(period.rawValue)"
+            return "topic.\(order.rawValue)\(suffix).\(query.lowercased())"
         }
     }
 
@@ -27,18 +30,58 @@ public enum HomeRowSource: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+extension HomeRowSource {
+    /// By hand, as the synthesized one needs every value: a topic saved before it had a period has none.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if container.contains(.topic) {
+            let topic = try container.nestedContainer(keyedBy: TopicCodingKeys.self, forKey: .topic)
+            self = .topic(
+                try topic.decode(String.self, forKey: ._0),
+                order: try topic.decode(HomeTopicOrder.self, forKey: .order),
+                period: try topic.decodeIfPresent(HomeTopicPeriod.self, forKey: .period) ?? .month)
+        } else if container.contains(.channel) {
+            let channel = try container.nestedContainer(keyedBy: ChannelCodingKeys.self, forKey: .channel)
+            self = .channel(
+                id: try channel.decode(String.self, forKey: .id), title: try channel.decode(String.self, forKey: .title)
+            )
+        } else if container.contains(.playlist) {
+            let playlist = try container.nestedContainer(keyedBy: PlaylistCodingKeys.self, forKey: .playlist)
+            self = .playlist(
+                id: try playlist.decode(String.self, forKey: .id),
+                title: try playlist.decode(String.self, forKey: .title))
+        } else {
+            let builtIn = try container.nestedContainer(keyedBy: BuiltInCodingKeys.self, forKey: .builtIn)
+            self = .builtIn(try builtIn.decode(HomeRowKind.self, forKey: ._0))
+        }
+    }
+}
+
 /// Which videos a topic's row shows. YouTube's search can't sort by date, so the newest and the most
-/// viewed are the last month's videos only, and the newest are sorted here.
+/// viewed are those of a `HomeTopicPeriod`, and the newest are sorted here.
 public enum HomeTopicOrder: String, Codable, CaseIterable, Sendable {
     case newest, mostViewed, liveNow
 
-    var filter: SearchFilter {
+    func filter(_ period: HomeTopicPeriod) -> SearchFilter {
         if self == .liveNow { return SearchFilter(type: .live) }
         var filter = SearchFilter()
         filter.type = .video
-        filter.uploadDate = .thisMonth
+        filter.uploadDate = period.uploadDate
         if self == .mostViewed { filter.sortOrder = .viewCount }
         return filter
+    }
+}
+
+/// How old the videos of a topic's row may be. Live streams have no age.
+public enum HomeTopicPeriod: String, Codable, CaseIterable, Sendable {
+    case week, month, year
+
+    var uploadDate: SearchFilter.UploadDate {
+        switch self {
+        case .week: return .thisWeek
+        case .month: return .thisMonth
+        case .year: return .thisYear
+        }
     }
 }
 

@@ -64,7 +64,7 @@ struct HomeLayoutTests {
 
     @Test("A topic's live row asks for live streams only, of any age")
     func liveTopic() {
-        #expect(HomeTopicOrder.liveNow.filter == SearchFilter(type: .live))
+        #expect(HomeTopicOrder.liveNow.filter(.week) == SearchFilter(type: .live))
     }
 
     @Test("A topic's orders are rows of their own; its spelling doesn't make another")
@@ -73,5 +73,42 @@ struct HomeLayoutTests {
         layout.add(topic)
         #expect(layout.contains(.topic("cooking", order: .newest)))
         #expect(!layout.contains(.topic("Cooking", order: .mostViewed)))
+        #expect(!layout.contains(.topic("Cooking", order: .newest, period: .year)))
+        #expect(
+            HomeRowSource.topic("a", order: .liveNow, period: .year).id == HomeRowSource.topic("a", order: .liveNow).id)
+    }
+
+    @Test(
+        "A topic asks YouTube for its period",
+        arguments: zip(HomeTopicPeriod.allCases, [SearchFilter.UploadDate.thisWeek, .thisMonth, .thisYear]))
+    func topicPeriod(period: HomeTopicPeriod, uploadDate: SearchFilter.UploadDate) {
+        #expect(HomeTopicOrder.newest.filter(period).uploadDate == uploadDate)
+        #expect(HomeTopicOrder.mostViewed.filter(period).uploadDate == uploadDate)
+    }
+
+    @Test("A topic saved before it had a period is one of the last month, and an edited row is saved")
+    func savesRows() throws {
+        let old = Data(#"{"rows": [{"source": {"topic": {"_0": "Cooking", "order": "newest"}}, "isOn": true}]}"#.utf8)
+        var layout = try JSONDecoder().decode(HomeLayout.self, from: old)
+        #expect(layout.rows.first?.source == .topic("Cooking", order: .newest, period: .month))
+        #expect(layout.rows.first?.id == "topic.newest.cooking")
+
+        layout.edit(topic, to: .topic("Baking", order: .mostViewed, period: .year), name: "Cakes")
+        #expect(try JSONDecoder().decode(HomeLayout.self, from: JSONEncoder().encode(layout)) == layout)
+    }
+
+    @Test("An edited row keeps its place and takes that of a row that shows the same already")
+    func edit() {
+        var layout = HomeLayout()
+        layout.add(topic)
+        layout.add(channel)
+        layout.edit(topic, to: channel, name: " Mine ")
+        #expect(
+            ids(layout) == ["continueWatching", "subscriptions", "shorts", "playlists", "channel.UC1", "recommended"])
+        #expect(layout.rows[4].name == "Mine")
+        layout.edit(channel, to: channel, name: "  ")
+        #expect(layout.rows[4].name == nil)
+        layout.edit(.builtIn(.shorts), to: channel, name: "Shorts")
+        #expect(layout.rows[2].source == .builtIn(.shorts))
     }
 }

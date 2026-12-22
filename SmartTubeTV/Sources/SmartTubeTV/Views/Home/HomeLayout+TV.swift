@@ -9,7 +9,7 @@ extension HomeRowSource {
         switch self {
         case .builtIn(let kind): return Text(LocalizedStringKey(kind.title))
         case .channel(_, let title), .playlist(_, let title): return Text(verbatim: title)  // verbatim: a name
-        case .topic(let query, _): return Text(verbatim: query)  // verbatim: what the viewer typed
+        case .topic(let query, _, _): return Text(verbatim: query)  // verbatim: what the viewer typed
         }
     }
 
@@ -22,6 +22,22 @@ extension HomeRowSource {
         case .builtIn(.recommended): return AppSymbol.recommended
         case .channel: return AppSymbol.personCircle
         case .topic: return AppSymbol.search
+        }
+    }
+}
+
+extension HomeLayout {
+    func title(of source: HomeRowSource) -> Text {
+        rows.first { $0.id == source.id }?.title ?? source.title
+    }
+}
+
+extension HomeTopicPeriod {
+    var title: LocalizedStringResource {
+        switch self {
+        case .week: return "This week"
+        case .month: return "This month"
+        case .year: return "This year"
         }
     }
 }

@@ -175,8 +175,17 @@ final class TVSettingsUITests: XCTestCase {
         try focusRow("settings.homeTopicAdd")
         remote.press(.select)
 
-        let row = "settings.homeRow.topic.newest.a"
-        XCTAssertTrue(element(row).waitForExistence(timeout: 10), "The topic is not among Home's rows")
+        XCTAssertTrue(
+            element("settings.homeRow.topic.newest.a").waitForExistence(timeout: 10),
+            "The topic is not among Home's rows")
+
+        try focusRow("settings.editHomeRow.topic.newest.a")
+        remote.press(.select)
+        try change("settings.homeTopicPeriod", to: "This week", with: .down)
+        try focusRow("settings.homeRowSave")
+        remote.press(.select)
+        let row = "settings.homeRow.topic.newest-week.a"
+        XCTAssertTrue(element(row).waitForExistence(timeout: 10), "The topic's period did not change")
 
         try focusRow("settings.addHomeTopic")
         remote.press(.select)

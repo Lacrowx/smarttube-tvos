@@ -43,6 +43,7 @@ enum SettingsRoute: Hashable {
     case category(SettingsView.TVCategory)
     case homeLayout
     case addHomeRow(OwnRowKind)
+    case editHomeRow(HomeRowSource)
     case sidebar
     case addSidebarEntry(OwnRowKind)
     case channelSwitcher

@@ -60,6 +60,9 @@ public struct SettingsView: View {
         case .homeLayout: TVHomeLayoutSettingsView().environment(\.settingsCategory, .homeAndFeeds)
         case .addHomeRow(let kind):
             TVAddOwnRowView<HomeRowSource>(kind: kind).environment(\.settingsCategory, .homeAndFeeds)
+        case .editHomeRow(let source):
+            let name = store.settings.tvHomeLayout.rows.first { $0.id == source.id }?.name
+            TVEditHomeRowView(source: source, name: name).environment(\.settingsCategory, .homeAndFeeds)
         case .sidebar: TVSidebarSettingsView().environment(\.settingsCategory, .interface)
         case .addSidebarEntry(let kind):
             TVAddOwnRowView<SidebarEntry>(kind: kind).environment(\.settingsCategory, .interface)

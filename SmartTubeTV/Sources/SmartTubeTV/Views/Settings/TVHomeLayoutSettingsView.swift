@@ -19,6 +19,7 @@ struct TVHomeLayoutSettingsView: View {
                 lookSection
             } below: {
                 addSection
+                editSection
             }
         }
     }
@@ -53,7 +54,7 @@ struct TVHomeLayoutSettingsView: View {
         }
     }
 
-    // MARK: - Add
+    // MARK: - Add and edit
 
     private var addSection: some View {
         Section("Add or Remove Rows") {
@@ -63,6 +64,18 @@ struct TVHomeLayoutSettingsView: View {
                 .accessibilityIdentifier(AccessibilityID.settingsAddHomePlaylist)
             NavigationLink("Topic", value: SettingsRoute.addHomeRow(.topic))
                 .accessibilityIdentifier(AccessibilityID.settingsAddHomeTopic)
+        }
+    }
+
+    @ViewBuilder private var editSection: some View {
+        let ownRows = store.settings.tvHomeLayout.rows.filter { !$0.source.isBuiltIn }
+        if !ownRows.isEmpty {
+            Section("Edit Your Rows") {
+                ForEach(ownRows) { row in
+                    NavigationLink(value: SettingsRoute.editHomeRow(row.source)) { row.title.lineLimit(1) }
+                        .accessibilityIdentifier(AccessibilityID.settingsEditHomeRow(row.id))
+                }
+            }
         }
     }
 }

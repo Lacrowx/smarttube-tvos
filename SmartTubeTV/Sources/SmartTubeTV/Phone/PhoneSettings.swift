@@ -51,7 +51,9 @@ struct PhoneSettings: Encodable {
         homeLook = Section(PhoneSetting.homeLook(for: settings), of: settings)
         homeRows = settings.tvHomeLayout.rows
             .filter { $0.source.isListed(in: settings) }
-            .map { LayoutRow(id: $0.id, title: $0.source.plainTitle, isOn: $0.isOn, isOwn: !$0.source.isBuiltIn) }
+            .map {
+                LayoutRow(id: $0.id, title: $0.name ?? $0.source.plainTitle, isOn: $0.isOn, isOwn: !$0.source.isBuiltIn)
+            }
         let entries = settings.tvSidebarLayout.rows.map {
             LayoutRow(id: $0.id, title: AppSection($0.source).title, isOn: $0.isOn, isOwn: !$0.source.isBuiltIn)
         }
@@ -81,7 +83,7 @@ private extension HomeRowSource {
         switch self {
         case .builtIn(let kind): String(localized: String.LocalizationValue(kind.title))
         case .channel(_, let title), .playlist(_, let title): title
-        case .topic(let query, _): query
+        case .topic(let query, _, _): query
         }
     }
 }
@@ -112,12 +114,14 @@ enum PhoneSettingsChange: Decodable {
     case moveRow(id: String, toPlaceOf: String)
     case switchRow(id: String, isOn: Bool)
     case removeRow(id: String)
+    /// A blank name is the row's own title again.
+    case renameRow(id: String, name: String)
     case moveSidebarEntry(id: String, toPlaceOf: String)
     case switchSidebarEntry(id: String, isOn: Bool)
     case removeSidebarEntry(id: String)
     case addChannel(id: String, title: String)
     case addPlaylist(id: String, title: String)
-    case addTopic(query: String, order: HomeTopicOrder)
+    case addTopic(query: String, order: HomeTopicOrder, period: HomeTopicPeriod)
     case removeChannel(list: ChannelList, id: String)
     case reset
 
@@ -153,6 +157,9 @@ enum PhoneSettingsChange: Decodable {
         case .removeRow(let id):
             guard let source = row(id) else { return }
             settings.setOnHome(false, source)
+        case .renameRow(let id, let name):
+            guard let source = row(id) else { return }
+            settings.tvHomeLayout.edit(source, to: source, name: name)
         case .moveSidebarEntry(let id, let other):
             guard let entry = sidebarEntry(id), let other = sidebarEntry(other) else { return }
             settings.moveInSidebar(entry, toPlaceOf: other)
@@ -164,10 +171,10 @@ enum PhoneSettingsChange: Decodable {
             settings.setInSidebar(false, entry)
         case .addChannel(let id, let title): settings.setOnHome(true, .channel(id: id, title: title))
         case .addPlaylist(let id, let title): settings.setOnHome(true, .playlist(id: id, title: title))
-        case .addTopic(let query, let order):
+        case .addTopic(let query, let order, let period):
             let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !query.isEmpty else { return }
-            settings.setOnHome(true, .topic(query, order: order))
+            settings.setOnHome(true, .topic(query, order: order, period: period))
         case .removeChannel(let list, let id): settings[keyPath: list.channels].removeValue(forKey: id)
         case .reset: return
         }

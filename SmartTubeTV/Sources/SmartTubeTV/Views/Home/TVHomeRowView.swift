@@ -118,6 +118,7 @@ struct TVHomeRowView: View, Equatable {
 struct TVHomeRowHeader: View {
     let source: HomeRowSource
     var age: Binding<RecommendedAge>?
+    @Environment(SettingsStore.self) private var store
     @Environment(\.cardDensity) private var density
 
     var body: some View {
@@ -135,7 +136,7 @@ struct TVHomeRowHeader: View {
     }
 
     private var title: some View {
-        source.title
+        store.settings.tvHomeLayout.title(of: source)
             .font(density.rowTitleFont)
             .lineLimit(1)
             .padding(.leading, TVHomeRowView.horizontalInset)

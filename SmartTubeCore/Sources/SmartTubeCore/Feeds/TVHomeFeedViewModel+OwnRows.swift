@@ -115,8 +115,8 @@ extension TVHomeFeedViewModel {
                         try await api.fetchPlaylistVideos(playlistId: id, continuationToken: $0)
                     }
                 }
-            case .topic(let query, let order):
-                page = try await api.search(query: query, continuationToken: token, filter: order.filter)
+            case .topic(let query, let order, let period):
+                page = try await api.search(query: query, continuationToken: token, filter: order.filter(period))
                 if order == .newest {
                     page.videos.sort { ($0.publishedAt ?? .distantPast) > ($1.publishedAt ?? .distantPast) }
                 }

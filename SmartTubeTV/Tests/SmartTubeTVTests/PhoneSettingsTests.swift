@@ -119,9 +119,9 @@ struct PhoneSettingsTests {
         var settings = AppSettings()
         try change(#"{"moveRow":{"id":"playlists","toPlaceOf":"continueWatching"}}"#, &settings)
         try change(#"{"switchRow":{"id":"shorts","isOn":false}}"#, &settings)
-        try change(#"{"addTopic":{"query":" Cooking ","order":"newest"}}"#, &settings)
+        try change(#"{"addTopic":{"query":" Cooking ","order":"newest","period":"month"}}"#, &settings)
         try change(#"{"addChannel":{"id":"UC1","title":"Some Channel"}}"#, &settings)
-        try change(#"{"addTopic":{"query":"  ","order":"newest"}}"#, &settings)
+        try change(#"{"addTopic":{"query":"  ","order":"newest","period":"month"}}"#, &settings)
         let rows = PhoneSettings(settings).homeRows
         #expect(
             rows.map(\.id) == [
@@ -130,6 +130,11 @@ struct PhoneSettingsTests {
             ])
         #expect(rows.filter { !$0.isOn }.map(\.id) == ["shorts"])
         #expect(rows.filter(\.isOwn).map(\.title) == ["Cooking", "Some Channel"])
+
+        try change(#"{"renameRow":{"id":"channel.UC1","name":"Mine"}}"#, &settings)
+        #expect(PhoneSettings(settings).homeRows.filter(\.isOwn).map(\.title) == ["Cooking", "Mine"])
+        try change(#"{"renameRow":{"id":"channel.UC1","name":""}}"#, &settings)
+        #expect(PhoneSettings(settings).homeRows.filter(\.isOwn).map(\.title) == ["Cooking", "Some Channel"])
 
         try change(#"{"removeRow":{"id":"channel.UC1"}}"#, &settings)
         try change(#"{"removeRow":{"id":"recommended"}}"#, &settings)

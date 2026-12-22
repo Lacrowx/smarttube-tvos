@@ -290,6 +290,10 @@ enum AccessibilityID {
     static let settingsAddHomeTopic = "settings.addHomeTopic"
     static let settingsHomeTopicField = "settings.homeTopicField"
     static let settingsHomeTopicAdd = "settings.homeTopicAdd"
+    static let settingsHomeTopicPeriod = "settings.homeTopicPeriod"
+    static func settingsEditHomeRow(_ rowId: String) -> String { "settings.editHomeRow.\(rowId)" }
+    static let settingsHomeRowName = "settings.homeRowName"
+    static let settingsHomeRowSave = "settings.homeRowSave"
     static let settingsSidebarLink = "settings.sidebarLink"
     static let settingsSidebarGroupsPinned = "settings.sidebarGroupsPinned"
     static func settingsSidebarEntry(_ entryId: String) -> String { "settings.sidebarEntry.\(entryId)" }
