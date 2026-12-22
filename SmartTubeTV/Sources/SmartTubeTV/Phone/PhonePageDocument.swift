@@ -61,6 +61,7 @@ enum PhonePageDocument {
             "topicExample": String(localized: "For example Cooking"),
             "newest": String(localized: "Newest"),
             "mostViewed": String(localized: "Most Viewed"),
+            "liveNow": String(localized: "Live Now"),
             "addToHome": String(localized: "Add to Home"),
             "empty": String(localized: "Nothing here yet"),
             "reset": String(localized: "Reset All Settings"),

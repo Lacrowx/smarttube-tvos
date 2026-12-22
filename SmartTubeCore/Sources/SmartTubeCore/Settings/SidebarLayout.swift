@@ -4,7 +4,7 @@ import Foundation
 
 /// One of the app's pages in the tvOS sidebar. Settings is always there, so it isn't one.
 public enum SidebarEntryKind: String, CaseIterable, Codable, Sendable {
-    case home, search, subscriptions, history, playlists, channels
+    case home, search, subscriptions, history, playlists, channels, live
 }
 
 /// What an entry of the tvOS sidebar opens: one of the app's pages, or something the viewer pinned.

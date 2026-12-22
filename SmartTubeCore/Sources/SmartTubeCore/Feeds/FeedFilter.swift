@@ -8,8 +8,8 @@ import Foundation
 public struct FeedFilter: Equatable, Sendable {
     /// The feeds and the settings each one follows.
     public enum Feed: Sendable {
-        /// Search results, Library › Subscriptions and Home: every setting.
-        case search, subscriptions, home
+        /// Search results, Library › Subscriptions, Home and Live: every setting.
+        case search, subscriptions, home, live
         /// The player's Related videos, which autoplay picks from: every setting.
         case related
         /// Library › History: what was watched, as it was; nothing is left out.
@@ -36,7 +36,7 @@ public struct FeedFilter: Equatable, Sendable {
 
     public init(_ settings: AppSettings, for feed: Feed) {
         switch feed {
-        case .search, .subscriptions, .home, .related:
+        case .search, .subscriptions, .home, .live, .related:
             self.init(
                 hidesShorts: settings.hideShorts, hidesLiveShorts: settings.hideLiveShorts,
                 hidesPremieres: settings.hideVideoPremieres, blockedChannelIDs: settings.blockedChannelMatches)

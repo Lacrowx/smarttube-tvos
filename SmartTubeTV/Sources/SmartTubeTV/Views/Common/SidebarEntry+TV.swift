@@ -29,6 +29,7 @@ extension AppSection {
         case .builtIn(.history): self = .library(.history)
         case .builtIn(.playlists): self = .library(.playlists)
         case .builtIn(.channels): self = .library(.channels)
+        case .builtIn(.live): self = .live
         case .channel(let id, let title): self = .channel(id: id, title: title)
         case .playlist(let id, let title): self = .playlist(id: id, title: title)
         case .video(let id, let title): self = .video(id: id, title: title)

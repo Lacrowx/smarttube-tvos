@@ -148,7 +148,9 @@ struct PhoneSettingsTests {
         try change(#"{"switchSidebarEntry":{"id":"search","isOn":false}}"#, &settings)
         let entries = PhoneSettings(settings).sidebarEntries
         #expect(
-            entries.map(\.id) == ["video.v1", "home", "search", "subscriptions", "history", "playlists", "channels"])
+            entries.map(\.id) == [
+                "video.v1", "home", "search", "subscriptions", "history", "playlists", "channels", "live",
+            ])
         #expect(entries.filter { !$0.isOn }.map(\.id) == ["search"])
         #expect(entries.filter(\.isOwn).map(\.title) == ["A Video"])
         #expect(PhoneSettings(settings).pinnedEntries.isEmpty)
@@ -157,7 +159,7 @@ struct PhoneSettingsTests {
         try change(#"{"removeSidebarEntry":{"id":"home"}}"#, &settings)
         #expect(
             PhoneSettings(settings).sidebarEntries.map(\.id) == [
-                "home", "search", "subscriptions", "history", "playlists", "channels",
+                "home", "search", "subscriptions", "history", "playlists", "channels", "live",
             ])
     }
 
@@ -170,7 +172,9 @@ struct PhoneSettingsTests {
         try change(#"{"moveSidebarEntry":{"id":"channel.UC1","toPlaceOf":"video.v1"}}"#, &settings)
         let page = PhoneSettings(settings)
         #expect(
-            page.sidebarEntries.map(\.id) == ["home", "search", "subscriptions", "history", "playlists", "channels"])
+            page.sidebarEntries.map(\.id) == [
+                "home", "search", "subscriptions", "history", "playlists", "channels", "live",
+            ])
         #expect(page.pinnedEntries.map(\.id) == ["channel.UC1", "video.v1"])
     }
 

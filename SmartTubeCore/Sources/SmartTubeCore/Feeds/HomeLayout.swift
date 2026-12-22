@@ -27,12 +27,13 @@ public enum HomeRowSource: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// Which videos a topic's row shows. YouTube's search can't sort by date, so both look at the last
-/// month's videos only, and the newest are sorted here.
+/// Which videos a topic's row shows. YouTube's search can't sort by date, so the newest and the most
+/// viewed are the last month's videos only, and the newest are sorted here.
 public enum HomeTopicOrder: String, Codable, CaseIterable, Sendable {
-    case newest, mostViewed
+    case newest, mostViewed, liveNow
 
     var filter: SearchFilter {
+        if self == .liveNow { return SearchFilter(type: .live) }
         var filter = SearchFilter()
         filter.type = .video
         filter.uploadDate = .thisMonth

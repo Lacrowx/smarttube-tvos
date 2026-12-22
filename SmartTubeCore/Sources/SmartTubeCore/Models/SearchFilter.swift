@@ -16,6 +16,7 @@ import Foundation
 //   field 1 (uploadDate): varint — UploadDate raw value (0 = omit)
 //   field 2 (type):       varint — VideoType raw value  (0 = omit)
 //   field 3 (duration):   varint — Duration raw value   (0 = omit)
+//   field 8 (live):       varint — 1 for `VideoType.live`
 
 public struct SearchFilter: Sendable, Equatable {
 
@@ -62,6 +63,8 @@ public struct SearchFilter: Sendable, Equatable {
         case channel = 2
         case playlist = 3
         case movie = 4
+        /// Live now. Not one of YouTube's types but a field of its own, so this value is never sent.
+        case live = -1
 
         public var label: String {
             switch self {
@@ -71,6 +74,7 @@ public struct SearchFilter: Sendable, Equatable {
             case .channel: return "Channel"
             case .playlist: return "Playlist"
             case .movie: return "Movie"
+            case .live: return "Live"
             }
         }
     }
@@ -133,11 +137,14 @@ public struct SearchFilter: Sendable, Equatable {
         if uploadDate != .anytime {
             inner.appendVarintField(fieldNumber: 1, value: uploadDate.rawValue)
         }
-        if type != .any {
+        if type != .any, type != .live {
             inner.appendVarintField(fieldNumber: 2, value: type.rawValue)
         }
         if duration != .any {
             inner.appendVarintField(fieldNumber: 3, value: duration.rawValue)
+        }
+        if type == .live {
+            inner.appendVarintField(fieldNumber: 8, value: 1)
         }
 
         if !inner.isEmpty {

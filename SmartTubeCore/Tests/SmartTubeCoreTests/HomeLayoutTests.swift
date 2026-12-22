@@ -62,7 +62,12 @@ struct HomeLayoutTests {
         #expect(layout.rows.first?.isOn == false)
     }
 
-    @Test("A topic's two orders are rows of their own; its spelling doesn't make another")
+    @Test("A topic's live row asks for live streams only, of any age")
+    func liveTopic() {
+        #expect(HomeTopicOrder.liveNow.filter == SearchFilter(type: .live))
+    }
+
+    @Test("A topic's orders are rows of their own; its spelling doesn't make another")
     func topicIDs() {
         var layout = HomeLayout()
         layout.add(topic)

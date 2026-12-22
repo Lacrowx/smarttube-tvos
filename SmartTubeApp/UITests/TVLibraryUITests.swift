@@ -36,7 +36,7 @@ final class TVLibraryUITests: XCTestCase {
     func testEachSectionOpensFromTheSidebar() throws {
         let pages: [(SidebarSection, String)] = [
             (.subscriptions, "library.subs"), (.history, "library.history"),
-            (.playlists, "library.playlists"), (.channels, "library.channels"),
+            (.playlists, "library.playlists"), (.channels, "library.channels"), (.live, "live"),
         ]
         for (section, page) in pages {
             try openSection(section, in: app)

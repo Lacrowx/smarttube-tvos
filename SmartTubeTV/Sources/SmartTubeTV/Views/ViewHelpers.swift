@@ -137,6 +137,7 @@ enum AppSymbol {
     static let subscriptions = "play.rectangle.on.rectangle"
     static let channels = "person.2"
     static let channel = "person.crop.circle.fill"
+    static let live = "dot.radiowaves.left.and.right"
     static let settings = "gearshape.fill"
 
     // MARK: - Navigation / chevrons
@@ -266,6 +267,10 @@ enum AccessibilityID {
     static let homeRecommendedAge = "home.recommendedAge"
     static let addToHomeButton = "home.addToHomeButton"
     static func homeRow(_ rowId: String) -> String { "home.row.\(rowId)" }
+
+    // MARK: Live
+    static let live = "live"
+    static let liveEmpty = "live.empty"
 
     // MARK: Search
     static let searchResults = "search.results"

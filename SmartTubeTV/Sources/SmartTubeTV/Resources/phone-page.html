@@ -493,7 +493,8 @@ function drag(start, list, item) {
 function addRows() {
   const topic = make("input", { type: "text", placeholder: texts.topicExample, "aria-label": texts.topic, required: true });
   const order = make("select", { "aria-label": texts.topic },
-    make("option", { value: "newest" }, texts.newest), make("option", { value: "mostViewed" }, texts.mostViewed));
+    make("option", { value: "newest" }, texts.newest), make("option", { value: "mostViewed" }, texts.mostViewed),
+    make("option", { value: "liveNow" }, texts.liveNow));
   return [
     make("h2", {}, texts.addRows),
     make("div", { className: "card" },

@@ -39,6 +39,7 @@ enum AppSection: Hashable {
     case home
     case search
     case library(LibraryView.LibrarySection)
+    case live
     case settings
     case channel(id: String, title: String)
     case playlist(id: String, title: String)
@@ -50,6 +51,7 @@ enum AppSection: Hashable {
         case .home: String(localized: "Home")
         case .search: String(localized: "Search")
         case .library(let section): section.title
+        case .live: String(localized: "Live")
         case .settings: String(localized: "Settings")
         case .channel(_, let title), .playlist(_, let title), .video(_, let title): title
         }
@@ -60,6 +62,7 @@ enum AppSection: Hashable {
         case .home: AppSymbol.home
         case .search: AppSymbol.search
         case .library(let section): section.icon
+        case .live: AppSymbol.live
         case .settings: AppSymbol.settings
         case .channel: AppSymbol.personCircle
         case .playlist: AppSymbol.playlistEmpty
@@ -79,6 +82,7 @@ extension AppSection {
         case .home: "home"
         case .search: "search"
         case .library(let section): "library.\(section.rawValue)"
+        case .live: "live"
         case .settings: "settings"
         case .channel(let id, _): "channel.\(id)"
         case .playlist(let id, _): "playlist.\(id)"
@@ -259,6 +263,7 @@ struct MainTVTabView: View {
         case .home: TVHomeView(picks: picks[.home, default: 0])
         case .search: TVSearchView()
         case .library(let section): LibraryView(section: section, picks: picks[.library(section), default: 0])
+        case .live: TVLiveView(picks: picks[.live, default: 0])
         case .settings: SettingsView(path: $settingsPath)
         case .channel(let id, _): ChannelView(channelId: id, api: api)
         case .playlist(let id, let title): PlaylistView(playlistId: id, playlistTitle: title)

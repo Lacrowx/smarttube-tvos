@@ -18,7 +18,7 @@ struct SidebarSectionsTests {
         #expect(
             AppSection.sidebar(layout) == [
                 .home, .channel(id: "UC1", title: "One"), .search, .library(.subscriptions), .library(.playlists),
-                .library(.channels),
+                .library(.channels), .live,
             ])
     }
 
@@ -32,6 +32,7 @@ struct SidebarSectionsTests {
         #expect(
             grouped.entries == [
                 .home, .search, .library(.subscriptions), .library(.history), .library(.playlists), .library(.channels),
+                .live,
             ])
         #expect(grouped.pinned == [.channel(id: "UC1", title: "One")])
 

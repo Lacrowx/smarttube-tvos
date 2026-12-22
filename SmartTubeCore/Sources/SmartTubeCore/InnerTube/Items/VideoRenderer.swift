@@ -25,7 +25,7 @@ enum VideoRenderer {
             viewCount: views.flatMap(YouTubeText.number) ?? video["viewCount"].int,
             publishedAt: start ?? age.flatMap(YouTubeText.relativeDate),
             publishedTimeText: age,
-            isLive: badges.isLive,
+            isLive: badges.isLive || overlays.hasStyle("LIVE"),
             isUpcoming: start != nil || overlays.hasStyle("UPCOMING"),
             isShort: isShort(video, duration: duration),
             watchProgress: overlays.watchProgress,

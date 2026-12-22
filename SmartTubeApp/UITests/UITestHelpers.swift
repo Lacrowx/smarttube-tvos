@@ -87,6 +87,7 @@ enum SidebarSection: String, CaseIterable {
     case history = "History"
     case playlists = "Playlists"
     case channels = "Channels"
+    case live = "Live"
     case settings = "Settings"
 }
 

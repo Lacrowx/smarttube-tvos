@@ -143,7 +143,11 @@ private struct HomeTopicForm: View {
                         .accessibilityIdentifier(AccessibilityID.settingsHomeTopicField)
                     SettingsPicker("Videos", selection: $order, options: HomeTopicOrder.allCases) { Text($0.title) }
                 } footer: {
-                    Text("Shows videos of the last month that YouTube finds for the topic.")
+                    if order == .liveNow {
+                        Text("Shows live streams that YouTube finds for the topic.")
+                    } else {
+                        Text("Shows videos of the last month that YouTube finds for the topic.")
+                    }
                 }
                 Button {
                     store.settings.setOnHome(true, .topic(trimmedQuery, order: order))

@@ -172,6 +172,24 @@ extension InnerTubeAPI {
         return results
     }
 
+    // MARK: - Live
+
+    /// YouTube's own Live channel: live streams have no feed (`FE…`) of their own any more.
+    private static let liveChannelID = "UC4R8DWoMoI7CAwX8_LjQHig"
+
+    public func fetchLive() async throws -> [LiveShelf] {
+        var body = makeBody(client: .web)
+        body["browseId"] = Self.liveChannelID
+        let data = try await sendRecorded(profile: .web, endpoint: "browse", body: body)
+        return try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {
+            self.parseVideoGroupRows(from: $0).compactMap { row in
+                LiveShelf.Kind(youTubeTitle: row.title).map {
+                    LiveShelf(kind: $0, videos: row.videos.filter(\.isLive))
+                }
+            }
+        }
+    }
+
     // MARK: - Shorts
 
     public func fetchShorts() async throws -> VideoGroup {

@@ -26,6 +26,9 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     var subscriptionsResult = VideoGroup(title: "Subs", videos: [])
     var historyResult = VideoGroup(title: "History", videos: [])
     var shortsResult = VideoGroup(title: "Shorts", videos: [])
+    var liveResult: [LiveShelf] = []
+    /// Thrown only by `fetchLive`.
+    var liveError: Error?
     var playlistsResult: [PlaylistInfo] = []
     var channelsResult: [Channel] = []
     var channelThumbnailResult: URL?
@@ -97,6 +100,12 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         await feedGate?("fetchShorts", nil)
         if let e = errorToThrow { throw e }
         return shortsResult
+    }
+
+    func fetchLive() throws -> [LiveShelf] {
+        calls.append(Call(method: "fetchLive", args: []))
+        if let e = liveError ?? errorToThrow { throw e }
+        return liveResult
     }
 
     func fetchUserPlaylists() async throws -> [PlaylistInfo] {

@@ -31,6 +31,7 @@ extension HomeTopicOrder {
         switch self {
         case .newest: return "Newest"
         case .mostViewed: return "Most Viewed"
+        case .liveNow: return "Live Now"
         }
     }
 }

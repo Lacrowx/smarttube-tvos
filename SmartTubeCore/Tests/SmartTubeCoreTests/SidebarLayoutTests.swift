@@ -16,7 +16,7 @@ struct SidebarLayoutTests {
     @Test("The sidebar starts with the app's pages in their order, all on")
     func defaults() {
         let layout = AppSettings().tvSidebarLayout
-        #expect(ids(layout) == ["home", "search", "subscriptions", "history", "playlists", "channels"])
+        #expect(ids(layout) == ["home", "search", "subscriptions", "history", "playlists", "channels", "live"])
         #expect(layout.rows.allSatisfy { $0.isOn })
     }
 
@@ -28,7 +28,8 @@ struct SidebarLayoutTests {
         settings.setInSidebar(true, video)
         #expect(
             ids(settings.tvSidebarLayout) == [
-                "home", "search", "subscriptions", "history", "playlists", "channels", "video.v1", "channel.UC1",
+                "home", "search", "subscriptions", "history", "playlists", "channels", "live", "video.v1",
+                "channel.UC1",
             ])
 
         settings.tvSidebarLayout.setOn(false, for: video)
@@ -58,7 +59,8 @@ struct SidebarLayoutTests {
         settings.moveInSidebar(.builtIn(.channels), toPlaceOf: .builtIn(.home))
         #expect(
             ids(settings.tvSidebarLayout) == [
-                "channels", "home", "search", "subscriptions", "history", "playlists", "channel.UC1", "video.v1",
+                "channels", "home", "search", "subscriptions", "history", "playlists", "live", "channel.UC1",
+                "video.v1",
             ])
     }
 
@@ -73,12 +75,14 @@ struct SidebarLayoutTests {
         #expect(
             ids(settings.tvSidebarLayout) == [
                 "channel.UC1", "home", "video.v1", "search", "subscriptions", "history", "playlists", "channels",
+                "live",
             ])
 
         settings.tvSidebarGroupsPinned = true
         #expect(
             ids(settings.tvSidebarLayout) == [
-                "home", "search", "subscriptions", "history", "playlists", "channels", "channel.UC1", "video.v1",
+                "home", "search", "subscriptions", "history", "playlists", "channels", "live", "channel.UC1",
+                "video.v1",
             ])
     }
 
@@ -95,7 +99,8 @@ struct SidebarLayoutTests {
             ]}
             """.utf8)
         let layout = try JSONDecoder().decode(SidebarLayout.self, from: json)
-        #expect(ids(layout) == ["channels", "video.v1", "home", "search", "subscriptions", "history", "playlists"])
+        #expect(
+            ids(layout) == ["channels", "video.v1", "home", "search", "subscriptions", "history", "playlists", "live"])
         #expect(layout.rows.first?.isOn == false)
     }
 
@@ -114,7 +119,8 @@ struct SidebarLayoutTests {
         #expect(settings.tvSidebarGroupsPinned)
         #expect(
             ids(settings.tvSidebarLayout) == [
-                "home", "search", "subscriptions", "history", "playlists", "channels", "channel.UC1", "video.v1",
+                "home", "search", "subscriptions", "history", "playlists", "channels", "live", "channel.UC1",
+                "video.v1",
             ])
     }
 

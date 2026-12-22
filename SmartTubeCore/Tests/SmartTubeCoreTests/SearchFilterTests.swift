@@ -156,6 +156,7 @@ struct SearchFilterYouTubeParamsTests {
             (.channel, "EgIQAg=="),
             (.playlist, "EgIQAw=="),
             (.movie, "EgIQBA=="),
+            (.live, "EgJAAQ=="),
         ])
     func typeParams(type: SearchFilter.VideoType, params: String) {
         #expect(SearchFilter(type: type).encodedParams() == params)

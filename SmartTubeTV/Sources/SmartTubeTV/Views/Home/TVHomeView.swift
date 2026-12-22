@@ -35,7 +35,7 @@ struct TVHomeView: View {
     /// How far down still counts as the top: the featured card can sit a little below it.
     private static let atTopTolerance: CGFloat = 200
     /// Room for the sidebar's label above a Home that doesn't start with the featured artwork.
-    private static let sidebarLabelClearance: CGFloat = 140
+    static let sidebarLabelClearance: CGFloat = 140
     private static let refreshBadgeMinimum: Duration = .seconds(1.2)
 
     var body: some View {

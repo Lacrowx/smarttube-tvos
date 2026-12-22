@@ -23,6 +23,8 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func fetchSubscriptions(continuationToken: String?) async throws -> VideoGroup
     func fetchHistory(continuationToken: String?) async throws -> VideoGroup
     func fetchShorts() async throws -> VideoGroup
+    /// What is live on YouTube now.
+    func fetchLive() async throws -> [LiveShelf]
 
     /// What a TV home tile's long-press panel offers.
     func fetchFeedbackPanelTokens(_ panel: FeedbackPanelRef) async throws -> FeedbackPanelTokens
