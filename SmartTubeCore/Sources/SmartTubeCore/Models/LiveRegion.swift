@@ -1,6 +1,7 @@
 import Foundation
 
-/// The country whose live streams the Live page shows, by its ISO code.
+/// The countries YouTube has content for, by their ISO codes: the one whose live streams the Live page
+/// shows, and the viewer's own for Home and search without an account.
 public enum LiveRegion {
     /// Those YouTube offers. For any other one its Live channel is empty.
     public static let codes = [

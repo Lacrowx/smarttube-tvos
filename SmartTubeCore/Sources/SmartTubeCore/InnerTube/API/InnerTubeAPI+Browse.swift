@@ -32,7 +32,7 @@ extension InnerTubeAPI {
         let isAuth = authToken != nil
         var body = makeBody(
             client: isAuth ? .tv : .web,
-            continuationToken: continuationToken, visitorData: homeVisitorData)
+            continuationToken: continuationToken, visitorData: homeVisitorData, region: isAuth ? nil : region)
         if continuationToken == nil {
             body["browseId"] = "FEwhat_to_watch"
         }
@@ -112,7 +112,7 @@ extension InnerTubeAPI {
         continuationToken: String? = nil,
         filter: SearchFilter = .default
     ) async throws -> VideoGroup {
-        var body = makeBody(client: .web, continuationToken: continuationToken)
+        var body = makeBody(client: .web, continuationToken: continuationToken, region: region)
         if continuationToken == nil {
             body["query"] = query
             if let params = filter.encodedParams() {

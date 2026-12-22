@@ -75,12 +75,13 @@ struct InnerTubeRequestGoldenTests {
     private static let webKey = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"  // gitleaks:allow
     private static let tvKey = "AIzaSyDCU8mBbAkSfXX4txZFpEpPEBoAOUMCxkU"  // gitleaks:allow
 
-    private func makeAPI(token: String? = nil, pageId: String? = nil) async -> InnerTubeAPI {
+    private func makeAPI(token: String? = nil, pageId: String? = nil, region: String = "US") async -> InnerTubeAPI {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [GoldenURLProtocol.self]
         let channel = ActiveChannel()
         channel.set(pageId: pageId)
-        let api = InnerTubeAPI(authToken: token, session: URLSession(configuration: config), activeChannel: channel)
+        let api = InnerTubeAPI(
+            authToken: token, session: URLSession(configuration: config), activeChannel: channel, region: region)
         await api.setVisitorDataForGoldenTests("visitor-1")
         GoldenURLProtocol.reset()
         return api
@@ -276,9 +277,9 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
-    @Test("WEB /browse, signed out")
+    @Test("WEB /browse, signed out, for the viewer's region")
     func webBrowse() async throws {
-        let api = await makeAPI()
+        let api = await makeAPI(region: "DE")
         _ = try? await api.fetchHomeRows()
         try expectLines(
             onlyRequest(),
@@ -288,7 +289,23 @@ struct InnerTubeRequestGoldenTests {
             Origin: https://www.youtube.com
             X-YouTube-Client-Name: 1
             X-YouTube-Client-Version: \(InnerTubeClients.Web.version)
-            {"browseId":"FEwhat_to_watch","context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"US","hl":"en","utcOffsetMinutes":0,"visitorData":"visitor-1"}}}
+            {"browseId":"FEwhat_to_watch","context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"DE","hl":"en","utcOffsetMinutes":0,"visitorData":"visitor-1"}}}
+            """)
+    }
+
+    @Test("WEB /search, for the viewer's region")
+    func webSearch() async throws {
+        let api = await makeAPI(region: "DE")
+        _ = try? await api.search(query: "news")
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://www.youtube.com/youtubei/v1/search?key=\(Self.webKey)
+            Content-Type: application/json
+            Origin: https://www.youtube.com
+            X-YouTube-Client-Name: 1
+            X-YouTube-Client-Version: \(InnerTubeClients.Web.version)
+            {"context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"DE","hl":"en","utcOffsetMinutes":0}},"query":"news"}
             """)
     }
 
@@ -308,9 +325,9 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
-    @Test("TV /browse, signed in")
+    @Test("TV /browse, signed in: the account has a region of its own")
     func tvBrowseSignedIn() async throws {
-        let api = await makeAPI(token: "tv-token", pageId: "page-1")
+        let api = await makeAPI(token: "tv-token", pageId: "page-1", region: "DE")
         _ = try? await api.fetchHomeRows()
         try expectLines(
             onlyRequest(),
