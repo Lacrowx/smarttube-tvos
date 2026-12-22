@@ -77,7 +77,7 @@ enum PhonePageDocument {
             "restoreQuestion": String(localized: "Restore these settings?"),
             "restoreExplanation": String(
                 localized:
-                    "This replaces all settings, your lists of channels, your Home layout and your sidebar. The Settings PIN stays as it is."
+                    "This replaces all settings, your lists of channels, your Home layout and your sidebar, and adds the channels you followed without an account. The Settings PIN stays as it is."
             ),
             "noBackup": String(localized: "This file has no SmartTube settings."),
             "reset": String(localized: "Reset All Settings"),

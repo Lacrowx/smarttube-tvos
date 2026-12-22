@@ -10,11 +10,13 @@ struct PhonePageAnswersTests {
     private let page: PhonePage
     private let settings: SettingsStore
     private let answers: PhonePageAnswers
+    private let localSubscriptions: LocalSubscriptionStore
 
     init() throws {
         let defaults = try #require(UserDefaults(suiteName: "PhonePageAnswersTests"))
         defaults.removePersistentDomain(forName: "PhonePageAnswersTests")
         page = PhonePage(defaults: defaults)
+        localSubscriptions = LocalSubscriptionStore(suiteName: "PhonePageAnswersTests")
         settings = SettingsStore(defaults: defaults)
         // Signed out, with nothing of the app's own sign-in.
         let auth = AuthService(
@@ -22,7 +24,7 @@ struct PhonePageAnswersTests {
             notificationCenter: NotificationCenter())
         answers = PhonePageAnswers(
             page: page, api: FakePlaybackAPI(), settings: settings, auth: auth,
-            localSubscriptions: LocalSubscriptionStore.shared)
+            localSubscriptions: localSubscriptions)
     }
 
     private func ask(
@@ -105,6 +107,23 @@ struct PhonePageAnswersTests {
         expected.settingsPINHash = nil
         expected.phonePageEnabled = !saved.phonePageEnabled
         #expect(settings.settings == expected)
+    }
+
+    @Test("A backup brings back the channels followed without an account; those followed since stay")
+    func backupOfFollowedChannels() async throws {
+        await localSubscriptions.follow(LocalChannel(id: "UC1", title: "One"))
+        let file = try #require(String(data: await ask("/api/backup").body, encoding: .utf8))
+        await localSubscriptions.unfollow(channelId: "UC1")
+        await localSubscriptions.follow(LocalChannel(id: "UC2", title: "Two"))
+        #expect(await ask("/api/backup", body: file).status == "200 OK")
+        #expect(await localSubscriptions.allChannels().map(\.title) == ["One", "Two"])
+    }
+
+    @Test("A backup from before followed channels were saved still brings the settings back")
+    func olderBackup() async {
+        defer { settings.reset() }
+        #expect(await ask("/api/backup", body: #"{"smartTubeSettings":{"cardSize":"large"}}"#).status == "200 OK")
+        #expect(settings.settings.cardSize == .large)
     }
 
     @Test(

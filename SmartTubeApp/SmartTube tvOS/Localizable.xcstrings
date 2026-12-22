@@ -40349,97 +40349,97 @@
         }
       }
     },
-    "This replaces all settings, your lists of channels, your Home layout and your sidebar. The Settings PIN stays as it is." : {
+    "This replaces all settings, your lists of channels, your Home layout and your sidebar, and adds the channels you followed without an account. The Settings PIN stays as it is." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يستبدل ذلك جميع الإعدادات وقوائم قنواتك وتخطيط الشاشة الرئيسية والشريط الجانبي. ويبقى رمز PIN للإعدادات كما هو."
+            "value" : "يستبدل ذلك جميع الإعدادات وقوائم قنواتك وتخطيط الشاشة الرئيسية والشريط الجانبي، ويضيف القنوات التي تابعتها بدون حساب. ويبقى رمز PIN للإعدادات كما هو."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dadurch werden alle Einstellungen, deine Kanallisten, dein Startseiten-Layout und deine Seitenleiste ersetzt. Die PIN der Einstellungen bleibt, wie sie ist."
+            "value" : "Dadurch werden alle Einstellungen, deine Kanallisten, dein Startseiten-Layout und deine Seitenleiste ersetzt und die Kanäle hinzugefügt, denen du ohne Konto gefolgt bist. Die PIN der Einstellungen bleibt, wie sie ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esto sustituye todos los ajustes, tus listas de canales, el diseño de Inicio y la barra lateral. El PIN de Ajustes no cambia."
+            "value" : "Esto sustituye todos los ajustes, tus listas de canales, el diseño de Inicio y la barra lateral, y añade los canales que seguías sin una cuenta. El PIN de Ajustes no cambia."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cela remplace tous les réglages, vos listes de chaînes, la disposition de l’accueil et votre barre latérale. Le code PIN des réglages reste inchangé."
+            "value" : "Cela remplace tous les réglages, vos listes de chaînes, la disposition de l’accueil et votre barre latérale, et ajoute les chaînes suivies sans compte. Le code PIN des réglages reste inchangé."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इससे सभी सेटिंग, आपकी चैनल सूचियाँ, होम लेआउट और साइडबार बदल जाएँगे। सेटिंग का PIN वैसा ही रहेगा।"
+            "value" : "इससे सभी सेटिंग, आपकी चैनल सूचियाँ, होम लेआउट और साइडबार बदल जाएँगे, और बिना खाते के अनुसरण किए गए चैनल जुड़ जाएँगे। सेटिंग का PIN वैसा ही रहेगा।"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Time se zamjenjuju sve postavke, vaši popisi kanala, raspored početne stranice i bočna traka. PIN za postavke ostaje isti."
+            "value" : "Time se zamjenjuju sve postavke, vaši popisi kanala, raspored početne stranice i bočna traka te se dodaju kanali koje ste pratili bez računa. PIN za postavke ostaje isti."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ini mengganti semua pengaturan, daftar saluran, tata letak Beranda, dan bilah samping Anda. PIN Pengaturan tetap sama."
+            "value" : "Ini mengganti semua pengaturan, daftar saluran, tata letak Beranda, dan bilah samping Anda, serta menambahkan saluran yang Anda ikuti tanpa akun. PIN Pengaturan tetap sama."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vengono sostituite tutte le impostazioni, i tuoi elenchi di canali, il layout della Home e la barra laterale. Il PIN delle impostazioni resta invariato."
+            "value" : "Vengono sostituite tutte le impostazioni, i tuoi elenchi di canali, il layout della Home e la barra laterale, e vengono aggiunti i canali che seguivi senza un account. Il PIN delle impostazioni resta invariato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "すべての設定、チャンネルのリスト、ホームのレイアウト、サイドバーが置き換えられます。設定のPINは変わりません。"
+            "value" : "すべての設定、チャンネルのリスト、ホームのレイアウト、サイドバーが置き換えられ、アカウントなしでフォローしたチャンネルが追加されます。設定のPINは変わりません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "모든 설정, 채널 목록, 홈 레이아웃, 사이드바가 바뀝니다. 설정 PIN은 그대로 유지됩니다."
+            "value" : "모든 설정, 채널 목록, 홈 레이아웃, 사이드바가 바뀌고 계정 없이 팔로우한 채널이 추가됩니다. 설정 PIN은 그대로 유지됩니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Isso substitui todos os ajustes, suas listas de canais, o layout do Início e a barra lateral. O PIN dos Ajustes continua o mesmo."
+            "value" : "Isso substitui todos os ajustes, suas listas de canais, o layout do Início e a barra lateral, e adiciona os canais que você seguia sem uma conta. O PIN dos Ajustes continua o mesmo."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Будут заменены все настройки, списки каналов, вид главной страницы и боковая панель. PIN-код настроек останется прежним."
+            "value" : "Будут заменены все настройки, списки каналов, вид главной страницы и боковая панель, а также добавлены каналы, на которые вы подписались без аккаунта. PIN-код настроек останется прежним."
           }
         },
         "sr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Тиме се замењују сва подешавања, ваши спискови канала, распоред почетне странице и бочна трака. PIN за подешавања остаје исти."
+            "value" : "Тиме се замењују сва подешавања, ваши спискови канала, распоред почетне странице и бочна трака и додају канали које сте пратили без налога. PIN за подешавања остаје исти."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu işlem tüm ayarları, kanal listelerinizi, Ana Sayfa düzeninizi ve kenar çubuğunuzu değiştirir. Ayarlar PIN’i aynı kalır."
+            "value" : "Bu işlem tüm ayarları, kanal listelerinizi, Ana Sayfa düzeninizi ve kenar çubuğunuzu değiştirir ve hesap olmadan takip ettiğiniz kanalları ekler. Ayarlar PIN’i aynı kalır."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这将替换所有设置、你的频道列表、首页布局和侧边栏。设置 PIN 码保持不变。"
+            "value" : "这将替换所有设置、你的频道列表、首页布局和侧边栏，并添加你未登录账号时关注的频道。设置 PIN 码保持不变。"
           }
         }
       }

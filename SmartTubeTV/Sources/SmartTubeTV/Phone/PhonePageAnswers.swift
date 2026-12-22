@@ -71,12 +71,14 @@ final class PhonePageAnswers {
             }
             change.apply(to: settings)
             return .json(PhoneSettings(settings.settings))
-        case ("GET", "/api/backup"): return .json(SettingsBackup(settings.settings))
+        case ("GET", "/api/backup"):
+            return .json(
+                SettingsBackup(settings.settings, followedChannels: await localSubscriptions.allChannels()))
         case ("POST", "/api/backup"):
             guard let backup = try? JSONDecoder().decode(SettingsBackup.self, from: request.body) else {
                 return .badRequest
             }
-            backup.restore(to: settings)
+            await backup.restore(to: settings, localSubscriptions)
             return .json(PhoneSettings(settings.settings))
         case ("GET", "/api/library"): return await library(request.query["kind"])
         default: return .notFound
