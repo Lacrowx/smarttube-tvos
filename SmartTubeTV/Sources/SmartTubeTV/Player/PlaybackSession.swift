@@ -184,7 +184,8 @@ final class PlaybackSession {
     @ObservationIgnored var trackingInputs: TrackingInputs?
     /// Phase 2 has been started: once per load.
     @ObservationIgnored var startedPhase2 = false
-    /// The item is ready, but audio-only still looks for the stream to play instead.
+    /// The item is installed, but audio-only still looks for the stream to play instead, or the TV
+    /// still switches its mode.
     @ObservationIgnored var isStarting = false
     /// `suspend()` stopped this load, a reload, a quality change or the swap to audio before its
     /// item played.

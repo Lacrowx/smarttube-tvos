@@ -98,7 +98,8 @@ final class PlayerDisplayMatcher {
     private var activeViews = Set<ObjectIdentifier>()
     private weak var playerWindow: UIWindow?
     /// The item the player views show; `nil` while no video plays.
-    private var asset: AVAsset?
+    private(set) var asset: AVAsset?
+    private var request = DisplaySwitch.Request.unchanged
     /// Last request sent, so an identical one is not sent again (even the same criteria can
     /// trigger a mode switch).
     private var appliedKey: String?
@@ -142,7 +143,18 @@ final class PlayerDisplayMatcher {
         }
     }
 
+    /// Whether the TV has yet to show the mode for `asset`. False without a player view, which is what
+    /// asks for the mode, and while Match Content is off in the Apple TV's settings.
+    func isSwitchPending(for asset: AVAsset?) -> Bool {
+        guard let asset, !activeViews.isEmpty, let manager = playerWindow?.avDisplayManager,
+            manager.isDisplayCriteriaMatchingEnabled
+        else { return false }
+        guard asset === self.asset else { return true }
+        return request.isPending(tvIsSwitching: manager.isDisplayModeSwitchInProgress, now: .now)
+    }
+
     private func apply() {
+        request = .beingWorkedOut
         let asset = asset
         let mode = mode
         applyTask?.cancel()
@@ -171,9 +183,14 @@ final class PlayerDisplayMatcher {
                 criteria = Self.criteria(hdr: true, refreshRate: rate)
                 key = "HDR10 @\(rate)"
             }
-            guard !Task.isCancelled, key != self.appliedKey else { return }
+            guard !Task.isCancelled else { return }
+            guard key != self.appliedKey else {
+                self.request = .unchanged
+                return
+            }
             window.avDisplayManager.preferredDisplayCriteria = criteria
             self.appliedKey = key
+            self.request = .sent(at: .now)
             displayLog.notice("[display] mode=\(mode.rawValue) request=\(key)")
         }
     }

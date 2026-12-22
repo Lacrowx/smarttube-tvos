@@ -13,9 +13,9 @@ private let playerLog = AppLogger(category: "Player")
 extension PlaybackViewModel {
     /// Starts playing `item`, the player's new item for the load from the answer `info` on
     /// `route`: records the route, swaps in the audio-only stream when that mode is on, watches
-    /// the playing item for stalls, sets the rate and starts the second loading phase (once per
+    /// the playing item for stalls, waits for the TV's mode switch, sets the rate and starts the second loading phase (once per
     /// load, with the data the load found prefetched). False once another load took the player
-    /// over during the audio-only swap: the route must then drop what it prepared.
+    /// over meanwhile: the route must then drop what it prepared.
     /// - Parameter resumePosition: where the load resumes, if `item` has already taken that over.
     @discardableResult
     func didStartPlayback(
@@ -29,6 +29,7 @@ extension PlaybackViewModel {
         load.isStarting = true
         await loadAudioOnlyItemIfEnabled(
             for: load, seekTo: resumePosition ?? load.savedPositionToRestore ?? load.currentTime)
+        if !load.startsPaused { await displaySwitchEnds(for: load) }
         load.isStarting = false
         // The audio stream took the position over; `item`, now replaced, never applies it.
         if load.route?.audioOnly == true { load.savedPositionToRestore = nil }

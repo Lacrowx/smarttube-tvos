@@ -32,6 +32,12 @@ enum PlaybackTuning {
     static let rqhExemptTrackLoadTimeout: Duration = .seconds(2)
     /// How long the 128 KB probe of an `rqh=1` file may take before the CDN counts as stalling.
     static let rqhProbeTimeout: Duration = .milliseconds(1500)
+    /// How long a video waits for the TV to switch to its mode (Match Content), which takes a TV up to a
+    /// few seconds.
+    static let displaySwitchDeadline: Duration = .seconds(5)
+    static let displaySwitchPollInterval: Duration = .milliseconds(50)
+    /// How long after the request tvOS may take to report that the TV is switching.
+    static let displaySwitchReportDelay: Duration = .milliseconds(200)
     /// How long the Up Next card counts down before autoplay starts the recommendation.
     static let upNextCountdownSeconds = 8
 }

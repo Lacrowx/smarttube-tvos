@@ -1,7 +1,7 @@
 import AVFoundation
 
 /// What the player waits for and asks outside the app: the status of its items, the time, the
-/// stream servers and this device's decoders. Tests script them.
+/// stream servers, this device's decoders and the TV's mode. Tests script them.
 struct PlaybackEnvironment: Sendable {
     var itemStatuses: any ItemStatusSource = ObservedItemStatuses()
     var clock = PlaybackClock()
@@ -9,6 +9,7 @@ struct PlaybackEnvironment: Sendable {
     var decoders = VideoDecoders()
     var tracks: any TrackSource = AssetTracks()
     var audioOutput = AudioOutput()
+    var displaySwitch = DisplaySwitch()
 }
 
 /// The time the player's deadlines and delays go by.

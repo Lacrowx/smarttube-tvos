@@ -239,9 +239,11 @@ final class ScriptedPlayer {
     ///   - decoding: the codecs this device decodes besides H.264; the first is the Video Codec setting.
     ///   - passing: the waits that pass at once; by default the deadline of an item's status.
     ///   - audioChannels: how many channels the audio output plays.
+    ///   - displaySwitch: whether the TV still switches its mode.
     init(
         items: [ScriptedItemStatuses.Outcome], decoding: [AppSettings.TVVideoCodec] = [],
-        passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout], audioChannels: Int = 2
+        passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout], audioChannels: Int = 2,
+        displaySwitch: DisplaySwitch = DisplaySwitch(isPending: { _ in false })
     ) {
         statuses = ScriptedItemStatuses(items)
         clock = ScriptedClock(passing: passing)
@@ -250,7 +252,7 @@ final class ScriptedPlayer {
             environment: PlaybackEnvironment(
                 itemStatuses: statuses, clock: clock.clock, http: http,
                 decoders: VideoDecoders(vp9: { decoding.contains(.vp9) }, av1: { decoding.contains(.av1) }),
-                tracks: tracks, audioOutput: AudioOutput(channels: { audioChannels })))
+                tracks: tracks, audioOutput: AudioOutput(channels: { audioChannels }), displaySwitch: displaySwitch))
         vm.settings.tvVideoCodec = decoding.first ?? .h264
         vm.player.isMuted = true
     }
