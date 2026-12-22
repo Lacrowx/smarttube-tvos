@@ -11,6 +11,7 @@ public struct RootView: View {
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.scenePhase) private var scenePhase
     @State private var cardPresenter = TVCardPresenter()
+    @State private var themeMemory = ThemeMemory()
 
     public init() {}
 
@@ -22,7 +23,10 @@ public struct RootView: View {
                 .background(TVLongPressScrollStopper())
         }
         .tint(store.settings.accentColor.color)
-        .preferredColorScheme(store.settings.themeName.colorScheme)
+        .background(AppearanceReader { themeMemory.appShows($0, theme: store.settings.themeName) })
+        .onChange(of: store.settings.themeName) { themeMemory.themeChanged(from: $0, to: $1) }
+        .preferredColorScheme(store.settings.themeName.colorScheme ?? themeMemory.restoring)
+        .environment(\.systemColorScheme, themeMemory.systemScheme)
         // Settings → Display Mode: the TV mode the app asks for, in menus and while playing.
         .onChange(of: store.settings.tvDisplayMode, initial: true) { _, mode in
             PlayerDisplayMatcher.shared.setMode(mode)

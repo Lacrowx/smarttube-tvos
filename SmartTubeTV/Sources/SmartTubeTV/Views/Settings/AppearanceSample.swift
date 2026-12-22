@@ -10,6 +10,7 @@ struct AppearanceSample: View {
     /// What to show differently from the saved settings.
     var change: (inout AppSettings) -> Void = { _ in }
     @Environment(SettingsStore.self) private var store
+    @Environment(\.systemColorScheme) private var systemColorScheme
 
     private static let width: CGFloat = 640
     private static let inset: CGFloat = 32
@@ -23,7 +24,7 @@ struct AppearanceSample: View {
     var body: some View {
         let settings = settings
         let accent = settings.accentColor
-        let scheme = settings.themeName.colorScheme ?? Self.systemScheme
+        let scheme = settings.themeName.colorScheme ?? systemColorScheme ?? .dark
         VStack(alignment: .leading, spacing: 24) {
             filters(accent: accent.resolved)
             grid(settings.cardSize, isSharp: settings.highResThumbnails, accent: accent)
@@ -37,12 +38,6 @@ struct AppearanceSample: View {
         .animation(.smooth, value: settings.accentColor)
         .animation(.smooth, value: settings.cardSize)
         .sampleFrame()
-    }
-
-    /// The Apple TV's own choice. The environment has the app's, which the Theme setting overrides.
-    private static var systemScheme: ColorScheme {
-        let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first
-        return scene?.traitCollection.userInterfaceStyle == .light ? .light : .dark
     }
 
     /// The accent colour is on the chosen filter, as on the channel and search pages.
