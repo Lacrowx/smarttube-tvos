@@ -118,16 +118,20 @@ extension PlaybackViewModel {
         let failed = load.sabrSourcesFailedMidPlay
         let deadline = environment.clock.now() + PlaybackTuning.sabrDeadline
         let sources = FallbackCascade.sabrSources
-        if await playSABR(from: sources.filter { !failed.contains($0) }, until: deadline, for: load) { return true }
-        return await playSABR(from: sources.filter(failed.contains), until: deadline, for: load)
+        let sound = sabrSurroundSound(for: load)
+        defer { sound?.cancel() }
+        let others = sources.filter { !failed.contains($0) }
+        if await playSABR(from: others, with: sound, until: deadline, for: load) { return true }
+        return await playSABR(from: sources.filter(failed.contains), with: sound, until: deadline, for: load)
     }
 
     /// A client without the language picked in Settings has to wait for those that may have it, but gets its turn
     /// even when they took all the time.
     private func playSABR(
-        from sources: [FallbackSource], until deadline: ContinuousClock.Instant, for load: PlaybackSession
+        from sources: [FallbackSource], with sound: SABRSurroundSound?, until deadline: ContinuousClock.Instant,
+        for load: PlaybackSession
     ) async -> Bool {
-        var inOtherLanguages: [StreamPlan] = []
+        var inOtherLanguages: [(source: FallbackSource, info: PlayerInfo)] = []
         for source in sources where !Task.isCancelled {
             guard environment.clock.now() < deadline else {
                 load.logStep("❌ out of time for SABR streams", failed: true)
@@ -135,24 +139,39 @@ extension PlaybackViewModel {
             }
             do {
                 let info = try await api.fetchSABRInfo(videoId: load.video.id, client: source.profile.client)
-                let plan = StreamPlan(
-                    sabr: info, source, codecs: tvCodecPlaybackOrder, conditions: planConditions(for: load))
                 guard !info.lacksAudio(in: settings.preferredAudioLanguage) else {
                     load.logStep(
                         "[\(source.profile.name)/SABR] not in the preferred language — asking the others first")
-                    inOtherLanguages.append(plan)
+                    inOtherLanguages.append((source, info))
                     continue
                 }
-                if await play(plan, for: load) { return true }
+                if await playSABR(info, from: source, with: sound, for: load) { return true }
             } catch {
                 load.logStep("[\(source.profile.name)/SABR] player request failed: \(error)")
             }
         }
-        for (index, plan) in inOtherLanguages.enumerated() where !Task.isCancelled {
+        for (index, answer) in inOtherLanguages.enumerated() where !Task.isCancelled {
             guard index == 0 || environment.clock.now() < deadline else { break }
-            if await play(plan, for: load) { return true }
+            if await playSABR(answer.info, from: answer.source, with: sound, for: load) { return true }
         }
         return false
+    }
+
+    /// Plays one client's stream with the surround sound, or with its own when that doesn't start.
+    private func playSABR(
+        _ info: PlayerInfo, from source: FallbackSource, with sound: SABRSurroundSound?, for load: PlaybackSession
+    ) async -> Bool {
+        let sound = load.refusesSurroundSound ? nil : sound
+        func plan(with sound: SABRSurroundSound?) -> StreamPlan {
+            StreamPlan(
+                sabr: info, source, codecs: tvCodecPlaybackOrder, conditions: planConditions(for: load),
+                surroundSound: sound)
+        }
+        if await play(plan(with: sound), for: load) { return true }
+        guard let sound, sound.isInUse, !Task.isCancelled else { return false }
+        load.logStep("[surround] the stream with it didn't start — playing stereo")
+        load.refusesSurroundSound = true
+        return await play(plan(with: nil), for: load)
     }
 
     // MARK: - Background upgrade

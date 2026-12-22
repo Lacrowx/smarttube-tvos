@@ -58,23 +58,9 @@ extension PlaybackViewModel {
     private func inTime(
         _ fetch: Task<SurroundSoundAnswer?, Never>, for load: PlaybackSession
     ) async -> SurroundSoundAnswer? {
-        let (answers, continuation) = AsyncStream.makeStream(of: SurroundSoundAnswer?.self)
-        let answer = Task {
-            continuation.yield(await fetch.value)
-            continuation.finish()
-        }
-        let deadline = Task { [clock = environment.clock] in
-            await clock.sleep(PlaybackTuning.surroundSoundDeadline)
-            guard !Task.isCancelled else { return }
-            load.logStep("[surround] no answer in time — playing stereo")
-            continuation.finish()
-        }
-        defer {
-            answer.cancel()
-            deadline.cancel()
-        }
-        for await answer in answers { return answer }
-        return nil
+        let answer = await environment.clock.value(of: fetch, within: PlaybackTuning.surroundSoundDeadline)
+        if answer == nil, !Task.isCancelled { load.logStep("[surround] no answer in time — playing stereo") }
+        return answer ?? nil
     }
 
     private func surroundSoundFetch(for load: PlaybackSession) -> Task<SurroundSoundAnswer?, Never> {

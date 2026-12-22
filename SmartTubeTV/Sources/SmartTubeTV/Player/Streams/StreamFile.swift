@@ -5,12 +5,14 @@ import os
 private let fileLog = Logger(subsystem: appSubsystem, category: "StreamFile")
 
 /// A file on a stream server, read by byte ranges. Fresh addresses are refused for a moment (403 for ~1.5 s):
-/// every request is retried within `PlaybackTuning.fileRequestDeadline`.
+/// every request is retried within `deadline`.
 struct StreamFile: Sendable {
     let url: URL
     let userAgent: String
     let http: any MediaHTTP
     var overIPv4 = false
+    /// Until when a request has to be answered, retries included.
+    var deadline = PlaybackTuning.fileRequestDeadline
 
     // MARK: Indexes
 
@@ -43,8 +45,11 @@ struct StreamFile: Sendable {
     }
 
     func mp4Index() async -> DASHSegmentIndex? {
-        await start(length: Self.mp4HeaderBytes).flatMap { DASHSegmentIndex.parse($0.bytes) }
+        await mp4Start().flatMap(DASHSegmentIndex.parse)
     }
+
+    /// The start of an MP4 file, with its index.
+    func mp4Start() async -> Data? { await start(length: Self.mp4HeaderBytes)?.bytes }
 
     /// The first bytes of the file, up to `length`, and how long it is.
     private func start(length: Int) async -> (bytes: Data, fileLength: Int64)? {
@@ -111,7 +116,7 @@ struct StreamFile: Sendable {
                 return (.failure(error), FreshURLRetry.isRetryable(status: nil, error: error))
             }
         }
-        return try await FreshURLRetry.run(deadline: PlaybackTuning.fileRequestDeadline, attempt: tryOnce).get()
+        return try await FreshURLRetry.run(deadline: deadline, attempt: tryOnce).get()
     }
 
     struct HTTPRefusal: Error {
@@ -127,6 +132,15 @@ struct FileSegments: SegmentSource {
     let file: StreamFile
     let ranges: [ClosedRange<Int64>]
     var lengths: [Int] { ranges.map(\.count) }
+
+    init(file: StreamFile, ranges: [ClosedRange<Int64>]) {
+        self.file = file
+        self.ranges = ranges
+    }
+
+    init(file: StreamFile, index: DASHSegmentIndex) {
+        self.init(file: file, ranges: index.segments.map { $0.offset...($0.offset + $0.length - 1) })
+    }
 
     /// Reads a segment in parts, several at once: the CDN serves one range at ~60 Mbit/s at most. Only the first of
     /// them can be passed on, and on a slow line the others take its share. So it starts with one, and each part

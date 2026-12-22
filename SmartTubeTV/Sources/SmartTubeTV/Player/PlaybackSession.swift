@@ -200,8 +200,8 @@ final class PlaybackSession {
     @ObservationIgnored var refusedSources: Set<FallbackSource> = []
     /// The clients whose SABR stream failed mid-play: the reloads of this load ask the others first.
     @ObservationIgnored var sabrSourcesFailedMidPlay: Set<FallbackSource> = []
-    /// The video's surround sound failed mid-play once; a second failure sets `refusesSurroundSound`.
-    @ObservationIgnored var surroundSoundFailedMidPlay = false
+    /// Whose surround sound failed mid-play once; a second failure sets `refusesSurroundSound`.
+    @ObservationIgnored var surroundSoundFailedFrom: SurroundSoundSource?
     /// The video's surround sound kept failing mid-play, even after a reload: the reloads of this
     /// load play its stereo streams.
     @ObservationIgnored var refusesSurroundSound = false

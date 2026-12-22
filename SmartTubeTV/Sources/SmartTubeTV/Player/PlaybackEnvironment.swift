@@ -33,6 +33,25 @@ struct PlaybackClock: Sendable {
             return value
         }
     }
+
+    /// `task`'s value, or nil once `limit` has passed or the caller is cancelled. The task goes on.
+    func value<Value: Sendable>(of task: Task<Value, Never>, within limit: Duration) async -> Value? {
+        let (values, continuation) = AsyncStream.makeStream(of: Value.self)
+        let value = Task {
+            continuation.yield(await task.value)
+            continuation.finish()
+        }
+        let deadline = Task {
+            await sleep(limit)
+            continuation.finish()
+        }
+        defer {
+            value.cancel()
+            deadline.cancel()
+        }
+        for await value in values { return value }
+        return nil
+    }
 }
 
 /// The codecs this device decodes in hardware, apart from H.264.

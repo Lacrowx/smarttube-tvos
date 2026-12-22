@@ -10,6 +10,8 @@ struct SABRFile: Sendable {
     let format: SABRStream.Format
     let http: any MediaHTTP
     let overIPv4: Bool
+    /// The file can be had elsewhere too, so a failure is passed on instead of waited out.
+    var hasAlternative = false
 
     private static let maximumRetries = 3
 
@@ -58,7 +60,11 @@ struct SABRFile: Sendable {
         to receive: (Data) async throws -> Void
     ) async throws -> Bool {
         var request = stream.request(for: piece, of: format)
-        request.timeoutInterval = PlaybackTuning.sabrRequestTimeout
+        request.timeoutInterval =
+            hasAlternative
+            ? FreshURLRetry.requestTimeout(
+                remaining: PlaybackTuning.alternativeDeadline, cap: PlaybackTuning.sabrRequestTimeout)
+            : PlaybackTuning.sabrRequestTimeout
         let response = try await http.stream(request, overIPv4: overIPv4)
         guard response.head.statusCode == 200 else {
             throw StreamFile.HTTPRefusal(status: response.head.statusCode)
@@ -96,6 +102,7 @@ struct SABRFile: Sendable {
     private func pause(after failure: any Error) -> Duration? {
         switch failure {
         case SABRAnswer.Refusal.movedTo: return .zero
+        case _ where hasAlternative: return nil
         case SABRAnswer.Refusal.retry(let milliseconds):
             let pause = Duration.milliseconds(milliseconds)
             return pause <= PlaybackTuning.sabrMaximumPause ? pause : nil
@@ -142,6 +149,13 @@ extension SABRFile {
     private func mp4Track(codecs: String) async throws -> (track: StreamTrack, index: DASHSegmentIndex)? {
         let header = try await header()
         guard let index = DASHSegmentIndex.parse(header) else { return nil }
+        let initSegment = header.prefix(Int(index.initLength))
+        return (
+            StreamTrack(segments: segments(of: index), initSegment: initSegment, index: index, codecs: codecs), index
+        )
+    }
+
+    func segments(of index: DASHSegmentIndex) -> SABRSegments {
         var start = 0.0
         let segments = index.segments.enumerated().map { position, segment in
             defer { start += segment.duration }
@@ -149,9 +163,7 @@ extension SABRFile {
                 number: position + 1, startMs: Int((start * 1000).rounded()),
                 durationMs: Int((segment.duration * 1000).rounded()))
         }
-        let source = SABRSegments(file: self, segments: segments, lengths: index.segments.map { Int($0.length) })
-        let initSegment = header.prefix(Int(index.initLength))
-        return (StreamTrack(segments: source, initSegment: initSegment, index: index, codecs: codecs), index)
+        return SABRSegments(file: self, segments: segments, lengths: index.segments.map { Int($0.length) })
     }
 
     private func webMTrack(hdr: Bool) async throws -> VideoTrack? {

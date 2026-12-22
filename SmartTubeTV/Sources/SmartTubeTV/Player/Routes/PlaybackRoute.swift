@@ -15,8 +15,9 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         case av1(tvSignIn: TVSignInUse?)
         /// The TV sign-in's VP9 WebM files, rewrapped by the local `TrackServer`.
         case webM(hdr: Bool, tvSignIn: TVSignInUse)
-        /// A client's files over `SABRStream`, served by the local `TrackServer`.
-        case sabr(FallbackSource)
+        /// A client's files over `SABRStream`, served by the local `TrackServer`, with their own sound or
+        /// another client's surround sound.
+        case sabr(FallbackSource, surroundSound: SurroundSoundSource? = nil)
     }
 
     /// Why the TV sign-in's files play rather than another client's.
@@ -42,7 +43,8 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         case .av1: StreamAttempt(.visionOS, .firstChoice, .av1).description
         case .webM(let hdr, tvSignIn: .surroundSound): hdr ? "TVSignIn/VP9 HDR surround" : "TVSignIn/VP9 surround"
         case .webM(let hdr, _): hdr ? "TVSignIn/VP9 HDR" : "TVSignIn/VP9"
-        case .sabr(let source): "\(source.profile.name)/SABR"
+        case .sabr(let source, let sound):
+            "\(source.profile.name)/SABR" + (sound.map { " \($0.rawValue) surround" } ?? "")
         }
     }
 
@@ -62,7 +64,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         }
     }
 
-    /// Whether the stream plays the video's surround sound from the TV sign-in's answer.
+    /// Whether the stream is the TV sign-in's, played for the video's surround sound.
     var playsSurroundSound: Bool {
         switch stream {
         case .av1(tvSignIn: .surroundSound), .webM(_, tvSignIn: .surroundSound): true

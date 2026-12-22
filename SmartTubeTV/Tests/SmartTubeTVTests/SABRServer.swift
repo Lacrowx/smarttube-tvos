@@ -3,7 +3,8 @@ import Foundation
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
-/// Answers SABR requests in the order given, then every one with the header of the file it is for.
+/// Answers SABR requests in the order given, then every one with the header of the file it is for. Requests for
+/// files with an address go to `files`.
 final class SABRServer: MediaHTTP, @unchecked Sendable {
     enum Answer {
         /// The first `sent` bytes of a piece with `media`, all of them by default. An answer with
@@ -25,6 +26,7 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
         return (43, payload)
     }
 
+    let files = ScriptedMediaHTTP()
     private let lock = NSLock()
     private var script: [Answer]
     private var headers: [Int: Data] = [:]
@@ -49,6 +51,7 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
     }
 
     func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse {
+        guard request.httpBody != nil else { return try await files.stream(request, overIPv4: overIPv4) }
         guard let url = request.url, let asked = request.httpBody.flatMap(ProtobufMessage.init),
             let id = asked.message(17) ?? asked.message(16), let itag = id.number(1)
         else { throw URLError(.badURL) }

@@ -4,8 +4,8 @@ import Foundation
 enum PlaybackTuning {
     /// Overall wait for the CDN to serve a freshly signed URL (it usually does after ~1.5 s).
     static let cdnReadinessDeadline: Duration = .seconds(8)
-    /// How long a video whose stereo streams are ready waits for the TV sign-in's answer with its
-    /// surround sound (about 2 s later at a cold start).
+    /// How long a video whose stereo streams are ready waits for its surround sound (the TV sign-in's answer
+    /// comes about 2 s later at a cold start).
     static let surroundSoundDeadline: Duration = .seconds(5)
     /// Overall time until a stream server answers for a part of a file, retries included.
     static let fileRequestDeadline: Duration = .seconds(20)
@@ -13,6 +13,9 @@ enum PlaybackTuning {
     static let sabrRequestTimeout: TimeInterval = 10
     /// The longest wait YouTube may ask for before a SABR request is repeated: AVPlayer gives up on a segment then.
     static let sabrMaximumPause: Duration = .seconds(5)
+    /// How long a file that can be had from two places may keep AVPlayer waiting at one of them. AVPlayer gives up on
+    /// a segment after about 5 s without a byte, so the other one needs its turn before that.
+    static let alternativeDeadline: Duration = .seconds(3)
     /// How long the header of a SABR file may take, retries included. It is a few kilobytes: a file without one by
     /// then is left out.
     static let sabrHeaderDeadline: Duration = .seconds(8)

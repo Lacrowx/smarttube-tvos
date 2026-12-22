@@ -148,10 +148,14 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
     private var answers: [URL: (status: Int, body: Data)] = [:]
     private var received: [Request] = []
     private var receivedOverIPv4: [URLRequest] = []
+    private var timeout: TimeInterval?
     private var breaksOff = false
 
     var requests: [Request] { lock.withLock { received } }
     var requestsOverIPv4: [URLRequest] { lock.withLock { receivedOverIPv4 } }
+
+    /// How long the last streamed request may take.
+    var lastTimeout: TimeInterval? { lock.withLock { timeout } }
 
     func answer(_ url: URL, status: Int, with body: Data) { lock.withLock { answers[url] = (status, body) } }
 
@@ -174,6 +178,7 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
     func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse {
         guard let url = request.url else { throw URLError(.badURL) }
         lock.withLock {
+            timeout = request.timeoutInterval
             if overIPv4 { receivedOverIPv4.append(request) }
             let range = request.value(forHTTPHeaderField: "Range")
             received.append(Request(url: url, range: range, connections: overIPv4 ? .ipv4 : .shared))

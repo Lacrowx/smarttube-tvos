@@ -120,19 +120,25 @@ extension PlaybackViewModel {
     /// the load: some videos' files are refused for a while, and another client's may play. So is
     /// the video's surround sound, whose stereo streams play then.
     private func noteMidPlayFailure(of route: PlaybackRoute?, in load: PlaybackSession) {
-        if route?.playsSurroundSound == true {
-            if load.surroundSoundFailedMidPlay {
-                load.refusesSurroundSound = true
-                load.logStep("[recovery] surround sound refused again — the reload plays stereo")
+        if route?.playsSurroundSound == true { return noteSurroundSoundFailure(from: .tvSignIn, in: load) }
+        if case .sabr(let source, let sound) = route?.stream {
+            if let sound, (load.stream?.helper as? TrackServer)?.soundFailedLast == true {
+                return noteSurroundSoundFailure(from: sound, in: load)
             }
-            load.surroundSoundFailedMidPlay = true
-            return
+            load.sabrSourcesFailedMidPlay.insert(source)
         }
-        if case .sabr(let source) = route?.stream { load.sabrSourcesFailedMidPlay.insert(source) }
         guard let source = route?.answeringSource else { return }
         if load.sourcesFailedMidPlay.insert(source).inserted { return }
         load.refusedSources.insert(source)
         load.logStep("[recovery] \(source.profile.name) refused again — the reload asks another source")
+    }
+
+    private func noteSurroundSoundFailure(from source: SurroundSoundSource, in load: PlaybackSession) {
+        if load.surroundSoundFailedFrom != nil {
+            load.refusesSurroundSound = true
+            load.logStep("[recovery] surround sound refused again — the reload plays stereo")
+        }
+        load.surroundSoundFailedFrom = source
     }
 
     /// One error-log entry for the device log: status, domain, comment, server and itag.

@@ -99,6 +99,21 @@ struct SABRFileTests {
         #expect(stubborn.requests.count == 4)
     }
 
+    @Test("A file that can be had elsewhere follows a move, but doesn't wait out anything else")
+    func hasAlternative() async throws {
+        let move = SABRServer.Answer.parts([SABRServer.move(to: "https://example.invalid/new")])
+        let http = SABRServer([move, .media(media, sent: 35, losesConnection: true)])
+        var file = file(http)
+        file.hasAlternative = true
+        var received = Data()
+        await #expect(throws: URLError(.networkConnectionLost)) {
+            try await file.deliver(Self.first) { received += $0 }
+        }
+        #expect(received == media.prefix(35))
+        #expect(http.requests.count == 2)
+        #expect(http.requests.allSatisfy { $0.request.timeoutInterval <= 3 })
+    }
+
     private static let final: [(SABRServer.Answer, String)] = [
         (.parts([SABRServer.pause(milliseconds: 60_000)]), "a wait longer than AVPlayer's"),
         (.parts([SABRServer.protection(3)]), "an attestation"), (.parts([]), "an answer without anything"),

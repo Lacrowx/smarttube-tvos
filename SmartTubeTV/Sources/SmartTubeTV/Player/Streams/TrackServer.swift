@@ -13,6 +13,10 @@ final class TrackServer: StreamHelper {
     /// Whether the video's segments come over IPv4 (`InnerTubeAPI.playsOnlyOverIPv4`).
     let loadsOverIPv4: Bool
     private let server: LoopbackHTTPServer
+    /// The track whose segment failed last.
+    private let failedTrack = OSAllocatedUnfairLock<Int?>(initialState: nil)
+    /// Whether the last segment that didn't come was one of the audio.
+    var soundFailedLast: Bool { failedTrack.withLock { $0 } == video.count }
 
     private struct Content: Sendable {
         let multivariantPlaylist: String
@@ -35,8 +39,10 @@ final class TrackServer: StreamHelper {
         let content = Content(
             multivariantPlaylist: TrackServerPlaylists.starting(multivariantPlaylist, atSeconds: startSeconds),
             tracks: video.map(\.track) + [audio])
-        server = LoopbackHTTPServer { request, connection in
-            await Self.respond(to: request, on: connection, with: content)
+        server = LoopbackHTTPServer { [failedTrack] request, connection in
+            await Self.respond(to: request, on: connection, with: content) { track in
+                failedTrack.withLock { $0 = track }
+            }
         }
     }
 
@@ -51,14 +57,16 @@ final class TrackServer: StreamHelper {
     // MARK: Serving
 
     private static func respond(
-        to request: LoopbackHTTPRequest, on connection: NWConnection, with content: Content
+        to request: LoopbackHTTPRequest, on connection: NWConnection, with content: Content,
+        noteFailure: @Sendable (_ track: Int) -> Void
     ) async {
         defer { connection.finish() }
         if case .segment(let track, let number) = TrackServerPath(request.path), request.method != "HEAD",
             content.tracks.indices.contains(track), let segments = content.tracks[track].segments,
             segments.lengths.indices.contains(number)
         {
-            return await passOn(number, of: segments, to: connection, path: request.path)
+            guard await !passOn(number, of: segments, to: connection, path: request.path) else { return }
+            return noteFailure(track)
         }
         guard let resource = resource(request.path, in: content) else {
             trackLog.error("404 \(request.path, privacy: .public)")
@@ -90,9 +98,10 @@ final class TrackServer: StreamHelper {
         }
     }
 
+    /// Returns false when the segment didn't come, and not because AVPlayer gave it up.
     private static func passOn(
         _ number: Int, of segments: StreamTrack.Segments, to connection: NWConnection, path: String
-    ) async {
+    ) async -> Bool {
         var headerIsOut = false
         do {
             try await segments.deliver(number) { bytes in
@@ -104,15 +113,17 @@ final class TrackServer: StreamHelper {
                 }
                 try await connection.send(bytes)
             }
+            return true
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return true }
             trackLog.error("\(path, privacy: .public): \(String(describing: error), privacy: .public)")
             // Otherwise the body ends sooner than announced, which AVPlayer notices.
-            guard !headerIsOut else { return }
+            guard !headerIsOut else { return false }
             let isServerError = (error as? StreamFile.HTTPRefusal).map { $0.status >= 500 } ?? false
             let mayPass = isServerError || FreshURLRetry.isRetryable(status: nil, error: error)
             let refusal = mayPass ? LoopbackHTTPResponse.badGateway : LoopbackHTTPResponse.gone
             try? await connection.send(Data(refusal.utf8))
+            return false
         }
     }
 }
