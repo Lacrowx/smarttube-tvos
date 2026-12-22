@@ -15,6 +15,9 @@ private let displayLog = Logger(subsystem: appSubsystem, category: "Player")
 // MARK: - AVPlayerLayerView
 
 /// A bare AVPlayerLayer: unlike AVPlayerViewController it leaves the SwiftUI overlays reachable.
+///
+/// It asks for no display mode. A short takes seconds, and the TV would go black for up to a few of
+/// them before each one with another frame rate or dynamic range.
 struct PlayerAVLayerView: UIViewRepresentable {
     let player: AVPlayer?
     var videoGravity: AVLayerVideoGravity = .resizeAspect
@@ -32,60 +35,27 @@ struct PlayerAVLayerView: UIViewRepresentable {
     func updateUIView(_ uiView: _PlayerUIView, context: Context) {
         uiView.playerLayer.player = player
         uiView.playerLayer.videoGravity = videoGravity
-        uiView.matchDisplay(to: player)
-    }
-
-    /// SwiftUI is done with this view (the player closed, or it rebuilt the view).
-    static func dismantleUIView(_ uiView: _PlayerUIView, coordinator: ()) {
-        PlayerDisplayMatcher.shared.release(ObjectIdentifier(uiView))
     }
 
     final class _PlayerUIView: UIView {
         override static var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
-
-        // Match Content: reports what this view shows to `PlayerDisplayMatcher`, which
-        // owns the window's display criteria.
-        private weak var observedPlayer: AVPlayer?
-        private var currentItemObservation: NSKeyValueObservation?
-
-        func matchDisplay(to player: AVPlayer?) {
-            guard player !== observedPlayer else { return }
-            observedPlayer = player
-            currentItemObservation = player?.observe(\.currentItem, options: [.initial, .new]) { [weak self] _, _ in
-                Task { @MainActor in self?.reportShownItem() }
-            }
-        }
-
-        private func reportShownItem() {
-            // Off screen: report again from didMoveToWindow.
-            guard let window else { return }
-            PlayerDisplayMatcher.shared.show(
-                observedPlayer?.currentItem?.asset, in: window, from: ObjectIdentifier(self))
-        }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            if window != nil { reportShownItem() }
-        }
     }
 }
 
 // MARK: - PlayerDisplayMatcher (tvOS)
 
-/// Match Content for the tvOS app. AVPlayerViewController asks tvOS for the display mode of
-/// what it plays (`appliesPreferredDisplayCriteriaAutomatically`); the bare AVPlayerLayer used
-/// here does not, so this does it for the window, following Settings → Display Mode
-/// (`AppSettings.TVDisplayMode`):
+/// Match Content for the tvOS app. AVPlayerViewController could ask tvOS for the display mode of
+/// what it plays (`appliesPreferredDisplayCriteriaAutomatically`), but only for the video's own. This
+/// does it for the window, following Settings → Display Mode (`AppSettings.TVDisplayMode`):
 /// - Match each video: the item's own preferred criteria (VIDEO-RANGE, FRAME-RATE); none in
 ///   menus, so the TV returns to its default.
 /// - HDR10 modes: HDR10 in menus and for HDR videos, SDR or HDR10 for SDR videos, at the
 ///   video's frame rate (the screen's current rate in menus).
 ///
-/// One owner for all player views: SwiftUI rebuilds the player's layer view whenever the
-/// player's focusability changes (opening the More menu or another overlay). When each view
-/// owned the criteria, the outgoing view cleared what the incoming one had just set, and the
-/// TV switched modes and back. Here the request changes only with the item or the setting,
+/// One owner for all player views: SwiftUI can rebuild the player's view while a video plays.
+/// When each view owned the criteria, the outgoing view cleared what the incoming one had just
+/// set, and the TV switched modes and back. Here the request changes only with the item or the setting,
 /// and the player counts as closed only after no player view has been left for `releaseGrace`.
 @MainActor
 final class PlayerDisplayMatcher {
