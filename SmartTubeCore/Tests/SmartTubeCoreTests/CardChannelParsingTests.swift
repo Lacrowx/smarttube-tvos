@@ -45,6 +45,19 @@ struct CardChannelParsingTests {
         #expect(try video(tile).channelId == "@somechannel")
     }
 
+    @Test("A TV tile of the related videos: the channel its name opens, not the menu's @handle")
+    func tileChannelLine() throws {
+        let tile = menuTile.replacingOccurrences(of: "UCsome", with: "FElibrary")
+            .replacingOccurrences(
+                of: #"{"simpleText": "Some Channel"}"#,
+                with: """
+                    {"runs": [{"text": "Some Channel",
+                      "navigationEndpoint": {"browseEndpoint": {"browseId": "UCrelated"}}}]}
+                    """)
+        #expect(try video(tile).channelId == "UCrelated")
+        #expect(try video(tile).channelTitle == "Some Channel")
+    }
+
     @Test("The channels read from subscription tiles have the same ID")
     func subscribedChannels() throws {
         let response = try #require(

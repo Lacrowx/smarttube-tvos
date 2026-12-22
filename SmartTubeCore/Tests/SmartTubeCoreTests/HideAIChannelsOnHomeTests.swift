@@ -48,6 +48,25 @@ struct HideAIChannelsOnHomeTests {
         #expect(ids(.builtIn(.continueWatching), vm.feed) == ["watched"])
     }
 
+    @Test("The picks after the watch history are looked up too")
+    func historyPicks() async {
+        let mock = mock()
+        mock.homeRowsResult = [VideoGroup(title: "Home", videos: [video("fine", channel: "Fine")])]
+        mock.relatedResults = ["watched": [video("slop", channel: "Slop"), video("pick", channel: "Other")]]
+        var matches: Set<String> = []
+        let vm = TVHomeFeedViewModel(
+            api: mock, localHistory: { [] },
+            lookUpAIChannels: { videos in
+                if videos.contains(where: { $0.channelTitle == "Slop" }) { matches = ["name:Slop"] }
+                return matches
+            })
+        defer { vm.cancel() }
+        vm.showFeatured = false
+        await vm.updateAuthToken("token")
+        await settle { ids(.builtIn(.recommended), vm.feed)?.contains("pick") == true }
+        #expect(ids(.builtIn(.recommended), vm.feed) == ["fine", "pick"])
+    }
+
     @Test("Turned on later, the videos already there are looked up")
     func turnedOnLater() async {
         var matches: Set<String> = []

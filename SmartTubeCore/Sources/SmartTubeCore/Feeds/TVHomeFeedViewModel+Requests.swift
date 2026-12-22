@@ -76,7 +76,8 @@ extension TVHomeFeedViewModel {
             .relatedVideos(moreResolutionBadges: moreResolutionBadges) ?? []
     }
 
-    /// Related videos of the most recently watched videos (one per channel), taking turns.
+    /// Related videos of the most recently watched videos (one per channel), taking turns. Those by
+    /// several channels have no channel ID, so they are looked up like the signed-in Home's.
     func historyPicks(history: [Video]) async -> [Video] {
         let (api, moreResolutionBadges) = (api, moreResolutionBadges)
         // By title: a channel's ID is missing or an @handle in some feeds.
@@ -85,7 +86,7 @@ extension TVHomeFeedViewModel {
             !$0.isShort && channels.insert($0.channelTitle.isEmpty ? $0.id : $0.channelTitle).inserted
         }
         .prefix(Self.relatedSourceCount)
-        return await withTaskGroup(of: (Int, [Video]).self) { group in
+        let picks = await withTaskGroup(of: (Int, [Video]).self) { group in
             for (index, seed) in seeds.enumerated() {
                 group.addTask {
                     let videos = await Self.relatedVideos(api, of: seed, moreResolutionBadges: moreResolutionBadges)
@@ -96,5 +97,7 @@ extension TVHomeFeedViewModel {
             for await (index, videos) in group { lists[index] = videos }
             return HomeFeedComposer.interleaved(lists)
         }
+        filter.aiChannels = await lookUpAIChannels(picks)
+        return picks
     }
 }
