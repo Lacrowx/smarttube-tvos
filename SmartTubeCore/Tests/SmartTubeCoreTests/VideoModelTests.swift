@@ -28,6 +28,11 @@ struct VideoModelTests {
         #expect(video.formattedViewCount == "1.5K views")
     }
 
+    @Test func liveStreamCountsViewers() {
+        let video = Video(id: "v", title: "T", channelTitle: "C", viewCount: 1_500, isLive: true)
+        #expect(video.formattedViewCount == "1.5K watching")
+    }
+
     @Test func formattedViewCountBillions() {
         let video = Video(id: "1", title: "T", channelTitle: "C", viewCount: 1_400_000_000)
         #expect(video.formattedViewCount == "1.4B views")

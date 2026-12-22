@@ -185,7 +185,9 @@ public extension Video {
 
     var formattedViewCount: String {
         guard let viewCount else { return "" }
-        return String(localized: "\(Self.shortCount(viewCount, in: .appLanguage)) views")
+        let count = Self.shortCount(viewCount, in: .appLanguage)
+        // For a live stream YouTube gives how many are watching now.
+        return isLive ? String(localized: "\(count) watching") : String(localized: "\(count) views")
     }
 
     /// As YouTube shortens it: "1.5K", "15K", "2M"; in German "2 Mio.".
