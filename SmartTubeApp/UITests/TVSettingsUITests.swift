@@ -287,6 +287,14 @@ final class TVSettingsUITests: XCTestCase {
             "The quality picker did not open its options")
     }
 
+    func testPlaybackSpeedShowsBothDecimals() throws {
+        open(.player)
+        XCTAssertTrue(element("settings.preferredQualityPicker").waitForExistence(timeout: 10), "No Player page")
+        try change("settings.playbackSpeed", to: "1.25×", with: .down)
+        // As it was, for the other tests.
+        try change("settings.playbackSpeed", to: "Normal", with: .up)
+    }
+
     /// The phone page is off at first; its QR code comes and goes with it.
     func testPhonePageShowsItsCode() {
         open(.phone)

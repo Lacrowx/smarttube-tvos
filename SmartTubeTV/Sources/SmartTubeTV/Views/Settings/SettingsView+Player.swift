@@ -63,8 +63,9 @@ extension SettingsView {
             SettingsPicker(
                 "Playback Speed", selection: $store.settings.playbackSpeed, options: AppSettings.availableSpeeds
             ) { speed in
-                Text(speed == 1.0 ? "Normal" : "\(speed, specifier: "%.2g")×")
+                speed == 1 ? Text("Normal") : Text(verbatim: playbackSpeedLabel(speed))  // verbatim: a number
             }
+            .accessibilityIdentifier(AccessibilityID.settingsPlaybackSpeed)
             // A speed picked in the player is kept for the video's channel.
             Toggle("Remember Speed per Channel", isOn: $store.settings.rememberSpeedPerChannel)
                 .accessibilityIdentifier(AccessibilityID.settingsRememberSpeedPerChannel)
