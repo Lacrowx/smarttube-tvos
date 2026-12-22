@@ -134,6 +134,9 @@ enum AppSymbol {
     static let chevronLeft = "chevron.left"
     static let chevronRight = "chevron.right"
     static let chevronDown = "chevron.down"
+    /// These two turn around in Arabic.
+    static let chevronBackward = "chevron.backward"
+    static let chevronForward = "chevron.forward"
 
     // MARK: - Playback controls
     static let previousTrack = "backward.end.fill"

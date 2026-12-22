@@ -5,7 +5,8 @@ import SwiftUI
 //
 // The top of the tvOS Home screen: one large video at a time (new uploads from subscriptions
 // and recommendations). The whole area is one focusable card, with no buttons: Left/Right
-// steps through the featured videos (Left on the first opens the sidebar), Select plays, and a
+// steps through the featured videos (Left on the first opens the sidebar; the other way round in
+// Arabic), Select plays, and a
 // long press opens the same actions as any other card (Watch Later, Open Channel, …). Without
 // focus the videos advance every `autoAdvanceInterval` seconds.
 
@@ -30,6 +31,7 @@ struct TVFeaturedView: View {
     @State private var index = 0
     @FocusState private var focus: FocusTarget?
     @Environment(SettingsStore.self) private var store
+    @Environment(\.layoutDirection) private var layoutDirection
 
     private var thumbnails: ThumbnailOptions { ThumbnailOptions(store.settings) }
 
@@ -64,7 +66,7 @@ struct TVFeaturedView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// Takes the focus Left would otherwise give the sidebar, steps back and returns it.
+    /// On the side of the sidebar: takes the focus Left (Right in Arabic) would otherwise give the sidebar, steps back and returns it.
     private var previousCatcher: some View {
         Color.clear
             .frame(width: 1)
@@ -99,7 +101,7 @@ struct TVFeaturedView: View {
         .contextMenu { VideoActionsMenu(video: current.video, context: .featured) }
         .loadsChannelForMenu(of: current.video, isFocused: isFocused)
         .onMoveCommand { direction in
-            if direction == .right { step(by: 1) }
+            if direction == layoutDirection.towardsNext { step(by: 1) }
         }
         .accessibilityIdentifier(AccessibilityID.homeFeaturedPlay)
         .accessibilityLabel(VideoTitle.known(for: current.video, deArrow: thumbnails.deArrow))
@@ -173,14 +175,14 @@ struct TVFeaturedView: View {
 
     private var pageDots: some View {
         HStack(spacing: 10) {
-            Image(systemName: AppSymbol.chevronLeft)
+            Image(systemName: AppSymbol.chevronBackward)
                 .opacity(isFocused && index > 0 ? 0.8 : 0)
             ForEach(items.indices, id: \.self) { dot in
                 Circle()
                     .fill(.primary.opacity(dot == index ? 1 : 0.35))
                     .frame(width: 10, height: 10)
             }
-            Image(systemName: AppSymbol.chevronRight)
+            Image(systemName: AppSymbol.chevronForward)
                 .opacity(isFocused ? 0.8 : 0)
         }
         .font(.callout.weight(.semibold))
@@ -216,6 +218,11 @@ struct TVFeaturedView: View {
         .filter { !$0.isEmpty }
         .joined(separator: " · ")
     }
+}
+
+extension LayoutDirection {
+    /// The way to the next item of a row.
+    var towardsNext: MoveCommandDirection { self == .rightToLeft ? .left : .right }
 }
 
 // MARK: - Card style
