@@ -36,7 +36,8 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
   with a code on your phone, or use the app without an account.
 - **In your language.** The app follows your Apple TV, in 16 languages.
 - **No tracking.** No analytics and no crash reports. The app talks only to YouTube, SponsorBlock,
-  DeArrow (when turned on) and, for updates, GitHub and atvloadly on your own network
+  DeArrow and AiSList's channel list on GitHub (when turned on) and, for updates, GitHub and
+  atvloadly on your own network
   ([privacy policy](PRIVACY_POLICY.md)).
 
 <details>
@@ -64,6 +65,8 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 - Long-press a video to open its channel, subscribe, play it next, add it to the queue or save it
 - Don't Recommend Channel hides a channel from Home, Subscriptions and Search
 - Hide Shorts, live Shorts and premieres
+- Hide AI Channels, off by default, leaves the channels on AiSList, a community list of channels with
+  AI-generated videos, out of Home's suggestions, Search, Live and Related. Subscriptions keep them
 
 ### SponsorBlock and DeArrow
 - An action per category, a minimum segment length and excluded channels
@@ -210,6 +213,9 @@ SmartTube for Apple TV is an independent project.
   most of the code base comes from.
 - [SponsorBlock](https://sponsor.ajay.app) and [DeArrow](https://dearrow.ajay.app) for their
   community APIs.
+- [AiSList](https://github.com/Override92/AiSList) by Override92 for its list of channels with
+  AI-generated videos ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)). The app
+  downloads the list when Hide AI Channels is on; it isn't part of this repository.
 
 This project is not affiliated with or endorsed by YouTube, Google, or the authors above.
 The videos in the screenshots belong to their creators, among them Kurzgesagt – In a Nutshell and

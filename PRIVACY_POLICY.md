@@ -32,6 +32,10 @@ privacy policies apply to those connections:
   to fetch community titles. Only if you also turn on DeArrow Thumbnails (off by default) does it
   send the video ID itself, to fetch community thumbnails. SponsorBlock and DeArrow share the
   [SponsorBlock privacy policy](https://gist.github.com/ajayyy/aa9f8ded2b573d4f73a3ffa0ef74f796).
+- **AiSList** (raw.githubusercontent.com): only when Hide AI Channels is turned on in Settings (it is
+  off by default), the app downloads this list of channels from GitHub about once a day. It is
+  compared on your Apple TV. For videos whose feed doesn't name their channel's ID, the app asks
+  YouTube for the channel, without your account.
 - **GitHub** (api.github.com): once a day, to look for a new release of the app. See
   [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 

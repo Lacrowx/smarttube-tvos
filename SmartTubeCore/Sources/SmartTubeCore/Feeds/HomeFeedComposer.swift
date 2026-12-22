@@ -155,9 +155,9 @@ public enum HomeFeedComposer {
     public static func compose(_ input: HomeFeedInput) -> HomeFeed {
         var input = input
         let filter = input.filter
-        input.subscriptions = filter.apply(input.subscriptions)
+        input.subscriptions = filter.forOwnChoice.apply(input.subscriptions)
         input.recommendations = filter.apply(input.recommendations)
-        input.history = filter.apply(input.history)
+        input.history = filter.forOwnChoice.apply(input.history)
         input.shorts = filter.apply(input.shorts)
         var seen = Set<String>()
 
@@ -236,7 +236,9 @@ public enum HomeFeedComposer {
             case .builtIn(let kind):
                 row.videos = videos[kind] ?? []
                 row.isGrid = kind == .recommended && source == sources.last
-            case .channel, .playlist, .topic:
+            case .channel, .playlist:
+                row.videos = input.filter.forOwnChoice.apply(input.ownRowVideos[source.id] ?? [])
+            case .topic:
                 row.videos = input.filter.apply(input.ownRowVideos[source.id] ?? [])
             }
             let isEmpty = row.videos.isEmpty && row.playlists.isEmpty

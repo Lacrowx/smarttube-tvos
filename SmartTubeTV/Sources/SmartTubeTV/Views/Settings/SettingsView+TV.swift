@@ -147,6 +147,10 @@ extension SettingsView {
                 Section {
                     homeLayoutLink
                     feedRows
+                } footer: {
+                    Text(
+                        "Hide AI Channels leaves out the channels on AiSList, a community list of channels that publish AI-generated videos. Your subscriptions, and the channels and playlists you open, still show them."
+                    )
                 }
                 generalSection
             case .player:

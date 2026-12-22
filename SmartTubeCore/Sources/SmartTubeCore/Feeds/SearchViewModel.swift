@@ -30,6 +30,7 @@ public final class SearchViewModel {
 
     private let api: any InnerTubeAPIProtocol
     private let historyStore: SearchHistoryStore
+    private let lookUpAIChannels: AIChannelStore.LookUp
     private let list = PagedList(name: "Search")
     var searchTask: Task<Void, Never>? { list.task }  // internal for tests
     /// What the results shown or loading are for, and when that search started.
@@ -45,9 +46,13 @@ public final class SearchViewModel {
         "documentary", "gaming highlights",
     ]
 
-    public init(api: any InnerTubeAPIProtocol, historyStore: SearchHistoryStore = .shared) {
+    public init(
+        api: any InnerTubeAPIProtocol, historyStore: SearchHistoryStore = .shared,
+        lookUpAIChannels: @escaping AIChannelStore.LookUp = AIChannelStore.shared.lookUp
+    ) {
         self.api = api
         self.historyStore = historyStore
+        self.lookUpAIChannels = lookUpAIChannels
         suggestions = Self.recommendedTerms
         Task { await loadHistory() }
     }
@@ -122,10 +127,12 @@ public final class SearchViewModel {
     private func startSearch(_ query: String) {
         let filter = filter
         searched = StartedSearch(query: query, filter: filter, startedAt: Date())
-        list.load { [api] token in
-            try await retryWithBackoff(label: "SearchVM") {
+        list.load { [api, lookUpAIChannels, weak self] token in
+            let page = try await retryWithBackoff(label: "SearchVM") {
                 try await api.search(query: query, continuationToken: token, filter: filter)
             }
+            self?.feedFilter.aiChannels = await lookUpAIChannels(page.videos)
+            return page
         }
     }
 

@@ -15,6 +15,7 @@ public final class LiveViewModel {
     public var displayedShelves: [LiveShelf] {
         var seen = Set<String>()
         return shelves.compactMap { shelf in
+            let filter = shelf.kind == .subscriptions ? filter.forOwnChoice : filter
             let videos = filter.apply(shelf.videos).filter { seen.insert($0.id).inserted }
             return videos.isEmpty ? nil : LiveShelf(kind: shelf.kind, videos: videos)
         }

@@ -3,7 +3,7 @@
   "strings" : {
     "" : {
 
-},
+    },
     "\"%@\" was added to \"%@\"." : {
       "localizations" : {
         "ar" : {
@@ -477,6 +477,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@（原声）"
+          }
+        }
+      }
+    },
+    "%@ channels, updated %@" : {
+      "comment" : "Settings: how many channels the downloaded AiSList has, and when it was downloaded",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ قناة، آخر تحديث: %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Kanäle, aktualisiert: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ canales, actualizada: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ chaînes, mise à jour : %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ चैनल, अपडेट: %2$@"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kanala: %1$@, ažurirano: %2$@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ channel, diperbarui: %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ canali, aggiornato: %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@チャンネル、更新：%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "채널 %1$@개, 업데이트: %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ canais, atualizada: %2$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каналов: %1$@, обновлено: %2$@"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Канала: %1$@, ажурирано: %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kanal, güncelleme: %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 个频道，更新于 %2$@"
           }
         }
       }
@@ -11988,6 +12084,102 @@
         }
       }
     },
+    "Downloading…" : {
+      "comment" : "Settings: AiSList is being downloaded",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التنزيل…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geladen …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डाउनलोड हो रहा है…"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preuzimanje…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengunduh…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download in corso…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロード中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다운로드 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixando…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузка…"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Преузимање…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İndiriliyor…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载…"
+          }
+        }
+      }
+    },
     "Duration" : {
       "comment" : "Search filter section header — duration filter",
       "extractionState" : "manual",
@@ -15219,6 +15411,198 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HDR10（SDR 视频使用 SDR）"
+          }
+        }
+      }
+    },
+    "Hide AI Channels" : {
+      "comment" : "Settings toggle to hide the channels of the community list AiSList from feeds",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إخفاء قنوات الذكاء الاصطناعي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Kanäle ausblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar canales de IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les chaînes d’IA"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI चैनल छुपाएं"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sakrij AI kanale"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sembunyikan Channel AI"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi canali IA"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AIチャンネルを非表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 채널 숨기기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar canais de IA"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрывать ИИ-каналы"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сакриј AI канале"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yapay Zekâ Kanallarını Gizle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏 AI 频道"
+          }
+        }
+      }
+    },
+    "Hide AI Channels leaves out the channels on AiSList, a community list of channels that publish AI-generated videos. Your subscriptions, and the channels and playlists you open, still show them." : {
+      "comment" : "Settings footer below Hide AI Channels, whose name it repeats",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يخفي خيار «إخفاء قنوات الذكاء الاصطناعي» القنوات المدرجة في AiSList، وهي قائمة من المجتمع لقنوات تنشر فيديوهات مُنشأة بالذكاء الاصطناعي. وتظل فيديوهاتها ظاهرة في اشتراكاتك وفي القنوات وقوائم التشغيل التي تفتحها."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„KI-Kanäle ausblenden“ lässt die Kanäle auf AiSList weg, einer Community-Liste von Kanälen, die KI-generierte Videos veröffentlichen. In deinen Abos und in Kanälen und Playlists, die du öffnest, erscheinen sie weiterhin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Ocultar canales de IA» omite los canales de AiSList, una lista de la comunidad con canales que publican vídeos generados por IA. Siguen apareciendo en tus suscripciones y en los canales y listas que abras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Masquer les chaînes d’IA » écarte les chaînes d’AiSList, une liste communautaire de chaînes qui publient des vidéos générées par IA. Elles restent visibles dans vos abonnements et dans les chaînes et playlists que vous ouvrez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“AI चैनल छुपाएं” AiSList के चैनल हटा देता है। यह AI से बने वीडियो प्रकाशित करने वाले चैनलों की सामुदायिक सूची है। आपकी सदस्यताओं में और आपके खोले गए चैनलों और प्लेलिस्ट में वे फिर भी दिखते हैं।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Sakrij AI kanale” izostavlja kanale s popisa AiSList, popisa zajednice s kanalima koji objavljuju videozapise generirane umjetnom inteligencijom. I dalje se prikazuju u vašim pretplatama te na kanalima i playlistama koje otvorite."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Sembunyikan Channel AI” menghilangkan channel yang ada di AiSList, daftar komunitas berisi channel yang memublikasikan video buatan AI. Channel itu tetap muncul di langganan Anda serta di channel dan playlist yang Anda buka."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Nascondi canali IA” esclude i canali presenti in AiSList, un elenco della community di canali che pubblicano video generati dall’IA. Restano visibili nelle tue iscrizioni e nei canali e nelle playlist che apri."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「AIチャンネルを非表示」は、AI生成動画を公開するチャンネルのコミュニティリスト「AiSList」にあるチャンネルを表示しません。登録チャンネルや、自分で開いたチャンネルと再生リストには引き続き表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘AI 채널 숨기기’는 AI로 생성한 동영상을 게시하는 채널의 커뮤니티 목록인 AiSList에 있는 채널을 표시하지 않습니다. 구독과 직접 연 채널 및 재생목록에는 계속 표시됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Ocultar canais de IA” omite os canais da AiSList, uma lista da comunidade com canais que publicam vídeos gerados por IA. Eles continuam aparecendo nas suas inscrições e nos canais e playlists que você abrir."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Скрывать ИИ-каналы» убирает каналы из AiSList — списка сообщества с каналами, которые публикуют видео, созданные ИИ. В ваших подписках, а также в открытых вами каналах и плейлистах они по-прежнему видны."
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Сакриј AI канале“ изоставља канале са листе AiSList, листе заједнице са каналима који објављују видео снимке направљене вештачком интелигенцијом. И даље се приказују у вашим претплатама и на каналима и плејлистама које отворите."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Yapay Zekâ Kanallarını Gizle”, yapay zekâ ile oluşturulmuş videolar yayınlayan kanalların topluluk listesi olan AiSList’teki kanalları göstermez. Aboneliklerinizde ve açtığınız kanallarda ve oynatma listelerinde görünmeye devam ederler."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“隐藏 AI 频道”会略去 AiSList 中的频道。AiSList 是一份社区名单，收录发布 AI 生成视频的频道。在您的订阅以及您打开的频道和播放列表中，它们仍会显示。"
           }
         }
       }
@@ -22349,6 +22733,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未检查"
+          }
+        }
+      }
+    },
+    "Not downloaded" : {
+      "comment" : "Settings: AiSList couldn't be downloaded yet",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتم التنزيل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht geladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin descargar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non téléchargée"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डाउनलोड नहीं हुआ"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nije preuzeto"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belum diunduh"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non scaricato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未ダウンロード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다운로드되지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não baixada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не загружено"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Није преузето"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İndirilmedi"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未下载"
           }
         }
       }

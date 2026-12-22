@@ -50,6 +50,17 @@ struct FeedFilterTests {
         #expect(FeedFilter(settings(), for: feed).apply(all).map(\.id) == ["v", "n"])
     }
 
+    @Test("The AI channels are left out of what YouTube suggests, not of what the viewer chose")
+    func aiChannels() {
+        let filter = { FeedFilter(AppSettings(), for: $0, aiChannels: ["UCblocked"]) }
+        for feed in [FeedFilter.Feed.search, .home, .live, .related] {
+            #expect(filter(feed).apply(all).map(\.id) == ["v", "s", "ls", "p", "n"])
+        }
+        for feed in [FeedFilter.Feed.subscriptions, .history, .playlists, .playlist, .channelVideos] {
+            #expect(filter(feed).apply(all).map(\.id) == all.map(\.id))
+        }
+    }
+
     @Test(
         "Hide Live Shorts alone follows Hide Shorts to every feed",
         arguments: [

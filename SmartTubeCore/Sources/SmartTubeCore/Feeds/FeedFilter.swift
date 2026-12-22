@@ -8,8 +8,10 @@ import Foundation
 public struct FeedFilter: Equatable, Sendable {
     /// The feeds and the settings each one follows.
     public enum Feed: Sendable {
-        /// Search results, Library › Subscriptions, Home and Live: every setting.
-        case search, subscriptions, home, live
+        /// Search results, Home and Live: every setting.
+        case search, home, live
+        /// Library › Subscriptions: every setting but Hide AI Channels. The viewer chose these channels.
+        case subscriptions
         /// The player's Related videos, which autoplay picks from: every setting.
         case related
         /// Library › History: what was watched, as it was; nothing is left out.
@@ -23,23 +25,27 @@ public struct FeedFilter: Equatable, Sendable {
     public var hidesLiveShorts = false
     public var hidesPremieres = false
     public var blockedChannelIDs: Set<String> = []
+    /// `AIChannelStore.matches`.
+    public var aiChannels: Set<String> = []
 
     public init(
         hidesShorts: Bool = false, hidesLiveShorts: Bool = false, hidesPremieres: Bool = false,
-        blockedChannelIDs: Set<String> = []
+        blockedChannelIDs: Set<String> = [], aiChannels: Set<String> = []
     ) {
         self.hidesShorts = hidesShorts
         self.hidesLiveShorts = hidesLiveShorts
         self.hidesPremieres = hidesPremieres
         self.blockedChannelIDs = blockedChannelIDs
+        self.aiChannels = aiChannels
     }
 
-    public init(_ settings: AppSettings, for feed: Feed) {
+    public init(_ settings: AppSettings, for feed: Feed, aiChannels: Set<String> = []) {
         switch feed {
         case .search, .subscriptions, .home, .live, .related:
             self.init(
                 hidesShorts: settings.hideShorts, hidesLiveShorts: settings.hideLiveShorts,
-                hidesPremieres: settings.hideVideoPremieres, blockedChannelIDs: settings.blockedChannelMatches)
+                hidesPremieres: settings.hideVideoPremieres, blockedChannelIDs: settings.blockedChannelMatches,
+                aiChannels: feed == .subscriptions ? [] : aiChannels)
         case .history:
             self.init()
         case .playlists, .playlist, .channelVideos:
@@ -52,7 +58,14 @@ public struct FeedFilter: Equatable, Sendable {
         if hidesShorts, video.isShort { return false }
         if hidesLiveShorts, video.isLive, video.isShort { return false }
         if hidesPremieres, video.isUpcoming { return false }
-        return !video.isFromChannel(in: blockedChannelIDs)
+        return !video.isFromChannel(in: blockedChannelIDs) && !video.isFromChannel(in: aiChannels)
+    }
+
+    /// For what the viewer chose or watched: a list of others doesn't hide it.
+    var forOwnChoice: FeedFilter {
+        var filter = self
+        filter.aiChannels = []
+        return filter
     }
 
     /// `videos` as the feed shows them, in their order.

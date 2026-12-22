@@ -18,8 +18,9 @@ extension AppSettings {
 }
 
 extension Video {
-    /// Whether the video is from one of `channels` (`AppSettings.blockedChannelMatches`). Without a
-    /// channel ID (the signed-in Home's videos) only its channel's name tells.
+    /// Whether the video is from one of `channels` (`AppSettings.blockedChannelMatches` or
+    /// `AIChannelStore.matches`). Without a channel ID (the signed-in Home's videos) only its
+    /// channel's name tells.
     func isFromChannel(in channels: Set<String>) -> Bool {
         guard let channelId else { return channels.contains(Self.matchWithoutChannelID(channelTitle)) }
         return channels.contains(channelId) || channels.contains(channelTitle)
@@ -27,5 +28,5 @@ extension Video {
 
     /// A channel's name among the matches, kept apart from the IDs and the @handles' names: two
     /// channels can have one name, so it only counts for a video without an ID.
-    fileprivate static func matchWithoutChannelID(_ channelTitle: String) -> String { "name:" + channelTitle }
+    static func matchWithoutChannelID(_ channelTitle: String) -> String { "name:" + channelTitle }
 }

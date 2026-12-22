@@ -23,6 +23,7 @@ public final class AppServices {
     public let watchLater = WatchLaterMembershipStore.shared
     public let subscriptions = SubscriptionStateStore.shared
     public let videoChannels = VideoChannelStore.shared
+    public let aiChannels = AIChannelStore.shared
     public let queue = CurrentQueueStore.shared
     public let localSubscriptions = LocalSubscriptionStore.shared
     public let videoStates = VideoStateStore.shared
@@ -83,6 +84,9 @@ extension View {
             .onChange(of: services.settings.settings.recordsYouTubeAnswers, initial: true) { _, records in
                 ResponseJournal.shared.recordsEverything = records
             }
+            .onChange(of: services.settings.settings.hideAIChannels, initial: true) { _, hides in
+                services.aiChannels.setOn(hides)
+            }
             .onChange(of: services.auth.accountGeneration) {
                 Task { await services.accountChanged() }
             }
@@ -98,6 +102,7 @@ extension View {
             .environment(services.watchLater)
             .environment(services.subscriptions)
             .environment(services.videoChannels)
+            .environment(services.aiChannels)
             .environment(\.queueStore, services.queue)
             .environment(\.localSubscriptions, services.localSubscriptions)
             .environment(\.videoStates, services.videoStates)

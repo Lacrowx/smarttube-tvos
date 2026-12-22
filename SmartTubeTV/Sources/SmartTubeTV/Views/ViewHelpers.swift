@@ -307,6 +307,8 @@ enum AccessibilityID {
     static let phoneCode = "phone.code"
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
     static let settingsBlockedChannels = "settings.blockedChannels"
+    static let settingsHideAIChannels = "settings.hideAIChannelsToggle"
+    static let settingsAIChannelList = "settings.aiChannelListRow"
     static func settingsChannelRow(_ channelId: String) -> String { "settings.channelRow.\(channelId)" }
 
     // MARK: tvOS updates

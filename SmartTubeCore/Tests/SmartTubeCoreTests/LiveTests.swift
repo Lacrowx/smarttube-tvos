@@ -97,6 +97,15 @@ struct LiveTests {
         #expect(shown(vm) == [.liveNow: ["b"], .news: ["c"]])
     }
 
+    @Test("Hide AI Channels leaves the channels out of YouTube's rows, not of the subscriptions'")
+    func aiChannels() async {
+        let mock = mock()
+        mock.subscriptionsResult = VideoGroup(videos: [stream("s", channel: "UC1")])
+        let vm = await loaded(mock, token: "token")
+        vm.filter = FeedFilter(AppSettings(), for: .live, aiChannels: ["UC1"])
+        #expect(shown(vm) == [.subscriptions: ["s"], .liveNow: ["b"], .news: ["c"]])
+    }
+
     @Test("A failed reload keeps the rows; the next visit tries again, though the rows are fresh")
     func failedReload() async {
         let mock = mock()

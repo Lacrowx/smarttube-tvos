@@ -31,7 +31,7 @@ public final class TVHomeFeedViewModel {
         }
     }
     /// What Home leaves out in every row. The Shorts row goes with Hide Shorts.
-    public var filter: FeedFilter { didSet { if filter != oldValue { recompose() } } }
+    public var filter: FeedFilter { didSet { if filter != oldValue { filterDidChange(from: oldValue) } } }
     /// How old the videos in Recommended for You may be.
     public var recommendedAge = RecommendedAge.anyTime {
         didSet {
@@ -82,6 +82,7 @@ public final class TVHomeFeedViewModel {
     /// reliably credit the app's playback to the account's history, so Continue Watching
     /// starts with these.
     private let localHistory: @MainActor () async -> [Video]
+    let lookUpAIChannels: AIChannelStore.LookUp
     private var hasAuthToken = false
     private var authToken: String?
     /// The last load's signed-in requests failed (e.g. an expired token after the TV slept).
@@ -110,10 +111,12 @@ public final class TVHomeFeedViewModel {
         api: any InnerTubeAPIProtocol,
         layout: HomeLayout = HomeLayout(),
         filter: FeedFilter = FeedFilter(),
-        localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory
+        localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory,
+        lookUpAIChannels: @escaping AIChannelStore.LookUp = AIChannelStore.shared.lookUp
     ) {
         self.api = api
         self.localHistory = localHistory
+        self.lookUpAIChannels = lookUpAIChannels
         self.layout = layout
         self.filter = filter
         observeFeedHideNotifications()
@@ -172,6 +175,7 @@ public final class TVHomeFeedViewModel {
             async let recommendations = Self.recommendations(api, token: nil, trendingTopic: Self.trendingTopics[0])
             async let shorts = Self.shorts(api)
             let (subsResult, watched, recs) = await (subscriptions, accountHistory, recommendations)
+            let aiChannels = await lookUpAIChannels(recs.videos)
             // Signed out too: what was watched on this device isn't recommended either. Read last,
             // so a history cleared while the feeds loaded is gone.
             let localVideos = await localHistory()
@@ -190,12 +194,10 @@ public final class TVHomeFeedViewModel {
                 next.shorts = sources.shorts
                 next.playlists = sources.playlists
             }
-            recommendationsToken = recs.token
-            usedRelatedSeeds = []
-            nextTrendingTopic = recs.usedTrending ? 1 : 0
             sources = next
+            filter.aiChannels = aiChannels
             showsPreviousAccount = false
-            appendRecommendations(recs.videos)
+            startRecommendations(with: recs)
             recompose()
             isLoading = false
             loadedAt = Date()

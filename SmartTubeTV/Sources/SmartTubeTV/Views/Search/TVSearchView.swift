@@ -11,6 +11,7 @@ struct TVSearchView: View {
     @Environment(\.cardDensity) private var density
     @Environment(SearchViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
+    @Environment(AIChannelStore.self) private var aiChannels
     @Environment(\.videoPlayer) private var player
     @Environment(\.navigate) private var navigate
 
@@ -35,7 +36,9 @@ struct TVSearchView: View {
             }
         }
         .onSubmit(of: .search) { vm.search() }
-        .onChange(of: FeedFilter(store.settings, for: .search), initial: true) { _, feedFilter in
+        .onChange(
+            of: FeedFilter(store.settings, for: .search, aiChannels: aiChannels.matches), initial: true
+        ) { _, feedFilter in
             vm.feedFilter = feedFilter
         }
         .task(id: vm.query) {

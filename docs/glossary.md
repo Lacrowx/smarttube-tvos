@@ -46,6 +46,8 @@ Naming a new module after a concept not listed here requires adding the term in 
   `SponsorBlockDecisionEngine.decide` returns for a given playback position (skip / show toast /
   do nothing).
 - **DeArrow branding** — community-submitted alternative titles/thumbnails from the DeArrow API.
+- **AI channels** — the channels on the community list AiSList (`AIChannelStore`), which publish
+  AI-generated videos; Hide AI Channels leaves them out of what YouTube suggests.
 - **Local subscription** — a followed channel that doesn't require Google sign-in (as opposed to
   a YouTube-account subscription).
 - **Quality (ABR hint, cap, override)** — *ABR hint* nudges adaptive bitrate selection; a *cap*

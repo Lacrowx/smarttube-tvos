@@ -19,6 +19,7 @@ struct TVHomeView: View {
     @Environment(AuthService.self) private var auth
     @Environment(TVHomeFeedViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
+    @Environment(AIChannelStore.self) private var aiChannels
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.videoPlayer) private var player
     @Environment(\.navigate) private var navigate
@@ -125,7 +126,7 @@ struct TVHomeView: View {
         .task(id: auth.accessToken) {
             vm.showFeatured = store.settings.tvShowFeatured
             vm.layout = store.settings.tvHomeLayout
-            vm.filter = FeedFilter(store.settings, for: .home)
+            vm.filter = filter
             vm.recommendedAge = store.settings.tvRecommendedAge
             await vm.updateAuthToken(auth.tokenForFeeds())
         }
@@ -137,11 +138,15 @@ struct TVHomeView: View {
         }
         .onChange(of: store.settings.tvShowFeatured) { _, show in vm.showFeatured = show }
         .onChange(of: store.settings.tvHomeLayout) { _, layout in vm.layout = layout }
-        .onChange(of: FeedFilter(store.settings, for: .home)) { _, filter in vm.filter = filter }
+        .onChange(of: filter) { _, filter in vm.filter = filter }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { vm.refreshIfStale() }
         }
+    }
+
+    private var filter: FeedFilter {
+        FeedFilter(store.settings, for: .home, aiChannels: aiChannels.matches)
     }
 
     // MARK: - Pieces

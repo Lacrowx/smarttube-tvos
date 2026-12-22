@@ -28,6 +28,14 @@ extension TVHomeFeedViewModel {
         }
     }
 
+    /// Recommended for You from its first page on.
+    func startRecommendations(with firstPage: RecommendationsPage) {
+        recommendationsToken = firstPage.token
+        usedRelatedSeeds = []
+        nextTrendingTopic = firstPage.usedTrending ? 1 : 0
+        appendRecommendations(firstPage.videos)
+    }
+
     /// Adds new videos (no Shorts, nothing already watched or there) to Recommended, a watch
     /// history pick after each.
     func appendRecommendations(_ videos: [Video]) {
@@ -48,6 +56,13 @@ extension TVHomeFeedViewModel {
             return pick
         }
         return nil
+    }
+
+    func filterDidChange(from old: FeedFilter) {
+        recompose()
+        // Hide AI Channels was just turned on: the videos already here haven't been looked up.
+        guard old.aiChannels.isEmpty, !filter.aiChannels.isEmpty, !isLoading else { return }
+        Task { filter.aiChannels = await lookUpAIChannels(sources.recommendations) }
     }
 
     /// Pages recommendations until enough show. An age filter can need more than YouTube's feed
@@ -112,6 +127,9 @@ extension TVHomeFeedViewModel {
             } else {
                 break
             }
+            let aiChannels = await lookUpAIChannels(videos)
+            guard generation == loadGeneration else { return }
+            filter.aiChannels = aiChannels
             appendRecommendations(videos)
             recompose()
             tvHomeLog.notice(

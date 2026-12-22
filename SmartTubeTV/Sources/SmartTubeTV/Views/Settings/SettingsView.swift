@@ -233,6 +233,9 @@ public struct SettingsView: View {
             .accessibilityIdentifier("settings.hideLiveShortsToggle")
         Toggle("Hide Video Premieres", isOn: $store.settings.hideVideoPremieres)
             .accessibilityIdentifier("settings.hideVideoPremieresToggle")
+        Toggle("Hide AI Channels", isOn: $store.settings.hideAIChannels)
+            .accessibilityIdentifier(AccessibilityID.settingsHideAIChannels)
+        if store.settings.hideAIChannels { AIChannelListRow() }
         NavigationLink(
             "Blocked Channels (\(store.settings.blockedChannels.count))", value: SettingsRoute.blockedChannels
         )

@@ -49,6 +49,8 @@ public struct AppSettings: Codable, Equatable {
     public var hideShorts: Bool
     public var hideLiveShorts: Bool
     public var hideVideoPremieres: Bool
+    /// Leaves out the channels of `AIChannelStore`.
+    public var hideAIChannels: Bool
     public var themeName: ThemeName
     public var accentColor: AccentColorChoice
 
@@ -315,6 +317,7 @@ public struct AppSettings: Codable, Equatable {
         hideShorts = false
         hideLiveShorts = false
         hideVideoPremieres = false
+        hideAIChannels = false
         themeName = .system
         accentColor = .system
         historyState = .enabled

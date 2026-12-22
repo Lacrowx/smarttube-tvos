@@ -37,6 +37,7 @@ extension AppSettings {
         case hideShorts
         case hideLiveShorts
         case hideVideoPremieres
+        case hideAIChannels
         case themeName
         case accentColor
         case historyState
@@ -99,9 +100,9 @@ extension AppSettings {
         compactThumbnails = c.safeDecode(Bool.self, forKey: .compactThumbnails, default: defaults.compactThumbnails)
         highResThumbnails = c.safeDecode(Bool.self, forKey: .highResThumbnails, default: defaults.highResThumbnails)
         settingsPINHash = c.safeDecode(String?.self, forKey: .settingsPINHash, default: defaults.settingsPINHash)
-        hideShorts = c.safeDecode(Bool.self, forKey: .hideShorts, default: defaults.hideShorts)
-        hideLiveShorts = c.safeDecode(Bool.self, forKey: .hideLiveShorts, default: defaults.hideLiveShorts)
+        (hideShorts, hideLiveShorts) = Self.hiddenShorts(in: c, defaults: defaults)
         hideVideoPremieres = c.safeDecode(Bool.self, forKey: .hideVideoPremieres, default: defaults.hideVideoPremieres)
+        hideAIChannels = c.safeDecode(Bool.self, forKey: .hideAIChannels, default: defaults.hideAIChannels)
         themeName = c.safeDecode(ThemeName.self, forKey: .themeName, default: defaults.themeName)
         accentColor = c.safeDecode(AccentColorChoice.self, forKey: .accentColor, default: defaults.accentColor)
         historyState = c.safeDecode(HistoryState.self, forKey: .historyState, default: defaults.historyState)
@@ -137,6 +138,15 @@ extension AppSettings {
             RecommendedAge.self, forKey: .tvRecommendedAge, default: defaults.tvRecommendedAge)
         tvLiveRegion = c.safeDecode(String?.self, forKey: .tvLiveRegion, default: defaults.tvLiveRegion)
         (tvSidebarLayout, tvSidebarGroupsPinned) = Self.sidebar(in: c, defaults: defaults)
+    }
+
+    private static func hiddenShorts(
+        in c: KeyedDecodingContainer<CodingKeys>, defaults: AppSettings
+    ) -> (all: Bool, live: Bool) {
+        (
+            c.safeDecode(Bool.self, forKey: .hideShorts, default: defaults.hideShorts),
+            c.safeDecode(Bool.self, forKey: .hideLiveShorts, default: defaults.hideLiveShorts)
+        )
     }
 
     private static func homeGridColumns(

@@ -109,6 +109,7 @@ extension PlaybackViewModel {
                 load.fetchedRelatedVideos = Array(others.prefix(InnerTubeClients.maxVideoResults))
             }
         }
+        _ = await AIChannelStore.shared.lookUp(load.fetchedRelatedVideos)
         load.hasNext = !relatedVideos(of: load).isEmpty
         // The queue goes on even without related videos.
         if !load.hasNext, load.video.isInQueue,

@@ -10,6 +10,7 @@ struct TVLiveView: View {
     let picks: Int
     @Environment(AuthService.self) private var auth
     @Environment(SettingsStore.self) private var store
+    @Environment(AIChannelStore.self) private var aiChannels
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.cardDensity) private var density
     @State private var model = LazyModel<LiveViewModel>()
@@ -49,7 +50,11 @@ struct TVLiveView: View {
             if !isAwaiting { hasLoaded = true }
         }
         .onChange(of: picks) { vm.load() }
-        .onChange(of: FeedFilter(store.settings, for: .live), initial: true) { _, filter in vm.filter = filter }
+        .onChange(
+            of: FeedFilter(store.settings, for: .live, aiChannels: aiChannels.matches), initial: true
+        ) { _, filter in
+            vm.filter = filter
+        }
         .onChange(of: region) { _, region in vm.region = region }
         .task(id: auth.accessToken) { await vm.updateAuthToken(auth.tokenForFeeds()) }
         .onAppear { vm.refreshIfStale() }
