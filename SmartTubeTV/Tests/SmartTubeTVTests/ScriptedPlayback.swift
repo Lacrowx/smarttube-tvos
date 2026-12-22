@@ -148,11 +148,15 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
     private var answers: [URL: (status: Int, body: Data)] = [:]
     private var received: [Request] = []
     private var receivedOverIPv4: [URLRequest] = []
+    private var breaksOff = false
 
     var requests: [Request] { lock.withLock { received } }
     var requestsOverIPv4: [URLRequest] { lock.withLock { receivedOverIPv4 } }
 
     func answer(_ url: URL, status: Int, with body: Data) { lock.withLock { answers[url] = (status, body) } }
+
+    /// The next streamed body loses its connection halfway.
+    func breakOffNext() { lock.withLock { breaksOff = true } }
 
     func data(for request: URLRequest, over connections: MediaConnections) async throws -> (Data, URLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
@@ -167,12 +171,15 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
     }
 
     /// Sends the body, or the part of it the request asks for, in two pieces.
-    func streamOverIPv4(_ request: URLRequest) throws -> StreamedResponse {
+    func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse {
         guard let url = request.url else { throw URLError(.badURL) }
-        var (status, body) = lock.withLock {
-            receivedOverIPv4.append(request)
-            return answers[url] ?? (404, Data())
+        lock.withLock {
+            if overIPv4 { receivedOverIPv4.append(request) }
+            let range = request.value(forHTTPHeaderField: "Range")
+            received.append(Request(url: url, range: range, connections: overIPv4 ? .ipv4 : .shared))
         }
+        await gate.pass(url.absoluteString)
+        var (status, body) = lock.withLock { answers[url] } ?? (404, Data())
         let type = ["mp4": "video/mp4", "m4a": "audio/mp4"][url.pathExtension] ?? "video/mp2t"
         var fields = ["Content-Type": type, "Accept-Ranges": "bytes"]
         if case .partial(let range) = ByteRange.resolve(
@@ -186,10 +193,15 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
             throw URLError(.badServerResponse)
         }
         let half = body.count / 2
+        let breaksOff = lock.withLock {
+            defer { self.breaksOff = false }
+            return self.breaksOff
+        }
         return StreamedResponse(
             head: head,
             body: AsyncThrowingStream { pieces in
                 pieces.yield(body.prefix(half))
+                if breaksOff { return pieces.finish(throwing: URLError(.networkConnectionLost)) }
                 pieces.yield(body.suffix(from: body.startIndex + half))
                 pieces.finish()
             })
@@ -355,7 +367,7 @@ extension ScriptedPlayer {
         #expect(vm.availableFormats.isEmpty, sourceLocation: sourceLocation)
         #expect(vm.hlsVariantURLs.isEmpty, sourceLocation: sourceLocation)
         #expect(vm.session.savedPositionToRestore == nil, sourceLocation: sourceLocation)
-        #expect(vm.av1PlaylistLoader == nil && vm.webMRemuxServer == nil, sourceLocation: sourceLocation)
+        #expect(vm.av1PlaylistLoader == nil && vm.trackServer == nil, sourceLocation: sourceLocation)
         #expect(!vm.isLoading, sourceLocation: sourceLocation)
     }
 }

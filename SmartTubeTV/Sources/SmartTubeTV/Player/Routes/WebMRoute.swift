@@ -1,7 +1,7 @@
 import AVFoundation
 import SmartTubeCore
 
-/// VP9 as WebM files, which `WebMRemuxServer` rewraps on this device: after a network block the TV
+/// VP9 as WebM files, which `TrackServer` rewraps on this device: after a network block the TV
 /// sign-in's answer has no HLS stream.
 struct WebMRoute: StreamRoute {
     let route: PlaybackRoute
@@ -28,19 +28,52 @@ struct WebMRoute: StreamRoute {
     }
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
-        var client = WebMRemuxServer.Client(
-            userAgent: InnerTubeClients.MWEB.userAgent, http: context.environment.http)
-        if let video = ladder.first?.url, await context.api.playsOnlyOverIPv4(video) {
-            client.connections = .ipv4
+        var overIPv4 = false
+        if let video = ladder.first?.url { overIPv4 = await context.api.playsOnlyOverIPv4(video) }
+        let http = context.environment.http
+        async let audioTrack = Self.audioTrack(of: audio, http: http)
+        let video = await Self.videoTracks(of: ladder, hdr: hdr, http: http, overIPv4: overIPv4)
+        guard !video.isEmpty, let audioTrack = await audioTrack else {
+            throw StreamUnavailable("no index of the audio or any of the \(ladder.count) video files")
         }
+        load.logStep("[\(route)] tracks=\(video.map { "\($0.height)p \($0.track.codecs)" })")
         // The playlist starts at the resume position (EXT-X-START).
-        guard
-            let server = await WebMRemuxServer.prepare(ladder: ladder, hdr: hdr, audio: audio, client: client),
-            let playlist = await server.start(atSeconds: load.savedPositionToRestore)
-        else { throw StreamUnavailable("server could not start") }
+        let server = TrackServer(
+            video: video, audio: audioTrack, audioChannels: audio.audioChannels,
+            startSeconds: load.savedPositionToRestore, loadsOverIPv4: overIPv4)
+        guard let playlist = await server.start() else { throw StreamUnavailable("server could not start") }
         return PreparedStream(
             item: AVPlayerItem(url: playlist), route: route, info: info, url: ladder.first?.url,
-            formats: ladder.filter { format in server.variants.contains { $0.format.height == format.height } },
+            formats: ladder.filter { format in server.video.contains { $0.format.height == format.height } },
             audio: audio, helper: server, startsAtResumePosition: true)
+    }
+
+    private static let userAgent = InnerTubeClients.MWEB.userAgent
+
+    /// The files of `ladder` whose index could be read, the highest first.
+    private static func videoTracks(
+        of ladder: [VideoFormat], hdr: Bool, http: any MediaHTTP, overIPv4: Bool
+    ) async -> [VideoTrack] {
+        await withTaskGroup(of: VideoTrack?.self) { group in
+            for format in ladder {
+                guard let url = format.url else { continue }
+                let file = StreamFile(url: url, userAgent: userAgent, http: http, overIPv4: overIPv4)
+                group.addTask {
+                    guard let (index, segments) = await file.webMIndex() else { return nil }
+                    return VideoTrack(webM: index, format: format, hdr: hdr, segments: segments)
+                }
+            }
+            var tracks: [VideoTrack] = []
+            for await case let track? in group { tracks.append(track) }
+            return tracks.sorted { $0.height > $1.height }
+        }
+    }
+
+    /// The TV sign-in's file, while the video's can be another answer's: only those may need IPv4.
+    private static func audioTrack(of format: VideoFormat, http: any MediaHTTP) async -> StreamTrack? {
+        guard let url = format.url, let codecs = DASHToHLS.codecs(fromMimeType: format.mimeType),
+            let index = await StreamFile(url: url, userAgent: userAgent, http: http).mp4Index()
+        else { return nil }
+        return StreamTrack(file: url, index: index, codecs: codecs)
     }
 }

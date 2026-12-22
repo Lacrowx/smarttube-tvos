@@ -14,7 +14,7 @@ public struct StreamedResponse: Sendable {
 extension URLSession {
     /// Returns once the headers are there. The download waits while the body isn't read: a file can be
     /// far larger than the memory. Cancelling the caller, or letting go of the body, ends it.
-    func streamedResponse(for request: URLRequest) async throws -> StreamedResponse {
+    public func streamedResponse(for request: URLRequest) async throws -> StreamedResponse {
         let task = dataTask(with: request)
         let download = StreamedDownload(of: task)
         task.delegate = download

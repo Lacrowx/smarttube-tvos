@@ -92,7 +92,7 @@ extension PlaybackViewModel {
 
     /// Bot check: the VisionOS request is refused, so there is no VP9 HLS stream. The TV
     /// sign-in's adaptive formats have AV1 (played from MP4 byte ranges), used for the VP9 setting
-    /// too when the device decodes AV1, and VP9 as WebM, which `WebMRemuxServer` rewraps.
+    /// too when the device decodes AV1, and VP9 as WebM, which `TrackServer` rewraps.
     private func tryUHDWithTVSignIn(for load: PlaybackSession, order: [AppSettings.TVVideoCodec]) async -> Bool {
         guard !order.isEmpty else { return false }
         guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(for: load) else {

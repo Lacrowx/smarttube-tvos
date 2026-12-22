@@ -121,14 +121,15 @@ public struct WebMIndex: Equatable, Sendable {
 
     /// Parses the header (EBML, Segment, Info, Tracks, Cues) from the start of a WebM file.
     /// YouTube's files keep their Cues before the first Cluster.
-    public static func parse(_ bytes: [UInt8]) -> ParseResult {
+    /// - Parameter isWholeHeader: `bytes` end where the first Cluster starts.
+    public static func parse(_ bytes: [UInt8], isWholeHeader: Bool = false) -> ParseResult {
         guard let ebml = EBMLElement.read(bytes, at: 0), ebml.id == 0x1A45_DFA3, let segmentStart = ebml.end,
             let segment = EBMLElement.read(bytes, at: segmentStart), segment.id == 0x1853_8067
         else { return bytes.count < 64 ? .needsBytes(64 * 1024) : .invalid }
         var index = WebMIndex()
         index.segmentDataStart = Int64(segment.dataStart)
         var position = segment.dataStart
-        while true {
+        while !(isWholeHeader && position == bytes.count) {
             guard let element = EBMLElement.read(bytes, at: position) else { return .needsBytes(position + 64 * 1024) }
             if element.id == 0x1F43_B675 { break }  // first Cluster: header done
             guard let end = element.end else { return .invalid }
@@ -211,63 +212,5 @@ public struct WebMIndex: Equatable, Sendable {
                 cues.append(Cue(timeMs: timeMs, position: Int64(position)))
             }
         }
-    }
-}
-
-// MARK: - Frames
-
-/// A video frame from a WebM cluster (a VP9 superframe counts as one frame).
-public struct WebMFrame: Sendable {
-    public let timeMs: Int64
-    public let isKey: Bool
-    public let data: ArraySlice<UInt8>
-}
-
-extension WebMIndex {
-    /// The frames of every Cluster in `bytes`, which must start at a Cluster element.
-    public func frames(inClusters bytes: [UInt8]) -> [WebMFrame] {
-        var frames: [WebMFrame] = []
-        var position = 0
-        while let cluster = EBMLElement.read(bytes, at: position), let end = cluster.end, end <= bytes.count {
-            defer { position = end }
-            guard cluster.id == 0x1F43_B675 else { continue }
-            var clusterTime: Int64 = 0
-            for child in cluster.children(bytes) {
-                switch child.id {
-                case 0xE7:
-                    clusterTime = Int64(clamping: child.unsigned(bytes))
-                case 0xA3:
-                    if let frame = block(bytes, child, clusterTime: clusterTime, isKey: nil) { frames.append(frame) }
-                case 0xA0:  // BlockGroup: a key frame unless it references another block
-                    let parts = child.children(bytes)
-                    let references = parts.contains { $0.id == 0xFB }
-                    for part in parts where part.id == 0xA1 {
-                        if let frame = block(bytes, part, clusterTime: clusterTime, isKey: !references) {
-                            frames.append(frame)
-                        }
-                    }
-                default:
-                    break
-                }
-            }
-        }
-        return frames
-    }
-
-    private func block(_ bytes: [UInt8], _ element: EBMLElement, clusterTime: Int64, isKey: Bool?) -> WebMFrame? {
-        guard let end = element.end, end <= bytes.count, element.dataStart < end else { return nil }
-        let trackLength = bytes[element.dataStart].leadingZeroBitCount + 1
-        let header = element.dataStart + trackLength
-        guard trackLength <= 8, header + 3 <= end else { return nil }
-        let relative = Int16(bitPattern: UInt16(bytes[header]) << 8 | UInt16(bytes[header + 1]))
-        let flags = bytes[header + 2]
-        guard flags & 0x06 == 0 else { return nil }  // laced blocks don't occur in YouTube video
-        let (ticks, addOverflow) = clusterTime.addingReportingOverflow(Int64(relative))
-        let (scaled, multiplyOverflow) = ticks.multipliedReportingOverflow(by: Int64(clamping: timecodeScale))
-        guard !addOverflow, !multiplyOverflow else { return nil }
-        return WebMFrame(
-            timeMs: scaled / 1_000_000,
-            isKey: isKey ?? (flags & 0x80 != 0),
-            data: bytes[(header + 3)..<end])
     }
 }

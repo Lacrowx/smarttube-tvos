@@ -45,22 +45,15 @@ extension PlaybackViewModel {
             let events = item.accessLog()?.events
         else { return }
         let playingBitrate = events.last?.indicatedBitrate ?? 0
-        let reading =
-            if let downloads = session.stream?.remuxServer?.downloads {
-                ThroughputDropDetector.Reading(
-                    bytes: downloads.bytes, transferSeconds: downloads.seconds, playingBitrate: playingBitrate)
-            } else {
-                ThroughputDropDetector.Reading(
-                    bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
-                    transferSeconds: events.reduce(0) { $0 + max(0, $1.transferDuration) },
-                    playingBitrate: playingBitrate)
-            }
+        let reading = ThroughputDropDetector.Reading(
+            bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
+            transferSeconds: events.reduce(0) { $0 + max(0, $1.transferDuration) },
+            playingBitrate: playingBitrate)
         recoverIfStuckSlow(after: reading, of: item, for: session, now: now)
     }
 
-    /// Only the VP9/AV1/H.264 streams up to 4K, also those loaded over IPv4 (`IPv4StreamServer`, which
-    /// passes the bytes on as they arrive, so the item's speed is still the connection's); not live
-    /// streams.
+    /// Only the VP9/AV1/H.264 streams up to 4K, also those a local server passes on (as the bytes arrive, so the
+    /// item's speed is still the connection's); not live streams.
     var watchesConnectionSpeed: Bool {
         (playsSeparateFiles(session) || session.stream?.hls?.servedPlaylist != nil)
             && playerInfo?.video.isLive != true

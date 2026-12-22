@@ -133,3 +133,20 @@ final class LoopbackHTTPServer: @unchecked Sendable {
         }
     }
 }
+
+extension NWConnection {
+    func send(_ data: Data) async throws {
+        try await withCheckedThrowingContinuation { (sent: CheckedContinuation<Void, any Error>) in
+            send(
+                content: data,
+                completion: .contentProcessed { error in
+                    if let error { sent.resume(throwing: error) } else { sent.resume() }
+                })
+        }
+    }
+
+    /// Closes the connection once everything sent is out.
+    func finish() {
+        send(content: nil, isComplete: true, completion: .contentProcessed { _ in self.cancel() })
+    }
+}

@@ -13,7 +13,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         /// AV1 files as an HLS playlist of byte ranges (`InMemoryPlaylistLoader`): VisionOS's, or
         /// the TV sign-in's for the reason `tvSignIn` gives.
         case av1(tvSignIn: TVSignInUse?)
-        /// The TV sign-in's VP9 WebM files, rewrapped by the local `WebMRemuxServer`.
+        /// The TV sign-in's VP9 WebM files, rewrapped by the local `TrackServer`.
         case webM(hdr: Bool, tvSignIn: TVSignInUse)
     }
 
@@ -91,7 +91,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         return false
     }
 
-    /// Whether the local WebM remux server serves the stream.
+    /// Whether the local `TrackServer` serves the stream.
     var isLocallyServed: Bool {
         if case .webM = stream { return true }
         return false

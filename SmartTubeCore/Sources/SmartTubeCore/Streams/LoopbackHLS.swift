@@ -2,9 +2,8 @@ import Foundation
 
 // MARK: - Loopback HLS server parts
 //
-// The pure parts of the local servers in SmartTubeTV (`WebMRemuxServer`, `IPv4StreamServer`): HTTP
-// request reading, byte ranges, path routing, download partitioning, playlists and the
-// bookkeeping of who waits for a segment download.
+// The pure parts of the local servers in SmartTubeTV (`TrackServer`, `IPv4StreamServer`): HTTP
+// request reading, answers, byte ranges, path routing and playlists.
 
 /// One HTTP/1.1 request as AVPlayer sends it to the loopback server.
 public struct LoopbackHTTPRequest: Equatable, Sendable {
@@ -97,66 +96,46 @@ public enum LoopbackHTTPResponse {
     }
 
     public static let badGateway = "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    /// AVPlayer stops once it has played what it has. After a 502 or 404 it goes on asking and waits.
+    public static let gone = "HTTP/1.1 410 Gone\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     public static let notFound = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 }
 
-/// The resources the WebM server serves.
-public enum WebMRemuxRoute: Equatable, Sendable {
+/// What `TrackServer` serves.
+public enum TrackServerPath: Equatable, Sendable {
     case multivariant
-    case audioPlaylist
-    case mediaPlaylist(variant: Int)
-    case initSegment(variant: Int)
-    case segment(variant: Int, number: Int)
+    case playlist(track: Int)
+    case initSegment(track: Int)
+    case segment(track: Int, number: Int)
 
-    /// `/multivariant.m3u8`, `/audio.m3u8`, `/v<n>/video.m3u8`, `/v<n>/init.mp4`, `/v<n>/<k>.m4s`.
-    public init?(path: String) {
-        switch path {
-        case "/multivariant.m3u8": self = .multivariant
-        case "/audio.m3u8": self = .audioPlaylist
+    /// `/multivariant.m3u8`, `/<track>/media.m3u8`, `/<track>/init.mp4`, `/<track>/<number>.m4s`.
+    public init?(_ path: String) {
+        if path == "/multivariant.m3u8" {
+            self = .multivariant
+            return
+        }
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].isEmpty, let track = Int(parts[1]), track >= 0 else { return nil }
+        switch parts[2] {
+        case "media.m3u8": self = .playlist(track: track)
+        case "init.mp4": self = .initSegment(track: track)
         default:
-            let parts = path.split(separator: "/", omittingEmptySubsequences: false)
-            guard parts.count == 3, parts[0].isEmpty, parts[1].hasPrefix("v"), let variant = Int(parts[1].dropFirst()),
-                variant >= 0
-            else { return nil }
-            switch parts[2] {
-            case "video.m3u8": self = .mediaPlaylist(variant: variant)
-            case "init.mp4": self = .initSegment(variant: variant)
-            default:
-                guard parts[2].hasSuffix(".m4s"), let number = Int(parts[2].dropLast(4)), number >= 0 else {
-                    return nil
-                }
-                self = .segment(variant: variant, number: number)
-            }
+            guard parts[2].hasSuffix(".m4s"), let number = Int(parts[2].dropLast(4)), number >= 0 else { return nil }
+            self = .segment(track: track, number: number)
         }
     }
 }
 
-public enum WebMRemuxDownload {
-    /// Splits `start...end` into up to `maximumParts` contiguous ranges of about `partSize`
-    /// bytes, fetched in parallel (the CDN serves one large range slowly). A range of at most
-    /// `partSize` bytes stays one request.
-    public static func parts(start: Int64, end: Int64, partSize: Int64, maximumParts: Int) -> [ClosedRange<Int64>] {
-        guard end >= start else { return [] }
-        let length = end - start + 1
-        guard length > partSize, maximumParts > 1 else { return [start...end] }
-        let count = min(maximumParts, Int((length + partSize - 1) / partSize))
-        let size = (length + Int64(count) - 1) / Int64(count)
-        return (0..<count).map { part in
-            (start + Int64(part) * size)...min(end, start + Int64(part + 1) * size - 1)
-        }
-    }
-}
-
-public enum WebMRemuxPlaylists {
-    /// The media playlist of one WebM variant: one fragmented-MP4 segment per cue point.
-    public static func media(segments: [WebMIndex.Segment]) -> String {
-        let target = DASHToHLS.targetDuration(segments.map(\.durationSeconds))
+public enum TrackServerPlaylists {
+    /// The media playlist of a track with segments of these `durations`, in seconds.
+    public static func media(durations: [Double]) -> String {
+        let target = DASHToHLS.targetDuration(durations)
         var lines = [
             "#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:\(target)", "#EXT-X-PLAYLIST-TYPE:VOD",
             "#EXT-X-INDEPENDENT-SEGMENTS", "#EXT-X-MAP:URI=\"init.mp4\"",
         ]
-        for (number, segment) in segments.enumerated() {
-            lines.append("#EXTINF:\(String(format: "%.5f", segment.durationSeconds)),")
+        for (number, duration) in durations.enumerated() {
+            lines.append("#EXTINF:\(String(format: "%.5f", duration)),")
             lines.append("\(number).m4s")
         }
         lines.append("#EXT-X-ENDLIST")
@@ -170,40 +149,5 @@ public enum WebMRemuxPlaylists {
         var lines = playlist.components(separatedBy: "\n")
         lines.insert(String(format: "#EXT-X-START:TIME-OFFSET=%.3f,PRECISE=YES", seconds), at: min(2, lines.count))
         return lines.joined(separator: "\n")
-    }
-}
-
-/// Which player requests wait for each segment download. A download nobody waits for any
-/// more (its connection closed, or a prefetch the player moved away from) can be cancelled.
-public struct SegmentWaiters<Key: Hashable>: Sendable where Key: Sendable {
-    /// One waiting request: leaving with it twice (cancelled, then done) counts once, so it
-    /// can't take another request's place.
-    public struct Ticket: Hashable, Sendable {
-        public let key: Key
-        let id: Int
-    }
-
-    private var waiting: [Key: Set<Int>] = [:]
-    private var nextID = 0
-
-    public init() {}
-
-    public mutating func join(_ key: Key) -> Ticket {
-        nextID += 1
-        waiting[key, default: []].insert(nextID)
-        return Ticket(key: key, id: nextID)
-    }
-
-    /// Returns `true` when the last waiter of a still-running download left.
-    public mutating func leave(_ ticket: Ticket) -> Bool {
-        guard waiting[ticket.key]?.remove(ticket.id) != nil else { return false }
-        guard waiting[ticket.key]?.isEmpty == true else { return false }
-        waiting[ticket.key] = nil
-        return true
-    }
-
-    /// The downloads in `keys` nobody waits for, except those in `keeping`.
-    public func unwaited(among keys: [Key], keeping: Set<Key>) -> [Key] {
-        keys.filter { waiting[$0] == nil && !keeping.contains($0) }
     }
 }

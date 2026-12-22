@@ -19,11 +19,11 @@ enum MediaConnections: Sendable {
 }
 
 /// The requests the player itself sends to the stream servers: playlists, file indexes, range
-/// probes, the speed test. What AVPlayer loads doesn't pass here.
+/// probes, the speed test, and the segments it passes on to AVPlayer. What AVPlayer loads itself doesn't pass here.
 protocol MediaHTTP: Sendable {
     func data(for request: URLRequest, over connections: MediaConnections) async throws -> (Data, URLResponse)
-    /// Over `MediaConnections.ipv4`, with the body while it arrives.
-    func streamOverIPv4(_ request: URLRequest) async throws -> StreamedResponse
+    /// Over `MediaConnections.shared` or `.ipv4`, with the body while it arrives.
+    func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse
 }
 
 struct URLSessionMediaHTTP: MediaHTTP {
@@ -41,7 +41,7 @@ struct URLSessionMediaHTTP: MediaHTTP {
             defer { session.finishTasksAndInvalidate() }
             return try await session.data(for: request)
         case .ipv4:
-            let response = try await streamOverIPv4(request)
+            let response = try await stream(request, overIPv4: true)
             return (try await response.body.reduce(into: Data()) { $0.append($1) }, response.head)
         case .freshIPv4:
             let relay = IPv4Relay()
@@ -53,7 +53,8 @@ struct URLSessionMediaHTTP: MediaHTTP {
         }
     }
 
-    func streamOverIPv4(_ request: URLRequest) async throws -> StreamedResponse {
+    func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse {
+        guard overIPv4 else { return try await URLSession.shared.streamedResponse(for: request) }
         do {
             return try await Self.relayed(request)
         } catch let error where !Task.isCancelled && (error as? URLError)?.code != .timedOut {

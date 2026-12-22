@@ -69,9 +69,8 @@ final class PreparedStream {
     /// that took it over would lose it once the loader stops.
     var loadsOverIPv4: Bool {
         ipv4Server != nil || (helper as? InMemoryPlaylistLoader)?.segmentServer != nil
-            || remuxServer?.client.connections == .ipv4
+            || (helper as? TrackServer)?.loadsOverIPv4 == true
     }
-    var remuxServer: WebMRemuxServer? { helper as? WebMRemuxServer }
     /// The item itself starts at the load's resume position, so nothing seeks there afterwards.
     let startsAtResumePosition: Bool
 
@@ -107,7 +106,5 @@ final class PreparedStream {
 protocol StreamHelper: AnyObject {
     func stop()
 }
-
-extension WebMRemuxServer: StreamHelper {}
 
 extension InMemoryPlaylistLoader: StreamHelper {}

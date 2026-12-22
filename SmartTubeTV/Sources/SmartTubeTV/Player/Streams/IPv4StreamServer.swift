@@ -68,7 +68,7 @@ final class IPv4StreamServer: StreamHelper {
         upstream.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         var headerIsOut = false
         do {
-            let response = try await http.streamOverIPv4(upstream)
+            let response = try await http.stream(upstream, overIPv4: true)
             headerIsOut = true
             if response.head.statusCode >= 400 {
                 serverLog.error("HTTP \(response.head.statusCode) for \(url.logDescription, privacy: .public)")
@@ -83,22 +83,5 @@ final class IPv4StreamServer: StreamHelper {
             guard !headerIsOut else { return }
             try? await connection.send(Data(LoopbackHTTPResponse.badGateway.utf8))
         }
-    }
-}
-
-extension NWConnection {
-    fileprivate func send(_ data: Data) async throws {
-        try await withCheckedThrowingContinuation { (sent: CheckedContinuation<Void, any Error>) in
-            send(
-                content: data,
-                completion: .contentProcessed { error in
-                    if let error { sent.resume(throwing: error) } else { sent.resume() }
-                })
-        }
-    }
-
-    /// Closes the connection once everything sent is out.
-    fileprivate func finish() {
-        send(content: nil, isComplete: true, completion: .contentProcessed { _ in self.cancel() })
     }
 }

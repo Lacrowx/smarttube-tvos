@@ -40,7 +40,7 @@ extension PlaybackViewModel {
             for: session, cached: cached, info: info, tracking: tracking, sponsorCached: sponsorCached)
     }
 
-    var webMRemuxServer: WebMRemuxServer? { session.stream?.helper as? WebMRemuxServer }
+    var trackServer: TrackServer? { session.stream?.helper as? TrackServer }
     var av1PlaylistLoader: InMemoryPlaylistLoader? { session.stream?.helper as? InMemoryPlaylistLoader }
 
     var playsAfterQualityChange: Bool {

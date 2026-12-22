@@ -121,7 +121,7 @@ extension CurrentQueueStoreSharedSuites {
             #expect(
                 await player.playerRequests(for: videoId).sorted()
                     == ["TVSignIn \(videoId)", "VisionOS \(videoId)", "iOS \(videoId)"])
-            #expect(vm.webMRemuxServer == nil)
+            #expect(vm.trackServer == nil)
             #expect(!vm.isLoading)
             vm.close()
         }

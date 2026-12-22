@@ -7,8 +7,8 @@ enum PlaybackTuning {
     /// How long a video whose stereo streams are ready waits for the TV sign-in's answer with its
     /// surround sound (about 2 s later at a cold start).
     static let surroundSoundDeadline: Duration = .seconds(5)
-    /// Overall time for one WebM remux download (a header, the audio index or a segment).
-    static let remuxFetchDeadline: Duration = .seconds(20)
+    /// Overall time until a stream server answers for a part of a file, retries included.
+    static let fileRequestDeadline: Duration = .seconds(20)
     /// How long a new item may stay neither ready nor failed before its route gives up.
     static let itemStatusTimeout: Duration = .seconds(30)
     /// How long the fallback cascade may go on asking sources: each of its attempts can wait out
