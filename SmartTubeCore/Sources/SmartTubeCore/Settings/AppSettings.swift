@@ -20,6 +20,8 @@ public struct AppSettings: Codable, Equatable {
     /// Channel ID → speed picked in the player for that channel. Only speeds that differ from
     /// `playbackSpeed` are kept (see `ChannelPlaybackSpeed`).
     public var channelPlaybackSpeeds: [String: Double]
+    /// Channel ID → name of the channels in `channelPlaybackSpeeds`, for their list in Settings.
+    public var channelPlaybackSpeedNames: [String: String]
     /// Seconds before the player controls auto-hide after the last interaction.
     /// Mirrors Android's `PlayerData.controlsHideTimeoutMs`. Default: 4.
     public var controlsHideTimeout: Int
@@ -311,6 +313,7 @@ public struct AppSettings: Codable, Equatable {
         playbackSpeed = 1.0
         rememberSpeedPerChannel = true
         channelPlaybackSpeeds = [:]
+        channelPlaybackSpeedNames = [:]
         controlsHideTimeout = 4
         whenVideoEnds = .playNext
         keepUpWithLive = false

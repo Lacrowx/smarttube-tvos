@@ -61,7 +61,10 @@ final class PhonePageAnswers {
 
     private func settingsResponse(to request: PhoneHTTPRequest) async -> PhoneHTTPResponse {
         switch (request.method, request.path) {
-        case ("GET", "/api/settings"): return .json(PhoneSettings(settings.settings))
+        case ("GET", "/api/settings"):
+            // Not awaited: the page shows them the next time.
+            Task { [settings, api] in await settings.fetchMissingSpeedChannelNames(from: api) }
+            return .json(PhoneSettings(settings.settings))
         case ("POST", "/api/settings"):
             guard let change = try? JSONDecoder().decode(PhoneSettingsChange.self, from: request.body) else {
                 return .badRequest
@@ -118,13 +121,9 @@ final class PhonePageAnswers {
         guard let viewModel = players.last(where: { $0.viewModel != nil })?.viewModel,
             let video = viewModel.currentVideo
         else { return NowPlaying() }
-        // Some player answers leave it out.
-        let channel = [viewModel.playerInfo?.video.channelTitle, video.channelTitle].compactMap(\.self).first {
-            !$0.isEmpty
-        }
         return NowPlaying(
             videoId: video.id, title: viewModel.displayTitle.isEmpty ? video.title : viewModel.displayTitle,
-            channel: channel, isLive: viewModel.playerInfo?.isLiveNow ?? video.isLive)
+            channel: viewModel.currentChannelTitle, isLive: viewModel.playerInfo?.isLiveNow ?? video.isLive)
     }
 
     private func comments(_ query: [String: String]) async -> PhoneHTTPResponse {

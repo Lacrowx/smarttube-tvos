@@ -48,7 +48,8 @@ enum SettingsRoute: Hashable {
     case addSidebarEntry(OwnRowKind)
     case channelSwitcher
     case blockedChannels
-    case excludedChannels
+    /// From the page of the category.
+    case channelSettings(SettingsView.TVCategory)
     case choice(SettingsChoicePage)
 }
 
@@ -180,6 +181,11 @@ extension SettingsView {
     var homeLayoutLink: some View {
         NavigationLink("Home Layout", value: SettingsRoute.homeLayout)
             .accessibilityIdentifier(AccessibilityID.settingsHomeLayoutLink)
+    }
+
+    func channelSettingsLink(from category: TVCategory) -> some View {
+        NavigationLink("Channel Settings", value: SettingsRoute.channelSettings(category))
+            .accessibilityIdentifier(AccessibilityID.settingsChannelSettingsLink)
     }
 
     var sidebarLink: some View {

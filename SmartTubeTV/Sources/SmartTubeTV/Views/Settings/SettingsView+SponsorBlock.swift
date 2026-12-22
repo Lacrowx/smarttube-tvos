@@ -54,11 +54,7 @@ extension SettingsView {
                     if seconds == 0 { Text("Off") } else { Text("\(Int(seconds))s") }
                 }
 
-                NavigationLink(
-                    "Excluded Channels (\(store.settings.sponsorBlockExcludedChannels.count))",
-                    value: SettingsRoute.excludedChannels
-                )
-                .accessibilityIdentifier("settings.sponsorBlockExcludedChannels")
+                channelSettingsLink(from: .sponsorBlock)
             }
         } header: {
             Text("SponsorBlock")

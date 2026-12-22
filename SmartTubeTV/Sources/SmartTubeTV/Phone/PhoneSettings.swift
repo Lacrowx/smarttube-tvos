@@ -62,9 +62,13 @@ struct PhoneSettings: Encodable {
         channelLists = PhoneSettingsChange.ChannelList.allCases.map { list in
             ChannelList(
                 list: list, title: list.title,
-                channels: settings[keyPath: list.channels]
+                channels: list.channels(in: settings)
                     .sorted { $0.value.localizedCompare($1.value) == .orderedAscending }
-                    .map { .init(id: $0.key, title: $0.value.isEmpty ? $0.key : $0.value) })
+                    .map {
+                        let title = $0.value.isEmpty ? $0.key : $0.value
+                        let speed = list == .speeds ? settings.channelPlaybackSpeeds[$0.key] : nil
+                        return .init(id: $0.key, title: speed.map { "\(title) · \(playbackSpeedLabel($0))" } ?? title)
+                    })
         }
     }
 }
@@ -93,19 +97,29 @@ private extension HomeRowSource {
 /// What the phone page asks to change.
 enum PhoneSettingsChange: Decodable {
     enum ChannelList: String, Codable, CaseIterable {
-        case blocked, excluded
+        case speeds, blocked, excluded
 
         var title: String {
             switch self {
+            case .speeds: String(localized: "Remembered Speeds")
             case .blocked: String(localized: "Blocked Channels")
-            case .excluded: String(localized: "Excluded Channels")
+            case .excluded: String(localized: "Excluded from SponsorBlock")
             }
         }
 
-        var channels: WritableKeyPath<AppSettings, [String: String]> {
+        func channels(in settings: AppSettings) -> [String: String] {
             switch self {
-            case .blocked: \.blockedChannels
-            case .excluded: \.sponsorBlockExcludedChannels
+            case .speeds: settings.channelsWithSpeed
+            case .blocked: settings.blockedChannels
+            case .excluded: settings.sponsorBlockExcludedChannels
+            }
+        }
+
+        func remove(_ channelId: String, from settings: inout AppSettings) {
+            switch self {
+            case .speeds: settings.forgetPlaybackSpeed(ofChannel: channelId)
+            case .blocked: settings.blockedChannels.removeValue(forKey: channelId)
+            case .excluded: settings.sponsorBlockExcludedChannels.removeValue(forKey: channelId)
             }
         }
     }
@@ -175,7 +189,7 @@ enum PhoneSettingsChange: Decodable {
             let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !query.isEmpty else { return }
             settings.setOnHome(true, .topic(query, order: order, period: period))
-        case .removeChannel(let list, let id): settings[keyPath: list.channels].removeValue(forKey: id)
+        case .removeChannel(let list, let id): list.remove(id, from: &settings)
         case .reset: return
         }
     }

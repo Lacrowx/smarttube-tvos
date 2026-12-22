@@ -311,6 +311,7 @@ enum AccessibilityID {
     static let settingsSendToDevice = "settings.sendToDevice"
     static let phoneCode = "phone.code"
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
+    static let settingsChannelSettingsLink = "settings.channelSettingsLink"
     static let settingsBlockedChannels = "settings.blockedChannels"
     static let settingsHideAIChannels = "settings.hideAIChannelsToggle"
     static let settingsAIChannelList = "settings.aiChannelListRow"

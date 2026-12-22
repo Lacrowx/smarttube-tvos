@@ -25,6 +25,7 @@ extension AppSettings {
         case playbackSpeed
         case rememberSpeedPerChannel
         case channelPlaybackSpeeds
+        case channelPlaybackSpeedNames
         case controlsHideTimeout
         case whenVideoEnds
         case keepUpWithLive
@@ -89,6 +90,8 @@ extension AppSettings {
             Bool.self, forKey: .rememberSpeedPerChannel, default: defaults.rememberSpeedPerChannel)
         channelPlaybackSpeeds = c.safeDecode(
             [String: Double].self, forKey: .channelPlaybackSpeeds, default: defaults.channelPlaybackSpeeds)
+        channelPlaybackSpeedNames = c.safeDecode(
+            [String: String].self, forKey: .channelPlaybackSpeedNames, default: defaults.channelPlaybackSpeedNames)
         controlsHideTimeout = c.safeDecode(
             Int.self, forKey: .controlsHideTimeout, default: defaults.controlsHideTimeout)
         whenVideoEnds = Self.whenVideoEnds(in: c, of: decoder)

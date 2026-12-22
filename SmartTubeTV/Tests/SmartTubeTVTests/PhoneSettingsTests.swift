@@ -41,7 +41,7 @@ struct PhoneSettingsTests {
         "tvHomeLayout", "tvSidebarLayout", "blockedChannels", "sponsorBlockExcludedChannels",
         "settingsPINHash", "phonePageEnabled",
         "audioOnlyMode", "preferredCaptionLanguage", "queueShuffleEnabled", "channelPlaybackSpeeds",
-        "controlsHideTimeout",
+        "channelPlaybackSpeedNames", "controlsHideTimeout",
     ]
 
     @Test("Every setting is on the phone page, but those that have a reason not to be")
@@ -196,9 +196,24 @@ struct PhoneSettingsTests {
     func blockedChannels() throws {
         var settings = AppSettings()
         settings.blockedChannels = ["UC1": "Beta", "UC2": "Alpha"]
-        #expect(PhoneSettings(settings).channelLists.first?.channels.map(\.title) == ["Alpha", "Beta"])
+        #expect(
+            PhoneSettings(settings).channelLists.first { $0.list == .blocked }?.channels.map(\.title) == [
+                "Alpha", "Beta",
+            ])
         try change(#"{"removeChannel":{"list":"blocked","id":"UC1"}}"#, &settings)
         #expect(settings.blockedChannels == ["UC2": "Alpha"])
+    }
+
+    @Test("A channel's remembered speed can be forgotten")
+    func channelSpeeds() throws {
+        var settings = AppSettings()
+        settings.channelPlaybackSpeeds = ["UC1": 1.25, "UC2": 2]
+        settings.channelPlaybackSpeedNames = ["UC1": "One"]
+        let list = PhoneSettings(settings).channelLists.first { $0.list == .speeds }
+        #expect(list?.channels.map(\.title) == ["UC2 · 2×", "One · \(1.25.formatted())×"])
+        try change(#"{"removeChannel":{"list":"speeds","id":"UC1"}}"#, &settings)
+        #expect(settings.channelPlaybackSpeeds == ["UC2": 2])
+        #expect(settings.channelPlaybackSpeedNames.isEmpty)
     }
 
     @Test("A reset from the phone leaves the phone page as it is", arguments: [true, false])

@@ -92,7 +92,8 @@ public final class PlaybackViewModel {
     @ObservationIgnored var speedMenuPick: Double?
     /// Saves the per-channel speeds after the user picks a speed (the settings store's copy;
     /// `settings` here is the view model's own).
-    @ObservationIgnored var saveChannelPlaybackSpeeds: (@MainActor ([String: Double]) -> Void)?
+    @ObservationIgnored var saveChannelPlaybackSpeeds:
+        (@MainActor (_ speeds: [String: Double], _ names: [String: String]) -> Void)?
     /// Takes the player out of Apple's player view (set by that view).
     @ObservationIgnored var detachPlayerView: (@MainActor () -> Void)?
     /// Captures `isPlaying` at the start of an audio interruption so playback can be

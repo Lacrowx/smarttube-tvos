@@ -68,6 +68,7 @@ extension SettingsView {
             // A speed picked in the player is kept for the video's channel.
             Toggle("Remember Speed per Channel", isOn: $store.settings.rememberSpeedPerChannel)
                 .accessibilityIdentifier(AccessibilityID.settingsRememberSpeedPerChannel)
+            channelSettingsLink(from: .player)
         }
     }
 

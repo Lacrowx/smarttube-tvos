@@ -92,7 +92,7 @@ extension PhoneSetting {
     private static var speed: [PhoneSetting] {
         [
             choice("Playback Speed", \.playbackSpeed, options: AppSettings.availableSpeeds) {
-                $0 == 1 ? String(localized: "Normal") : "\($0.formatted())×"
+                $0 == 1 ? String(localized: "Normal") : playbackSpeedLabel($0)
             },
             toggle("Remember Speed per Channel", \.rememberSpeedPerChannel),
         ]

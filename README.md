@@ -79,6 +79,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
   off until you turn on Phone Page in Settings › Phone; the QR code is there and in the player's controls
 - Parental controls: a PIN for Settings
 - Theme, accent color and card size
+- Channel Settings lists the speeds remembered per channel and the channels SponsorBlock leaves alone
 - A default quality, video codec and audio language
 
 </details>

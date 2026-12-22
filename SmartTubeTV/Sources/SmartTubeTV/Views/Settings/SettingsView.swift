@@ -77,14 +77,7 @@ public struct SettingsView: View {
                 channels: $store.settings.blockedChannels
             )
             .environment(\.settingsCategory, .homeAndFeeds)
-        case .excludedChannels:
-            ChannelListSettingsView(
-                title: "Excluded Channels", emptyTitle: "No Excluded Channels",
-                emptyDescription: "Open a channel and select \u{201C}Skip Sponsors: On\u{201D} to add it here.",
-                emptySymbol: AppSymbol.unsubscribe, footer: "Select a channel to skip sponsors on it again.",
-                channels: $store.settings.sponsorBlockExcludedChannels
-            )
-            .environment(\.settingsCategory, .sponsorBlock)
+        case .channelSettings(let category): ChannelSettingsView().environment(\.settingsCategory, category)
         }
     }
 

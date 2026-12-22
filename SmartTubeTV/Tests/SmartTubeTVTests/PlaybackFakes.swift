@@ -36,6 +36,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     private var searchVideos: [Video] = []
     private var watchPageEndCards: [EndCard] = []
     private var nextInfo: NextInfo?
+    private var channels: [String: Channel] = [:]
     private var heldKeys: Set<String> = []
     private var held: [String: CheckedContinuation<Void, Never>] = [:]
     private var arrivalWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
@@ -51,6 +52,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func answerSearch(with videos: [Video]) { searchVideos = videos }
 
     func answerEndCards(with cards: [EndCard]) { watchPageEndCards = cards }
+
+    func answerChannel(with channel: Channel) { channels[channel.id] = channel }
 
     func answerNext(with info: NextInfo) { nextInfo = info }
 
@@ -138,7 +141,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func unsubscribe(channelId: String) {}
     func fetchChannelThumbnailURL(channelId: String) -> URL? { nil }
     func fetchChannel(channelId: String) throws -> (channel: Channel, videos: VideoGroup) {
-        throw APIError.unavailable("feed")
+        guard let channel = channels[channelId] else { throw APIError.unavailable("feed") }
+        return (channel, VideoGroup(title: channel.title, videos: []))
     }
     func fetchChannelVideos(channelId: String, continuationToken: String?) throws -> VideoGroup {
         throw APIError.unavailable("feed")

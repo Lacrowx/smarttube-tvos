@@ -118,5 +118,5 @@ struct TVNativePlayerActions {
     /// A playlist or channel from an end card.
     var openPage: (PlayerPage) -> Void
     /// Settings › Remember Speed per Channel: saves the speeds after a pick in the speed menu.
-    var saveChannelPlaybackSpeeds: @MainActor ([String: Double]) -> Void
+    var saveChannelPlaybackSpeeds: @MainActor (_ speeds: [String: Double], _ names: [String: String]) -> Void
 }
