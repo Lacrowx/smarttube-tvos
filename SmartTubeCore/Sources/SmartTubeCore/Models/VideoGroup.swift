@@ -151,6 +151,10 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
         Int(label.prefix(while: \.isNumber)).flatMap { $0 > 0 ? $0 : nil } ?? height
     }
 
+    /// Whether it has more pixels than any Apple TV shows. Decoding them costs power and bandwidth, and
+    /// not every Apple TV can.
+    public var exceeds4K: Bool { nominalHeight > 2160 }
+
     public var qualityLabel: String { "\(nominalHeight)p\(fps > 30 ? "\(fps)" : "")" }
 
     /// Whether this is audio AVFoundation plays from an MP4 file: AAC, Dolby Digital or Dolby

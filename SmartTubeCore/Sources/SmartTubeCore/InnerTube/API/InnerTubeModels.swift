@@ -244,7 +244,7 @@ public struct PlayerInfo: Sendable {
         return [preferred ?? 0, language, format.audioChannels ?? 2, format.bitrate ?? 0, isEAC3]
     }
 
-    /// AV1 video-only MP4 formats from `minimumHeight` up to `maximumHeight` (`nil` = no cap),
+    /// AV1 video-only MP4 formats from `minimumHeight` up to `maximumHeight` (`nil` = up to 4K),
     /// one per height (best fps, then bitrate), tallest first — the variant ladder for the
     /// tvOS DASH→HLS AV1 item so AVPlayer can still switch quality with bandwidth. Without
     /// `allowsHDR` the HDR (PQ/HLG) formats are left out before choosing one per height, so an
@@ -252,7 +252,7 @@ public struct PlayerInfo: Sendable {
     public func av1VideoLadder(minimumHeight: Int = 480, maximumHeight: Int?, allowsHDR: Bool = true) -> [VideoFormat] {
         let candidates = formats.filter {
             $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("av01") && $0.url != nil
-                && $0.height >= minimumHeight && $0.height <= (maximumHeight ?? .max)
+                && $0.height >= minimumHeight && $0.height <= (maximumHeight ?? .max) && !$0.exceeds4K
                 && (allowsHDR
                     || DASHToHLS.codecs(fromMimeType: $0.mimeType).map(DASHToHLS.videoRange(fromCodecs:)) == "SDR")
         }

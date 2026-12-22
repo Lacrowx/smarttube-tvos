@@ -55,4 +55,16 @@ struct AV1UHDSelectionTests {
         #expect(ladder.first?.mimeType == av1)
         #expect(playerInfo.av1VideoLadder(maximumHeight: nil).first?.mimeType == hdr)
     }
+
+    @Test("without a cap the ladders end at 4K, whatever the video's shape")
+    func laddersEndAt4K() {
+        let vertical4K = VideoFormat(
+            label: "2160p", width: 2160, height: 3840, fps: 30, mimeType: av1,
+            url: URL(string: "https://example.invalid/vertical"))
+        let playerInfo = info([
+            format(4320, av1), vertical4K, format(1440, av1), format(4320, vp9), format(2160, vp9),
+        ])
+        #expect(playerInfo.av1VideoLadder(maximumHeight: nil).map(\.height) == [3840, 1440])
+        #expect(playerInfo.vp9VideoLadder(hdr: false, maximumHeight: nil).map(\.height) == [2160])
+    }
 }
