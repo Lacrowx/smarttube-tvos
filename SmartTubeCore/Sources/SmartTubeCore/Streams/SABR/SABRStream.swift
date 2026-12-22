@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A video's files as YouTube serves them to its own apps: without an address for each file, only one
 /// that is asked for media by POST. YouTube's apps report what they have buffered there and get what they
@@ -47,11 +48,24 @@ public struct SABRStream: Sendable {
         case segment(Segment)
     }
 
-    public var url: URL
     public let formats: [Format]
     let client: SABRClient
     /// Opaque; passed on from the player answer.
     let configuration: Data
+    /// Shared by the stream's copies, so that a move counts for all its files.
+    private let address: OSAllocatedUnfairLock<URL>
+
+    init(url: URL, formats: [Format], client: SABRClient, configuration: Data) {
+        address = OSAllocatedUnfairLock(initialState: url)
+        self.formats = formats
+        self.client = client
+        self.configuration = configuration
+    }
+
+    public var url: URL { address.withLock { $0 } }
+
+    /// Every request from now on goes to `url`.
+    public func move(to url: URL) { address.withLock { $0 = url } }
 }
 
 /// The app a stream was issued to. Its requests have to name the same one.

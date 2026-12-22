@@ -51,6 +51,43 @@ struct SABRFileTests {
         #expect(http.requests.map(\.request.url?.path) == ["/sabr", "/new"])
     }
 
+    @Test("Once a stream has moved, the rest of it and its other files are asked for at the new address")
+    func staysMoved() async throws {
+        let http = SABRServer([
+            .parts([SABRServer.move(to: "https://example.invalid/new")]), .media(media), .media(media), .media(media),
+        ])
+        let stream = SABRStream.scripted([SABRStream.format(1, height: 1080, Self.h264)])
+        let file = SABRFile(stream: stream, format: stream.formats[0], http: http, overIPv4: false)
+        let other = SABRFile(
+            stream: stream, format: SABRStream.format(2, height: 720, Self.h264), http: http, overIPv4: false)
+        for file in [file, file, other] { #expect(try await firstSegment(of: file) == media) }
+        #expect(http.requests.map(\.request.url?.path) == ["/sabr", "/new", "/new", "/new"])
+    }
+
+    @Test("A connection lost after the end of a segment costs nothing, but a file's header has to come whole")
+    func lostAfterTheEnd() async throws {
+        let http = SABRServer([.media(media, losesConnection: true)])
+        #expect(try await firstSegment(of: file(http)) == media)
+        #expect(http.requests.count == 1)
+
+        let format = SABRStream.format(1, height: 1080, Self.h264)
+        let header = SABRServer([.header(media, losesConnection: true)])
+        header.serve(header: media, of: format)
+        #expect(try await file(header, format).header() == media)
+        #expect(header.requests.count == 2)
+    }
+
+    @Test("A segment of another length than the file's index lists isn't passed on")
+    func wrongLength() async throws {
+        let http = SABRServer([.media(media)])
+        let segment = SABRStream.Segment(number: 1, startMs: 0, durationMs: 5000)
+        let segments = SABRSegments(file: file(http), segments: [segment], lengths: [media.count + 1])
+        var received = Data()
+        await #expect(throws: URLError(.badServerResponse)) { try await segments.deliver(0) { received += $0 } }
+        #expect(received.isEmpty)
+        #expect(http.requests.count == 1)
+    }
+
     @Test("Asks again after the wait YouTube names, but not forever")
     func pauses() async throws {
         let pause = SABRServer.Answer.parts([SABRServer.pause(milliseconds: 1)])

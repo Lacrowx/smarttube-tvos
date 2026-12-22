@@ -9,6 +9,8 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
         /// The first `sent` bytes of a piece with `media`, all of them by default. An answer with
         /// `losesConnection` ends in an error.
         case media(Data, sent: Int? = nil, losesConnection: Bool = false)
+        /// The header of the file, then an error with `losesConnection`.
+        case header(Data, losesConnection: Bool)
         case parts([(type: Int, payload: Data)])
         case refused(status: Int)
     }
@@ -27,6 +29,7 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
     private var script: [Answer]
     private var headers: [Int: Data] = [:]
     private var stopping: Set<URL> = []
+    private var hanging: Set<Int> = []
     private var received: [(request: URLRequest, overIPv4: Bool)] = []
 
     init(_ script: [Answer] = []) { self.script = script }
@@ -35,6 +38,9 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
 
     func serve(header: Data, of format: SABRStream.Format) { lock.withLock { headers[format.id.itag] = header } }
 
+    /// Requests for `format` are never answered.
+    func hang(_ format: SABRStream.Format) { lock.withLock { _ = hanging.insert(format.id.itag) } }
+
     /// The streams at `address` ask for an attestation.
     func stopAfterAMinute(_ address: URL) { lock.withLock { _ = stopping.insert(address) } }
 
@@ -42,13 +48,17 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
         throw URLError(.unsupportedURL)
     }
 
-    func stream(_ request: URLRequest, overIPv4: Bool) throws -> StreamedResponse {
+    func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse {
         guard let url = request.url, let asked = request.httpBody.flatMap(ProtobufMessage.init),
             let id = asked.message(17) ?? asked.message(16), let itag = id.number(1)
         else { throw URLError(.badURL) }
         let answer = lock.withLock {
             received.append((request, overIPv4))
             return script.isEmpty ? nil : script.removeFirst()
+        }
+        if lock.withLock({ hanging.contains(itag) }) {
+            for await _ in AsyncStream<Void>.makeStream().stream {}
+            throw CancellationError()
         }
         let isScripted = answer != nil
         let (header, asksForAttestation) = lock.withLock { (headers[itag], stopping.contains(url)) }
@@ -60,6 +70,9 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
         case .media(let media, let sent, let losesConnection):
             let segment = isScripted ? 1 : nil
             parts = Self.media(media, sent: sent ?? media.count, segment: segment, of: id)
+            error = losesConnection ? URLError(.networkConnectionLost) : nil
+        case .header(let header, let losesConnection):
+            parts = Self.media(header, sent: header.count, segment: nil, of: id)
             error = losesConnection ? URLError(.networkConnectionLost) : nil
         }
         if asksForAttestation { parts.append(Self.protection(2)) }

@@ -1,5 +1,8 @@
 import Foundation
 import SmartTubeCore
+import os
+
+private let fileLog = Logger(subsystem: appSubsystem, category: "SABRFile")
 
 /// A file of a `SABRStream`: its header, and its segments one at a time.
 struct SABRFile: Sendable {
@@ -21,9 +24,11 @@ struct SABRFile: Sendable {
 
     /// Passes on the bytes of `piece` while they arrive, and returns the answer they came with. An answer without
     /// all of them is replaced: the next one goes on where that one ended.
+    /// - Parameter length: how many bytes `piece` has to have, where that is known.
     @discardableResult
-    func deliver(_ piece: SABRStream.Piece, to receive: (Data) async throws -> Void) async throws -> SABRAnswer {
-        var stream = stream
+    func deliver(
+        _ piece: SABRStream.Piece, length: Int? = nil, to receive: (Data) async throws -> Void
+    ) async throws -> SABRAnswer {
         var passedOn = 0
         var retries = 0
         while true {
@@ -31,7 +36,7 @@ struct SABRFile: Sendable {
             let failure: any Error
             do {
                 var answer = SABRAnswer(to: piece, of: format)
-                guard try await !pass(piece, of: stream, through: &answer, from: &passedOn, to: receive) else {
+                guard try await !pass(piece, of: length, through: &answer, from: &passedOn, to: receive) else {
                     return answer
                 }
                 failure = passedOn > before ? URLError(.networkConnectionLost) : answer.refusal
@@ -41,7 +46,7 @@ struct SABRFile: Sendable {
             try Task.checkCancellation()
             retries = passedOn > before ? 0 : retries + 1
             guard retries <= Self.maximumRetries, let pause = pause(after: failure) else { throw failure }
-            if case SABRAnswer.Refusal.movedTo(let address) = failure { stream.url = address }
+            if case SABRAnswer.Refusal.movedTo(let address) = failure { stream.move(to: address) }
             try await Task.sleep(for: pause)
         }
     }
@@ -49,7 +54,7 @@ struct SABRFile: Sendable {
     /// Sends one request. Returns whether `piece` was complete.
     /// - Parameter passedOn: how many of its bytes `receive` has already got.
     private func pass(
-        _ piece: SABRStream.Piece, of stream: SABRStream, through answer: inout SABRAnswer, from passedOn: inout Int,
+        _ piece: SABRStream.Piece, of length: Int?, through answer: inout SABRAnswer, from passedOn: inout Int,
         to receive: (Data) async throws -> Void
     ) async throws -> Bool {
         var request = stream.request(for: piece, of: format)
@@ -60,19 +65,29 @@ struct SABRFile: Sendable {
         }
         var arrived = 0
         var isComplete = false
-        for try await data in response.body {
-            for media in answer.media(in: data) {
-                switch media {
-                case .begins: arrived = 0
-                case .bytes(let bytes):
-                    let new = bytes.dropFirst(passedOn - arrived)
-                    arrived += bytes.count
-                    guard !new.isEmpty else { continue }
-                    try await receive(new)
-                    passedOn += new.count
-                case .ends: isComplete = true
+        do {
+            for try await data in response.body {
+                for media in answer.media(in: data) {
+                    switch media {
+                    case .begins(let announced):
+                        guard announced == length ?? announced else {
+                            fileLog.error("a segment of \(announced) bytes, expected \(length ?? 0)")
+                            throw URLError(.badServerResponse)
+                        }
+                        arrived = 0
+                    case .bytes(let bytes):
+                        let new = bytes.dropFirst(passedOn - arrived)
+                        arrived += bytes.count
+                        guard !new.isEmpty else { continue }
+                        try await receive(new)
+                        passedOn += new.count
+                    case .ends: isComplete = true
+                    }
                 }
             }
+        } catch  where isComplete && piece != .header {
+            // Nothing of the segment is missing. A header's answer has to be whole: what follows says whether the
+            // stream will ask for an attestation.
         }
         return isComplete
     }
@@ -97,7 +112,7 @@ struct SABRSegments: SegmentSource {
     let lengths: [Int]
 
     func deliver(_ number: Int, to receive: (Data) async throws -> Void) async throws {
-        try await file.deliver(.segment(segments[number]), to: receive)
+        try await file.deliver(.segment(segments[number]), length: lengths[number], to: receive)
     }
 }
 
