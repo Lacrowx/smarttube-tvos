@@ -155,31 +155,3 @@ public struct SearchFilter: Sendable, Equatable {
         return outer.base64EncodedString()
     }
 }
-
-// MARK: - Protobuf encoding helpers (minimal, private to this file)
-
-private extension Data {
-    /// Encode a varint tag + varint value: `(fieldNumber << 3) | 0`, then the value.
-    mutating func appendVarintField(fieldNumber: Int, value: Int) {
-        appendVarint(UInt64((fieldNumber << 3) | 0))
-        appendVarint(UInt64(value))
-    }
-
-    /// Encode a length-delimited tag + embedded bytes: `(fieldNumber << 3) | 2`, length, bytes.
-    mutating func appendLenField(fieldNumber: Int, value: Data) {
-        appendVarint(UInt64((fieldNumber << 3) | 2))
-        appendVarint(UInt64(value.count))
-        append(value)
-    }
-
-    /// Append a base-128 (LEB128) varint.
-    mutating func appendVarint(_ value: UInt64) {
-        var v = value
-        repeat {
-            var byte = UInt8(v & 0x7F)
-            v >>= 7
-            if v != 0 { byte |= 0x80 }
-            append(byte)
-        } while v != 0
-    }
-}

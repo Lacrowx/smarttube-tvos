@@ -151,6 +151,11 @@ public struct PlayerInfo: Sendable {
     public let endCards: [EndCard]
     /// `video.isLive` is also true for the recording of a stream that has ended.
     public var isLiveNow = false
+    /// Where `formats` come from when they have no addresses.
+    public private(set) var sabr: SABRStream?
+
+    /// Whether the player gets at the file.
+    func canLoad(_ format: VideoFormat) -> Bool { format.url != nil || sabr != nil }
 
     /// HLS if present, else a muxed MP4.
     public var preferredStreamURL: URL? {
@@ -202,7 +207,7 @@ public struct PlayerInfo: Sendable {
     public func bestAdaptiveAudioFormat(
         upToChannels maximumChannels: Int, preferredLanguage: String? = nil
     ) -> VideoFormat? {
-        let playable = formats.filter { $0.isPlayableAudio && $0.url != nil }
+        let playable = formats.filter { $0.isPlayableAudio && canLoad($0) }
         let fitting = playable.filter { ($0.audioChannels ?? 2) <= maximumChannels }
         return (fitting.isEmpty ? playable : fitting).max {
             Self.audioRank($0, preferredLanguage).lexicographicallyPrecedes(Self.audioRank($1, preferredLanguage))
@@ -251,12 +256,26 @@ public struct PlayerInfo: Sendable {
     /// SDR display keeps the SDR format of a height that also has an HDR one.
     public func av1VideoLadder(minimumHeight: Int = 480, maximumHeight: Int?, allowsHDR: Bool = true) -> [VideoFormat] {
         let candidates = formats.filter {
-            $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("av01") && $0.url != nil
+            $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("av01") && canLoad($0)
                 && $0.height >= minimumHeight && $0.height <= (maximumHeight ?? .max) && !$0.exceeds4K
                 && (allowsHDR
                     || DASHToHLS.codecs(fromMimeType: $0.mimeType).map(DASHToHLS.videoRange(fromCodecs:)) == "SDR")
         }
-        return Dictionary(grouping: candidates, by: \.height).values
+        return Self.bestPerHeight(candidates)
+    }
+
+    /// H.264 video-only MP4 formats up to `maximumHeight` (`nil` = any), chosen and sorted in the same way. Every
+    /// video has them, an old one only in 240p.
+    public func h264VideoLadder(minimumHeight: Int = 240, maximumHeight: Int?) -> [VideoFormat] {
+        Self.bestPerHeight(
+            formats.filter {
+                $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("avc1") && !$0.mimeType.contains(", ")
+                    && canLoad($0) && $0.height >= minimumHeight && $0.height <= (maximumHeight ?? .max)
+            })
+    }
+
+    static func bestPerHeight(_ formats: [VideoFormat]) -> [VideoFormat] {
+        Dictionary(grouping: formats, by: \.height).values
             .compactMap { group in group.max { ($0.fps, $0.bitrate ?? 0) < ($1.fps, $1.bitrate ?? 0) } }
             .sorted { $0.height > $1.height }
     }
@@ -344,5 +363,17 @@ public enum APIError: LocalizedError {
 extension Array {
     subscript(safe index: Int) -> Element? {
         indices.contains(index) ? self[index] : nil
+    }
+}
+
+extension PlayerInfo {
+    init(
+        video: Video, sabr: SABRStream, captionTracks: [CaptionTrack], trackingURLs: PlaybackTrackingURLs?,
+        endCards: [EndCard]
+    ) {
+        self.init(
+            video: video, formats: sabr.formats.map(\.description), hlsURL: nil, dashURL: nil,
+            captionTracks: captionTracks, trackingURLs: trackingURLs, endCards: endCards)
+        self.sabr = sabr
     }
 }

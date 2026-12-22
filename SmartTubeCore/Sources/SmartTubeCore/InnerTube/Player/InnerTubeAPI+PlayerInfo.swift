@@ -15,21 +15,30 @@ extension InnerTubeAPI {
         }
     }
 
+    /// The answer with its `sabr` stream, whose files have no addresses of their own. Throws `missingStreamURLs`
+    /// when there is none.
+    public func fetchSABRInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo {
+        let info = try await requestPlayerInfo(videoId: videoId, client: client, sabrClient: SABRClient(client))
+        guard info.sabr != nil else { throw APIError.missingStreamURLs }
+        return info
+    }
+
     /// Asks in the session the app has, read once, so a session change doesn't mix two in a request.
     private func requestPlayerInfo(
-        videoId: String, client: PlayerClient, in session: WatchPageSession? = nil
+        videoId: String, client: PlayerClient, in session: WatchPageSession? = nil, sabrClient: SABRClient? = nil
     ) async throws -> PlayerInfo {
         guard !client.isSignedIn else {
             return try await sendPlayerRequest(videoId: videoId, client: client, visitorData: nil)
         }
         let visitorData = client.wantsHTML5 ? (session ?? playerSession)?.visitorData ?? homeVisitorData : nil
         return try await withIPv4Fallback {
-            try await sendPlayerRequest(videoId: videoId, client: client, visitorData: visitorData)
+            try await sendPlayerRequest(
+                videoId: videoId, client: client, visitorData: visitorData, sabrClient: sabrClient)
         }
     }
 
     private func sendPlayerRequest(
-        videoId: String, client: PlayerClient, visitorData: String?
+        videoId: String, client: PlayerClient, visitorData: String?, sabrClient: SABRClient? = nil
     ) async throws -> PlayerInfo {
         // androidVR sends the timestamp when it is known, but plays without it.
         let timestamp = client == .androidVR ? await fetchSignatureTimestampIfNeeded() : client.signatureTimestamp
@@ -38,7 +47,8 @@ extension InnerTubeAPI {
             signatureTimestamp: timestamp)
         let data = try await send(profile: client.profile, endpoint: "player", body: body, visitorData: visitorData)
         return try await parsed(data) {
-            try self.parsePlayerInfo(from: $0, videoId: videoId, acceptsSignatureCipher: client.isSignedIn)
+            try self.parsePlayerInfo(
+                from: $0, videoId: videoId, acceptsSignatureCipher: client.isSignedIn, sabrClient: sabrClient)
         }
     }
 

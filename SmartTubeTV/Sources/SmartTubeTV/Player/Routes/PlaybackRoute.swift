@@ -15,6 +15,8 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         case av1(tvSignIn: TVSignInUse?)
         /// The TV sign-in's VP9 WebM files, rewrapped by the local `TrackServer`.
         case webM(hdr: Bool, tvSignIn: TVSignInUse)
+        /// A client's files over `SABRStream`, served by the local `TrackServer`.
+        case sabr(FallbackSource)
     }
 
     /// Why the TV sign-in's files play rather than another client's.
@@ -40,6 +42,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         case .av1: StreamAttempt(.visionOS, .firstChoice, .av1).description
         case .webM(let hdr, tvSignIn: .surroundSound): hdr ? "TVSignIn/VP9 HDR surround" : "TVSignIn/VP9 surround"
         case .webM(let hdr, _): hdr ? "TVSignIn/VP9 HDR" : "TVSignIn/VP9"
+        case .sabr(let source): "\(source.profile.name)/SABR"
         }
     }
 
@@ -50,12 +53,12 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
     }
 
     /// The client whose answer's files the stream plays, where another client could replace
-    /// it: the attempt's client, or VisionOS for its AV1 files.
+    /// it: the attempt's client, or VisionOS for its AV1 files. SABR has its own order of clients.
     var answeringSource: FallbackSource? {
         switch stream {
         case .attempt(let attempt): attempt.source
         case .av1(tvSignIn: nil): .visionOS
-        case .regular, .av1, .webM: nil
+        case .regular, .av1, .webM, .sabr: nil
         }
     }
 
@@ -63,7 +66,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
     var playsSurroundSound: Bool {
         switch stream {
         case .av1(tvSignIn: .surroundSound), .webM(_, tvSignIn: .surroundSound): true
-        case .regular, .attempt, .av1, .webM: false
+        case .regular, .attempt, .av1, .webM, .sabr: false
         }
     }
 
@@ -80,7 +83,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
     /// reloading (a reload only accepts MP4 or YouTube's HLS).
     var capsQualityInPlace: Bool {
         switch stream {
-        case .av1, .webM: true
+        case .av1, .webM, .sabr: true
         case .regular, .attempt: false
         }
     }
@@ -91,7 +94,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         return false
     }
 
-    /// Whether the local `TrackServer` serves the stream.
+    /// Whether the local `TrackServer` serves files that have an address each.
     var isLocallyServed: Bool {
         if case .webM = stream { return true }
         return false

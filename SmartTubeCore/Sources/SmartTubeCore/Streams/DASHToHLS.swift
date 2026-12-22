@@ -199,6 +199,16 @@ public enum DASHToHLS {
         exact.flatMap { abs($0 - Double(declared)) < 0.5 ? $0 : nil } ?? Double(declared)
     }
 
+    /// The same where the file's fragments aren't there yet: each of its segments has a whole number of frames.
+    public static func frameRate(declared: Int, segmentDurations: [Double]) -> Double {
+        func distanceFromWholeFrames(at rate: Double) -> Double {
+            segmentDurations.reduce(0) { $0 + abs($1 * rate - ($1 * rate).rounded()) }
+        }
+        let rate = Double(declared)
+        let broadcastRate = rate * 1000 / 1001
+        return distanceFromWholeFrames(at: broadcastRate) < distanceFromWholeFrames(at: rate) ? broadcastRate : rate
+    }
+
     /// HLS `FRAME-RATE`: at most three decimals, none for a whole number.
     public static func frameRateText(_ frameRate: Double) -> String {
         frameRate == frameRate.rounded() ? String(Int(frameRate)) : String(format: "%.3f", frameRate)

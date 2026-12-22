@@ -9,6 +9,8 @@ extension PlaybackViewModel {
     /// Background pre-warming after a cascade start, alongside the second loading phase.
     func startQualityPrefetch(for load: PlaybackSession, info: PlayerInfo) {
         load.work[.prefetch]?.cancel()
+        // SABR's local stream has every quality already.
+        guard info.sabr == nil else { return }
         if info.bestAdaptiveAudioURL == nil {
             load.run(.prefetch, priority: .utility) { [weak self] in
                 await self?.fetchAndCacheAdaptivePlayerInfo(for: load, muxedInfo: info)

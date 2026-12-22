@@ -116,13 +116,19 @@ extension JSONNode {
 
     /// A base64 protobuf, such as a command's `params`: its bytes as text, to look for a string in it.
     var decodedProtobuf: String? {
-        guard let encoded = string?.removingPercentEncoding else { return nil }
-        let base64 =
-            encoded.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-            + String(repeating: "=", count: (4 - encoded.count % 4) % 4)
-        return Data(base64Encoded: base64).flatMap { String(data: $0, encoding: .isoLatin1) }
+        string?.removingPercentEncoding.flatMap(Data.init(base64URL:))
+            .flatMap { String(data: $0, encoding: .isoLatin1) }
     }
 
     /// An author line: the page its first run opens.
     var bylineChannelId: String? { self["runs"].list.first?["navigationEndpoint"].browseId }
+}
+
+extension Data {
+    /// Base64 as YouTube writes it into addresses and answers: URL-safe, often without padding.
+    init?(base64URL text: String) {
+        let unpadded = text.prefix { $0 != "=" }
+        let base64 = unpadded.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        self.init(base64Encoded: base64 + String(repeating: "=", count: (4 - unpadded.count % 4) % 4))
+    }
 }

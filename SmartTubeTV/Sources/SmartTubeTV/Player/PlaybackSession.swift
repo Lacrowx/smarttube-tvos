@@ -198,6 +198,8 @@ final class PlaybackSession {
     /// The clients whose files the CDN kept refusing mid-play, even after a reload with fresh
     /// URLs: the reloads of this load ask the others.
     @ObservationIgnored var refusedSources: Set<FallbackSource> = []
+    /// The clients whose SABR stream failed mid-play: the reloads of this load ask the others first.
+    @ObservationIgnored var sabrSourcesFailedMidPlay: Set<FallbackSource> = []
     /// The video's surround sound failed mid-play once; a second failure sets `refusesSurroundSound`.
     @ObservationIgnored var surroundSoundFailedMidPlay = false
     /// The video's surround sound kept failing mid-play, even after a reload: the reloads of this

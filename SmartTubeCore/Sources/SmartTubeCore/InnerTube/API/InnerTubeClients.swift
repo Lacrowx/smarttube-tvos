@@ -97,9 +97,10 @@ public enum InnerTubeClients {
     /// The YouTube player inside the Google app for iOS. Its HLS manifest has VisionOS's ladder
     /// (VP9 up to 2160p, SDR and HDR, plus H.264 up to 1080p); it sends no direct adaptive URLs.
     /// The accepted versions follow the Google app's releases (439.0–457.0 on 2026-12-14).
-    /// YouTube ignores the client-name header, and this client's numeric ID is not known.
+    /// YouTube ignores the client-name header, so `/player` is asked without it.
     public enum IOSGoogleApp {
         public static let name = "IOS_GOOGLE_APP"
+        public static let nameID = "106"
         public static let version = "457.0"
         public static let osVersion = "18.5"
         public static let userAgent =

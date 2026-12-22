@@ -90,6 +90,16 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func fetchPlayerInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo {
         try await respond(Client(client), videoId)
     }
+    func fetchSABRInfo(videoId: String, client: PlayerClient) throws -> PlayerInfo {
+        sabrRequests.append(client)
+        guard let result = sabrAnswers[client] else { throw APIError.missingStreamURLs }
+        return try result.get()
+    }
+    /// The clients asked for a SABR stream; `requests` leaves them out.
+    private(set) var sabrRequests: [PlayerClient] = []
+    private var sabrAnswers: [PlayerClient: Result<PlayerInfo, any Error>] = [:]
+    func answerSABR(_ client: PlayerClient, with result: Result<PlayerInfo, any Error>) { sabrAnswers[client] = result }
+
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         await record("next \(videoId)")
         guard let nextInfo else { throw APIError.unavailable("no /next") }

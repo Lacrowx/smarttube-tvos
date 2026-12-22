@@ -85,7 +85,8 @@ extension PlaybackViewModel {
             load.logStep("\(failure) already reloaded \(reloads) times, leaving it stopped", failed: true)
             return
         }
-        noteMidPlayFailure(of: load.route, in: load)
+        let route = load.route
+        noteMidPlayFailure(of: route, in: load)
         load.logStep("\(failure) reloading where it stopped")
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
@@ -94,13 +95,16 @@ extension PlaybackViewModel {
         load.startLatency.startedAt = Date()
         load.run(.retry) { [weak self] in
             guard let self else { return }
-            await self.reloadAfterFailure(for: load, error: error)
+            await self.reloadAfterFailure(of: route, for: load, error: error)
             load.endPositionHold(hold)
         }
     }
 
-    private func reloadAfterFailure(for load: PlaybackSession, error: Error?) async {
+    private func reloadAfterFailure(of route: PlaybackRoute?, for load: PlaybackSession, error: Error?) async {
         await prepareReload(of: load)
+        guard !Task.isCancelled else { return }
+        // Nothing else has played this video.
+        if case .sabr = route?.stream, await playSABR(for: load) { return }
         guard !Task.isCancelled else { return }
         // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality. They
         // play VisionOS's answer, unless the network is blocked.
@@ -124,6 +128,7 @@ extension PlaybackViewModel {
             load.surroundSoundFailedMidPlay = true
             return
         }
+        if case .sabr(let source) = route?.stream { load.sabrSourcesFailedMidPlay.insert(source) }
         guard let source = route?.answeringSource else { return }
         if load.sourcesFailedMidPlay.insert(source).inserted { return }
         load.refusedSources.insert(source)

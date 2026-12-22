@@ -90,6 +90,17 @@ struct DASHToHLSTests {
         #expect(DASHToHLS.frameRate(declared: 30, exact: 1000) == 30)
     }
 
+    @Test(
+        "whole frames in the segments tell a broadcast rate from a round one",
+        arguments: [
+            (24, [5.005, 5.33867, 2.5025], "23.976"), (24, [5, 5.33333, 2.5], "24"), (25, [5, 5.12, 1.36], "25"),
+            (30, [5.005, 4.97163, 1.001], "29.970"), (60, [10.01, 5.33867, 1.001], "59.940"), (60, [10, 5.35], "60"),
+            (30, [], "30"),
+        ])
+    func frameRateOfSegments(declared: Int, seconds: [Double], text: String) {
+        #expect(DASHToHLS.frameRateText(DASHToHLS.frameRate(declared: declared, segmentDurations: seconds)) == text)
+    }
+
     @Test("honours sidx version 1 and first_offset")
     func parsesVersion1() throws {
         let sample = file(version: 1, firstOffset: 16)

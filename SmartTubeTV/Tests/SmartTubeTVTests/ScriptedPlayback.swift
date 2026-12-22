@@ -252,17 +252,18 @@ final class ScriptedPlayer {
     ///   - passing: the waits that pass at once; by default the deadline of an item's status.
     ///   - audioChannels: how many channels the audio output plays.
     ///   - displaySwitch: whether the TV still switches its mode.
+    ///   - http: what answers instead of the player's own `http`.
     init(
         items: [ScriptedItemStatuses.Outcome], decoding: [AppSettings.TVVideoCodec] = [],
         passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout], audioChannels: Int = 2,
-        displaySwitch: DisplaySwitch = DisplaySwitch(isPending: { _ in false })
+        displaySwitch: DisplaySwitch = DisplaySwitch(isPending: { _ in false }), http: (any MediaHTTP)? = nil
     ) {
         statuses = ScriptedItemStatuses(items)
         clock = ScriptedClock(passing: passing)
         vm = PlaybackFixtures.player(
             api: api, cache: cache,
             environment: PlaybackEnvironment(
-                itemStatuses: statuses, clock: clock.clock, http: http,
+                itemStatuses: statuses, clock: clock.clock, http: http ?? self.http,
                 decoders: VideoDecoders(vp9: { decoding.contains(.vp9) }, av1: { decoding.contains(.av1) }),
                 tracks: tracks, audioOutput: AudioOutput(channels: { audioChannels }), displaySwitch: displaySwitch))
         vm.settings.tvVideoCodec = decoding.first ?? .h264

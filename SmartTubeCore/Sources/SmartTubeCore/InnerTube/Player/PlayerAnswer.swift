@@ -56,6 +56,26 @@ struct PlayerAnswer {
             .compactMap(Self.format).filter { seen.insert($0.deduplicationKey).inserted }
     }
 
+    /// Nil for a live stream: its formats don't say when they were made, which a request has to name.
+    func sabrStream(for client: SABRClient) -> SABRStream? {
+        let config = answer["playerConfig", "mediaCommonConfig", "mediaUstreamerRequestConfig"]
+        guard let url = streams["serverAbrStreamingUrl"].url,
+            let configuration = config["videoPlaybackUstreamerConfig"].string.flatMap(Data.init(base64URL:))
+        else { return nil }
+        let formats = streams["adaptiveFormats"].list.compactMap(Self.sabrFormat)
+        return formats.isEmpty
+            ? nil : SABRStream(url: url, formats: formats, client: client, configuration: configuration)
+    }
+
+    private static func sabrFormat(_ entry: JSONNode) -> SABRStream.Format? {
+        guard let itag = entry["itag"].int, let description = format(entry),
+            let lastModified = entry["lastModified"].string.flatMap({ Int($0) })
+        else { return nil }
+        return SABRStream.Format(
+            id: SABRStream.FormatID(itag: itag, lastModified: lastModified, tags: entry["xtags"].string),
+            description: description, length: entry["contentLength"].string.flatMap { Int64($0) })
+    }
+
     private static func format(_ entry: JSONNode) -> VideoFormat? {
         guard let fields = entry.object, entry["itag"].int != nil else { return nil }
         let quality = entry["qualityLabel"].string ?? entry["quality"].string ?? "unknown"
@@ -189,7 +209,7 @@ extension InnerTubeAPI {
     }
 
     nonisolated func parsePlayerInfo(
-        from json: [String: Any], videoId: String, acceptsSignatureCipher: Bool = false
+        from json: [String: Any], videoId: String, acceptsSignatureCipher: Bool = false, sabrClient: SABRClient? = nil
     ) throws -> PlayerInfo {
         let answer = PlayerAnswer(json)
         let (playability, reason) = (answer.playability, answer.playabilityReason)
@@ -201,6 +221,11 @@ extension InnerTubeAPI {
             let reason = reason ?? String(localized: "This video is unavailable (\(playability))")
             tubeLog.error("❌ parsePlayerInfo: unplayable — \(reason, privacy: .public)")
             throw Self.unplayableError(status: playability, reason: reason)
+        }
+        if let stream = sabrClient.flatMap(answer.sabrStream) {
+            return PlayerInfo(
+                video: answer.video(id: videoId), sabr: stream, captionTracks: answer.captionTracks,
+                trackingURLs: answer.trackingURLs, endCards: parseEndCards(from: json))
         }
         let info = PlayerInfo(
             video: answer.video(id: videoId), formats: answer.formats, hlsURL: answer.hlsURL,

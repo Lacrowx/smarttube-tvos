@@ -116,6 +116,10 @@ enum FallbackCascade {
         .visionOS, .iOSGoogleApp, .iOSProducer, .androidVR, .iOS, .androidProgressive,
     ]
 
+    /// The clients asked for a SABR stream when nothing else plays. The first two have up to 4K; the last one has 1080p,
+    /// but of nearly every video.
+    static let sabrSources: [FallbackSource] = [.iOSGoogleApp, .visionOS, .iOSProducer]
+
     /// A blocked-network answer from any client stops the cascade at once.
     static func stopsCascade(_ error: any Error) -> Bool {
         if case APIError.ipBlocked = error { return true }

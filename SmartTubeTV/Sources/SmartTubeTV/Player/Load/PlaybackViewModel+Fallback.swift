@@ -71,6 +71,7 @@ extension PlaybackViewModel {
         }
         guard !Task.isCancelled else { return nil }
         if await playWithTVSignIn(load, as: .tvSignInAsLastResort) { return nil }
+        if await playSABR(for: load) { return nil }
         guard !Task.isCancelled else { return nil }
         load.logStep("❌ All fallback clients failed for \(load.video.id)", failed: true)
         return APIError.unavailable(String(localized: "Unable to play this video"))
@@ -109,6 +110,25 @@ extension PlaybackViewModel {
         load.logStep("No client's stream plays — trying the TV sign-in's files")
         apply(LoadAnswer(info: info, source: source), to: load)
         return await tryTVPreferredCodecPlayback(for: load)
+    }
+
+    /// YouTube's own way of streaming, which needs no address for a file: the last one left. Returns whether a stream
+    /// started.
+    func playSABR(for load: PlaybackSession) async -> Bool {
+        let failed = load.sabrSourcesFailedMidPlay
+        let sources = FallbackCascade.sabrSources
+        for source in sources.filter({ !failed.contains($0) }) + sources.filter(failed.contains) {
+            guard !Task.isCancelled else { return false }
+            do {
+                let info = try await api.fetchSABRInfo(videoId: load.video.id, client: source.profile.client)
+                let plan = StreamPlan(
+                    sabr: info, source, codecs: tvCodecPlaybackOrder, conditions: planConditions(for: load))
+                if await play(plan, for: load) { return true }
+            } catch {
+                load.logStep("[\(source.profile.name)/SABR] player request failed: \(error)")
+            }
+        }
+        return false
     }
 
     // MARK: - Background upgrade

@@ -1,0 +1,86 @@
+import Foundation
+
+/// A video's files as YouTube serves them to its own apps: without an address for each file, only one
+/// that is asked for media by POST. YouTube's apps report what they have buffered there and get what they
+/// lack; reporting everything but one segment gets exactly that segment, so a file can be read
+/// in the pieces its index lists, in any order.
+public struct SABRStream: Sendable {
+    /// What names a file in requests and answers.
+    public struct FormatID: Hashable, Sendable {
+        let itag: Int
+        let lastModified: Int
+        /// Tells the audio tracks of a multi-language video apart.
+        let tags: String?
+    }
+
+    public struct Format: Sendable {
+        public let id: FormatID
+        /// Without a `url`.
+        public let description: VideoFormat
+        /// How many bytes the file has.
+        public var length: Int64?
+
+        var isAudio: Bool { description.mimeType.hasPrefix("audio/") }
+        var isHDR: Bool {
+            let codecs = DASHToHLS.codecs(fromMimeType: description.mimeType) ?? ""
+            return codecs == "vp9.2" || DASHToHLS.videoRange(fromCodecs: codecs) != "SDR"
+        }
+    }
+
+    /// One segment of a file, as its index lists it.
+    public struct Segment: Hashable, Sendable {
+        /// Counted from 1.
+        let number: Int
+        let startMs: Int
+        let durationMs: Int
+
+        public init(number: Int, startMs: Int, durationMs: Int) {
+            self.number = number
+            self.startMs = startMs
+            self.durationMs = durationMs
+        }
+    }
+
+    public enum Piece: Hashable, Sendable {
+        /// The file up to its first segment, with the index.
+        case header
+        case segment(Segment)
+    }
+
+    public var url: URL
+    public let formats: [Format]
+    let client: SABRClient
+    /// Opaque; passed on from the player answer.
+    let configuration: Data
+}
+
+/// The app a stream was issued to. Its requests have to name the same one.
+struct SABRClient: Sendable {
+    let nameID: Int
+    let profile: ClientProfile
+
+    static let iOSGoogleApp = SABRClient(nameID: InnerTubeClients.IOSGoogleApp.nameID, profile: .iOSGoogleApp)
+    static let iOSProducer = SABRClient(nameID: InnerTubeClients.IOSProducer.nameID, profile: .iOSProducer)
+    static let visionOS = SABRClient(nameID: InnerTubeClients.VisionOS.nameID, profile: .visionOS)
+
+    /// Nil for a client whose streams stop after a minute, or that has none.
+    init?(_ client: PlayerClient) {
+        switch client {
+        case .iOSGoogleApp: self = .iOSGoogleApp
+        case .iOSProducer: self = .iOSProducer
+        case .visionOS: self = .visionOS
+        default: return nil
+        }
+    }
+
+    private init(nameID: String, profile: ClientProfile) {
+        self.nameID = Int(nameID) ?? 0
+        self.profile = profile
+    }
+
+    var userAgent: String? { profile.headers["User-Agent"] }
+
+    func text(_ key: String) -> String? {
+        if case .string(let value) = profile.client[key] { value } else { nil }
+    }
+}

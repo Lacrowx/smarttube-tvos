@@ -63,6 +63,7 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
 
     // MARK: Playback (the player's stream requests, tracking and video actions)
     func fetchPlayerInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo
+    func fetchSABRInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo
     func playsOnlyOverIPv4(_ stream: URL) async -> Bool
     func fetchEndCards(videoId: String) async throws -> [EndCard]
     func fetchAuthenticatedTrackingURLs(videoId: String) async -> PlaybackTrackingURLs?

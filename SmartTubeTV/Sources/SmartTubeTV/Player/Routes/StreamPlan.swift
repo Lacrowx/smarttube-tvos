@@ -139,6 +139,11 @@ struct StreamPlan {
         }
     }
 
+    /// The stream of `source`'s answer whose files have no addresses.
+    init(sabr info: PlayerInfo, _ source: FallbackSource, codecs: [AppSettings.TVVideoCodec], conditions: Conditions) {
+        add(SABRRoute(info, from: source, codecs: codecs, conditions: conditions), else: "no SABR files")
+    }
+
     /// `info`, with `other`'s video files when its `ladder` reaches higher.
     private static func withTallerPicture(
         _ info: PlayerInfo, of other: PlayerInfo?, ladder: (PlayerInfo) -> [VideoFormat]

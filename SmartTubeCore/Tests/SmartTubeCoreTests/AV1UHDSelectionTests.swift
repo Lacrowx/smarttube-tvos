@@ -56,6 +56,18 @@ struct AV1UHDSelectionTests {
         #expect(playerInfo.av1VideoLadder(maximumHeight: nil).first?.mimeType == hdr)
     }
 
+    @Test("the H.264 ladder leaves out files with sound, and those without an address")
+    func h264Ladder() {
+        let muxed = #"video/mp4; codecs="avc1.42001E, mp4a.40.2""#
+        let playerInfo = info([
+            format(1080, h264), format(1080, h264, fps: 60), format(720, h264, hasURL: false), format(360, muxed),
+            format(240, h264), format(144, h264), format(2160, av1),
+        ])
+        #expect(playerInfo.h264VideoLadder(maximumHeight: nil).map(\.height) == [1080, 240])
+        #expect(playerInfo.h264VideoLadder(maximumHeight: nil).first?.fps == 60)
+        #expect(playerInfo.h264VideoLadder(maximumHeight: 720).map(\.height) == [240])
+    }
+
     @Test("without a cap the ladders end at 4K, whatever the video's shape")
     func laddersEndAt4K() {
         let vertical4K = VideoFormat(

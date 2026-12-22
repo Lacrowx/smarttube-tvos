@@ -1,0 +1,93 @@
+import AVFoundation
+import SmartTubeCore
+
+/// A client's files over `SABRStream`, for when none of the streams with an address plays. `TrackServer` makes an
+/// HLS stream of them, with every height as a variant.
+struct SABRRoute: StreamRoute {
+    let route: PlaybackRoute
+    let info: PlayerInfo
+    private let stream: SABRStream
+    let ladder: [VideoFormat]
+    private let audio: VideoFormat
+
+    /// Nil when the answer has no such stream, or no file to play.
+    init?(
+        _ info: PlayerInfo, from source: FallbackSource, codecs: [AppSettings.TVVideoCodec],
+        conditions: StreamPlan.Conditions
+    ) {
+        let ladder = Self.ladder(of: info, codecs: codecs, conditions: conditions)
+        guard let stream = info.sabr, !ladder.isEmpty, let audio = conditions.audio(of: info) else { return nil }
+        route = PlaybackRoute(.sabr(source))
+        self.info = info
+        self.stream = stream
+        self.ladder = ladder
+        self.audio = audio
+    }
+
+    /// The files of the codec that reaches highest, of several the first in `codecs`. AV1 also counts for the VP9
+    /// setting: some clients have 4K in nothing else.
+    private static func ladder(
+        of info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: StreamPlan.Conditions
+    ) -> [VideoFormat] {
+        let (height, allowsHDR) = (conditions.maximumHeight, conditions.allowsHDR)
+        let av1: [AppSettings.TVVideoCodec] = conditions.decodesAV1 && !codecs.isEmpty ? [.av1] : []
+        let ladders = (codecs + av1 + [.h264]).flatMap { codec in
+            switch codec {
+            case .av1: [info.av1VideoLadder(maximumHeight: height, allowsHDR: allowsHDR)]
+            case .vp9:
+                (allowsHDR ? [true, false] : [false]).map { info.vp9VideoLadder(hdr: $0, maximumHeight: height) }
+            case .h264: [info.h264VideoLadder(maximumHeight: height)]
+            }
+        }
+        return ladders.reduce([]) { $1.first?.height ?? 0 > $0.first?.height ?? 0 ? $1 : $0 }
+    }
+
+    func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
+        let overIPv4 = await context.api.playsOnlyOverIPv4(stream.url)
+        let http = context.environment.http
+        func files(of formats: [VideoFormat]) -> [SABRFile] {
+            formats.compactMap { format in
+                stream.formats.first { $0.description.id == format.id }
+                    .map { SABRFile(stream: stream, format: $0, http: http, overIPv4: overIPv4) }
+            }
+        }
+        async let anyAudioTrack = files(of: [audio]).first?.audioTrack()
+        let (video, audioTrack): ([VideoTrack], StreamTrack?)
+        do {
+            video = try await Self.videoTracks(of: files(of: ladder))
+            audioTrack = try await anyAudioTrack
+        } catch SABRAnswer.Refusal.attestationRequired {
+            throw StreamUnavailable("the stream would stop after a minute")
+        }
+        guard !video.isEmpty, let audioTrack else {
+            throw StreamUnavailable("no index of the audio or any of the \(ladder.count) video files")
+        }
+        load.logStep("[\(route)] tracks=\(video.map { "\($0.height)p \($0.track.codecs)" })")
+        // The playlist starts at the resume position (EXT-X-START).
+        let server = TrackServer(
+            video: video, audio: audioTrack, audioChannels: audio.audioChannels,
+            startSeconds: load.savedPositionToRestore, loadsOverIPv4: overIPv4)
+        guard let playlist = await server.start() else { throw StreamUnavailable("server could not start") }
+        return PreparedStream(
+            item: AVPlayerItem(url: playlist), route: route, info: info, url: stream.url,
+            formats: video.map(\.format), audio: audio, helper: server, startsAtResumePosition: true)
+    }
+
+    /// The tracks of the files whose header could be read, the highest first.
+    private static func videoTracks(of files: [SABRFile]) async throws -> [VideoTrack] {
+        try await withThrowingTaskGroup(of: VideoTrack?.self) { group in
+            for file in files {
+                group.addTask {
+                    do {
+                        return try await file.videoTrack()
+                    } catch  where error as? SABRAnswer.Refusal != .attestationRequired {
+                        return nil
+                    }
+                }
+            }
+            var tracks: [VideoTrack] = []
+            for try await case let track? in group { tracks.append(track) }
+            return tracks.sorted { $0.height > $1.height }
+        }
+    }
+}
