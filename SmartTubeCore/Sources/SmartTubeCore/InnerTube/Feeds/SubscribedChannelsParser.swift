@@ -20,10 +20,18 @@ extension InnerTubeAPI {
         }
     }
 
-    /// The channels of the videos in the TV subscriptions feed, for when the guide has none. The
-    /// tiles have no avatars and no subscriber counts.
+    /// The channels of the TV subscriptions feed, for when the guide has none: it has a tab for each.
+    /// Without tabs, the channels of its videos, which have no avatars.
     nonisolated func parseSubscribedChannels(from json: [String: Any]) -> [Channel] {
-        channels(in: json, renderer: "tileRenderer") { tile in
+        let tabs = channels(in: json, renderer: "tabRenderer") { tab in
+            guard let id = tab["endpoint", "browseEndpoint", "params"].decodedProtobuf?.firstMatch(of: /UC[\w-]{22}/)
+            else { return nil }
+            return Channel(
+                id: String(id.output), title: tab["title"].string ?? "",
+                thumbnailURL: tab["thumbnail", "thumbnails"].lastImageURL)
+        }
+        if !tabs.isEmpty { return tabs }
+        return channels(in: json, renderer: "tileRenderer") { tile in
             guard tile["contentType"].string == "TILE_CONTENT_TYPE_VIDEO" else { return nil }
             let renderer = TileRenderer(tile)
             guard let id = renderer.channelId, !id.isEmpty else { return nil }

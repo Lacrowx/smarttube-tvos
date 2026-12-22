@@ -78,7 +78,7 @@ struct PlayerAnswer {
         let track = format["audioTrack"]
         guard track.object != nil else { return nil }
         let name = (track["displayName"].string ?? "").lowercased()
-        let tags = format["xtags"].string.flatMap(decodedTags) ?? ""
+        let tags = format["xtags"].decodedProtobuf ?? ""
         if name.contains("original") || tags.contains("original") { return true }
         if name.contains("dubbed") || tags.contains("dubbed") { return false }
         return track["audioIsDefault"].bool
@@ -89,17 +89,10 @@ struct PlayerAnswer {
         let track = format["audioTrack"]
         let isAudioDescription =
             track["displayName"].string?.lowercased().contains("descriptive") == true
-            || format["xtags"].string.flatMap(decodedTags)?.contains("descriptive") == true
+            || format["xtags"].decodedProtobuf?.contains("descriptive") == true
         guard !isAudioDescription, let code = track["id"].string?.prefix(while: { $0 != "." }), !code.isEmpty
         else { return nil }
         return String(code)
-    }
-
-    private static func decodedTags(_ xtags: String) -> String? {
-        let base64 =
-            xtags.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-            + String(repeating: "=", count: (4 - xtags.count % 4) % 4)
-        return Data(base64Encoded: base64).flatMap { String(data: $0, encoding: .isoLatin1) }
     }
 
     // MARK: - Captions

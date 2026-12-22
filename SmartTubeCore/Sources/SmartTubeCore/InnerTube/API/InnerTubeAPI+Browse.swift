@@ -71,8 +71,7 @@ extension InnerTubeAPI {
         return group
     }
 
-    /// Requires auth. Uses `/guide` (TV client); falls back to channels parsed from the subscription tiles
-    /// (no avatars).
+    /// Requires auth. Uses `/guide` (TV client); falls back to the channels of the subscriptions feed.
     public func fetchSubscribedChannels() async throws -> [Channel] {
         let guideBody = makeBody(client: .tv)
         let guideData = try await sendRecorded(profile: .tv, endpoint: "guide", body: guideBody)
@@ -84,8 +83,7 @@ extension InnerTubeAPI {
         tubeLog.notice("fetchSubscribedChannels guide → \(guideChannels.count, privacy: .public) channels")
         if !guideChannels.isEmpty { return guideChannels }
 
-        // Fallback: TV subscription video-tile feed — extract unique channels (no avatars)
-        tubeLog.notice("fetchSubscribedChannels: guide returned 0 — falling back to video tile parse")
+        tubeLog.notice("fetchSubscribedChannels: guide returned 0 — falling back to the subscriptions feed")
         var tvBody = makeBody(client: .tv)
         tvBody["browseId"] = "FEsubscriptions"
         let tvData = try await sendRecorded(profile: .tv, endpoint: "browse", body: tvBody)

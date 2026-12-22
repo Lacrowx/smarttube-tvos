@@ -67,6 +67,31 @@ struct CardChannelParsingTests {
         #expect(channels.map(\.title) == ["Some Channel"])
     }
 
+    @Test("The subscriptions feed has a tab for every channel, also those without a new video")
+    func subscribedChannelTabs() throws {
+        let json = """
+            {"tvSecondaryNavSectionRenderer": {"tabs": [
+              {"tabRenderer": {
+                "title": "All", "endpoint": {"browseEndpoint": {"browseId": "FEsubscriptions"}},
+                "content": {"contents": [\(menuTile)]}}},
+              {"tabRenderer": {
+                "title": "Quiet Channel",
+                "thumbnail": {"thumbnails": [{"url": "//yt3.ggpht.com/quiet", "width": 176, "height": 176}]},
+                "endpoint": {"browseEndpoint": {
+                  "browseId": "FEsubscriptions", "params": "igMaChhVQ2NoYW5uZWwwMDAwMDAwMDAwMDAwMDE%3D"}}}},
+              {"tabRenderer": {
+                "title": "Busy Channel",
+                "endpoint": {"browseEndpoint": {
+                  "browseId": "FEsubscriptions", "params": "igMaChhVQ2NoYW5uZWwwMDAwMDAwMDAwMDAwMDI%3D"}}}}
+            ]}}
+            """
+        let response = try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let channels = InnerTubeAPI().parseSubscribedChannels(from: response)
+        #expect(channels.map(\.id) == ["UCchannel000000000000002", "UCchannel000000000000001"])
+        #expect(channels.map(\.title) == ["Busy Channel", "Quiet Channel"])
+        #expect(channels.last?.thumbnailURL?.absoluteString == "https://yt3.ggpht.com/quiet")
+    }
+
     @Test("A Short of the subscriptions' Shorts shelf: the channel is only in the menu")
     func shortsShelfTile() throws {
         let short = try video(
