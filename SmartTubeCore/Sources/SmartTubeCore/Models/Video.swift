@@ -185,13 +185,12 @@ public extension Video {
 
     var formattedViewCount: String {
         guard let viewCount else { return "" }
-        switch viewCount {
-        case 0..<1_000: return String(localized: "\(String(viewCount)) views")
-        case 1_000..<1_000_000: return String(localized: "\(String(format: "%.1fK", Double(viewCount) / 1_000)) views")
-        case 1_000_000..<1_000_000_000:
-            return String(localized: "\(String(format: "%.1fM", Double(viewCount) / 1_000_000)) views")
-        default: return String(localized: "\(String(format: "%.1fB", Double(viewCount) / 1_000_000_000)) views")
-        }
+        return String(localized: "\(Self.shortCount(viewCount, in: .appLanguage)) views")
+    }
+
+    /// As YouTube shortens it: "1.5K", "15K", "2M"; in German "2 Mio.".
+    internal static func shortCount(_ count: Int, in locale: Locale) -> String {
+        count.formatted(.number.notation(.compactName).locale(locale))
     }
 
     /// High-quality thumbnail URL using YouTube's image CDN (480×360, always available).
