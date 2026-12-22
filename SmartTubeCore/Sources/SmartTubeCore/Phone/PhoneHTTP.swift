@@ -18,7 +18,8 @@ public struct PhoneHTTPRequest: Equatable, Sendable {
     }
 
     public static let maximumHeaderBytes = 16 * 1024
-    public static let maximumBodyBytes = 64 * 1024
+    /// A backup of the settings, with all their lists of channels, is the largest.
+    public static let maximumBodyBytes = 1024 * 1024
 
     public static func parse(_ data: Data) -> ParseResult {
         // Browsers that try HTTPS first fall back to HTTP once that is refused; without an answer

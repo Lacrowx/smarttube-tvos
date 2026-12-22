@@ -40,7 +40,7 @@ struct PhoneHTTPTests {
         "Refuses what isn't a request, and bodies that are too long",
         arguments: [
             "\r\n\r\n", "GET http://a/ HTTP/1.1\r\n\r\n", "GET / HTTP/1.1\r\nnonsense\r\n\r\n",
-            "POST / HTTP/1.1\r\nContent-Length: 65537\r\n\r\n", "POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n",
+            "POST / HTTP/1.1\r\nContent-Length: 1048577\r\n\r\n", "POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n",
         ])
     func invalid(text: String) {
         #expect(parse(text) == .invalid)

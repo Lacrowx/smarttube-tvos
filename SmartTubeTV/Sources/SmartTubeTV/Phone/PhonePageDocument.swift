@@ -71,6 +71,15 @@ enum PhonePageDocument {
             "rename": String(localized: "Rename"),
             "addToHome": String(localized: "Add to Home"),
             "empty": String(localized: "Nothing here yet"),
+            "backup": String(localized: "Backup"),
+            "saveBackup": String(localized: "Save Settings to a File"),
+            "restoreBackup": String(localized: "Restore Settings from a File"),
+            "restoreQuestion": String(localized: "Restore these settings?"),
+            "restoreExplanation": String(
+                localized:
+                    "This replaces all settings, your lists of channels, your Home layout and your sidebar. The Settings PIN stays as it is."
+            ),
+            "noBackup": String(localized: "This file has no SmartTube settings."),
             "reset": String(localized: "Reset All Settings"),
             "resetQuestion": String(localized: "Reset all settings?"),
             "resetExplanation": String(

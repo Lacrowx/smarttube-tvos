@@ -31,7 +31,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 - **End cards and Up Next.** The creator's suggestions appear in a corner at the end of a video,
   and a countdown leads into the next one.
 - **On your phone, too.** Turn on the phone page and scan a QR code to change settings, arrange Home,
-  and read comments and live chat on a phone in your network. No extra app.
+  save a backup, and read comments and live chat on a phone in your network. No extra app.
 - **Your YouTube account.** Subscriptions, history, playlists, likes and Watch Later. You sign in
   with a code on your phone, or use the app without an account.
 - **In your language.** The app follows your Apple TV, in 16 languages.

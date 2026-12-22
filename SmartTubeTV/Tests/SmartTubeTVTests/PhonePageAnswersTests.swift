@@ -47,7 +47,7 @@ struct PhonePageAnswersTests {
 
     @Test(
         "Everything else needs the key of the QR code",
-        arguments: ["/api/now", "/api/settings", "/api/comments", "/api/chat", "/api/library"])
+        arguments: ["/api/now", "/api/settings", "/api/comments", "/api/chat", "/api/library", "/api/backup"])
     func wrongKey(path: String) async {
         #expect(await ask(path, key: "wrong").status == "401 Unauthorized")
         #expect(await ask(path, key: "wrong", body: #"{"reset":{}}"#).status == "401 Unauthorized")
@@ -84,6 +84,39 @@ struct PhonePageAnswersTests {
         #expect(settings.settings == AppSettings())
     }
 
+    @Test("A backup brings the settings back, without the PIN and with the phone page as it is")
+    func backup() async throws {
+        defer { settings.reset() }
+        settings.settings.settingsPINHash = SettingsPINHasher.hash("1234")
+        settings.settings.cardSize = .large
+        settings.settings.blockedChannels = ["UC1": "One"]
+        settings.settings.tvHomeLayout.add(.topic("Cooking", order: .newest, period: .week))
+        let saved = settings.settings
+        let unlocked = await ask("/api/unlock", body: #"{"pin":"1234"}"#)
+        let token = try #require(try JSONDecoder().decode([String: String].self, from: unlocked.body)["token"])
+        let file = try #require(
+            String(data: await ask("/api/backup", unlock: token).body, encoding: .utf8))
+        #expect(!file.contains("settingsPINHash"))
+
+        settings.reset()
+        settings.settings.phonePageEnabled = !saved.phonePageEnabled
+        #expect(await ask("/api/backup", body: file).status == "200 OK")
+        var expected = saved
+        expected.settingsPINHash = nil
+        expected.phonePageEnabled = !saved.phonePageEnabled
+        #expect(settings.settings == expected)
+    }
+
+    @Test(
+        "A file without SmartTube's settings changes nothing",
+        arguments: ["{}", "[]", "nonsense", #"{"cardSize":"small"}"#, #"{"smartTubeSettings":null}"#])
+    func foreignBackup(file: String) async {
+        defer { settings.reset() }
+        settings.settings.cardSize = .large
+        #expect(await ask("/api/backup", body: file).status == "400 Bad Request")
+        #expect(settings.settings.cardSize == .large)
+    }
+
     @Test("With a Settings PIN the settings stay locked until the phone has typed it")
     func settingsPIN() async throws {
         settings.settings.settingsPINHash = SettingsPINHasher.hash("1234")
@@ -91,6 +124,8 @@ struct PhonePageAnswersTests {
         #expect(await ask("/api/settings").status == "423 Locked")
         #expect(await ask("/api/settings", body: #"{"reset":{}}"#).status == "423 Locked")
         #expect(await ask("/api/library").status == "423 Locked")
+        #expect(await ask("/api/backup").status == "423 Locked")
+        #expect(await ask("/api/backup", body: #"{"smartTubeSettings":{}}"#).status == "423 Locked")
         #expect(await ask("/api/now").status == "200 OK")
 
         let wrong = await ask("/api/unlock", body: #"{"pin":"0000"}"#)

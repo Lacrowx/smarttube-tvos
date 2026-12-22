@@ -98,6 +98,7 @@ input[switch] { accent-color: var(--accent); margin: 0; flex: none; }
   <section id="home" hidden></section>
   <section id="settings" hidden></section>
 </main>
+<input id="backup" type="file" accept=".json,application/json" hidden>
 <p id="spoken" class="unseen" aria-live="polite"></p>
 <script nonce="{{nonce}}">
 "use strict";
@@ -365,11 +366,39 @@ function showSettings(settings) {
       ? [make("h2", {}, texts.pinned), layoutRows(settings.pinnedEntries, sidebarCommands)] : []),
     make("h2", {}, texts.addEntries), make("div", { className: "card" }, ...addFromLibrary(sidebarCommands)),
     ...settings.channelLists.filter((one) => one.channels.length).flatMap(channels),
+    make("h2", {}, texts.backup), make("div", { className: "card" },
+      button(texts.saveBackup, saveBackup, "wide"), button(texts.restoreBackup, () => $("backup").click(), "wide")),
     make("h2"), make("div", { className: "card" }, button(texts.reset, () => {
       if (confirm(`${texts.resetQuestion}\n\n${texts.resetExplanation}`)) change({ reset: {} });
     }, "wide")));
   markAdded();
   if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+}
+
+async function saveBackup() {
+  try {
+    const file = new Blob([JSON.stringify(await ask("/api/backup"), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    make("a", { href: url, download: `SmartTube ${new Date().toLocaleDateString("sv")}.json` }).click();
+    // Safari asks first whether to download it.
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (error) { if (error.status === 423) askPIN(); }
+}
+
+async function restoreBackup() {
+  const [file] = $("backup").files;
+  if (!file) return;
+  try {
+    const backup = JSON.parse(await file.text());
+    if (!confirm(`${texts.restoreQuestion}\n\n${texts.restoreExplanation}`)) return;
+    showSettings(await ask("/api/backup", backup));
+  } catch (error) {
+    if (error.status === 423) askPIN();
+    else if (error instanceof SyntaxError || error.status === 400) alert(texts.noBackup);
+  } finally {
+    // The same file can be chosen again.
+    $("backup").value = "";
+  }
 }
 
 const focusable = (element, name) => { element.dataset.focus = name; return element; };
@@ -581,6 +610,7 @@ $("brave").onclick = () => {
   // the front, so the Apple TV says for a moment that it failed.
   addEventListener("focus", () => { location.href = $("done").href; }, { once: true });
 };
+$("backup").onchange = restoreBackup;
 showTabs();
 poll();
 setInterval(() => { if (!document.hidden) poll(); }, pollSeconds * 1000);

@@ -52,7 +52,7 @@ final class PhonePageAnswers {
         case ("GET", "/api/comments"): return await comments(request.query)
         case ("GET", "/api/chat"): return await chat(request.query)
         case ("POST", "/api/unlock"): return unlock(request)
-        case (_, "/api/settings"), (_, "/api/library"):
+        case (_, "/api/settings"), (_, "/api/library"), (_, "/api/backup"):
             guard isUnlocked(request) else { return .locked }
             return await settingsResponse(to: request)
         default: return .notFound
@@ -70,6 +70,13 @@ final class PhonePageAnswers {
                 return .badRequest
             }
             change.apply(to: settings)
+            return .json(PhoneSettings(settings.settings))
+        case ("GET", "/api/backup"): return .json(SettingsBackup(settings.settings))
+        case ("POST", "/api/backup"):
+            guard let backup = try? JSONDecoder().decode(SettingsBackup.self, from: request.body) else {
+                return .badRequest
+            }
+            backup.restore(to: settings)
             return .json(PhoneSettings(settings.settings))
         case ("GET", "/api/library"): return await library(request.query["kind"])
         default: return .notFound
