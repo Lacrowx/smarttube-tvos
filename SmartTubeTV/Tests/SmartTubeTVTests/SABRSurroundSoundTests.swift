@@ -177,6 +177,17 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
+        @Test("A picture that doesn't start in stereo either says nothing against the surround sound")
+        func pictureAtFault() async throws {
+            let player = try await player(surround: [Self.surround()], items: [.failed, .failed, .ready])
+            await player.api.answerSABR(
+                .visionOS,
+                with: try answer(from: .visionOS, [SABRStream.format(137, height: 1080, Self.h264), Self.stereo]))
+            await play(player)
+            #expect(player.vm.route?.stream == .sabr(.visionOS, surroundSound: .androidGoogleApp))
+            player.vm.close()
+        }
+
         @Test(
             "Surround sound comes from its address when its stream would stop after a minute or lacks a segment",
             arguments: [true, false])

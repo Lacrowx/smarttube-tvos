@@ -130,6 +130,7 @@ extension PlaybackViewModel {
             if Self.forcesBotCheck { throw APIError.ipBlocked("simulated for testing") }
             let (info, isVisionOS) = try await api.fetchPlayerInfo(
                 videoId: load.video.id, withoutURLs: { await self.visionOSInfo(for: load) })
+            await preloadCache.resumeAfterNetworkBlock()
             return LoadAnswer(info: info, source: isVisionOS ? .visionOS : .iOS)
         } catch APIError.ipBlocked(let reason) {
             // An IP block: every extra /player call can extend it, so no retries; try the TV
@@ -235,7 +236,7 @@ extension PlaybackViewModel {
         } else if !info.formats.isEmpty {
             load.logStep("⚠️ adaptive-only iOS response — trying adaptive composition (c=IOS may be rqh=0)")
             let attempt = StreamAttempt(.iOS, .firstChoice)
-            if await playStreams(of: info, attempt, progressive: false, for: load) { return }
+            if await playStreams(of: info, attempt, progressive: false, for: load) == .plays { return }
             load.logStep("⚠️ iOS adaptive composition failed — retrying exhaustively")
             await exhaustiveRetry(for: load, originalError: nil)
         } else {

@@ -120,6 +120,9 @@ enum SABRSource: String, CaseIterable, Sendable {
 enum FallbackCascade {
     /// A second pass runs only after a network error; never for "no playable stream".
     static let maxPasses = 2
+    /// After this many clients whose stream neither came nor was refused, the others aren't waited for either: each
+    /// can take `PlaybackTuning.itemStatusTimeout`.
+    static let maxSilentClients = 2
 
     /// The clients of one pass, in the order they are asked.
     static let sources: [FallbackSource] = [

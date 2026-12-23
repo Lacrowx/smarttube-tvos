@@ -97,6 +97,73 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
+        @Test(
+            "A stream of which nothing comes makes way for the regular one, and no other client is asked",
+            arguments: [false, true])
+        func silentStream(isPrefetched: Bool) async throws {
+            let player = try await player(items: [.neverReady, .ready], passing: [])
+            if isPrefetched { await player.cache.preload(cached(try answer(at: "prefetched")), for: videoId) }
+            await player.api.answerSABR(.iOSGoogleApp, with: .success(try answer(at: "new")))
+            await player.api.answerSABR(.visionOS, with: .success(try answer(at: "VisionOS")))
+            player.vm.load(video: PlaybackFixtures.video(videoId))
+            let item = try await player.statuses.item(1)
+            http.timeOut(SABRStream.format(137, Self.h264))
+            // One the item's own player doesn't ask for.
+            let playlist = try #require((item.asset as? AVURLAsset)?.url)
+            let segment = playlist.deletingLastPathComponent().appending(path: "0/2.m4s")
+            for _ in 0..<2 { _ = try await URLSession.shared.data(from: segment) }
+            _ = try await player.statuses.item(2)
+            await waitUntil { !player.vm.isLoading }
+            #expect(player.vm.route?.description == "primaryHLS")
+            #expect(await player.api.sabrRequests == (isPrefetched ? [] : [.iOSGoogleApp]))
+            player.vm.close()
+        }
+
+        @Test("A client whose request times out doesn't have the others asked before the regular stream")
+        func silentRequest() async throws {
+            let player = try await player()
+            await player.api.answerSABR(.iOSGoogleApp, with: .failure(URLError(.timedOut)))
+            await player.api.answerSABR(.visionOS, with: .success(try answer()))
+            await play(player)
+            #expect(player.vm.route?.description == "primaryHLS")
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp])
+            player.vm.close()
+        }
+
+        @Test("When only the first client is refused, the next video asks all of them again")
+        func oneClientRefused() async throws {
+            let player = try await player()
+            await player.api.answerSABR(.iOSGoogleApp, with: .failure(APIError.ipBlocked("blocked")))
+            await player.api.answerSABR(.visionOS, with: .success(try answer()))
+            await play(player)
+            #expect(player.vm.route?.stream == .sabr(.visionOS))
+            #expect(await !player.cache.isPausedForNetworkBlock)
+            player.vm.close()
+        }
+
+        @Test("So does one after which the regular request was served")
+        func servedByTheRegularRequest() async throws {
+            let player = try await player()
+            await player.api.answerSABR(.iOSGoogleApp, with: .failure(APIError.ipBlocked("blocked")))
+            await play(player)
+            #expect(player.vm.route?.description == "primaryHLS")
+            #expect(await !player.cache.isPausedForNetworkBlock)
+            player.vm.close()
+        }
+
+        @Test("Or one of the backup clients")
+        func servedByABackupClient() async throws {
+            let player = try await player()
+            await player.api.answerSABR(.iOSGoogleApp, with: .failure(APIError.ipBlocked("blocked")))
+            await player.api.answer(.iOS, for: videoId, with: .failure(APIError.missingStreamURLs))
+            await player.api.answer(
+                .iOSProducer, for: videoId, with: ScriptedMedia.answer(videoId, hls: try ScriptedMedia.remote("p.m3u8"))
+            )
+            await play(player)
+            #expect(await !player.cache.isPausedForNetworkBlock)
+            player.vm.close()
+        }
+
         @Test("A prefetched answer plays without a request, and one that fails is asked for anew")
         func prefetched() async throws {
             for outcomes in [[ScriptedItemStatuses.Outcome.ready], [.failed, .ready]] {

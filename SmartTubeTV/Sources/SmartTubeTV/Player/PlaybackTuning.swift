@@ -16,20 +16,9 @@ enum PlaybackTuning {
     /// How long a file that can be had from two places may keep AVPlayer waiting at one of them. AVPlayer gives up on
     /// a segment after about 5 s without a byte, so the other one needs its turn before that.
     static let alternativeDeadline: Duration = .seconds(3)
-    /// How long the header of a SABR file may take, retries included. It is a few kilobytes: a file without one by
-    /// then is left out.
-    static let sabrHeaderDeadline: Duration = .seconds(8)
-    /// How long clients are asked for a SABR stream before the load goes on to the other streams.
-    static let sabrFirstDeadline: Duration = .seconds(15)
-    /// The same once nothing else plays. One whose item never gets ready (`itemStatusTimeout`) leaves
-    /// time for the next, a second one doesn't.
-    static let sabrDeadline: Duration = .seconds(45)
-    /// How long a new item may stay neither ready nor failed before its route gives up.
+    /// How long a new item may stay neither ready nor failed before its route gives up: the last resort, as AVPlayer
+    /// doesn't report every stream that never comes.
     static let itemStatusTimeout: Duration = .seconds(30)
-    /// How long the fallback cascade may go on asking sources: each of its attempts can wait out
-    /// `itemStatusTimeout`, which on a CDN that accepts connections but serves nothing adds up
-    /// to many minutes of spinner.
-    static let fallbackCascadeDeadline: Duration = .seconds(90)
     /// How long a stalled player gets to recover on its own before a seek nudges it.
     static let stallSelfHealWait: Duration = .seconds(2)
     /// How long a new item keeps its short startup forward buffer before the system default

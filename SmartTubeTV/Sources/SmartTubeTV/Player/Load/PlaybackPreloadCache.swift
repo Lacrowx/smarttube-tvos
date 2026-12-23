@@ -14,6 +14,7 @@ public protocol PlaybackPreloadCache: AnyObject, Sendable {
     func invalidatePlayerInfo(for videoId: String) async
     var isPausedForNetworkBlock: Bool { get async }
     func pauseForNetworkBlock() async
+    func resumeAfterNetworkBlock() async
     func prefetch(
         videoId: String, sponsorCategories: Set<SponsorSegment.Category>, authToken: String?,
         deArrowEnabled: Bool, priority: PrefetchPriority) async

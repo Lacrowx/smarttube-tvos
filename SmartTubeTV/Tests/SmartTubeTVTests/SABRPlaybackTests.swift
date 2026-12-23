@@ -149,8 +149,8 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
-        @Test("A client without the preferred language still gets its turn when the others took all the time")
-        func otherLanguageAfterTheDeadline() async throws {
+        @Test("A client without the preferred language still gets its turn when nothing comes from the others")
+        func otherLanguageAfterSilence() async throws {
             let player = await player(items: [.neverReady, .neverReady, .ready])
             player.vm.settings.preferredAudioLanguage = "de"
             await player.api.answerSABR(
@@ -204,7 +204,7 @@ extension CurrentQueueStoreSharedSuites {
         }
 
         @Test("Streams that never get ready don't keep the error waiting for every client")
-        func runsOutOfTime() async throws {
+        func neverReady() async throws {
             let player = await player(items: [.neverReady, .neverReady, .neverReady])
             player.vm.hasAuthToken = true
             player.vm.tvSignInFormatsForTesting = { _ in nil }
@@ -218,17 +218,17 @@ extension CurrentQueueStoreSharedSuites {
             await player.vm.session.loadTask?.value
             await player.vm.session.exhaustiveRetryTask?.value
 
-            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS, tvSignIn])
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS])
             #expect(await player.playerRequests(for: videoId) == ["iOS \(videoId)"] + ScriptedPlayer.cascade(videoId))
             #expect(player.vm.error != nil)
             player.vm.close()
         }
 
         @Test("A file whose header doesn't come is left out, and the others play")
-        func hangingHeader() async throws {
+        func silentHeader() async throws {
             let (address, info) = try answer(from: .iOSGoogleApp)
-            let hanging = SABRStream.format(137, height: 1080, Self.h264)
-            http.hang(hanging)
+            let silent = SABRStream.format(137, height: 1080, Self.h264)
+            http.timeOut(silent)
             let player = await player(items: [])
             let conditions = StreamPlan.Conditions(
                 maximumHeight: nil, compositionHeight: 2160, allowsHDR: false, decodesAV1: false, minimumUHDHeight: 0)
@@ -236,7 +236,7 @@ extension CurrentQueueStoreSharedSuites {
                 SABRRoute(try info.get(), from: .iOSGoogleApp, codecs: [], conditions: conditions))
             let context = RouteContext(
                 api: player.api, settings: player.vm.settings,
-                environment: PlaybackEnvironment(clock: LastWait(of: 3).clock, http: http), preloadCache: player.cache)
+                environment: PlaybackEnvironment(http: http), preloadCache: player.cache)
             let stream = try await route.prepare(for: player.vm.session, in: context)
             #expect(stream.formats.map(\.height) == [480])
             #expect(stream.url == address)
@@ -289,36 +289,6 @@ extension CurrentQueueStoreSharedSuites {
             let names = [Self.av1: "AV1", Self.vp9: "vp9", Self.vp9HDR: "vp9.2", Self.h264: "H.264"]
             #expect(route.ladder.map { "\(names[$0.mimeType] ?? "") \($0.height)" } == choice.expected)
         }
-    }
-}
-
-/// A clock whose waits last until they are cancelled, but for the last one left of a number of them: that one passes.
-private final class LastWait: @unchecked Sendable {
-    private let lock = NSLock()
-    private var expected: Int
-    private var waits: [UUID: AsyncStream<Void>.Continuation] = [:]
-
-    init(of number: Int) { expected = number }
-
-    var clock: PlaybackClock { PlaybackClock(sleep: { _ in await self.wait() }) }
-
-    private func wait() async {
-        let (passing, continuation) = AsyncStream.makeStream(of: Void.self)
-        let id = UUID()
-        change {
-            expected -= 1
-            waits[id] = continuation
-        }
-        for await _ in passing {}
-        change { waits[id] = nil }
-    }
-
-    private func change(_ change: () -> Void) {
-        let last = lock.withLock {
-            change()
-            return expected == 0 && waits.count == 1 ? waits.values.first : nil
-        }
-        last?.finish()
     }
 }
 

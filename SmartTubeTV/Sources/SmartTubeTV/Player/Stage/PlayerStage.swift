@@ -29,7 +29,7 @@ final class PlayerStage {
 enum InstallOutcome {
     case ready
     case failed((any Error)?)
-    /// Neither ready nor failed by the deadline.
+    /// Neither ready nor failed: AVPlayer waited for the stream in vain, or the deadline passed.
     case timedOut
     /// Its load or switch ended first, so there is nothing left to do for it.
     case superseded
@@ -56,12 +56,15 @@ enum InstallOutcome {
 
 extension PlaybackEnvironment {
     /// Waits until `item` is ready or failed, or `timeout` has passed.
-    /// - Parameter isCurrent: whether what waits for the item still goes on.
+    /// - Parameters:
+    ///   - silence: yields when AVPlayer waits for the stream in vain (`StreamHelper.silence`).
+    ///   - isCurrent: whether what waits for the item still goes on.
     @MainActor
     func outcome(
-        of item: AVPlayerItem, timeout: Duration = PlaybackTuning.itemStatusTimeout, while isCurrent: () -> Bool
+        of item: AVPlayerItem, timeout: Duration = PlaybackTuning.itemStatusTimeout,
+        silence: AsyncStream<Void>? = nil, while isCurrent: () -> Bool
     ) async -> InstallOutcome {
-        for await _ in item.statusStream(timeout: timeout, source: itemStatuses, clock: clock) {}
+        for await _ in item.statusStream(timeout: timeout, silence: silence, source: itemStatuses, clock: clock) {}
         guard isCurrent() else { return .superseded }
         switch itemStatuses.status(of: item) {
         case .readyToPlay: return .ready

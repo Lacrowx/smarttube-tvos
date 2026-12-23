@@ -30,8 +30,8 @@ extension PlaybackViewModel {
 
     /// Returns why no client's stream plays; nil when one does, or when the task was cancelled.
     private func runCascade(for load: PlaybackSession) async -> (any Error)? {
-        let deadline = environment.clock.now() + fallbackCascadeDeadline
         var pass = 1
+        var silentClients = 0
         passes: while !Task.isCancelled {
             load.retryAttempts = pass
             load.isLoading = true
@@ -46,7 +46,11 @@ extension PlaybackViewModel {
                 guard !Task.isCancelled else { return nil }
                 if source.profile.reusesLoadAnswer, load.visionOSStreamsFailed { continue }
                 do {
-                    if try await playFallbackSource(source, for: load, pass: pass) { return nil }
+                    switch try await playFallbackSource(source, for: load, pass: pass) {
+                    case .plays: return nil
+                    case .staysSilent: silentClients += 1
+                    case .fails: break
+                    }
                 } catch {
                     guard !Task.isCancelled else { return nil }
                     // VisionOS is refused more often than iOS (compare the VP9/AV1 path).
@@ -61,8 +65,8 @@ extension PlaybackViewModel {
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
                     load.logStep("[\(String(describing: source))] player request failed: \(error)")
                 }
-                guard environment.clock.now() < deadline else {
-                    load.logStep("❌ fallback cascade out of time after \(String(describing: source))", failed: true)
+                guard silentClients < FallbackCascade.maxSilentClients else {
+                    load.logStep("❌ no stream arrives — fallback cascade ends", failed: true)
                     break passes
                 }
             }
@@ -84,10 +88,10 @@ extension PlaybackViewModel {
         return await playSABRLast(from: [.tvSignIn], for: load)
     }
 
-    /// Asks one fallback client for the video and tries to play its answer. Returns whether a
-    /// stream started; throws the client's request error.
-    private func playFallbackSource(_ source: FallbackSource, for load: PlaybackSession, pass: Int) async throws -> Bool
-    {
+    /// Asks one fallback client for the video and tries to play its answer. Throws the client's request error.
+    private func playFallbackSource(
+        _ source: FallbackSource, for load: PlaybackSession, pass: Int
+    ) async throws -> StreamResult {
         let profile = source.profile
         let info: PlayerInfo
         if profile.reusesLoadAnswer {
@@ -99,19 +103,21 @@ extension PlaybackViewModel {
         } else {
             info = try await api.fetchPlayerInfo(videoId: load.video.id, client: profile.client)
         }
+        await preloadCache.resumeAfterNetworkBlock()
         if profile.cacheable { await preloadCache.store(playerInfo: info, for: load.video.id) }
         let attempt = StreamAttempt(source, .cascade(pass: pass))
         guard profile.playsProgressiveFile else {
             return await playStreams(of: info, attempt, progressive: false, for: load)
         }
-        guard info.bestMuxedDownloadURL != nil, !Task.isCancelled else { return false }
+        guard info.bestMuxedDownloadURL != nil, !Task.isCancelled else { return .fails }
         load.retryStatusMessage = String(localized: "Using fallback stream\u{2026}")
-        guard await playStreams(of: info, attempt, progressive: true, for: load) else { return false }
+        let result = await playStreams(of: info, attempt, progressive: true, for: load)
+        guard result == .plays else { return result }
         // The progressive file is low quality: try AndroidVR again in the background.
         load.run(.upgrade) { [weak self] in
             await self?.backgroundQualityUpgrade(for: load)
         }
-        return true
+        return .plays
     }
 
     /// Some videos' HLS playlists name audio that YouTube's server doesn't have, whichever client
@@ -160,7 +166,7 @@ extension PlaybackViewModel {
             defer { load.endPositionHold(hold) }
             load.startsPaused = !load.playsAfterQualityChange
             if await playStreams(
-                of: vrInfo, StreamAttempt(.androidVR, .upgrade), progressive: false, for: load)
+                of: vrInfo, StreamAttempt(.androidVR, .upgrade), progressive: false, for: load) == .plays
             {
                 load.logStep("[upgrade] ✅ quality upgrade via AndroidVR adaptive complete")
                 return
@@ -201,7 +207,7 @@ extension PlaybackViewModel {
     /// - Parameter progressive: also tries its 360p file, the last resort.
     func playStreams(
         of info: PlayerInfo, _ attempt: StreamAttempt, progressive: Bool, for load: PlaybackSession
-    ) async -> Bool {
+    ) async -> StreamResult {
         await play(
             StreamPlan(info, attempt, progressive: progressive, conditions: planConditions(for: load)), for: load)
     }

@@ -55,17 +55,17 @@ struct SABRRoute: StreamRoute {
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
         let overIPv4 = await context.api.playsOnlyOverIPv4(stream.url)
-        let (http, clock) = (context.environment.http, context.environment.clock)
+        let http = context.environment.http
         func file(of format: VideoFormat) -> SABRFile? {
             stream.formats.first { $0.description.id == format.id }
                 .map { SABRFile(stream: stream, format: $0, http: http, overIPv4: overIPv4) }
         }
         let audioFile = file(of: audio)
-        async let anyAudioTrack = Self.loaded(within: clock) { try await audioFile?.mp4Track() }
+        async let anyAudioTrack = Self.loaded { try await audioFile?.mp4Track() }
         let (video, audioTrack): ([VideoTrack], StreamTrack?)
         do {
-            video = try await Self.videoTracks(of: ladder.compactMap(file), clock: clock)
-            audioTrack = try await anyAudioTrack
+            video = try await Self.videoTracks(of: ladder.compactMap(file))
+            audioTrack = try await anyAudioTrack.get()
         } catch SABRAnswer.Refusal.attestationRequired {
             throw StreamUnavailable("the stream would stop after a minute")
         }
@@ -98,25 +98,33 @@ struct SABRRoute: StreamRoute {
             formats: video.map(\.format), audio: sound.0, helper: server, startsAtResumePosition: true)
     }
 
-    /// `track`, or nil when it doesn't come in time or can't be read. Throws only what stops the whole stream.
+    /// `track`, or nil when it can't be read; the failure when it didn't come at all. Throws only what stops the whole
+    /// stream.
     private static func loaded<Track: Sendable>(
-        within clock: PlaybackClock, _ track: @escaping @Sendable () async throws -> Track?
-    ) async throws -> Track? {
+        _ track: () async throws -> Track?
+    ) async throws -> Result<Track?, any Error> {
         do {
-            return try await clock.within(PlaybackTuning.sabrHeaderDeadline, track)
+            return .success(try await track())
+        } catch URLError.timedOut {
+            return .failure(URLError(.timedOut))
         } catch  where error as? SABRAnswer.Refusal != .attestationRequired {
-            return nil
+            return .success(nil)
         }
     }
 
-    /// The tracks of the files whose header came in time and could be read, the highest first.
-    private static func videoTracks(of files: [SABRFile], clock: PlaybackClock) async throws -> [VideoTrack] {
-        try await withThrowingTaskGroup(of: VideoTrack?.self) { group in
-            for file in files {
-                group.addTask { try await loaded(within: clock) { try await file.videoTrack() } }
-            }
+    /// The tracks of the files whose header came and could be read, the highest first. Throws when none came.
+    private static func videoTracks(of files: [SABRFile]) async throws -> [VideoTrack] {
+        try await withThrowingTaskGroup(of: Result<VideoTrack?, any Error>.self) { group in
+            for file in files { group.addTask { try await loaded { try await file.videoTrack() } } }
             var tracks: [VideoTrack] = []
-            for try await case let track? in group { tracks.append(track) }
+            var silence: (any Error)?
+            for try await result in group {
+                switch result {
+                case .success(let track): if let track { tracks.append(track) }
+                case .failure(let error): silence = error
+                }
+            }
+            if tracks.isEmpty, let silence { throw silence }
             return tracks.sorted { $0.height > $1.height }
         }
     }

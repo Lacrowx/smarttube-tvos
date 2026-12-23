@@ -97,9 +97,18 @@ extension VideoPreloadCache {
         cacheLog.notice("[prefetch] PAUSED — YouTube is blocking this network; queue dropped")
     }
 
+    /// Ends the pause. Call when YouTube answers a `/player` request without a sign-in.
+    public func resumeAfterNetworkBlock() {
+        guard isPausedForNetworkBlock else { return }
+        gate.noteNetworkServed()
+        cacheLog.notice("[prefetch] RESUMED — YouTube answers this network, or it is another one")
+    }
+
     // MARK: - Private: worker pool drain
 
     func updatePath(_ path: NWPath) {
+        // The first path is the one the app started on.
+        if currentPath != nil, path.status == .satisfied { resumeAfterNetworkBlock() }
         currentPath = path
         drainQueue()
     }

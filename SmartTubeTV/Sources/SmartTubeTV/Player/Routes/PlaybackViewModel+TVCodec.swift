@@ -80,9 +80,8 @@ extension PlaybackViewModel {
             load.logStep("[VisionOS] player request failed — falling back")
             return false
         }
-        if await play(StreamPlan(visionOS: info, codecs: order, conditions: planConditions(for: load)), for: load) {
-            return true
-        }
+        let plan = StreamPlan(visionOS: info, codecs: order, conditions: planConditions(for: load))
+        if await play(plan, for: load) == .plays { return true }
         // For AV1 alone only its files were tried, not the answer's other streams.
         load.visionOSStreamsFailed = order.contains(.vp9)
         return false
@@ -98,7 +97,7 @@ extension PlaybackViewModel {
             let info = try await api.fetchPlayerInfo(
                 videoId: load.video.id, client: FallbackSource.iOSGoogleApp.profile.client)
             return await playStreams(
-                of: info, StreamAttempt(.iOSGoogleApp, .firstChoice), progressive: false, for: load)
+                of: info, StreamAttempt(.iOSGoogleApp, .firstChoice), progressive: false, for: load) == .plays
         } catch {
             load.logStep("[iOSGoogleApp] player request failed: \(error)")
             return false
@@ -116,5 +115,6 @@ extension PlaybackViewModel {
         }
         return await play(
             StreamPlan(signedIn: signedInInfo, codecs: order, conditions: planConditions(for: load)), for: load)
+            == .plays
     }
 }

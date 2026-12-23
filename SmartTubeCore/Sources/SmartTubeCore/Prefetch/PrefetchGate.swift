@@ -29,6 +29,11 @@ struct PrefetchGate: Sendable {
         pausedUntil = now.addingTimeInterval(Self.networkBlockPause)
     }
 
+    /// YouTube answers this network, or it is another one now.
+    mutating func noteNetworkServed() {
+        pausedUntil = nil
+    }
+
     mutating func noteFailure(videoId: String, now: Date) {
         failedAt = failedAt.filter { now.timeIntervalSince($0.value) < Self.failedVideoTTL }
         failedAt[videoId] = now

@@ -149,8 +149,8 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
-        @Test("Items that never load use up the cascade's time: 30 s each, 90 s in all")
-        func cascadeRunsOutOfTime() async throws {
+        @Test("After two clients whose streams never come, the cascade asks no further one and shows the error")
+        func silentClientsEndTheCascade() async throws {
             let player = ScriptedPlayer(items: [])
             await player.api.answer(.iOS, for: videoId, with: .failure(APIError.missingStreamURLs))
             for client in [FakePlaybackAPI.Client.visionOS, .iOSGoogleApp, .iOSProducer, .androidVR] {
@@ -161,10 +161,10 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.load(video: video)
             await player.vm.session.loadTask?.value
 
-            #expect(player.statuses.items.count == 3)
+            #expect(player.statuses.items.count == 2)
             #expect(
                 await player.playerRequests(for: videoId)
-                    == ["iOS", "VisionOS", "iOSGoogleApp", "iOSProducer"].map { "\($0) \(videoId)" })
+                    == ["iOS", "VisionOS", "iOSGoogleApp"].map { "\($0) \(videoId)" })
             #expect(player.vm.error != nil && !player.vm.isLoading)
             player.vm.close()
         }

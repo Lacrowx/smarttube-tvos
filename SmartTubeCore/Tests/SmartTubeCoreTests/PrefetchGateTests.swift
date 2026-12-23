@@ -28,6 +28,16 @@ struct PrefetchGateTests {
         #expect(gate.allows(videoId: "a", now: start.addingTimeInterval(PrefetchGate.networkBlockPause)))
     }
 
+    @Test("an answer or another network ends the pause, but not a video's failure")
+    func resumes() {
+        var gate = PrefetchGate()
+        gate.noteFailure(videoId: "a", now: start)
+        gate.noteNetworkBlock(now: start)
+        gate.noteNetworkServed()
+        #expect(gate.allows(videoId: "b", now: start))
+        #expect(!gate.allows(videoId: "a", now: start))
+    }
+
     @Test("a failed video is skipped until its failure expires; other videos are not")
     func failedVideoIsSkipped() {
         var gate = PrefetchGate()

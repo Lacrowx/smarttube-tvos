@@ -13,6 +13,15 @@ protocol StreamRoute {
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream
 }
 
+/// What became of the attempt to play a stream.
+enum StreamResult {
+    case plays
+    case fails
+    /// Nothing came: neither the stream nor a refusal. Another client's stream from the same servers would most
+    /// likely stay away as well.
+    case staysSilent
+}
+
 /// Why a route has nothing to play: expected now and then, unlike other errors.
 struct StreamUnavailable: Error, CustomStringConvertible {
     let description: String
@@ -104,7 +113,13 @@ final class PreparedStream {
 
 /// Something an item plays through besides its asset, which holds it weakly or not at all.
 protocol StreamHelper: AnyObject {
+    /// Yields when AVPlayer waits for the stream's beginning in vain; nil when the helper can't tell.
+    var silence: AsyncStream<Void>? { get }
     func stop()
+}
+
+extension StreamHelper {
+    var silence: AsyncStream<Void>? { nil }
 }
 
 extension InMemoryPlaylistLoader: StreamHelper {}

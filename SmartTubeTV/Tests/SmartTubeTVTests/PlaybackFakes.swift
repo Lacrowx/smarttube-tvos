@@ -206,6 +206,7 @@ actor FakePreloadCache: PlaybackPreloadCache {
     func invalidatePlayerInfo(for videoId: String) {}
     var isPausedForNetworkBlock: Bool { pausedForNetworkBlock }
     func pauseForNetworkBlock() { pausedForNetworkBlock = true }
+    func resumeAfterNetworkBlock() { pausedForNetworkBlock = false }
     func prefetch(
         videoId: String, sponsorCategories: Set<SponsorSegment.Category>, authToken: String?,
         deArrowEnabled: Bool, priority: PrefetchPriority

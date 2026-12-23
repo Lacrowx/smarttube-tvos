@@ -24,6 +24,10 @@ final class TrackServer: StreamHelper {
         return failedTrack.withLock { $0 }.map(sound.contains) ?? false
     }
 
+    /// AVPlayer has asked for the same segment twice and given it up without a byte. A connection gone silent is
+    /// replaced after the first time.
+    let silence: AsyncStream<Void>?
+
     /// The video's sound, which can be there in several languages.
     struct Audio: Sendable {
         /// The one to start with.
@@ -78,8 +82,12 @@ final class TrackServer: StreamHelper {
         let content = Content(
             multivariantPlaylist: TrackServerPlaylists.starting(multivariantPlaylist, atSeconds: startSeconds),
             tracks: video.map { LateTrack($0.track) } + sound + [keyframes].compactMap(\.self))
+        let (silence, continuation) = AsyncStream.makeStream(of: Void.self)
+        self.silence = silence
+        let beginning = Beginning(
+            videoTracks: video.count, tracks: video.count + audio.renditions.count, silence: continuation)
         server = LoopbackHTTPServer { [failedTrack] request, connection in
-            await Self.respond(to: request, on: connection, with: content) { track in
+            await Self.respond(to: request, on: connection, with: content, beginning: beginning) { track in
                 failedTrack.withLock { $0 = track }
             }
         }
@@ -112,7 +120,7 @@ final class TrackServer: StreamHelper {
     // MARK: Serving
 
     private static func respond(
-        to request: LoopbackHTTPRequest, on connection: NWConnection, with content: Content,
+        to request: LoopbackHTTPRequest, on connection: NWConnection, with content: Content, beginning: Beginning,
         noteFailure: @Sendable (_ track: Int) -> Void
     ) async {
         defer { connection.finish() }
@@ -120,7 +128,8 @@ final class TrackServer: StreamHelper {
             content.tracks.indices.contains(track), let segments = await content.tracks[track].value()?.segments,
             segments.lengths.indices.contains(number)
         {
-            return await passOn(number, of: segments, to: connection, path: request.path) { noteFailure(track) }
+            let isBegun = await passOn(number, of: segments, to: connection, path: request.path) { noteFailure(track) }
+            return beginning.note(segment: number, ofTrack: track, isBegun: isBegun)
         }
         guard let resource = await resource(request.path, in: content) else {
             trackLog.error("404 \(request.path, privacy: .public)")
@@ -154,10 +163,11 @@ final class TrackServer: StreamHelper {
 
     /// - Parameter noteFailure: called before AVPlayer learns that the segment doesn't come, so that the recovery
     ///   finds it noted. Not when AVPlayer gave the segment up.
+    /// - Returns: whether AVPlayer got any of the segment.
     private static func passOn(
         _ number: Int, of segments: StreamTrack.Segments, to connection: NWConnection, path: String,
         noteFailure: () -> Void
-    ) async {
+    ) async -> Bool {
         var headerIsOut = false
         do {
             try await segments.deliver(number) { bytes in
@@ -170,15 +180,51 @@ final class TrackServer: StreamHelper {
                 try await connection.send(bytes)
             }
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return headerIsOut }
             noteFailure()
             trackLog.error("\(path, privacy: .public): \(String(describing: error), privacy: .public)")
             // Otherwise the body ends sooner than announced, which AVPlayer notices.
-            guard !headerIsOut else { return }
+            guard !headerIsOut else { return true }
             let isServerError = (error as? StreamFile.HTTPRefusal).map { $0.status >= 500 } ?? false
             let mayPass = isServerError || FreshURLRetry.isRetryable(status: nil, error: error)
             let refusal = mayPass ? LoopbackHTTPResponse.badGateway : LoopbackHTTPResponse.gone
             try? await connection.send(Data(refusal.utf8))
+        }
+        return headerIsOut
+    }
+}
+
+extension TrackServer {
+    /// Whether the picture and the sound have begun to arrive.
+    fileprivate final class Beginning: Sendable {
+        private struct Segment: Hashable {
+            let isSound: Bool
+            let number: Int
+        }
+
+        private let videoTracks: Int
+        private let tracks: Int
+        private let silence: AsyncStream<Void>.Continuation
+        private let state = OSAllocatedUnfairLock(initialState: (begun: Set<Bool>(), missed: Set<Segment>()))
+
+        /// - Parameters:
+        ///   - videoTracks: how many of the server's tracks are the picture's, which come first.
+        ///   - tracks: how many are the picture's or the sound's. The rest are previews.
+        init(videoTracks: Int, tracks: Int, silence: AsyncStream<Void>.Continuation) {
+            self.videoTracks = videoTracks
+            self.tracks = tracks
+            self.silence = silence
+        }
+
+        func note(segment number: Int, ofTrack track: Int, isBegun: Bool) {
+            guard track < tracks else { return }
+            // Another quality's segment of the same number stands for the same part of the video.
+            let segment = Segment(isSound: track >= videoTracks, number: number)
+            let missedAgain = state.withLock { state in
+                if isBegun { state.begun.insert(segment.isSound) }
+                return !state.begun.contains(segment.isSound) && !state.missed.insert(segment).inserted
+            }
+            if missedAgain { silence.yield() }
         }
     }
 }

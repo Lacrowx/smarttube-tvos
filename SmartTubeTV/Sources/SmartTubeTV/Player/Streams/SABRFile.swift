@@ -103,6 +103,8 @@ struct SABRFile: Sendable {
         switch failure {
         case SABRAnswer.Refusal.movedTo: return .zero
         case _ where hasAlternative: return nil
+        // AVPlayer has given the segment up by then, and a header that doesn't come is left out.
+        case URLError.timedOut: return nil
         case SABRAnswer.Refusal.retry(let milliseconds):
             let pause = Duration.milliseconds(milliseconds)
             return pause <= PlaybackTuning.sabrMaximumPause ? pause : nil

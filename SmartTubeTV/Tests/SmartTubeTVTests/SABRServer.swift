@@ -32,6 +32,7 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
     private var headers: [Int: Data] = [:]
     private var stopping: Set<URL> = []
     private var hanging: Set<Int> = []
+    private var silent: Set<Int> = []
     private var received: [(request: URLRequest, overIPv4: Bool)] = []
 
     init(_ script: [Answer] = []) { self.script = script }
@@ -42,6 +43,9 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
 
     /// Requests for `format` are never answered.
     func hang(_ format: SABRStream.Format) { lock.withLock { _ = hanging.insert(format.id.itag) } }
+
+    /// Requests for `format` time out, as URLSession's do when nothing comes.
+    func timeOut(_ format: SABRStream.Format) { lock.withLock { _ = silent.insert(format.id.itag) } }
 
     /// The streams at `address` ask for an attestation.
     func stopAfterAMinute(_ address: URL) { lock.withLock { _ = stopping.insert(address) } }
@@ -68,6 +72,7 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
             for await _ in AsyncStream<Void>.makeStream().stream {}
             throw CancellationError()
         }
+        if lock.withLock({ silent.contains(itag) }) { throw URLError(.timedOut) }
         let isScripted = answer != nil
         let (header, asksForAttestation) = lock.withLock { (headers[itag], stopping.contains(url)) }
         var parts: [(type: Int, payload: Data)] = []

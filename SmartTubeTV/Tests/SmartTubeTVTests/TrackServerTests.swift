@@ -159,6 +159,41 @@ struct TrackServerTests {
         for await _ in ended {}
     }
 
+    /// Never delivers anything.
+    private struct SilentSource: SegmentSource {
+        let gate: Gate
+        let lengths = [11, 4]
+        func deliver(_ number: Int, to receive: (Data) async throws -> Void) async throws {
+            await gate.pass("asked")
+            for await _ in AsyncStream<Void>.makeStream().stream {}
+            throw CancellationError()
+        }
+    }
+
+    @Test("A segment AVPlayer gave up twice without getting a byte is reported")
+    func silence() async throws {
+        let gates = [Gate(), Gate()]
+        let format = VideoFormat(label: "1080p", width: 1920, height: 1080, fps: 30, mimeType: "video/mp4")
+        // Two qualities: AVPlayer tries the same part of the video in another one.
+        let video = gates.map { gate in
+            VideoTrack(
+                format: format, width: 1920, height: 1080, frameRate: 30,
+                track: StreamTrack(
+                    codecs: "avc1.640028", peakBitrate: 5000, averageBitrate: 4000, playlist: "",
+                    segments: StreamTrack.Segments(
+                        initSegment: Data(), lengths: [11, 4], source: SilentSource(gate: gate))))
+        }
+        let server = TrackServer(video: video, audio: TrackServer.Audio(video[0].track, channels: 2))
+        let address = try #require(await server.start())
+        defer { server.stop() }
+        for (track, gate) in gates.enumerated() {
+            let request = Task { try await load("\(track)/0.m4s", from: address) }
+            await gate.arrival(at: "asked")
+            request.cancel()
+        }
+        for await _ in try #require(server.silence) { break }
+    }
+
     private func segment(of address: URL) -> URL {
         address.deletingLastPathComponent().appending(path: "0/0.m4s")
     }

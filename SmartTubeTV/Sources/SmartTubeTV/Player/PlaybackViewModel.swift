@@ -72,8 +72,6 @@ public final class PlaybackViewModel {
     var upNextCountdownSeconds = PlaybackTuning.upNextCountdownSeconds
     /// Shorts sets false: at a short's end its list plays on, not a "Play Next" pick.
     @ObservationIgnored var playsPlayNextPickAtEnd = true
-    /// Tests set `.zero`: the cascade then stops after its first source.
-    @ObservationIgnored var fallbackCascadeDeadline = PlaybackTuning.fallbackCascadeDeadline
     @ObservationIgnored private var hideObserverTasks: [Task<Void, Never>] = []
     /// True while an AVAudioSession interruption (e.g. Siri or another app's audio) is in
     /// progress. Suppresses the rate-observer's stall detection/recovery so a

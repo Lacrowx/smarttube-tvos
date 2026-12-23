@@ -26,9 +26,10 @@ extension AVPlayerItem {
     }
 
     /// `statusStream` that also finishes after `timeout` when the item is by then neither ready
-    /// nor failed, so a route waiting on it gives up instead of waiting forever.
+    /// nor failed, so a route waiting on it gives up instead of waiting forever. `silence` finishes it sooner.
     func statusStream(
-        timeout: Duration, source: any ItemStatusSource = ObservedItemStatuses(), clock: PlaybackClock = PlaybackClock()
+        timeout: Duration, silence: AsyncStream<Void>? = nil, source: any ItemStatusSource = ObservedItemStatuses(),
+        clock: PlaybackClock = PlaybackClock()
     ) -> AsyncStream<AVPlayerItem.Status> {
         let (stream, continuation) = AsyncStream.makeStream(of: AVPlayerItem.Status.self)
         let stopObserving = source.observe(self) { status in
@@ -43,9 +44,18 @@ extension AVPlayerItem {
             statusLog.error("item neither ready nor failed after \(timeout, privacy: .public): giving up")
             continuation.finish()
         }
+        let silent = silence.map { silence in
+            Task {
+                for await _ in silence {
+                    statusLog.error("AVPlayer waited for the stream in vain: giving up")
+                    continuation.finish()
+                }
+            }
+        }
         continuation.onTermination = { _ in
             stopObserving()
             timer.cancel()
+            silent?.cancel()
         }
         return stream
     }

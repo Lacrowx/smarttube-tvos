@@ -49,7 +49,7 @@ extension PlaybackViewModel {
         return await play(
             StreamPlan(
                 surroundSound: info, beside: regular, codecs: order, conditions: planConditions(for: load)),
-            for: load)
+            for: load) == .plays
     }
 
     /// `fetch`'s answer, or nil once `PlaybackTuning.surroundSoundDeadline` has passed. The fetch goes

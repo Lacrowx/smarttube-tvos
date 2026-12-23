@@ -41,6 +41,7 @@ extension PlaybackSession {
 extension PlaybackSession {
     /// Waits for what becomes of `item`, which the player got for this load.
     func outcome(of item: AVPlayerItem, in environment: PlaybackEnvironment) async -> InstallOutcome {
-        await environment.outcome(of: item) { isCurrent }
+        let silence = stream?.item === item ? stream?.helper?.silence : nil
+        return await environment.outcome(of: item, silence: silence) { isCurrent }
     }
 }

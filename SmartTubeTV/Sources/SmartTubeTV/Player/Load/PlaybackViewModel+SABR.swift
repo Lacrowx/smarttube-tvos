@@ -1,3 +1,4 @@
+import Foundation
 import SmartTubeCore
 
 // MARK: - SABR streams
@@ -42,17 +43,11 @@ extension PlaybackViewModel {
     ) async -> Bool {
         var sources = sources.filter { !load.sabr.asked.contains($0) && ($0 != .tvSignIn || hasAuthToken) }
         guard !load.sabr.isLive, !sources.isEmpty || !load.sabr.inOtherLanguages.isEmpty else { return false }
-        let deadline =
-            environment.clock.now() + (beforeOthers ? PlaybackTuning.sabrFirstDeadline : PlaybackTuning.sabrDeadline)
         // The TV sign-in's stream has the surround sound itself.
         var sound = sources.contains { $0 != .tvSignIn } ? sabrSurroundSound(for: load) : nil
         defer { sound?.cancel() }
         var withoutDubs: [SABRAnswerSetAside] = []
         while !sources.isEmpty, !Task.isCancelled, !load.sabr.isLive {
-            guard environment.clock.now() < deadline else {
-                load.logStep("❌ out of time for SABR streams", failed: true)
-                break
-            }
             let source = sources.removeFirst()
             if beforeOthers, source == .iOSProducer, load.sabr.leavesOutHD || !withoutDubs.isEmpty { continue }
             load.sabr.asked.insert(source)
@@ -63,6 +58,9 @@ extension PlaybackViewModel {
             case .plays: return true
             case .withoutDubs(let info): withoutDubs.append(SABRAnswerSetAside(source: source, info: info))
             case .failed, .waits: break
+            case .silent:
+                load.logStep("❌ no SABR stream arrives", failed: true)
+                sources = []
             case .blocked:
                 load.sabr.leavesOutHD = true
                 guard beforeOthers, source == .iOSGoogleApp else { break }
@@ -75,9 +73,12 @@ extension PlaybackViewModel {
         }
         let setAside = withoutDubs + (beforeOthers ? [] : load.sabr.inOtherLanguages)
         if !beforeOthers { load.sabr.inOtherLanguages = [] }
-        for (index, answer) in setAside.enumerated() where !Task.isCancelled {
-            guard index == 0 || environment.clock.now() < deadline else { break }
-            if await playSABR(answer.info, from: answer.source, with: sound, for: load) { return true }
+        for answer in setAside where !Task.isCancelled {
+            switch await playSABR(answer.info, from: answer.source, with: sound, for: load) {
+            case .plays: return true
+            case .staysSilent: return false
+            case .fails: break
+            }
         }
         return false
     }
@@ -89,6 +90,8 @@ extension PlaybackViewModel {
         /// It has its turn after all others (`SABRProgress.inOtherLanguages`).
         case waits
         case failed
+        /// Nothing came (`StreamResult.staysSilent`).
+        case silent
         case blocked
     }
 
@@ -117,6 +120,7 @@ extension PlaybackViewModel {
     ) async -> SABRResult {
         do {
             let info = try await sabrInfo(from: source, for: load)
+            if source != .tvSignIn { await preloadCache.resumeAfterNetworkBlock() }
             let result = await play(info, from: source, with: sound, needsDubs: needsDubs, for: load)
             if source == .iOSGoogleApp, case .plays = result {
                 await preloadCache.store(playerInfo: info, for: load.video.id)
@@ -125,7 +129,7 @@ extension PlaybackViewModel {
         } catch {
             load.logStep("[\(source.rawValue)/SABR] player request failed: \(error)")
             if case APIError.ipBlocked = error { return .blocked }
-            return .failed
+            return (error as? URLError)?.code == .timedOut ? .silent : .failed
         }
     }
 
@@ -148,7 +152,11 @@ extension PlaybackViewModel {
             load.logStep("[\(source.rawValue)/SABR] only the original language — asking for the dubs first")
             return .withoutDubs(info)
         }
-        return await playSABR(info, from: source, with: sound, for: load) ? .plays : .failed
+        return switch await playSABR(info, from: source, with: sound, for: load) {
+        case .plays: .plays
+        case .fails: .failed
+        case .staysSilent: .silent
+        }
     }
 
     private func sabrInfo(from source: SABRSource, for load: PlaybackSession) async throws -> PlayerInfo {
@@ -207,7 +215,7 @@ extension PlaybackViewModel {
     /// Plays one client's stream with the surround sound, or in stereo when that doesn't start.
     private func playSABR(
         _ info: PlayerInfo, from source: SABRSource, with sound: SABRSurroundSound?, for load: PlaybackSession
-    ) async -> Bool {
+    ) async -> StreamResult {
         let itsOwn = source == .tvSignIn ? sabrSurroundSound(of: info, for: load) : nil
         defer { itsOwn?.cancel() }
         let sound = load.refusesSurroundSound ? nil : itsOwn ?? sound
@@ -216,11 +224,12 @@ extension PlaybackViewModel {
                 sabr: info, source, codecs: tvCodecPlaybackOrder, conditions: planConditions(for: load),
                 surroundSound: sound)
         }
-        if await play(plan(with: sound), for: load) { return true }
-        guard let sound, sound.isInUse, !Task.isCancelled else { return false }
+        let result = await play(plan(with: sound), for: load)
+        guard result != .plays, let sound, sound.isInUse, !Task.isCancelled else { return result }
         load.logStep("[surround] the stream with it didn't start — playing stereo")
-        load.refusesSurroundSound = true
-        return await play(plan(with: nil), for: load)
+        let inStereo = await play(plan(with: nil), for: load)
+        if inStereo == .plays { load.refusesSurroundSound = true }
+        return inStereo
     }
 }
 
