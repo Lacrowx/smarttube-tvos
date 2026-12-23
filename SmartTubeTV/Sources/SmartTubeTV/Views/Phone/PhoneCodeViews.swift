@@ -6,7 +6,7 @@ import SwiftUI
 struct PhoneSettingsSections: View {
     @Environment(AppServices.self) private var services
 
-    private var offersDevicePrompt: Bool { PhonePage.canPromptDevices && services.phonePage.url != nil }
+    private var offersDevicePrompt: Bool { DevicePrompt.isAvailable && services.phonePage.url != nil }
 
     var body: some View {
         @Bindable var store = services.settings

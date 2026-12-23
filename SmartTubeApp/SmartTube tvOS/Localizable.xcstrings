@@ -8007,6 +8007,101 @@
         }
       }
     },
+    "Close the page on your device when you're done. Your Apple TV then says that signing in failed, but you're signed in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أغلق الصفحة على جهازك عند الانتهاء. يعرض Apple TV بعد ذلك أن تسجيل الدخول فشل، لكنك تكون قد سجلت الدخول."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließe die Seite auf deinem Gerät, wenn du fertig bist. Dein Apple TV meldet dann, dass die Anmeldung fehlgeschlagen ist. Du bist trotzdem angemeldet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra la página en tu dispositivo cuando termines. Tu Apple TV indicará entonces que no se pudo iniciar sesión, pero la sesión estará iniciada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermez la page sur votre appareil lorsque vous avez terminé. Votre Apple TV signale alors un échec de connexion, mais vous êtes bien connecté."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "काम पूरा होने पर अपने डिवाइस पर पेज बंद कर दें। इसके बाद आपका Apple TV दिखाता है कि साइन इन विफल रहा, लेकिन आप साइन इन हो चुके होते हैं।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatvorite stranicu na svojem uređaju kada završite. Apple TV tada javlja da prijava nije uspjela, ali ipak ste prijavljeni."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutup halaman di perangkat Anda setelah selesai. Apple TV kemudian menampilkan bahwa proses masuk gagal, tetapi Anda sudah masuk."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al termine, chiudi la pagina sul tuo dispositivo. Apple TV segnala poi che l’accesso non è riuscito, ma l’accesso è stato effettuato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了したら、デバイスでページを閉じてください。その後、Apple TVにサインインに失敗したと表示されますが、サインインは完了しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "완료되면 기기에서 페이지를 닫으세요. 그러면 Apple TV에 로그인에 실패했다고 표시되지만 로그인은 완료된 상태입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feche a página no seu dispositivo quando terminar. Sua Apple TV informará que o início de sessão falhou, mas a sessão estará iniciada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда закончите, закройте страницу на своём устройстве. Apple TV сообщит, что войти не удалось, но вход будет выполнен."
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Затворите страницу на свом уређају када завршите. Apple TV тада јавља да пријављивање није успело, али сте ипак пријављени."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İşiniz bitince cihazınızdaki sayfayı kapatın. Apple TV'niz ardından oturum açılamadığını gösterir, ancak oturumunuz açılmıştır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成后，请在您的设备上关闭该页面。随后 Apple TV 会显示登录失败，但您已成功登录。"
+          }
+        }
+      }
+    },
     "Code expired" : {
       "comment" : "Sign-in countdown label when device code has expired",
       "extractionState" : "manual",
@@ -35206,6 +35301,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 Google 登录"
+          }
+        }
+      }
+    },
+    "Sign in with iPhone or iPad" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول باستخدام iPhone أو iPad"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit iPhone oder iPad anmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión con un iPhone o iPad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter avec un iPhone ou iPad"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone या iPad से साइन इन करें"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prijavite se putem iPhonea ili iPada"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masuk dengan iPhone atau iPad"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accedi con iPhone o iPad"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneまたはiPadでサインイン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone 또는 iPad로 로그인"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar com iPhone ou iPad"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войти с помощью iPhone или iPad"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пријавите се помоћу iPhone-а или iPad-а"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone veya iPad ile Oturum Aç"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 iPhone 或 iPad 登录"
           }
         }
       }

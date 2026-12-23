@@ -43,6 +43,11 @@ public final class AuthService {
         public let verificationURL: URL
         /// When this activation attempt expires.
         public let expiresAt: Date
+
+        /// Google's page with the code filled in: https://www.google.com/device?user_code=XXXX-XXXX
+        var approvalURL: URL {
+            verificationURL.appending(queryItems: [URLQueryItem(name: "user_code", value: userCode)])
+        }
     }
 
     // MARK: - Internal state

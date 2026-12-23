@@ -1,4 +1,4 @@
-import AuthenticationServices
+import Foundation
 import Network
 import Observation
 import SmartTubeCore
@@ -32,7 +32,7 @@ public final class PhonePage {
     @ObservationIgnored var openConnections = 0
     @ObservationIgnored private var networkObservation: Task<Void, Never>?
     @ObservationIgnored var answers: PhonePageAnswers?
-    @ObservationIgnored var prompt: ASWebAuthenticationSession?
+    @ObservationIgnored let prompt = DevicePrompt()
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

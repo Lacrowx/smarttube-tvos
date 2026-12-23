@@ -11,8 +11,9 @@ public struct SignInView: View {
     @Environment(AuthService.self) private var auth
     @Environment(\.dismiss) private var dismiss
     @State private var showError = false
-    /// The activation code takes focus once it's shown: it is the screen's one focusable view.
+    /// Without a button on the screen, the activation code takes focus once it's shown.
     @FocusState private var codeFocused: Bool
+    @State private var devicePrompt = DevicePrompt()
 
     public init() {}
 
@@ -94,7 +95,7 @@ public struct SignInView: View {
                     .padding(.vertical, 20)
                     .padding(.horizontal, 32)
                     .focusPlatter(isFocused: codeFocused)
-                    .focusable()
+                    .focusable(!DevicePrompt.isAvailable)
                     .focused($codeFocused)
                     .accessibilityIdentifier("signIn.userCode")
 
@@ -112,29 +113,29 @@ public struct SignInView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(spacing: 16) {
-                QRCodePlate(content: activationQRURL(info: info))
+                QRCodePlate(content: info.approvalURL.absoluteString)
 
                 Text("Scan to open activation page")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+
+                if DevicePrompt.isAvailable {
+                    Button("Sign in with iPhone or iPad") { devicePrompt.open(info.approvalURL) }
+                        .padding(.top, 32)
+
+                    Text(
+                        "Close the page on your device when you're done. Your Apple TV then says that signing in failed, but you're signed in."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 600)
+                }
             }
         }
         .padding(60)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-
-    // MARK: - Activation code screen
-
-    /// Google's verification URL that pre-fills the code: https://www.google.com/device?user_code=XXXX-XXXX
-    private func activationQRURL(info: AuthService.ActivationInfo) -> String {
-        guard var components = URLComponents(url: info.verificationURL, resolvingAgainstBaseURL: false) else {
-            return info.verificationURL.absoluteString
-        }
-        let existing = components.queryItems ?? []
-        components.queryItems = existing + [URLQueryItem(name: "user_code", value: info.userCode)]
-        return components.url?.absoluteString ?? info.verificationURL.absoluteString
-    }
-
 }
 
 // MARK: - QRCodePlate
