@@ -7,7 +7,7 @@
 **A native YouTube client for Apple TV, built for the Siri Remote and the big screen.**<br/>
 No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 
-[![Release](https://img.shields.io/github/v/release/Lacrowx/smarttube-tvos?label=release&color=7b3f98)](https://github.com/Lacrowx/smarttube-tvos/releases/latest)
+[![Release](https://img.shields.io/github/v/release/Lacrowx/smarttube-tvos?label=release&color=17181a)](https://github.com/Lacrowx/smarttube-tvos/releases/latest)
 [![CI](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml/badge.svg?branch=dev)](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml)
 [![tvOS 27+](https://img.shields.io/badge/tvOS-27%2B-black?logo=apple)](#install)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
