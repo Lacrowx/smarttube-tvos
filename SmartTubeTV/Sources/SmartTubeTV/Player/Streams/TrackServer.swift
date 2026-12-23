@@ -65,8 +65,7 @@ final class TrackServer: StreamHelper {
             content.tracks.indices.contains(track), let segments = content.tracks[track].segments,
             segments.lengths.indices.contains(number)
         {
-            guard await !passOn(number, of: segments, to: connection, path: request.path) else { return }
-            return noteFailure(track)
+            return await passOn(number, of: segments, to: connection, path: request.path) { noteFailure(track) }
         }
         guard let resource = resource(request.path, in: content) else {
             trackLog.error("404 \(request.path, privacy: .public)")
@@ -98,10 +97,12 @@ final class TrackServer: StreamHelper {
         }
     }
 
-    /// Returns false when the segment didn't come, and not because AVPlayer gave it up.
+    /// - Parameter noteFailure: called before AVPlayer learns that the segment doesn't come, so that the recovery
+    ///   finds it noted. Not when AVPlayer gave the segment up.
     private static func passOn(
-        _ number: Int, of segments: StreamTrack.Segments, to connection: NWConnection, path: String
-    ) async -> Bool {
+        _ number: Int, of segments: StreamTrack.Segments, to connection: NWConnection, path: String,
+        noteFailure: () -> Void
+    ) async {
         var headerIsOut = false
         do {
             try await segments.deliver(number) { bytes in
@@ -113,17 +114,16 @@ final class TrackServer: StreamHelper {
                 }
                 try await connection.send(bytes)
             }
-            return true
         } catch {
-            guard !Task.isCancelled else { return true }
+            guard !Task.isCancelled else { return }
+            noteFailure()
             trackLog.error("\(path, privacy: .public): \(String(describing: error), privacy: .public)")
             // Otherwise the body ends sooner than announced, which AVPlayer notices.
-            guard !headerIsOut else { return false }
+            guard !headerIsOut else { return }
             let isServerError = (error as? StreamFile.HTTPRefusal).map { $0.status >= 500 } ?? false
             let mayPass = isServerError || FreshURLRetry.isRetryable(status: nil, error: error)
             let refusal = mayPass ? LoopbackHTTPResponse.badGateway : LoopbackHTTPResponse.gone
             try? await connection.send(Data(refusal.utf8))
-            return false
         }
     }
 }
