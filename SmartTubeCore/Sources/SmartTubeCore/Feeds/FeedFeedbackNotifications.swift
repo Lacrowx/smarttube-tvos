@@ -35,6 +35,8 @@ public extension Notification.Name {
     static let subscriptionsDidChange = Notification.Name("com.smarttube.subscriptionsDidChange")
     /// Posted by LocalWatchHistoryStore (the object) after this device's history was cleared.
     static let localWatchHistoryDidClear = Notification.Name("com.smarttube.localWatchHistoryDidClear")
+    /// Posted by VideoStateStore (the object) after the position in a video was saved.
+    static let watchPositionDidSave = Notification.Name("com.smarttube.watchPositionDidSave")
     /// Posted by LocalSubscriptionStore (the object) after a channel was followed or unfollowed on this device
     /// (signed out). userInfo keys: "channelId" (String), "followed" (Bool)
     static let localSubscriptionsDidChange = Notification.Name("com.smarttube.localSubscriptionsDidChange")

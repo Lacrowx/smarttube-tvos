@@ -117,6 +117,7 @@ public final class TVHomeFeedViewModel {
         layout: HomeLayout = HomeLayout(),
         filter: FeedFilter = FeedFilter(),
         localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory,
+        positions: VideoStateStore = .shared,
         lookUpAIChannels: @escaping AIChannelStore.LookUp = AIChannelStore.shared.lookUp
     ) {
         self.api = api
@@ -125,6 +126,7 @@ public final class TVHomeFeedViewModel {
         self.layout = layout
         self.filter = filter
         observeFeedHideNotifications()
+        observeSavedPositions(in: positions)
     }
 
     // MARK: - Empty feed
@@ -260,31 +262,31 @@ public final class TVHomeFeedViewModel {
         let api = self.api
         let generation = loadGeneration
         Task {
-            let local = await localHistory()
-            guard generation == loadGeneration else { return }
-            sources.history = Self.merging(local: local, account: sources.accountHistory)
-            recompose()
+            await readLocalHistory()
             let account = await Self.history(api)
-            // Read again: the player saves the final position as it closes, which can land
-            // after the first read.
-            let latest = await localHistory()
             guard generation == loadGeneration else { return }
             if !account.isEmpty { sources.accountHistory = account }
-            sources.history = Self.merging(local: latest, account: sources.accountHistory)
-            recompose()
+            await readLocalHistory()
         }
     }
 
-    /// This device's watch history was cleared: its videos leave Continue Watching at once. A
+    /// Continue Watching follows this device's history: at once after it was cleared or a position in it was saved. A
     /// load under way reads the history only once its feeds are there.
-    private func dropClearedHistory() {
+    private func readLocalHistory() async {
         let generation = loadGeneration
-        Task {
-            let local = await localHistory()
-            guard generation == loadGeneration else { return }
-            sources.history = Self.merging(local: local, account: sources.accountHistory)
-            recompose()
-        }
+        let local = await localHistory()
+        guard generation == loadGeneration else { return }
+        sources.history = Self.merging(local: local, account: sources.accountHistory)
+        recompose()
+    }
+
+    /// Not the player's closing: its last position is saved after that, and Home doesn't see it from another page.
+    private func observeSavedPositions(in positions: VideoStateStore) {
+        observerTasks.append(
+            observeNotifications(named: .watchPositionDidSave, for: self) { owner, note in
+                guard note.object as? VideoStateStore === positions, owner.loadedAt != nil else { return }
+                Task { await owner.readLocalHistory() }
+            })
     }
 
     /// This device's history first (newest first), then the account's videos not in it. A
@@ -341,7 +343,7 @@ public final class TVHomeFeedViewModel {
         observerTasks.append(
             observeNotifications(named: .localWatchHistoryDidClear, for: self) { owner, note in
                 guard note.object as? LocalWatchHistoryStore === LocalWatchHistoryStore.shared else { return }
-                owner.dropClearedHistory()
+                Task { await owner.readLocalHistory() }
             })
         observerTasks.append(
             observeAccountChanges(for: self) { owner, signedIn in owner.reloadForAccountChange(signedIn: signedIn) })

@@ -217,6 +217,19 @@ struct HomeFeedComposerTests {
         #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["started"])
     }
 
+    @Test("A video started on this device isn't featured, although the feeds don't know it was", arguments: [0.5, 1])
+    func startedHereNotFeatured(progress: Double) {
+        let feed = HomeFeedComposer.compose(
+            input(
+                subscriptions: [video("s1", channel: "sub"), video("s2", channel: "sub")],
+                recommendations: [video("r1"), video("r2")],
+                history: [
+                    video("s1", progress: progress), video("r1", progress: progress), video("s2", progress: 0.01),
+                ]))
+        #expect(feed.featured.map(\.video.id) == ["s2", "r2"])
+        #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == (progress == 1 ? nil : ["s1", "r1"]))
+    }
+
     private func recommended(_ id: String, daysOld: Double?) -> Video {
         var video = video(id)
         video.publishedAt = daysOld.map { Date(timeIntervalSinceNow: -$0 * 86_400) }

@@ -391,7 +391,8 @@ struct TVHomeFeedViewModelTests {
             localHistory: {
                 reads.count += 1
                 return [video("just", progress: reads.count >= 3 ? 0.5 : 0.01)]
-            })
+            },
+            positions: VideoStateStore(suiteName: "refresh-reads-again"))
         defer { vm.cancel() }
         await vm.updateAuthToken("token")
         let continueWatching = { vm.feed.rows.first { $0.kind == .continueWatching }?.videos ?? [] }
@@ -401,6 +402,27 @@ struct TVHomeFeedViewModelTests {
         vm.refreshContinueWatching()
         await settle { continueWatching().first?.id == "just" }
         #expect(continueWatching().map(\.id) == ["just", "acc1"])
+    }
+
+    @Test("A saved position puts the video in Continue Watching, wherever it was opened", arguments: ["dev1", "s1"])
+    func savedPositionShows(id: String) async {
+        let suite = "saved-position-\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let positions = VideoStateStore(suiteName: suite)
+        let vm = TVHomeFeedViewModel(
+            api: signedInMock(),
+            localHistory: { [self.video(id, progress: await positions.state(for: id)?.watchedFraction)] },
+            positions: positions)
+        defer { vm.cancel() }
+        await vm.updateAuthToken("token")
+        let continueWatching = { vm.feed.rows.first { $0.kind == .continueWatching }?.videos.map(\.id) ?? [] }
+        await settle { vm.loadedAt != nil && !vm.isLoading }
+        #expect(!continueWatching().contains(id))
+
+        await positions.save(videoId: id, position: 50, duration: 100)
+        await settle { continueWatching().contains(id) }
+        #expect(continueWatching().first == id)
+        #expect(!vm.feed.featured.map(\.video.id).contains(id))
     }
 
     @Test("Merging keeps the account's progress when this device has none")

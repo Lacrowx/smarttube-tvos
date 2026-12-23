@@ -152,6 +152,11 @@ public enum HomeFeedComposer {
         return progress * duration >= continueWatchingMinimumTime
     }
 
+    /// In progress or finished.
+    private static func isStarted(_ video: Video) -> Bool {
+        (video.watchProgress ?? 0) >= continueWatchingRange.lowerBound || isInProgress(video)
+    }
+
     public static func compose(_ input: HomeFeedInput) -> HomeFeed {
         var input = input
         let filter = input.filter
@@ -179,10 +184,10 @@ public enum HomeFeedComposer {
 
         // Featured: new (unstarted) uploads and recommendations, interleaved; one source fills
         // the other's slots when it runs short.
-        var newUploads = subscriptionVideos.filter {
-            ($0.watchProgress ?? 0) < continueWatchingRange.lowerBound && !isInProgress($0)
-        }[...]
-        var picks = recommendedVideos.filter { !input.historyPickIDs.contains($0.id) }[...]
+        // What was watched on this device only the history knows.
+        let started = Set((input.history + subscriptionVideos).filter(isStarted).map(\.id))
+        var newUploads = subscriptionVideos.filter { !started.contains($0.id) }[...]
+        var picks = recommendedVideos.filter { !input.historyPickIDs.contains($0.id) && !started.contains($0.id) }[...]
         var featured: [FeaturedVideo] = []
         for wanted in input.showFeatured ? featuredPattern : [] {
             let order: [FeaturedVideo.Source] =
