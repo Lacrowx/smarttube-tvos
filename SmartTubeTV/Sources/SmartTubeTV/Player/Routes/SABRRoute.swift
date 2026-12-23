@@ -54,6 +54,7 @@ struct SABRRoute: StreamRoute {
     }
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
+        stream.move(to: StreamHosts.shared.reroute(stream.url))
         let overIPv4 = await context.api.playsOnlyOverIPv4(stream.url)
         let http = context.environment.http
         func file(of format: VideoFormat) -> SABRFile? {

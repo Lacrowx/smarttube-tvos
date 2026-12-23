@@ -331,23 +331,49 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
-        @Test("A connection stuck slow is replaced while the stream plays on")
+        /// A stream's address on the first and on the second of its two servers.
+        private func twoServers() throws -> (first: URL, second: URL) {
+            let server = UUID().uuidString.prefix(8).lowercased()
+            let names = "?mn=sn-\(server)a,sn-\(server)b&mvi=4&fvip=3"
+            let first = try #require(URL(string: "https://rr4---sn-\(server)a.googlevideo.com/videoplayback\(names)"))
+            let second = try #require(URL(string: "https://rr3---sn-\(server)b.googlevideo.com/videoplayback\(names)"))
+            return (first, second)
+        }
+
+        @Test("A stream stuck slow plays on over a new connection, and from the other server when that is slow too")
         func stuckSlow() async throws {
-            let player = try await player()
-            await player.api.answerSABR(.iOSGoogleApp, with: .success(try answer()))
+            let (first, second) = try twoServers()
+            let info = try answer()
+            info.sabr?.move(to: first)
+            let player = try await player(items: [.ready, .ready])
+            await player.api.answerSABR(.iOSGoogleApp, with: .success(info))
             await play(player)
             let item = try #require(player.vm.player.currentItem)
             // The item can't really play here, which would count as paused; during an interruption it doesn't.
             player.vm.isHandlingAudioInterruption = true
             player.vm.isPlaying = true
-            // 40 Mbit/s while an 8 Mbit/s quality plays, then 2 Mbit/s four times.
-            for (bytes, seconds) in [(5_000_000, 1), (5_250_000, 2), (5_500_000, 3), (5_750_000, 4), (6_000_000, 5)] {
+            // 40 Mbit/s while an 8 Mbit/s quality plays, then 2 Mbit/s.
+            var read = (bytes: Int64(5_000_000), seconds: 1.0)
+            func takeReading() {
                 player.vm.recoverIfStuckSlow(
-                    after: .init(bytes: Int64(bytes), transferSeconds: Double(seconds), playingBitrate: 8_000_000),
+                    after: .init(bytes: read.bytes, transferSeconds: read.seconds, playingBitrate: 8_000_000),
                     of: item, for: player.vm.session, now: Date())
+                read = (read.bytes + 250_000, read.seconds + 1)
             }
+            for _ in 0..<5 { takeReading() }
             #expect(http.renewals == 1)
+            #expect(info.sabr?.url == first)
+            for _ in 0..<4 { takeReading() }
+            #expect(http.renewals == 2)
+            #expect(info.sabr?.url == second)
             #expect(player.vm.player.currentItem === item)
+
+            // The next video from the slow server starts on the other one.
+            let next = try answer()
+            next.sabr?.move(to: first)
+            await player.api.answerSABR(.iOSGoogleApp, with: .success(next))
+            await play(player, PlaybackFixtures.video("next"))
+            #expect(next.sabr?.url == second)
             player.vm.close()
         }
     }

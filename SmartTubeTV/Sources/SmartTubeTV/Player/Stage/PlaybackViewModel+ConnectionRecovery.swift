@@ -7,6 +7,9 @@ import SmartTubeCore
 // 480p although the internet is fine. AVPlayer keeps using that connection, even across
 // reloads, so this reloads the video from the other server its URLs name (`StreamHosts`),
 // but only once a test download from there has proved faster.
+//
+// A SABR stream needs no reload: its next segment comes over a new connection, and from the
+// other server when the new connection is slow as well.
 
 /// The current item's speed readings, and the reloads tried for its video.
 struct ConnectionWatch {
@@ -20,6 +23,8 @@ struct ConnectionWatch {
     var nextReading = Date.distantPast
     var attempts = 0
     var lastAttempt = Date.distantPast
+    /// A SABR stream already goes over a new connection, so the next remedy is the other server.
+    var hasNewConnection = false
 
     /// Whether a reading is due; starts over for a new item or video.
     mutating func isDue(item newItem: ObjectIdentifier, videoId newVideoId: String, now: Date) -> Bool {
@@ -73,15 +78,28 @@ extension PlaybackViewModel {
         after reading: ThroughputDropDetector.Reading, of item: AVPlayerItem, for load: PlaybackSession, now: Date
     ) {
         guard connectionWatch.detector.isStuckSlow(after: reading) else { return }
-        connectionWatch.attempts += 1
-        connectionWatch.lastAttempt = now
-        if playsSABR(load) {
+        let isSABR = playsSABR(load)
+        if isSABR, !connectionWatch.hasNewConnection {
+            connectionWatch.hasNewConnection = true
             load.logStep("[recovery] \(load.video.id) stuck slow — going on over a new connection")
             environment.http.renewSABRConnection(overIPv4: load.stream?.loadsOverIPv4 == true)
             return
         }
+        connectionWatch.attempts += 1
+        connectionWatch.lastAttempt = now
+        guard !isSABR else { return leaveSlowServer(of: load) }
         // Cancelled like any other retry when another video loads or the player closes.
         load.run(.retry) { await self.reloadFromMirror(for: load, item: item) }
+    }
+
+    /// The SABR stream's next segment comes from the other server.
+    private func leaveSlowServer(of load: PlaybackSession) {
+        connectionWatch.hasNewConnection = false
+        guard let stream = load.stream?.info.sabr, let host = stream.url.host() else { return }
+        StreamHosts.shared.markSlow(host)
+        stream.move(to: StreamHosts.shared.reroute(stream.url))
+        load.logStep("[recovery] \(load.video.id) still slow — \(host) → \(stream.url.host() ?? "?")")
+        environment.http.renewSABRConnection(overIPv4: load.stream?.loadsOverIPv4 == true)
     }
 
     private func reloadFromMirror(for load: PlaybackSession, item: AVPlayerItem) async {
