@@ -26,7 +26,7 @@ struct BlockLosses: Equatable {
 extension PlaybackViewModel {
     /// Why signing in, or in again, would help the current video; nil when it wouldn't.
     var signInReason: SignInReason? {
-        guard !hasAuthToken || signInWasRefused else { return nil }
+        guard !hasAuthToken || tvSignIn.isRefused else { return nil }
         if case .ipBlocked? = session.error as? APIError { return .toPlay }
         return session.blockLosses.showInStream ? .fullQuality : nil
     }
@@ -58,13 +58,5 @@ extension PlaybackViewModel {
         let conditions = planConditions(for: load)
         let height = info.formats.map(\.nominalHeight).max() ?? 0
         return min(height, conditions.compositionHeight) > 1080
-    }
-
-    /// Whether `error` says that YouTube doesn't accept the sign-in, rather than that the request failed.
-    static func refusesSignIn(_ error: any Error) -> Bool {
-        switch error as? APIError {
-        case .ipBlocked, .signInRequired, .notAuthenticated, .httpError(401), .httpError(403): true
-        default: false
-        }
     }
 }

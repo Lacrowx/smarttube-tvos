@@ -12,7 +12,7 @@ extension PlaybackViewModel {
         let wasAuthenticated = hasAuthToken
         hasAuthToken = token != nil
         currentAuthToken = token
-        signInWasRefused = false
+        tvSignIn.isRefused = false
         // Watch-time pings need the token on this API instance (#51).
         Task { await api.setAuthToken(token) }
         if wasAuthenticated, token == nil {

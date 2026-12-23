@@ -58,7 +58,7 @@ final class PlaybackCheckModel {
 
     /// Whether a TV identity with the sign-in gets formats, the one that last worked first.
     private static func signedInStreams(api: InnerTubeAPI) -> @Sendable (String) async -> Bool {
-        let order = TVSignInIdentity.order(preferring: PlaybackViewModel.preferredTVSignInIdentity)
+        let order = TVSignInIdentity.order(preferring: TVSignIn.preferredIdentity)
         return { videoId in
             for identity in order {
                 guard let player = try? await NChallengeSolver.shared.currentPlayer(identity.playerVariant),

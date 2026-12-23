@@ -54,8 +54,8 @@ extension CurrentQueueStoreSharedSuites {
             let vm = player.vm
             await player.api.answer(.iOS, for: videoId, with: blocked)
             vm.hasAuthToken = true
-            vm.tvSignInFormatsForTesting = { _ in
-                vm.signInWasRefused = isRefused
+            vm.tvSignIn.formatsForTesting = { _ in
+                vm.tvSignIn.isRefused = isRefused
                 return nil
             }
             await play(player)
@@ -157,9 +157,9 @@ struct SignInOffersTests {
     @Test("Only YouTube's own no refuses a sign-in, not a failed request")
     func refusals() {
         for error in [APIError.ipBlocked(""), .signInRequired, .notAuthenticated, .httpError(401), .httpError(403)] {
-            #expect(PlaybackViewModel.refusesSignIn(error))
+            #expect(TVSignIn.refuses(error))
         }
-        #expect(!PlaybackViewModel.refusesSignIn(APIError.httpError(500)))
-        #expect(!PlaybackViewModel.refusesSignIn(URLError(.timedOut)))
+        #expect(!TVSignIn.refuses(APIError.httpError(500)))
+        #expect(!TVSignIn.refuses(URLError(.timedOut)))
     }
 }

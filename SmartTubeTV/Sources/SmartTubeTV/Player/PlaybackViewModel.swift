@@ -53,9 +53,6 @@ public final class PlaybackViewModel {
     @ObservationIgnored weak var playingItem: AVPlayerItem?
     /// The item whose stream failed before it was started, e.g. while the TV switched its mode. AVPlayer says so once.
     @ObservationIgnored weak var itemFailedBeforeStart: AVPlayerItem?
-    /// Tests only: stands in for the TV sign-in's prepared formats, which in the app need YouTube's
-    /// player script (to solve `n`) and the CDN. Nil in the app.
-    @ObservationIgnored var tvSignInFormatsForTesting: ((String) async -> PlayerInfo?)?
     /// The state of the current load (`PlaybackSession`), replaced by every `load()`.
     var session: PlaybackSession {
         didSet {
@@ -143,8 +140,7 @@ public final class PlaybackViewModel {
     @ObservationIgnored public var persistCaptionLanguage: (@MainActor (String?) -> Void)?
     var hasAuthToken: Bool = false
     var currentAuthToken: String?
-    /// YouTube didn't accept the sign-in when the player last used it.
-    var signInWasRefused = false
+    let tvSignIn: TVSignIn
 
     init(
         api: any InnerTubeAPIProtocol = InnerTubeAPI(),
@@ -161,6 +157,7 @@ public final class PlaybackViewModel {
         self.deArrow = deArrow
         self.settings = settings
         self.environment = environment
+        tvSignIn = TVSignIn(api: api, environment: environment)
 
         self.session = PlaybackSession(
             of: PlaybackSession.noVideo, generation: 0, api: api, stage: stage)

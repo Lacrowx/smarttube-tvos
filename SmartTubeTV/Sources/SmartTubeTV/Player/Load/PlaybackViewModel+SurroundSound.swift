@@ -6,18 +6,6 @@ import SmartTubeCore
 // video's surround sound (Dolby Digital Plus and Dolby Digital, 5.1), which the AV1 and WebM
 // routes play beside its video files. Its request runs alongside the regular one.
 
-/// What the TV sign-in's request for the video's surround sound got.
-enum SurroundSoundAnswer: Sendable {
-    /// The answer lists surround sound; its files are solved.
-    case surround(PlayerInfo)
-    /// The answer has stereo sound only, or is dubbed, which plays in stereo. Its files aren't solved, so
-    /// the video doesn't wait for the player script; after a network block `solve` gets them instead of
-    /// a second request.
-    case stereo(TVSignInIdentity, solve: @MainActor @Sendable () async -> PlayerInfo?)
-    /// `identity` got no answer, or none whose files can be played.
-    case failed(TVSignInIdentity)
-}
-
 extension PlaybackViewModel {
     /// The most audio channels to play: the output's with Surround Sound on, else stereo.
     var audioChannels: Int { settings.surroundSound ? environment.audioOutput.channels() : 2 }
@@ -68,8 +56,8 @@ extension PlaybackViewModel {
             // Every extra request from a blocked network can extend the block; the TV sign-in's
             // answer after a block plays surround sound too.
             guard await !preloadCache.isPausedForNetworkBlock else { return nil }
-            let answer = await fetchSurroundSoundWithTVSignIn(videoId: load.video.id)
-            if case .failed = answer, signInWasRefused { load.blockLosses.refused.insert(.surroundSound) }
+            let answer = await tvSignIn.surroundSound(videoId: load.video.id)
+            if case .failed = answer, tvSignIn.isRefused { load.blockLosses.refused.insert(.surroundSound) }
             let found = if case .surround = answer { "yes" } else { "none" }
             load.logStep("[surround] output of up to \(channels) channels; surround sound: \(found)")
             return answer

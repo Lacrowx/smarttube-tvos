@@ -7,9 +7,6 @@ import SmartTubeCore
 // addresses are the backup. Live streams don't have it.
 
 extension PlaybackViewModel {
-    /// The version of YouTube's TV app that last got a stream, for the rest of the app's run.
-    static var tvAppVersion = InnerTubeClients.TV.version
-
     /// Plays the video over SABR, as every load begins, also a reload after a failure.
     /// - Parameter prefetched: the first client's answer; a regular one says that the client has no such stream.
     func playSABRFirst(for load: PlaybackSession, prefetched: PlayerInfo? = nil) async -> Bool {
@@ -104,13 +101,14 @@ extension PlaybackViewModel {
             await preloadCache.invalidatePlayerInfo(for: load.video.id)
         }
         let result = await playNewAnswer(from: source, with: sound, needsDubs: needsDubs, for: load)
-        guard case .failed = result, source == .tvSignIn, let newest = await newerTVAppVersion(for: load) else {
+        guard case .failed = result, source == .tvSignIn, let newest = await tvSignIn.newerAppVersion() else {
             return result
         }
-        let known = Self.tvAppVersion
-        Self.tvAppVersion = newest
+        load.logStep("[TVSignIn/SABR] asking as the TV app's current version \(newest)")
+        let known = TVSignIn.appVersion
+        TVSignIn.appVersion = newest
         let newResult = await playNewAnswer(from: source, with: sound, needsDubs: needsDubs, for: load)
-        if case .failed = newResult { Self.tvAppVersion = known }
+        if case .failed = newResult { TVSignIn.appVersion = known }
         return newResult
     }
 
@@ -165,7 +163,7 @@ extension PlaybackViewModel {
         case .iOSGoogleApp: return try await api.fetchSABRInfo(videoId: videoId, client: .iOSGoogleApp)
         case .visionOS: return try await sabrInfoFromVisionOS(for: load)
         case .iOSProducer: return try await api.fetchSABRInfo(videoId: videoId, client: .iOSProducer)
-        case .tvSignIn: return try await sabrInfoWithTVSignIn(videoId: videoId)
+        case .tvSignIn: return try await tvSignIn.sabrInfo(videoId: videoId)
         }
     }
 
@@ -180,35 +178,6 @@ extension PlaybackViewModel {
             if case APIError.ipBlocked = error { load.tvCodecInfoFetch = Task { .failure(error) } }
             throw error
         }
-    }
-
-    /// The TV sign-in's answer, with the `n` in its stream's address solved.
-    func sabrInfoWithTVSignIn(videoId: String) async throws -> PlayerInfo {
-        let player = try await environment.playerScript()
-        do {
-            let info = try await api.fetchSABRInfo(
-                videoId: videoId,
-                client: .tvSamsungSABR(version: Self.tvAppVersion, signatureTimestamp: player.signatureTimestamp))
-            signInWasRefused = false
-            if let stream = info.sabr, let challenge = HLSNChallenge.queryValue(in: stream.url) {
-                let solutions = try await NChallengeSolver.shared.solve([challenge], player: player)
-                stream.move(to: HLSNChallenge.solvingQueryValue(in: stream.url, with: solutions))
-            }
-            return info
-        } catch {
-            if Self.refusesSignIn(error) { signInWasRefused = true }
-            throw error
-        }
-    }
-
-    /// The version of YouTube's TV app served now, when it isn't the one just asked with: YouTube stops answering
-    /// old ones some day.
-    private func newerTVAppVersion(for load: PlaybackSession) async -> String? {
-        guard !signInWasRefused, !Task.isCancelled, let newest = try? await api.fetchTVAppVersion(),
-            newest != Self.tvAppVersion
-        else { return nil }
-        load.logStep("[TVSignIn/SABR] asking as the TV app's current version \(newest)")
-        return newest
     }
 
     /// Plays one client's stream with the surround sound, or in stereo when that doesn't start.

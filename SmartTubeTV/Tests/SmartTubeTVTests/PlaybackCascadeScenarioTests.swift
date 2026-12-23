@@ -71,7 +71,7 @@ extension CurrentQueueStoreSharedSuites {
             await api.answer(.tvSignIn, with: .success(PlaybackFixtures.streamlessInfo(videoId, from: "TVSignIn")))
             let vm = PlaybackFixtures.player(api: api, cache: cache)
             vm.hasAuthToken = true
-            vm.tvSignInFormatsForTesting = { id in
+            vm.tvSignIn.formatsForTesting = { id in
                 try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
 
@@ -96,7 +96,7 @@ extension CurrentQueueStoreSharedSuites {
             await api.hold("TVSignIn \(videoId)")
             let vm = PlaybackFixtures.player(api: api)
             vm.hasAuthToken = true
-            vm.tvSignInFormatsForTesting = { id in
+            vm.tvSignIn.formatsForTesting = { id in
                 try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
             vm.load(video: PlaybackFixtures.video(videoId))
@@ -169,7 +169,7 @@ extension CurrentQueueStoreSharedSuites {
             await api.answer(.tvSignIn, with: .success(PlaybackFixtures.streamlessInfo(videoId, from: "TVSignIn")))
             let vm = PlaybackFixtures.player(api: api, cache: cache)
             vm.hasAuthToken = true
-            vm.tvSignInFormatsForTesting = { id in
+            vm.tvSignIn.formatsForTesting = { id in
                 try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
 

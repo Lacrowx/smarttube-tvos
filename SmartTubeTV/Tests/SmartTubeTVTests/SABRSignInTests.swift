@@ -43,10 +43,10 @@ extension CurrentQueueStoreSharedSuites {
         private func player(
             items: [ScriptedItemStatuses.Outcome] = [.ready], channels: Int = 2, isBlocked: Bool = true
         ) async -> ScriptedPlayer {
-            PlaybackViewModel.tvAppVersion = InnerTubeClients.TV.version
+            TVSignIn.appVersion = InnerTubeClients.TV.version
             let player = ScriptedPlayer(items: items, audioChannels: channels, http: http)
             player.vm.hasAuthToken = true
-            player.vm.tvSignInFormatsForTesting = { _ in nil }
+            player.vm.tvSignIn.formatsForTesting = { _ in nil }
             await player.api.answer(.iOS, with: isBlocked ? blocked : .failure(APIError.missingStreamURLs))
             if isBlocked { await player.api.answerSABR(.iOSGoogleApp, with: blocked) }
             return player
@@ -102,7 +102,7 @@ extension CurrentQueueStoreSharedSuites {
         func pictureBlocked() async throws {
             let player = ScriptedPlayer(items: [.ready], decoding: [.vp9], http: http)
             player.vm.hasAuthToken = true
-            player.vm.tvSignInFormatsForTesting = { _ in nil }
+            player.vm.tvSignIn.formatsForTesting = { _ in nil }
             await player.api.answer(
                 .iOS,
                 with: ScriptedMedia.answer(
@@ -152,7 +152,7 @@ extension CurrentQueueStoreSharedSuites {
             arguments: Retired.allCases)
         func retiredVersion(_ retired: Retired) async throws {
             let player = await player(items: [.ready, .ready])
-            defer { PlaybackViewModel.tvAppVersion = InnerTubeClients.TV.version }
+            defer { TVSignIn.appVersion = InnerTubeClients.TV.version }
             await player.api.serveTVApp("8.1")
             if retired == .stopsAfterAMinute {
                 http.stopAfterAMinute(try ScriptedMedia.remote("old"))
@@ -176,7 +176,7 @@ extension CurrentQueueStoreSharedSuites {
             await player.api.serveTVApp("8.1")
             await play(player)
             #expect(player.vm.error != nil)
-            #expect(PlaybackViewModel.tvAppVersion == InnerTubeClients.TV.version)
+            #expect(TVSignIn.appVersion == InnerTubeClients.TV.version)
             player.vm.close()
         }
 

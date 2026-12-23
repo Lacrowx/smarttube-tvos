@@ -118,12 +118,12 @@ extension PlaybackViewModel {
             let fetch = load.surroundSoundFetch ?? surroundSoundFetch(for: load)
             load.surroundSoundFetch = fetch
             let found = await fetch.value
-            let answer = if let found { found } else { await fetchSurroundSoundWithTVSignIn(videoId: load.video.id) }
+            let answer = if let found { found } else { await tvSignIn.surroundSound(videoId: load.video.id) }
             switch answer {
             case .surround(let answer): info = answer
             case .stereo: return .stereoOnly
             case .failed:
-                guard !signInWasRefused, let answer = try? await sabrInfoWithTVSignIn(videoId: load.video.id)
+                guard !tvSignIn.isRefused, let answer = try? await tvSignIn.sabrInfo(videoId: load.video.id)
                 else { return .noAnswer }
                 info = answer
             }

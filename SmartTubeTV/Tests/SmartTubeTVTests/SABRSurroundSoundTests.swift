@@ -65,7 +65,7 @@ extension CurrentQueueStoreSharedSuites {
             http.files.answer(file, status: 206, with: try ScriptedMedia.data("indexed.m4a"))
             let info = try ScriptedMedia.answer(videoId, formats: [ScriptedMedia.surroundAudio(url: file)]).get()
             player.vm.hasAuthToken = true
-            player.vm.tvSignInFormatsForTesting = { _ in info }
+            player.vm.tvSignIn.formatsForTesting = { _ in info }
         }
 
         private func play(_ player: ScriptedPlayer) async {

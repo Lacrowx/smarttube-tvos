@@ -48,7 +48,7 @@ extension CurrentQueueStoreSharedSuites {
             if surround { formats.append(ScriptedMedia.surroundAudio(url: surroundSound)) }
             await api.answer(.tvSignIn, for: videoId, with: ScriptedMedia.answer(videoId, formats: formats))
             player.vm.hasAuthToken = true
-            player.vm.tvSignInFormatsForTesting = { id in
+            player.vm.tvSignIn.formatsForTesting = { id in
                 try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
             return player
@@ -195,7 +195,7 @@ extension CurrentQueueStoreSharedSuites {
             let player = try await player(channels: 6, passing: [PlaybackTuning.surroundSoundDeadline])
             let gate = Gate()
             await gate.hold("TV sign-in")
-            player.vm.tvSignInFormatsForTesting = { _ in
+            player.vm.tvSignIn.formatsForTesting = { _ in
                 await gate.pass("TV sign-in")
                 return nil
             }
@@ -214,7 +214,7 @@ extension CurrentQueueStoreSharedSuites {
             let formats = [dub, ScriptedMedia.surroundAudio(url: try ScriptedMedia.remote("ec-3.m4a"))]
             await player.api.answer(.tvSignIn, for: videoId, with: ScriptedMedia.answer(videoId, formats: formats))
 
-            let answer = await player.vm.fetchSurroundSoundWithTVSignIn(videoId: videoId)
+            let answer = await player.vm.tvSignIn.surroundSound(videoId: videoId)
             guard case .stereo = answer else {
                 Issue.record("got \(answer)")
                 return

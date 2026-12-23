@@ -207,9 +207,9 @@ extension CurrentQueueStoreSharedSuites {
         func neverReady() async throws {
             let player = await player(items: [.neverReady, .neverReady, .neverReady])
             player.vm.hasAuthToken = true
-            player.vm.tvSignInFormatsForTesting = { _ in nil }
+            player.vm.tvSignIn.formatsForTesting = { _ in nil }
             let tvSignIn = PlayerClient.tvSamsungSABR(
-                version: PlaybackViewModel.tvAppVersion,
+                version: TVSignIn.appVersion,
                 signatureTimestamp: ScriptedMedia.playerScript.signatureTimestamp)
             for client in [PlayerClient.iOSGoogleApp, .visionOS, tvSignIn, .iOSProducer] {
                 await player.api.answerSABR(client, with: try answer(from: client).answer)

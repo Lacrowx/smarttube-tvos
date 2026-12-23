@@ -89,7 +89,7 @@ enum PlayerRoute: CaseIterable, Sendable {
             await api.answer(.visionOS, for: videoId, with: .failure(APIError.ipBlocked("blocked")))
             await api.answer(.tvSignIn, for: videoId, with: ScriptedMedia.answer(videoId, formats: formats))
             player.vm.hasAuthToken = true
-            player.vm.tvSignInFormatsForTesting = { id in
+            player.vm.tvSignIn.formatsForTesting = { id in
                 try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
         case .audioOnly:
