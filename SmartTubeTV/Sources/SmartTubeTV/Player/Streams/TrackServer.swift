@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Network
 import SmartTubeCore
@@ -12,33 +13,71 @@ final class TrackServer: StreamHelper {
     let video: [VideoTrack]
     /// Whether the video's segments come over IPv4 (`InnerTubeAPI.playsOnlyOverIPv4`).
     let loadsOverIPv4: Bool
+    private let audio: Audio
+    private let previewSegments = PreviewSegmentLoader()
     private let server: LoopbackHTTPServer
     /// The track whose segment failed last.
     private let failedTrack = OSAllocatedUnfairLock<Int?>(initialState: nil)
     /// Whether the last segment that didn't come was one of the audio.
-    var soundFailedLast: Bool { failedTrack.withLock { $0 } == video.count }
+    var soundFailedLast: Bool {
+        let sound = video.count..<video.count + audio.renditions.count
+        return failedTrack.withLock { $0 }.map(sound.contains) ?? false
+    }
+
+    /// The video's sound, which can be there in several languages.
+    struct Audio: Sendable {
+        /// The one to start with.
+        let track: StreamTrack
+        let channels: Int?
+        let renditions: [Rendition]
+
+        struct Rendition: Sendable {
+            var language: String?
+            var isOriginal = true
+            let track: LateTrack
+        }
+
+        init(_ track: StreamTrack, channels: Int?, renditions: [Rendition] = []) {
+            self.track = track
+            self.channels = channels
+            self.renditions = renditions.isEmpty ? [Rendition(track: LateTrack(track))] : renditions
+        }
+    }
+
+    /// The small file the scrub previews come from.
+    struct Previews: Sendable {
+        let format: VideoFormat
+        let track: LateTrack
+    }
 
     private struct Content: Sendable {
         let multivariantPlaylist: String
-        /// The video's, then the audio's.
-        let tracks: [StreamTrack]
+        /// The video's, then the audio's, then the previews'.
+        let tracks: [LateTrack]
     }
 
     /// - Parameter startSeconds: where the playlist tells AVPlayer to start (`EXT-X-START`), so a resumed video
     ///   doesn't first show its opening frame.
     init(
-        video: [VideoTrack], audio: StreamTrack, audioChannels: Int?, startSeconds: Double? = nil,
+        video: [VideoTrack], audio: Audio, previews: Previews? = nil, startSeconds: Double? = nil,
         loadsOverIPv4: Bool = false
     ) {
         self.video = video
+        self.audio = audio
         self.loadsOverIPv4 = loadsOverIPv4
         let multivariantPlaylist = DASHToHLS.multivariantPlaylist(
             variants: video.enumerated().map { $1.variant(uri: "\($0)/media.m3u8") },
-            audioURI: "\(video.count)/media.m3u8", audioCodec: audio.codecs, audioPeakBitrate: audio.peakBitrate,
-            audioAverageBitrate: audio.averageBitrate, audioChannels: audioChannels)
+            audio: audio.renditions.enumerated().map { $1.entry(uri: "\(video.count + $0)/media.m3u8") },
+            audioCodec: audio.track.codecs, audioPeakBitrate: audio.track.peakBitrate,
+            audioAverageBitrate: audio.track.averageBitrate, audioChannels: audio.channels,
+            previews: previews?.variant(uri: "\(video.count + audio.renditions.count)/media.m3u8"))
+        let sound = audio.renditions.map(\.track)
+        let keyframes = previews.map { previews in
+            LateTrack { await previews.track.value()?.keyframesOnly(ofTrack: video.count + sound.count) }
+        }
         let content = Content(
             multivariantPlaylist: TrackServerPlaylists.starting(multivariantPlaylist, atSeconds: startSeconds),
-            tracks: video.map(\.track) + [audio])
+            tracks: video.map { LateTrack($0.track) } + sound + [keyframes].compactMap(\.self))
         server = LoopbackHTTPServer { [failedTrack] request, connection in
             await Self.respond(to: request, on: connection, with: content) { track in
                 failedTrack.withLock { $0 = track }
@@ -52,6 +91,22 @@ final class TrackServer: StreamHelper {
         return server.address?.appending(path: "multivariant.m3u8")
     }
 
+    /// Starts the server; returns the item that plays its stream, nil when it can't listen.
+    func startItem() async -> AVPlayerItem? {
+        guard let playlist = await start() else { return nil }
+        let asset = AVURLAsset(url: playlist)
+        previewSegments.server = server.address
+        asset.resourceLoader.setDelegate(previewSegments, queue: .global(qos: .userInitiated))
+        return AVPlayerItem(asset: asset)
+    }
+
+    /// The playlist of the sound alone, in `language` when it is there in several.
+    func audioPlaylist(in language: String?) -> URL? {
+        let picked = audio.renditions.firstIndex { $0.language != nil && $0.language == language }
+        let index = picked ?? audio.renditions.firstIndex(where: \.isOriginal) ?? 0
+        return server.address?.appending(path: "\(video.count + index)/media.m3u8")
+    }
+
     func stop() { server.stop() }
 
     // MARK: Serving
@@ -62,12 +117,12 @@ final class TrackServer: StreamHelper {
     ) async {
         defer { connection.finish() }
         if case .segment(let track, let number) = TrackServerPath(request.path), request.method != "HEAD",
-            content.tracks.indices.contains(track), let segments = content.tracks[track].segments,
+            content.tracks.indices.contains(track), let segments = await content.tracks[track].value()?.segments,
             segments.lengths.indices.contains(number)
         {
             return await passOn(number, of: segments, to: connection, path: request.path) { noteFailure(track) }
         }
-        guard let resource = resource(request.path, in: content) else {
+        guard let resource = await resource(request.path, in: content) else {
             trackLog.error("404 \(request.path, privacy: .public)")
             try? await connection.send(Data(LoopbackHTTPResponse.notFound.utf8))
             return
@@ -83,15 +138,15 @@ final class TrackServer: StreamHelper {
         }
     }
 
-    private static func resource(_ path: String, in content: Content) -> (body: Data, type: String)? {
+    private static func resource(_ path: String, in content: Content) async -> (body: Data, type: String)? {
         let playlistType = "application/vnd.apple.mpegurl"
         switch TrackServerPath(path) {
         case .multivariant:
             return (Data(content.multivariantPlaylist.utf8), playlistType)
         case .playlist(let track) where content.tracks.indices.contains(track):
-            return (Data(content.tracks[track].playlist.utf8), playlistType)
+            return await content.tracks[track].value().map { (Data($0.playlist.utf8), playlistType) }
         case .initSegment(let track) where content.tracks.indices.contains(track):
-            return content.tracks[track].segments.map { ($0.initSegment, StreamTrack.contentType) }
+            return await content.tracks[track].value()?.segments.map { ($0.initSegment, StreamTrack.contentType) }
         default:
             return nil
         }
@@ -125,5 +180,24 @@ final class TrackServer: StreamHelper {
             let refusal = mayPass ? LoopbackHTTPResponse.badGateway : LoopbackHTTPResponse.gone
             try? await connection.send(Data(refusal.utf8))
         }
+    }
+}
+
+extension TrackServer.Audio.Rendition {
+    fileprivate func entry(uri: String) -> DASHToHLS.AudioRendition {
+        guard let language else { return DASHToHLS.AudioRendition(uri: uri) }
+        return DASHToHLS.AudioRendition(
+            uri: uri, name: Locale.current.localizedString(forIdentifier: language) ?? language, language: language,
+            isOriginal: isOriginal)
+    }
+}
+
+extension TrackServer.Previews {
+    fileprivate func variant(uri: String) -> DASHToHLS.Variant {
+        DASHToHLS.Variant(
+            uri: uri, codecs: DASHToHLS.codecs(fromMimeType: format.mimeType) ?? "",
+            width: format.width > 0 ? format.width : format.height * 16 / 9, height: format.height,
+            frameRate: Double(format.fps), peakBitrate: format.bitrate ?? 0,
+            averageBitrate: format.bitrate ?? 0)
     }
 }

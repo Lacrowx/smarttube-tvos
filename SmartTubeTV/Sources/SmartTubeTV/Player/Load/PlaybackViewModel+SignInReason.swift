@@ -52,9 +52,11 @@ extension PlaybackViewModel {
     }
 
     /// Whether the load's answer lists a picture above 1080p that would be played.
-    func offersUHD(_ load: PlaybackSession) -> Bool {
+    func offersUHD(_ load: PlaybackSession) -> Bool { load.playerInfo.map { offersUHD($0, for: load) } ?? false }
+
+    func offersUHD(_ info: PlayerInfo, for load: PlaybackSession) -> Bool {
         let conditions = planConditions(for: load)
-        let height = load.playerInfo?.formats.map(\.nominalHeight).max() ?? 0
+        let height = info.formats.map(\.nominalHeight).max() ?? 0
         return min(height, conditions.compositionHeight) > 1080
     }
 

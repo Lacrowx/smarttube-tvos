@@ -231,17 +231,49 @@ struct SABRPlayerAnswerTests {
          "playerConfig": {"mediaCommonConfig": {"mediaUstreamerRequestConfig": {"videoPlaybackUstreamerConfig": "AA"}}}}
         """
 
-    @Test("an answer asked for its SABR stream offers the files without addresses, and nothing else")
+    @Test("an answer asked for its SABR stream offers the files without addresses, and its HLS stream")
     func sabrInfo() async throws {
         let api = answeringAPI(ResponseJournal(folder: nil), answer: Self.onlySABR)
         let info = try await api.fetchSABRInfo(videoId: "v", client: .iOSGoogleApp)
         #expect(info.video.title == "A video")
-        #expect(info.hlsURL == nil)
+        #expect(info.hlsURL?.absoluteString == "https://example.com/hls")
         #expect(info.sabr?.formats.first?.length == 5_000_000_000)
         #expect(
             info.h264VideoLadder(maximumHeight: nil).map(\.id) == info.sabr?.formats.prefix(1).map(\.description.id))
         #expect(info.bestAdaptiveAudioFormat != nil)
         #expect(try await api.fetchPlayerInfo(videoId: "v", client: .iOSGoogleApp).sabr == nil)
+    }
+
+    @Test("the answer for the backup keeps the files with addresses, the one that plays has no HLS stream")
+    func partsOfAnAnswer() async throws {
+        let api = answeringAPI(ResponseJournal(folder: nil), answer: Self.onlySABR)
+        let info = try await api.fetchSABRInfo(videoId: "v", client: .iOSGoogleApp)
+        #expect(info.withoutSABR.sabr == nil)
+        #expect(info.withoutSABR.formats.isEmpty)
+        #expect(info.withoutSABR.hlsURL == info.hlsURL)
+        #expect(info.onlySABR.hlsURL == nil)
+        #expect(info.onlySABR.formats == info.formats)
+    }
+
+    @Test("a live video's answer comes without a stream, as no other client has one")
+    func liveInfo() async throws {
+        let live = #"""
+            {"playabilityStatus": {"status": "OK"}, "videoDetails": {"title": "Live", "isLive": true},
+             "streamingData": {"hlsManifestUrl": "https://example.com/hls"}}
+            """#
+        let info = try await answeringAPI(ResponseJournal(folder: nil), answer: live)
+            .fetchSABRInfo(videoId: "v", client: .iOSGoogleApp)
+        #expect(info.sabr == nil && info.isLiveNow)
+    }
+
+    @Test("a prefetch gets the answer the player asks for first")
+    func prefetched() async {
+        let cache = scratchPreloadCache()
+        await cache.configure(api: answeringAPI(ResponseJournal(folder: nil), answer: Self.onlySABR))
+        await cache.prefetch(
+            videoId: "v", sponsorCategories: [], authToken: nil, deArrowEnabled: false, priority: .immediate)
+        await cache.prefetchTask(for: "v")?.value
+        #expect(await cache.consume(videoId: "v").playerInfo?.sabr != nil)
     }
 
     @Test("the TV sign-in's answer has the stream too, for the version that asked")

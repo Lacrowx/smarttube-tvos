@@ -69,6 +69,14 @@ extension StreamTrack {
             playlist: DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(url), index: index), segments: nil)
     }
 
+    /// The track for scrub previews, as `TrackServer`'s number `track`.
+    func keyframesOnly(ofTrack track: Int) -> StreamTrack {
+        StreamTrack(
+            codecs: codecs, peakBitrate: peakBitrate, averageBitrate: averageBitrate,
+            playlist: TrackServerPlaylists.keyframesOnly(
+                playlist, segmentsAt: PreviewSegmentLoader.base(ofTrack: track)), segments: segments)
+    }
+
     /// An MP4 file whose segments have no address of their own.
     init(segments source: any SegmentSource, initSegment: Data, index: DASHSegmentIndex, codecs: String) {
         self.init(

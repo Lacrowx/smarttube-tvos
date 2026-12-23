@@ -35,15 +35,19 @@ extension PlaybackViewModel {
             note(cached, in: load)
             // cached.trackingURLs is .some(nil) when the prefetch kept none; treat that as a miss.
             await startTrackingURLs(for: load, cached: cached.trackingURLs ?? nil)
-            let answer = try await answer(for: load, cached: cached.playerInfo)
+            applyCachedSponsorSegments(cached, to: load)
+            await restorePosition(of: load)
+            let prefetched = await prefetchedAnswer(for: load, cached: cached.playerInfo)
+            if await playSABRFirst(for: load, prefetched: prefetched) { return }
+            guard !Task.isCancelled else { return }
+            startTVCodecInfoFetch(for: load)
+            startSurroundSoundFetch(for: load)
+            let answer = try await answer(for: load, prefetched: prefetched)
             guard !Task.isCancelled else {
                 playerLog.notice("[loadAsync] superseded: discarding playerInfo for \(load.video.id)")
                 return
             }
             apply(answer, to: load)
-            applyCachedSponsorSegments(cached, to: load)
-            await restorePosition(of: load)
-            guard !Task.isCancelled else { return }
             try await play(answer, for: load)
         } catch {
             loadFailed(error, load: load)
@@ -58,7 +62,8 @@ extension PlaybackViewModel {
         playerLog.notice(
             "[loadAsync] start id=\(load.video.id) title=\(load.video.title) player.rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue)"
         )
-        startTVCodecInfoFetch(for: load)
+        load.forgetVisionOSAnswer()
+        load.forgetSurroundSoundAnswer()
 
         // Seed the Now Playing info BEFORE the ~10 s network phase so the title/channel
         // show in Control Center immediately.
@@ -72,7 +77,6 @@ extension PlaybackViewModel {
         } catch {
             playerLog.error("[loadAsync] early setActive failed: \(error.localizedDescription)")
         }
-        startSurroundSoundFetch(for: load)
         updateNowPlayingInfo()
     }
 
@@ -94,20 +98,26 @@ extension PlaybackViewModel {
 
     // MARK: - Getting an answer
 
-    /// The prefetched answer, one that is being prefetched, or a new one.
-    private func answer(for load: PlaybackSession, cached: PlayerInfo?) async throws -> LoadAnswer {
+    /// The prefetched answer, or the one that is being prefetched.
+    private func prefetchedAnswer(for load: PlaybackSession, cached: PlayerInfo?) async -> PlayerInfo? {
         if let cached {
             playerLog.notice(
                 "PREFETCH_HIT: playerInfo for \(load.video.id) — skipping network (hls=\(cached.hlsURL != nil) dash=\(cached.dashURL != nil) formats=\(cached.formats.count))"
             )
-            return LoadAnswer(info: cached, source: .iOS)
+            return cached
         }
         if let inFlight = await preloadCache.inFlightPlayerFetch(videoId: load.video.id),
             let coalesced = await inFlight.value
         {
             playerLog.notice("PREFETCH_COALESCE: playerInfo for \(load.video.id) — joined in-flight prefetch task")
-            return LoadAnswer(info: coalesced, source: .iOS)
+            return coalesced
         }
+        return nil
+    }
+
+    /// The prefetched answer when it is a regular one, else a new one.
+    private func answer(for load: PlaybackSession, prefetched: PlayerInfo?) async throws -> LoadAnswer {
+        if let prefetched, prefetched.sabr == nil { return LoadAnswer(info: prefetched, source: .iOS) }
         let answer = try await fetchAnswer(for: load)
         // A TV sign-in stream after a block needs this load's solved n; don't cache it for
         // prefetch. Nor a VisionOS one: a cached answer is played as an iOS one.
@@ -125,7 +135,7 @@ extension PlaybackViewModel {
             // An IP block: every extra /player call can extend it, so no retries; try the TV
             // sign-in, else report the block.
             load.logStep("⚠️ iOS client detected IP block — reason: \(reason)", failed: true)
-            await stopRequestsAfterBlock(of: load)
+            if !load.sabr.isServedSignedOut { await stopRequestsAfterBlock(of: load) }
             // The TV sign-in still gets adaptive formats (see `PlayerClient.tvSamsung`).
             if let info = await adaptivePlayerInfoWithTVSignIn(for: load) {
                 return LoadAnswer(info: info, source: .tvSignIn)
@@ -272,16 +282,16 @@ extension PlaybackViewModel {
         // Expected when stop() or a new load() cancels a request: no error to show.
         guard !(error is CancellationError) else { return }
         load.logStep("❌ loadAsync error: \(String(describing: error))", failed: true)
-        if case APIError.ipBlocked = error, hasAuthToken {
+        if case APIError.ipBlocked = error, hasAuthToken, !load.sabr.isServedSignedOut {
             load.isLoading = true
             load.run(.retry) { [weak self] in
-                guard let self, await !playSABR(from: [.tvSignIn], for: load), !Task.isCancelled else { return }
+                guard let self, await !playSABRLast(from: [.tvSignIn], for: load), !Task.isCancelled else { return }
                 load.error = error
                 load.isLoading = false
             }
             return
         }
-        guard otherClientsMayPlay(after: error) else {
+        guard load.sabr.isServedSignedOut || otherClientsMayPlay(after: error) else {
             load.error = error
             return
         }

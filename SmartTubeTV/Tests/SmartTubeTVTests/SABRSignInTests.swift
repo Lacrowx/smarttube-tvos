@@ -4,8 +4,8 @@ import Testing
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
-// SABR streams with the TV sign-in, the only ones left on a blocked network once the sign-in's files have no
-// addresses. load() writes the shared queue store's playing index, and the TV app's version is the whole app's.
+// SABR streams with the TV sign-in, the only ones left on a blocked network. load() writes the shared queue store's
+// playing index, and the TV app's version is the whole app's.
 extension CurrentQueueStoreSharedSuites {
     @Suite("SABR with the TV sign-in", .timeLimit(.minutes(1)))
     @MainActor
@@ -48,6 +48,7 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.hasAuthToken = true
             player.vm.tvSignInFormatsForTesting = { _ in nil }
             await player.api.answer(.iOS, with: isBlocked ? blocked : .failure(APIError.missingStreamURLs))
+            if isBlocked { await player.api.answerSABR(.iOSGoogleApp, with: blocked) }
             return player
         }
 
@@ -59,36 +60,41 @@ extension CurrentQueueStoreSharedSuites {
 
         @Test("On a blocked network the sign-in's stream plays, and no other client is asked for one")
         func blockedNetwork() async throws {
-            let player = await player()
+            let player = await player(items: [.ready, .ready])
             await player.api.answerSABR(Self.client(), with: try answer())
             await play(player)
             #expect(player.vm.route?.stream == .sabr(.tvSignIn))
             #expect(player.vm.error == nil)
             #expect(player.vm.signInReason == nil)
-            #expect(await player.api.sabrRequests == [Self.client()])
-            #expect(await player.playerRequests(for: videoId) == ["iOS \(videoId)"])
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, Self.client()])
+            await play(player)
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, Self.client(), Self.client()])
+            #expect(await player.playerRequests(for: videoId).isEmpty)
             player.vm.close()
         }
 
         @Test("A block found out by another client leads there too")
-        func blockedInTheCascade() async throws {
+        func anotherClientBlocked() async throws {
             let player = await player(isBlocked: false)
-            await player.api.answer(.visionOS, with: blocked)
+            await player.api.answerSABR(.visionOS, with: blocked)
             await player.api.answerSABR(Self.client(), with: try answer())
             await play(player)
             #expect(player.vm.route?.stream == .sabr(.tvSignIn))
-            #expect(await player.api.sabrRequests == [Self.client()])
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS, Self.client()])
             player.vm.close()
         }
 
-        @Test("Signed out, a block shows its error and asks for no stream")
+        @Test("Signed out, a block shows its error after one more client, which later videos ask alone")
         func signedOut() async throws {
             let player = await player()
             player.vm.hasAuthToken = false
             await player.api.answerSABR(Self.client(), with: try answer())
             await play(player)
             #expect(player.vm.signInReason == .toPlay)
-            #expect(await player.api.sabrRequests.isEmpty)
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS])
+            player.vm.load(video: PlaybackFixtures.video("later"))
+            await player.vm.session.loadTask?.value
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS, .visionOS])
             player.vm.close()
         }
 
@@ -114,6 +120,7 @@ extension CurrentQueueStoreSharedSuites {
             "Its own surround sound plays, and stereo when the stream with it doesn't start", arguments: [true, false])
         func surroundSound(starts: Bool) async throws {
             let player = await player(items: starts ? [.ready] : [.failed, .ready], channels: 6)
+            await player.cache.pauseForNetworkBlock()
             await player.api.answerSABR(Self.client(), with: try answer(surround: true))
             await play(player)
             #expect(player.vm.route?.stream == .sabr(.tvSignIn, surroundSound: starts ? .tvSignIn : nil))
@@ -133,7 +140,7 @@ extension CurrentQueueStoreSharedSuites {
             _ = try await player.statuses.item(2)
             await player.vm.session.exhaustiveRetryTask?.value
             #expect(player.vm.route?.stream == .sabr(.tvSignIn))
-            #expect(await player.api.sabrRequests == [Self.client(), Self.client()])
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, Self.client(), Self.client()])
             player.vm.close()
         }
 
@@ -158,7 +165,7 @@ extension CurrentQueueStoreSharedSuites {
             #expect(player.vm.route?.stream == .sabr(.tvSignIn))
             #expect(
                 await player.api.sabrRequests
-                    == [Self.client(), Self.client(version: "8.1"), Self.client(version: "8.1")])
+                    == [.iOSGoogleApp, Self.client(), Self.client(version: "8.1"), Self.client(version: "8.1")])
             #expect(await player.api.tvAppVersionRequests == 1)
             player.vm.close()
         }

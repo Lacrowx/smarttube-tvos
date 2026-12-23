@@ -19,7 +19,9 @@ enum PlaybackTuning {
     /// How long the header of a SABR file may take, retries included. It is a few kilobytes: a file without one by
     /// then is left out.
     static let sabrHeaderDeadline: Duration = .seconds(8)
-    /// How long clients are asked for a SABR stream. One whose item never gets ready (`itemStatusTimeout`) leaves
+    /// How long clients are asked for a SABR stream before the load goes on to the other streams.
+    static let sabrFirstDeadline: Duration = .seconds(15)
+    /// The same once nothing else plays. One whose item never gets ready (`itemStatusTimeout`) leaves
     /// time for the next, a second one doesn't.
     static let sabrDeadline: Duration = .seconds(45)
     /// How long a new item may stay neither ready nor failed before its route gives up.

@@ -287,20 +287,50 @@ public enum DASHToHLS {
         return String(scaled / 100_000) + "." + String(repeating: "0", count: 5 - fraction.count) + fraction
     }
 
-    /// Multivariant (master) playlist: video variants sharing one audio rendition, and the
-    /// keyframe track for scrub previews (`ScrubPreviews`).
-    /// `audioChannels` goes into the audio rendition's `CHANNELS`, which Apple's HLS authoring rules ask for.
+    /// The video's sound in one language.
+    public struct AudioRendition: Sendable {
+        let uri: String
+        let name: String
+        let language: String?
+        let isOriginal: Bool
+
+        public init(uri: String, name: String = "Original", language: String? = nil, isOriginal: Bool = true) {
+            self.uri = uri
+            self.name = name
+            self.language = language
+            self.isOriginal = isOriginal
+        }
+
+        /// AVPlayer must not start with a dub because the system has its language: Settings says which one plays.
+        fileprivate func tag(channels: Int?) -> String {
+            let selection = isOriginal ? "DEFAULT=YES,AUTOSELECT=YES" : "DEFAULT=NO,AUTOSELECT=NO"
+            return "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"\(name)\","
+                + (language.map { "LANGUAGE=\"\($0)\"," } ?? "") + "\(selection),URI=\"\(uri)\""
+                + (channels.map { ",CHANNELS=\"\($0)\"" } ?? "")
+        }
+    }
+
+    /// `multivariantPlaylist` for a video whose sound is one file.
     public static func multivariantPlaylist(
         variants: [Variant], audioURI: String, audioCodec: String, audioPeakBitrate: Int, audioAverageBitrate: Int,
         audioChannels: Int? = nil, previews: Variant? = nil
     ) -> String {
-        let channels = audioChannels.map { ",CHANNELS=\"\($0)\"" } ?? ""
-        var lines = [
-            "#EXTM3U",
-            "#EXT-X-VERSION:7",
-            "#EXT-X-INDEPENDENT-SEGMENTS",
-            "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"aud\",NAME=\"Original\",DEFAULT=YES,AUTOSELECT=YES,URI=\"\(audioURI)\"\(channels)",
-        ]
+        multivariantPlaylist(
+            variants: variants, audio: [AudioRendition(uri: audioURI)], audioCodec: audioCodec,
+            audioPeakBitrate: audioPeakBitrate, audioAverageBitrate: audioAverageBitrate,
+            audioChannels: audioChannels, previews: previews)
+    }
+
+    /// Multivariant (master) playlist: video variants sharing the audio renditions, and the
+    /// keyframe track for scrub previews (`ScrubPreviews`).
+    /// `audioChannels` goes into the renditions' `CHANNELS`, which Apple's HLS authoring rules ask for.
+    public static func multivariantPlaylist(
+        variants: [Variant], audio: [AudioRendition], audioCodec: String, audioPeakBitrate: Int,
+        audioAverageBitrate: Int, audioChannels: Int? = nil, previews: Variant? = nil
+    ) -> String {
+        var lines =
+            ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-INDEPENDENT-SEGMENTS"]
+            + audio.map { $0.tag(channels: audioChannels) }
         for variant in variants.sorted(by: { $0.height > $1.height }) {
             lines.append(
                 "#EXT-X-STREAM-INF:BANDWIDTH=\(variant.peakBitrate + audioPeakBitrate),"

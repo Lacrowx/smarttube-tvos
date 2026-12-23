@@ -106,7 +106,7 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
     }
 }
 
-/// A client asked for a SABR stream when nothing else plays, in the order they are asked.
+/// A client asked for a SABR stream, in the order they are asked. Every video starts with them.
 enum SABRSource: String, CaseIterable, Sendable {
     case iOSGoogleApp
     case visionOS = "VisionOS"

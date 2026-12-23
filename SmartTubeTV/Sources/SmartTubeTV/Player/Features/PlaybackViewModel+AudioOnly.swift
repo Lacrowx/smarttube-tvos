@@ -73,6 +73,19 @@ extension PlaybackViewModel {
         await load.audio.tracksTask?.value
         guard swapsToAudio(for: load) else { return }
 
+        // The local server has the sound as a stream of its own.
+        if let server = load.stream?.helper as? TrackServer,
+            let url = server.audioPlaylist(in: load.audio.selectedAudioTrack?.languageCode)
+        {
+            let stream = AudioOnlyStream(url: url, proxy: nil)
+            if await tryLoadAudio(
+                AVURLAsset(url: url), of: stream, for: load, seekTo: seekTime, liveToggle: liveToggle)
+            {
+                return
+            }
+            guard swapsToAudio(for: load) else { return }
+        }
+
         // Attempt 1: the playing HLS stream's audio rendition, which starts within seconds. The
         // adaptive audio file below takes about a minute per 20 minutes of video to open.
         if let hls = load.stream?.hls, let manifest = hls.servedPlaylist,

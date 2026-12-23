@@ -21,6 +21,8 @@ Naming a new module after a concept not listed here requires adding the term in 
 - **Client profile** — one InnerTube client identity (`InnerTubeClients`, sent as a
   `ClientProfile`), each with its own host, API key, headers and sign-in rule. Signed-in requests
   use TVHTML5, signed-out feeds, search and channels WEB.
+- **SABR stream** — YouTube's own way of streaming, with a request per segment instead of an address per file
+  (`SABRStream`). Every video starts with it; the other stream sources are the backup.
 - **Fallback cascade** — the order in which other clients are asked for a stream when the first
   answer doesn't play (`FallbackCascade`).
 - **AVPlayer path** — how every video plays: resolve a raw stream URL and hand it to AVPlayer,

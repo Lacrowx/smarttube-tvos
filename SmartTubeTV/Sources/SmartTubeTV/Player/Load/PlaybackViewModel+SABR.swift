@@ -2,58 +2,80 @@ import SmartTubeCore
 
 // MARK: - SABR streams
 //
-// YouTube's own way of streaming, which needs no address for a file: what is left when no other stream plays.
+// YouTube's own way of streaming, which needs no address for a file. Every video starts with it; the streams with
+// addresses are the backup. Live streams don't have it.
 
 extension PlaybackViewModel {
     /// The version of YouTube's TV app that last got a stream, for the rest of the app's run.
     static var tvAppVersion = InnerTubeClients.TV.version
 
-    /// Replaces a SABR stream that failed while it played.
-    func playSABRAgain(for load: PlaybackSession) async -> Bool {
-        // Every other request from a blocked network can extend the block.
-        let isBlocked = await preloadCache.isPausedForNetworkBlock
-        return await playSABR(from: isBlocked && hasAuthToken ? [.tvSignIn] : SABRSource.allCases, for: load)
+    /// Plays the video over SABR, as every load begins, also a reload after a failure.
+    /// - Parameter prefetched: the first client's answer; a regular one says that the client has no such stream.
+    func playSABRFirst(for load: PlaybackSession, prefetched: PlayerInfo? = nil) async -> Bool {
+        guard !load.video.isLive, !Self.forcesWebMRemux else { return false }
+        load.sabr = SABRProgress(
+            failedMidPlay: load.sabr.failedMidPlay, isServedSignedOut: load.sabr.isServedSignedOut)
+        if let prefetched, prefetched.sabr == nil { load.sabr.asked.insert(.iOSGoogleApp) }
+        let sources =
+            if await preloadCache.isPausedForNetworkBlock { sabrSourcesAfterBlock } else { SABRSource.allCases }
+        return await playSABR(
+            from: sources.filter { !load.sabr.failedMidPlay.contains($0) }, prefetched: prefetched,
+            beforeOthers: true, for: load)
     }
 
-    /// Clients whose stream failed while it played come last. Returns whether a stream started.
-    func playSABR(from sources: [SABRSource], for load: PlaybackSession) async -> Bool {
-        let sources = sources.filter { $0 != .tvSignIn || hasAuthToken }
-        let failed = load.sabrSourcesFailedMidPlay
-        let deadline = environment.clock.now() + PlaybackTuning.sabrDeadline
-        // The TV sign-in's stream has the surround sound itself.
-        let sound = sources.contains { $0 != .tvSignIn } ? sabrSurroundSound(for: load) : nil
-        defer { sound?.cancel() }
-        let others = sources.filter { !failed.contains($0) }
-        if await playSABR(from: others, with: sound, until: deadline, for: load) { return true }
-        return await playSABR(from: sources.filter(failed.contains), with: sound, until: deadline, for: load)
+    /// Plays the video over SABR when nothing else does: from the clients that haven't been asked, then in
+    /// another language than the one picked in Settings, then from those whose stream failed while it played.
+    func playSABRLast(from sources: [SABRSource] = SABRSource.allCases, for load: PlaybackSession) async -> Bool {
+        let failed = load.sabr.failedMidPlay
+        if await playSABR(from: sources.filter { !failed.contains($0) }, beforeOthers: false, for: load) {
+            return true
+        }
+        return await playSABR(from: sources.filter(failed.contains), beforeOthers: false, for: load)
     }
 
-    /// A client without the language picked in Settings has to wait for those that may have it, but gets its turn
-    /// even when they took all the time.
+    /// Who may still get a stream once YouTube refused this network. Every other request can extend the block.
+    private var sabrSourcesAfterBlock: [SABRSource] { hasAuthToken ? [.tvSignIn] : [.visionOS] }
+
+    /// - Parameter beforeOthers: other streams can still play, so one that costs quality waits for its turn.
     private func playSABR(
-        from sources: [SABRSource], with sound: SABRSurroundSound?, until deadline: ContinuousClock.Instant,
-        for load: PlaybackSession
+        from sources: [SABRSource], prefetched: PlayerInfo? = nil, beforeOthers: Bool, for load: PlaybackSession
     ) async -> Bool {
-        var inOtherLanguages: [(source: SABRSource, info: PlayerInfo)] = []
-        for source in sources where !Task.isCancelled {
+        var sources = sources.filter { !load.sabr.asked.contains($0) && ($0 != .tvSignIn || hasAuthToken) }
+        guard !load.sabr.isLive, !sources.isEmpty || !load.sabr.inOtherLanguages.isEmpty else { return false }
+        let deadline =
+            environment.clock.now() + (beforeOthers ? PlaybackTuning.sabrFirstDeadline : PlaybackTuning.sabrDeadline)
+        // The TV sign-in's stream has the surround sound itself.
+        var sound = sources.contains { $0 != .tvSignIn } ? sabrSurroundSound(for: load) : nil
+        defer { sound?.cancel() }
+        var withoutDubs: [SABRAnswerSetAside] = []
+        while !sources.isEmpty, !Task.isCancelled, !load.sabr.isLive {
             guard environment.clock.now() < deadline else {
                 load.logStep("❌ out of time for SABR streams", failed: true)
                 break
             }
-            var result = await ask(source, with: sound, for: load)
-            if case .failed = result, source == .tvSignIn, let newest = await newerTVAppVersion(for: load) {
-                let known = Self.tvAppVersion
-                Self.tvAppVersion = newest
-                result = await ask(source, with: sound, for: load)
-                if case .failed = result { Self.tvAppVersion = known }
-            }
-            switch result {
+            let source = sources.removeFirst()
+            if beforeOthers, source == .iOSProducer, load.sabr.leavesOutHD || !withoutDubs.isEmpty { continue }
+            load.sabr.asked.insert(source)
+            switch await ask(
+                source, prefetched: source == .iOSGoogleApp ? prefetched : nil, with: sound,
+                needsDubs: beforeOthers && !withoutDubs.isEmpty, for: load)
+            {
             case .plays: return true
-            case .inAnotherLanguage(let info): inOtherLanguages.append((source, info))
-            case .failed: break
+            case .withoutDubs(let info): withoutDubs.append(SABRAnswerSetAside(source: source, info: info))
+            case .failed, .waits: break
+            case .blocked:
+                load.sabr.leavesOutHD = true
+                guard beforeOthers, source == .iOSGoogleApp else { break }
+                load.refusedSources.insert(.iOSGoogleApp)
+                await stopRequestsAfterBlock(of: load)
+                sources = sources.filter(sabrSourcesAfterBlock.contains)
+                sound?.cancel()
+                sound = nil
             }
         }
-        for (index, answer) in inOtherLanguages.enumerated() where !Task.isCancelled {
+        let setAside = withoutDubs + (beforeOthers ? [] : load.sabr.inOtherLanguages)
+        if !beforeOthers { load.sabr.inOtherLanguages = [] }
+        for (index, answer) in setAside.enumerated() where !Task.isCancelled {
             guard index == 0 || environment.clock.now() < deadline else { break }
             if await playSABR(answer.info, from: answer.source, with: sound, for: load) { return true }
         }
@@ -62,32 +84,94 @@ extension PlaybackViewModel {
 
     private enum SABRResult {
         case plays
-        case inAnotherLanguage(PlayerInfo)
+        /// It only has the original of a video with several languages.
+        case withoutDubs(PlayerInfo)
+        /// It has its turn after all others (`SABRProgress.inOtherLanguages`).
+        case waits
         case failed
+        case blocked
     }
 
     private func ask(
-        _ source: SABRSource, with sound: SABRSurroundSound?, for load: PlaybackSession
+        _ source: SABRSource, prefetched: PlayerInfo?, with sound: SABRSurroundSound?, needsDubs: Bool,
+        for load: PlaybackSession
+    ) async -> SABRResult {
+        if let prefetched {
+            let result = await play(prefetched, from: source, with: sound, needsDubs: needsDubs, for: load)
+            guard case .failed = result, !Task.isCancelled else { return result }
+            await preloadCache.invalidatePlayerInfo(for: load.video.id)
+        }
+        let result = await playNewAnswer(from: source, with: sound, needsDubs: needsDubs, for: load)
+        guard case .failed = result, source == .tvSignIn, let newest = await newerTVAppVersion(for: load) else {
+            return result
+        }
+        let known = Self.tvAppVersion
+        Self.tvAppVersion = newest
+        let newResult = await playNewAnswer(from: source, with: sound, needsDubs: needsDubs, for: load)
+        if case .failed = newResult { Self.tvAppVersion = known }
+        return newResult
+    }
+
+    private func playNewAnswer(
+        from source: SABRSource, with sound: SABRSurroundSound?, needsDubs: Bool, for load: PlaybackSession
     ) async -> SABRResult {
         do {
-            let info = try await sabrInfo(from: source, videoId: load.video.id)
-            guard !info.lacksAudio(in: settings.preferredAudioLanguage) else {
-                load.logStep("[\(source.rawValue)/SABR] not in the preferred language — asking the others first")
-                return .inAnotherLanguage(info)
+            let info = try await sabrInfo(from: source, for: load)
+            let result = await play(info, from: source, with: sound, needsDubs: needsDubs, for: load)
+            if source == .iOSGoogleApp, case .plays = result {
+                await preloadCache.store(playerInfo: info, for: load.video.id)
             }
-            return await playSABR(info, from: source, with: sound, for: load) ? .plays : .failed
+            return result
         } catch {
             load.logStep("[\(source.rawValue)/SABR] player request failed: \(error)")
+            if case APIError.ipBlocked = error { return .blocked }
             return .failed
         }
     }
 
-    private func sabrInfo(from source: SABRSource, videoId: String) async throws -> PlayerInfo {
+    /// Plays `info` unless another client's answer could be better.
+    private func play(
+        _ info: PlayerInfo, from source: SABRSource, with sound: SABRSurroundSound?, needsDubs: Bool,
+        for load: PlaybackSession
+    ) async -> SABRResult {
+        load.sabr.note(info, from: source, offersUHD: !tvCodecPlaybackOrder.isEmpty && offersUHD(info, for: load))
+        guard info.sabr != nil else {
+            load.logStep("[\(source.rawValue)/SABR] live — no client has such a stream")
+            return .failed
+        }
+        guard !info.lacksAudio(in: settings.preferredAudioLanguage) else {
+            load.logStep("[\(source.rawValue)/SABR] not in the preferred language — asking the others first")
+            load.sabr.inOtherLanguages.append(SABRAnswerSetAside(source: source, info: info))
+            return .waits
+        }
+        guard !info.hidesDubs, info.isDubbed || !needsDubs else {
+            load.logStep("[\(source.rawValue)/SABR] only the original language — asking for the dubs first")
+            return .withoutDubs(info)
+        }
+        return await playSABR(info, from: source, with: sound, for: load) ? .plays : .failed
+    }
+
+    private func sabrInfo(from source: SABRSource, for load: PlaybackSession) async throws -> PlayerInfo {
+        let videoId = load.video.id
+        if Self.forcesBotCheck, source != .tvSignIn { throw APIError.ipBlocked("simulated for testing") }
         switch source {
-        case .iOSGoogleApp: try await api.fetchSABRInfo(videoId: videoId, client: .iOSGoogleApp)
-        case .visionOS: try await api.fetchSABRInfo(videoId: videoId, client: .visionOS)
-        case .iOSProducer: try await api.fetchSABRInfo(videoId: videoId, client: .iOSProducer)
-        case .tvSignIn: try await sabrInfoWithTVSignIn(videoId: videoId)
+        case .iOSGoogleApp: return try await api.fetchSABRInfo(videoId: videoId, client: .iOSGoogleApp)
+        case .visionOS: return try await sabrInfoFromVisionOS(for: load)
+        case .iOSProducer: return try await api.fetchSABRInfo(videoId: videoId, client: .iOSProducer)
+        case .tvSignIn: return try await sabrInfoWithTVSignIn(videoId: videoId)
+        }
+    }
+
+    /// VisionOS's answer has its other streams too, so the load needs no second request for them
+    /// (`visionOSInfo(for:)`).
+    private func sabrInfoFromVisionOS(for load: PlaybackSession) async throws -> PlayerInfo {
+        do {
+            let info = try await api.fetchSABRInfo(videoId: load.video.id, client: .visionOS)
+            load.tvCodecInfoFetch = Task { .success(info.withoutSABR) }
+            return info
+        } catch {
+            if case APIError.ipBlocked = error { load.tvCodecInfoFetch = Task { .failure(error) } }
+            throw error
         }
     }
 
@@ -138,4 +222,34 @@ extension PlaybackViewModel {
         load.refusesSurroundSound = true
         return await play(plan(with: nil), for: load)
     }
+}
+
+/// How far a load's clients were asked for a SABR stream. A reload starts over, but for `failedMidPlay` and
+/// `isServedSignedOut`.
+struct SABRProgress {
+    /// The clients whose stream failed while it played: they come after everything else.
+    var failedMidPlay: Set<SABRSource> = []
+    var asked: Set<SABRSource> = []
+    /// Answers without the language picked in Settings.
+    var inOtherLanguages: [SABRAnswerSetAside] = []
+    /// The video has a picture above 1080p, or may have one: a client that doesn't has to wait.
+    var leavesOutHD = false
+    var isLive = false
+    /// A client that asks without the sign-in was answered, so the network isn't blocked.
+    var isServedSignedOut = false
+    /// The first client's other streams, so that the backup needs no second request for them.
+    var googleAppAnswer: PlayerInfo?
+
+    fileprivate mutating func note(_ info: PlayerInfo, from source: SABRSource, offersUHD: Bool) {
+        if offersUHD { leavesOutHD = true }
+        if info.sabr == nil { isLive = true }
+        if source != .tvSignIn { isServedSignedOut = true }
+        if source == .iOSGoogleApp, info.hlsURL != nil { googleAppAnswer = info.withoutSABR }
+    }
+}
+
+/// A client's answer that plays only when no better one does.
+struct SABRAnswerSetAside {
+    let source: SABRSource
+    let info: PlayerInfo
 }

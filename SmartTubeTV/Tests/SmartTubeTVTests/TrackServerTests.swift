@@ -35,8 +35,8 @@ struct TrackServerTests {
         let audio = StreamTrack(
             file: URL(string: "https://example.invalid/audio")!, index: audioIndex, codecs: "mp4a.40.2")
         return TrackServer(
-            video: [VideoTrack(format: format, width: 1920, height: 1080, frameRate: 30, track: video)], audio: audio,
-            audioChannels: 2, startSeconds: startSeconds)
+            video: [VideoTrack(format: format, width: 1920, height: 1080, frameRate: 30, track: video)],
+            audio: TrackServer.Audio(audio, channels: 2), startSeconds: startSeconds)
     }
 
     private func load(_ path: String, from playlist: URL) async throws -> (body: Data, response: HTTPURLResponse) {

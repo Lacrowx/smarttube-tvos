@@ -109,6 +109,8 @@ struct ScrubPreviewsTests {
             format(360, "avc1.42001E, mp4a.40.2"), format(720, "avc1.4D401F"),
         ]
         #expect(ScrubPreviews.source(among: formats) == formats[1])
-        #expect(ScrubPreviews.source(among: [format(240, "avc1.4D4015", url: nil), formats[2]]) == nil)
+        let withoutAddress = [format(240, "avc1.4D4015", url: nil), formats[2]]
+        #expect(ScrubPreviews.source(among: withoutAddress) == nil)
+        #expect(ScrubPreviews.source(among: withoutAddress, needsAddress: false) == withoutAddress[0])
     }
 }

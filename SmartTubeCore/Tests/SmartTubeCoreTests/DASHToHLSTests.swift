@@ -218,6 +218,28 @@ struct DASHToHLSTests {
         #expect(!unknown.contains("CHANNELS"))
     }
 
+    @Test("master playlist lists the sound's languages; only the original can start by itself")
+    func multivariantPlaylistLanguages() {
+        let text = DASHToHLS.multivariantPlaylist(
+            variants: [],
+            audio: [
+                .init(uri: "1.m3u8", name: "English", language: "en-US"),
+                .init(uri: "2.m3u8", name: "Deutsch", language: "de", isOriginal: false),
+            ], audioCodec: "mp4a.40.2", audioPeakBitrate: 0, audioAverageBitrate: 0)
+        #expect(text.contains("NAME=\"English\",LANGUAGE=\"en-US\",DEFAULT=YES,AUTOSELECT=YES,URI=\"1.m3u8\"\n"))
+        #expect(text.contains("NAME=\"Deutsch\",LANGUAGE=\"de\",DEFAULT=NO,AUTOSELECT=NO,URI=\"2.m3u8\"\n"))
+    }
+
+    @Test("a playlist of keyframes names its segments where the previews are loaded")
+    func keyframesOnly() {
+        let playlist =
+            "#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:5,\n0.m4s\n#EXT-X-ENDLIST"
+        #expect(
+            TrackServerPlaylists.keyframesOnly(playlist, segmentsAt: "p://x/3/")
+                == "#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-I-FRAMES-ONLY\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:5,\np://x/3/0.m4s\n#EXT-X-ENDLIST"
+        )
+    }
+
     @Test("master playlist lists the keyframe track for scrub previews")
     func multivariantPlaylistPreviews() {
         let previews = DASHToHLS.Variant(

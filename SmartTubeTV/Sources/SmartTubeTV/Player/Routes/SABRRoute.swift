@@ -1,8 +1,7 @@
 import AVFoundation
 import SmartTubeCore
 
-/// A client's files over `SABRStream`, for when none of the streams with an address plays. `TrackServer` makes an
-/// HLS stream of them, with every height as a variant.
+/// A client's files over `SABRStream`. `TrackServer` makes an HLS stream of them, with every height as a variant.
 struct SABRRoute: StreamRoute {
     var route: PlaybackRoute { PlaybackRoute(.sabr(source)) }
     let info: PlayerInfo
@@ -10,6 +9,9 @@ struct SABRRoute: StreamRoute {
     private let stream: SABRStream
     let ladder: [VideoFormat]
     private let audio: VideoFormat
+    /// The sound in every language of a video with several.
+    private let languages: [VideoFormat]
+    private let previews: VideoFormat?
     private let surroundSound: SABRSurroundSound?
 
     /// Nil when the answer has no such stream, or no file to play.
@@ -23,11 +25,14 @@ struct SABRRoute: StreamRoute {
         conditions.audioChannels = 2
         guard let stream = info.sabr, !ladder.isEmpty, let audio = conditions.audio(of: info) else { return nil }
         self.source = source
-        self.info = info
+        self.info = info.onlySABR
         self.stream = stream
         self.ladder = ladder
         self.audio = audio
-        self.surroundSound = surroundSound
+        languages = info.audioFormatsByLanguage
+        previews = ScrubPreviews.source(among: info.formats, needsAddress: false)
+        // It is there in one language only, and the language menu goes before it.
+        self.surroundSound = languages.isEmpty ? surroundSound : nil
     }
 
     /// The files of the codec that reaches highest, of several the first in `codecs`. AV1 also counts for the VP9
@@ -51,17 +56,15 @@ struct SABRRoute: StreamRoute {
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
         let overIPv4 = await context.api.playsOnlyOverIPv4(stream.url)
         let (http, clock) = (context.environment.http, context.environment.clock)
-        func files(of formats: [VideoFormat]) -> [SABRFile] {
-            formats.compactMap { format in
-                stream.formats.first { $0.description.id == format.id }
-                    .map { SABRFile(stream: stream, format: $0, http: http, overIPv4: overIPv4) }
-            }
+        func file(of format: VideoFormat) -> SABRFile? {
+            stream.formats.first { $0.description.id == format.id }
+                .map { SABRFile(stream: stream, format: $0, http: http, overIPv4: overIPv4) }
         }
-        let audioFile = files(of: [audio]).first
-        async let anyAudioTrack = Self.loaded(within: clock) { try await audioFile?.audioTrack() }
+        let audioFile = file(of: audio)
+        async let anyAudioTrack = Self.loaded(within: clock) { try await audioFile?.mp4Track() }
         let (video, audioTrack): ([VideoTrack], StreamTrack?)
         do {
-            video = try await Self.videoTracks(of: files(of: ladder), clock: clock)
+            video = try await Self.videoTracks(of: ladder.compactMap(file), clock: clock)
             audioTrack = try await anyAudioTrack
         } catch SABRAnswer.Refusal.attestationRequired {
             throw StreamUnavailable("the stream would stop after a minute")
@@ -75,11 +78,23 @@ struct SABRRoute: StreamRoute {
         load.logStep("[\(route)] tracks=\(video.map { "\($0.height)p \($0.track.codecs)" })")
         // The playlist starts at the resume position (EXT-X-START).
         let server = TrackServer(
-            video: video, audio: sound.1, audioChannels: sound.0.audioChannels,
+            video: video,
+            audio: TrackServer.Audio(
+                sound.1, channels: sound.0.audioChannels,
+                renditions: languages.compactMap { format in
+                    file(of: format).map { file in
+                        TrackServer.Audio.Rendition(
+                            language: format.audioLanguage, isOriginal: format.isOriginalAudio == true,
+                            track: format.id == audio.id ? LateTrack(sound.1) : LateTrack(of: file))
+                    }
+                }),
+            previews: previews.flatMap { format in
+                file(of: format).map { TrackServer.Previews(format: format, track: LateTrack(of: $0)) }
+            },
             startSeconds: load.savedPositionToRestore, loadsOverIPv4: overIPv4)
-        guard let playlist = await server.start() else { throw StreamUnavailable("server could not start") }
+        guard let item = await server.startItem() else { throw StreamUnavailable("server could not start") }
         return PreparedStream(
-            item: AVPlayerItem(url: playlist), route: route, info: info, url: stream.url,
+            item: item, route: route, info: info, url: stream.url,
             formats: video.map(\.format), audio: sound.0, helper: server, startsAtResumePosition: true)
     }
 
@@ -105,4 +120,8 @@ struct SABRRoute: StreamRoute {
             return tracks.sorted { $0.height > $1.height }
         }
     }
+}
+
+extension LateTrack {
+    fileprivate convenience init(of file: SABRFile) { self.init { try? await file.mp4Track() } }
 }

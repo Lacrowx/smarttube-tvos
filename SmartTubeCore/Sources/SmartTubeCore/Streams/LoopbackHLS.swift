@@ -142,6 +142,16 @@ public enum TrackServerPlaylists {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// `playlist` marked as keyframes only, for scrub previews: each segment starts with one.
+    /// - Parameter base: where the segments are, as AVPlayer gets them in turn (`ScrubPreviews`).
+    public static func keyframesOnly(_ playlist: String, segmentsAt base: String) -> String {
+        playlist.components(separatedBy: "\n").flatMap { line in
+            if line.hasPrefix("#EXT-X-PLAYLIST-TYPE") { return [line, "#EXT-X-I-FRAMES-ONLY"] }
+            return [line.hasSuffix(".m4s") ? base + line : line]
+        }
+        .joined(separator: "\n")
+    }
+
     /// `playlist` with an `EXT-X-START` at `seconds` (none for nil or 0), placed with the other
     /// playlist-wide tags, after `#EXTM3U` and the version.
     public static func starting(_ playlist: String, atSeconds seconds: Double?) -> String {

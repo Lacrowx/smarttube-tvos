@@ -126,7 +126,8 @@ struct SABRSegments: SegmentSource {
 // MARK: - From the file's header
 
 extension SABRFile {
-    func audioTrack() async throws -> StreamTrack? {
+    /// The track of an MP4 file; nil when its header can't be read.
+    func mp4Track() async throws -> StreamTrack? {
         guard let codecs = DASHToHLS.codecs(fromMimeType: format.description.mimeType) else { return nil }
         return try await mp4Track(codecs: codecs)?.track
     }

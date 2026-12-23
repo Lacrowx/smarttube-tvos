@@ -225,8 +225,9 @@ extension InnerTubeAPI {
         }
         if let stream = sabrClient.flatMap(answer.sabrStream) {
             return PlayerInfo(
-                video: answer.video(id: videoId), sabr: stream, captionTracks: answer.captionTracks,
-                trackingURLs: answer.trackingURLs, endCards: parseEndCards(from: json))
+                video: answer.video(id: videoId), sabr: stream, hlsURL: answer.hlsURL,
+                captionTracks: answer.captionTracks, trackingURLs: answer.trackingURLs,
+                endCards: parseEndCards(from: json))
         }
         let info = PlayerInfo(
             video: answer.video(id: videoId), formats: answer.formats, hlsURL: answer.hlsURL,

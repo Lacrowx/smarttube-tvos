@@ -39,11 +39,11 @@ struct WebMRoute: StreamRoute {
         load.logStep("[\(route)] tracks=\(video.map { "\($0.height)p \($0.track.codecs)" })")
         // The playlist starts at the resume position (EXT-X-START).
         let server = TrackServer(
-            video: video, audio: audioTrack, audioChannels: audio.audioChannels,
+            video: video, audio: TrackServer.Audio(audioTrack, channels: audio.audioChannels),
             startSeconds: load.savedPositionToRestore, loadsOverIPv4: overIPv4)
-        guard let playlist = await server.start() else { throw StreamUnavailable("server could not start") }
+        guard let item = await server.startItem() else { throw StreamUnavailable("server could not start") }
         return PreparedStream(
-            item: AVPlayerItem(url: playlist), route: route, info: info, url: ladder.first?.url,
+            item: item, route: route, info: info, url: ladder.first?.url,
             formats: ladder.filter { format in server.video.contains { $0.format.height == format.height } },
             audio: audio, helper: server, startsAtResumePosition: true)
     }

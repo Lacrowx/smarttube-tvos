@@ -30,8 +30,7 @@ extension PlaybackViewModel {
 
     /// Starts the TV sign-in's request for `trySurroundSound`, so it runs alongside the regular one.
     func startSurroundSoundFetch(for load: PlaybackSession) {
-        load.forgetSurroundSoundAnswer()
-        guard asksForSurroundSound else { return }
+        guard load.surroundSoundFetch == nil, asksForSurroundSound else { return }
         load.surroundSoundFetch = surroundSoundFetch(for: load)
     }
 
@@ -63,7 +62,7 @@ extension PlaybackViewModel {
         return answer ?? nil
     }
 
-    private func surroundSoundFetch(for load: PlaybackSession) -> Task<SurroundSoundAnswer?, Never> {
+    func surroundSoundFetch(for load: PlaybackSession) -> Task<SurroundSoundAnswer?, Never> {
         let channels = audioChannels
         return Task {
             // Every extra request from a blocked network can extend the block; the TV sign-in's

@@ -5,7 +5,8 @@ import Testing
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
-// SABR streams play only when nothing else does. load() writes the shared queue store's playing index.
+// Which client's SABR stream plays, and what follows when it fails. load() writes the shared queue store's playing
+// index.
 extension CurrentQueueStoreSharedSuites {
     @Suite("SABR playback", .timeLimit(.minutes(1)))
     @MainActor
@@ -60,14 +61,14 @@ extension CurrentQueueStoreSharedSuites {
             return player
         }
 
-        @Test("When nothing else plays, the clients are asked for a SABR stream in turn, and then the error shows")
-        func comesLast() async {
+        @Test("Without a SABR stream the clients of the other streams follow, and then the error shows")
+        func noStreamAtAll() async {
             let player = await player(items: [])
             player.vm.load(video: PlaybackFixtures.video(videoId))
             await player.vm.session.loadTask?.value
             await player.vm.session.exhaustiveRetryTask?.value
             #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS, .iOSProducer])
-            #expect(await player.playerRequests(for: videoId).last == "Android \(videoId)")
+            #expect(await player.playerRequests(for: videoId) == ["iOS \(videoId)"] + ScriptedPlayer.cascade(videoId))
             #expect(player.vm.error != nil)
         }
 
@@ -106,7 +107,7 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
-        @Test("A stream that stops midway is replaced by the next client's at once, and by its own only after those")
+        @Test("A client whose stream stops midway comes after all others, also those of the other streams")
         func failsMidPlay() async throws {
             let player = await player(items: [.ready, .ready])
             let vm = player.vm
@@ -116,14 +117,13 @@ extension CurrentQueueStoreSharedSuites {
             await waitUntil { !vm.isLoading }
             vm.playingItem = failed
             #expect(vm.route?.stream == .sabr(.iOSGoogleApp))
-            let asked = await player.playerRequests(for: videoId)
 
             vm.recoverFromPlaybackFailure(of: failed, error: nil, trigger: "failed to play to end")
             _ = try await player.statuses.item(2)
             await vm.session.exhaustiveRetryTask?.value
 
             #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS, .iOSProducer, .iOSGoogleApp])
-            #expect(await player.playerRequests(for: videoId) == asked)
+            #expect(await player.playerRequests(for: videoId) == ScriptedPlayer.cascade(videoId))
             #expect(vm.route?.stream == .sabr(.iOSGoogleApp))
             vm.close()
         }
@@ -206,14 +206,20 @@ extension CurrentQueueStoreSharedSuites {
         @Test("Streams that never get ready don't keep the error waiting for every client")
         func runsOutOfTime() async throws {
             let player = await player(items: [.neverReady, .neverReady, .neverReady])
-            for client in [PlayerClient.iOSGoogleApp, .visionOS, .iOSProducer] {
+            player.vm.hasAuthToken = true
+            player.vm.tvSignInFormatsForTesting = { _ in nil }
+            let tvSignIn = PlayerClient.tvSamsungSABR(
+                version: PlaybackViewModel.tvAppVersion,
+                signatureTimestamp: ScriptedMedia.playerScript.signatureTimestamp)
+            for client in [PlayerClient.iOSGoogleApp, .visionOS, tvSignIn, .iOSProducer] {
                 await player.api.answerSABR(client, with: try answer(from: client).answer)
             }
             player.vm.load(video: PlaybackFixtures.video(videoId))
             await player.vm.session.loadTask?.value
             await player.vm.session.exhaustiveRetryTask?.value
 
-            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS])
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS, tvSignIn])
+            #expect(await player.playerRequests(for: videoId) == ["iOS \(videoId)"] + ScriptedPlayer.cascade(videoId))
             #expect(player.vm.error != nil)
             player.vm.close()
         }

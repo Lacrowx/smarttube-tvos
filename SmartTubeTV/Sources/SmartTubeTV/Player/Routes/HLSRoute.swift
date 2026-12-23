@@ -122,7 +122,7 @@ struct LateHLSRoute: StreamRoute {
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
         let cached = await context.preloadCache.consume(videoId: load.video.id).playerInfo
-        guard let cached, let playlist = cached.hlsURL, playlist != info.hlsURL else {
+        guard let cached, cached.sabr == nil, let playlist = cached.hlsURL, playlist != info.hlsURL else {
             throw StreamUnavailable("no HLS stream came meanwhile")
         }
         return try await HLSRoute(attempt: attempt.lateHLS, info: cached, playlist: playlist)

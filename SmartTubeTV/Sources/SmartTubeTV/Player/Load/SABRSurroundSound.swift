@@ -114,9 +114,11 @@ extension PlaybackViewModel {
             }
         case .tvSignIn:
             guard hasAuthToken else { return .noAnswer }
-            let running = await load.surroundSoundFetch?.value ?? nil
-            let answer =
-                if let running { running } else { await fetchSurroundSoundWithTVSignIn(videoId: load.video.id) }
+            // The streams with addresses need the same answer, should they have to play.
+            let fetch = load.surroundSoundFetch ?? surroundSoundFetch(for: load)
+            load.surroundSoundFetch = fetch
+            let found = await fetch.value
+            let answer = if let found { found } else { await fetchSurroundSoundWithTVSignIn(videoId: load.video.id) }
             switch answer {
             case .surround(let answer): info = answer
             case .stereo: return .stereoOnly

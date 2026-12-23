@@ -16,10 +16,13 @@ extension InnerTubeAPI {
     }
 
     /// The answer with its `sabr` stream, whose files have no addresses of their own. Throws `missingStreamURLs`
-    /// when there is none.
+    /// when there is none, except for a video that is live: no client has one then.
     public func fetchSABRInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo {
-        let info = try await requestPlayerInfo(videoId: videoId, client: client, sabrClient: SABRClient(client))
-        guard info.sabr != nil else { throw APIError.missingStreamURLs }
+        let info =
+            client == .visionOS
+            ? try await fetchPlayerInfoWithSeededSession(videoId: videoId, sabrClient: .visionOS)
+            : try await requestPlayerInfo(videoId: videoId, client: client, sabrClient: SABRClient(client))
+        guard info.sabr != nil || info.isLiveNow else { throw APIError.missingStreamURLs }
         return info
     }
 
@@ -70,14 +73,17 @@ extension InnerTubeAPI {
 
     /// visionOS needs the session of a watch page, a full HTML download, so a seeded one is reused
     /// until it gets old, the network changes or YouTube rejects it.
-    private func fetchPlayerInfoWithSeededSession(videoId: String) async throws -> PlayerInfo {
+    private func fetchPlayerInfoWithSeededSession(
+        videoId: String, sabrClient: SABRClient? = nil
+    ) async throws -> PlayerInfo {
         guard let session = playerSession, session.isFresh else {
             let change = networkChanges
             keep(await seededWatchPageSession(videoId: videoId), loadedAt: change)
-            return try await requestPlayerInfo(videoId: videoId, client: .visionOS)
+            return try await requestPlayerInfo(videoId: videoId, client: .visionOS, sabrClient: sabrClient)
         }
         do {
-            return try await requestPlayerInfo(videoId: videoId, client: .visionOS, in: session)
+            return try await requestPlayerInfo(
+                videoId: videoId, client: .visionOS, in: session, sabrClient: sabrClient)
         } catch let error where !Task.isCancelled {
             // A refused network refuses the new session too: asking again only adds requests.
             if case APIError.ipBlocked = error {
@@ -87,7 +93,8 @@ extension InnerTubeAPI {
             tubeLog.notice("player session failed (\(error.localizedDescription)) — trying a new one")
             let change = networkChanges
             guard let newSession = await seededWatchPageSession(videoId: videoId) else { throw error }
-            let info = try await requestPlayerInfo(videoId: videoId, client: .visionOS, in: newSession)
+            let info = try await requestPlayerInfo(
+                videoId: videoId, client: .visionOS, in: newSession, sabrClient: sabrClient)
             // Kept only now that it did better: an unavailable video fails in any session, and the
             // old one still works for the others.
             keep(newSession, loadedAt: change)

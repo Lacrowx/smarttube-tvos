@@ -78,18 +78,26 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
-        /// What leaves no surround sound to ask for: a stereo output, the setting off, or H.264.
-        enum NoSurround: CaseIterable, Sendable { case stereoOutput, settingOff, h264 }
+        /// What leaves no surround sound to ask for.
+        enum NoSurround: CaseIterable, Sendable { case stereoOutput, settingOff }
 
         @Test("Without surround sound to play, the TV sign-in isn't asked", arguments: NoSurround.allCases)
         func notAsked(_ reason: NoSurround) async throws {
-            let player = try await player(
-                channels: reason == .stereoOutput ? 2 : 6, codec: reason == .h264 ? .h264 : .vp9)
+            let player = try await player(channels: reason == .stereoOutput ? 2 : 6)
             player.vm.settings.surroundSound = reason != .settingOff
             await play(player)
 
             #expect(player.vm.route?.description.contains("surround") == false)
             #expect(await tvSignInRequests(of: player) == 0)
+            player.vm.close()
+        }
+
+        @Test("H.264 streams with addresses have no surround sound beside them")
+        func h264() async throws {
+            let player = try await player(channels: 6, codec: .h264)
+            await play(player)
+
+            #expect(player.vm.route?.description == "primaryHLS")
             player.vm.close()
         }
 

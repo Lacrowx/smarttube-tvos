@@ -14,10 +14,10 @@ extension PlaybackViewModel {
     }
 
     /// Starts the VisionOS player request for `tryTVPreferredCodecPlayback`, so it runs
-    /// alongside the regular request instead of after it. Does nothing when only H.264 applies.
+    /// alongside the regular request instead of after it. Does nothing when only H.264 applies, or when
+    /// the answer is there from asking for a SABR stream.
     func startTVCodecInfoFetch(for load: PlaybackSession) {
-        load.forgetVisionOSAnswer()
-        guard !tvCodecPlaybackOrder.isEmpty else { return }
+        guard load.tvCodecInfoFetch == nil, !tvCodecPlaybackOrder.isEmpty else { return }
         let (api, videoId) = (api, load.video.id)
         load.tvCodecInfoFetch = Task { await Self.visionOSInfo(api: api, videoId: videoId) }
     }
@@ -75,7 +75,6 @@ extension PlaybackViewModel {
         case .failure(APIError.ipBlocked):
             load.blockLosses.refused.insert(.uhdPicture)
             if await tryUHDWithTVSignIn(for: load, order: order) { return true }
-            if offersUHD(load), await playSABR(from: [.tvSignIn], for: load) { return true }
             return await tryUHDWithGoogleApp(for: load, order: order)
         case .failure:
             load.logStep("[VisionOS] player request failed — falling back")

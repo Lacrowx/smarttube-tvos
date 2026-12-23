@@ -50,13 +50,13 @@ extension PlaybackViewModel {
                 } catch {
                     guard !Task.isCancelled else { return nil }
                     // VisionOS is refused more often than iOS (compare the VP9/AV1 path).
-                    let blocksOnlyVisionOS = source == .visionOS && load.answerSource == .iOS
+                    let blocksOnlyVisionOS =
+                        source == .visionOS && (load.answerSource == .iOS || load.sabr.isServedSignedOut)
                     if FallbackCascade.stopsCascade(error), !blocksOnlyVisionOS {
                         load.logStep(
                             "❌ blocked network reported by \(String(describing: source)) — \(error)", failed: true)
                         await stopRequestsAfterBlock(of: load)
-                        if await playWithTVSignIn(load, as: .tvSignIn) { return nil }
-                        return await playSABR(from: [.tvSignIn], for: load) ? nil : error
+                        return await playOnBlockedNetwork(load) ? nil : error
                     }
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
                     load.logStep("[\(String(describing: source))] player request failed: \(error)")
@@ -72,10 +72,16 @@ extension PlaybackViewModel {
         }
         guard !Task.isCancelled else { return nil }
         if await playWithTVSignIn(load, as: .tvSignInAsLastResort) { return nil }
-        if await playSABR(from: SABRSource.allCases, for: load) { return nil }
+        if await playSABRLast(for: load) { return nil }
         guard !Task.isCancelled else { return nil }
         load.logStep("❌ All fallback clients failed for \(load.video.id)", failed: true)
         return APIError.unavailable(String(localized: "Unable to play this video"))
+    }
+
+    /// Plays what the TV sign-in still gets once YouTube refused this network.
+    func playOnBlockedNetwork(_ load: PlaybackSession) async -> Bool {
+        if await playWithTVSignIn(load, as: .tvSignIn) { return true }
+        return await playSABRLast(from: [.tvSignIn], for: load)
     }
 
     /// Asks one fallback client for the video and tries to play its answer. Returns whether a
@@ -83,10 +89,16 @@ extension PlaybackViewModel {
     private func playFallbackSource(_ source: FallbackSource, for load: PlaybackSession, pass: Int) async throws -> Bool
     {
         let profile = source.profile
-        let info =
-            profile.reusesLoadAnswer
-            ? try await visionOSInfo(for: load).get()
-            : try await api.fetchPlayerInfo(videoId: load.video.id, client: profile.client)
+        let info: PlayerInfo
+        if profile.reusesLoadAnswer {
+            info = try await visionOSInfo(for: load).get()
+        } else if source == .iOSGoogleApp, let answer = load.sabr.googleAppAnswer {
+            // Its addresses are too old for another pass.
+            load.sabr.googleAppAnswer = nil
+            info = answer
+        } else {
+            info = try await api.fetchPlayerInfo(videoId: load.video.id, client: profile.client)
+        }
         if profile.cacheable { await preloadCache.store(playerInfo: info, for: load.video.id) }
         let attempt = StreamAttempt(source, .cascade(pass: pass))
         guard profile.playsProgressiveFile else {
