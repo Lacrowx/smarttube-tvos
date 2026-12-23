@@ -31,22 +31,22 @@ struct SABRFile: Sendable {
     func deliver(
         _ piece: SABRStream.Piece, length: Int? = nil, to receive: (Data) async throws -> Void
     ) async throws -> SABRAnswer {
-        var passedOn = 0
+        var passedOn = PassedOnBytes()
         var retries = 0
         while true {
-            let before = passedOn
+            let before = passedOn.count
             let failure: any Error
             do {
                 var answer = SABRAnswer(to: piece, of: format)
                 guard try await !pass(piece, of: length, through: &answer, from: &passedOn, to: receive) else {
                     return answer
                 }
-                failure = passedOn > before ? URLError(.networkConnectionLost) : answer.refusal
+                failure = passedOn.count > before ? URLError(.networkConnectionLost) : answer.refusal
             } catch {
                 failure = error
             }
             try Task.checkCancellation()
-            retries = passedOn > before ? 0 : retries + 1
+            retries = passedOn.count > before ? 0 : retries + 1
             guard retries <= Self.maximumRetries, let pause = pause(after: failure) else { throw failure }
             if case SABRAnswer.Refusal.movedTo(let address) = failure { stream.move(to: address) }
             try await Task.sleep(for: pause)
@@ -54,9 +54,9 @@ struct SABRFile: Sendable {
     }
 
     /// Sends one request. Returns whether `piece` was complete.
-    /// - Parameter passedOn: how many of its bytes `receive` has already got.
     private func pass(
-        _ piece: SABRStream.Piece, of length: Int?, through answer: inout SABRAnswer, from passedOn: inout Int,
+        _ piece: SABRStream.Piece, of length: Int?, through answer: inout SABRAnswer,
+        from passedOn: inout PassedOnBytes,
         to receive: (Data) async throws -> Void
     ) async throws -> Bool {
         var request = stream.request(for: piece, of: format)
@@ -69,7 +69,6 @@ struct SABRFile: Sendable {
         guard response.head.statusCode == 200 else {
             throw StreamFile.HTTPRefusal(status: response.head.statusCode)
         }
-        var arrived = 0
         var isComplete = false
         do {
             for try await data in response.body {
@@ -80,13 +79,8 @@ struct SABRFile: Sendable {
                             fileLog.error("a segment of \(announced) bytes, expected \(length ?? 0)")
                             throw URLError(.badServerResponse)
                         }
-                        arrived = 0
-                    case .bytes(let bytes):
-                        let new = bytes.dropFirst(passedOn - arrived)
-                        arrived += bytes.count
-                        guard !new.isEmpty else { continue }
-                        try await receive(new)
-                        passedOn += new.count
+                        passedOn.startOver()
+                    case .bytes(let bytes): try await passedOn.pass(on: bytes, to: receive)
                     case .ends: isComplete = true
                     }
                 }

@@ -17,26 +17,20 @@ struct AlternativeSegments: SegmentSource {
     init(_ places: [any SegmentSource]) { self.places = places }
 
     func deliver(_ number: Int, to receive: (Data) async throws -> Void) async throws {
-        var passedOn = 0
+        var passedOn = PassedOnBytes()
         let first = current.withLock { $0 }
         for turn in places.indices {
             let place = (first + turn) % places.count
-            var arrived = 0
+            passedOn.startOver()
             do {
-                try await places[place].deliver(number) { bytes in
-                    let new = bytes.dropFirst(passedOn - arrived)
-                    arrived += bytes.count
-                    guard !new.isEmpty else { return }
-                    try await receive(new)
-                    passedOn += new.count
-                }
+                try await places[place].deliver(number) { try await passedOn.pass(on: $0, to: receive) }
                 return
             } catch {
                 guard !Task.isCancelled else { throw error }
                 let next = (place + 1) % places.count
                 current.withLock { $0 = next }
                 segmentLog.notice(
-                    "segment \(number): place \(place) failed after \(arrived) bytes, \(String(describing: error), privacy: .public)"
+                    "segment \(number): place \(place) failed after \(passedOn.arrived) bytes, \(String(describing: error), privacy: .public)"
                 )
                 guard turn < places.count - 1 else { throw error }
             }

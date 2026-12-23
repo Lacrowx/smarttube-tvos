@@ -26,6 +26,9 @@ public enum PlayerClient: Hashable, Sendable {
     /// `tvSamsung` as a current `version` of YouTube's TV app: SABR only, surround sound included.
     case tvSamsungSABR(version: String, signatureTimestamp: Int)
 
+    /// Whom every video asks for its SABR stream first, so its answer is the one to prefetch.
+    public static let first = PlayerClient.iOSGoogleApp
+
     var profile: ClientProfile {
         switch self {
         case .iOS: .iOS

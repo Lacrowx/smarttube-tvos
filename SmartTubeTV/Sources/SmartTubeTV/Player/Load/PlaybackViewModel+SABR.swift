@@ -12,7 +12,7 @@ extension PlaybackViewModel {
     func playSABRFirst(for load: PlaybackSession, prefetched: PlayerInfo? = nil) async -> Bool {
         guard !load.video.isLive, !Self.forcesWebMRemux else { return false }
         load.sabr = SABRProgress(isServedSignedOut: load.sabr.isServedSignedOut)
-        if let prefetched, prefetched.sabr == nil { load.sabr.asked.insert(.iOSGoogleApp) }
+        if let prefetched, prefetched.sabr == nil { load.sabr.asked.insert(.first) }
         let sources =
             if await preloadCache.isPausedForNetworkBlock { sabrSourcesAfterBlock } else { SABRSource.allCases }
         return await playSABR(
@@ -48,7 +48,7 @@ extension PlaybackViewModel {
             if beforeOthers, source == .iOSProducer, load.sabr.leavesOutHD || !withoutDubs.isEmpty { continue }
             load.sabr.asked.insert(source)
             switch await ask(
-                source, prefetched: source == .iOSGoogleApp ? prefetched : nil, with: sound,
+                source, prefetched: source == .first ? prefetched : nil, with: sound,
                 needsDubs: beforeOthers && !withoutDubs.isEmpty, for: load)
             {
             case .plays: return true
@@ -59,7 +59,7 @@ extension PlaybackViewModel {
                 sources = []
             case .blocked:
                 load.sabr.leavesOutHD = true
-                guard beforeOthers, source == .iOSGoogleApp else { break }
+                guard beforeOthers, source == .first else { break }
                 load.failures.noteRefusal(of: .iOSGoogleApp)
                 await stopRequestsAfterBlock(of: load)
                 sources = sources.filter(sabrSourcesAfterBlock.contains)
@@ -119,7 +119,7 @@ extension PlaybackViewModel {
             let info = try await sabrInfo(from: source, for: load)
             if source != .tvSignIn { await preloadCache.resumeAfterNetworkBlock() }
             let result = await play(info, from: source, with: sound, needsDubs: needsDubs, for: load)
-            if source == .iOSGoogleApp, case .plays = result {
+            if source == .first, case .plays = result {
                 await preloadCache.store(playerInfo: info, for: load.video.id)
             }
             return result

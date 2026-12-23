@@ -114,6 +114,9 @@ enum SABRSource: String, CaseIterable, Sendable {
     case tvSignIn = "TVSignIn"
     /// 1080p at most, but of nearly every video.
     case iOSProducer
+
+    /// Its client is `PlayerClient.first`, whose answer is prefetched.
+    static let first = SABRSource.iOSGoogleApp
 }
 
 /// The order and the stop rules of the playback fallback clients.

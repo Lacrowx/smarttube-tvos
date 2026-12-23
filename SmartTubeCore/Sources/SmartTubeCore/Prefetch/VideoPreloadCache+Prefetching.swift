@@ -202,7 +202,7 @@ extension VideoPreloadCache {
     /// The answer the player asks for first; the regular one for a video without its `sabr` stream.
     private func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo {
         do {
-            let info = try await api.fetchSABRInfo(videoId: videoId, client: .iOSGoogleApp)
+            let info = try await api.fetchSABRInfo(videoId: videoId, client: .first)
             if info.sabr != nil { return info }
         } catch APIError.ipBlocked(let reason) {
             throw APIError.ipBlocked(reason)
