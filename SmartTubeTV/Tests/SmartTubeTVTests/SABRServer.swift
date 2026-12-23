@@ -136,7 +136,7 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
     }
 
     /// In UMP's encoding, always in its longest form.
-    private static func number(_ value: Int) -> Data {
+    static func number(_ value: Int) -> Data {
         Data([0xF0]) + (0..<4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
     }
 }

@@ -4,13 +4,13 @@ import SmartTubeCore
 // MARK: - SABR streams
 //
 // YouTube's own way of streaming, which needs no address for a file. Every video starts with it; the streams with
-// addresses are the backup. Live streams don't have it.
+// addresses are the backup.
 
 extension PlaybackViewModel {
     /// Plays the video over SABR, as every load begins, also a reload after a failure.
     /// - Parameter prefetched: the first client's answer; a regular one says that the client has no such stream.
     func playSABRFirst(for load: PlaybackSession, prefetched: PlayerInfo? = nil) async -> Bool {
-        guard !load.video.isLive, !Self.forcesWebMRemux else { return false }
+        guard !Self.forcesWebMRemux else { return false }
         load.sabr = SABRProgress(isServedSignedOut: load.sabr.isServedSignedOut)
         if let prefetched, prefetched.sabr == nil { load.sabr.asked.insert(.first) }
         let sources =
@@ -38,12 +38,14 @@ extension PlaybackViewModel {
         from sources: [SABRSource], prefetched: PlayerInfo? = nil, beforeOthers: Bool, for load: PlaybackSession
     ) async -> Bool {
         var sources = sources.filter { !load.sabr.asked.contains($0) && ($0 != .tvSignIn || hasAuthToken) }
-        guard !load.sabr.isLive, !sources.isEmpty || !load.sabr.inOtherLanguages.isEmpty else { return false }
-        // The TV sign-in's stream has the surround sound itself.
-        var sound = sources.contains { $0 != .tvSignIn } ? sabrSurroundSound(for: load) : nil
+        guard !load.sabr.isLiveWithoutStream, !sources.isEmpty || !load.sabr.inOtherLanguages.isEmpty else {
+            return false
+        }
+        // The TV sign-in's stream has the surround sound itself, a live one has none.
+        var sound = !load.video.isLive && sources.contains { $0 != .tvSignIn } ? sabrSurroundSound(for: load) : nil
         defer { sound?.cancel() }
         var withoutDubs: [SABRAnswerSetAside] = []
-        while !sources.isEmpty, !Task.isCancelled, !load.sabr.isLive {
+        while !sources.isEmpty, !Task.isCancelled, !load.sabr.isLiveWithoutStream {
             let source = sources.removeFirst()
             if beforeOthers, source == .iOSProducer, load.sabr.leavesOutHD || !withoutDubs.isEmpty { continue }
             load.sabr.asked.insert(source)
@@ -137,7 +139,7 @@ extension PlaybackViewModel {
     ) async -> SABRResult {
         load.sabr.note(info, from: source, offersUHD: !tvCodecPlaybackOrder.isEmpty && offersUHD(info, for: load))
         guard info.sabr != nil else {
-            load.logStep("[\(source.rawValue)/SABR] live — no client has such a stream")
+            load.logStep("[\(source.rawValue)/SABR] live without such a stream — no other client has one")
             return .failed
         }
         guard !info.lacksAudio(in: settings.preferredAudioLanguage) else {
@@ -208,7 +210,8 @@ struct SABRProgress {
     var inOtherLanguages: [SABRAnswerSetAside] = []
     /// The video has a picture above 1080p, or may have one: a client that doesn't has to wait.
     var leavesOutHD = false
-    var isLive = false
+    /// The video is live and an answer had no such stream for it.
+    var isLiveWithoutStream = false
     /// A client that asks without the sign-in was answered, so the network isn't blocked.
     var isServedSignedOut = false
     /// The first client's other streams, so that the backup needs no second request for them.
@@ -216,7 +219,7 @@ struct SABRProgress {
 
     fileprivate mutating func note(_ info: PlayerInfo, from source: SABRSource, offersUHD: Bool) {
         if offersUHD { leavesOutHD = true }
-        if info.sabr == nil { isLive = true }
+        if info.sabr == nil { isLiveWithoutStream = true }
         if source != .tvSignIn { isServedSignedOut = true }
         if source == .iOSGoogleApp, info.hlsURL != nil { googleAppAnswer = info.withoutSABR }
     }

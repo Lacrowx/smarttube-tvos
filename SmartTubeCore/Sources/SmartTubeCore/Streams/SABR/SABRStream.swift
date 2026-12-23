@@ -9,7 +9,8 @@ public struct SABRStream: Sendable {
     /// What names a file in requests and answers.
     public struct FormatID: Hashable, Sendable {
         let itag: Int
-        let lastModified: Int
+        /// Nil for a live stream's file, which is still being made.
+        let lastModified: Int?
         /// Tells the audio tracks of a multi-language video apart.
         let tags: String?
     }
@@ -46,12 +47,28 @@ public struct SABRStream: Sendable {
         /// The file up to its first segment, with the index.
         case header
         case segment(Segment)
+        /// The segment of a live stream that is on at `ms`. Its number isn't known before it is there.
+        case moment(ms: Int)
+        /// How far a live stream has got (`SABRAnswer.liveHead`), without any media.
+        case liveHead
+    }
+
+    /// How far a live stream has got.
+    public struct LiveHead: Equatable, Sendable {
+        /// When its newest segment starts.
+        let startMs: Int
+        /// From here on it can be watched.
+        let earliestMs: Int
+        /// The newest segment can be watched to its end. While the stream runs, YouTube holds the last ones back.
+        let isWhole: Bool
     }
 
     public let formats: [Format]
     let client: SABRClient
     /// Opaque; passed on from the player answer.
     let configuration: Data
+    /// How long a segment is, for a live stream.
+    public var liveSegmentMs: Int?
     /// Shared by the stream's copies, so that a move counts for all its files.
     private let address: OSAllocatedUnfairLock<URL>
 

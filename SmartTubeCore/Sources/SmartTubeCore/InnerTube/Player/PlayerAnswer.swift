@@ -56,20 +56,28 @@ struct PlayerAnswer {
             .compactMap(Self.format).filter { seen.insert($0.deduplicationKey).inserted }
     }
 
-    /// Nil for a live stream: its formats don't say when they were made, which a request has to name.
+    /// Nil for a live stream that has ended and isn't a regular video yet: its formats still have no date.
     func sabrStream(for client: SABRClient) -> SABRStream? {
         let config = answer["playerConfig", "mediaCommonConfig", "mediaUstreamerRequestConfig"]
         guard let url = streams["serverAbrStreamingUrl"].url,
             let configuration = config["videoPlaybackUstreamerConfig"].string.flatMap(Data.init(base64URL:))
         else { return nil }
-        let formats = streams["adaptiveFormats"].list.compactMap(Self.sabrFormat)
-        return formats.isEmpty
-            ? nil : SABRStream(url: url, formats: formats, client: client, configuration: configuration)
+        let entries = streams["adaptiveFormats"].list
+        let formats = entries.compactMap { Self.sabrFormat($0, isLive: isLiveNow) }
+        guard !formats.isEmpty else { return nil }
+        var stream = SABRStream(url: url, formats: formats, client: client, configuration: configuration)
+        if isLiveNow {
+            guard let seconds = entries.lazy.compactMap({ $0["targetDurationSec"].int }).first, seconds > 0 else {
+                return nil
+            }
+            stream.liveSegmentMs = seconds * 1000
+        }
+        return stream
     }
 
-    private static func sabrFormat(_ entry: JSONNode) -> SABRStream.Format? {
-        guard let itag = entry["itag"].int, let description = format(entry),
-            let lastModified = entry["lastModified"].string.flatMap({ Int($0) })
+    private static func sabrFormat(_ entry: JSONNode, isLive: Bool) -> SABRStream.Format? {
+        let lastModified = entry["lastModified"].string.flatMap { Int($0) }
+        guard let itag = entry["itag"].int, let description = format(entry), isLive || lastModified != nil
         else { return nil }
         return SABRStream.Format(
             id: SABRStream.FormatID(itag: itag, lastModified: lastModified, tags: entry["xtags"].string),

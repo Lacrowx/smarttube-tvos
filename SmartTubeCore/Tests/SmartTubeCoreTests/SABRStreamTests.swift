@@ -255,7 +255,7 @@ struct SABRPlayerAnswerTests {
         #expect(info.onlySABR.formats == info.formats)
     }
 
-    @Test("a live video's answer comes without a stream, as no other client has one")
+    @Test("a live video's answer without a stream is no error, as its other stream plays")
     func liveInfo() async throws {
         let live = #"""
             {"playabilityStatus": {"status": "OK"}, "videoDetails": {"title": "Live", "isLive": true},
@@ -301,7 +301,7 @@ struct SABRPlayerAnswerTests {
         await #expect(throws: APIError.self) { try await api.fetchSABRInfo(videoId: "v", client: .androidVR) }
     }
 
-    @Test("has none for a live stream, whose formats have no date")
+    @Test("has none for files without a date, unless the video is live")
     func live() {
         #expect(answer(format: ["itag": 140, "mimeType": "audio/mp4"]).sabrStream(for: .iOSGoogleApp) == nil)
     }

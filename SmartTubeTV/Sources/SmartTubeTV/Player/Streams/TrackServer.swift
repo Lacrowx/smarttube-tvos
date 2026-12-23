@@ -9,7 +9,7 @@ private let trackLog = Logger(subsystem: appSubsystem, category: "TrackServer")
 /// Serves tracks AVPlayer can't load or read itself as an HLS stream from this device. A segment is passed
 /// on while it arrives, one download for each of AVPlayer's requests: so AVPlayer measures the real speed,
 /// picks the quality by it, and doesn't give up on a slow connection.
-final class TrackServer: StreamHelper {
+final class TrackServer: HLSServer {
     let video: [VideoTrack]
     /// Whether the video's segments come over IPv4 (`InnerTubeAPI.playsOnlyOverIPv4`).
     let loadsOverIPv4: Bool
@@ -150,7 +150,6 @@ final class TrackServer: StreamHelper {
     }
 
     private static func resource(_ path: String, in content: Content) async -> (body: Data, type: String)? {
-        let playlistType = "application/vnd.apple.mpegurl"
         switch TrackServerPath(path) {
         case .multivariant:
             return (Data(content.multivariantPlaylist.utf8), playlistType)
@@ -187,16 +186,22 @@ final class TrackServer: StreamHelper {
             trackLog.error("\(path, privacy: .public): \(String(describing: error), privacy: .public)")
             // Otherwise the body ends sooner than announced, which AVPlayer notices.
             guard !headerIsOut else { return true }
-            let isServerError = (error as? StreamFile.HTTPRefusal).map { $0.status >= 500 } ?? false
-            let mayPass = isServerError || FreshURLRetry.isRetryable(status: nil, error: error)
-            let refusal = mayPass ? LoopbackHTTPResponse.badGateway : LoopbackHTTPResponse.gone
-            try? await connection.send(Data(refusal.utf8))
+            try? await connection.send(Data(refusal(for: error).utf8))
         }
         return headerIsOut
     }
 }
 
 extension TrackServer {
+    static let playlistType = "application/vnd.apple.mpegurl"
+
+    /// What AVPlayer gets instead of a segment that failed to come with `error`.
+    static func refusal(for error: any Error) -> String {
+        let isServerError = (error as? StreamFile.HTTPRefusal).map { $0.status >= 500 } ?? false
+        let mayPass = isServerError || FreshURLRetry.isRetryable(status: nil, error: error)
+        return mayPass ? LoopbackHTTPResponse.badGateway : LoopbackHTTPResponse.gone
+    }
+
     /// Whether the picture and the sound have begun to arrive.
     fileprivate final class Beginning: Sendable {
         private struct Segment: Hashable {

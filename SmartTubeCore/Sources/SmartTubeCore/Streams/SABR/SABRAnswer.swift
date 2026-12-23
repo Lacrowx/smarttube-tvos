@@ -4,7 +4,8 @@ import Foundation
 /// pace: it judges the connection by it, and gives up on a segment that sends nothing for some seconds.
 public struct SABRAnswer {
     public enum Media: Equatable, Sendable {
-        case begins(length: Int)
+        /// A live stream's segments don't say their length.
+        case begins(length: Int?)
         case bytes(Data)
         /// All of `length` was there. An answer that stops without this was cut off.
         case ends
@@ -29,6 +30,7 @@ public struct SABRAnswer {
         static let mediaHeader = 20
         static let media = 21
         static let mediaEnd = 22
+        static let liveHead = 31
         static let nextRequestPolicy = 35
         static let redirect = 43
         static let error = 44
@@ -39,7 +41,7 @@ public struct SABRAnswer {
     private let piece: SABRStream.Piece
     private let format: SABRStream.FormatID
     private var reader = UMPReader()
-    private var wanted: (id: Int, missing: Int)?
+    private var wanted: (id: Int, missing: Int?)?
     private var notices: [Int: ProtobufMessage] = [:]
 
     public init(to piece: SABRStream.Piece, of format: SABRStream.Format) {
@@ -63,11 +65,11 @@ public struct SABRAnswer {
         case PartType.media:
             var payload = part.payload
             guard let wanted, UMPReader.popInteger(&payload) == wanted.id else { return nil }
-            self.wanted?.missing -= payload.count
+            self.wanted?.missing = wanted.missing.map { $0 - payload.count }
             return .bytes(payload)
         case PartType.mediaEnd:
             var payload = part.payload
-            guard let wanted, UMPReader.popInteger(&payload) == wanted.id, wanted.missing == 0 else { return nil }
+            guard let wanted, UMPReader.popInteger(&payload) == wanted.id, wanted.missing ?? 0 == 0 else { return nil }
             return .ends
         default:
             notices[part.type] = ProtobufMessage(part.payload)
@@ -84,6 +86,19 @@ public struct SABRAnswer {
     /// Media stops about a minute in, or has already: a stream that says so with its first answer isn't worth starting.
     public var asksForAttestation: Bool { protectionStatus >= ProtectionStatus.pending }
 
+    public var liveHead: SABRStream.LiveHead? {
+        guard let head = notices[PartType.liveHead], let start = head.number(4) else { return nil }
+        func ms(ticks: Int, perSecond: Int) -> Int? {
+            guard let ticks = head.number(ticks), let perSecond = head.number(perSecond), perSecond > 0 else {
+                return nil
+            }
+            return Int(Double(ticks) / Double(perSecond) * 1000)
+        }
+        return SABRStream.LiveHead(
+            startMs: start, earliestMs: ms(ticks: 12, perSecond: 13) ?? 0,
+            isWhole: ms(ticks: 14, perSecond: 15).map { $0 >= start } ?? false)
+    }
+
     public var refusal: Refusal {
         if protectionStatus == ProtectionStatus.required { return .attestationRequired }
         if let error = notices[PartType.error] { return .refused(error.text(1) ?? "unknown") }
@@ -99,23 +114,24 @@ private struct MediaHeader {
     let format: SABRStream.FormatID
     let isFileHeader: Bool
     let segment: Int?
-    let length: Int
+    let length: Int?
 
     init?(_ data: Data) {
-        guard let message = ProtobufMessage(data), let format = message.message(13), let itag = format.number(1),
-            let lastModified = format.number(2), let length = message.number(14)
+        guard let message = ProtobufMessage(data), let format = message.message(13), let itag = format.number(1)
         else { return nil }
         id = message.number(1) ?? 0
-        self.format = SABRStream.FormatID(itag: itag, lastModified: lastModified, tags: format.text(3))
+        self.format = SABRStream.FormatID(itag: itag, lastModified: format.number(2), tags: format.text(3))
         isFileHeader = message.number(8) == 1
         segment = message.number(9)
-        self.length = length
+        length = message.number(14)
     }
 
     func isOf(_ piece: SABRStream.Piece) -> Bool {
         switch piece {
         case .header: isFileHeader
         case .segment(let wanted): !isFileHeader && segment == wanted.number
+        case .moment: !isFileHeader
+        case .liveHead: false
         }
     }
 }

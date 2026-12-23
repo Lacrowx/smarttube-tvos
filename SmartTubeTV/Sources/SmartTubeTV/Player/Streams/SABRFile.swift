@@ -76,7 +76,7 @@ struct SABRFile: Sendable {
                     switch media {
                     case .begins(let announced):
                         guard announced == length ?? announced else {
-                            fileLog.error("a segment of \(announced) bytes, expected \(length ?? 0)")
+                            fileLog.error("a segment of \(announced ?? 0) bytes, expected \(length ?? 0)")
                             throw URLError(.badServerResponse)
                         }
                         passedOn.startOver()
@@ -89,7 +89,7 @@ struct SABRFile: Sendable {
             // Nothing of the segment is missing. A header's answer has to be whole: what follows says whether the
             // stream will ask for an attestation.
         }
-        return isComplete
+        return isComplete || piece == .liveHead && answer.liveHead != nil
     }
 
     /// How long to wait before asking again after `failure`; nil when that is no use.

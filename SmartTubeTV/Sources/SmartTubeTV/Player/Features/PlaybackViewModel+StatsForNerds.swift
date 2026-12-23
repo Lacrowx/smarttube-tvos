@@ -17,7 +17,7 @@ extension PlaybackViewModel {
     /// `indicatedBitrate` is that variant's `BANDWIDTH` in the multivariant playlist we served.
     private func selectedHLSVariantText(logEvent: AVPlayerItemAccessLogEvent?) -> String {
         guard let logEvent,
-            let playlist = (session.stream?.helper as? TrackServer)?.multivariantPlaylist
+            let playlist = (session.stream?.helper as? any HLSServer)?.multivariantPlaylist
                 ?? session.stream?.hls?.servedPlaylist,
             let variant = hlsVariant(forBandwidth: logEvent.indicatedBitrate, inMultivariant: playlist)
         else { return "—" }

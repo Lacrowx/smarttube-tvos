@@ -75,7 +75,7 @@ final class PreparedStream {
     let helper: (any StreamHelper)?
     var ipv4Server: IPv4StreamServer? { helper as? IPv4StreamServer }
     var loadsOverIPv4: Bool {
-        ipv4Server != nil || (helper as? TrackServer)?.loadsOverIPv4 == true
+        ipv4Server != nil || (helper as? any HLSServer)?.loadsOverIPv4 == true
     }
     /// The item itself starts at the load's resume position, so nothing seeks there afterwards.
     let startsAtResumePosition: Bool
@@ -113,6 +113,12 @@ protocol StreamHelper: AnyObject {
     /// Yields when AVPlayer waits for the stream's beginning in vain; nil when the helper can't tell.
     var silence: AsyncStream<Void>? { get }
     func stop()
+}
+
+/// Makes an HLS stream of files the app loads itself.
+protocol HLSServer: StreamHelper {
+    var loadsOverIPv4: Bool { get }
+    var multivariantPlaylist: String { get }
 }
 
 extension StreamHelper {

@@ -317,8 +317,8 @@ extension CurrentQueueStoreSharedSuites {
             try #require(String(bytes: try await URLSession.shared.data(from: url).0, encoding: .utf8))
         }
 
-        @Test("A live stream isn't asked for; one found out by an answer ends the asking", arguments: [true, false])
-        func live(isKnown: Bool) async throws {
+        @Test("A live stream without one ends the asking, and its regular stream plays", arguments: [true, false])
+        func liveWithoutStream(isKnown: Bool) async throws {
             let player = try await player()
             var regular = try ScriptedMedia.answer(videoId, hls: try ScriptedMedia.remote("live.m3u8")).get()
             regular.isLiveNow = true
@@ -327,7 +327,24 @@ extension CurrentQueueStoreSharedSuites {
             video.isLive = isKnown
             await play(player, video)
             #expect(player.vm.route?.description == "primaryHLS")
-            #expect(await player.api.sabrRequests == (isKnown ? [] : [.iOSGoogleApp]))
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp])
+            player.vm.close()
+        }
+
+        @Test("A live stream plays, and its connection is watched")
+        func live() async throws {
+            let player = ScriptedPlayer(items: [.ready], http: try LiveSABRServer(newest: 5))
+            let info = PlayerInfo(
+                video: Video(id: videoId, title: "", channelTitle: "", isLive: true), sabr: LiveSABRServer.stream,
+                captionTracks: [], trackingURLs: nil, endCards: [])
+            await player.api.answerSABR(.iOSGoogleApp, with: .success(info))
+            var video = PlaybackFixtures.video(videoId)
+            video.isLive = true
+            await play(player, video)
+            #expect(player.vm.route?.stream == .sabr(.iOSGoogleApp))
+            #expect(player.vm.availableFormats.map(\.height) == [1080])
+            #expect(player.vm.watchesConnectionSpeed)
+            #expect(await player.playerRequests(for: videoId).isEmpty)
             player.vm.close()
         }
 

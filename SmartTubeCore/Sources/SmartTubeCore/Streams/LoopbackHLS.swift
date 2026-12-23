@@ -91,6 +91,16 @@ public enum LoopbackHTTPResponse {
             + "\(contentRange)Accept-Ranges: bytes\r\nConnection: close\r\n\r\n"
     }
 
+    /// The status line and headers for a body whose length isn't known, sent as `chunk`s.
+    public static func chunkedHeader(contentType: String) -> String {
+        "HTTP/1.1 200 OK\r\nContent-Type: \(contentType)\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
+    }
+
+    /// `bytes` as the next part of such a body. An empty one ends it.
+    public static func chunk(_ bytes: Data) -> Data {
+        Data("\(String(bytes.count, radix: 16))\r\n".utf8) + bytes + Data("\r\n".utf8)
+    }
+
     /// The status line and headers that pass on `response`, whose body follows as it arrives.
     public static func header(passingOn response: HTTPURLResponse) -> String {
         let passedOn = ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"]

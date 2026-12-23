@@ -18,18 +18,23 @@ extension SABRStream {
         let companion = format.isAudio ? nil : formats.first(where: \.isAudio)
         var buffered = companion.map { [BufferedRange.everything(of: $0.id)] } ?? []
         var body = Data()
+        func append(playerStateAtMs time: Int) {
+            body.appendLenField(fieldNumber: 1, value: playerState(atMs: time, playing: format))
+            for id in [format.id, companion?.id].compactMap(\.self) {
+                body.appendLenField(fieldNumber: 2, value: id.encoded)
+            }
+        }
         switch piece {
-        case .header:
+        case .header, .liveHead:
             body.appendLenField(fieldNumber: 1, value: playerState(atMs: 0, playing: format))
             buffered.append(.everything(of: format.id))
         case .segment(let segment):
             // The middle: rounded times at the edges could name the neighbour.
             let time = segment.startMs + segment.durationMs / 2
-            body.appendLenField(fieldNumber: 1, value: playerState(atMs: time, playing: format))
-            for id in [format.id, companion?.id].compactMap(\.self) {
-                body.appendLenField(fieldNumber: 2, value: id.encoded)
-            }
+            append(playerStateAtMs: time)
             buffered += BufferedRange.everything(of: format.id, except: segment)
+        case .moment(let ms):
+            append(playerStateAtMs: ms)
         }
         for range in buffered { body.appendLenField(fieldNumber: 3, value: range.encoded) }
         body.appendLenField(fieldNumber: 5, value: configuration)
@@ -86,7 +91,7 @@ extension SABRStream.FormatID {
     var encoded: Data {
         var data = Data()
         data.appendVarintField(fieldNumber: 1, value: itag)
-        data.appendVarintField(fieldNumber: 2, value: lastModified)
+        if let lastModified { data.appendVarintField(fieldNumber: 2, value: lastModified) }
         if let tags { data.appendLenField(fieldNumber: 3, value: Data(tags.utf8)) }
         return data
     }

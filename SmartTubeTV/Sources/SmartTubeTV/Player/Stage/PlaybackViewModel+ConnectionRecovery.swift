@@ -58,10 +58,11 @@ extension PlaybackViewModel {
     }
 
     /// Only the VP9/AV1/H.264 streams up to 4K, also those a local server passes on (as the bytes arrive, so the
-    /// item's speed is still the connection's); not live streams.
+    /// item's speed is still the connection's); of live streams only those that go on without a reload.
     var watchesConnectionSpeed: Bool {
-        (playsSeparateFiles(session) || playsSABR(session) || session.stream?.hls?.servedPlaylist != nil)
-            && playerInfo?.video.isLive != true
+        playsSABR(session)
+            || (playsSeparateFiles(session) || session.stream?.hls?.servedPlaylist != nil)
+                && playerInfo?.video.isLive != true
     }
 
     private func playsSeparateFiles(_ load: PlaybackSession) -> Bool {

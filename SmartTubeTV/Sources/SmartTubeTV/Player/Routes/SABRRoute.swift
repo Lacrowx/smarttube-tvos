@@ -19,7 +19,11 @@ struct SABRRoute: StreamRoute {
         _ info: PlayerInfo, from source: SABRSource, codecs: [AppSettings.TVVideoCodec],
         conditions: StreamPlan.Conditions, surroundSound: SABRSurroundSound? = nil
     ) {
-        let ladder = Self.ladder(of: info, codecs: codecs, conditions: conditions)
+        // A live WebM file has no index, without which its segments can't be rewrapped.
+        let ladder =
+            info.sabr?.liveSegmentMs == nil
+            ? Self.ladder(of: info, codecs: codecs, conditions: conditions)
+            : info.h264VideoLadder(maximumHeight: conditions.maximumHeight)
         // Its own surround sound comes as `surroundSound` too, so that stereo is left when it fails.
         var conditions = conditions
         conditions.audioChannels = 2
@@ -62,6 +66,9 @@ struct SABRRoute: StreamRoute {
                 .map { SABRFile(stream: stream, format: $0, http: http, overIPv4: overIPv4) }
         }
         let audioFile = file(of: audio)
+        if let segmentMs = stream.liveSegmentMs, let audioFile {
+            return try await prepareLive(ladder.compactMap(file), with: audioFile, segmentMs: segmentMs, for: load)
+        }
         async let anyAudioTrack = Self.loaded { try await audioFile?.mp4Track() }
         let (video, audioTrack): ([VideoTrack], StreamTrack?)
         do {
@@ -97,6 +104,18 @@ struct SABRRoute: StreamRoute {
         return PreparedStream(
             item: item, route: route, info: info, url: stream.url,
             formats: video.map(\.format), audio: sound.0, helper: server, startsAtResumePosition: true)
+    }
+
+    private func prepareLive(
+        _ video: [SABRFile], with audio: SABRFile, segmentMs: Int, for load: PlaybackSession
+    ) async throws -> PreparedStream {
+        let timeline = LiveTimeline(upTo: try await audio.liveHead(), segmentMs: segmentMs)
+        load.logStep("[\(route)] live tracks=\(video.map { "\($0.format.description.height)p" })")
+        let server = LiveServer(video: video, audio: audio, timeline: timeline)
+        guard let item = await server.startItem() else { throw StreamUnavailable("server could not start") }
+        return PreparedStream(
+            item: item, route: route, info: info, url: stream.url, formats: video.map(\.format.description),
+            audio: audio.format.description, helper: server)
     }
 
     /// `track`, or nil when it can't be read; the failure when it didn't come at all. Throws only what stops the whole
