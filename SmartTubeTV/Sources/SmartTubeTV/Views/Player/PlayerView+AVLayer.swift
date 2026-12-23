@@ -57,6 +57,9 @@ struct PlayerAVLayerView: UIViewRepresentable {
 /// When each view owned the criteria, the outgoing view cleared what the incoming one had just
 /// set, and the TV switched modes and back. Here the request changes only with the item or the setting,
 /// and the player counts as closed only after no player view has been left for `releaseGrace`.
+///
+/// Each switch leaves the TV black for seconds. So a player that is still loading its video asks for
+/// nothing, and neither does an app that isn't active yet: it may be opening a video.
 @MainActor
 final class PlayerDisplayMatcher {
     static let shared = PlayerDisplayMatcher()
@@ -64,6 +67,9 @@ final class PlayerDisplayMatcher {
     /// Covers a view being torn down before its replacement attaches (~10 ms on an Apple TV).
     private static let releaseGrace: Duration = .milliseconds(750)
 
+    private let appWindow: @MainActor () -> UIWindow?
+    private let send: @MainActor (AVDisplayCriteria?, UIWindow) -> Void
+    private var hasBeenActive = false
     private var mode: AppSettings.TVDisplayMode = .matchVideo
     private var activeViews = Set<ObjectIdentifier>()
     private weak var playerWindow: UIWindow?
@@ -76,8 +82,18 @@ final class PlayerDisplayMatcher {
     /// The last request's frame rate. The screen only tells its own as a whole number, and asking for
     /// 24 Hz after a 23.976 fps video would switch the TV once more.
     private var appliedRate: Float?
-    private var applyTask: Task<Void, Never>?
+    private(set) var applyTask: Task<Void, Never>?
     private var releaseTask: Task<Void, Never>?
+
+    init(
+        appWindow: @escaping @MainActor () -> UIWindow? = PlayerDisplayMatcher.appWindow,
+        send: @escaping @MainActor (AVDisplayCriteria?, UIWindow) -> Void = {
+            $1.avDisplayManager.preferredDisplayCriteria = $0
+        }
+    ) {
+        self.appWindow = appWindow
+        self.send = send
+    }
 
     /// Settings → Display Mode changed (or the app started).
     func setMode(_ newMode: AppSettings.TVDisplayMode) {
@@ -86,8 +102,9 @@ final class PlayerDisplayMatcher {
         apply()
     }
 
-    /// The app is in the foreground again; tvOS restored its own mode while it was away.
+    /// The app was started, or is in the foreground again; tvOS restored its own mode while it was away.
     func sceneBecameActive() {
+        hasBeenActive = true
         appliedKey = nil
         appliedRate = nil
         apply()
@@ -129,14 +146,15 @@ final class PlayerDisplayMatcher {
 
     private func apply() {
         request = .beingWorkedOut
+        applyTask?.cancel()
+        guard hasBeenActive, asset != nil || activeViews.isEmpty else { return }
         let asset = asset
         let mode = mode
-        applyTask?.cancel()
         applyTask = Task { [weak self] in
             let info: (isHDR: Bool, frameRate: Float?)?
             if let asset { info = await Self.videoInfo(of: asset) } else { info = nil }
             guard !Task.isCancelled, let self,
-                let window = self.playerWindow ?? Self.appWindow()
+                let window = self.playerWindow ?? self.appWindow()
             else { return }
             let criteria: AVDisplayCriteria?
             let key: String
@@ -162,7 +180,7 @@ final class PlayerDisplayMatcher {
                 self.request = .unchanged
                 return
             }
-            window.avDisplayManager.preferredDisplayCriteria = criteria
+            self.send(criteria, window)
             self.appliedKey = key
             self.appliedRate = wanted == .sdr || wanted == .hdr10 ? rate : nil
             self.request = .sent(at: .now)

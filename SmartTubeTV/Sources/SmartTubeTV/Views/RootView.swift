@@ -32,7 +32,7 @@ public struct RootView: View {
         .onChange(of: store.settings.tvDisplayMode, initial: true) { _, mode in
             PlayerDisplayMatcher.shared.setMode(mode)
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { PlayerDisplayMatcher.shared.sceneBecameActive() }
         }
     }
