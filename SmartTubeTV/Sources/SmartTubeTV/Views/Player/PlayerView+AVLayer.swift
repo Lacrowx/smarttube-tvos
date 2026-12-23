@@ -79,6 +79,8 @@ final class PlayerDisplayMatcher {
     /// Last request sent, so an identical one is not sent again (even the same criteria can
     /// trigger a mode switch).
     private var appliedKey: String?
+    /// The video in `appliedKey`. Kept, or a later one could get its memory address and pass for it.
+    private var appliedAsset: AVAsset?
     /// The last request's frame rate. The screen only tells its own as a whole number, and asking for
     /// 24 Hz after a 23.976 fps video would switch the TV once more.
     private var appliedRate: Float?
@@ -182,6 +184,7 @@ final class PlayerDisplayMatcher {
             }
             self.send(criteria, window)
             self.appliedKey = key
+            self.appliedAsset = wanted == .videoOwn ? asset : nil
             self.appliedRate = wanted == .sdr || wanted == .hdr10 ? rate : nil
             self.request = .sent(at: .now)
             displayLog.notice("[display] mode=\(mode.rawValue) request=\(key)")

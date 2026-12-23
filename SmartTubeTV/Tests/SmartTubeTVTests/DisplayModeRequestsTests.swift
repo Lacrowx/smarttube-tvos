@@ -68,4 +68,17 @@ struct DisplayModeRequestsTests {
         await tv.show(AVMutableComposition(), from: player)
         #expect(tv.requests == before + 1)
     }
+
+    @Test("Each video's mode is asked for, also when it gets the memory address of one that is gone")
+    func addressIsReused() async {
+        let tv = Television()
+        await tv.start(in: .matchVideo)
+        await tv.becomeActive()
+        let before = tv.requests
+        for _ in 0..<50 {
+            await tv.show(AVMutableComposition(), from: player)
+            await tv.show(nil, from: player)
+        }
+        #expect(tv.requests == before + 50)
+    }
 }
