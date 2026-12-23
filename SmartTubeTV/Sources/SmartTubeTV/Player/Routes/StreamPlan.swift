@@ -56,7 +56,7 @@ struct StreamPlan {
         guard let video = best?.url, let audio = conditions.audio(of: info)?.url else { return }
         let composition = CompositionRoute(
             attempt: attempt.using(.composition), info: info, video: video, audio: audio)
-        if info.containsSabrFormats {
+        if info.hasOnlyTVClientFiles {
             // Loading their tracks stalls for 60 s and then fails (-11828).
             leftOut.append("composition: SABR")
         } else if !info.containsRqhAdaptiveFormats {

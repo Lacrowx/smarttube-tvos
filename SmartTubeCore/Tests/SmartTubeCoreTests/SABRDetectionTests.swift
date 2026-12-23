@@ -5,7 +5,7 @@ import Testing
 
 // MARK: - SABRDetectionTests
 //
-// Regression tests for #204: PlayerInfo.containsSabrFormats detects SABR-only
+// Regression tests for #204: PlayerInfo.hasOnlyTVClientFiles detects SABR-only
 // adaptive streams (c=TVHTML5 URLs) so PlaybackViewModel can skip the 60-second
 // AVURLAsset.loadTracks stall and move on to the next fallback client.
 
@@ -40,51 +40,51 @@ struct SABRDetectionTests {
 
     // MARK: - Tests
 
-    @Test func containsSabrFormats_allSabrAdaptive_returnsTrue() {
+    @Test func hasOnlyTVClientFiles_allSabrAdaptive_returnsTrue() {
         let formats = [
             makeFormat(mimeType: "video/mp4; codecs=\"avc1.640028\"", urlString: sabrURL),
             makeFormat(mimeType: "video/mp4; codecs=\"avc1.4d401f\"", urlString: sabrURL),
         ]
         let info = makePlayerInfo(formats: formats)
-        #expect(info.containsSabrFormats == true)
+        #expect(info.hasOnlyTVClientFiles == true)
     }
 
-    @Test func containsSabrFormats_mixedSabrAndNormal_returnsFalse() {
+    @Test func hasOnlyTVClientFiles_mixedSabrAndNormal_returnsFalse() {
         let formats = [
             makeFormat(mimeType: "video/mp4; codecs=\"avc1.640028\"", urlString: sabrURL),
             makeFormat(mimeType: "video/mp4; codecs=\"avc1.4d401f\"", urlString: normalURL),
         ]
         let info = makePlayerInfo(formats: formats)
-        #expect(info.containsSabrFormats == false)
+        #expect(info.hasOnlyTVClientFiles == false)
     }
 
-    @Test func containsSabrFormats_noAdaptiveFormats_returnsFalse() {
+    @Test func hasOnlyTVClientFiles_noAdaptiveFormats_returnsFalse() {
         let info = makePlayerInfo(formats: [])
-        #expect(info.containsSabrFormats == false)
+        #expect(info.hasOnlyTVClientFiles == false)
     }
 
-    @Test func containsSabrFormats_muxedFormatOnly_returnsFalse() {
+    @Test func hasOnlyTVClientFiles_muxedFormatOnly_returnsFalse() {
         // Muxed formats have ", " in mimeType — excluded from adaptive check
         let formats = [
             makeFormat(mimeType: "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"", urlString: sabrURL)
         ]
         let info = makePlayerInfo(formats: formats)
-        #expect(info.containsSabrFormats == false)
+        #expect(info.hasOnlyTVClientFiles == false)
     }
 
-    @Test func containsSabrFormats_normalAdaptiveURL_returnsFalse() {
+    @Test func hasOnlyTVClientFiles_normalAdaptiveURL_returnsFalse() {
         let formats = [
             makeFormat(mimeType: "video/mp4; codecs=\"avc1.640028\"", urlString: normalURL)
         ]
         let info = makePlayerInfo(formats: formats)
-        #expect(info.containsSabrFormats == false)
+        #expect(info.hasOnlyTVClientFiles == false)
     }
 
-    @Test func containsSabrFormats_nilURL_returnsFalse() {
+    @Test func hasOnlyTVClientFiles_nilURL_returnsFalse() {
         let formats = [
             makeFormat(mimeType: "video/mp4; codecs=\"avc1.640028\"", urlString: nil)
         ]
         let info = makePlayerInfo(formats: formats)
-        #expect(info.containsSabrFormats == false)
+        #expect(info.hasOnlyTVClientFiles == false)
     }
 }
