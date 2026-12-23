@@ -9,6 +9,7 @@ struct PlaybackEnvironment: Sendable {
     var decoders = VideoDecoders()
     var tracks: any TrackSource = AssetTracks()
     var audioOutput = AudioOutput()
+    var allowsHDR: @MainActor @Sendable () -> Bool = { TVCapabilities.shared.allowsHDR }
     var displaySwitch = DisplaySwitch()
     var playerScript: @Sendable () async throws -> YouTubePlayerScript = {
         try await NChallengeSolver.shared.currentPlayer(.main)
@@ -48,13 +49,8 @@ struct VideoDecoders: Sendable {
 
 /// Where the Apple TV's sound goes.
 struct AudioOutput: Sendable {
-    /// How many channels the output plays: more than two for a receiver or soundbar with surround
-    /// sound, or headphones with Spatial Audio, which renders surround sound in them.
-    var channels: @MainActor @Sendable () -> Int = {
-        let session = AVAudioSession.sharedInstance()
-        let spatial = session.currentRoute.outputs.contains(where: \.isSpatialAudioEnabled)
-        return max(session.maximumOutputNumberOfChannels, spatial ? 8 : 2)
-    }
+    /// How many channels the output plays.
+    var channels: @MainActor @Sendable () -> Int = { TVCapabilities.shared.audioChannels }
 }
 
 /// Where a player item's status comes from.

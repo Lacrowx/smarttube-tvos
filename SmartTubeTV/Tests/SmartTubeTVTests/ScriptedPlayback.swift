@@ -258,12 +258,14 @@ final class ScriptedPlayer {
     ///   - decoding: the codecs this device decodes besides H.264; the first is the Video Codec setting.
     ///   - passing: the waits that pass at once; by default the deadline of an item's status.
     ///   - audioChannels: how many channels the audio output plays.
+    ///   - allowsHDR: whether the TV shows HDR.
     ///   - displaySwitch: whether the TV still switches its mode.
     ///   - http: what answers instead of the player's own `http`.
     init(
         items: [ScriptedItemStatuses.Outcome], decoding: [AppSettings.TVVideoCodec] = [],
         passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout], audioChannels: Int = 2,
-        displaySwitch: DisplaySwitch = DisplaySwitch(isPending: { _ in false }), http: (any MediaHTTP)? = nil
+        allowsHDR: Bool = false, displaySwitch: DisplaySwitch = DisplaySwitch(isPending: { _ in false }),
+        http: (any MediaHTTP)? = nil
     ) {
         statuses = ScriptedItemStatuses(items)
         clock = ScriptedClock(passing: passing)
@@ -272,7 +274,8 @@ final class ScriptedPlayer {
             environment: PlaybackEnvironment(
                 itemStatuses: statuses, clock: clock.clock, http: http ?? self.http,
                 decoders: VideoDecoders(vp9: { decoding.contains(.vp9) }, av1: { decoding.contains(.av1) }),
-                tracks: tracks, audioOutput: AudioOutput(channels: { audioChannels }), displaySwitch: displaySwitch,
+                tracks: tracks, audioOutput: AudioOutput(channels: { audioChannels }), allowsHDR: { allowsHDR },
+                displaySwitch: displaySwitch,
                 playerScript: { ScriptedMedia.playerScript }))
         vm.settings.tvVideoCodec = decoding.first ?? .h264
         vm.player.isMuted = true

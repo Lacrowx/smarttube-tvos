@@ -33,7 +33,7 @@ extension PlaybackViewModel {
         return StreamPlan.Conditions(
             maximumHeight: maximumHeight,
             compositionHeight: maximumHeight ?? Self.displayMaxVideoHeight(),
-            allowsHDR: AVPlayer.eligibleForHDRPlayback,
+            allowsHDR: environment.allowsHDR(),
             decodesAV1: decodesAV1,
             minimumUHDHeight: load.signedInWithoutHLS ? 0 : 1081,
             audioChannels: audioChannels,

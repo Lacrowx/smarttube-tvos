@@ -1,4 +1,3 @@
-import AVFoundation
 import AVKit
 import Foundation
 import Observation
@@ -27,7 +26,7 @@ final class PlaybackCheckModel {
     func deviceFindings(codecSetting: AppSettings.TVVideoCodec) -> [PlaybackCheck.Finding] {
         PlaybackCheck.Device(
             modelIdentifier: Self.modelIdentifier, displayHeight: PlaybackViewModel.displayMaxVideoHeight(),
-            hdrDisplay: AVPlayer.eligibleForHDRPlayback,
+            hdrDisplay: TVCapabilities.shared.allowsHDR,
             matchesContent: PlayerDisplayMatcher.appWindow()?.avDisplayManager.isDisplayCriteriaMatchingEnabled
                 ?? false,
             vp9Decoder: HLSPlaybackPolicy.vp9DecoderAvailable,

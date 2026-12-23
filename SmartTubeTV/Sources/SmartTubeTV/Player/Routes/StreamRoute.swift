@@ -41,7 +41,7 @@ struct RouteContext {
     /// How `source`'s HLS stream is played.
     @MainActor
     func hlsPolicy(of source: FallbackSource) -> HLSPlaybackPolicy {
-        .resolve(source: source, isHLS: true, allowsVP9: allowsVP9, allowsHDR: AVPlayer.eligibleForHDRPlayback)
+        .resolve(source: source, isHLS: true, allowsVP9: allowsVP9, allowsHDR: environment.allowsHDR())
     }
 
     /// What loads the segments of the playlist at `stream`, or that file and the others of its answer,

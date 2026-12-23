@@ -33,6 +33,7 @@ public struct RootView: View {
             PlayerDisplayMatcher.shared.setMode(mode)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background { TVCapabilities.shared.forget() } else { TVCapabilities.shared.read() }
             if phase == .active { PlayerDisplayMatcher.shared.sceneBecameActive() }
         }
     }
