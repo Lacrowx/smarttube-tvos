@@ -13,6 +13,9 @@ struct StreamFile: Sendable {
     var overIPv4 = false
     /// Until when a request has to be answered, retries included.
     var deadline = PlaybackTuning.fileRequestDeadline
+    var retries = true
+    /// Whether requests go to the faster server that `StreamHosts` found.
+    var reroutes = true
 
     // MARK: Indexes
 
@@ -44,12 +47,12 @@ struct StreamFile: Sendable {
         return nil
     }
 
-    func mp4Index() async -> DASHSegmentIndex? {
-        await mp4Start().flatMap(DASHSegmentIndex.parse)
+    func mp4Index(within length: Int = mp4HeaderBytes) async -> DASHSegmentIndex? {
+        await mp4Start(length: length).flatMap(DASHSegmentIndex.parse)
     }
 
     /// The start of an MP4 file, with its index.
-    func mp4Start() async -> Data? { await start(length: Self.mp4HeaderBytes)?.bytes }
+    func mp4Start(length: Int = mp4HeaderBytes) async -> Data? { await start(length: length)?.bytes }
 
     /// The first bytes of the file, up to `length`, and how long it is.
     private func start(length: Int) async -> (bytes: Data, fileLength: Int64)? {
@@ -94,7 +97,7 @@ struct StreamFile: Sendable {
     func open(_ range: ClosedRange<Int64>, exactly: Bool = true) async throws -> StreamedResponse {
         func tryOnce(_ remaining: Duration) async -> (value: Result<StreamedResponse, any Error>, retry: Bool) {
             var request = URLRequest(
-                url: StreamHosts.shared.reroute(url),
+                url: reroutes ? StreamHosts.shared.reroute(url) : url,
                 timeoutInterval: FreshURLRetry.requestTimeout(remaining: remaining, cap: 30))
             request.setHeaders(StreamHeaders(userAgent: userAgent))
             request.setValue("bytes=\(range.lowerBound)-\(range.upperBound)", forHTTPHeaderField: "Range")
@@ -116,7 +119,10 @@ struct StreamFile: Sendable {
                 return (.failure(error), FreshURLRetry.isRetryable(status: nil, error: error))
             }
         }
-        return try await FreshURLRetry.run(deadline: deadline, attempt: tryOnce).get()
+        return try await FreshURLRetry.run(deadline: deadline) { remaining in
+            let (value, retry) = await tryOnce(remaining)
+            return (value, retry && retries)
+        }.get()
     }
 
     struct HTTPRefusal: Error {

@@ -1,22 +1,18 @@
-@preconcurrency import AVFoundation
+import AVFoundation
 import SmartTubeCore
 
 /// A client's AV1 files, up to 2160p. Every HLS manifest YouTube serves without VP9 tops out at
 /// 1080p H.264, but the adaptive files include AV1 above that. AVURLAsset opens those fragmented
-/// MP4 files slowly and the CDN throttles requests over ~10 MB, so each file's `sidx` index is
-/// turned into an HLS playlist of byte ranges (`DASHToHLS`) that AVPlayer plays natively, with every
-/// height as a variant for ABR.
+/// MP4 files slowly and the CDN throttles requests over ~10 MB, so `TrackServer` makes an HLS stream
+/// of their `sidx` indexes, whose byte ranges AVPlayer loads itself where it can, with every height
+/// as a variant for ABR.
 struct AV1Route: StreamRoute {
     let route: PlaybackRoute
     let info: PlayerInfo
     private let ladder: [VideoFormat]
     private let audio: VideoFormat
-    private let audioURL: URL
-    private let audioCodec: String
     /// A height another stream has too isn't worth this one.
     private let minimumHeight: Int
-
-    nonisolated private static let headers = StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent)
 
     /// Nil when the answer has no such files above `conditions.minimumUHDHeight`.
     /// - Parameter tvSignIn: why the answer is the TV sign-in's; nil for VisionOS's.
@@ -24,113 +20,61 @@ struct AV1Route: StreamRoute {
         let minimumHeight = conditions.minimumUHDHeight
         // HDR videos only have 10-bit PQ AV1; those count only when the display can show HDR.
         let ladder = info.av1VideoLadder(maximumHeight: conditions.maximumHeight, allowsHDR: conditions.allowsHDR)
-        guard ladder.contains(where: { $0.nominalHeight >= minimumHeight }),
-            let audio = conditions.audio(of: info),
-            let audioURL = audio.url,
-            let audioCodec = DASHToHLS.codecs(fromMimeType: audio.mimeType)
+        guard ladder.contains(where: { $0.nominalHeight >= minimumHeight }), let audio = conditions.audio(of: info)
         else { return nil }
         route = PlaybackRoute(.av1(tvSignIn: tvSignIn))
         self.info = info
         self.ladder = ladder
         self.audio = audio
-        self.audioURL = audioURL
-        self.audioCodec = audioCodec
         self.minimumHeight = minimumHeight
     }
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {
-        let previewFormat = ScrubPreviews.source(among: info.formats)
-        // One server loads all segments. Video files of another answer than the audio's may need it alone.
-        if let video = ladder.first?.url {
-            let videoNeedsIPv4 = await context.api.playsOnlyOverIPv4(video)
-            guard await context.api.playsOnlyOverIPv4(audioURL) == videoNeedsIPv4 else {
-                throw StreamUnavailable("video and audio need different connections")
-            }
+        var videoFiles: [(VideoFormat, StreamFile)] = []
+        for format in ladder { if let file = await file(of: format, in: context) { videoFiles.append((format, file)) } }
+        let audioFile = await file(of: audio, in: context)
+        async let anyAudioTrack = audioFile?.mp4Track(of: audio)
+        let video = await Self.videoTracks(of: videoFiles)
+        guard let audioTrack = await anyAudioTrack else { throw StreamUnavailable("audio index unavailable") }
+        guard video.contains(where: { $0.format.nominalHeight >= minimumHeight }) else {
+            throw StreamUnavailable("UHD index unavailable")
         }
-        let segmentServer = await context.streamServer(for: audioURL, headers: Self.headers)
-        let indexes = await Self.indexes(
-            of: ladder.compactMap(\.url) + [audioURL] + [previewFormat?.url].compactMap(\.self),
-            http: context.environment.http, over: segmentServer == nil ? .shared : .ipv4)
-        guard let audioIndex = indexes[audioURL] else { throw StreamUnavailable("audio index unavailable") }
-        guard ladder.contains(where: { $0.nominalHeight >= minimumHeight && $0.url.map { indexes[$0] != nil } == true })
-        else { throw StreamUnavailable("UHD index unavailable") }
-        var playlists = await Self.mediaPlaylists(
-            ladder: ladder, audioURL: audioURL, audioIndex: audioIndex, previewFormat: previewFormat,
-            indexes: indexes)
-        playlists.texts["master.m3u8"] = DASHToHLS.multivariantPlaylist(
-            variants: playlists.variants, audioURI: "audio.m3u8", audioCodec: audioCodec,
-            audioPeakBitrate: audioIndex.peakBitrate, audioAverageBitrate: audioIndex.averageBitrate,
-            audioChannels: audio.audioChannels, previews: playlists.previews)
         load.logStep(
-            "[\(route)] DASH→HLS variants=\(playlists.variants.map { "\($0.height)p \($0.videoRange)" }) audio=\(audio.mimeType) previews=\(playlists.previews != nil)"
-        )
-        let loader = InMemoryPlaylistLoader(playlists: playlists.texts, segmentServer: segmentServer)
-        guard let asset = loader.makeAsset(multivariantName: "master.m3u8") else {
-            throw StreamUnavailable("no address for the playlist")
-        }
+            "[\(route)] tracks=\(video.map { "\($0.height)p \($0.track.codecs)" }) audio=\(audioTrack.codecs)")
+        // The playlist starts at the resume position (EXT-X-START).
+        let server = TrackServer(
+            video: video, audio: TrackServer.Audio(audioTrack, channels: audio.audioChannels),
+            previews: await previews(in: context), startSeconds: load.savedPositionToRestore,
+            loadsOverIPv4: videoFiles.first?.1.overIPv4 == true)
+        guard let item = await server.startItem() else { throw StreamUnavailable("server could not start") }
         return PreparedStream(
-            item: AVPlayerItem(asset: asset), route: route, info: info, url: ladder.first?.url,
-            formats: ladder.filter { playlists.heights.contains($0.height) }, audio: audio, helper: loader)
+            item: item, route: route, info: info, url: ladder.first?.url, formats: video.map(\.format), audio: audio,
+            helper: server, startsAtResumePosition: true)
     }
 
-    /// The index of each file that has one: its init section and `sidx`, in the first 256 KB.
-    private static func indexes(
-        of urls: [URL], http: any MediaHTTP, over connections: MediaConnections
-    ) async -> [URL: DASHSegmentIndex] {
-        await withTaskGroup(of: (URL, DASHSegmentIndex?).self) { group in
-            for url in urls {
-                group.addTask { (url, await http.dashIndex(of: url, headers: Self.headers, over: connections)) }
-            }
-            var result: [URL: DASHSegmentIndex] = [:]
-            for await (url, index) in group { result[url] = index }
-            return result
+    /// The file as its index is read: from its own server, which is known to have it.
+    private func file(of format: VideoFormat, in context: RouteContext) async -> StreamFile? {
+        guard let url = format.url else { return nil }
+        return StreamFile(
+            url: url, userAgent: InnerTubeClients.VisionOS.userAgent, http: context.environment.http,
+            overIPv4: await context.api.playsOnlyOverIPv4(url), deadline: PlaybackTuning.indexDeadline,
+            reroutes: false)
+    }
+
+    /// The tracks of the files whose index could be read, the highest first.
+    private static func videoTracks(of files: [(VideoFormat, StreamFile)]) async -> [VideoTrack] {
+        await withTaskGroup(of: VideoTrack?.self) { group in
+            for (format, file) in files { group.addTask { await file.mp4VideoTrack(of: format) } }
+            var tracks: [VideoTrack] = []
+            for await case let track? in group { tracks.append(track) }
+            return tracks.sorted { $0.height > $1.height }
         }
     }
 
-    private struct Playlists: Sendable {
-        /// By name, as the variants refer to them.
-        var texts: [String: String]
-        var variants: [DASHToHLS.Variant] = []
-        var heights: Set<Int> { Set(variants.map(\.height)) }
-        var previews: DASHToHLS.Variant?
-    }
-
-    /// The media playlists over the byte ranges of the audio file (`audio.m3u8`), of each
-    /// indexed AV1 file (`video<height>.m3u8`) and of the scrub previews' file
-    /// (`previews.m3u8`), with the variant entry of each video one. Built
-    /// off the main actor: every file has a line per fragment, each with its long signed URL.
-    @concurrent
-    nonisolated private static func mediaPlaylists(
-        ladder: [VideoFormat], audioURL: URL, audioIndex: DASHSegmentIndex, previewFormat: VideoFormat?,
-        indexes: [URL: DASHSegmentIndex]
-    ) async -> Playlists {
-        var playlists = Playlists(texts: [
-            "audio.m3u8": DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(audioURL), index: audioIndex)
-        ])
-        for format in ladder {
-            let name = "video\(format.height).m3u8"
-            guard let url = format.url, let index = indexes[url],
-                let variant = variant(of: format, index: index, uri: name)
-            else { continue }
-            playlists.texts[name] = DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(url), index: index)
-            playlists.variants.append(variant)
-        }
-        if let previewFormat, let url = previewFormat.url, let index = indexes[url] {
-            playlists.previews = variant(of: previewFormat, index: index, uri: "previews.m3u8")
-            playlists.texts["previews.m3u8"] = ScrubPreviews.keyframePlaylist(
-                url: StreamHosts.shared.reroute(url), index: index, scheme: InMemoryPlaylistLoader.scheme)
-        }
-        return playlists
-    }
-
-    nonisolated private static func variant(
-        of format: VideoFormat, index: DASHSegmentIndex, uri: String
-    ) -> DASHToHLS.Variant? {
-        guard let codecs = DASHToHLS.codecs(fromMimeType: format.mimeType) else { return nil }
-        return DASHToHLS.Variant(
-            uri: uri, codecs: codecs,
-            width: format.width > 0 ? format.width : format.height * 16 / 9, height: format.height,
-            frameRate: DASHToHLS.frameRate(declared: format.fps, exact: index.frameRate),
-            peakBitrate: index.peakBitrate, averageBitrate: index.averageBitrate)
+    private func previews(in context: RouteContext) async -> TrackServer.Previews? {
+        guard let format = ScrubPreviews.source(among: info.formats), let file = await file(of: format, in: context)
+        else { return nil }
+        return TrackServer.Previews(
+            format: format, track: LateTrack { await file.mp4Track(of: format, throughTheApp: true) })
     }
 }

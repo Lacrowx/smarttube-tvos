@@ -71,9 +71,7 @@ struct WebMRoute: StreamRoute {
 
     /// The TV sign-in's file, while the video's can be another answer's: only those may need IPv4.
     private static func audioTrack(of format: VideoFormat, http: any MediaHTTP) async -> StreamTrack? {
-        guard let url = format.url, let codecs = DASHToHLS.codecs(fromMimeType: format.mimeType),
-            let index = await StreamFile(url: url, userAgent: userAgent, http: http).mp4Index()
-        else { return nil }
-        return StreamTrack(file: url, index: index, codecs: codecs)
+        guard let url = format.url else { return nil }
+        return await StreamFile(url: url, userAgent: userAgent, http: http).mp4Track(of: format)
     }
 }

@@ -13,6 +13,7 @@ final class TrackServer: StreamHelper {
     let video: [VideoTrack]
     /// Whether the video's segments come over IPv4 (`InnerTubeAPI.playsOnlyOverIPv4`).
     let loadsOverIPv4: Bool
+    let multivariantPlaylist: String
     private let audio: Audio
     private let previewSegments = PreviewSegmentLoader()
     private let server: LoopbackHTTPServer
@@ -69,7 +70,7 @@ final class TrackServer: StreamHelper {
         self.video = video
         self.audio = audio
         self.loadsOverIPv4 = loadsOverIPv4
-        let multivariantPlaylist = DASHToHLS.multivariantPlaylist(
+        let playlist = DASHToHLS.multivariantPlaylist(
             variants: video.enumerated().map { $1.variant(uri: "\($0)/media.m3u8") },
             audio: audio.renditions.enumerated().map { $1.entry(uri: "\(video.count + $0)/media.m3u8") },
             audioCodec: audio.track.codecs, audioPeakBitrate: audio.track.peakBitrate,
@@ -79,8 +80,9 @@ final class TrackServer: StreamHelper {
         let keyframes = previews.map { previews in
             LateTrack { await previews.track.value()?.keyframesOnly(ofTrack: video.count + sound.count) }
         }
+        multivariantPlaylist = TrackServerPlaylists.starting(playlist, atSeconds: startSeconds)
         let content = Content(
-            multivariantPlaylist: TrackServerPlaylists.starting(multivariantPlaylist, atSeconds: startSeconds),
+            multivariantPlaylist: multivariantPlaylist,
             tracks: video.map { LateTrack($0.track) } + sound + [keyframes].compactMap(\.self))
         let (silence, continuation) = AsyncStream.makeStream(of: Void.self)
         self.silence = silence

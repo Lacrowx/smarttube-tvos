@@ -66,7 +66,7 @@ extension PlaybackViewModel {
             // The same stream again, so what loads its segments goes on.
             return reloadHLS(of: load, in: quality, upTo: height, seekTo: time, through: load.stream?.ipv4Server)
         }
-        // Its server sends another stream's headers, or stops with the playlist loader that holds it.
+        // Its server sends another stream's headers, or serves only that stream.
         load.run(.qualitySwitch) { [weak self] in
             guard let self else { return }
             let server = await routeContext.streamServer(for: playlist, headers: headers)

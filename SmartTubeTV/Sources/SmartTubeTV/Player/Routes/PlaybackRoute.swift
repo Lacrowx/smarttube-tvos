@@ -10,7 +10,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         case regular(hls: Bool)
         /// One client's answer, as `StreamPlan` orders its streams: HLS, a composition or the progressive file.
         case attempt(StreamAttempt)
-        /// AV1 files as an HLS playlist of byte ranges (`InMemoryPlaylistLoader`): VisionOS's, or
+        /// AV1 files as an HLS stream of byte ranges (`TrackServer`): VisionOS's, or
         /// the TV sign-in's for the reason `tvSignIn` gives.
         case av1(tvSignIn: TVSignInUse?)
         /// The TV sign-in's VP9 WebM files, rewrapped by the local `TrackServer`.

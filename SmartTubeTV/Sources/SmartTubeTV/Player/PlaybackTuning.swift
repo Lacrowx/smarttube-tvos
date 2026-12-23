@@ -9,6 +9,10 @@ enum PlaybackTuning {
     static let surroundSoundDeadline: Duration = .seconds(5)
     /// Overall time until a stream server answers for a part of a file, retries included.
     static let fileRequestDeadline: Duration = .seconds(20)
+    /// The same for the index of a file whose stream another one can replace.
+    static let indexDeadline: Duration = .seconds(5)
+    /// The same for the exact frame rate of an HLS stream, which also starts without it.
+    static let frameRateDeadline: Duration = .seconds(2)
     /// How long a SABR request may go without an answer or its next bytes, in seconds.
     static let sabrRequestTimeout: TimeInterval = 10
     /// The longest wait YouTube may ask for before a SABR request is repeated: AVPlayer gives up on a segment then.

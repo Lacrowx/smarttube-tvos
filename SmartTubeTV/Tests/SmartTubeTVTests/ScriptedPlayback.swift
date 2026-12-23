@@ -379,7 +379,7 @@ extension ScriptedPlayer {
         #expect(vm.availableFormats.isEmpty, sourceLocation: sourceLocation)
         #expect(vm.hlsVariantURLs.isEmpty, sourceLocation: sourceLocation)
         #expect(vm.session.savedPositionToRestore == nil, sourceLocation: sourceLocation)
-        #expect(vm.av1PlaylistLoader == nil && vm.trackServer == nil, sourceLocation: sourceLocation)
+        #expect(vm.trackServer == nil, sourceLocation: sourceLocation)
         #expect(!vm.isLoading, sourceLocation: sourceLocation)
     }
 }

@@ -182,9 +182,9 @@ extension CurrentQueueStoreSharedSuites {
                 audioChannels: 6)
             let route = try #require(AV1Route(info, tvSignIn: .surroundSound, conditions: conditions))
             let stream = try await route.prepare(for: player.vm.session, in: player.vm.routeContext)
-            let playlist = try #require((stream.helper as? InMemoryPlaylistLoader)?.multivariantPlaylist)
+            let playlist = try #require((stream.helper as? TrackServer)?.multivariantPlaylist)
 
-            #expect(playlist.contains("URI=\"audio.m3u8\",CHANNELS=\"6\""))
+            #expect(playlist.contains("URI=\"1/media.m3u8\",CHANNELS=\"6\""))
             #expect(playlist.contains("CODECS=\"av01.0.12M.08,ec-3\""))
             #expect(stream.audio?.url == surroundSound)
             stream.helper?.stop()

@@ -121,8 +121,8 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
-        @Test("The indexes of AV1 files are asked for over IPv4")
-        func av1Indexes() async throws {
+        @Test("AV1 files are read over IPv4, by the app")
+        func av1() async throws {
             let formats = [
                 ScriptedMedia.video(2160, codec: "video/mp4; codecs=\"av01.0.12M.08\"", url: try served("indexed.m4a")),
                 ScriptedMedia.audio(url: try served("indexed.m4a")),
@@ -134,27 +134,15 @@ extension CurrentQueueStoreSharedSuites {
             let route = try #require(AV1Route(info, tvSignIn: nil, conditions: conditions))
             let stream = try await route.prepare(for: vm.session, in: vm.routeContext)
 
-            #expect(!http.requests.isEmpty)
+            let playlist = try #require((stream.item.asset as? AVURLAsset)?.url)
+            for track in ["0", "1"] {
+                let segment = playlist.deletingLastPathComponent().appending(path: "\(track)/0.m4s")
+                #expect(try await !URLSession.shared.data(from: segment).0.isEmpty)
+            }
+
+            #expect(http.requests.count > 2)
             #expect(http.requests.allSatisfy { $0.connections == .ipv4 })
             stream.helper?.stop()
-        }
-
-        @Test("The byte ranges of a playlist the app made come from the server")
-        func madePlaylist() async throws {
-            let file = try served("indexed.m4a")
-            let index = try #require(DASHSegmentIndex.parse(try ScriptedMedia.data("indexed.m4a")))
-            let server = IPv4StreamServer(headers: StreamHeaders(userAgent: "test"), http: http)
-            try #require(await server.start())
-            let loader = InMemoryPlaylistLoader(
-                playlists: ["audio.m3u8": DASHToHLS.mediaPlaylist(url: file, index: index)], segmentServer: server)
-            let item = AVPlayerItem(asset: try #require(loader.makeAsset(multivariantName: "audio.m3u8")))
-            let player = AVPlayer(playerItem: item)
-            player.isMuted = true
-            await settled(item)
-
-            #expect(item.status == .readyToPlay)
-            #expect(http.requestsOverIPv4.allSatisfy { $0.url == file })
-            loader.stop()
         }
     }
 }

@@ -41,7 +41,6 @@ extension PlaybackViewModel {
     }
 
     var trackServer: TrackServer? { session.stream?.helper as? TrackServer }
-    var av1PlaylistLoader: InMemoryPlaylistLoader? { session.stream?.helper as? InMemoryPlaylistLoader }
 
     var playsAfterQualityChange: Bool {
         get { session.playsAfterQualityChange }

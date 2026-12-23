@@ -69,6 +69,13 @@ extension StreamTrack {
             playlist: DASHToHLS.mediaPlaylist(url: StreamHosts.shared.reroute(url), index: index), segments: nil)
     }
 
+    /// An MP4 file whose segments the app loads for AVPlayer.
+    init(segmentsOf file: StreamFile, start: Data, index: DASHSegmentIndex, codecs: String) {
+        self.init(
+            segments: FileSegments(file: file, index: index), initSegment: start.prefix(Int(index.initLength)),
+            index: index, codecs: codecs)
+    }
+
     /// The track for scrub previews, as `TrackServer`'s number `track`.
     func keyframesOnly(ofTrack track: Int) -> StreamTrack {
         StreamTrack(
@@ -83,6 +90,37 @@ extension StreamTrack {
             codecs: codecs, peakBitrate: index.peakBitrate, averageBitrate: index.averageBitrate,
             playlist: TrackServerPlaylists.media(durations: index.segments.map(\.duration)),
             segments: Segments(initSegment: initSegment, lengths: source.lengths, source: source))
+    }
+}
+
+extension StreamFile {
+    /// The track of an MP4 file; nil when its index can't be read.
+    /// - Parameter throughTheApp: AVPlayer doesn't get the file's address. Over IPv4 it never does.
+    func mp4Track(of format: VideoFormat, throughTheApp: Bool = false) async -> StreamTrack? {
+        await indexedTrack(of: format, throughTheApp: throughTheApp)?.track
+    }
+
+    func mp4VideoTrack(of format: VideoFormat) async -> VideoTrack? {
+        guard let (track, index) = await indexedTrack(of: format, throughTheApp: false) else { return nil }
+        return VideoTrack(
+            format: format, width: format.width > 0 ? format.width : format.height * 16 / 9, height: format.height,
+            frameRate: DASHToHLS.frameRate(declared: format.fps, exact: index.frameRate), track: track)
+    }
+
+    private func indexedTrack(
+        of format: VideoFormat, throughTheApp: Bool
+    ) async -> (track: StreamTrack, index: DASHSegmentIndex)? {
+        guard let codecs = DASHToHLS.codecs(fromMimeType: format.mimeType), let start = await mp4Start(),
+            let index = DASHSegmentIndex.parse(start)
+        else { return nil }
+        var file = self
+        file.deadline = PlaybackTuning.fileRequestDeadline
+        file.reroutes = true
+        let track =
+            throughTheApp || overIPv4
+            ? StreamTrack(segmentsOf: file, start: start, index: index, codecs: codecs)
+            : StreamTrack(file: url, index: index, codecs: codecs)
+        return (track, index)
     }
 }
 

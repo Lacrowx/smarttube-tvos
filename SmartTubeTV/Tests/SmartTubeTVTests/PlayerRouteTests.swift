@@ -137,7 +137,7 @@ extension CurrentQueueStoreSharedSuites {
 
             #expect(vm.player.currentItem === regular)
             #expect(vm.route?.description == "primaryHLS")
-            #expect(vm.av1PlaylistLoader == nil)
+            #expect(vm.trackServer == nil)
             #expect(vm.error == nil)
             vm.close()
         }

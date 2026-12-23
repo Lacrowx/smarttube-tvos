@@ -64,26 +64,6 @@ public enum ScrubPreviews {
         .max { ($0.height, $0.bitrate ?? 0) < ($1.height, $1.bitrate ?? 0) }
     }
 
-    /// The keyframe playlist of one MP4 file, with its fragments requested with `scheme`. The
-    /// range is part of each URL, so that a redirect to it keeps it.
-    public static func keyframePlaylist(url: URL, index: DASHSegmentIndex, scheme: String) -> String {
-        let file = url.absoluteString
-        let segment = scheme + file.dropFirst("https".count)
-        var lines = [
-            "#EXTM3U",
-            "#EXT-X-VERSION:7",
-            "#EXT-X-TARGETDURATION:\(DASHToHLS.targetDuration(index.segments.map(\.duration)))",
-            "#EXT-X-PLAYLIST-TYPE:VOD",
-            "#EXT-X-I-FRAMES-ONLY",
-            "#EXT-X-MAP:URI=\"\(file)\",BYTERANGE=\"\(index.initLength)@0\"",
-        ]
-        for part in index.segments {
-            lines.append("#EXTINF:\(DASHToHLS.fixedPoint5(part.duration)),")
-            lines.append("\(segment)&range=\(part.offset)-\(part.offset + part.length - 1)&\(segmentMarker)")
-        }
-        return (lines + ["#EXT-X-ENDLIST"]).joined(separator: "\n") + "\n"
-    }
-
     /// A variant's playlist marked as keyframes only, which takes at least HLS version 4, with
     /// its segments requested with `scheme`.
     public static func keyframePlaylist(fromMedia playlist: String, scheme: String) -> String {

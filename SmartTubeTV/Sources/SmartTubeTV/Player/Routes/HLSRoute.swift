@@ -55,10 +55,10 @@ struct HLSRoute: StreamRoute {
         of file: URL?, userAgent: String, api: any InnerTubeAPIProtocol, http: any MediaHTTP
     ) async -> Double? {
         guard let file else { return nil }
-        let index = await http.dashIndex(
-            of: file, headers: StreamHeaders(userAgent: userAgent),
-            over: api.playsOnlyOverIPv4(file) ? .ipv4 : .shared, length: 65_536, timeout: 2)
-        return index?.frameRate
+        return await StreamFile(
+            url: file, userAgent: userAgent, http: http, overIPv4: api.playsOnlyOverIPv4(file),
+            deadline: PlaybackTuning.frameRateDeadline, retries: false
+        ).mp4Index(within: 65_536)?.frameRate
     }
 
     /// The variant playlists by height, fetched fresh. When the fetch returns nothing, the ones cached

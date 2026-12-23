@@ -68,35 +68,6 @@ struct ScrubPreviewsTests {
         #expect(ScrubPreviews.segment(of: playlist) == nil)
     }
 
-    @Test("The fragments of an MP4 file become a keyframe playlist, each range within its URL")
-    func fragments() throws {
-        let url = try #require(URL(string: "https://a.googlevideo.com/videoplayback?itag=133"))
-        let index = DASHSegmentIndex(
-            initLength: 700,
-            segments: [.init(offset: 900, length: 100, duration: 5), .init(offset: 1000, length: 50, duration: 2.5)])
-        let playlist = ScrubPreviews.keyframePlaylist(url: url, index: index, scheme: "ytlocalhls")
-        #expect(
-            playlist == """
-                #EXTM3U
-                #EXT-X-VERSION:7
-                #EXT-X-TARGETDURATION:5
-                #EXT-X-PLAYLIST-TYPE:VOD
-                #EXT-X-I-FRAMES-ONLY
-                #EXT-X-MAP:URI="https://a.googlevideo.com/videoplayback?itag=133",BYTERANGE="700@0"
-                #EXTINF:5.00000,
-                ytlocalhls://a.googlevideo.com/videoplayback?itag=133&range=900-999&scrub-preview-segment
-                #EXTINF:2.50000,
-                ytlocalhls://a.googlevideo.com/videoplayback?itag=133&range=1000-1049&scrub-preview-segment
-                #EXT-X-ENDLIST
-
-                """)
-        let segment = try #require(
-            URL(string: "ytlocalhls://a.googlevideo.com/videoplayback?itag=133&range=900-999&scrub-preview-segment"))
-        #expect(
-            ScrubPreviews.segment(of: segment)?.absoluteString
-                == "ytlocalhls://a.googlevideo.com/videoplayback?itag=133&range=900-999")
-    }
-
     @Test("Previews come from the best H.264 file up to 240p")
     func source() {
         func format(_ height: Int, _ codecs: String, url: String? = "https://a/v") -> VideoFormat {
