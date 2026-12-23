@@ -140,6 +140,7 @@ public struct ShortsPlayerView: View {
                 }
             }
             .ignoresSafeArea()
+            .signInPrompt(for: vm)
             .onAppear {
                 services.phonePage.answers?.playerOpened(vm)
                 // close() on the way out leaves no item: the short loads again.

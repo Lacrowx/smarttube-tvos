@@ -1,3 +1,5 @@
+import AVFoundation
+
 extension PlaybackSession {
     /// What a load has running at most one of: starting another ends it.
     enum Work: CaseIterable {
@@ -33,5 +35,12 @@ extension PlaybackSession {
             case .load, .retry, .upgrade, .prefetch, .itemOutcome, .qualitySwitch, .audioOnly: false
             }
         }
+    }
+}
+
+extension PlaybackSession {
+    /// Waits for what becomes of `item`, which the player got for this load.
+    func outcome(of item: AVPlayerItem, in environment: PlaybackEnvironment) async -> InstallOutcome {
+        await environment.outcome(of: item) { isCurrent }
     }
 }

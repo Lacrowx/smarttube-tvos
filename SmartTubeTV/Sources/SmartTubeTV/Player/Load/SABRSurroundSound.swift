@@ -72,12 +72,23 @@ extension PlaybackViewModel {
                     load.logStep("[surround] \(source.rawValue): \(track.format.audioChannels ?? 0) channels")
                     return track
                 case .stereoOnly:
+                    load.blockLosses.refused.remove(.surroundSound)
                     load.logStep("[surround] \(source.rawValue): the video is in stereo")
                     return nil
                 case .noAnswer: load.logStep("[surround] \(source.rawValue): no answer, or its file doesn't load")
                 }
             }
             return nil
+        }
+        return SABRSurroundSound(search, clock: environment.clock)
+    }
+
+    /// The surround sound in the TV sign-in's own SABR answer `info`; nil when the output plays none.
+    func sabrSurroundSound(of info: PlayerInfo, for load: PlaybackSession) -> SABRSurroundSound? {
+        guard audioChannels > 2 else { return nil }
+        let search = Task { () -> SurroundSoundTrack? in
+            guard case .found(let track) = await surroundSound(in: info, from: .tvSignIn, for: load) else { return nil }
+            return track
         }
         return SABRSurroundSound(search, clock: environment.clock)
     }
@@ -95,10 +106,12 @@ extension PlaybackViewModel {
         let info: PlayerInfo
         switch source {
         case .androidGoogleApp:
-            guard let answer = try? await api.fetchSABRInfo(videoId: load.video.id, client: .androidGoogleApp) else {
+            do {
+                info = try await api.fetchSABRInfo(videoId: load.video.id, client: .androidGoogleApp)
+            } catch {
+                if case APIError.ipBlocked = error { load.blockLosses.refused.insert(.surroundSound) }
                 return .noAnswer
             }
-            info = answer
         case .tvSignIn:
             guard hasAuthToken else { return .noAnswer }
             let running = await load.surroundSoundFetch?.value ?? nil
@@ -107,9 +120,18 @@ extension PlaybackViewModel {
             switch answer {
             case .surround(let answer): info = answer
             case .stereo: return .stereoOnly
-            case .failed: return .noAnswer
+            case .failed:
+                guard !signInWasRefused, let answer = try? await sabrInfoWithTVSignIn(videoId: load.video.id)
+                else { return .noAnswer }
+                info = answer
             }
         }
+        return await surroundSound(in: info, from: source, for: load)
+    }
+
+    private func surroundSound(
+        in info: PlayerInfo, from source: SurroundSoundSource, for load: PlaybackSession
+    ) async -> SurroundSoundResult {
         guard let format = planConditions(for: load).audio(of: info), (format.audioChannels ?? 2) > 2 else {
             return .stereoOnly
         }

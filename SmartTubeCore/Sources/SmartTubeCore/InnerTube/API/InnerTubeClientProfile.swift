@@ -192,20 +192,25 @@ struct ClientProfile: Sendable {
 
     /// TVHTML5 with a Samsung TV identity and the TV sign-in, on youtubei.googleapis.com. No
     /// Origin: googleapis.com answers 400 to a Bearer request that carries one.
-    static let tvSamsung: ClientProfile = {
+    static let tvSamsung = tvSamsung(label: "TVSamsung", version: InnerTubeClients.TVSamsung.version)
+
+    /// The same with a current `version`, which gets the video's files over SABR only.
+    static func tvSamsungSABR(version: String) -> ClientProfile { tvSamsung(label: "TVSamsungSABR", version: version) }
+
+    private static func tvSamsung(label: String, version: String) -> ClientProfile {
         typealias Client = InnerTubeClients.TVSamsung
-        var client = locale(Client.name, Client.version)
+        var client = locale(Client.name, version)
         client["deviceMake"] = .string(Client.deviceMake)
         client["deviceModel"] = .string(Client.deviceModel)
         client["osName"] = .string(Client.osName)
         client["osVersion"] = .string(Client.osVersion)
         client["userAgent"] = .string(Client.userAgent)
         return ClientProfile(
-            label: "TVSamsung", baseURL: googleAPIsBaseURL, apiKey: nil, compactResponse: false,
-            headers: clientHeaders(nameID: Client.nameID, version: Client.version)
+            label: label, baseURL: googleAPIsBaseURL, apiKey: nil, compactResponse: false,
+            headers: clientHeaders(nameID: Client.nameID, version: version)
                 .merging(["User-Agent": Client.userAgent]) { $1 },
             sendsVisitorIdHeader: false, auth: .required, client: client)
-    }()
+    }
 
     /// TVHTML5 with a generic Cobalt identity and the TV sign-in, on youtubei.googleapis.com.
     static let tvDowngraded: ClientProfile = {

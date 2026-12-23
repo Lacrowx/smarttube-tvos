@@ -77,7 +77,7 @@ extension PlayerView {
             if pageShown {
                 vm.suspend()
             } else {
-                returnFromPage()
+                vm.returnFromPage()
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -122,18 +122,5 @@ extension PlayerView {
                 }
                 return .systemAction
             })
-    }
-
-    /// Keeps the video autoplay or Next moved on to, and resumes only if it was playing, so an
-    /// intentional pause is not overridden.
-    private func returnFromPage() {
-        if vm.restartLoadStoppedBySuspend() { return }
-        guard let current = vm.currentVideo, vm.player.currentItem != nil else { return }
-        swipeLog.notice("[PlayerView] back on \(current.id)")
-        if vm.wasPlayingBeforeSuspend {
-            vm.resume()
-        } else {
-            vm.reattach()
-        }
     }
 }

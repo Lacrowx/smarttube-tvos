@@ -244,6 +244,25 @@ struct SABRPlayerAnswerTests {
         #expect(try await api.fetchPlayerInfo(videoId: "v", client: .iOSGoogleApp).sabr == nil)
     }
 
+    @Test("the TV sign-in's answer has the stream too, for the version that asked")
+    func sabrInfoWithTVSignIn() async throws {
+        let api = answeringAPI(ResponseJournal(folder: nil), answer: Self.onlySABR)
+        await api.setAuthToken("tv-token")
+        let client = PlayerClient.tvSamsungSABR(version: "8.1", signatureTimestamp: 1)
+        let stream = try #require(try await api.fetchSABRInfo(videoId: "v", client: client).sabr)
+        #expect(stream.client.nameID == 7)
+        #expect(stream.client.text("clientVersion") == "8.1")
+    }
+
+    @Test("the TV app's version comes from YouTube's TV page; a page without one is an error")
+    func tvAppVersion() async throws {
+        let page = #"<script>ytcfg.set({"INNERTUBE_CLIENT_VERSION":"7.20261220.19.00"})</script>"#
+        let api = answeringAPI(ResponseJournal(folder: nil), answer: page)
+        #expect(try await api.fetchTVAppVersion() == "7.20261220.19.00")
+        let consent = answeringAPI(ResponseJournal(folder: nil), answer: "<html>Before you continue</html>")
+        await #expect(throws: URLError.self) { try await consent.fetchTVAppVersion() }
+    }
+
     @Test("a client without such a stream is an error, so that the next one is asked")
     func noSABRInfo() async {
         let api = answeringAPI(ResponseJournal(folder: nil), answer: Self.onlySABR)

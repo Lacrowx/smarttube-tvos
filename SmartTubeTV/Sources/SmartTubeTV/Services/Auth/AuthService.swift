@@ -186,7 +186,6 @@ public final class AuthService {
 
     /// Call when the app returns to the foreground while a sign-in is in progress.
     public func handleForeground() {
-        guard !isSignedIn, accessToken == nil else { return }
         guard let pending = pendingActivation, pending.expiresAt > Date() else { return }
         guard let deviceCode = currentDeviceCode, let creds = currentCreds else { return }
         authLog.notice("handleForeground() — restarting poll immediately")

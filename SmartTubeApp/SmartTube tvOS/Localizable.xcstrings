@@ -23026,6 +23026,101 @@
         }
       }
     },
+    "Not Now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ليس الآن"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी नहीं"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne sada"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nanti Saja"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non ora"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今はしない"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나중에"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora não"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не сейчас"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не сада"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi Değil"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后再说"
+          }
+        }
+      }
+    },
     "Not reachable" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34539,6 +34634,196 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录"
+          }
+        }
+      }
+    },
+    "Sign In for Full Quality" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول للحصول على الجودة الكاملة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für volle Qualität anmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión para ver con la máxima calidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous pour profiter de la pleine qualité"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पूरी क्वालिटी के लिए साइन इन करें"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prijavite se za punu kvalitetu"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masuk untuk Kualitas Penuh"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accedi per la qualità completa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高画質・音質にはサインインが必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최고 화질과 음질로 보려면 로그인"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre para ver em qualidade máxima"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войдите для полного качества"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пријавите се за пун квалитет"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tam Kalite için Oturum Açın"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录以获得完整画质和音质"
+          }
+        }
+      }
+    },
+    "Sign In to Play This Video" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول لتشغيل هذا الفيديو"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Abspielen dieses Videos anmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión para reproducir este vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous pour lire cette vidéo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह वीडियो चलाने के लिए साइन इन करें"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prijavite se za reprodukciju ovog videa"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masuk untuk Memutar Video Ini"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accedi per riprodurre questo video"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この動画を再生するにはサインインしてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 동영상을 재생하려면 로그인하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre para reproduzir este vídeo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Войдите, чтобы посмотреть это видео"
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пријавите се да бисте пустили овај видео"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Videoyu Oynatmak için Oturum Açın"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录以播放此视频"
           }
         }
       }
@@ -47009,6 +47294,196 @@
         }
       }
     },
+    "YouTube is blocking playback on this network. Sign in with Google, and the video plays right away." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحظر YouTube التشغيل على هذه الشبكة. سجّل الدخول باستخدام Google وسيبدأ تشغيل الفيديو فورًا."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube blockiert die Wiedergabe in diesem Netzwerk. Melde dich mit Google an, dann startet das Video sofort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube está bloqueando la reproducción en esta red. Inicia sesión con Google y el vídeo se reproducirá al momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube bloque la lecture sur ce réseau. Connectez-vous avec Google et la vidéo démarrera aussitôt."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube इस नेटवर्क पर प्लेबैक को रोक रहा है। Google से साइन इन करें और वीडियो तुरंत चलेगा।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube blokira reprodukciju na ovoj mreži. Prijavite se putem Googlea i video će se odmah pokrenuti."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube memblokir pemutaran di jaringan ini. Masuk dengan Google dan video akan langsung diputar."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube blocca la riproduzione su questa rete. Accedi con Google e il video partirà subito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTubeがこのネットワークでの再生をブロックしています。Googleにサインインすると、動画がすぐに再生されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube가 이 네트워크에서 재생을 차단하고 있습니다. Google로 로그인하면 동영상이 바로 재생됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O YouTube está bloqueando a reprodução nesta rede. Entre com o Google e o vídeo começa na hora."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube блокирует воспроизведение в этой сети. Войдите через Google, и видео сразу начнётся."
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube блокира репродукцију на овој мрежи. Пријавите се помоћу Google-а и видео ће се одмах покренути."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube bu ağda oynatmayı engelliyor. Google ile oturum açın, video hemen oynatılsın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube 正在阻止此网络上的播放。使用 Google 登录后，视频会立即播放。"
+          }
+        }
+      }
+    },
+    "YouTube is limiting this network, so the video may be missing its best picture or sound. Sign in with Google to get them back." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقيّد YouTube هذه الشبكة، لذا قد لا يظهر الفيديو بأفضل صورة أو صوت. سجّل الدخول باستخدام Google لاستعادتهما."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube schränkt dieses Netzwerk ein. Dem Video fehlt deshalb vielleicht das beste Bild oder der beste Ton. Melde dich mit Google an, um beides zurückzubekommen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube está limitando esta red, así que puede que el vídeo no tenga su mejor imagen o sonido. Inicia sesión con Google para recuperarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube limite ce réseau : la vidéo n’a peut-être pas sa meilleure image ou son meilleur son. Connectez-vous avec Google pour les retrouver."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube इस नेटवर्क को सीमित कर रहा है, इसलिए हो सकता है कि वीडियो में सबसे अच्छी तस्वीर या आवाज़ न हो। इन्हें वापस पाने के लिए Google से साइन इन करें।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube ograničava ovu mrežu pa videu možda nedostaje najbolja slika ili zvuk. Prijavite se putem Googlea da ih vratite."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube membatasi jaringan ini, jadi video mungkin tidak memiliki gambar atau suara terbaiknya. Masuk dengan Google untuk mendapatkannya kembali."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube limita questa rete, quindi al video potrebbero mancare l’immagine o l’audio migliori. Accedi con Google per riaverli."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTubeがこのネットワークを制限しているため、動画が最高の画質や音質で再生されていない可能性があります。Googleにサインインすると元に戻ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube가 이 네트워크를 제한하고 있어 동영상이 최고 화질이나 음질로 재생되지 않을 수 있습니다. 되돌리려면 Google로 로그인하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O YouTube está limitando esta rede, então o vídeo pode estar sem a melhor imagem ou o melhor som. Entre com o Google para recuperá-los."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube ограничивает эту сеть, поэтому видео может идти без лучшего изображения или звука. Войдите через Google, чтобы вернуть их."
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube ограничава ову мрежу, па видеу можда недостаје најбоља слика или звук. Пријавите се помоћу Google-а да бисте их вратили."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube bu ağı kısıtlıyor, bu yüzden videonun en iyi görüntüsü veya sesi eksik olabilir. Geri almak için Google ile oturum açın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube 正在限制此网络，因此视频可能缺少最佳画质或音质。使用 Google 登录即可恢复。"
+          }
+        }
+      }
+    },
     "YouTube is limiting this network." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47290,6 +47765,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "YouTube 暂时阻止了此网络。请关闭 VPN、尝试其他 VPN 服务器，或等待几分钟后重试。"
+          }
+        }
+      }
+    },
+    "YouTube no longer accepts your sign-in. Sign in with Google again, and the video plays right away." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد YouTube يقبل تسجيل دخولك. سجّل الدخول باستخدام Google مرة أخرى وسيبدأ تشغيل الفيديو فورًا."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube akzeptiert deine Anmeldung nicht mehr. Melde dich erneut mit Google an, dann startet das Video sofort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube ya no acepta tu inicio de sesión. Vuelve a iniciar sesión con Google y el vídeo se reproducirá al momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube n’accepte plus votre connexion. Reconnectez-vous avec Google et la vidéo démarrera aussitôt."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube अब आपका साइन-इन स्वीकार नहीं कर रहा है। Google से फिर से साइन इन करें और वीडियो तुरंत चलेगा।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube više ne prihvaća vašu prijavu. Ponovno se prijavite putem Googlea i video će se odmah pokrenuti."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube tidak lagi menerima info masuk Anda. Masuk lagi dengan Google dan video akan langsung diputar."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube non accetta più il tuo accesso. Accedi di nuovo con Google e il video partirà subito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTubeが現在のサインインを受け付けなくなりました。Googleにもう一度サインインすると、動画がすぐに再生されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube가 더 이상 현재 로그인을 허용하지 않습니다. Google로 다시 로그인하면 동영상이 바로 재생됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O YouTube não aceita mais o seu login. Entre com o Google novamente e o vídeo começa na hora."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube больше не принимает ваш вход. Войдите через Google ещё раз, и видео сразу начнётся."
+          }
+        },
+        "sr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube више не прихвата вашу пријаву. Поново се пријавите помоћу Google-а и видео ће се одмах покренути."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube artık oturumunuzu kabul etmiyor. Google ile yeniden oturum açın, video hemen oynatılsın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube 不再接受你的登录状态。请重新使用 Google 登录，视频会立即播放。"
           }
         }
       }

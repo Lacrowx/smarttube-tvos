@@ -23,6 +23,8 @@ public enum PlayerClient: Hashable, Sendable {
     case tvSamsung(signatureTimestamp: Int)
     /// The generic Cobalt client, the second identity: it takes the `tcl` player script.
     case tvDowngraded(signatureTimestamp: Int)
+    /// `tvSamsung` as a current `version` of YouTube's TV app: SABR only, surround sound included.
+    case tvSamsungSABR(version: String, signatureTimestamp: Int)
 
     var profile: ClientProfile {
         switch self {
@@ -35,13 +37,14 @@ public enum PlayerClient: Hashable, Sendable {
         case .android: .android
         case .tvSamsung: .tvSamsung
         case .tvDowngraded: .tvDowngraded
+        case .tvSamsungSABR(let version, _): .tvSamsungSABR(version: version)
         }
     }
 
     /// The player script its scrambled streams are solved with; nil for a client that has none.
     var signatureTimestamp: Int? {
         switch self {
-        case .tvSamsung(let timestamp), .tvDowngraded(let timestamp): timestamp
+        case .tvSamsung(let timestamp), .tvDowngraded(let timestamp), .tvSamsungSABR(_, let timestamp): timestamp
         default: nil
         }
     }

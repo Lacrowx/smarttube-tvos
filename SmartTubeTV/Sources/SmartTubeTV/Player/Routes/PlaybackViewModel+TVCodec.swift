@@ -37,6 +37,7 @@ extension PlaybackViewModel {
     private static func visionOSInfo(
         api: any InnerTubeAPIProtocol, videoId: String
     ) async -> Result<PlayerInfo, any Error> {
+        if forcesBotCheck { return .failure(APIError.ipBlocked("simulated for testing")) }
         do {
             return .success(try await api.fetchPlayerInfo(videoId: videoId, client: .visionOS))
         } catch {
@@ -65,19 +66,17 @@ extension PlaybackViewModel {
         // The regular request was already refused; don't send the VisionOS one too.
         if load.signedInWithoutHLS { return await tryUHDWithTVSignIn(for: load, order: order) }
         // One VisionOS request serves both AV1 and VP9; reuse the one loadAsync started.
-        let result: Result<PlayerInfo, any Error>
-        if Self.forcesBotCheck {
-            result = .failure(APIError.ipBlocked("simulated for testing"))
-        } else {
-            result = await visionOSInfo(for: load)
-        }
+        let result = await visionOSInfo(for: load)
         if await trySurroundSound(for: load, beside: try? result.get(), order: order) { return true }
         let info: PlayerInfo
         switch result {
         case .success(let visionOSInfo):
             info = visionOSInfo
         case .failure(APIError.ipBlocked):
-            return await tryUHDWithTVSignIn(for: load, order: order)
+            load.blockLosses.refused.insert(.uhdPicture)
+            if await tryUHDWithTVSignIn(for: load, order: order) { return true }
+            if offersUHD(load), await playSABR(from: [.tvSignIn], for: load) { return true }
+            return await tryUHDWithGoogleApp(for: load, order: order)
         case .failure:
             load.logStep("[VisionOS] player request failed — falling back")
             return false
@@ -88,6 +87,23 @@ extension PlaybackViewModel {
         // For AV1 alone only its files were tried, not the answer's other streams.
         load.visionOSStreamsFailed = order.contains(.vp9)
         return false
+    }
+
+    /// Bot check of the VisionOS request only: the Google app's client has the same VP9 HLS stream. One more
+    /// request, so only for a video whose picture the regular stream doesn't have.
+    private func tryUHDWithGoogleApp(for load: PlaybackSession, order: [AppSettings.TVVideoCodec]) async -> Bool {
+        guard load.answerSource == .iOS, order.contains(.vp9), offersUHD(load),
+            !load.refusedSources.contains(.iOSGoogleApp)
+        else { return false }
+        do {
+            let info = try await api.fetchPlayerInfo(
+                videoId: load.video.id, client: FallbackSource.iOSGoogleApp.profile.client)
+            return await playStreams(
+                of: info, StreamAttempt(.iOSGoogleApp, .firstChoice), progressive: false, for: load)
+        } catch {
+            load.logStep("[iOSGoogleApp] player request failed: \(error)")
+            return false
+        }
     }
 
     /// Bot check: the VisionOS request is refused, so there is no VP9 HLS stream. The TV

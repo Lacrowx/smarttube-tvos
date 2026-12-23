@@ -14,7 +14,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     enum Client: String {
         case iOS, visionOS = "VisionOS", iOSGoogleApp = "iOSGoogleApp", iOSProducer = "iOSProducer"
         case androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
-        case tvDowngraded = "TVDowngraded", androidGoogleApp
+        case tvDowngraded = "TVDowngraded", androidGoogleApp, tvSamsungSABR
 
         init(_ client: PlayerClient) {
             switch client {
@@ -27,6 +27,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
             case .android: self = .android
             case .tvSamsung: self = .tvSignIn
             case .tvDowngraded: self = .tvDowngraded
+            case .tvSamsungSABR: self = .tvSamsungSABR
             }
         }
     }
@@ -101,6 +102,16 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     private var sabrAnswers: [PlayerClient: Result<PlayerInfo, any Error>] = [:]
     func answerSABR(_ client: PlayerClient, with result: Result<PlayerInfo, any Error>) { sabrAnswers[client] = result }
 
+    /// The version YouTube's TV page names; without, the page doesn't load.
+    func serveTVApp(_ version: String) { tvAppVersion = version }
+    private var tvAppVersion: String?
+    private(set) var tvAppVersionRequests = 0
+    func fetchTVAppVersion() throws -> String {
+        tvAppVersionRequests += 1
+        guard let tvAppVersion else { throw URLError(.cannotParseResponse) }
+        return tvAppVersion
+    }
+
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         await record("next \(videoId)")
         guard let nextInfo else { throw APIError.unavailable("no /next") }
@@ -137,7 +148,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
 
     // MARK: Feeds (unused by the player)
 
-    func setAuthToken(_ token: String?) {}
+    func setAuthToken(_ token: String?) { authTokens.append(token) }
+    private(set) var authTokens: [String?] = []
     func fetchHomeRows(continuationToken: String?) -> [VideoGroup] { [] }
     func fetchSubscriptions(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
     func fetchHistory(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
@@ -211,7 +223,8 @@ enum PlaybackFixtures {
     /// - Parameter environment: by default the real one, with a stereo output whatever the Simulator's.
     static func player(
         api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache(),
-        environment: PlaybackEnvironment = PlaybackEnvironment(audioOutput: AudioOutput(channels: { 2 }))
+        environment: PlaybackEnvironment = PlaybackEnvironment(
+            audioOutput: AudioOutput(channels: { 2 }), playerScript: { ScriptedMedia.playerScript })
     ) -> PlaybackViewModel {
         var settings = AppSettings()
         settings.historyState = .disabled

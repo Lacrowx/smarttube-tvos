@@ -39,5 +39,6 @@ public struct PlayerView: View {
     public var body: some View {
         bodyWithLifecycleModifiers
             .blockedNetworkRouteToast(vm.blockedNetworkRoute)
+            .signInPrompt(for: vm)
     }
 }

@@ -92,14 +92,31 @@ extension PlaybackViewModel {
         removeOwnRemoteCommandTargets()
     }
 
+    /// Keeps the video autoplay or Next moved on to, and resumes only if it was playing, so an
+    /// intentional pause is not overridden.
+    func returnFromPage() {
+        if restartLoadStoppedBySuspend() { return }
+        guard let current = currentVideo, player.currentItem != nil else { return }
+        playerLog.notice("[returnFromPage] back on \(current.id)")
+        if wasPlayingBeforeSuspend {
+            resume()
+        } else {
+            reattach()
+        }
+    }
+
     /// Back on the player after `suspend()` stopped a load, a reload or a quality change before
     /// its item played: loads the video again, where it was. False when nothing was stopped.
     public func restartLoadStoppedBySuspend() -> Bool {
         guard session.stoppedBySuspend, let video = currentVideo else { return false }
+        reloadWhereItWas(video)
+        return true
+    }
+
+    func reloadWhereItWas(_ video: Video) {
         let position = currentTime
         load(video: video)
         if position > 0 { session.savedPositionToRestore = position }
-        return true
     }
 
     /// Resumes playback after a `suspend()`. If the player has no current item

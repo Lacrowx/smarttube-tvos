@@ -55,7 +55,8 @@ extension PlaybackViewModel {
                         load.logStep(
                             "❌ blocked network reported by \(String(describing: source)) — \(error)", failed: true)
                         await stopRequestsAfterBlock(of: load)
-                        return await playWithTVSignIn(load, as: .tvSignIn) ? nil : error
+                        if await playWithTVSignIn(load, as: .tvSignIn) { return nil }
+                        return await playSABR(from: [.tvSignIn], for: load) ? nil : error
                     }
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
                     load.logStep("[\(String(describing: source))] player request failed: \(error)")
@@ -71,7 +72,7 @@ extension PlaybackViewModel {
         }
         guard !Task.isCancelled else { return nil }
         if await playWithTVSignIn(load, as: .tvSignInAsLastResort) { return nil }
-        if await playSABR(for: load) { return nil }
+        if await playSABR(from: SABRSource.allCases, for: load) { return nil }
         guard !Task.isCancelled else { return nil }
         load.logStep("❌ All fallback clients failed for \(load.video.id)", failed: true)
         return APIError.unavailable(String(localized: "Unable to play this video"))
@@ -110,68 +111,6 @@ extension PlaybackViewModel {
         load.logStep("No client's stream plays — trying the TV sign-in's files")
         apply(LoadAnswer(info: info, source: source), to: load)
         return await tryTVPreferredCodecPlayback(for: load)
-    }
-
-    /// YouTube's own way of streaming, which needs no address for a file: the last one left. Clients whose stream
-    /// failed while it played come last. Returns whether a stream started.
-    func playSABR(for load: PlaybackSession) async -> Bool {
-        let failed = load.sabrSourcesFailedMidPlay
-        let deadline = environment.clock.now() + PlaybackTuning.sabrDeadline
-        let sources = FallbackCascade.sabrSources
-        let sound = sabrSurroundSound(for: load)
-        defer { sound?.cancel() }
-        let others = sources.filter { !failed.contains($0) }
-        if await playSABR(from: others, with: sound, until: deadline, for: load) { return true }
-        return await playSABR(from: sources.filter(failed.contains), with: sound, until: deadline, for: load)
-    }
-
-    /// A client without the language picked in Settings has to wait for those that may have it, but gets its turn
-    /// even when they took all the time.
-    private func playSABR(
-        from sources: [FallbackSource], with sound: SABRSurroundSound?, until deadline: ContinuousClock.Instant,
-        for load: PlaybackSession
-    ) async -> Bool {
-        var inOtherLanguages: [(source: FallbackSource, info: PlayerInfo)] = []
-        for source in sources where !Task.isCancelled {
-            guard environment.clock.now() < deadline else {
-                load.logStep("❌ out of time for SABR streams", failed: true)
-                break
-            }
-            do {
-                let info = try await api.fetchSABRInfo(videoId: load.video.id, client: source.profile.client)
-                guard !info.lacksAudio(in: settings.preferredAudioLanguage) else {
-                    load.logStep(
-                        "[\(source.profile.name)/SABR] not in the preferred language — asking the others first")
-                    inOtherLanguages.append((source, info))
-                    continue
-                }
-                if await playSABR(info, from: source, with: sound, for: load) { return true }
-            } catch {
-                load.logStep("[\(source.profile.name)/SABR] player request failed: \(error)")
-            }
-        }
-        for (index, answer) in inOtherLanguages.enumerated() where !Task.isCancelled {
-            guard index == 0 || environment.clock.now() < deadline else { break }
-            if await playSABR(answer.info, from: answer.source, with: sound, for: load) { return true }
-        }
-        return false
-    }
-
-    /// Plays one client's stream with the surround sound, or with its own when that doesn't start.
-    private func playSABR(
-        _ info: PlayerInfo, from source: FallbackSource, with sound: SABRSurroundSound?, for load: PlaybackSession
-    ) async -> Bool {
-        let sound = load.refusesSurroundSound ? nil : sound
-        func plan(with sound: SABRSurroundSound?) -> StreamPlan {
-            StreamPlan(
-                sabr: info, source, codecs: tvCodecPlaybackOrder, conditions: planConditions(for: load),
-                surroundSound: sound)
-        }
-        if await play(plan(with: sound), for: load) { return true }
-        guard let sound, sound.isInUse, !Task.isCancelled else { return false }
-        load.logStep("[surround] the stream with it didn't start — playing stereo")
-        load.refusesSurroundSound = true
-        return await play(plan(with: nil), for: load)
     }
 
     // MARK: - Background upgrade

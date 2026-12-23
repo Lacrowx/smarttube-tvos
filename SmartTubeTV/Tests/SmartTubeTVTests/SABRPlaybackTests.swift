@@ -131,10 +131,10 @@ extension CurrentQueueStoreSharedSuites {
         @Test(
             "A client without the preferred language plays only when none of the others has it",
             arguments: [
-                (["en-US", "de"], FallbackSource.visionOS, [PlayerClient.iOSGoogleApp, .visionOS]),
+                (["en-US", "de"], SABRSource.visionOS, [PlayerClient.iOSGoogleApp, .visionOS]),
                 (["en-US"], .iOSGoogleApp, [.iOSGoogleApp, .visionOS, .iOSProducer]),
             ])
-        func preferredLanguage(visionOS: [String], plays: FallbackSource, asked: [PlayerClient]) async throws {
+        func preferredLanguage(visionOS: [String], plays: SABRSource, asked: [PlayerClient]) async throws {
             let player = await player(items: [.ready])
             player.vm.settings.preferredAudioLanguage = "de"
             await player.api.answerSABR(

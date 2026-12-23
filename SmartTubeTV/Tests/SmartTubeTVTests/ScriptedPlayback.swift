@@ -270,7 +270,8 @@ final class ScriptedPlayer {
             environment: PlaybackEnvironment(
                 itemStatuses: statuses, clock: clock.clock, http: http ?? self.http,
                 decoders: VideoDecoders(vp9: { decoding.contains(.vp9) }, av1: { decoding.contains(.av1) }),
-                tracks: tracks, audioOutput: AudioOutput(channels: { audioChannels }), displaySwitch: displaySwitch))
+                tracks: tracks, audioOutput: AudioOutput(channels: { audioChannels }), displaySwitch: displaySwitch,
+                playerScript: { ScriptedMedia.playerScript }))
         vm.settings.tvVideoCodec = decoding.first ?? .h264
         vm.player.isMuted = true
     }
@@ -315,6 +316,9 @@ enum ScriptedMedia {
         try FileManager.default.copyItem(at: file(name), to: url)
         return url
     }
+
+    nonisolated static let playerScript = YouTubePlayerScript(
+        version: "scripted", variant: .main, signatureTimestamp: 20437, source: "")
 
     static func remote(_ path: String) throws -> URL { try #require(URL(string: "https://example.invalid/\(path)")) }
 

@@ -10,6 +10,9 @@ struct PlaybackEnvironment: Sendable {
     var tracks: any TrackSource = AssetTracks()
     var audioOutput = AudioOutput()
     var displaySwitch = DisplaySwitch()
+    var playerScript: @Sendable () async throws -> YouTubePlayerScript = {
+        try await NChallengeSolver.shared.currentPlayer(.main)
+    }
 }
 
 /// The time the player's deadlines and delays go by.

@@ -70,6 +70,7 @@ extension PlaybackViewModel {
             // answer after a block plays surround sound too.
             guard await !preloadCache.isPausedForNetworkBlock else { return nil }
             let answer = await fetchSurroundSoundWithTVSignIn(videoId: load.video.id)
+            if case .failed = answer, signInWasRefused { load.blockLosses.refused.insert(.surroundSound) }
             let found = if case .surround = answer { "yes" } else { "none" }
             load.logStep("[surround] output of up to \(channels) channels; surround sound: \(found)")
             return answer

@@ -138,8 +138,10 @@ extension PlaybackViewModel {
             let player = try await NChallengeSolver.shared.currentPlayer(identity.playerVariant)
             let info = try await api.fetchPlayerInfo(
                 videoId: videoId, client: identity.client(signatureTimestamp: player.signatureTimestamp))
+            signInWasRefused = false
             return UnsolvedTVSignInAnswer(info: info, player: player, route: route)
         } catch {
+            if Self.refusesSignIn(error) { signInWasRefused = true }
             blockedLog.error(
                 "\(route, privacy: .public) adaptive failed: \(String(describing: error), privacy: .public)")
             return nil

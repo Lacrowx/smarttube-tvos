@@ -362,6 +362,45 @@ struct AuthTokenRefreshTests {
         auth.signOut()
     }
 
+    /// Signed in, waiting for the user to enter a code for a new sign-in.
+    private func signingInAgainAuth() -> AuthService {
+        let auth = signedInAuth()
+        auth.pendingActivation = AuthService.ActivationInfo(
+            userCode: "ABCD-1234", verificationURL: URL(fileURLWithPath: "/activate"),
+            expiresAt: Date().addingTimeInterval(600))
+        return auth
+    }
+
+    @Test("signing in again replaces the old sign-in, also when its refresh ends later", .timeLimit(.minutes(1)))
+    func signingInAgain() async throws {
+        let auth = signingInAgainAuth()
+        let account = auth.accountGeneration
+        let refresh = Task { await auth.refreshIfNeeded() }
+        let oldRefresh = try await nextRequest()
+        let polling = poll(auth)
+        try await nextRequest().respond(
+            status: 200, json: #"{"access_token":"new","refresh_token":"new-refresh","expires_in":3600}"#)
+        try await nextRequest().respond(status: 200, json: accountsList)
+        await polling.value
+        oldRefresh.respond(status: 200, json: freshToken)
+        await refresh.value
+        #expect(auth.accessToken == "new")
+        #expect(auth.accountGeneration == account + 1)
+        auth.signOut()
+    }
+
+    @Test("a refused new sign-in says so, and the old one stays", .timeLimit(.minutes(1)))
+    func signingInAgainRefused() async throws {
+        let auth = signingInAgainAuth()
+        let polling = poll(auth)
+        try await nextRequest().respond(status: 403, json: #"{"error":"access_denied"}"#)
+        await polling.value
+        #expect(auth.error as? AuthError == .cancelled)
+        #expect(auth.pendingActivation == nil)
+        #expect(auth.accessToken == "old-token")
+        auth.signOut()
+    }
+
     @Test("form values escape the characters that are separators in a form body")
     func formEncodeEscapesSeparators() throws {
         let auth = AuthService(

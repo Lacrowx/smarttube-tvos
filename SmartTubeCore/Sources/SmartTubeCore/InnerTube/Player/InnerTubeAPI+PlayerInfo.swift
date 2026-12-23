@@ -28,7 +28,8 @@ extension InnerTubeAPI {
         videoId: String, client: PlayerClient, in session: WatchPageSession? = nil, sabrClient: SABRClient? = nil
     ) async throws -> PlayerInfo {
         guard !client.isSignedIn else {
-            return try await sendPlayerRequest(videoId: videoId, client: client, visitorData: nil)
+            return try await sendPlayerRequest(
+                videoId: videoId, client: client, visitorData: nil, sabrClient: sabrClient)
         }
         let visitorData = client.wantsHTML5 ? (session ?? playerSession)?.visitorData ?? homeVisitorData : nil
         return try await withIPv4Fallback {
@@ -50,6 +51,19 @@ extension InnerTubeAPI {
             try self.parsePlayerInfo(
                 from: $0, videoId: videoId, acceptsSignatureCipher: client.isSignedIn, sabrClient: sabrClient)
         }
+    }
+
+    /// The version of YouTube's TV app that youtube.com serves now.
+    public func fetchTVAppVersion() async throws -> String {
+        guard let url = URL(string: "https://www.youtube.com/tv") else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.setValue(InnerTubeClients.TVSamsung.userAgent, forHTTPHeaderField: "User-Agent")
+        let (data, _) = try await session.data(for: request)
+        let page = String(bytes: data, encoding: .utf8) ?? ""
+        guard let version = page.firstMatch(of: /"INNERTUBE_CLIENT_VERSION"\s*:\s*"([\d.]+)"/)?.1 else {
+            throw URLError(.cannotParseResponse)
+        }
+        return String(version)
     }
 
     // MARK: - visionOS's session

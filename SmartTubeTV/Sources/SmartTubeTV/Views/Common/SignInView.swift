@@ -46,9 +46,15 @@ public struct SignInView: View {
             if hasError == 1 { showError = true }
         }
         .task { await auth.beginSignIn() }
-        .onDisappear { if !auth.isSignedIn { auth.cancelSignIn() } }
-        .onChange(of: auth.isSignedIn) { _, signedIn in
-            if signedIn { dismiss() }
+        .onDisappear { auth.cancelSignIn() }
+        // Not `isSignedIn`, which stays true for a user who signs in again.
+        .onChange(of: auth.accountGeneration) {
+            if auth.isSignedIn {
+                dismiss()
+            } else {
+                // The old sign-in ended meanwhile, and the code with it.
+                Task { await auth.beginSignIn() }
+            }
         }
         .onChange(of: auth.pendingActivation?.userCode) { _, code in
             if code != nil { codeFocused = true }
@@ -65,21 +71,27 @@ public struct SignInView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var activationHeading: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: AppSymbol.tvMediabox)
+                .font(.system(size: 56))
+
+            Text("Sign in to SmartTube")
+                .font(.largeTitle).fontWeight(.bold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+
+            Text("On any device, open the link below and enter the code.")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func tvActivationView(info: AuthService.ActivationInfo) -> some View {
         HStack(alignment: .center, spacing: 80) {
             VStack(alignment: .leading, spacing: 32) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Image(systemName: AppSymbol.tvMediabox)
-                        .font(.system(size: 56))
-
-                    Text("Sign in to SmartTube")
-                        .font(.largeTitle).fontWeight(.bold)
-
-                    Text("On any device, open the link below and enter the code.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                activationHeading
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Go to:")

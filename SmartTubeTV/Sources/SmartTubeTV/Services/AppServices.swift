@@ -19,6 +19,7 @@ public final class AppServices {
     public let search: SearchViewModel
     public let home: TVHomeFeedViewModel
     public let phonePage: PhonePage
+    let signInOffers = SignInOffers()
     // The player, which sits outside the environment, reaches the same stores as `.shared`.
     public let watchLater = WatchLaterMembershipStore.shared
     public let subscriptions = SubscriptionStateStore.shared

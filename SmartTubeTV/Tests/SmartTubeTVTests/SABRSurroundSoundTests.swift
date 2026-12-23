@@ -98,6 +98,18 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
+        @Test("Stereo because of a block asks for a sign-in; an unavailable video doesn't", arguments: [true, false])
+        func blockedSurround(isBlock: Bool) async throws {
+            let player = try await player(surround: nil)
+            if isBlock {
+                await player.api.answerSABR(.androidGoogleApp, with: .failure(APIError.ipBlocked("blocked")))
+            }
+            await play(player)
+            expect(nil, in: player)
+            #expect(player.vm.signInReason == (isBlock ? .fullQuality : nil))
+            player.vm.close()
+        }
+
         @Test("Surround sound isn't looked for when it can't play", arguments: [(2, true), (6, false)])
         func notAsked(channels: Int, setting: Bool) async throws {
             let player = try await player(surround: [Self.surround()], channels: channels)

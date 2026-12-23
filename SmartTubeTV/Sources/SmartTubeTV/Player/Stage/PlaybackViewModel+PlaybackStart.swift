@@ -50,6 +50,7 @@ extension PlaybackViewModel {
         // unconditional call would cancel a timer a tap during loading started.
         if controlsVisible { scheduleControlsHide() }
         launchPhase2(for: load, info: info)
+        noteBlockLosses(of: load)
         return true
     }
 

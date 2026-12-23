@@ -17,7 +17,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         case webM(hdr: Bool, tvSignIn: TVSignInUse)
         /// A client's files over `SABRStream`, served by the local `TrackServer`, with their own sound or
         /// another client's surround sound.
-        case sabr(FallbackSource, surroundSound: SurroundSoundSource? = nil)
+        case sabr(SABRSource, surroundSound: SurroundSoundSource? = nil)
     }
 
     /// Why the TV sign-in's files play rather than another client's.
@@ -44,7 +44,7 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         case .webM(let hdr, tvSignIn: .surroundSound): hdr ? "TVSignIn/VP9 HDR surround" : "TVSignIn/VP9 surround"
         case .webM(let hdr, _): hdr ? "TVSignIn/VP9 HDR" : "TVSignIn/VP9"
         case .sabr(let source, let sound):
-            "\(source.profile.name)/SABR" + (sound.map { " \($0.rawValue) surround" } ?? "")
+            "\(source.rawValue)/SABR" + (sound.map { " \($0.rawValue) surround" } ?? "")
         }
     }
 
@@ -69,6 +69,26 @@ struct PlaybackRoute: Equatable, Sendable, CustomStringConvertible {
         switch stream {
         case .av1(tvSignIn: .surroundSound), .webM(_, tvSignIn: .surroundSound): true
         case .regular, .attempt, .av1, .webM, .sabr: false
+        }
+    }
+
+    /// Whether surround sound plays, where the stream has it.
+    var hasSurroundSound: Bool {
+        switch stream {
+        case .av1(tvSignIn: .some), .webM: true
+        case .sabr(_, let surroundSound): surroundSound != nil
+        case .av1(tvSignIn: nil), .regular, .attempt: false
+        }
+    }
+
+    /// Whether the stream has at most 1080p, also of a video with more.
+    var stopsAtHD: Bool {
+        switch stream {
+        case .av1, .webM: false
+        case .attempt(let attempt):
+            attempt.method != .hls || ![.visionOS, .iOSGoogleApp, .iOSProducer].contains(attempt.source)
+        case .sabr(let source, _): source == .iOSProducer
+        case .regular: true
         }
     }
 

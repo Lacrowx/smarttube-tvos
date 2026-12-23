@@ -6,7 +6,7 @@ import SmartTubeCore
 struct SABRRoute: StreamRoute {
     var route: PlaybackRoute { PlaybackRoute(.sabr(source)) }
     let info: PlayerInfo
-    private let source: FallbackSource
+    private let source: SABRSource
     private let stream: SABRStream
     let ladder: [VideoFormat]
     private let audio: VideoFormat
@@ -14,10 +14,13 @@ struct SABRRoute: StreamRoute {
 
     /// Nil when the answer has no such stream, or no file to play.
     init?(
-        _ info: PlayerInfo, from source: FallbackSource, codecs: [AppSettings.TVVideoCodec],
+        _ info: PlayerInfo, from source: SABRSource, codecs: [AppSettings.TVVideoCodec],
         conditions: StreamPlan.Conditions, surroundSound: SABRSurroundSound? = nil
     ) {
         let ladder = Self.ladder(of: info, codecs: codecs, conditions: conditions)
+        // Its own surround sound comes as `surroundSound` too, so that stereo is left when it fails.
+        var conditions = conditions
+        conditions.audioChannels = 2
         guard let stream = info.sabr, !ladder.isEmpty, let audio = conditions.audio(of: info) else { return nil }
         self.source = source
         self.info = info

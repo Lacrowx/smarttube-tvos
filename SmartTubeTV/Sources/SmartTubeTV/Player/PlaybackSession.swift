@@ -168,6 +168,8 @@ final class PlaybackSession {
     @ObservationIgnored var ownVariants: [Int: URL] = [:]
     /// The TV sign-in's answer after a network block, so the AV1 and VP9 paths share one request.
     @ObservationIgnored var tvSignInAdaptive: TVSignInAnswer?
+    /// What a network block keeps from this load (`PlaybackViewModel.signInReason`).
+    var blockLosses = BlockLosses()
     /// The TV sign-in's request for the video's surround sound, started with the regular request.
     /// After a network block its answer is the blocked path's too.
     @ObservationIgnored var surroundSoundFetch: Task<SurroundSoundAnswer?, Never>?
@@ -199,7 +201,7 @@ final class PlaybackSession {
     /// URLs: the reloads of this load ask the others.
     @ObservationIgnored var refusedSources: Set<FallbackSource> = []
     /// The clients whose SABR stream failed mid-play: the reloads of this load ask the others first.
-    @ObservationIgnored var sabrSourcesFailedMidPlay: Set<FallbackSource> = []
+    @ObservationIgnored var sabrSourcesFailedMidPlay: Set<SABRSource> = []
     /// Whose surround sound failed mid-play once; a second failure sets `refusesSurroundSound`.
     @ObservationIgnored var surroundSoundFailedFrom: SurroundSoundSource?
     /// The video's surround sound kept failing mid-play, even after a reload: the reloads of this
@@ -277,11 +279,6 @@ final class PlaybackSession {
     }
 
     func isRunning(_ kind: Work) -> Bool { running[kind] != nil && work[kind]?.isCancelled == false }
-
-    /// Waits for what becomes of `item`, which the player got for this load.
-    func outcome(of item: AVPlayerItem, in environment: PlaybackEnvironment) async -> InstallOutcome {
-        await environment.outcome(of: item) { isCurrent }
-    }
 
     /// What names this load in the log and the journal.
     var label: LoadGeneration { LoadGeneration(number: generation, videoId: video.id) }

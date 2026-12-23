@@ -13,6 +13,7 @@ extension MockInnerTubeAPI {
     func fetchSABRInfo(videoId: String, client: PlayerClient) throws -> PlayerInfo {
         throw APIError.unavailable("mock")
     }
+    func fetchTVAppVersion() throws -> String { throw APIError.unavailable("mock") }
     func fetchEndCards(videoId: String) throws -> [EndCard] { [] }
     func fetchAuthenticatedTrackingURLs(videoId: String) -> PlaybackTrackingURLs? { nil }
     // swiftlint:disable:next function_parameter_count

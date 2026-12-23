@@ -142,7 +142,7 @@ struct StreamPlan {
     /// The stream of `source`'s answer whose files have no addresses.
     /// - Parameter surroundSound: plays instead of its own sound, if it is found.
     init(
-        sabr info: PlayerInfo, _ source: FallbackSource, codecs: [AppSettings.TVVideoCodec], conditions: Conditions,
+        sabr info: PlayerInfo, _ source: SABRSource, codecs: [AppSettings.TVVideoCodec], conditions: Conditions,
         surroundSound: SABRSurroundSound? = nil
     ) {
         let route = SABRRoute(info, from: source, codecs: codecs, conditions: conditions, surroundSound: surroundSound)

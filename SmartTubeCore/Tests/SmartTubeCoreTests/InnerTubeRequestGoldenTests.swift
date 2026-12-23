@@ -256,6 +256,27 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
+    @Test("Samsung TV /player for SABR names the version asked for, in the header and the body")
+    func tvSamsungSABRPlayer() async throws {
+        let api = await makeAPI(token: "tv-token", pageId: "page-1")
+        _ = try? await api.fetchSABRInfo(
+            videoId: "vid", client: .tvSamsungSABR(version: "8.1", signatureTimestamp: 20437))
+        typealias Client = InnerTubeClients.TVSamsung
+        let userAgent = Client.userAgent.replacingOccurrences(of: "/", with: "\\/")
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://youtubei.googleapis.com/youtubei/v1/player
+            Authorization: Bearer tv-token
+            Content-Type: application/json
+            User-Agent: \(Client.userAgent)
+            X-Goog-Pageid: page-1
+            X-YouTube-Client-Name: 7
+            X-YouTube-Client-Version: 8.1
+            {"contentCheckOk":true,"context":{"client":{"clientName":"TVHTML5","clientVersion":"8.1","deviceMake":"Samsung","deviceModel":"UKS9800","gl":"US","hl":"en","osName":"Tizen","osVersion":"2.4.0","userAgent":"\(userAgent)"}},"playbackContext":{"contentPlaybackContext":{"html5Preference":"HTML5_PREF_WANTS","signatureTimestamp":20437}},"racyCheckOk":true,"videoId":"vid"}
+            """)
+    }
+
     @Test("Generic Cobalt TV /player with the TV sign-in")
     func tvDowngradedPlayer() async throws {
         let api = await makeAPI(token: "tv-token", pageId: "page-1")

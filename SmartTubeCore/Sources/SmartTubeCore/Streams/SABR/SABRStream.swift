@@ -86,6 +86,7 @@ struct SABRClient: Sendable {
         case .iOSProducer: self = .iOSProducer
         case .androidGoogleApp: self = .androidGoogleApp
         case .visionOS: self = .visionOS
+        case .tvSamsungSABR: self.init(nameID: InnerTubeClients.TVSamsung.nameID, profile: client.profile)
         default: return nil
         }
     }

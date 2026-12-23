@@ -104,7 +104,7 @@ extension PlaybackViewModel {
         await prepareReload(of: load)
         guard !Task.isCancelled else { return }
         // Nothing else has played this video.
-        if case .sabr = route?.stream, await playSABR(for: load) { return }
+        if case .sabr = route?.stream, await playSABRAgain(for: load) { return }
         guard !Task.isCancelled else { return }
         // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality. They
         // play VisionOS's answer, unless the network is blocked.

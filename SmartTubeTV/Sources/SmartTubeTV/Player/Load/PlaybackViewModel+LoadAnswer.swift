@@ -126,12 +126,15 @@ extension PlaybackViewModel {
             // sign-in, else report the block.
             load.logStep("⚠️ iOS client detected IP block — reason: \(reason)", failed: true)
             await stopRequestsAfterBlock(of: load)
-            // The TV sign-in still gets adaptive formats (see `PlayerClient.tvSamsung`);
-            // that is the only way to play.
-            guard let info = await adaptivePlayerInfoWithTVSignIn(for: load) else {
-                throw APIError.ipBlocked(reason)
+            // The TV sign-in still gets adaptive formats (see `PlayerClient.tvSamsung`).
+            if let info = await adaptivePlayerInfoWithTVSignIn(for: load) {
+                return LoadAnswer(info: info, source: .tvSignIn)
             }
-            return LoadAnswer(info: info, source: .tvSignIn)
+            // The VP9/AV1 paths' request was sent before the block was known, and may have been served.
+            if load.tvCodecInfoFetch != nil, case .success(let info) = await visionOSInfo(for: load) {
+                return LoadAnswer(info: info, source: .visionOS)
+            }
+            throw APIError.ipBlocked(reason)
         }
     }
 
@@ -269,6 +272,15 @@ extension PlaybackViewModel {
         // Expected when stop() or a new load() cancels a request: no error to show.
         guard !(error is CancellationError) else { return }
         load.logStep("❌ loadAsync error: \(String(describing: error))", failed: true)
+        if case APIError.ipBlocked = error, hasAuthToken {
+            load.isLoading = true
+            load.run(.retry) { [weak self] in
+                guard let self, await !playSABR(from: [.tvSignIn], for: load), !Task.isCancelled else { return }
+                load.error = error
+                load.isLoading = false
+            }
+            return
+        }
         guard otherClientsMayPlay(after: error) else {
             load.error = error
             return

@@ -106,6 +106,16 @@ enum FallbackSource: Equatable, Sendable, CaseIterable {
     }
 }
 
+/// A client asked for a SABR stream when nothing else plays, in the order they are asked.
+enum SABRSource: String, CaseIterable, Sendable {
+    case iOSGoogleApp
+    case visionOS = "VisionOS"
+    /// The only one YouTube answers on a blocked network. It has the surround sound as well.
+    case tvSignIn = "TVSignIn"
+    /// 1080p at most, but of nearly every video.
+    case iOSProducer
+}
+
 /// The order and the stop rules of the playback fallback clients.
 enum FallbackCascade {
     /// A second pass runs only after a network error; never for "no playable stream".
@@ -115,10 +125,6 @@ enum FallbackCascade {
     static let sources: [FallbackSource] = [
         .visionOS, .iOSGoogleApp, .iOSProducer, .androidVR, .iOS, .androidProgressive,
     ]
-
-    /// The clients asked for a SABR stream when nothing else plays. The first two have up to 4K; the last one has 1080p,
-    /// but of nearly every video.
-    static let sabrSources: [FallbackSource] = [.iOSGoogleApp, .visionOS, .iOSProducer]
 
     /// A blocked-network answer from any client stops the cascade at once.
     static func stopsCascade(_ error: any Error) -> Bool {

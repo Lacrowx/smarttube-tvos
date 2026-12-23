@@ -143,6 +143,8 @@ public final class PlaybackViewModel {
     @ObservationIgnored public var persistCaptionLanguage: (@MainActor (String?) -> Void)?
     var hasAuthToken: Bool = false
     var currentAuthToken: String?
+    /// YouTube didn't accept the sign-in when the player last used it.
+    var signInWasRefused = false
 
     init(
         api: any InnerTubeAPIProtocol = InnerTubeAPI(),
