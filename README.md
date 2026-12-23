@@ -58,6 +58,10 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 - Home with featured videos and the rows you want, in your order: Continue Watching, New from
   Subscriptions, Recommended, Shorts, Playlists, and rows of your own for a channel, a playlist or
   a topic. Card size, videos per line and the place of See All are up to you
+- Continue Watching and New from Subscriptions in the Top Shelf, while SmartTube is in the top row of
+  the Apple TV's Home Screen. Settings › Interface › Top Shelf has your other rows of Home as well, or mixes
+  three of them into one, for example a recommendation first, then a video to continue, then one from your
+  subscriptions. They are as new as the last time the app was open
 - A Live page with the subscriptions that are streaming now and YouTube's live news, gaming and
   sports for a region of your choice; search and your own Home rows can show only live streams too
 - Library with subscriptions, history, playlists and channels

@@ -41,7 +41,7 @@ struct PhoneSetting {
 
 extension PhoneSetting {
     static func all(for settings: AppSettings) -> [Section] {
-        sections(for: settings) + [interface, homeLook(for: settings), sidebarLook]
+        sections(for: settings) + [interface, homeLook(for: settings), topShelf(for: settings), sidebarLook]
     }
 
     /// Those of the page's Settings tab; the others are on its Interface tab.
@@ -83,6 +83,26 @@ extension PhoneSetting {
                 },
                 choice("Recommended for You", \.tvRecommendedAge, options: RecommendedAge.allCases, name: \.title),
             ])
+    }
+
+    static func topShelf(for settings: AppSettings) -> Section {
+        let home = settings.tvHomeLayout
+        let choices = TopShelfLayout.choices(in: home)
+        let rows = choices.map { source in
+            PhoneSetting(
+                id: "topShelf.\(source.id)", title: home.plainTitle(of: source), options: nil,
+                value: { $0.tvTopShelf.rows.contains(source.id) ? 1 : 0 },
+                set: { $0.tvTopShelf.setShown($1 == 1, source.id) })
+        }
+        let spots = TopShelfLayout.spotTitles.enumerated().map { index, title in
+            PhoneSetting(
+                id: title.key, title: String(localized: title), options: choices.map(home.plainTitle),
+                value: { choices.firstIndex(of: $0.tvTopShelf.spots(in: home)[index]) ?? 0 },
+                set: { $0.tvTopShelf.setSpot(index, to: choices[$1]) })
+        }
+        return Section(
+            title: String(localized: "Top Shelf"),
+            settings: [toggle("One Mixed Row", \.tvTopShelf.isMixed)] + (settings.tvTopShelf.isMixed ? spots : rows))
     }
 
     static var sidebarLook: Section {

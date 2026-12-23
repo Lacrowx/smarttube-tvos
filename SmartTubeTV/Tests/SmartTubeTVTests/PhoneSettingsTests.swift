@@ -16,7 +16,8 @@ struct PhoneSettingsTests {
 
     private func row(_ id: String, in settings: AppSettings) -> PhoneSettings.Row? {
         let page = PhoneSettings(settings)
-        return (page.sections + [page.interface, page.homeLook, page.sidebarLook]).flatMap(\.rows).first { $0.id == id }
+        return (page.sections + [page.interface, page.homeLook, page.topShelf, page.sidebarLook]).flatMap(\.rows).first
+        { $0.id == id }
     }
 
     @Test("Every setting shows the value it is set to, for each of its options")
@@ -72,6 +73,27 @@ struct PhoneSettingsTests {
                 guard let label = child.label, before[label] != String(describing: child.value) else { return nil }
                 return label
             })
+    }
+
+    @Test("The Top Shelf has a switch per row of Home, without playlists and Shorts, or a choice per spot of the mix")
+    func topShelf() throws {
+        var settings = AppSettings()
+        let topic = HomeRowSource.topic("Cooking", order: .newest)
+        settings.tvHomeLayout.add(topic)
+        settings.tvHomeLayout.edit(topic, to: topic, name: "Recipes")
+        let names = ["Continue Watching", "New from Subscriptions", "Recipes", "Recommended for You"]
+        let rows = PhoneSettings(settings).topShelf.rows
+        #expect(rows.map(\.title) == ["One Mixed Row"] + names)
+        #expect(rows.map(\.value) == [0, 1, 1, 0, 0])
+        try change(#"{"set":{"id":"topShelf.topic.newest.cooking","value":1}}"#, &settings)
+        #expect(settings.tvTopShelf.rows == ["continueWatching", "subscriptions", "topic.newest.cooking"])
+
+        try change(#"{"set":{"id":"One Mixed Row","value":1}}"#, &settings)
+        try change(#"{"set":{"id":"Second Video","value":2}}"#, &settings)
+        let mix = PhoneSettings(settings).topShelf.rows
+        #expect(mix.map(\.title) == ["One Mixed Row", "First Video", "Second Video", "Third Video"])
+        #expect(mix.map(\.options) == [nil, names, names, names])
+        #expect(mix.map(\.value) == [1, 3, 2, 1])
     }
 
     @Test("Videos per Line counts a line's cards as the TV does, also when they are small or large")

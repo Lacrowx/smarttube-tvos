@@ -58,6 +58,7 @@ public struct SettingsView: View {
         switch route {
         case .category(let category): tvCategoryPage(category)
         case .homeLayout: TVHomeLayoutSettingsView().environment(\.settingsCategory, .interface)
+        case .topShelf: TVTopShelfSettingsView().environment(\.settingsCategory, .interface)
         case .addHomeRow(let kind):
             TVAddOwnRowView<HomeRowSource>(kind: kind).environment(\.settingsCategory, .interface)
         case .editHomeRow(let source):

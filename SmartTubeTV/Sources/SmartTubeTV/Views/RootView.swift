@@ -21,6 +21,7 @@ public struct RootView: View {
                 .tvCardPresenter(cardPresenter, api: api)
                 .tvAppUpdates()
                 .background(TVLongPressScrollStopper())
+                .background(TopShelfPublisher())
         }
         .tint(store.settings.accentColor.color)
         .background(AppearanceReader { themeMemory.appShows($0, theme: store.settings.themeName) })
@@ -170,6 +171,11 @@ struct MainTVTabView: View {
             // The pages left open are the last channel's.
             paths = [:]
             pickedTab = AppSection.open(nil, in: AppSection.sidebar(store.settings).all)
+        }
+        // Picked in the Top Shelf.
+        .onOpenURL { url in
+            guard let id = VideoLink.videoID(in: url) else { return }
+            player.playFromOutside(Video(id: id, title: "", channelTitle: ""))
         }
         #if DEBUG
         // Testing only (no remote in automated runs): `--uitesting-deeplink-video=<id>` opens the player.

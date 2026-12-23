@@ -72,7 +72,7 @@ final class TVSettingsUITests: XCTestCase {
 
     func testInterfaceHoldsHomeLayoutSidebarAndCardSize() {
         open(.interface)
-        for row in ["settings.homeLayoutLink", "settings.sidebarLink", "settings.cardSize"] {
+        for row in ["settings.homeLayoutLink", "settings.topShelfLink", "settings.sidebarLink", "settings.cardSize"] {
             XCTAssertTrue(element(row).waitForExistence(timeout: 10), "\(row) must be on the Interface page")
         }
     }
@@ -124,6 +124,25 @@ final class TVSettingsUITests: XCTestCase {
             XCTAssertTrue(focusedRow(row).waitForExistence(timeout: 5), "The long press moved focus")
             XCTAssertFalse(element(row).label.contains("Move"), "The long press picked the row up")
         }
+    }
+
+    /// One Mixed Row has a picker per spot in place of the rows' switches.
+    func testTopShelfSwitchesToOneMixedRow() throws {
+        open(.interface)
+        try focusRow("settings.topShelfLink")
+        remote.press(.select)
+        let row = element("settings.topShelfRow.continueWatching")
+        let spot = element("settings.topShelfSpot.1")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The rows have no switches")
+        try focusRow("settings.topShelfMixed")
+
+        remote.press(.select, forDuration: 0.3)
+        XCTAssertTrue(spot.waitForExistence(timeout: 5), "The mixed row has no choice of its videos")
+        XCTAssertTrue(spot.label.contains("Continue Watching"), "The second video is \(spot.label)")
+        XCTAssertFalse(row.exists, "The mixed row still has the rows' switches")
+
+        remote.press(.select, forDuration: 0.3)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The switches did not come back")
     }
 
     func testHomeLayoutLookOptionsChange() throws {

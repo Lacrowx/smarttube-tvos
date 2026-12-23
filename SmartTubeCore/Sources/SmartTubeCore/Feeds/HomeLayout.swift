@@ -129,4 +129,10 @@ extension AppSettings {
     public mutating func setOnHome(_ isOnHome: Bool, _ source: HomeRowSource) {
         if isOnHome { tvHomeLayout.show(source) } else { tvHomeLayout.remove(source) }
     }
+
+    /// Changes what one of the viewer's own rows shows and its name. It stays in the Top Shelf.
+    public mutating func editOnHome(_ source: HomeRowSource, to newSource: HomeRowSource, name: String) {
+        tvHomeLayout.edit(source, to: newSource, name: name)
+        tvTopShelf.replace(source, with: newSource)
+    }
 }

@@ -5,9 +5,10 @@ Native Swift/SwiftUI YouTube client for tvOS (27+). The only supported app is th
 removed (the app was last at tag `ios-app-final`); don't add any back.
 Two local packages: `SmartTubeCore/` (Foundation-only models/API/stores and the feed view models; builds
 for tvOS and, as the unit-test host, macOS) and `SmartTubeTV/` (SwiftUI views, the player's view models,
-services; re-exports SmartTubeCore), plus the Xcode project `SmartTubeApp/` (tvOS app and its UI-test
-target `SmartTubeTVUITests`). Shared services (the one `InnerTubeAPI`, auth, settings, the app-long view
-models) are built once in `AppServices` and reach views through the environment; don't build another client.
+services; re-exports SmartTubeCore), plus the Xcode project `SmartTubeApp/` (tvOS app, its Top Shelf
+extension `TopShelf` and its UI-test target `SmartTubeTVUITests`). Shared services (the one `InnerTubeAPI`,
+auth, settings, the app-long view models) are built once in `AppServices` and reach views through the
+environment; don't build another client.
 Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, specs and research are local only
 (gitignored): never commit them or link to them from tracked files.
 

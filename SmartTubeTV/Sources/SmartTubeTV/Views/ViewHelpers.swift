@@ -273,6 +273,10 @@ enum AccessibilityID {
 
     // MARK: tvOS Settings
     static let settingsHomeLayoutLink = "settings.homeLayoutLink"
+    static let settingsTopShelfLink = "settings.topShelfLink"
+    static let settingsTopShelfMixed = "settings.topShelfMixed"
+    static func settingsTopShelfSpot(_ index: Int) -> String { "settings.topShelfSpot.\(index)" }
+    static func settingsTopShelfRow(_ rowId: String) -> String { "settings.topShelfRow.\(rowId)" }
     static let settingsShowFeatured = "settings.showFeatured"
     static func settingsHomeRow(_ rowId: String) -> String { "settings.homeRow.\(rowId)" }
     static let settingsCardSize = "settings.cardSize"

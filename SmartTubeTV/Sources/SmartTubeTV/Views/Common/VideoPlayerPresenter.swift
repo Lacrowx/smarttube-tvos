@@ -17,6 +17,17 @@ final class VideoPlayerPresenter {
         self.video = video
     }
 
+    /// Plays a video picked outside the app. A sheet or Shorts left open would keep the player from
+    /// opening.
+    func playFromOutside(_ video: Video) {
+        if self.video == nil {
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                scene.keyWindow?.rootViewController?.dismiss(animated: false)
+            }
+        }
+        play(video)
+    }
+
     /// Plays `queue[index]` with `queue` as the Queue (Next plays on through it).
     func play(_ video: Video, queue: [Video], at index: Int) {
         Task {

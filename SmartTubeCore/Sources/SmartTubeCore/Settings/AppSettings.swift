@@ -239,6 +239,8 @@ public struct AppSettings: Codable, Equatable {
     public var tvHomeSeeAll: HomeSeeAllPosition
     /// Videos on a line of Home's Recommended for You grid (one of `homeGridColumnOptions`).
     public var tvHomeGridColumns: Int
+    /// tvOS: what is above the Apple TV's Home Screen (Settings › Interface › Top Shelf).
+    public var tvTopShelf: TopShelfLayout
 
     /// tvOS: how old the videos in Home's Recommended for You may be.
     public var tvRecommendedAge: RecommendedAge
@@ -364,6 +366,7 @@ public struct AppSettings: Codable, Equatable {
         tvHomeLayout = HomeLayout()
         tvHomeSeeAll = .end
         tvHomeGridColumns = 4
+        tvTopShelf = TopShelfLayout()
         tvRecommendedAge = .anyTime
         tvLiveRegion = nil
         tvSidebarLayout = SidebarLayout()

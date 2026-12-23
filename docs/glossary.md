@@ -12,6 +12,8 @@ Naming a new module after a concept not listed here requires adding the term in 
 - **Feed / Feed row / Continuation** — a screen section (Home, Subscriptions, Search results, …)
   is a *feed*; a horizontal group within it is a *row*; the pagination token to fetch more of a
   feed is a *continuation*.
+- **Top Shelf** — the area above the top row of the Apple TV's Home Screen. The app leaves it a
+  snapshot of the Home rows its `TopShelfLayout` chooses (`TopShelfSnapshot`), which the extension `TopShelf` shows.
 - **Feed filter** — which videos a feed leaves out (`FeedFilter`), from Settings › Feeds;
   every feed filters through it.
 - **Stream source / Stream method** — one way of resolving a playable stream for a video: an HLS

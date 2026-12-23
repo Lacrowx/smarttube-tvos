@@ -37,7 +37,7 @@ struct TVEditHomeRowView: View {
                 if let topic = Binding($topic) { HomeTopicFields(topic: topic) }
                 Button {
                     guard let editedSource else { return }
-                    store.settings.tvHomeLayout.edit(source, to: editedSource, name: name)
+                    store.settings.editOnHome(source, to: editedSource, name: name)
                     dismiss()
                 } label: {
                     Text("Save").platterLabelColor()

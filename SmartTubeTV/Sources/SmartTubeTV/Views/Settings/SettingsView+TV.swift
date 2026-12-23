@@ -42,6 +42,7 @@ struct GitHubQRView: View {
 enum SettingsRoute: Hashable {
     case category(SettingsView.TVCategory)
     case homeLayout
+    case topShelf
     case addHomeRow(OwnRowKind)
     case editHomeRow(HomeRowSource)
     case sidebar
@@ -163,6 +164,7 @@ extension SettingsView {
             case .interface:
                 Section {
                     homeLayoutLink
+                    topShelfLink
                     sidebarLink
                     appearanceRows
                 }
@@ -182,6 +184,11 @@ extension SettingsView {
     var homeLayoutLink: some View {
         NavigationLink("Home Layout", value: SettingsRoute.homeLayout)
             .accessibilityIdentifier(AccessibilityID.settingsHomeLayoutLink)
+    }
+
+    private var topShelfLink: some View {
+        NavigationLink("Top Shelf", value: SettingsRoute.topShelf)
+            .accessibilityIdentifier(AccessibilityID.settingsTopShelfLink)
     }
 
     func channelSettingsLink(from category: TVCategory) -> some View {

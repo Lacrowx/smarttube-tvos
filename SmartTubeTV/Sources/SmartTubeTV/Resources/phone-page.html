@@ -360,6 +360,7 @@ function showSettings(settings) {
     ...section(settings.interface),
     ...section(settings.homeLook), make("h2", {}, texts.rows), layoutRows(settings.homeRows, homeCommands),
     ...addRows(),
+    ...section(settings.topShelf),
     ...section(settings.sidebarLook),
     make("h2", {}, texts.entries), layoutRows(settings.sidebarEntries, sidebarCommands),
     ...(settings.pinnedEntries.length

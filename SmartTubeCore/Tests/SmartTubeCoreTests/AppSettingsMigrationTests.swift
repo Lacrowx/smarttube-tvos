@@ -197,6 +197,23 @@ struct AppSettingsMigrationTests {
         #expect(settings.tvHomeLayout.rows.filter(\.isOn).map(\.source.kind) == [.subscriptions, .shorts])
     }
 
+    @Test("The Top Shelf's choice is saved; at first it has no rows turned off on Home before it existed")
+    func topShelfPersists() throws {
+        var settings = AppSettings()
+        settings.tvHomeLayout.setOn(false, for: .builtIn(.subscriptions))
+        settings.tvTopShelf.rows = ["subscriptions", "recommended"]
+        settings.tvTopShelf.isMixed = true
+        settings.tvTopShelf.setSpot(0, to: .builtIn(.subscriptions))
+        let saved = try JSONEncoder().encode(settings)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: saved) == settings)
+
+        var older = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        older["tvTopShelf"] = nil
+        let updated = try JSONDecoder().decode(AppSettings.self, from: JSONSerialization.data(withJSONObject: older))
+        #expect(updated.tvTopShelf.rows == ["continueWatching"])
+        #expect(!updated.tvTopShelf.isMixed)
+    }
+
     @Test("Home's layout and look are saved, and are the defaults in settings saved before they existed")
     func homeLayoutPersists() throws {
         var settings = AppSettings()

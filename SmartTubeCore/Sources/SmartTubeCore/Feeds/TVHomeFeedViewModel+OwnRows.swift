@@ -76,7 +76,8 @@ extension TVHomeFeedViewModel {
     }
 
     private var ownSources: [HomeRowSource] {
-        layout.rows.filter { $0.isOn && $0.source.kind == nil }.map(\.source)
+        let inTopShelf = topShelf.sources(in: layout)
+        return layout.rows.filter { $0.isOn || inTopShelf.contains($0.source) }.map(\.source).filter { $0.kind == nil }
     }
 
     private func loadOwnRows(_ rows: [HomeRowSource]) {

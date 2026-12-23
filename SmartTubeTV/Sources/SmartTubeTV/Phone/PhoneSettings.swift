@@ -41,6 +41,7 @@ struct PhoneSettings: Encodable {
     let sections: [Section]
     let interface: Section
     let homeLook: Section
+    let topShelf: Section
     let sidebarLook: Section
     let homeRows: [LayoutRow]
     let sidebarEntries: [LayoutRow]
@@ -53,10 +54,13 @@ struct PhoneSettings: Encodable {
         interface = Section(PhoneSetting.interface, of: settings)
         sidebarLook = Section(PhoneSetting.sidebarLook, of: settings)
         homeLook = Section(PhoneSetting.homeLook(for: settings), of: settings)
+        topShelf = Section(PhoneSetting.topShelf(for: settings), of: settings)
         homeRows = settings.tvHomeLayout.rows
             .filter { $0.source.isListed(in: settings) }
             .map {
-                LayoutRow(id: $0.id, title: $0.name ?? $0.source.plainTitle, isOn: $0.isOn, isOwn: !$0.source.isBuiltIn)
+                LayoutRow(
+                    id: $0.id, title: settings.tvHomeLayout.plainTitle(of: $0.source), isOn: $0.isOn,
+                    isOwn: !$0.source.isBuiltIn)
             }
         let entries = settings.tvSidebarLayout.rows.map {
             LayoutRow(id: $0.id, title: AppSection($0.source).title, isOn: $0.isOn, isOwn: !$0.source.isBuiltIn)
@@ -82,16 +86,6 @@ private extension PhoneSettings.Section {
         title = section.title
         rows = section.settings.map {
             PhoneSettings.Row(id: $0.id, title: $0.title, value: $0.value(settings), options: $0.options)
-        }
-    }
-}
-
-private extension HomeRowSource {
-    var plainTitle: String {
-        switch self {
-        case .builtIn(let kind): String(localized: String.LocalizationValue(kind.title))
-        case .channel(_, let title), .playlist(_, let title): title
-        case .topic(let query, _, _): query
         }
     }
 }

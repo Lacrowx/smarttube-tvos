@@ -30,6 +30,7 @@ public final class TVHomeFeedViewModel {
             loadMissingOwnRows()
         }
     }
+    public var topShelf = TopShelfLayout() { didSet { if topShelf != oldValue { loadMissingOwnRows() } } }
     /// What Home leaves out in every row. The Shorts row goes with Hide Shorts.
     public var filter: FeedFilter { didSet { if filter != oldValue { filterDidChange(from: oldValue) } } }
     /// How old the videos in Recommended for You may be.
@@ -87,10 +88,10 @@ public final class TVHomeFeedViewModel {
     /// starts with these.
     private let localHistory: @MainActor () async -> [Video]
     let lookUpAIChannels: AIChannelStore.LookUp
-    private var hasAuthToken = false
+    private(set) var hasAuthToken = false
     private var authToken: String?
     /// The last load's signed-in requests failed (e.g. an expired token after the TV slept).
-    private var lastLoadFailed = false
+    private(set) var lastLoadFailed = false
     /// `sources` are the previous account's, until the first load for this one is there.
     private(set) var showsPreviousAccount = false
     var sources = Sources()
@@ -323,21 +324,7 @@ public final class TVHomeFeedViewModel {
     // MARK: - Composition
 
     func recompose() {
-        let rows = layout.rows.filter { $0.isOn && !(filter.hidesShorts && $0.source == .builtIn(.shorts)) }
-        feed = HomeFeedComposer.compose(
-            HomeFeedInput(
-                subscriptions: sources.subscriptions,
-                recommendations: sources.recommendations,
-                historyPickIDs: sources.historyPickIDs,
-                history: sources.history,
-                shorts: sources.shorts,
-                playlists: sources.playlists,
-                isSignedIn: hasAuthToken,
-                showFeatured: showFeatured,
-                rows: rows.map(\.source),
-                ownRowVideos: sources.ownRows.mapValues(\.videos),
-                recommendedAge: recommendedAge,
-                filter: filter))
+        feed = HomeFeedComposer.compose(feedInput)
     }
 
     // MARK: - Feed hiding ("Not interested", "Don't recommend channel")

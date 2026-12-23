@@ -64,6 +64,7 @@ extension AppSettings {
         case tvHomeLayout
         case tvHomeSeeAll
         case tvHomeGridColumns
+        case tvTopShelf
         case tvRecommendedAge
         case tvLiveRegion
         case tvSidebarLayout
@@ -135,7 +136,7 @@ extension AppSettings {
         surroundSound = c.safeDecode(Bool.self, forKey: .surroundSound, default: defaults.surroundSound)
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: defaults.tvDisplayMode)
         tvShowFeatured = c.safeDecode(Bool.self, forKey: .tvShowFeatured, default: defaults.tvShowFeatured)
-        tvHomeLayout = Self.homeLayout(in: c, of: decoder)
+        (tvHomeLayout, tvTopShelf) = Self.homeAndTopShelf(in: c, of: decoder)
         tvHomeSeeAll = c.safeDecode(HomeSeeAllPosition.self, forKey: .tvHomeSeeAll, default: defaults.tvHomeSeeAll)
         tvHomeGridColumns = Self.homeGridColumns(in: c, default: defaults.tvHomeGridColumns)
         tvRecommendedAge = c.safeDecode(
@@ -209,6 +210,17 @@ extension AppSettings {
             let names = try? legacy.decode([String].self, forKey: .tvHomeRows)
         else { return HomeLayout() }
         return HomeLayout(builtInRows: Set(names.compactMap(HomeRowKind.init)))
+    }
+
+    /// A row turned off on Home before there was a Top Shelf doesn't turn up there.
+    private static func homeAndTopShelf(
+        in container: KeyedDecodingContainer<CodingKeys>, of decoder: any Decoder
+    ) -> (home: HomeLayout, topShelf: TopShelfLayout) {
+        let home = homeLayout(in: container, of: decoder)
+        if let topShelf = try? container.decode(TopShelfLayout.self, forKey: .tvTopShelf) { return (home, topShelf) }
+        var topShelf = TopShelfLayout()
+        topShelf.rows.formIntersection(home.rows.filter(\.isOn).map(\.id))
+        return (home, topShelf)
     }
 
     /// A layout saved before the pinned entries could be grouped may have them mixed in.

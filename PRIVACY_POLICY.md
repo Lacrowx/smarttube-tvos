@@ -15,6 +15,10 @@ this project.
 
 Your settings, watch positions and other app data are stored on the device only. Deleting the app deletes them.
 
+The app also keeps a short list of videos for the Top Shelf of the Home Screen (titles, channels,
+thumbnail addresses and watch positions) in the Apple TV's keychain. It isn't synced to your other
+devices, and signing out takes your account's videos out of it.
+
 ## Services the app talks to directly
 
 To work, the app connects from your Apple TV straight to these third-party services. Their own

@@ -125,6 +125,7 @@ struct TVHomeView: View {
         .task(id: auth.accessToken) {
             vm.showFeatured = store.settings.tvShowFeatured
             vm.layout = store.settings.tvHomeLayout
+            vm.topShelf = store.settings.tvTopShelf
             vm.filter = filter
             vm.recommendedAge = store.settings.tvRecommendedAge
             vm.moreResolutionBadges = store.settings.moreResolutionBadges
@@ -138,6 +139,7 @@ struct TVHomeView: View {
         }
         .onChange(of: store.settings.tvShowFeatured) { _, show in vm.showFeatured = show }
         .onChange(of: store.settings.tvHomeLayout) { _, layout in vm.layout = layout }
+        .onChange(of: store.settings.tvTopShelf) { _, layout in vm.topShelf = layout }
         .onChange(of: filter) { _, filter in vm.filter = filter }
         .onChange(of: store.settings.tvRecommendedAge) { _, age in vm.recommendedAge = age }
         .onChange(of: store.settings.moreResolutionBadges) { _, more in vm.moreResolutionBadges = more }

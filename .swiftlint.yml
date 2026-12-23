@@ -5,6 +5,7 @@ included:
   - SmartTubeTV/Tests
   - SmartTubeApp/UITests
   - SmartTubeApp/SmartTube tvOS
+  - SmartTubeApp/TopShelf
 excluded:
   - SmartTubeCore/.build
   - SmartTubeTV/.build

@@ -17,6 +17,8 @@
 		AA1100000000000000001702 /* TVVideoPlaybackRegressionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1100000000000000001701 /* TVVideoPlaybackRegressionUITests.swift */; };
 		BE1E910C1C5E4CFBB7475AAE /* TVShortsDownNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8937147FE98F4B8490EB7D0A /* TVShortsDownNavigationUITests.swift */; };
 		TV00000000000000000000B02 /* TVVideoPlaybackBenchmarkUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = TV00000000000000000000B01 /* TVVideoPlaybackBenchmarkUITests.swift */; };
+		70FE1F000000000000000001 /* SmartTubeCore in Frameworks */ = {isa = PBXBuildFile; productRef = 70FE1F000000000000000002 /* SmartTubeCore */; };
+		70FE1F000000000000000003 /* TopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 70FE1F000000000000000004 /* TopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,9 +29,27 @@
 			remoteGlobalIDString = 67E6B67A2F9535CD00CD372F;
 			remoteInfo = "SmartTube tvOS";
 		};
+		70FE1F000000000000000005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CF958B49C3E80CFAE3F092E3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 70FE1F000000000000000006;
+			remoteInfo = TopShelf;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		70FE1F000000000000000007 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				70FE1F000000000000000003 /* TopShelf.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -45,15 +65,33 @@
 		AA1100000000000000001701 /* TVVideoPlaybackRegressionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVVideoPlaybackRegressionUITests.swift; sourceTree = "<group>"; };
 		B7482B081D440A26079AA9BC /* SmartTubeTV */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SmartTubeTV; path = ../SmartTubeTV; sourceTree = SOURCE_ROOT; };
 		TV00000000000000000000B01 /* TVVideoPlaybackBenchmarkUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVVideoPlaybackBenchmarkUITests.swift; sourceTree = "<group>"; };
+		70FE1F000000000000000004 /* TopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		70FE1F000000000000000008 /* SmartTubeCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SmartTubeCore; path = ../SmartTubeCore; sourceTree = SOURCE_ROOT; };
+		70FE1F000000000000000009 /* SmartTube-tvOS-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "SmartTube-tvOS-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		70FE1F00000000000000000A /* Exceptions for "TopShelf" folder in "TopShelf" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 70FE1F000000000000000006 /* TopShelf */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		67E6B67C2F9535CD00CD372F /* SmartTube tvOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "SmartTube tvOS";
+			sourceTree = "<group>";
+		};
+		70FE1F00000000000000000B /* TopShelf */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				70FE1F00000000000000000A /* Exceptions for "TopShelf" folder in "TopShelf" target */,
+			);
+			path = TopShelf;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -67,6 +105,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		70FE1F00000000000000000C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				70FE1F000000000000000001 /* SmartTubeCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -75,7 +121,9 @@
 			children = (
 				D1E07E1C2FBB3A95D6BDC0EF /* Packages */,
 				30B4BA37D4FD93516937E9D9 /* UITests */,
+				70FE1F000000000000000009 /* SmartTube-tvOS-Info.plist */,
 				67E6B67C2F9535CD00CD372F /* SmartTube tvOS */,
+				70FE1F00000000000000000B /* TopShelf */,
 				5EF0B6AF2643BF476B25C7C0 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -101,6 +149,7 @@
 			children = (
 				67E6B67B2F9535CD00CD372F /* SmartTube tvOS.app */,
 				1A2B3C4D5E6F1A2B3C4D5E61 /* SmartTubeTVUITests.xctest */,
+				70FE1F000000000000000004 /* TopShelf.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -109,6 +158,7 @@
 			isa = PBXGroup;
 			children = (
 				B7482B081D440A26079AA9BC /* SmartTubeTV */,
+				70FE1F000000000000000008 /* SmartTubeCore */,
 			);
 			name = Packages;
 			sourceTree = "<group>";
@@ -139,10 +189,12 @@
 				67E6B6772F9535CD00CD372F /* Sources */,
 				67E6B6782F9535CD00CD372F /* Frameworks */,
 				67E6B6792F9535CD00CD372F /* Resources */,
+				70FE1F000000000000000007 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				70FE1F00000000000000000D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				67E6B67C2F9535CD00CD372F /* SmartTube tvOS */,
@@ -154,6 +206,29 @@
 			productName = "SmartTube tvOS";
 			productReference = 67E6B67B2F9535CD00CD372F /* SmartTube tvOS.app */;
 			productType = "com.apple.product-type.application";
+		};
+		70FE1F000000000000000006 /* TopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 70FE1F00000000000000000E /* Build configuration list for PBXNativeTarget "TopShelf" */;
+			buildPhases = (
+				70FE1F00000000000000000F /* Sources */,
+				70FE1F00000000000000000C /* Frameworks */,
+				70FE1F000000000000000010 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				70FE1F00000000000000000B /* TopShelf */,
+			);
+			name = TopShelf;
+			packageProductDependencies = (
+				70FE1F000000000000000002 /* SmartTubeCore */,
+			);
+			productName = TopShelf;
+			productReference = 70FE1F000000000000000004 /* TopShelf.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -199,6 +274,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				644EA6428F48EF6B886E4B58 /* XCLocalSwiftPackageReference "../SmartTubeTV" */,
+				70FE1F000000000000000011 /* XCLocalSwiftPackageReference "../SmartTubeCore" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5EF0B6AF2643BF476B25C7C0 /* Products */;
@@ -207,12 +283,20 @@
 			targets = (
 				67E6B67A2F9535CD00CD372F /* SmartTube tvOS */,
 				1A2B3C4D5E6F1A2B3C4D5E64 /* SmartTubeTVUITests */,
+				70FE1F000000000000000006 /* TopShelf */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		67E6B6792F9535CD00CD372F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		70FE1F000000000000000010 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -245,6 +329,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		70FE1F00000000000000000F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -252,6 +343,11 @@
 			isa = PBXTargetDependency;
 			target = 67E6B67A2F9535CD00CD372F /* SmartTube tvOS */;
 			targetProxy = 1A2B3C4D5E6F1A2B3C4D5E69 /* PBXContainerItemProxy */;
+		};
+		70FE1F00000000000000000D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 70FE1F000000000000000006 /* TopShelf */;
+			targetProxy = 70FE1F000000000000000005 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -386,6 +482,7 @@
 					"$(inherited)",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "SmartTube-tvOS-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = SmartTube;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
@@ -424,6 +521,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "SmartTube-tvOS-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = SmartTube;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
@@ -508,6 +606,63 @@
 			};
 			name = Release;
 		};
+		70FE1F000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TopShelf/TopShelf.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = SmartTube;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.lacrowx.smarttube.topshelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 27.0;
+			};
+			name = Debug;
+		};
+		70FE1F000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = TopShelf/TopShelf.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = SmartTube;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.lacrowx.smarttube.topshelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 27.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -538,12 +693,25 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		70FE1F00000000000000000E /* Build configuration list for PBXNativeTarget "TopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				70FE1F000000000000000012 /* Debug */,
+				70FE1F000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
 		644EA6428F48EF6B886E4B58 /* XCLocalSwiftPackageReference "../SmartTubeTV" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../SmartTubeTV;
+		};
+		70FE1F000000000000000011 /* XCLocalSwiftPackageReference "../SmartTubeCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../SmartTubeCore;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -552,6 +720,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 644EA6428F48EF6B886E4B58 /* XCLocalSwiftPackageReference "../SmartTubeTV" */;
 			productName = SmartTubeTV;
+		};
+		70FE1F000000000000000002 /* SmartTubeCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 70FE1F000000000000000011 /* XCLocalSwiftPackageReference "../SmartTubeCore" */;
+			productName = SmartTubeCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

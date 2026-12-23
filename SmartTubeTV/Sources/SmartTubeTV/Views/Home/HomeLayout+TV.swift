@@ -13,6 +13,15 @@ extension HomeRowSource {
         }
     }
 
+    /// `title` where there is no `Text`: on the phone page and in the Top Shelf.
+    var plainTitle: String {
+        switch self {
+        case .builtIn(let kind): return String(localized: String.LocalizationValue(kind.title))
+        case .channel(_, let title), .playlist(_, let title): return title
+        case .topic(let query, _, _): return query
+        }
+    }
+
     var symbol: String {
         switch self {
         case .builtIn(.continueWatching): return AppSymbol.clock
@@ -29,6 +38,10 @@ extension HomeRowSource {
 extension HomeLayout {
     func title(of source: HomeRowSource) -> Text {
         rows.first { $0.id == source.id }?.title ?? source.title
+    }
+
+    func plainTitle(of source: HomeRowSource) -> String {
+        rows.first { $0.id == source.id }?.name ?? source.plainTitle
     }
 }
 
