@@ -69,6 +69,33 @@ struct DisplaySwitchTests {
         #expect(!vm.isPlaying)
     }
 
+    @Test("A stream that fails while the TV switches is loaded again once the switch ends")
+    func failsMeanwhile() async {
+        weak var player: PlaybackViewModel?
+        let scripted = ScriptedPlayer(
+            items: [], passing: [PlaybackTuning.displaySwitchPollInterval],
+            displaySwitch: DisplaySwitch(isPending: { _ in
+                guard let player, player.itemFailedBeforeStart == nil else { return false }
+                NotificationCenter.default.post(
+                    name: AVPlayerItem.failedToPlayToEndTimeNotification, object: player.player.currentItem)
+                return true
+            }))
+        let vm = scripted.vm
+        player = vm
+        vm.setupPlaybackFailureObservers()
+        let video = PlaybackFixtures.video("v")
+        vm.currentVideo = video
+        let item = AVPlayerItem(asset: AVMutableComposition())
+        vm.player.replaceCurrentItem(with: item)
+        await vm.didStartPlayback(
+            item, video: video, info: PlaybackFixtures.streamlessInfo(video.id, from: "iOS"),
+            route: PlaybackRoute(.regular(hls: true)))
+
+        #expect(vm.session.exhaustiveRetryTask != nil)
+        #expect(vm.itemFailedBeforeStart == nil)
+        vm.close()
+    }
+
     @Test("A request is pending until the TV has had time to report its switch and has ended it")
     func request() {
         let now = ContinuousClock.now

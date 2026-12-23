@@ -40,17 +40,18 @@ extension PlaybackViewModel {
         if load.startsPaused {
             load.startsPaused = false
             load.isPlaying = false
-            playingItem = player.currentItem
         } else {
             player.rate = Float(effectivePlaybackSpeed)
             load.isPlaying = true
         }
+        playingItem = player.currentItem
         updateNowPlayingInfo()
         // Only reschedule the auto-hide timer when controls are already visible: an
         // unconditional call would cancel a timer a tap during loading started.
         if controlsVisible { scheduleControlsHide() }
         launchPhase2(for: load, info: info)
         noteBlockLosses(of: load)
+        recoverFromFailureBeforeStart()
         return true
     }
 

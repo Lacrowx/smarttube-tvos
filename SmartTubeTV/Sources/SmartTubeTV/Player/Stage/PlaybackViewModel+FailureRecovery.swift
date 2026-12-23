@@ -28,6 +28,7 @@ extension PlaybackViewModel {
             for await note in failures {
                 guard let self, !Task.isCancelled else { return }
                 guard let item = note.object as? AVPlayerItem else { continue }
+                if item === self.player.currentItem, item !== self.playingItem { self.itemFailedBeforeStart = item }
                 let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
                 self.recoverFromPlaybackFailure(of: item, error: error, trigger: "failed to play to end")
             }
@@ -51,6 +52,14 @@ extension PlaybackViewModel {
                     of: item, error: item.error, trigger: "item failed", wasPlaying: self.isPlaying)
             }
         }
+    }
+
+    /// Recovers the item just started, if its stream had failed before.
+    func recoverFromFailureBeforeStart() {
+        guard let item = itemFailedBeforeStart, item === playingItem else { return }
+        itemFailedBeforeStart = nil
+        recoverFromPlaybackFailure(
+            of: item, error: item.error, trigger: "failed before the start", wasPlaying: isPlaying)
     }
 
     /// The player's item, if it has failed.

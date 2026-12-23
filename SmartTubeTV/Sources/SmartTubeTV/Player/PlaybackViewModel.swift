@@ -51,6 +51,8 @@ public final class PlaybackViewModel {
     /// The last item seen playing, or ready in place of a paused one, so a mid-play failure is told
     /// apart from a stream that never started (whose failure the loading code handles).
     @ObservationIgnored weak var playingItem: AVPlayerItem?
+    /// The item whose stream failed before it was started, e.g. while the TV switched its mode. AVPlayer says so once.
+    @ObservationIgnored weak var itemFailedBeforeStart: AVPlayerItem?
     /// Tests only: stands in for the TV sign-in's prepared formats, which in the app need YouTube's
     /// player script (to solve `n`) and the CDN. Nil in the app.
     @ObservationIgnored var tvSignInFormatsForTesting: ((String) async -> PlayerInfo?)?
