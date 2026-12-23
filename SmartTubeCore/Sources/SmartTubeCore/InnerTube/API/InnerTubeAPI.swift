@@ -39,6 +39,8 @@ public actor InnerTubeAPI {
     let ipv4Session: URLSession?
     /// Until then `/player` goes over IPv4 first: IPv6 was bot-checked and IPv4 was not.
     var ipv4PreferredUntil: Date?
+    /// When YouTube last served a player request over IPv4.
+    var ipv4ServedAt: Date?
     /// Until then `/player` isn't asked again over IPv4: IPv4 was bot-checked or unreachable too.
     var ipv4SkippedUntil: Date?
     /// Whether the network has an IPv6 route; without one a request already went over IPv4.
@@ -140,6 +142,7 @@ public actor InnerTubeAPI {
         playerSession = nil
         networkChanges += 1
         ipv4PreferredUntil = nil
+        ipv4ServedAt = nil
         ipv4SkippedUntil = nil
         tubeLog.notice("visitorData cleared — network path changed (VPN/WiFi transition)")
     }

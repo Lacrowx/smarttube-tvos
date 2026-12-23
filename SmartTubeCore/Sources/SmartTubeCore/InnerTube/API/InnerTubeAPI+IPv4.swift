@@ -20,6 +20,8 @@ extension InnerTubeAPI {
     /// How long `/player` isn't retried over IPv4 after IPv4 failed too: every retry is one
     /// more request from a refused network, or a wait for a connection that doesn't come.
     static let ipv4SkipInterval: TimeInterval = 30 * 60
+    /// How long after an answer over IPv4 a refusal there is taken as the one client's, not the network's.
+    static let ipv4ServedInterval: TimeInterval = 60
 
     /// Sends `send`'s request: over IPv4 inside `withIPv4Fallback`'s second try.
     func transportData(for request: URLRequest) async throws -> (Data, URLResponse) {
@@ -49,8 +51,13 @@ extension InnerTubeAPI {
     func withIPv4Fallback(_ request: () async throws -> PlayerInfo) async throws -> PlayerInfo {
         if let until = ipv4PreferredUntil, until > Date(), await canSendOverIPv4() {
             do {
-                return try await Self.$sendsOverIPv4.withValue(true) { try await request() }
+                let info = try await Self.$sendsOverIPv4.withValue(true) { try await request() }
+                ipv4ServedAt = Date()
+                return info
             } catch APIError.ipBlocked(let reason) {
+                if let ipv4ServedAt, Date().timeIntervalSince(ipv4ServedAt) < Self.ipv4ServedInterval {
+                    throw APIError.ipBlocked(reason)
+                }
                 tubeLog.error("/player bot-checked over IPv4 as well — asking over IPv6 first again")
                 ipv4PreferredUntil = nil
                 skipIPv4()
@@ -93,6 +100,7 @@ extension InnerTubeAPI {
     private func preferIPv4() {
         tubeLog.notice("/player served over IPv4 — asking there first for \(Int(Self.ipv4PreferenceInterval / 60)) min")
         ipv4PreferredUntil = Date().addingTimeInterval(Self.ipv4PreferenceInterval)
+        ipv4ServedAt = Date()
     }
 
     private func skipIPv4() {

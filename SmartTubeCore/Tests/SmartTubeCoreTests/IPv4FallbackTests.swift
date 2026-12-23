@@ -155,6 +155,17 @@ struct IPv4FallbackTests {
         #expect(await api.playerRequestsUseIPv4() == false)
     }
 
+    @Test("One client refused over IPv4 right after another was served: the others go on asking there")
+    func oneClientRefusedOverIPv4() async throws {
+        let api = makeAPI(ipv6: .botCheck, ipv4: .served)
+        _ = try await api.fetchPlayerInfo(videoId: "v", client: .iOS)
+
+        IPv4StubURLProtocol.answerValue = .botCheck
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v", client: .android) }
+        #expect(await api.playerRequestsUseIPv4())
+        #expect(IPv6StubURLProtocol.requests == 1)
+    }
+
     @Test("Served over IPv6: IPv4 is never asked")
     func servedOverIPv6() async throws {
         let api = makeAPI(ipv6: .served, ipv4: .served)
