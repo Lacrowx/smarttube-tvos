@@ -188,11 +188,11 @@ struct IPv4FallbackTests {
     }
 }
 
-@Suite("IPv4 relay CONNECT header")
-struct IPv4RelayHeaderTests {
+@Suite("Relay CONNECT header")
+struct ConnectRelayHeaderTests {
 
-    private func target(_ header: String) -> IPv4Relay.ConnectHeader {
-        IPv4Relay.connectTarget(Array(header.utf8))
+    private func target(_ header: String) -> ConnectRelay.ConnectHeader {
+        ConnectRelay.connectTarget(Array(header.utf8))
     }
 
     @Test("A CONNECT to a YouTube host is relayed")
@@ -222,12 +222,12 @@ struct IPv4RelayHeaderTests {
     }
 }
 
-@Suite("IPv4 relay sessions")
-struct IPv4RelaySessionTests {
+@Suite("Relay sessions")
+struct ConnectRelaySessionTests {
 
     @Test("A request that starts after another one reset the relay fails, without a crash")
     func requestAfterReset() async throws {
-        let relay = IPv4Relay()
+        let relay = ConnectRelay(ipv4Only: true)
         let session = try #require(await relay.session(configuration: .ephemeral))
         relay.reset()
 

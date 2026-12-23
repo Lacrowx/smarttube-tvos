@@ -12,7 +12,7 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 
 extension InnerTubeAPI {
 
-    /// Set while a request should go out over IPv4 (`IPv4Relay`).
+    /// Set while a request should go out over IPv4 (`ConnectRelay`).
     @TaskLocal static var sendsOverIPv4 = false
 
     /// How long `/player` keeps going over IPv4 first after IPv6 was bot-checked.

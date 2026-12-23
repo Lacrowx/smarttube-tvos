@@ -22,8 +22,11 @@ enum MediaConnections: Sendable {
 /// probes, the speed test, and the segments it passes on to AVPlayer. What AVPlayer loads itself doesn't pass here.
 protocol MediaHTTP: Sendable {
     func data(for request: URLRequest, over connections: MediaConnections) async throws -> (Data, URLResponse)
-    /// Over `MediaConnections.shared` or `.ipv4`, with the body while it arrives.
+    /// The response with its body while it arrives: over IPv4, or as the system chooses. A request with a body
+    /// goes over TCP.
     func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse
+    /// Has the next segment of a SABR stream come over a new connection.
+    func renewSABRConnection(overIPv4: Bool)
 }
 
 struct URLSessionMediaHTTP: MediaHTTP {
@@ -44,7 +47,7 @@ struct URLSessionMediaHTTP: MediaHTTP {
             let response = try await stream(request, overIPv4: true)
             return (try await response.body.reduce(into: Data()) { $0.append($1) }, response.head)
         case .freshIPv4:
-            let relay = IPv4Relay()
+            let relay = ConnectRelay(ipv4Only: true)
             defer { relay.reset() }
             guard let session = await relay.session(configuration: .ephemeral) else {
                 throw URLError(.cannotConnectToHost)
@@ -54,18 +57,32 @@ struct URLSessionMediaHTTP: MediaHTTP {
     }
 
     func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse {
-        guard overIPv4 else { return try await URLSession.shared.streamedResponse(for: request) }
+        guard let relay = Self.relay(for: request, overIPv4: overIPv4) else {
+            return try await URLSession.shared.streamedResponse(for: request)
+        }
         do {
-            return try await Self.relayed(request)
+            return try await Self.response(to: request, through: relay)
         } catch let error where !Task.isCancelled && (error as? URLError)?.code != .timedOut {
             // The relay may have lost its listener while the app was suspended.
-            IPv4Relay.streams.reset()
-            return try await Self.relayed(request)
+            relay.reset()
+            return try await Self.response(to: request, through: relay)
         }
     }
 
-    private static func relayed(_ request: URLRequest) async throws -> StreamedResponse {
-        guard let session = await IPv4Relay.streams.session(configuration: .ephemeral) else {
+    func renewSABRConnection(overIPv4: Bool) { (overIPv4 ? ConnectRelay.ipv4Streams : .streams).reset() }
+
+    /// What `request` has to go through, nil when the system's own connections do. A SABR stream sends a few
+    /// kilobytes for each segment: over HTTP/3 that ends in packets too large for some lines (DSL), and the
+    /// connection hangs.
+    static func relay(for request: URLRequest, overIPv4: Bool) -> ConnectRelay? {
+        if overIPv4 { return .ipv4Streams }
+        return request.httpBody == nil ? nil : .streams
+    }
+
+    private static func response(
+        to request: URLRequest, through relay: ConnectRelay
+    ) async throws -> StreamedResponse {
+        guard let session = await relay.session(configuration: .ephemeral) else {
             throw URLError(.cannotConnectToHost)
         }
         return try await session.streamedResponse(for: request)

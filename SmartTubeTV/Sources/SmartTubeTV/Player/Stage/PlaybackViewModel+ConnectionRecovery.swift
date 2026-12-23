@@ -55,12 +55,17 @@ extension PlaybackViewModel {
     /// Only the VP9/AV1/H.264 streams up to 4K, also those a local server passes on (as the bytes arrive, so the
     /// item's speed is still the connection's); not live streams.
     var watchesConnectionSpeed: Bool {
-        (playsSeparateFiles(session) || session.stream?.hls?.servedPlaylist != nil)
+        (playsSeparateFiles(session) || playsSABR(session) || session.stream?.hls?.servedPlaylist != nil)
             && playerInfo?.video.isLive != true
     }
 
     private func playsSeparateFiles(_ load: PlaybackSession) -> Bool {
         load.route?.isAV1 == true || load.route?.isLocallyServed == true
+    }
+
+    private func playsSABR(_ load: PlaybackSession) -> Bool {
+        if case .sabr = load.route?.stream { return true }
+        return false
     }
 
     /// Reloads the load's video when its `item`'s next `reading` shows that the connection got stuck.
@@ -70,6 +75,11 @@ extension PlaybackViewModel {
         guard connectionWatch.detector.isStuckSlow(after: reading) else { return }
         connectionWatch.attempts += 1
         connectionWatch.lastAttempt = now
+        if playsSABR(load) {
+            load.logStep("[recovery] \(load.video.id) stuck slow — going on over a new connection")
+            environment.http.renewSABRConnection(overIPv4: load.stream?.loadsOverIPv4 == true)
+            return
+        }
         // Cancelled like any other retry when another video loads or the player closes.
         load.run(.retry) { await self.reloadFromMirror(for: load, item: item) }
     }

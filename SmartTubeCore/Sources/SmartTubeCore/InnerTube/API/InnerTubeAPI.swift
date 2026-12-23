@@ -35,7 +35,7 @@ public actor InnerTubeAPI {
     // MARK: - IPv4 for bot-checked player requests (InnerTubeAPI+IPv4.swift)
 
     /// Gives the IPv4 session in the app; nil in tests, which set `ipv4Session` instead.
-    let ipv4Relay: IPv4Relay?
+    let ipv4Relay: ConnectRelay?
     let ipv4Session: URLSession?
     /// Until then `/player` goes over IPv4 first: IPv6 was bot-checked and IPv4 was not.
     var ipv4PreferredUntil: Date?
@@ -88,7 +88,7 @@ public actor InnerTubeAPI {
         // Offline: fail at once with an error instead of waiting out the resource timeout.
         config.waitsForConnectivity = false
         self.session = URLSession(configuration: config)
-        self.ipv4Relay = IPv4Relay()
+        self.ipv4Relay = ConnectRelay(ipv4Only: true)
         self.ipv4Session = nil
         self.homepage = .shared
         self.authToken = authToken

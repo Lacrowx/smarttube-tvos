@@ -187,7 +187,7 @@ extension PlaybackCheck {
         /// is refused for about 1.5 s, so a 403 is retried for a few seconds first.
         /// - Parameter overIPv4: for a URL that plays only there (`InnerTubeAPI.playsOnlyOverIPv4`).
         public static func measureDownload(_ url: URL, overIPv4: Bool = false) async -> Download {
-            let relay = IPv4Relay()
+            let relay = ConnectRelay(ipv4Only: true)
             defer { relay.reset() }
             let relayed = overIPv4 ? await relay.session(configuration: .ephemeral) : nil
             let session = relayed ?? RelaySession(URLSession(configuration: .ephemeral))

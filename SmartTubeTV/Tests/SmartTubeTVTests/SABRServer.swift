@@ -50,6 +50,11 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
         throw URLError(.unsupportedURL)
     }
 
+    /// How often a new connection was asked for.
+    var renewals: Int { lock.withLock { renewed } }
+    private var renewed = 0
+    func renewSABRConnection(overIPv4: Bool) { lock.withLock { renewed += 1 } }
+
     func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse {
         guard request.httpBody != nil else { return try await files.stream(request, overIPv4: overIPv4) }
         guard let url = request.url, let asked = request.httpBody.flatMap(ProtobufMessage.init),

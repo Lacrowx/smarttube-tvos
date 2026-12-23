@@ -2,7 +2,7 @@ import Foundation
 import Network
 import os
 
-private let relayLog = Logger(subsystem: appSubsystem, category: "IPv4Relay")
+private let relayLog = Logger(subsystem: appSubsystem, category: "ConnectRelay")
 
 /// A session through the relay, closed once the relay and every request using it let go of it:
 /// starting a request on a closed URLSession crashes the app.
@@ -22,18 +22,18 @@ public final class RelaySession: Sendable {
     }
 }
 
-/// A loopback HTTP `CONNECT` proxy that dials out over IPv4 only.
-///
-/// URLSession can't be told which IP version to use. A session that goes through this relay
-/// (`session()`) reaches YouTube over IPv4, while every other request keeps the system's
-/// choice, which on a dual-stack network is usually IPv6. Only YouTube's hosts are relayed.
-public final class IPv4Relay: @unchecked Sendable {
+/// A loopback HTTP `CONNECT` proxy for what URLSession can't be told: to use IPv4 only, or to stay off HTTP/3.
+/// A session that goes through it (`session()`) reaches YouTube over TCP, while every other request keeps the
+/// system's choice. Only YouTube's hosts are relayed.
+public final class ConnectRelay: @unchecked Sendable {
 
     /// For the stream servers, where a connection that breaks must not take player requests with it.
-    public static let streams = IPv4Relay()
+    public static let streams = ConnectRelay(ipv4Only: false)
+    public static let ipv4Streams = ConnectRelay(ipv4Only: true)
 
     static let allowedHostSuffixes = [".youtube.com", ".googleapis.com", ".googlevideo.com"]
 
+    private let ipv4Only: Bool
     private let lock = NSLock()
     private var listener: NWListener?
     private var relaySession: RelaySession?
@@ -41,7 +41,7 @@ public final class IPv4Relay: @unchecked Sendable {
     private var starting: Task<RelaySession?, Never>?
 
     /// A relay of its own, for connections no other request shares; `reset` it once done.
-    public init() {}
+    public init(ipv4Only: Bool) { self.ipv4Only = ipv4Only }
 
     /// A session whose requests go through the relay, started on first use and again after
     /// the listener died (`reset`). Nil when the relay can't listen.
@@ -90,7 +90,7 @@ public final class IPv4Relay: @unchecked Sendable {
         let parameters = NWParameters.tcp
         parameters.requiredInterfaceType = .loopback
         guard let listener = try? NWListener(using: parameters, on: .any) else { return nil }
-        listener.newConnectionHandler = { connection in Self.accept(connection) }
+        listener.newConnectionHandler = { [ipv4Only] connection in Self.accept(connection, ipv4Only: ipv4Only) }
         listener.stateUpdateHandler = { [weak self, weak listener] state in
             relayLog.notice("relay listener: \(String(describing: state), privacy: .public)")
             guard let listener else { return }
@@ -126,31 +126,36 @@ public final class IPv4Relay: @unchecked Sendable {
 
     // MARK: Relaying
 
-    private static func accept(_ client: NWConnection) {
+    private static func accept(_ client: NWConnection, ipv4Only: Bool) {
         client.start(queue: .global(qos: .userInitiated))
-        receiveHeader(from: client, buffer: [])
+        receiveHeader(from: client, buffer: []) { connect(client, to: $0, port: $1, ipv4Only: ipv4Only) }
     }
 
     /// Reads until the `CONNECT` header is complete (it may arrive in more than one piece).
-    private static func receiveHeader(from client: NWConnection, buffer: [UInt8]) {
+    private static func receiveHeader(
+        from client: NWConnection, buffer: [UInt8],
+        connect: @escaping @Sendable (_ host: String, _ port: UInt16) -> Void
+    ) {
         let limit = LoopbackHTTPRequest.maximumHeaderBytes
         client.receive(minimumIncompleteLength: 1, maximumLength: limit) { data, _, done, error in
             let bytes = buffer + (data.map { [UInt8]($0) } ?? [])
             switch connectTarget(bytes) {
             case .target(let host, let port):
-                connect(client, to: host, port: port)
+                connect(host, port)
             case .incomplete where !done && error == nil:
-                receiveHeader(from: client, buffer: bytes)
+                receiveHeader(from: client, buffer: bytes, connect: connect)
             default:
                 reply("HTTP/1.1 403 Forbidden\r\n\r\n", to: client, thenClose: true)
             }
         }
     }
 
-    private static func connect(_ client: NWConnection, to host: String, port: UInt16) {
+    private static func connect(
+        _ client: NWConnection, to host: String, port: UInt16, ipv4Only: Bool
+    ) {
         let parameters = NWParameters.tcp
         if let ip = parameters.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options {
-            ip.version = .v4
+            ip.version = ipv4Only ? .v4 : .any
         }
         guard let port = NWEndpoint.Port(rawValue: port) else {
             reply("HTTP/1.1 400 Bad Request\r\n\r\n", to: client, thenClose: true)
@@ -165,9 +170,9 @@ public final class IPv4Relay: @unchecked Sendable {
                 pipe(from: client, to: upstream)
                 pipe(from: upstream, to: client)
             case .waiting(let error), .failed(let error):
-                // `.waiting`: no IPv4 route; the request fails rather than waits.
+                // `.waiting`: no route; the request fails rather than waits.
                 upstream.stateUpdateHandler = nil
-                relayLog.error("\(host, privacy: .public) over IPv4: \(error.localizedDescription, privacy: .public)")
+                relayLog.error("\(host, privacy: .public): \(error.localizedDescription, privacy: .public)")
                 upstream.cancel()
                 reply("HTTP/1.1 502 Bad Gateway\r\n\r\n", to: client, thenClose: true)
             default:

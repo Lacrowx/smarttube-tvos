@@ -174,6 +174,8 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
         return (body, response)
     }
 
+    func renewSABRConnection(overIPv4: Bool) {}
+
     /// Sends the body, or the part of it the request asks for, in two pieces.
     func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse {
         guard let url = request.url else { throw URLError(.badURL) }
