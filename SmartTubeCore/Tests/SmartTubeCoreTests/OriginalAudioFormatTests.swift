@@ -52,6 +52,8 @@ struct OriginalAudioFormatTests {
     @Test func languageComesFromTheTrackID() {
         #expect(PlayerAnswer.audioLanguage(JSONNode(["audioTrack": ["id": "en-US.4"]])) == "en-US")
         #expect(PlayerAnswer.audioLanguage(JSONNode(["audioTrack": ["id": "de.10"]])) == "de")
+        // AVFoundation names the track "he" as well.
+        #expect(PlayerAnswer.audioLanguage(JSONNode(["audioTrack": ["id": "iw.3"]])) == "he")
         #expect(PlayerAnswer.audioLanguage(JSONNode(["mimeType": "audio/mp4"])) == nil)
     }
 

@@ -113,7 +113,8 @@ struct PlayerAnswer {
             || format["xtags"].decodedProtobuf?.contains("descriptive") == true
         guard !isAudioDescription, let code = track["id"].string?.prefix(while: { $0 != "." }), !code.isEmpty
         else { return nil }
-        return String(code)
+        // YouTube still uses Hebrew's old code; AVFoundation names the same track "he".
+        return code == "iw" ? "he" : String(code)
     }
 
     // MARK: - Captions
