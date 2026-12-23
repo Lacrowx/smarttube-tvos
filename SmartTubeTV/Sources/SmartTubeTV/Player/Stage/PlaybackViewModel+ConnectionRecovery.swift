@@ -111,7 +111,7 @@ extension PlaybackViewModel {
         let hold = beginPositionHold()
         defer { load.endPositionHold(hold) }
         if await tryTVPreferredCodecPlayback(for: load) { return }
-        await reloadInPlace(for: load, originalError: nil)
+        await reloadInPlace(for: load)
     }
 
     /// A media file of the stream playing now, on the server it comes from.

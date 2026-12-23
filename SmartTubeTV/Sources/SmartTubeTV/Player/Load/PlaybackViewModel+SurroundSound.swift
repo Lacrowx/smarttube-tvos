@@ -41,7 +41,7 @@ extension PlaybackViewModel {
     func trySurroundSound(
         for load: PlaybackSession, beside regular: PlayerInfo?, order: [AppSettings.TVVideoCodec]
     ) async -> Bool {
-        guard !load.refusesSurroundSound else { return false }
+        guard !load.failures.refusesSurroundSound else { return false }
         let fetch = load.surroundSoundFetch ?? (asksForSurroundSound ? surroundSoundFetch(for: load) : nil)
         load.surroundSoundFetch = fetch
         guard let fetch, case .surround(let info)? = await inTime(fetch, for: load), !Task.isCancelled

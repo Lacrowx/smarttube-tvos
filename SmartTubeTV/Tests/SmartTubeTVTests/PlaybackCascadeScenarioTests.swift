@@ -176,7 +176,7 @@ extension CurrentQueueStoreSharedSuites {
             let video = PlaybackFixtures.video(videoId)
             vm.currentVideo = video
 
-            await vm.exhaustiveRetry(video: video, originalError: nil)
+            await vm.tryBackupStages()
 
             #expect(await api.requests == ["VisionOS \(videoId)", "TVSignIn \(videoId)"])
             #expect(await cache.pausedForNetworkBlock)
@@ -192,7 +192,7 @@ extension CurrentQueueStoreSharedSuites {
             vm.currentVideo = video
             vm.session.answerSource = .iOS
 
-            await vm.exhaustiveRetry(video: video, originalError: nil)
+            await vm.tryBackupStages()
 
             #expect(await api.requests == FallbackCascade.sources.map(request))
             guard case .unavailable = vm.error as? APIError else {

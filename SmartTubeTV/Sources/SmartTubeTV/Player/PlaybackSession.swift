@@ -116,7 +116,7 @@ final class PlaybackSession {
     var timeline = LoadTimeline()
 
     @ObservationIgnored var startLatency = StartLatency()
-    /// Fallback passes run (0 = no retry yet), set by `exhaustiveRetry`.
+    /// Fallback passes run (0 = no retry yet), set by `askOtherClients`.
     @ObservationIgnored var retryAttempts = 0
     /// The last video stream URL handed to AVPlayer (primary or fallback).
     @ObservationIgnored var lastAttemptedStreamURL: URL?
@@ -194,19 +194,10 @@ final class PlaybackSession {
     @ObservationIgnored var stoppedBySuspend = false
     /// The video was paused when its item was given up for a new one: the new one stays paused.
     @ObservationIgnored var startsPaused = false
-    /// The clients whose stream failed mid-play once; a second failure puts the client in
-    /// `refusedSources`.
-    @ObservationIgnored var sourcesFailedMidPlay: Set<FallbackSource> = []
-    /// The clients whose files the CDN kept refusing mid-play, even after a reload with fresh
-    /// URLs, or whose request YouTube refused: this load asks the others.
-    @ObservationIgnored var refusedSources: Set<FallbackSource> = []
+    /// What failed so far, for the load's reloads.
+    @ObservationIgnored var failures = LoadFailures()
     /// How far the clients were asked for a SABR stream.
     @ObservationIgnored var sabr = SABRProgress()
-    /// Whose surround sound failed mid-play once; a second failure sets `refusesSurroundSound`.
-    @ObservationIgnored var surroundSoundFailedFrom: SurroundSoundSource?
-    /// The video's surround sound kept failing mid-play, even after a reload: the reloads of this
-    /// load play its stereo streams.
-    @ObservationIgnored var refusesSurroundSound = false
     /// The video's item while the audio-only item plays, to go back to.
     @ObservationIgnored var videoItemBeforeAudioOnly: AVPlayerItem?
 

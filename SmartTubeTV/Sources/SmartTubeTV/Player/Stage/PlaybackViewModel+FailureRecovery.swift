@@ -95,7 +95,10 @@ extension PlaybackViewModel {
             return
         }
         let route = load.route
-        noteMidPlayFailure(of: route, in: load)
+        let isSound = (load.stream?.helper as? TrackServer)?.soundFailedLast == true
+        if let refused = load.failures.noteMidPlay(route, isSound: isSound) {
+            load.logStep("[recovery] \(refused) refused again — the reload does without")
+        }
         load.logStep("\(failure) reloading where it stopped")
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
@@ -104,52 +107,9 @@ extension PlaybackViewModel {
         load.startLatency.startedAt = Date()
         load.run(.retry) { [weak self] in
             guard let self else { return }
-            await self.reloadAfterFailure(of: route, for: load, error: error)
+            await self.reloadInPlace(for: load, trying: LoadStage.reload(after: route))
             load.endPositionHold(hold)
         }
-    }
-
-    private func reloadAfterFailure(of route: PlaybackRoute?, for load: PlaybackSession, error: Error?) async {
-        await prepareReload(of: load)
-        guard !Task.isCancelled else { return }
-        if case .sabr = route?.stream {
-            if await playSABRFirst(for: load) { return }
-            if hasAuthToken, await preloadCache.isPausedForNetworkBlock, await playOnBlockedNetwork(load) { return }
-        }
-        guard !Task.isCancelled else { return }
-        // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality. They
-        // play VisionOS's answer, unless the network is blocked.
-        if !load.refusedSources.contains(.visionOS) || load.signedInWithoutHLS,
-            await tryTVPreferredCodecPlayback(for: load)
-        {
-            return
-        }
-        await exhaustiveRetry(for: load, originalError: error)
-    }
-
-    /// A client's stream failing again after a reload with fresh URLs is refused for the rest of
-    /// the load: some videos' files are refused for a while, and another client's may play. So is
-    /// the video's surround sound, whose stereo streams play then.
-    private func noteMidPlayFailure(of route: PlaybackRoute?, in load: PlaybackSession) {
-        if route?.playsSurroundSound == true { return noteSurroundSoundFailure(from: .tvSignIn, in: load) }
-        if case .sabr(let source, let sound) = route?.stream {
-            if let sound, (load.stream?.helper as? TrackServer)?.soundFailedLast == true {
-                return noteSurroundSoundFailure(from: sound, in: load)
-            }
-            load.sabr.failedMidPlay.insert(source)
-        }
-        guard let source = route?.answeringSource else { return }
-        if load.sourcesFailedMidPlay.insert(source).inserted { return }
-        load.refusedSources.insert(source)
-        load.logStep("[recovery] \(source.profile.name) refused again — the reload asks another source")
-    }
-
-    private func noteSurroundSoundFailure(from source: SurroundSoundSource, in load: PlaybackSession) {
-        if load.surroundSoundFailedFrom != nil {
-            load.refusesSurroundSound = true
-            load.logStep("[recovery] surround sound refused again — the reload plays stereo")
-        }
-        load.surroundSoundFailedFrom = source
     }
 
     /// One error-log entry for the device log: status, domain, comment, server and itag.

@@ -78,9 +78,7 @@ extension PlaybackViewModel {
     var likeDislike: LikeDislikeController { session.likeDislike }
     func updateEndScreen(at time: TimeInterval) { session.updateEndScreen(at: time) }
 
-    func exhaustiveRetry(video: Video, originalError: Error?) async {
-        await exhaustiveRetry(for: session, originalError: originalError)
-    }
+    func tryBackupStages() async { await tryStages(LoadStage.backup, for: session) }
 
     func recoverIfStuckSlow(
         after reading: ThroughputDropDetector.Reading, of item: AVPlayerItem, for video: Video, now: Date

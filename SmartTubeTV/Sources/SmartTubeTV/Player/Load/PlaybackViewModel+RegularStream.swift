@@ -53,7 +53,7 @@ extension PlaybackViewModel {
             if awaitsQualityRamp(item) { rampQuality(of: item, for: load) }
         case .failed, .timedOut:
             logFailure(outcome, label: label, in: load)
-            reloadAfterPrimaryFailure(of: load, error: outcome.error)
+            load.run(.retry) { await self.reloadInPlace(for: load) }
         case .superseded:
             break
         }
@@ -72,11 +72,5 @@ extension PlaybackViewModel {
             playerLog.notice(
                 "[fast-start] ABR ramp → \(height.map { "\($0)p" } ?? "Auto (unconstrained)") + buffer unconstrained")
         }
-    }
-
-    /// The regular path's item failed or never became ready: reload the video with fresh
-    /// URLs where it stopped.
-    func reloadAfterPrimaryFailure(of load: PlaybackSession, error: Error?) {
-        load.run(.retry) { await self.reloadInPlace(for: load, originalError: error) }
     }
 }

@@ -7,29 +7,15 @@ private typealias VideoFormat = SmartTubeCore.VideoFormat
 
 private let playerLog = AppLogger(category: "Player")
 
-// MARK: - Exhaustive Playback Retry
+// MARK: - The other clients
 
 extension PlaybackViewModel {
 
-    // MARK: - Entry Points
-
-    /// Main retry entry point: the fallback after the primary routes, and the target of the
-    /// recovery reloads.
-    ///
-    /// One pass asks the clients in `FallbackCascade.sources` order; the first stream that plays ends the cascade.
+    /// Asks the clients in `FallbackCascade.sources` order; the first stream that plays ends the cascade.
     ///
     /// The first pass reuses the VisionOS answer this load already has (the stand-in for an
     /// iOS answer without URLs, or the VP9/AV1 path's); a later pass asks again for fresh URLs.
-    func exhaustiveRetry(for load: PlaybackSession, originalError: Error?) async {
-        let failure = await runCascade(for: load)
-        // A reload that took over still shows this load: its spinner and error are that one's now.
-        guard let failure, !Task.isCancelled else { return }
-        load.error = failure
-        load.isLoading = false
-    }
-
-    /// Returns why no client's stream plays; nil when one does, or when the task was cancelled.
-    private func runCascade(for load: PlaybackSession) async -> (any Error)? {
+    func askOtherClients(for load: PlaybackSession) async -> StageOutcome {
         var pass = 1
         var silentClients = 0
         passes: while !Task.isCancelled {
@@ -42,17 +28,17 @@ extension PlaybackViewModel {
             await preloadCache.invalidatePlayerInfo(for: load.video.id)
 
             var sawNetworkError = false
-            for source in FallbackCascade.sources where !load.refusedSources.contains(source) {
-                guard !Task.isCancelled else { return nil }
+            for source in FallbackCascade.sources where !load.failures.refusedSources.contains(source) {
+                guard !Task.isCancelled else { return .goesOn }
                 if source.profile.reusesLoadAnswer, load.visionOSStreamsFailed { continue }
                 do {
                     switch try await playFallbackSource(source, for: load, pass: pass) {
-                    case .plays: return nil
+                    case .plays: return .plays
                     case .staysSilent: silentClients += 1
                     case .fails: break
                     }
                 } catch {
-                    guard !Task.isCancelled else { return nil }
+                    guard !Task.isCancelled else { return .goesOn }
                     // VisionOS is refused more often than iOS (compare the VP9/AV1 path).
                     let blocksOnlyVisionOS =
                         source == .visionOS && (load.answerSource == .iOS || load.sabr.isServedSignedOut)
@@ -60,7 +46,7 @@ extension PlaybackViewModel {
                         load.logStep(
                             "❌ blocked network reported by \(String(describing: source)) — \(error)", failed: true)
                         await stopRequestsAfterBlock(of: load)
-                        return await playOnBlockedNetwork(load) ? nil : error
+                        return .blocked(error)
                     }
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
                     load.logStep("[\(String(describing: source))] player request failed: \(error)")
@@ -74,18 +60,7 @@ extension PlaybackViewModel {
             guard FallbackCascade.runsAnotherPass(after: pass, sawNetworkError: sawNetworkError) else { break }
             pass += 1
         }
-        guard !Task.isCancelled else { return nil }
-        if await playWithTVSignIn(load, as: .tvSignInAsLastResort) { return nil }
-        if await playSABRLast(for: load) { return nil }
-        guard !Task.isCancelled else { return nil }
-        load.logStep("❌ All fallback clients failed for \(load.video.id)", failed: true)
-        return APIError.unavailable(String(localized: "Unable to play this video"))
-    }
-
-    /// Plays what the TV sign-in still gets once YouTube refused this network.
-    func playOnBlockedNetwork(_ load: PlaybackSession) async -> Bool {
-        if await playWithTVSignIn(load, as: .tvSignIn) { return true }
-        return await playSABRLast(from: [.tvSignIn], for: load)
+        return .goesOn
     }
 
     /// Asks one fallback client for the video and tries to play its answer. Throws the client's request error.
@@ -122,7 +97,7 @@ extension PlaybackViewModel {
 
     /// Some videos' HLS playlists name audio that YouTube's server doesn't have, whichever client
     /// asks. The TV sign-in gets the files themselves. Returns whether a stream started.
-    private func playWithTVSignIn(_ load: PlaybackSession, as source: LoadAnswer.Source) async -> Bool {
+    func playWithTVSignIn(_ load: PlaybackSession, as source: LoadAnswer.Source) async -> Bool {
         guard !load.signedInWithoutHLS, let info = await adaptivePlayerInfoWithTVSignIn(for: load),
             !Task.isCancelled
         else { return false }

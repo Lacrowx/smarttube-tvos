@@ -164,14 +164,14 @@ extension PlaybackViewModel {
                 qualityItemDidBecomeReady(item, for: load, seekTo: time)
             case .failed, .timedOut:
                 logFailure(outcome, label: label, in: load)
-                recoverFailedQualitySwitch(for: load, error: outcome.error)
+                recoverFailedQualitySwitch(for: load)
             case .superseded:
                 return
             }
         } catch {
             guard !Task.isCancelled else { return }
             load.logStep("❌ [\(label)] \(error) — reloading", failed: true)
-            recoverFailedQualitySwitch(for: load, error: error)
+            recoverFailedQualitySwitch(for: load)
         }
     }
 
@@ -201,7 +201,7 @@ extension PlaybackViewModel {
         switch action {
         case .retry403Recovery:
             if load.hasVideo {
-                recoverFailedQualitySwitch(for: load, error: error)
+                recoverFailedQualitySwitch(for: load)
             } else {
                 load.isQualityChangePending = false
             }
@@ -230,7 +230,7 @@ extension PlaybackViewModel {
     /// A switched item didn't play: back to Auto in the menu, then fresh stream addresses and a reload
     /// where the video stopped. The quality change ends whatever the outcome. Runs as the load's
     /// retry, so a new load, `stop()` and `suspend()` end it, and it never runs beside another.
-    func recoverFailedQualitySwitch(for load: PlaybackSession, error: Error?) {
+    func recoverFailedQualitySwitch(for load: PlaybackSession) {
         load.quality.selectedFormat = nil
         if statsForNerdsVisible { updateStatsSnapshot() }
         load.startsPaused = load.isQualityChangePending ? !load.playsAfterQualityChange : !load.isPlaying
@@ -239,13 +239,13 @@ extension PlaybackViewModel {
             guard let self else { return }
             await preloadCache.invalidatePlayerInfo(for: load.video.id)
             HLSManifestCache.shared.invalidate(for: load.video.id)
-            await retryWith403Recovery(for: load, originalError: error)
+            await retryWith403Recovery(for: load)
             load.endPositionHold(hold)
         }
     }
 
     /// Reloads the video where it stopped, through the fallback cascade.
-    func retryWith403Recovery(for load: PlaybackSession, originalError: Error?) async {
+    func retryWith403Recovery(for load: PlaybackSession) async {
         guard !Task.isCancelled else { return }
         load.logStep("403 recovery (quality switch) — exhaustive retry for \(load.video.id)")
         // Without a seek target the new item would start at t=0.
@@ -253,6 +253,6 @@ extension PlaybackViewModel {
         load.retryAttempts = 0
         // The VisionOS answer's URLs may be what failed.
         load.forgetVisionOSAnswer()
-        await exhaustiveRetry(for: load, originalError: originalError)
+        await tryStages(LoadStage.backup, for: load)
     }
 }

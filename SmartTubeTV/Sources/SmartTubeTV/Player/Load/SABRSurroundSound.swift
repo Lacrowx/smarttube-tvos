@@ -60,9 +60,9 @@ extension VideoFormat {
 extension PlaybackViewModel {
     /// Starts looking for the video's surround sound; nil when the output plays none, or it kept failing.
     func sabrSurroundSound(for load: PlaybackSession) -> SABRSurroundSound? {
-        guard audioChannels > 2, !load.refusesSurroundSound else { return nil }
+        guard audioChannels > 2, !load.failures.refusesSurroundSound else { return nil }
         // One that failed mid-play is asked again only when the other has nothing.
-        let failed = load.surroundSoundFailedFrom
+        let failed = load.failures.surroundSoundSource
         let sources =
             SurroundSoundSource.allCases.filter { $0 != failed } + SurroundSoundSource.allCases.filter { $0 == failed }
         let search = Task { () -> SurroundSoundTrack? in

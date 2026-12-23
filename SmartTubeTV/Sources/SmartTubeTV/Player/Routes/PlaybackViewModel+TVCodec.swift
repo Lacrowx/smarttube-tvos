@@ -91,7 +91,7 @@ extension PlaybackViewModel {
     /// request, so only for a video whose picture the regular stream doesn't have.
     private func tryUHDWithGoogleApp(for load: PlaybackSession, order: [AppSettings.TVVideoCodec]) async -> Bool {
         guard load.answerSource == .iOS, order.contains(.vp9), offersUHD(load),
-            !load.refusedSources.contains(.iOSGoogleApp)
+            !load.failures.refusedSources.contains(.iOSGoogleApp)
         else { return false }
         do {
             let info = try await api.fetchPlayerInfo(

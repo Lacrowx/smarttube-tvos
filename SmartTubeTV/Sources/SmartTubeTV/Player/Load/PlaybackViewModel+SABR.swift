@@ -14,20 +14,19 @@ extension PlaybackViewModel {
     /// - Parameter prefetched: the first client's answer; a regular one says that the client has no such stream.
     func playSABRFirst(for load: PlaybackSession, prefetched: PlayerInfo? = nil) async -> Bool {
         guard !load.video.isLive, !Self.forcesWebMRemux else { return false }
-        load.sabr = SABRProgress(
-            failedMidPlay: load.sabr.failedMidPlay, isServedSignedOut: load.sabr.isServedSignedOut)
+        load.sabr = SABRProgress(isServedSignedOut: load.sabr.isServedSignedOut)
         if let prefetched, prefetched.sabr == nil { load.sabr.asked.insert(.iOSGoogleApp) }
         let sources =
             if await preloadCache.isPausedForNetworkBlock { sabrSourcesAfterBlock } else { SABRSource.allCases }
         return await playSABR(
-            from: sources.filter { !load.sabr.failedMidPlay.contains($0) }, prefetched: prefetched,
+            from: sources.filter { !load.failures.sabrSources.contains($0) }, prefetched: prefetched,
             beforeOthers: true, for: load)
     }
 
     /// Plays the video over SABR when nothing else does: from the clients that haven't been asked, then in
     /// another language than the one picked in Settings, then from those whose stream failed while it played.
     func playSABRLast(from sources: [SABRSource] = SABRSource.allCases, for load: PlaybackSession) async -> Bool {
-        let failed = load.sabr.failedMidPlay
+        let failed = load.failures.sabrSources
         if await playSABR(from: sources.filter { !failed.contains($0) }, beforeOthers: false, for: load) {
             return true
         }
@@ -64,7 +63,7 @@ extension PlaybackViewModel {
             case .blocked:
                 load.sabr.leavesOutHD = true
                 guard beforeOthers, source == .iOSGoogleApp else { break }
-                load.refusedSources.insert(.iOSGoogleApp)
+                load.failures.noteRefusal(of: .iOSGoogleApp)
                 await stopRequestsAfterBlock(of: load)
                 sources = sources.filter(sabrSourcesAfterBlock.contains)
                 sound?.cancel()
@@ -218,7 +217,7 @@ extension PlaybackViewModel {
     ) async -> StreamResult {
         let itsOwn = source == .tvSignIn ? sabrSurroundSound(of: info, for: load) : nil
         defer { itsOwn?.cancel() }
-        let sound = load.refusesSurroundSound ? nil : itsOwn ?? sound
+        let sound = load.failures.refusesSurroundSound ? nil : itsOwn ?? sound
         func plan(with sound: SABRSurroundSound?) -> StreamPlan {
             StreamPlan(
                 sabr: info, source, codecs: tvCodecPlaybackOrder, conditions: planConditions(for: load),
@@ -228,16 +227,13 @@ extension PlaybackViewModel {
         guard result != .plays, let sound, sound.isInUse, !Task.isCancelled else { return result }
         load.logStep("[surround] the stream with it didn't start — playing stereo")
         let inStereo = await play(plan(with: nil), for: load)
-        if inStereo == .plays { load.refusesSurroundSound = true }
+        if inStereo == .plays { load.failures.noteOnlyStereoPlays() }
         return inStereo
     }
 }
 
-/// How far a load's clients were asked for a SABR stream. A reload starts over, but for `failedMidPlay` and
-/// `isServedSignedOut`.
+/// How far a load's clients were asked for a SABR stream. A reload starts over, but for `isServedSignedOut`.
 struct SABRProgress {
-    /// The clients whose stream failed while it played: they come after everything else.
-    var failedMidPlay: Set<SABRSource> = []
     var asked: Set<SABRSource> = []
     /// Answers without the language picked in Settings.
     var inOtherLanguages: [SABRAnswerSetAside] = []
