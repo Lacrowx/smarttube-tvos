@@ -68,6 +68,7 @@ extension PlayerView {
         }
         .onChange(of: store.settings) { _, settings in vm.updateSettings(settings) }
         .onDisappear {
+            let isInBackground = UIApplication.shared.isInBackground
             swipeLog.notice("[PlayerView] onDisappear id=\(video.id) isInBackground=\(isInBackground)")
             isVisible = false
             guard !isInBackground else { return }
@@ -83,10 +84,8 @@ extension PlayerView {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background:
-                isInBackground = true
                 if isVisible { vm.handleBackground() }
             case .active:
-                isInBackground = false
                 if isVisible { vm.handleForeground() }
             default:
                 break

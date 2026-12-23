@@ -143,10 +143,10 @@ struct LibraryView: View {
             await vm.updateAuthToken(auth.tokenForFeeds())
             vm.loadIfNeeded()
         }
-        .onChange(of: player?.video) { old, new in
-            if old == nil, new != nil {
+        .onChange(of: player?.isOpen) { _, isOpen in
+            if isOpen == true {
                 savedScrollOffset = scrollStore.scrollView?.contentOffset.y ?? 0
-            } else if old != nil, new == nil, let saved = savedScrollOffset {
+            } else if let saved = savedScrollOffset {
                 restoreOffset = saved
                 savedScrollOffset = nil
             }

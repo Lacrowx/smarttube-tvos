@@ -54,7 +54,7 @@ struct TVHomeView: View {
                             items: vm.feed.featured,
                             onPlay: { play($0) },
                             onFocusEnter: scrollToTop,
-                            isPaused: player?.video != nil)
+                            isPaused: player?.isOpen == true)
                     }
                     // Below the featured video, not above it: Down then reaches the
                     // featured video and the banner in screen order, and the banner is what
@@ -134,8 +134,8 @@ struct TVHomeView: View {
         // Back from the player or another tab: the app can stay in the foreground for days.
         .onAppear { vm.refreshIfStale() }
         // Back from the player: the video just watched belongs in Continue Watching.
-        .onChange(of: player?.video) { old, new in
-            if old != nil, new == nil { vm.refreshContinueWatching() }
+        .onChange(of: player?.isOpen) { _, isOpen in
+            if isOpen == false { vm.refreshContinueWatching() }
         }
         .onChange(of: store.settings.tvShowFeatured) { _, show in vm.showFeatured = show }
         .onChange(of: store.settings.tvHomeLayout) { _, layout in vm.layout = layout }
