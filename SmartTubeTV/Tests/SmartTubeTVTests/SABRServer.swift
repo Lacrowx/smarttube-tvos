@@ -32,6 +32,7 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
     private var headers: [Int: Data] = [:]
     private var stopping: Set<URL> = []
     private var hanging: Set<Int> = []
+    private var hangingSegments: Set<Int> = []
     private var silent: Set<Int> = []
     private var received: [(request: URLRequest, overIPv4: Bool)] = []
 
@@ -43,6 +44,9 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
 
     /// Requests for `format` are never answered.
     func hang(_ format: SABRStream.Format) { lock.withLock { _ = hanging.insert(format.id.itag) } }
+
+    /// Requests for the segments of `format` are never answered, those for its header are.
+    func hangSegments(of format: SABRStream.Format) { lock.withLock { _ = hangingSegments.insert(format.id.itag) } }
 
     /// Requests for `format` time out, as URLSession's do when nothing comes.
     func timeOut(_ format: SABRStream.Format) { lock.withLock { _ = silent.insert(format.id.itag) } }
@@ -68,8 +72,12 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
             received.append((request, overIPv4))
             return script.isEmpty ? nil : script.removeFirst()
         }
-        if lock.withLock({ hanging.contains(itag) }) {
-            for await _ in AsyncStream<Void>.makeStream().stream {}
+        // Only a request for a segment names the files the player has the header of.
+        let isForSegment = asked.message(2) != nil
+        if lock.withLock({ hanging.contains(itag) || isForSegment && hangingSegments.contains(itag) }) {
+            let (never, continuation) = AsyncStream.makeStream(of: Void.self)
+            for await _ in never {}
+            continuation.finish()
             throw CancellationError()
         }
         if lock.withLock({ silent.contains(itag) }) { throw URLError(.timedOut) }

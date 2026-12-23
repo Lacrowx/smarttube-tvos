@@ -17,6 +17,7 @@ extension CurrentQueueStoreSharedSuites {
             "video/mp4; codecs=\"avc1.640028\"", "audio/mp4; codecs=\"mp4a.40.2\"", "audio/mp4; codecs=\"ec-3\""
         )
         private static let stereo = SABRStream.format(140, aac)
+        private static let picture = SABRStream.format(137, height: 1080, h264)
 
         private static func surround(url: URL? = nil, language: String? = nil) -> SABRStream.Format {
             SABRStream.Format(
@@ -52,7 +53,7 @@ extension CurrentQueueStoreSharedSuites {
             await player.api.answer(.iOS, with: .failure(APIError.missingStreamURLs))
             await player.api.answerSABR(
                 .iOSGoogleApp,
-                with: try answer(from: .iOSGoogleApp, [SABRStream.format(137, height: 1080, Self.h264), Self.stereo]))
+                with: try answer(from: .iOSGoogleApp, [Self.picture, Self.stereo]))
             if let surround {
                 await player.api.answerSABR(.androidGoogleApp, with: try answer(from: .androidGoogleApp, surround))
             }
@@ -213,7 +214,8 @@ extension CurrentQueueStoreSharedSuites {
             return (try await URLSession.shared.data(from: segment).1 as? HTTPURLResponse)?.statusCode
         }
 
-        /// A segment of `track` doesn't come, which stops the item.
+        /// A segment of `track` doesn't come, which stops the item. AVPlayer asks for segments of its own at times,
+        /// so those of the other track have to hang: one that failed later would count as the cause.
         private func fail(_ track: Track, of player: ScriptedPlayer) async throws {
             #expect(try await status(ofSegmentIn: track, of: player) != 200)
             let item = try #require(player.vm.player.currentItem)
@@ -226,6 +228,7 @@ extension CurrentQueueStoreSharedSuites {
 
         @Test("Surround sound that fails mid-play comes from the other source, then gives way; the picture stays")
         func soundFailsMidPlay() async throws {
+            http.hangSegments(of: Self.picture)
             let player = try await player(surround: [Self.surround()], items: [.ready, .ready, .ready])
             try signIn(player)
             await play(player)
@@ -241,6 +244,7 @@ extension CurrentQueueStoreSharedSuites {
 
         @Test("Signed out, surround sound that fails mid-play is asked for anew once")
         func soundFailsMidPlaySignedOut() async throws {
+            http.hangSegments(of: Self.picture)
             let player = try await player(surround: [Self.surround()], items: [.ready, .ready, .ready])
             await play(player)
             try await fail(.sound, of: player)
@@ -252,6 +256,7 @@ extension CurrentQueueStoreSharedSuites {
 
         @Test("A picture that fails mid-play makes way for the next client's, and the surround sound stays")
         func pictureFailsMidPlay() async throws {
+            http.hangSegments(of: Self.surround())
             let player = try await player(surround: [Self.surround()], items: [.ready, .ready])
             await player.api.answerSABR(
                 .visionOS,

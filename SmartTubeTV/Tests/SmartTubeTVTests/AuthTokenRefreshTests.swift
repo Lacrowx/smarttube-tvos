@@ -13,10 +13,16 @@ private final class GatedTokenURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var pending = AsyncStream<GatedTokenURLProtocol>.makeStream()
     /// Requests started since `reset()`.
     nonisolated(unsafe) static var requestCount = 0
+    private static let testHeader = "X-Test"
+    nonisolated(unsafe) private static var test = ""
 
-    static func reset() {
+    /// Starts a test. Requests of the tests before, which can still arrive, are left without an answer.
+    /// - Returns: the header that marks the test's own requests.
+    static func reset() -> [String: String] {
+        test = UUID().uuidString
         pending = AsyncStream<GatedTokenURLProtocol>.makeStream()
         requestCount = 0
+        return [testHeader: test]
     }
 
     override static func canInit(with request: URLRequest) -> Bool { true }
@@ -40,6 +46,7 @@ private final class GatedTokenURLProtocol: URLProtocol, @unchecked Sendable {
     }
 
     override func startLoading() {
+        guard request.value(forHTTPHeaderField: Self.testHeader) == Self.test else { return }
         Self.requestCount += 1
         nonisolated(unsafe) let held = self
         Self.pending.continuation.yield(held)
@@ -70,10 +77,11 @@ private func signedInAuth(
     expiresIn: TimeInterval = 60,
     tokenManager: TokenManager = TokenManager(keychainService: "test-auth-refresh-\(UUID().uuidString)")
 ) -> AuthService {
-    GatedTokenURLProtocol.reset()
+    let testHeader = GatedTokenURLProtocol.reset()
     let auth = AuthService(tokenManager: tokenManager, notificationCenter: NotificationCenter())
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [GatedTokenURLProtocol.self]
+    config.httpAdditionalHeaders = testHeader
     auth.tokenSession = URLSession(configuration: config)
     // The current OAuth client's page fetch goes to the stub too: no live network.
     auth.credentialsFetcher = YouTubeClientCredentialsFetcher(session: auth.tokenSession)
