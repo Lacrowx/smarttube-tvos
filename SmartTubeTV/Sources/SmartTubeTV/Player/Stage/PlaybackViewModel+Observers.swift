@@ -11,29 +11,30 @@ extension PlaybackViewModel {
 
     func setupTimeObserver() {
         let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
-        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: nil) { [weak self] time in
+        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             // An item without a time yet reports NaN, which the `Int(currentTime)` log lines trap on.
-            guard let self, time.isNumeric else { return }
-            let seconds = time.seconds
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                if self.player.timeControlStatus == .playing { self.playingItem = self.player.currentItem }
-                guard !self.session.sponsorBlock.isSkippingSegment else { return }
-                // Suspend time updates during a quality-change transition: the new
-                // AVPlayerItem is not yet ready and player.currentTime() may return 0
-                // or a stale value. currentTime is restored by qualityItemDidBecomeReady.
-                guard !self.isQualityChangePending else { return }
-                self.currentTime = seconds
-                self.session.updateEndScreen(at: seconds)
-                self.checkSponsorSkip(at: seconds)
-                self.updateCaptionCue(for: seconds)
-                if self.statsForNerdsVisible { self.updateStatsSnapshot() }
-                self.keepUpWithLiveIfNeeded(position: seconds)
-                self.watchConnectionSpeed()
-                if self.isPlaying, self.settings.historyState == .enabled, self.duration > 0 {
-                    await self.tracker.checkpointIfDue(position: seconds, duration: self.duration)
-                }
-            }
+            guard time.isNumeric else { return }
+            // At once, not in a task: another video may have started by the time that ran.
+            MainActor.assumeIsolated { self?.playbackReached(time.seconds) }
+        }
+    }
+
+    private func playbackReached(_ seconds: Double) {
+        if player.timeControlStatus == .playing { playingItem = player.currentItem }
+        guard !session.sponsorBlock.isSkippingSegment else { return }
+        // Suspend time updates during a quality-change transition: the new
+        // AVPlayerItem is not yet ready and player.currentTime() may return 0
+        // or a stale value. currentTime is restored by qualityItemDidBecomeReady.
+        guard !isQualityChangePending else { return }
+        currentTime = seconds
+        session.updateEndScreen(at: seconds)
+        checkSponsorSkip(at: seconds)
+        updateCaptionCue(for: seconds)
+        if statsForNerdsVisible { updateStatsSnapshot() }
+        keepUpWithLiveIfNeeded(position: seconds)
+        watchConnectionSpeed()
+        if isPlaying, settings.historyState == .enabled, duration > 0 {
+            Task { [tracker, duration] in await tracker.checkpointIfDue(position: seconds, duration: duration) }
         }
     }
 
