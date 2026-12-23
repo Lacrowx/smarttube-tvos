@@ -110,7 +110,7 @@ public enum InnerTubeClients {
     }
 
     /// The Google app for Android, asked for a video's sound only: signed out it lists the surround sound, but no
-    /// picture above 30 fps or in HDR. YouTube accepts few of its versions: 17.26 to 17.31 (observed 2026-12-23).
+    /// picture above 30 fps or in HDR. YouTube accepts few of its versions.
     public enum AndroidGoogleApp {
         public static let name = "ANDROID_GOOGLE_APP"
         public static let nameID = "105"
