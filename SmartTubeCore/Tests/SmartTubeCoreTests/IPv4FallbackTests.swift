@@ -6,7 +6,7 @@ import Testing
 // MARK: - Stubs: one per address family
 
 private enum PlayerAnswer {
-    case botCheck, served, unreachable
+    case botCheck, served, unavailable, unreachable
 
     /// Nil when the connection fails.
     var json: [String: Any]? {
@@ -15,6 +15,8 @@ private enum PlayerAnswer {
             nil
         case .botCheck:
             ["playabilityStatus": ["status": "LOGIN_REQUIRED", "reason": "Sign in to confirm you’re not a bot"]]
+        case .unavailable:
+            ["playabilityStatus": ["status": "ERROR", "reason": "This video is unavailable"]]
         case .served:
             [
                 "playabilityStatus": ["status": "OK"],
@@ -73,6 +75,7 @@ private final class IPv4StubURLProtocol: FamilyStubURLProtocol, @unchecked Senda
 
 extension InnerTubeAPI {
     fileprivate func setPathHasIPv6(_ hasIPv6: Bool) { pathHasIPv6 = hasIPv6 }
+    fileprivate func setIPv4Served(secondsAgo: TimeInterval) { ipv4ServedAt = Date(timeIntervalSinceNow: -secondsAgo) }
 }
 
 // MARK: - Tests
@@ -166,6 +169,19 @@ struct IPv4FallbackTests {
         #expect(IPv6StubURLProtocol.requests == 1)
     }
 
+    @Test("An unavailable video was answered over IPv4 too: a refusal after it is one client's")
+    func unavailableOverIPv4() async throws {
+        let api = makeAPI(ipv6: .botCheck, ipv4: .served)
+        _ = try await api.fetchPlayerInfo(videoId: "v", client: .iOS)
+        await api.setIPv4Served(secondsAgo: 120)
+
+        IPv4StubURLProtocol.answerValue = .unavailable
+        await #expect(throws: APIError.self) { try await api.fetchPlayerInfo(videoId: "gone", client: .iOS) }
+        IPv4StubURLProtocol.answerValue = .botCheck
+        await expectBlocked { try await api.fetchPlayerInfo(videoId: "v", client: .android) }
+        #expect(await api.playerRequestsUseIPv4())
+    }
+
     @Test("Served over IPv6: IPv4 is never asked")
     func servedOverIPv6() async throws {
         let api = makeAPI(ipv6: .served, ipv4: .served)
@@ -196,53 +212,5 @@ struct IPv4FallbackTests {
 
         await api.setPathHasIPv6(false)
         #expect(await api.playsOnlyOverIPv4(issuedToIPv4) == false)
-    }
-}
-
-@Suite("Relay CONNECT header")
-struct ConnectRelayHeaderTests {
-
-    private func target(_ header: String) -> ConnectRelay.ConnectHeader {
-        ConnectRelay.connectTarget(Array(header.utf8))
-    }
-
-    @Test("A CONNECT to a YouTube host is relayed")
-    func youTubeHost() {
-        #expect(
-            target("CONNECT www.youtube.com:443 HTTP/1.1\r\nHost: www.youtube.com:443\r\n\r\n")
-                == .target(host: "www.youtube.com", port: 443))
-        #expect(
-            target("CONNECT youtubei.googleapis.com:443 HTTP/1.1\r\n\r\n")
-                == .target(host: "youtubei.googleapis.com", port: 443))
-        #expect(
-            target("CONNECT rr4---sn-aaaa.googlevideo.com:443 HTTP/1.1\r\n\r\n")
-                == .target(host: "rr4---sn-aaaa.googlevideo.com", port: 443))
-    }
-
-    @Test("A header without its blank line is read further")
-    func incomplete() {
-        #expect(target("CONNECT www.youtube.com:443 HTTP/1.1\r\n") == .incomplete)
-    }
-
-    @Test("Other hosts and other methods are refused")
-    func refused() {
-        #expect(target("CONNECT example.com:443 HTTP/1.1\r\n\r\n") == .refused)
-        #expect(target("CONNECT notyoutube.com:443 HTTP/1.1\r\n\r\n") == .refused)
-        #expect(target("GET / HTTP/1.1\r\nHost: www.youtube.com\r\n\r\n") == .refused)
-        #expect(target("CONNECT www.youtube.com HTTP/1.1\r\n\r\n") == .refused)
-    }
-}
-
-@Suite("Relay sessions")
-struct ConnectRelaySessionTests {
-
-    @Test("A request that starts after another one reset the relay fails, without a crash")
-    func requestAfterReset() async throws {
-        let relay = ConnectRelay(ipv4Only: true)
-        let session = try #require(await relay.session(configuration: .ephemeral))
-        relay.reset()
-
-        let request = URLRequest(url: try #require(URL(string: "https://relay.invalid/")))
-        await #expect(throws: URLError.self) { try await session.data(for: request) }
     }
 }

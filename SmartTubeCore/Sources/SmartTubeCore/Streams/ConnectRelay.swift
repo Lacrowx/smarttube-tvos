@@ -32,8 +32,12 @@ public final class ConnectRelay: @unchecked Sendable {
     public static let ipv4Streams = ConnectRelay(ipv4Only: true)
 
     static let allowedHostSuffixes = [".youtube.com", ".googleapis.com", ".googlevideo.com"]
+    /// Who cancels a request that waited this long gave up on its connection: AVPlayer drops a segment after about
+    /// 5 s without a byte. A jump in the video cancels sooner.
+    static let silence: Duration = .seconds(3)
 
     private let ipv4Only: Bool
+    private let now: @Sendable () -> ContinuousClock.Instant
     private let lock = NSLock()
     private var listener: NWListener?
     private var relaySession: RelaySession?
@@ -41,7 +45,12 @@ public final class ConnectRelay: @unchecked Sendable {
     private var starting: Task<RelaySession?, Never>?
 
     /// A relay of its own, for connections no other request shares; `reset` it once done.
-    public init(ipv4Only: Bool) { self.ipv4Only = ipv4Only }
+    public convenience init(ipv4Only: Bool) { self.init(ipv4Only: ipv4Only, now: { .now }) }
+
+    init(ipv4Only: Bool, now: @escaping @Sendable () -> ContinuousClock.Instant) {
+        self.ipv4Only = ipv4Only
+        self.now = now
+    }
 
     /// A session whose requests go through the relay, started on first use and again after
     /// the listener died (`reset`). Nil when the relay can't listen.
@@ -67,6 +76,58 @@ public final class ConnectRelay: @unchecked Sendable {
             return self.listener
         }
         listener?.cancel()
+    }
+
+    /// The response to `request` with its body while it arrives. URLSession keeps using a connection that went
+    /// silent, so one a request waited for in vain is given up: the next request opens another.
+    public func streamedResponse(
+        for request: URLRequest, configuration: URLSessionConfiguration = .ephemeral
+    ) async throws -> StreamedResponse {
+        do {
+            return try await response(to: request, configuration: configuration)
+        } catch let error where !Task.isCancelled && (error as? URLError)?.code != .timedOut {
+            // The relay may have lost its listener while the app was suspended.
+            reset()
+            return try await response(to: request, configuration: configuration)
+        }
+    }
+
+    private func response(
+        to request: URLRequest, configuration: URLSessionConfiguration
+    ) async throws -> StreamedResponse {
+        guard let session = await session(configuration: configuration) else {
+            throw URLError(.cannotConnectToHost)
+        }
+        let response = try await givingUpSilent(session) { try await session.streamedResponse(for: request) }
+        return StreamedResponse(
+            head: response.head,
+            body: AsyncThrowingStream {
+                var pieces = response.body.makeAsyncIterator()
+                return try await self.givingUpSilent(session) { try await pieces.next() }
+            })
+    }
+
+    private func givingUpSilent<Value>(
+        _ session: RelaySession, _ wait: () async throws -> Value
+    ) async throws -> Value {
+        let start = now()
+        do {
+            let value = try await wait()
+            // The body of a cancelled request ends without an error.
+            if Task.isCancelled, start.duration(to: now()) >= Self.silence { drop(session) }
+            return value
+        } catch {
+            let isSilent = Task.isCancelled && start.duration(to: now()) >= Self.silence
+            if isSilent || (error as? URLError)?.code == .timedOut { drop(session) }
+            throw error
+        }
+    }
+
+    /// Resets the relay unless another request has already replaced `session`. What still arrives through it goes on.
+    private func drop(_ session: RelaySession) {
+        guard lock.withLock({ relaySession === session }) else { return }
+        relayLog.notice("a connection went silent: the next request opens another")
+        reset()
     }
 
     private func startSession(configuration: URLSessionConfiguration) async -> RelaySession? {

@@ -144,6 +144,8 @@ public actor InnerTubeAPI {
         ipv4PreferredUntil = nil
         ipv4ServedAt = nil
         ipv4SkippedUntil = nil
+        // Their connections belong to the old path, and requests would wait for them in vain.
+        for relay in [ipv4Relay, .streams, .ipv4Streams] { relay?.reset() }
         tubeLog.notice("visitorData cleared — network path changed (VPN/WiFi transition)")
     }
 

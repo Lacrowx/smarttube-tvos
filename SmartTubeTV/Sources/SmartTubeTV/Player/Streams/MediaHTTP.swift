@@ -60,13 +60,7 @@ struct URLSessionMediaHTTP: MediaHTTP {
         guard let relay = Self.relay(for: request, overIPv4: overIPv4) else {
             return try await URLSession.shared.streamedResponse(for: request)
         }
-        do {
-            return try await Self.response(to: request, through: relay)
-        } catch let error where !Task.isCancelled && (error as? URLError)?.code != .timedOut {
-            // The relay may have lost its listener while the app was suspended.
-            relay.reset()
-            return try await Self.response(to: request, through: relay)
-        }
+        return try await relay.streamedResponse(for: request)
     }
 
     func renewSABRConnection(overIPv4: Bool) { (overIPv4 ? ConnectRelay.ipv4Streams : .streams).reset() }
@@ -77,14 +71,5 @@ struct URLSessionMediaHTTP: MediaHTTP {
     static func relay(for request: URLRequest, overIPv4: Bool) -> ConnectRelay? {
         if overIPv4 { return .ipv4Streams }
         return request.httpBody == nil ? nil : .streams
-    }
-
-    private static func response(
-        to request: URLRequest, through relay: ConnectRelay
-    ) async throws -> StreamedResponse {
-        guard let session = await relay.session(configuration: .ephemeral) else {
-            throw URLError(.cannotConnectToHost)
-        }
-        return try await session.streamedResponse(for: request)
     }
 }

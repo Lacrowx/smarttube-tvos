@@ -62,7 +62,11 @@ extension InnerTubeAPI {
                 ipv4PreferredUntil = nil
                 skipIPv4()
                 throw APIError.ipBlocked(reason)
-            } catch let error where !(error is APIError) && !Task.isCancelled {
+            } catch let error as APIError {
+                // Served over IPv4: the error is about the video or the client, not the network.
+                ipv4ServedAt = Date()
+                throw error
+            } catch let error where !Task.isCancelled {
                 // The relay may have lost its listener while the app was suspended: a new one
                 // is started for the retry below.
                 tubeLog.error(
