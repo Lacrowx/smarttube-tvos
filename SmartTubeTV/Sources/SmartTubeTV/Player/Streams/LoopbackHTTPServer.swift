@@ -16,6 +16,7 @@ final class LoopbackHTTPServer: @unchecked Sendable {
     private var listener: NWListener?
     private var listenerReady = false
     private var port: NWEndpoint.Port?
+    private var isStopped = false
 
     init(respond: @escaping Responder) { self.respond = respond }
 
@@ -31,51 +32,53 @@ final class LoopbackHTTPServer: @unchecked Sendable {
 
     /// Starts listening; false when it can't.
     func start() async -> Bool {
-        guard let listener = listen(on: .any) else { return false }
-        for _ in 0..<40 where (listener.port?.rawValue ?? 0) == 0 {
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-        guard let port = listener.port, port.rawValue != 0 else {
+        guard await listen(on: .any) else {
             stop()
             return false
         }
-        lock.withLock { self.port = port }
         return true
     }
 
+    /// For good: a stopped server doesn't start again.
     func stop() {
         let listener = lock.withLock {
             defer {
                 self.listener = nil
                 port = nil
+                isStopped = true
             }
             return self.listener
         }
         listener?.cancel()
     }
 
-    private func listen(on port: NWEndpoint.Port) -> NWListener? {
-        let parameters = NWParameters.tcp
-        parameters.requiredInterfaceType = .loopback
-        parameters.allowLocalEndpointReuse = true
-        guard let listener = try? NWListener(using: parameters, on: port) else { return nil }
-        lock.withLock {
+    private func listen(on port: NWEndpoint.Port) async -> Bool {
+        guard let listener = NWListener.loopback(on: port) else { return false }
+        listener.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
+        // Within the lock, so that `stop` never cancels a listener that hasn't started.
+        let listening = lock.withLock { () -> Task<NWEndpoint.Port?, Never>? in
+            guard !isStopped else { return nil }
             self.listener = listener
             listenerReady = false
-        }
-        listener.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
-        listener.stateUpdateHandler = { [weak self, weak listener] state in
-            serverLog.notice("listener: \(String(describing: state), privacy: .public)")
-            guard let self, let listener else { return }
-            switch state {
-            case .ready: lock.withLock { if self.listener === listener { listenerReady = true } }
-            case .failed: listenAgain(replacing: listener)
-            default: break
+            return listener.startListening { [weak self, weak listener] state in
+                serverLog.notice("listener: \(String(describing: state), privacy: .public)")
+                guard let self, let listener else { return }
+                switch state {
+                case .ready: noteReady(listener)
+                case .failed: listenAgain(replacing: listener)
+                default: break
+                }
             }
         }
-        // NWListener requires a dispatch queue.
-        listener.start(queue: .global(qos: .userInitiated))
-        return listener
+        return await listening?.value != nil
+    }
+
+    private func noteReady(_ listener: NWListener) {
+        lock.withLock {
+            guard self.listener === listener else { return }
+            listenerReady = true
+            port = listener.port
+        }
     }
 
     /// The listener failed (a suspended app can lose its sockets): listens again on the same
@@ -85,40 +88,28 @@ final class LoopbackHTTPServer: @unchecked Sendable {
         failed.cancel()
         let (current, port) = lock.withLock { (listener === failed, listenerReady ? self.port : nil) }
         guard current else { return }
-        guard let port, listen(on: port) != nil else {
-            serverLog.error("listener failed and can't listen again: stopping")
-            stop()
-            return
+        guard let port else { return stop() }
+        Task {
+            if await listen(on: port) {
+                serverLog.notice("listening again on \(port.rawValue)")
+            } else {
+                serverLog.error("listener failed and can't listen again: stopping")
+                stop()
+            }
         }
-        // Stopped while the new listener started.
-        guard lock.withLock({ self.port }) != nil else { return stop() }
-        serverLog.notice("listening again on \(port.rawValue)")
     }
 
     // MARK: Requests
 
     private func accept(_ connection: NWConnection) {
         connection.start(queue: .global(qos: .userInitiated))
-        receiveRequest(on: connection, buffer: [])
-    }
-
-    /// Reads until the request header is complete (it may arrive in more than one piece).
-    private func receiveRequest(on connection: NWConnection, buffer: [UInt8]) {
-        let limit = LoopbackHTTPRequest.maximumHeaderBytes
-        connection.receive(minimumIncompleteLength: 1, maximumLength: limit) { [weak self] data, _, done, error in
-            guard let self else {
-                connection.cancel()
-                return
+        Task { [weak self] in
+            let header = await connection.receiveHeader { bytes in
+                let header = LoopbackHTTPRequest.parse(bytes)
+                return header == .incomplete ? nil : header
             }
-            let bytes = buffer + (data.map { [UInt8]($0) } ?? [])
-            switch LoopbackHTTPRequest.parse(bytes) {
-            case .request(let request):
-                self.serve(request, on: connection)
-            case .incomplete where !done && error == nil:
-                self.receiveRequest(on: connection, buffer: bytes)
-            default:
-                connection.cancel()
-            }
+            guard let self, case .request(let request)? = header else { return connection.cancel() }
+            serve(request, on: connection)
         }
     }
 

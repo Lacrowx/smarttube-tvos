@@ -131,8 +131,8 @@ public final class ConnectRelay: @unchecked Sendable {
     }
 
     private func startSession(configuration: URLSessionConfiguration) async -> RelaySession? {
-        let listener = await start()
-        let session = listener?.port.map { port in
+        let started = await start()
+        let session = started.map { _, port in
             let configuration = configuration.copy() as? URLSessionConfiguration ?? configuration
             configuration.proxyConfigurations = [
                 ProxyConfiguration(httpCONNECTProxy: .hostPort(host: "127.0.0.1", port: port))
@@ -140,19 +140,17 @@ public final class ConnectRelay: @unchecked Sendable {
             return RelaySession(URLSession(configuration: configuration))
         }
         lock.withLock {
-            self.listener = listener
+            listener = started?.listener
             relaySession = session
             starting = nil
         }
         return session
     }
 
-    private func start() async -> NWListener? {
-        let parameters = NWParameters.tcp
-        parameters.requiredInterfaceType = .loopback
-        guard let listener = try? NWListener(using: parameters, on: .any) else { return nil }
+    private func start() async -> (listener: NWListener, port: NWEndpoint.Port)? {
+        guard let listener = NWListener.loopback() else { return nil }
         listener.newConnectionHandler = { [ipv4Only] connection in Self.accept(connection, ipv4Only: ipv4Only) }
-        listener.stateUpdateHandler = { [weak self, weak listener] state in
+        let listening = listener.startListening { [weak self, weak listener] state in
             relayLog.notice("relay listener: \(String(describing: state), privacy: .public)")
             guard let listener else { return }
             switch state {
@@ -160,18 +158,13 @@ public final class ConnectRelay: @unchecked Sendable {
             default: break
             }
         }
-        // NWListener requires a dispatch queue.
-        listener.start(queue: .global(qos: .userInitiated))
-        for _ in 0..<40 where (listener.port?.rawValue ?? 0) == 0 {
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-        guard let port = listener.port, port.rawValue != 0 else {
+        guard let port = await listening.value else {
             listener.cancel()
             relayLog.error("relay could not listen")
             return nil
         }
         relayLog.notice("relay listening on \(port.rawValue)")
-        return listener
+        return (listener, port)
     }
 
     /// The listener died (a suspended app's sockets can be reclaimed): drops it and its
@@ -189,23 +182,14 @@ public final class ConnectRelay: @unchecked Sendable {
 
     private static func accept(_ client: NWConnection, ipv4Only: Bool) {
         client.start(queue: .global(qos: .userInitiated))
-        receiveHeader(from: client, buffer: []) { connect(client, to: $0, port: $1, ipv4Only: ipv4Only) }
-    }
-
-    /// Reads until the `CONNECT` header is complete (it may arrive in more than one piece).
-    private static func receiveHeader(
-        from client: NWConnection, buffer: [UInt8],
-        connect: @escaping @Sendable (_ host: String, _ port: UInt16) -> Void
-    ) {
-        let limit = LoopbackHTTPRequest.maximumHeaderBytes
-        client.receive(minimumIncompleteLength: 1, maximumLength: limit) { data, _, done, error in
-            let bytes = buffer + (data.map { [UInt8]($0) } ?? [])
-            switch connectTarget(bytes) {
-            case .target(let host, let port):
-                connect(host, port)
-            case .incomplete where !done && error == nil:
-                receiveHeader(from: client, buffer: bytes, connect: connect)
-            default:
+        Task {
+            let header = await client.receiveHeader { bytes in
+                let header = connectTarget(bytes)
+                return header == .incomplete ? nil : header
+            }
+            if case .target(let host, let port)? = header {
+                connect(client, to: host, port: port, ipv4Only: ipv4Only)
+            } else {
                 reply("HTTP/1.1 403 Forbidden\r\n\r\n", to: client, thenClose: true)
             }
         }
@@ -284,10 +268,7 @@ public final class ConnectRelay: @unchecked Sendable {
 
     /// What a client's `CONNECT host:port HTTP/1.1` header asks for.
     static func connectTarget(_ bytes: [UInt8]) -> ConnectHeader {
-        let end: [UInt8] = [13, 10, 13, 10]
-        guard bytes.count >= 4,
-            let headerEnd = bytes.indices.dropLast(3).first(where: { bytes[$0..<$0 + 4].elementsEqual(end) })
-        else {
+        guard let headerEnd = LoopbackHTTPRequest.headerEnd(in: bytes) else {
             return bytes.count > LoopbackHTTPRequest.maximumHeaderBytes ? .refused : .incomplete
         }
         guard let text = String(bytes: bytes[..<headerEnd], encoding: .utf8),

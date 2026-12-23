@@ -21,10 +21,15 @@ public struct LoopbackHTTPRequest: Equatable, Sendable {
     /// A request header longer than this is refused.
     public static let maximumHeaderBytes = 16 * 1024
 
+    /// Where the blank line that ends a header starts; nil while it hasn't arrived.
+    static func headerEnd(in bytes: [UInt8]) -> Int? {
+        let end: [UInt8] = [13, 10, 13, 10]
+        return bytes.indices.dropLast(3).first { bytes[$0..<$0 + 4].elementsEqual(end) }
+    }
+
     /// Reads a request once its header (up to the blank line) is complete.
     public static func parse(_ bytes: [UInt8]) -> ParseResult {
-        let end: [UInt8] = [13, 10, 13, 10]
-        guard let headerEnd = bytes.indices.dropLast(3).first(where: { bytes[$0..<$0 + 4].elementsEqual(end) }) else {
+        guard let headerEnd = headerEnd(in: bytes) else {
             return bytes.count > maximumHeaderBytes ? .invalid : .incomplete
         }
         guard headerEnd <= maximumHeaderBytes, let text = String(bytes: bytes[..<headerEnd], encoding: .utf8)
