@@ -208,7 +208,9 @@ extension PlaybackViewModel {
             if load.isLoading || load.playerInfo?.hlsURL == nil {
                 load.startsPaused = !load.isLoading && !load.isPlaying
                 load.savedPositionToRestore = time
-                load.run(.retry) { await self.reloadInPlace(for: load) }
+                load.run(.retry) { [route = load.route] in
+                    await self.reloadInPlace(for: load, trying: LoadStage.reload(after: route))
+                }
             } else {
                 let quality = load.quality.effectiveQuality(preferred: settings.preferredQuality)
                 reloadHLS(of: load, in: quality, upTo: quality.maxHeight, seekTo: time)

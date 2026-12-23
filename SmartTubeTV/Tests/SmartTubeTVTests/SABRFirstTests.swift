@@ -295,6 +295,24 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
+        @Test("Audio-only turned off after the video failed loads the same kind of stream again")
+        func audioOnlyEndsAfterAFailure() async throws {
+            let player = try await player(items: [.ready, .ready, .ready])
+            await player.api.answerSABR(
+                .iOSGoogleApp, with: .success(try answer(hls: try ScriptedMedia.remote("hls.m3u8"))))
+            player.vm.isAudioOnlyMode = true
+            await play(player)
+            let video = try await player.statuses.item(1)
+            await waitUntil { player.vm.route?.audioOnly == true }
+            player.statuses.report(.failed, for: video)
+            player.vm.toggleAudioOnlyLive()
+            await player.vm.session.exhaustiveRetryTask?.value
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .iOSGoogleApp])
+            #expect(player.vm.route == PlaybackRoute(.sabr(.iOSGoogleApp)))
+            #expect(await player.playerRequests(for: videoId).isEmpty)
+            player.vm.close()
+        }
+
         private func text(at url: URL) async throws -> String {
             try #require(String(bytes: try await URLSession.shared.data(from: url).0, encoding: .utf8))
         }
