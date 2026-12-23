@@ -56,7 +56,6 @@ extension PlaybackViewModel {
                     await didStartPlayback(
                         stream.item, for: load, info: stream.info, route: stream.route, resumingAt: resumePosition)
                 else { return .fails }
-                startQualityPrefetch(for: load, info: stream.info)
                 return .plays
             case .failed, .timedOut:
                 if case .timedOut = outcome { failure = .staysSilent }

@@ -11,9 +11,6 @@ extension PlaybackSession {
         case upgrade
         /// The second loading phase: related videos, end cards, tracking URLs, neighbour prefetch.
         case phase2
-        /// Fetches AndroidVR's answer after the progressive file started, or pre-warms the tracks
-        /// of the preferred quality.
-        case prefetch
         /// Waits for what becomes of the item a route put in the player and went on
         /// (`PlaybackViewModel.install(_:for:startupBuffer:adopt:then:)`).
         case itemOutcome
@@ -32,7 +29,7 @@ extension PlaybackSession {
         var goesOnUnderPage: Bool {
             switch self {
             case .phase2, .duration, .stalls, .menu: true
-            case .load, .retry, .upgrade, .prefetch, .itemOutcome, .qualitySwitch, .audioOnly: false
+            case .load, .retry, .upgrade, .itemOutcome, .qualitySwitch, .audioOnly: false
             }
         }
     }
