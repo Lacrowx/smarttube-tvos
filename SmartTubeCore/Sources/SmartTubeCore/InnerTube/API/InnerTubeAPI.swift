@@ -142,6 +142,7 @@ public actor InnerTubeAPI {
         }
         homeVisitorData = nil
         playerSession = nil
+        playerSessionLoad = nil
         networkChanges += 1
         ipv4PreferredUntil = nil
         ipv4ServedAt = nil

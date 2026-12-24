@@ -81,12 +81,13 @@ extension InnerTubeAPI {
     }
 
     private func loadPlayerSession(videoId: String) async {
+        let change = networkChanges
         let load =
             playerSessionLoad
             ?? Task {
-                let change = networkChanges
                 keep(await seededWatchPageSession(videoId: videoId), loadedAt: change)
-                playerSessionLoad = nil
+                // After a network change it is another load's.
+                if change == networkChanges { playerSessionLoad = nil }
             }
         playerSessionLoad = load
         await load.value
