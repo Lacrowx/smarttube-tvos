@@ -133,11 +133,11 @@ struct PlaybackCheckDeviceTests {
 
     private func device(
         _ model: String = "AppleTV11,1", height: Int = 2160, hdr: Bool = true, matchesContent: Bool = true,
-        vp9: Bool = true, av1: Bool = false, codec: AppSettings.TVVideoCodec = .vp9
+        vp9: Bool = true, av1: Bool = false
     ) -> PlaybackCheck.Device {
         PlaybackCheck.Device(
             modelIdentifier: model, displayHeight: height, hdrDisplay: hdr, matchesContent: matchesContent,
-            vp9Decoder: vp9, av1Decoder: av1, codecSetting: codec)
+            vp9Decoder: vp9, av1Decoder: av1)
     }
 
     @Test("A 4K HDR Apple TV with VP9 plays 2160p HDR")
@@ -174,22 +174,11 @@ struct PlaybackCheckDeviceTests {
         #expect(off?.detail?.contains("Settings → Video and Audio → Match Content") == true)
     }
 
-    @Test("H.264 chosen on a VP9 Apple TV suggests VP9")
-    func h264Chosen() {
-        let best = finding("Best Quality Here", in: device(codec: .h264).findings)
-        #expect(best?.value == "1080p SDR")
-        #expect(best?.detail?.contains("Choose VP9") == true)
-    }
-
-    @Test("An AV1 Apple TV on VP9 mentions AV1")
+    @Test("An Apple TV that decodes AV1 plays that")
     func av1Available() {
         let best = finding("Best Quality Here", in: device("AppleTV18,1", av1: true).findings)
-        #expect(best?.value == "2160p HDR (VP9)")
-        #expect(best?.detail?.contains("AV1") == true)
-        // Auto plays it already where a video needs it.
-        let auto = finding("Best Quality Here", in: device("AppleTV18,1", av1: true, codec: .auto).findings)
-        #expect(auto?.value == "2160p HDR (VP9)")
-        #expect(auto?.detail == nil)
+        #expect(best?.value == "2160p HDR (AV1)")
+        #expect(best?.detail == nil)
     }
 
     @Test("An unknown model shows its identifier")

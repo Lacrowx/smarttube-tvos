@@ -69,9 +69,6 @@ struct AppSettingsMigrationTests {
         // DeArrow thumbnails send the video ID, so they stay off until turned on.
         #expect(settings.deArrowThumbnailsEnabled == false)
         #expect(settings.audioOnlyMode == true)
-        // The removed "Prefer H.264" toggle becomes the H.264 codec choice
-        #expect(settings.tvVideoCodec == .h264)
-
         #expect(settings.tvRecommendedAge == .anyTime)
     }
 
@@ -296,6 +293,24 @@ struct AppSettingsMigrationTests {
         #expect(!encoded.contains("backgroundPlayback"))
     }
 
+    @Test(
+        "Whoever had chosen H.264, which ended at 1080p, keeps that as the quality",
+        arguments: [
+            (#"{"tvVideoCodec": "h264"}"#, AppSettings.VideoQuality.q1080),
+            (#"{"tvVideoCodec": "h264", "preferredQuality": "2160p"}"#, .q1080),
+            (#"{"tvVideoCodec": "h264", "preferredQuality": "720p"}"#, .q720),
+            (#"{"preferH264": true}"#, .q1080),
+            (#"{"preferH264": true, "tvVideoCodec": "av1"}"#, .auto),
+            (#"{"tvVideoCodec": "vp9Only"}"#, .auto),
+            (#"{"tvVideoCodec": "av1", "preferredQuality": "1440p"}"#, .q1440),
+        ])
+    func removedCodecChoice(json: String, quality: AppSettings.VideoQuality) throws {
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8))
+        #expect(settings.preferredQuality == quality)
+        let encoded = try #require(String(data: JSONEncoder().encode(settings), encoding: .utf8))
+        #expect(!encoded.contains("tvVideoCodec"))
+    }
+
     @Test("Settings saved with the removed sections, H.264 and schema-version keys still decode")
     func removedSectionsCodecAndVersionKeysStillDecode() throws {
         let json = Data(
@@ -304,7 +319,6 @@ struct AppSettingsMigrationTests {
             """.utf8)
         let settings = try JSONDecoder().decode(AppSettings.self, from: json)
         #expect(settings.playbackSpeed == 1.5)
-        #expect(settings.tvVideoCodec == .h264)
         let encoded = try #require(String(data: JSONEncoder().encode(settings), encoding: .utf8))
         #expect(!encoded.contains("enabledSections"))
         #expect(!encoded.contains("preferH264"))

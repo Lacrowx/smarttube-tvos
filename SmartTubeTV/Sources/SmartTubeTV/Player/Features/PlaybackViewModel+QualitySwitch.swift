@@ -130,7 +130,7 @@ extension PlaybackViewModel {
     private func switchFiles(of load: PlaybackSession, to format: VideoFormat?, seekTo time: TimeInterval) async {
         guard let info = load.playerInfo else { return }
         switch CompositionSwitch(
-            to: format, in: info, prefersH264: settings.prefersH264Formats, audioChannels: audioChannels,
+            to: format, in: info, prefersH264: false, audioChannels: audioChannels,
             audioLanguage: settings.preferredAudioLanguage, server: load.stream?.ipv4Server)
         {
         case .files(let files):

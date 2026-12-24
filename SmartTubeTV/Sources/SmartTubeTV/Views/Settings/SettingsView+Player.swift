@@ -33,14 +33,6 @@ extension SettingsView {
             }
             .accessibilityIdentifier("settings.preferredQualityPicker")
             SettingsPicker(
-                "Video Codec", selection: $store.settings.tvVideoCodec, options: AppSettings.TVVideoCodec.allCases
-            ) { codec in
-                Text(
-                    codec.pickerLabel(
-                        vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
-                        av1Supported: HLSPlaybackPolicy.av1DecoderAvailable))
-            }
-            SettingsPicker(
                 "Display Mode", selection: $store.settings.tvDisplayMode, options: AppSettings.TVDisplayMode.allCases
             ) { mode in
                 Text(mode.pickerLabel)

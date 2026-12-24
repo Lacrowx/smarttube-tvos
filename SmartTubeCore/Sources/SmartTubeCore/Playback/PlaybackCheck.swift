@@ -48,11 +48,10 @@ extension PlaybackCheck {
         public let matchesContent: Bool
         public let vp9Decoder: Bool
         public let av1Decoder: Bool
-        public let codecSetting: AppSettings.TVVideoCodec
 
         public init(
             modelIdentifier: String, displayHeight: Int, hdrDisplay: Bool, matchesContent: Bool, vp9Decoder: Bool,
-            av1Decoder: Bool, codecSetting: AppSettings.TVVideoCodec
+            av1Decoder: Bool
         ) {
             self.modelIdentifier = modelIdentifier
             self.displayHeight = displayHeight
@@ -60,7 +59,6 @@ extension PlaybackCheck {
             self.matchesContent = matchesContent
             self.vp9Decoder = vp9Decoder
             self.av1Decoder = av1Decoder
-            self.codecSetting = codecSetting
         }
 
         public var modelName: String {
@@ -72,11 +70,6 @@ extension PlaybackCheck {
             case "AppleTV18,1": "Apple TV 4K (4th generation)"
             default: modelIdentifier
             }
-        }
-
-        /// What plays with the current Video Codec setting, best first; empty for H.264.
-        private var playableCodecs: [AppSettings.TVVideoCodec] {
-            codecSetting.playbackOrder(vp9Supported: vp9Decoder, av1Supported: av1Decoder)
         }
 
         public var findings: [Finding] {
@@ -129,23 +122,11 @@ extension PlaybackCheck {
         }
 
         private var bestQuality: Finding {
-            guard let codec = playableCodecs.first else {
-                let limit = min(displayHeight, 1080)
-                guard vp9Decoder else { return Finding("Best Quality Here", "\(limit)p SDR", .notice) }
-                return Finding(
-                    "Best Quality Here", "\(limit)p SDR", .notice,
-                    detail: String(
-                        localized: "Video Codec is set to H.264. Choose VP9 in Settings → Player for 4K and HDR."))
+            guard av1Decoder || vp9Decoder else {
+                return Finding("Best Quality Here", "\(min(displayHeight, 1080))p SDR", .notice)
             }
-            let height = min(displayHeight, 2160)
-            let value = "\(height)p \(hdrDisplay ? "HDR" : "SDR") (\(codec == .av1 ? "AV1" : "VP9"))"
-            let detail =
-                av1Decoder && codecSetting == .vp9
-                ? String(
-                    localized:
-                        "This Apple TV also decodes AV1, which you can choose in Settings → Player → Video Codec.")
-                : nil
-            return Finding("Best Quality Here", value, .ok, detail: detail)
+            let picture = "\(min(displayHeight, 2160))p \(hdrDisplay ? "HDR" : "SDR")"
+            return Finding("Best Quality Here", "\(picture) (\(av1Decoder ? "AV1" : "VP9"))", .ok)
         }
     }
 }

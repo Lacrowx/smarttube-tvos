@@ -216,16 +216,16 @@ extension PlaybackViewModel {
 
     // MARK: - Playing it
 
-    /// Plays the chosen codec's stream, else the answer's own.
+    /// Plays the VP9 or AV1 stream, else the answer's own.
     private func play(_ answer: LoadAnswer, for load: PlaybackSession) async throws -> StageOutcome {
         let info = answer.info
         if let playlist = info.hlsURL, answer.source != .visionOS {
             load.run(.menu) { await self.fetchOwnVariants(of: playlist, for: load) }
         }
-        // Settings → video codec (VP9 / AV1): try before the regular path, which caps at 1080p H.264.
+        // VP9 and AV1: try before the regular path, which caps at 1080p H.264.
         if await tryTVPreferredCodecPlayback(for: load) { return .plays }
         guard !Task.isCancelled else { return .ends(nil) }
-        // The other clients start with VisionOS's streams, unless the codec setting has just tried them.
+        // The other clients start with VisionOS's streams, unless they have just been tried.
         if answer.source == .visionOS { return .goesOn }
         if let playlist = info.hlsURL {
             await startRegularStream(for: load, info: info, playlist: playlist)

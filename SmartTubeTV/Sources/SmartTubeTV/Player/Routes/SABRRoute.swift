@@ -16,13 +16,13 @@ struct SABRRoute: StreamRoute {
 
     /// Nil when the answer has no such stream, or no file to play.
     init?(
-        _ info: PlayerInfo, from source: SABRSource, codecs: [AppSettings.TVVideoCodec],
-        conditions: StreamPlan.Conditions, surroundSound: SABRSurroundSound? = nil
+        _ info: PlayerInfo, from source: SABRSource, conditions: StreamPlan.Conditions,
+        surroundSound: SABRSurroundSound? = nil
     ) {
         // A live WebM file has no index, without which its segments can't be rewrapped.
         let ladder =
             info.sabr?.liveSegmentMs == nil
-            ? Self.ladder(of: info, codecs: codecs, conditions: conditions)
+            ? conditions.bestLadder(of: [info])?.formats ?? []
             : info.h264VideoLadder(maximumHeight: conditions.maximumHeight)
         // Its own surround sound comes as `surroundSound` too, so that stereo is left when it fails.
         var conditions = conditions
@@ -37,22 +37,6 @@ struct SABRRoute: StreamRoute {
         previews = ScrubPreviews.source(among: info.formats, needsAddress: false)
         // It is there in one language only, and the language menu goes before it.
         self.surroundSound = languages.isEmpty ? surroundSound : nil
-    }
-
-    /// The files of the codec that reaches highest, of several the first in `codecs`.
-    static func ladder(
-        of info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: StreamPlan.Conditions
-    ) -> [VideoFormat] {
-        let (height, allowsHDR) = (conditions.maximumHeight, conditions.allowsHDR)
-        let ladders = (codecs + [.h264]).flatMap { codec in
-            switch codec {
-            case .av1: [info.av1VideoLadder(maximumHeight: height, allowsHDR: allowsHDR)]
-            case .vp9:
-                (allowsHDR ? [true, false] : [false]).map { info.vp9VideoLadder(hdr: $0, maximumHeight: height) }
-            case .h264, .auto: [info.h264VideoLadder(maximumHeight: height)]
-            }
-        }
-        return ladders.reduce([]) { $1.first?.height ?? 0 > $0.first?.height ?? 0 ? $1 : $0 }
     }
 
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream {

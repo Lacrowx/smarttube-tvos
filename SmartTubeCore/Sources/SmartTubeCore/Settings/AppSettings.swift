@@ -146,50 +146,6 @@ public struct AppSettings: Codable, Equatable {
     /// ~90% data reduction vs 1080p. Live streams are excluded automatically.
     public var audioOnlyMode: Bool
 
-    /// tvOS video codec for playback above 1080p. YouTube's HLS streams carry H.264 only up
-    /// to 1080p; higher tiers are VP9 (needs Apple's supplemental VP9 decoder, tvOS 26.2+)
-    /// or, outside HLS, AV1. A choice the device cannot decode falls back: AV1 to VP9, VP9 to
-    /// H.264.
-    public enum TVVideoCodec: String, Codable, CaseIterable, Sendable {
-        /// Whatever the device decodes, so that a video plays in the best picture there is of it.
-        case auto
-        /// YouTube's HLS stream limited to H.264 (up to 1080p).
-        case h264
-        /// YouTube's HLS stream with SDR VP9 variants (up to 2160p). `vp9` was the default before `auto` and is saved
-        /// for everyone who never chose, so it is read as an unknown value: the default.
-        case vp9 = "vp9Only"
-        /// AV1 adaptive files played through an app-built HLS playlist (up to 2160p).
-        case av1
-
-        /// Codecs to try before the regular H.264 path, best first, limited to what the device
-        /// decodes. Empty means the regular path plays (H.264 up to 1080p).
-        public func playbackOrder(vp9Supported: Bool, av1Supported: Bool = false) -> [TVVideoCodec] {
-            let vp9: [TVVideoCodec] = vp9Supported ? [.vp9] : []
-            let av1: [TVVideoCodec] = av1Supported ? [.av1] : []
-            switch self {
-            case .auto: return vp9 + av1
-            case .h264: return []
-            case .vp9: return vp9
-            case .av1: return av1 + vp9
-            }
-        }
-
-        /// Settings picker label; names what plays instead when the device can't decode it.
-        public func pickerLabel(vp9Supported: Bool, av1Supported: Bool = false) -> String {
-            let plays = playbackOrder(vp9Supported: vp9Supported, av1Supported: av1Supported).first ?? .h264
-            switch (self, plays) {
-            case (.auto, _): return String(localized: "Auto")
-            case (.h264, _): return String(localized: "H.264 (up to 1080p)")
-            case (.vp9, .vp9): return String(localized: "VP9 (up to 4K)")
-            case (.vp9, _): return String(localized: "VP9 (not supported, plays H.264)")
-            case (.av1, .av1): return String(localized: "AV1 (up to 4K, experimental)")
-            case (.av1, .vp9): return String(localized: "AV1 (not supported, plays VP9)")
-            case (.av1, _): return String(localized: "AV1 (not supported, plays H.264)")
-            }
-        }
-    }
-    public var tvVideoCodec: TVVideoCodec
-
     /// tvOS: plays a video's surround sound (5.1) where the Apple TV's output has more than two
     /// channels: a receiver or soundbar, or headphones with Spatial Audio.
     public var surroundSound: Bool
@@ -258,12 +214,6 @@ public struct AppSettings: Codable, Equatable {
     /// tvOS: the pinned entries go under a heading of their own, below the app's pages.
     public var tvSidebarGroupsPinned: Bool {
         didSet { if tvSidebarGroupsPinned { tvSidebarLayout.moveOwnRowsLast() } }
-    }
-
-    /// Whether adaptive-format selection prefers H.264. On tvOS the Video Codec picker
-    /// replaces the "Prefer H.264 Codec" toggle, so choosing H.264 there is the preference.
-    public var prefersH264Formats: Bool {
-        tvVideoCodec == .h264
     }
 
     // MARK: Types
@@ -365,7 +315,6 @@ public struct AppSettings: Codable, Equatable {
         phonePageEnabled = false
         recordsYouTubeAnswers = false
         audioOnlyMode = false
-        tvVideoCodec = .auto
         surroundSound = true
         tvDisplayMode = .matchVideo
         tvShowFeatured = true

@@ -22,15 +22,15 @@ final class PlaybackCheckModel {
         networkCheck?.cancel()
     }
 
-    /// Read each time: the display mode and the Video Codec setting can change.
-    func deviceFindings(codecSetting: AppSettings.TVVideoCodec) -> [PlaybackCheck.Finding] {
+    /// Read each time: the display mode can change.
+    func deviceFindings() -> [PlaybackCheck.Finding] {
         PlaybackCheck.Device(
-            modelIdentifier: Self.modelIdentifier, displayHeight: PlaybackViewModel.displayMaxVideoHeight(),
+            modelIdentifier: Self.modelIdentifier, displayHeight: TVCapabilities.shared.displayHeight,
             hdrDisplay: TVCapabilities.shared.allowsHDR,
             matchesContent: PlayerDisplayMatcher.appWindow()?.avDisplayManager.isDisplayCriteriaMatchingEnabled
                 ?? false,
             vp9Decoder: HLSPlaybackPolicy.vp9DecoderAvailable,
-            av1Decoder: HLSPlaybackPolicy.av1DecoderAvailable, codecSetting: codecSetting
+            av1Decoder: HLSPlaybackPolicy.av1DecoderAvailable
         ).findings
     }
 

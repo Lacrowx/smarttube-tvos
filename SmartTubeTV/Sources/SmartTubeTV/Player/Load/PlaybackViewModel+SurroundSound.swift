@@ -11,9 +11,9 @@ extension PlaybackViewModel {
     var audioChannels: Int { settings.surroundSound ? environment.audioOutput.channels() : 2 }
 
     /// Whether the load asks the TV sign-in for the video's surround sound: the output plays it,
-    /// there is a sign-in, and a codec the AV1 and WebM routes play is chosen.
+    /// there is a sign-in, and the device decodes what the AV1 and WebM routes play.
     private var asksForSurroundSound: Bool {
-        audioChannels > 2 && hasAuthToken && !tvCodecPlaybackOrder.isEmpty
+        audioChannels > 2 && hasAuthToken && !environment.codecs.isEmpty
     }
 
     /// Starts the TV sign-in's request for `trySurroundSound`, so it runs alongside the regular one.
@@ -26,18 +26,15 @@ extension PlaybackViewModel {
     /// output has none, its answer takes too long, or its streams don't play: the other answers'
     /// streams play then.
     /// - Parameter regular: the answer whose stereo streams play otherwise.
-    func trySurroundSound(
-        for load: PlaybackSession, beside regular: PlayerInfo?, order: [AppSettings.TVVideoCodec]
-    ) async -> Bool {
+    func trySurroundSound(for load: PlaybackSession, beside regular: PlayerInfo?) async -> Bool {
         guard !load.failures.refusesSurroundSound else { return false }
         let fetch = load.surroundSoundFetch ?? (asksForSurroundSound ? surroundSoundFetch(for: load) : nil)
         load.surroundSoundFetch = fetch
         guard let fetch, case .surround(let info)? = await inTime(fetch, for: load), !Task.isCancelled
         else { return false }
         return await play(
-            StreamPlan(
-                surroundSound: info, beside: regular, codecs: order, conditions: planConditions(for: load)),
-            for: load) == .plays
+            StreamPlan(surroundSound: info, beside: regular, conditions: planConditions(for: load)), for: load)
+            == .plays
     }
 
     /// `fetch`'s answer, or nil once `PlaybackTuning.surroundSoundDeadline` has passed. The fetch goes

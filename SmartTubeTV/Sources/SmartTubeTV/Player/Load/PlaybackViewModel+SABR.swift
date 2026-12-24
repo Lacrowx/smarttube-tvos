@@ -137,7 +137,7 @@ extension PlaybackViewModel {
         _ info: PlayerInfo, from source: SABRSource, with sound: SABRSurroundSound?, needsDubs: Bool,
         for load: PlaybackSession
     ) async -> SABRResult {
-        load.sabr.note(info, from: source, offersUHD: !tvCodecPlaybackOrder.isEmpty && offersUHD(info, for: load))
+        load.sabr.note(info, from: source, offersUHD: !environment.codecs.isEmpty && offersUHD(info, for: load))
         guard info.sabr != nil else {
             load.logStep("[\(source.rawValue)/SABR] live without such a stream — no other client has one")
             return .failed
@@ -163,13 +163,13 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Whether `info` has its picture above 1080p only in files that this device can't show or the setting leaves
-    /// out, such as AV1 without a decoder for it. Another client can have it in VP9.
+    /// Whether `info` has its picture above 1080p only in files that this device can't show, such as AV1 without a
+    /// decoder for it. Another client can have it in VP9.
     private func lacksPlayableUHD(_ info: PlayerInfo, for load: PlaybackSession) -> Bool {
-        let codecs = tvCodecPlaybackOrder
-        guard !codecs.isEmpty, info.sabr?.liveSegmentMs == nil, offersUHD(info, for: load) else { return false }
-        let ladder = SABRRoute.ladder(of: info, codecs: codecs, conditions: planConditions(for: load))
-        return ladder.first?.nominalHeight ?? 0 <= 1080
+        let conditions = planConditions(for: load)
+        guard !conditions.codecs.isEmpty, info.sabr?.liveSegmentMs == nil, offersUHD(info, for: load)
+        else { return false }
+        return conditions.bestLadder(of: [info])?.formats.first?.nominalHeight ?? 0 <= 1080
     }
 
     private func sabrInfo(from source: SABRSource, for load: PlaybackSession) async throws -> PlayerInfo {
@@ -204,9 +204,7 @@ extension PlaybackViewModel {
         defer { itsOwn?.cancel() }
         let sound = load.failures.refusesSurroundSound ? nil : itsOwn ?? sound
         func plan(with sound: SABRSurroundSound?) -> StreamPlan {
-            StreamPlan(
-                sabr: info, source, codecs: tvCodecPlaybackOrder, conditions: planConditions(for: load),
-                surroundSound: sound)
+            StreamPlan(sabr: info, source, conditions: planConditions(for: load), surroundSound: sound)
         }
         let result = await play(plan(with: sound), for: load)
         guard result != .plays, let sound, sound.isInUse, !Task.isCancelled else { return result }

@@ -23,11 +23,9 @@ struct PlaybackEnvironment: Sendable {
 // Every choice of a stream asks here, whatever route or client it is for.
 
 extension PlaybackEnvironment {
-    /// The codecs to try for `setting`, skipping ones this device can't decode. Empty when only the regular H.264
-    /// path applies.
-    @MainActor
-    func playbackOrder(for setting: AppSettings.TVVideoCodec) -> [AppSettings.TVVideoCodec] {
-        setting.playbackOrder(vp9Supported: decoders.vp9(), av1Supported: decoders.av1())
+    /// The codecs to play above 1080p, best first: AV1 needs the least bandwidth. Empty when only H.264 plays.
+    @MainActor var codecs: [VideoCodec] {
+        (decoders.av1() ? [.av1] : []) + (decoders.vp9() ? [.vp9] : [])
     }
 
     /// The most lines worth loading: those of `quality`, for Auto those of the display; nil when any will do.
@@ -41,7 +39,6 @@ extension PlaybackEnvironment {
     /// nothing but HDR.
     @MainActor
     func needsSecondClient(for settings: AppSettings) -> Bool {
-        let codecs = playbackOrder(for: settings.tvVideoCodec)
         guard !codecs.isEmpty, maximumHeight(for: settings.preferredQuality) ?? 2160 > 1080 else { return false }
         return !codecs.contains(.av1) || !allowsHDR()
     }
@@ -72,10 +69,17 @@ struct PlaybackClock: Sendable {
     }
 }
 
+/// A codec of YouTube's video files.
+enum VideoCodec: Sendable {
+    case av1, vp9, h264
+}
+
 /// The codecs this device decodes in hardware, apart from H.264.
 struct VideoDecoders: Sendable {
     var vp9: @MainActor @Sendable () -> Bool = { HLSPlaybackPolicy.vp9DecoderAvailable }
-    var av1: @Sendable () -> Bool = { HLSPlaybackPolicy.av1DecoderAvailable }
+    var av1: @MainActor @Sendable () -> Bool = {
+        HLSPlaybackPolicy.av1DecoderAvailable && !PlaybackViewModel.forcesWebMRemux
+    }
 }
 
 /// Where the Apple TV's sound goes.

@@ -115,11 +115,6 @@ extension PhoneSetting {
             choice("Default Quality", \.preferredQuality, options: AppSettings.VideoQuality.allCases) {
                 $0 == .auto ? String(localized: "Auto") : $0.rawValue
             },
-            choice("Video Codec", \.tvVideoCodec, options: AppSettings.TVVideoCodec.allCases) {
-                $0.pickerLabel(
-                    vp9Supported: HLSPlaybackPolicy.vp9DecoderAvailable,
-                    av1Supported: HLSPlaybackPolicy.av1DecoderAvailable)
-            },
             choice("Display Mode", \.tvDisplayMode, options: AppSettings.TVDisplayMode.allCases, name: \.pickerLabel),
             toggle("Surround Sound", \.surroundSound),
             choice(

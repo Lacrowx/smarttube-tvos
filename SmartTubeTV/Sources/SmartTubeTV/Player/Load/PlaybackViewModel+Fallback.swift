@@ -189,8 +189,6 @@ extension PlaybackViewModel {
 
     // MARK: - Helpers
 
-    static func displayMaxVideoHeight() -> Int { reportedDisplayHeight() ?? displayMaxVideoHeight(nativeBounds: nil) }
-
     /// Nil with no scene.
     static func reportedDisplayHeight() -> Int? {
         let screen = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen }.first

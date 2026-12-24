@@ -45,7 +45,7 @@ extension CurrentQueueStoreSharedSuites {
 
         /// A player whose regular stream plays.
         private func player(
-            items: [ScriptedItemStatuses.Outcome] = [.ready], decoding: [AppSettings.TVVideoCodec] = [],
+            items: [ScriptedItemStatuses.Outcome] = [.ready], decoding: [VideoCodec] = [],
             passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout]
         ) async throws -> ScriptedPlayer {
             let player = ScriptedPlayer(items: items, decoding: decoding, passing: passing, http: http)

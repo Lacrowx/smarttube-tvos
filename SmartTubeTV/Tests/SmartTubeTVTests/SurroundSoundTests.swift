@@ -17,13 +17,12 @@ extension CurrentQueueStoreSharedSuites {
         /// A signed-in player whose VisionOS answer has a VP9 HLS stream and whose TV sign-in answer
         /// has VP9 files with stereo sound, and surround sound if `surround`.
         private func player(
-            channels: Int, surround: Bool = true, blocked: Bool = false, codec: AppSettings.TVVideoCodec = .vp9,
+            channels: Int, surround: Bool = true, blocked: Bool = false, decoding: [VideoCodec] = [.vp9],
             items: Int = 2, passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout]
         ) async throws -> ScriptedPlayer {
             let player = ScriptedPlayer(
-                items: Array(repeating: .ready, count: items), decoding: [.vp9], passing: passing,
+                items: Array(repeating: .ready, count: items), decoding: decoding, passing: passing,
                 audioChannels: channels)
-            player.vm.settings.tvVideoCodec = codec
             let api = player.api
             let video = try ScriptedMedia.remote("vp9-2160.webm")
             let stereo = try ScriptedMedia.remote("aac.m4a")
@@ -94,7 +93,7 @@ extension CurrentQueueStoreSharedSuites {
 
         @Test("H.264 streams with addresses have no surround sound beside them")
         func h264() async throws {
-            let player = try await player(channels: 6, codec: .h264)
+            let player = try await player(channels: 6, decoding: [])
             await play(player)
 
             #expect(player.vm.route?.description == "primaryHLS")
@@ -178,7 +177,7 @@ extension CurrentQueueStoreSharedSuites {
                 ]
             ).get()
             let conditions = StreamPlan.Conditions(
-                maximumHeight: nil, compositionHeight: 2160, allowsHDR: false, decodesAV1: true, minimumUHDHeight: 0,
+                maximumHeight: nil, compositionHeight: 2160, allowsHDR: false, codecs: [.av1], minimumUHDHeight: 0,
                 audioChannels: 6)
             let route = try #require(AV1Route(info, tvSignIn: .surroundSound, conditions: conditions))
             let stream = try await route.prepare(for: player.vm.session, in: player.vm.routeContext)

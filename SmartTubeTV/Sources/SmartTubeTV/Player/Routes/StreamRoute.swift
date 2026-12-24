@@ -35,13 +35,11 @@ struct RouteContext {
     let environment: PlaybackEnvironment
     let preloadCache: any PlaybackPreloadCache
 
-    /// Whether VP9 is chosen over H.264 where there is both.
-    @MainActor var allowsVP9: Bool { settings.tvVideoCodec != .h264 && environment.decoders.vp9() }
-
     /// How `source`'s HLS stream is played.
     @MainActor
     func hlsPolicy(of source: FallbackSource) -> HLSPlaybackPolicy {
-        .resolve(source: source, isHLS: true, allowsVP9: allowsVP9, allowsHDR: environment.allowsHDR())
+        .resolve(
+            source: source, isHLS: true, allowsVP9: environment.decoders.vp9(), allowsHDR: environment.allowsHDR())
     }
 
     /// What loads the segments of the playlist at `stream`, or that file and the others of its answer,

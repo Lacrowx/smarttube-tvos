@@ -12,7 +12,7 @@ struct PlaybackCheckSections: View {
     var body: some View {
         @Bindable var store = store
         Section {
-            ForEach(model.deviceFindings(codecSetting: store.settings.tvVideoCodec)) { FindingRow(finding: $0) }
+            ForEach(model.deviceFindings()) { FindingRow(finding: $0) }
         } header: {
             Text("This Apple TV")
         }

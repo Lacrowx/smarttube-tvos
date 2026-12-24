@@ -16,10 +16,9 @@ extension CurrentQueueStoreSharedSuites {
 
         /// A signed-out player whose regular stream plays up to 1080p, with YouTube refusing the VP9 one.
         private func player(
-            height: Int = 2160, codec: AppSettings.TVVideoCodec = .vp9, channels: Int = 2
+            height: Int = 2160, decoding: [VideoCodec] = [.vp9], channels: Int = 2
         ) async throws -> ScriptedPlayer {
-            let player = ScriptedPlayer(items: [.ready, .ready], decoding: [.vp9], audioChannels: channels)
-            player.vm.settings.tvVideoCodec = codec
+            let player = ScriptedPlayer(items: [.ready, .ready], decoding: decoding, audioChannels: channels)
             let file = try ScriptedMedia.remote("file.mp4")
             await player.api.answer(
                 .iOS, for: videoId,
@@ -73,12 +72,12 @@ extension CurrentQueueStoreSharedSuites {
         }
 
         /// Why 1080p is all there is to play, block or not.
-        enum NoLoss: CaseIterable, Sendable { case video, codecSetting, qualitySetting }
+        enum NoLoss: CaseIterable, Sendable { case video, decoder, qualitySetting }
 
         @Test("1080p that isn't the block's doing asks for nothing", arguments: NoLoss.allCases)
         func nothingLost(_ reason: NoLoss) async throws {
             let player = try await player(
-                height: reason == .video ? 1080 : 2160, codec: reason == .codecSetting ? .h264 : .vp9)
+                height: reason == .video ? 1080 : 2160, decoding: reason == .decoder ? [] : [.vp9])
             if reason == .qualitySetting { player.vm.settings.preferredQuality = .q1080 }
             await play(player)
             #expect(player.vm.route != nil)

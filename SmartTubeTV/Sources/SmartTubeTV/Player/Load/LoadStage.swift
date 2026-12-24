@@ -10,9 +10,9 @@ enum LoadStage: Hashable {
     case sabrFirst
     /// After a stream that failed on a network YouTube refuses: what the TV sign-in still gets.
     case tvSignInIfBlocked
-    /// The regular request's answer: the chosen codec's files, else its own stream.
+    /// The regular request's answer: the VP9 or AV1 files, else its own stream.
     case regularAnswer
-    /// The chosen codec's files alone.
+    /// The VP9 or AV1 files alone.
     case codecFiles
     /// `FallbackCascade`.
     case otherClients

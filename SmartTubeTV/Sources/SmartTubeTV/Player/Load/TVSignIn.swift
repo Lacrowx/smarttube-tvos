@@ -162,9 +162,7 @@ final class TVSignIn {
             let solutions = try await NChallengeSolver.shared.solve(info.nChallenges, player: player)
             var solved = info.solvingNChallenges(solutions)
             // The CDN refuses fresh URLs for a moment; wait until the top file is served.
-            let ladder = Self.checkedLadder(
-                of: solved, decodesAV1: environment.decoders.av1() && !PlaybackViewModel.forcesWebMRemux
-            ).compactMap(\.url)
+            let ladder = Self.checkedLadder(of: solved, decodesAV1: environment.decoders.av1()).compactMap(\.url)
             if !ladder.isEmpty {
                 let refused = await Self.refusedTop(of: ladder, http: environment.http)
                 guard refused.count < ladder.count else {

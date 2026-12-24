@@ -220,17 +220,17 @@ actor FakePreloadCache: PlaybackPreloadCache {
 @MainActor
 enum PlaybackFixtures {
     /// A player on the fakes, with nothing that writes device state (history, SponsorBlock)
-    /// and the H.264 codec setting, so no VP9/AV1 path runs.
+    /// and, by default, no decoder for VP9 or AV1, so none of their paths run.
     /// - Parameter environment: by default the real one, with a stereo output whatever the Simulator's.
     static func player(
         api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache(),
         environment: PlaybackEnvironment = PlaybackEnvironment(
-            audioOutput: AudioOutput(channels: { 2 }), playerScript: { ScriptedMedia.playerScript })
+            decoders: VideoDecoders(vp9: { false }, av1: { false }), audioOutput: AudioOutput(channels: { 2 }),
+            playerScript: { ScriptedMedia.playerScript })
     ) -> PlaybackViewModel {
         var settings = AppSettings()
         settings.historyState = .disabled
         settings.sponsorBlockEnabled = false
-        settings.tvVideoCodec = .h264
         let player = PlaybackViewModel(
             api: api, preloadCache: cache, settings: settings, environment: environment)
         player.upNextCountdownSeconds = 0

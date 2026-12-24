@@ -59,7 +59,7 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
         return VTIsHardwareDecodeSupported(kCMVideoCodecType_VP9)
     }()
 
-    /// Whether AV1 can be hardware-decoded (the tvOS "AV1" Video Codec choice).
+    /// Whether AV1 can be hardware-decoded.
     static var av1DecoderAvailable: Bool { VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1) }
 
     var headers: StreamHeaders { StreamHeaders(userAgent: userAgent, fromYouTubePage: true) }

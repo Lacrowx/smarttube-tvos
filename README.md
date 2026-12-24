@@ -86,7 +86,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 - Parental controls: a PIN for Settings
 - Theme, accent color and card size
 - Channel Settings lists the speeds remembered per channel and the channels SponsorBlock leaves alone
-- A default quality, video codec and audio language
+- A default quality and audio language
 
 </details>
 

@@ -57,7 +57,6 @@ extension AppSettings {
         case phonePageEnabled
         case recordsYouTubeAnswers
         case audioOnlyMode
-        case tvVideoCodec
         case surroundSound
         case tvDisplayMode
         case tvShowFeatured
@@ -74,6 +73,7 @@ extension AppSettings {
     /// Keys of removed settings that decoding still reads to migrate them.
     private enum LegacyCodingKeys: String, CodingKey {
         case preferH264
+        case tvVideoCodec
         case compactThumbnails
         case tvHomeCardSize
         case tvHomeRows
@@ -85,8 +85,7 @@ extension AppSettings {
     public init(from decoder: Decoder) throws {
         let defaults = AppSettings()
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        preferredQuality = c.safeDecode(
-            VideoQuality.self, forKey: .preferredQuality, default: defaults.preferredQuality)
+        preferredQuality = Self.preferredQuality(in: c, of: decoder, default: defaults.preferredQuality)
         playbackSpeed = c.safeDecode(Double.self, forKey: .playbackSpeed, default: defaults.playbackSpeed)
         rememberSpeedPerChannel = c.safeDecode(
             Bool.self, forKey: .rememberSpeedPerChannel, default: defaults.rememberSpeedPerChannel)
@@ -130,9 +129,6 @@ extension AppSettings {
         recordsYouTubeAnswers = c.safeDecode(
             Bool.self, forKey: .recordsYouTubeAnswers, default: defaults.recordsYouTubeAnswers)
         audioOnlyMode = c.safeDecode(Bool.self, forKey: .audioOnlyMode, default: defaults.audioOnlyMode)
-        tvVideoCodec = c.safeDecode(
-            TVVideoCodec.self, forKey: .tvVideoCodec,
-            default: Self.prefersH264(in: decoder) ? .h264 : defaults.tvVideoCodec)
         surroundSound = c.safeDecode(Bool.self, forKey: .surroundSound, default: defaults.surroundSound)
         tvDisplayMode = c.safeDecode(TVDisplayMode.self, forKey: .tvDisplayMode, default: defaults.tvDisplayMode)
         tvShowFeatured = c.safeDecode(Bool.self, forKey: .tvShowFeatured, default: defaults.tvShowFeatured)
@@ -235,10 +231,17 @@ extension AppSettings {
         return (layout, groupsPinned)
     }
 
-    /// Settings saved before the Video Codec picker existed: "Prefer H.264 Codec" on means H.264.
-    private static func prefersH264(in decoder: any Decoder) -> Bool {
-        (try? decoder.container(keyedBy: LegacyCodingKeys.self))?
-            .safeDecode(Bool.self, forKey: .preferH264, default: false) ?? false
+    /// Whoever had chosen H.264, in the Video Codec picker or with the "Prefer H.264 Codec" toggle before it, got 1080p
+    /// at most, and keeps that.
+    private static func preferredQuality(
+        in container: KeyedDecodingContainer<CodingKeys>, of decoder: any Decoder, default defaultValue: VideoQuality
+    ) -> VideoQuality {
+        let quality = container.safeDecode(VideoQuality.self, forKey: .preferredQuality, default: defaultValue)
+        guard quality.maxHeight ?? .max > 1080, let legacy = try? decoder.container(keyedBy: LegacyCodingKeys.self)
+        else { return quality }
+        let codec = legacy.safeDecode(String?.self, forKey: .tvVideoCodec, default: nil)
+        let prefersH264 = legacy.safeDecode(Bool.self, forKey: .preferH264, default: false)
+        return codec == "h264" || codec == nil && prefersH264 ? .q1080 : quality
     }
 
     /// Saved as `[category, action, category, action, …]` and read pair by pair: a category or

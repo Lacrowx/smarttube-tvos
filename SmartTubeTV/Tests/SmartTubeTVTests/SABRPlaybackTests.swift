@@ -17,6 +17,7 @@ extension CurrentQueueStoreSharedSuites {
         nonisolated private static let (h264, av1) = (
             "video/mp4; codecs=\"avc1.640028\"", "video/mp4; codecs=\"av01.0.12M.08\""
         )
+        nonisolated private static let av1HDR = "video/mp4; codecs=\"av01.0.13M.10.0.110.09.16.09.0\""
         nonisolated private static let (vp9, vp9HDR) = ("video/webm; codecs=\"vp9\"", "video/webm; codecs=\"vp9.2\"")
         private static let audio = SABRStream.format(140, "audio/mp4; codecs=\"mp4a.40.2\"")
 
@@ -56,7 +57,7 @@ extension CurrentQueueStoreSharedSuites {
 
         /// A player whose regular request gets no stream addresses, and whose other clients don't answer.
         private func player(
-            items: [ScriptedItemStatuses.Outcome], decoding: [AppSettings.TVVideoCodec] = []
+            items: [ScriptedItemStatuses.Outcome], decoding: [VideoCodec] = []
         ) async -> ScriptedPlayer {
             let player = ScriptedPlayer(items: items, decoding: decoding, http: http)
             await player.api.answer(.iOS, with: .failure(APIError.missingStreamURLs))
@@ -238,10 +239,9 @@ extension CurrentQueueStoreSharedSuites {
 
         @Test(
             "No other client is asked for a codec when this Apple TV decodes AV1, or plays only H.264",
-            arguments: [([AppSettings.TVVideoCodec.vp9, .av1], [2160]), ([], [1080, 480])])
-        func firstCodecIsFine(decoding: [AppSettings.TVVideoCodec], heights: [Int]) async throws {
+            arguments: [([VideoCodec.vp9, .av1], [2160]), ([], [1080, 480])])
+        func firstCodecIsFine(decoding: [VideoCodec], heights: [Int]) async throws {
             let player = await player(items: [.ready], decoding: decoding)
-            if !decoding.isEmpty { player.vm.settings.tvVideoCodec = .auto }
             await player.api.answerSABR(.iOSGoogleApp, with: try uhdAnswer(from: .iOSGoogleApp, in: Self.av1))
             player.vm.load(video: PlaybackFixtures.video(videoId))
             _ = try await player.statuses.item(1)
@@ -293,9 +293,9 @@ extension CurrentQueueStoreSharedSuites {
             http.timeOut(silent)
             let player = await player(items: [])
             let conditions = StreamPlan.Conditions(
-                maximumHeight: nil, compositionHeight: 2160, allowsHDR: false, decodesAV1: false, minimumUHDHeight: 0)
+                maximumHeight: nil, compositionHeight: 2160, allowsHDR: false, codecs: [], minimumUHDHeight: 0)
             let route = try #require(
-                SABRRoute(try info.get(), from: .iOSGoogleApp, codecs: [], conditions: conditions))
+                SABRRoute(try info.get(), from: .iOSGoogleApp, conditions: conditions))
             let context = RouteContext(
                 api: player.api, settings: player.vm.settings,
                 environment: PlaybackEnvironment(http: http), preloadCache: player.cache)
@@ -307,7 +307,7 @@ extension CurrentQueueStoreSharedSuites {
 
         struct Choice: Sendable {
             let formats: [SABRStream.Format]
-            var codecs: [AppSettings.TVVideoCodec] = [.av1, .vp9]
+            var codecs: [VideoCodec] = [.av1, .vp9]
             var hdr = true
             var maximumHeight: Int?
             let expected: [String]
@@ -317,7 +317,13 @@ extension CurrentQueueStoreSharedSuites {
             Choice(
                 formats: [
                     .init(2160, vp9HDR), .init(2160, vp9), .init(2160, av1), .init(1080, av1), .init(1080, h264),
-                ], expected: ["AV1 2160", "AV1 1080"]),
+                ], expected: ["vp9.2 2160"]),
+            Choice(
+                formats: [.init(2160, vp9HDR), .init(2160, av1HDR), .init(1080, av1HDR)],
+                expected: ["AV1 HDR 2160", "AV1 HDR 1080"]),
+            Choice(
+                formats: [.init(2160, vp9), .init(2160, av1), .init(1080, av1), .init(1080, h264)],
+                expected: ["AV1 2160", "AV1 1080"]),
             Choice(
                 formats: [.init(2160, vp9HDR), .init(2160, vp9), .init(1080, h264)], codecs: [.vp9],
                 expected: ["vp9.2 2160"]),
@@ -325,7 +331,7 @@ extension CurrentQueueStoreSharedSuites {
                 formats: [.init(2160, vp9HDR), .init(2160, vp9), .init(1080, h264)], codecs: [.vp9], hdr: false,
                 expected: ["vp9 2160"]),
             Choice(
-                formats: [.init(2160, av1), .init(1080, vp9), .init(1080, h264)], codecs: [.vp9, .av1],
+                formats: [.init(2160, av1), .init(1080, vp9), .init(1080, h264)],
                 expected: ["AV1 2160"]),
             Choice(
                 formats: [.init(2160, av1), .init(1080, vp9), .init(1080, h264)], codecs: [.vp9],
@@ -338,15 +344,16 @@ extension CurrentQueueStoreSharedSuites {
             Choice(formats: [.init(240, h264), .init(144, h264)], expected: ["H.264 240"]),
         ]
 
-        @Test("Plays the codec that reaches highest, and of several the preferred one", arguments: choices)
+        @Test("Plays the best picture, of equal ones the first codec's", arguments: choices)
         func codecChoice(choice: Choice) throws {
             let conditions = StreamPlan.Conditions(
                 maximumHeight: choice.maximumHeight, compositionHeight: 2160, allowsHDR: choice.hdr,
-                decodesAV1: true, minimumUHDHeight: 0)
+                codecs: choice.codecs, minimumUHDHeight: 0)
             let route = try #require(
-                SABRRoute(
-                    answer(choice.formats), from: .iOSGoogleApp, codecs: choice.codecs, conditions: conditions))
-            let names = [Self.av1: "AV1", Self.vp9: "vp9", Self.vp9HDR: "vp9.2", Self.h264: "H.264"]
+                SABRRoute(answer(choice.formats), from: .iOSGoogleApp, conditions: conditions))
+            let names = [
+                Self.av1: "AV1", Self.vp9: "vp9", Self.vp9HDR: "vp9.2", Self.av1HDR: "AV1 HDR", Self.h264: "H.264",
+            ]
             #expect(route.ladder.map { "\(names[$0.mimeType] ?? "") \($0.height)" } == choice.expected)
         }
     }

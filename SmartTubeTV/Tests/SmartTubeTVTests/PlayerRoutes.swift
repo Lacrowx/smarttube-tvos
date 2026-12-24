@@ -17,7 +17,7 @@ enum PlayerRoute: CaseIterable, Sendable {
     case webM
     case audioOnly
 
-    var codecs: [AppSettings.TVVideoCodec] {
+    var codecs: [VideoCodec] {
         switch self {
         case .av1: [.av1]
         case .webM: [.vp9]
