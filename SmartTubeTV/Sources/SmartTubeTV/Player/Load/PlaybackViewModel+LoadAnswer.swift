@@ -165,7 +165,7 @@ extension PlaybackViewModel {
         let info = answer.info
         load.answerSource = answer.source
         load.playerInfo = info
-        load.quality.availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
+        load.quality.availableFormats = environment.qualityMenu(of: info)
         load.logStep(
             "answer: \(info.formats.count) formats, \(load.quality.availableFormats.count) in the menu, up to \(load.quality.availableFormats.map(\.height).max() ?? 0)p, HLS \(info.hlsURL == nil ? "no" : "yes")"
         )

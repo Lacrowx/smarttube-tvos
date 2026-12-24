@@ -149,7 +149,7 @@ extension PlaybackViewModel {
             load.savedPositionToRestore = nil
             load.startsPaused = false
             restoreProgressiveItem(progressive, for: load)
-            let files = PlaybackQualityManager.deduplicatedVideoFormats(vrInfo.formats)
+            let files = environment.qualityMenu(of: vrInfo)
             guard !Task.isCancelled, !files.isEmpty else { return }
             // They stay in the menu, so picking one can try again.
             load.playerInfo = vrInfo

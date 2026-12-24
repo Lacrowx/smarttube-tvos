@@ -34,7 +34,7 @@ extension CurrentQueueStoreSharedSuites {
             try #require(vm.route?.isAV1 == true)
             try #require(vm.session.stream?.loadsOverIPv4 == true)
 
-            vm.reloadHLS(of: vm.session, in: .auto, upTo: nil, seekTo: 0)
+            vm.reloadHLS(of: vm.session, in: .auto, seekTo: 0)
             await vm.session.work[.qualitySwitch]?.value
 
             #expect(vm.session.stream?.hls != nil)

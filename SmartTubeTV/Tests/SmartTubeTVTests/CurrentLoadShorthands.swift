@@ -61,7 +61,7 @@ extension PlaybackViewModel {
 
     var qualityManager: PlaybackQualityManager { session.quality }
     func reloadHLSItem(seekTo time: TimeInterval, quality: AppSettings.VideoQuality) {
-        reloadHLS(of: session, in: quality, upTo: quality.maxHeight, seekTo: time)
+        reloadHLS(of: session, in: quality, seekTo: time)
     }
     func reloadHLSItemH264Capped(seekTo time: TimeInterval) {
         reloadHLS(of: session, in: .auto, upTo: 1080, seekTo: time)

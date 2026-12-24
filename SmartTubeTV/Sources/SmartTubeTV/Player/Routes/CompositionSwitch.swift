@@ -10,15 +10,17 @@ enum CompositionSwitch {
     /// The answer has nothing to play in that quality.
     case missing(String)
 
-    /// - Parameter format: the pick; nil for Auto, the best there is.
+    /// - Parameter format: the pick; nil for Auto, the best there is up to `height`.
+    /// - Parameter height: `PlaybackEnvironment.maximumHeight(for:)` of the picked quality.
+    /// - Parameter codecs: `PlaybackEnvironment.codecs`.
     /// - Parameter audioChannels: the most audio channels the output plays.
     /// - Parameter audioLanguage: the language picked in Settings; nil for the original.
     /// - Parameter server: serves the files that play now.
     init(
-        to format: VideoFormat?, in info: PlayerInfo, prefersH264: Bool, audioChannels: Int, audioLanguage: String?,
-        server: IPv4StreamServer?
+        to format: VideoFormat?, upTo height: Int?, in info: PlayerInfo, codecs: [VideoCodec], audioChannels: Int,
+        audioLanguage: String?, server: IPv4StreamServer?
     ) {
-        guard let video = Self.videoURL(for: format, in: info, prefersH264: prefersH264) else {
+        guard let video = Self.videoURL(for: format, upTo: height, in: info, codecs: codecs) else {
             self = .missing("No adaptive video URL")
             return
         }
@@ -38,11 +40,14 @@ enum CompositionSwitch {
 
     /// The menu may hold another client's files (SABR, -11828), so one from the answer that plays comes
     /// first, unless it has none at or below the picked height.
-    private static func videoURL(for format: VideoFormat?, in info: PlayerInfo, prefersH264: Bool) -> URL? {
+    private static func videoURL(
+        for format: VideoFormat?, upTo height: Int?, in info: PlayerInfo, codecs: [VideoCodec]
+    ) -> URL? {
         let best = PlaybackQualityManager.selectBestVideoFormat(
-            from: info.formats, preferredMaxHeight: format?.height, preferH264: prefersH264)
+            from: info.formats.filter { $0.isDecodable(with: codecs) }, preferredMaxHeight: format?.height ?? height,
+            preferH264: false)
         guard let format else { return best?.url }
         if let best, best.height <= format.height { return best.url }
-        return format.mimeType.hasPrefix("video/mp4") ? format.url : nil
+        return format.mimeType.hasPrefix("video/mp4") && format.isDecodable(with: codecs) ? format.url : nil
     }
 }

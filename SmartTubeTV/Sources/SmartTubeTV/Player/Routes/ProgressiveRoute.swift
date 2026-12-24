@@ -18,7 +18,7 @@ struct ProgressiveRoute: StreamRoute {
                 asset: AVURLAsset(url: server?.address(of: file) ?? file, options: headers.assetOptions)),
             route: route, info: info, url: file,
             // Not the richer list of an earlier try: its files were refused and can't play.
-            formats: PlaybackQualityManager.deduplicatedVideoFormats(info.formats),
+            formats: context.environment.qualityMenu(of: info),
             helper: server)
     }
 }

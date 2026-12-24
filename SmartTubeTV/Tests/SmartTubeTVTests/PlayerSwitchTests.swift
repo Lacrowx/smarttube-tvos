@@ -17,9 +17,11 @@ extension CurrentQueueStoreSharedSuites {
 
         /// A player on which `route`'s first item plays; `then` is what becomes of the later ones.
         private func playing(
-            _ route: PlayerRoute, then: [ScriptedItemStatuses.Outcome] = [], passing: Set<Duration> = []
+            _ route: PlayerRoute, then: [ScriptedItemStatuses.Outcome] = [], passing: Set<Duration> = [],
+            displayHeight: Int = 2160
         ) async throws -> ScriptedPlayer {
-            let player = ScriptedPlayer(items: [.ready] + then, decoding: route.codecs, passing: passing)
+            let player = ScriptedPlayer(
+                items: [.ready] + then, decoding: route.codecs, passing: passing, displayHeight: displayHeight)
             player.stopTimeUpdates()
             try await route.prepare(player, videoId: videoId)
             player.vm.load(video: video)
@@ -82,6 +84,20 @@ extension CurrentQueueStoreSharedSuites {
             #expect(item.preferredMaximumResolution == .zero)
             #expect(vm.selectedFormat == nil)
             #expect(vm.error == nil)
+            vm.close()
+        }
+
+        @Test("Back to Auto the stream loads no more than the display shows, as at the start")
+        func hlsAutoOnFullHD() async throws {
+            let player = try await playing(.regular, then: [.ready, .failed, .ready], displayHeight: 1080)
+            let vm = player.vm
+            vm.selectFormat(nil)
+            #expect(try await player.statuses.item(2).preferredMaximumResolution.height == 1080)
+            await waitUntil { !vm.isQualityChangePending }
+
+            vm.selectFormat(try pick720())
+            #expect(try await player.statuses.item(4).preferredMaximumResolution.height == 1080)
+            await waitUntil { !vm.isQualityChangePending }
             vm.close()
         }
 

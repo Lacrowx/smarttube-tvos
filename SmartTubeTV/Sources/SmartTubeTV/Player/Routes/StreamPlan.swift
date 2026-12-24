@@ -52,7 +52,8 @@ struct StreamPlan {
     private mutating func addComposition(of info: PlayerInfo, _ attempt: StreamAttempt, conditions: Conditions) {
         // H.264 is preferred because Android-client AV1 needs a proof-of-origin token (HTTP 403).
         let best = PlaybackQualityManager.selectBestVideoFormat(
-            from: info.formats, preferredMaxHeight: conditions.compositionHeight, preferH264: true)
+            from: info.formats.filter { $0.isDecodable(with: conditions.codecs) },
+            preferredMaxHeight: conditions.compositionHeight, preferH264: true)
         guard let video = best?.url, let audio = conditions.audio(of: info)?.url else { return }
         let composition = CompositionRoute(
             attempt: attempt.using(.composition), info: info, video: video, audio: audio)

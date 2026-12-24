@@ -28,6 +28,13 @@ extension PlaybackEnvironment {
         (decoders.av1() ? [.av1] : []) + (decoders.vp9() ? [.vp9] : [])
     }
 
+    /// The quality menu of `info`'s separate files.
+    @MainActor
+    func qualityMenu(of info: PlayerInfo) -> [VideoFormat] {
+        let codecs = codecs
+        return PlaybackQualityManager.deduplicatedVideoFormats(info.formats.filter { $0.isDecodable(with: codecs) })
+    }
+
     /// The most lines worth loading: those of `quality`, for Auto those of the display; nil when any will do.
     @MainActor
     func maximumHeight(for quality: AppSettings.VideoQuality) -> Int? {
@@ -72,6 +79,11 @@ struct PlaybackClock: Sendable {
 /// A codec of YouTube's video files.
 enum VideoCodec: Sendable {
     case av1, vp9, h264
+}
+
+extension VideoFormat {
+    /// - Parameter codecs: what the device decodes besides H.264.
+    func isDecodable(with codecs: [VideoCodec]) -> Bool { !mimeType.contains("av01") || codecs.contains(.av1) }
 }
 
 /// The codecs this device decodes in hardware, apart from H.264.

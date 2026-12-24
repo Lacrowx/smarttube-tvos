@@ -19,17 +19,18 @@ extension PlaybackViewModel {
         load.logStep("[quality] picked \(picked ?? "Auto")")
         load.work[.qualitySwitch]?.cancel()
         let quality = load.quality.pick(format)
+        let height = environment.maximumHeight(for: quality)
         if load.route?.audioOnly == true {
-            setQuality(upTo: quality.maxHeight, ofVideoBehindAudioOf: load)
+            setQuality(upTo: height, ofVideoBehindAudioOf: load)
         } else if load.route?.capsQualityInPlace == true, let item = player.currentItem {
             // Its playlist holds every height; a reload only accepts MP4 or YouTube's HLS.
-            item.capResolution(at: quality.maxHeight)
+            item.capResolution(at: height)
         } else if load.playerInfo?.hlsURL != nil {
-            reloadHLS(of: load, in: quality, upTo: environment.maximumHeight(for: quality), seekTo: load.currentTime)
+            reloadHLS(of: load, in: quality, seekTo: load.currentTime)
         } else {
             let position = load.currentTime
             load.run(.qualitySwitch) { [weak self] in
-                await self?.switchFiles(of: load, to: format, seekTo: position)
+                await self?.switchFiles(of: load, to: format, upTo: height, seekTo: position)
             }
         }
         // The periodic tick may not fire while the replacement item loads.
@@ -50,13 +51,17 @@ extension PlaybackViewModel {
 
     // MARK: - An HLS stream
 
-    /// Loads the HLS stream again with at most `height` lines. Always the master playlist: YouTube's
+    /// Loads the HLS stream again, up to the lines `quality` stands for. Always the master playlist: YouTube's
     /// variant playlists have no alternate audio, so their 480p and up would be silent. Hints on the
     /// item set the quality.
-    /// - Parameter quality: the pick this is for, which decides what a failure leads to.
+    /// - Parameters:
+    ///   - quality: the pick this is for, which decides what a failure leads to.
+    ///   - limit: the most lines, where that is fewer.
     func reloadHLS(
-        of load: PlaybackSession, in quality: AppSettings.VideoQuality, upTo height: Int?, seekTo time: TimeInterval
+        of load: PlaybackSession, in quality: AppSettings.VideoQuality, upTo limit: Int? = nil,
+        seekTo time: TimeInterval
     ) {
+        let height = [limit, environment.maximumHeight(for: quality)].compactMap(\.self).min()
         guard let playlist = load.playerInfo?.hlsURL else {
             qualityLog.error("[quality] no HLS stream to switch to \(quality)")
             return
@@ -127,10 +132,12 @@ extension PlaybackViewModel {
 
     // MARK: - Separate files
 
-    private func switchFiles(of load: PlaybackSession, to format: VideoFormat?, seekTo time: TimeInterval) async {
+    private func switchFiles(
+        of load: PlaybackSession, to format: VideoFormat?, upTo height: Int?, seekTo time: TimeInterval
+    ) async {
         guard let info = load.playerInfo else { return }
         switch CompositionSwitch(
-            to: format, in: info, prefersH264: false, audioChannels: audioChannels,
+            to: format, upTo: height, in: info, codecs: environment.codecs, audioChannels: audioChannels,
             audioLanguage: settings.preferredAudioLanguage, server: load.stream?.ipv4Server)
         {
         case .files(let files):
@@ -208,7 +215,7 @@ extension PlaybackViewModel {
         case .revertToAuto:
             load.logStep("[quality] back to Auto")
             load.quality.selectedFormat = nil
-            reloadHLS(of: load, in: .auto, upTo: nil, seekTo: load.currentTime)
+            reloadHLS(of: load, in: .auto, seekTo: load.currentTime)
         case .retryWithH264Cap:
             // The last try for Auto: at most 1080p, which every device decodes as H.264.
             load.logStep("[quality] Auto can't be decoded — trying 1080p at most")

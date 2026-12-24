@@ -213,7 +213,7 @@ extension PlaybackViewModel {
                 }
             } else {
                 let quality = load.quality.effectiveQuality(preferred: settings.preferredQuality)
-                reloadHLS(of: load, in: quality, upTo: quality.maxHeight, seekTo: time)
+                reloadHLS(of: load, in: quality, seekTo: time)
             }
             return
         }

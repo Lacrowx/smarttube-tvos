@@ -30,7 +30,7 @@ struct CompositionRoute: StreamRoute {
         let composition = try await files.composition(timeout: timeout, in: context.environment)
         return PreparedStream(
             item: AVPlayerItem(asset: composition), route: route, info: info, url: video,
-            formats: load.quality.richerMenu(PlaybackQualityManager.deduplicatedVideoFormats(info.formats)),
+            formats: load.quality.richerMenu(context.environment.qualityMenu(of: info)),
             helper: server)
     }
 
