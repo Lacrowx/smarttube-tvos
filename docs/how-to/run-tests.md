@@ -57,6 +57,10 @@ test decides: what becomes of each item (ready, failed, never ready), which wait
 servers answer and which codecs the device decodes. `PlayerRoute` has the answers that lead `load()` to each of the
 six routes. What they can't tell: whether AVPlayer really plays a stream.
 
+`AppleTVModelTests` holds what each supported Apple TV model plays of a 4K video, on a TV with and without HDR. The
+newest model decodes more than the others, so a change to the choice of stream can look right on it and cost the older
+ones their 4K. Give a new model, codec or stream source its lines there.
+
 ## Show that a test guards the change
 
 `just prove-red` takes the working tree's changes against `HEAD` (or, with a commit, that commit
