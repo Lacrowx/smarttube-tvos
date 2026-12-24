@@ -86,13 +86,19 @@ private final class SilentURLProtocol: URLProtocol, @unchecked Sendable {
 @Suite("Relay connections that go silent", .serialized, .timeLimit(.minutes(1)))
 struct ConnectRelaySilenceTests {
     private let time = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
+    private let clockReads = AsyncStream<Void>.makeStream()
     private let relay: ConnectRelay
     private let configuration: URLSessionConfiguration
     private let request: URLRequest
 
     init() throws {
-        let time = time
-        relay = ConnectRelay(ipv4Only: false, now: { time.withLock { $0 } })
+        let (time, clockRead) = (time, clockReads.continuation)
+        relay = ConnectRelay(
+            ipv4Only: false,
+            now: {
+                defer { clockRead.yield() }
+                return time.withLock { $0 }
+            })
         configuration = .ephemeral
         configuration.protocolClasses = [SilentURLProtocol.self]
         request = URLRequest(url: try #require(URL(string: "https://rr1.googlevideo.com/videoplayback")))
@@ -123,14 +129,17 @@ struct ConnectRelaySilenceTests {
     func silentBody() async throws {
         SilentURLProtocol.answers.withLock { $0 = true }
         let before = try #require(await relay.session(configuration: configuration))
-        let (pieces, piece) = AsyncStream.makeStream(of: Data.self)
         let reading = Task {
-            for try await data in try await relay.streamedResponse(for: request, configuration: configuration).body {
-                piece.yield(data)
-            }
+            for try await _ in try await relay.streamedResponse(for: request, configuration: configuration).body {}
         }
         await requestStarted()
-        for await _ in pieces { break }
+        // The waits for the head, for the piece that comes and for the one that doesn't each begin with a look at the
+        // clock.
+        var waits = 0
+        for await _ in clockReads.stream {
+            waits += 1
+            if waits == 3 { break }
+        }
         pass(.seconds(5))
         reading.cancel()
         _ = try? await reading.value
