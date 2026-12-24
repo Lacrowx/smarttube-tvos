@@ -46,6 +46,14 @@ struct LocalSubscriptionStoreTests {
         #expect(all.count == 1)
     }
 
+    @Test("Following several channels keeps those followed already as they are")
+    func followSeveral() async {
+        let store = makeStore()
+        await store.follow(makeChannel(id: "UCa", title: "A"))
+        await store.follow([makeChannel(id: "UCa", title: "Older name"), makeChannel(id: "UCb", title: "B")])
+        #expect(await store.allChannels().map(\.title) == ["A", "B"])
+    }
+
     // MARK: - unfollow
 
     @Test("Unfollow removes the channel")

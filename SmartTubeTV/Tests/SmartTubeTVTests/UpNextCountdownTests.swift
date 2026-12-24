@@ -11,12 +11,10 @@ extension CurrentQueueStoreSharedSuites {
         private let current = Video(id: "current", title: "Current", channelTitle: "Ch")
         private let recommended = Video(id: "recommended", title: "Recommended", channelTitle: "Ch")
 
-        private func endOfVideo() async throws -> PlaybackViewModel {
+        private func endOfVideo(shuffle: Bool = false) async throws -> PlaybackViewModel {
             await CurrentQueueStore.shared.clear()
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
-            vm.settings.loopEnabled = false
-            vm.settings.shuffleEnabled = false
-            vm.settings.autoplayEnabled = true
+            vm.settings.whenVideoEnds = shuffle ? .shuffle : .playNext
             vm.upNextCountdownSeconds = 8
             vm.currentVideo = current
             vm.relatedVideos = [recommended]
@@ -30,6 +28,15 @@ extension CurrentQueueStoreSharedSuites {
         @Test("The end of the video shows the first related video as Up Next, without playing it yet")
         func endShowsUpNext() async throws {
             let vm = try await endOfVideo()
+
+            #expect(vm.upNext == UpNextCountdown(video: recommended, secondsLeft: 8))
+            #expect(vm.currentVideo?.id == current.id)
+            vm.cancelUpNext()
+        }
+
+        @Test("With Shuffle on, the pick counts down too, so it can be cancelled")
+        func shuffleCountsDown() async throws {
+            let vm = try await endOfVideo(shuffle: true)
 
             #expect(vm.upNext == UpNextCountdown(video: recommended, secondsLeft: 8))
             #expect(vm.currentVideo?.id == current.id)
@@ -101,8 +108,7 @@ extension CurrentQueueStoreSharedSuites {
         func skipToEndPauses() async throws {
             await CurrentQueueStore.shared.clear()
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
-            vm.settings.loopEnabled = false
-            vm.settings.autoplayEnabled = false
+            vm.settings.whenVideoEnds = .stop
             vm.currentVideo = current
             vm.isPlaying = true
 

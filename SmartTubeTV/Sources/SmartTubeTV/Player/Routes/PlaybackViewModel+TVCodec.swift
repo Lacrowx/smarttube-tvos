@@ -1,23 +1,15 @@
 @preconcurrency import AVFoundation
 import SmartTubeCore
 
-// tvOS-only playback of VP9/AV1 up to 4K, chosen in Settings › Playback › Video Codec.
+// Playback of VP9 and AV1 up to 4K, where the device decodes them.
 // Runs before the regular fallback cascade in `PlaybackViewModel+Fallback.swift`.
 
 extension PlaybackViewModel {
-    /// The codecs to try for `settings.tvVideoCodec`, skipping ones this device can't decode.
-    /// Empty when only the regular H.264 path applies.
-    private var tvCodecPlaybackOrder: [AppSettings.TVVideoCodec] {
-        settings.tvVideoCodec.playbackOrder(
-            vp9Supported: environment.decoders.vp9(),
-            av1Supported: environment.decoders.av1())
-    }
-
     /// Starts the VisionOS player request for `tryTVPreferredCodecPlayback`, so it runs
-    /// alongside the regular request instead of after it. Does nothing when only H.264 applies.
+    /// alongside the regular request instead of after it. Does nothing when only H.264 applies, or when
+    /// the answer is there from asking for a SABR stream.
     func startTVCodecInfoFetch(for load: PlaybackSession) {
-        load.forgetVisionOSAnswer()
-        guard !tvCodecPlaybackOrder.isEmpty else { return }
+        guard load.tvCodecInfoFetch == nil, !environment.codecs.isEmpty else { return }
         let (api, videoId) = (api, load.video.id)
         load.tvCodecInfoFetch = Task { await Self.visionOSInfo(api: api, videoId: videoId) }
     }
@@ -37,6 +29,7 @@ extension PlaybackViewModel {
     private static func visionOSInfo(
         api: any InnerTubeAPIProtocol, videoId: String
     ) async -> Result<PlayerInfo, any Error> {
+        if forcesBotCheck { return .failure(APIError.ipBlocked("simulated for testing")) }
         do {
             return .success(try await api.fetchPlayerInfo(videoId: videoId, client: .visionOS))
         } catch {
@@ -44,61 +37,61 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Plays the load's video with the codec chosen in `settings.tvVideoCodec` before the regular
-    /// path, which tops out at 1080p H.264 on Apple TV. Returns `false` to fall through.
-    /// Codecs the device can't decode are skipped: AV1 falls back to VP9, VP9 to the regular path.
+    /// Plays the load's video in AV1 or VP9 before the regular path, which tops out at 1080p H.264
+    /// on Apple TV. Returns `false` to fall through, at once when the device decodes neither.
     func tryTVPreferredCodecPlayback(for load: PlaybackSession) async -> Bool {
-        let choice = settings.tvVideoCodec
-        // Through the TV sign-in there is no H.264 HLS stream to fall back to, so AV1 / VP9 are
-        // used even when the Video Codec setting is H.264.
-        let order =
-            load.signedInWithoutHLS && tvCodecPlaybackOrder.isEmpty
-            ? AppSettings.TVVideoCodec.av1.playbackOrder(
-                vp9Supported: environment.decoders.vp9(),
-                av1Supported: environment.decoders.av1())
-            : tvCodecPlaybackOrder
-        if order.first != choice, choice != .h264 {
-            load.logStep(
-                "[VisionOS] \(choice.rawValue) not decodable on this device — trying \(order.map(\.rawValue))")
-        }
-        guard !order.isEmpty else { return false }
+        let codecs = environment.codecs
+        guard !codecs.isEmpty else { return false }
         // The regular request was already refused; don't send the VisionOS one too.
-        if load.signedInWithoutHLS { return await tryUHDWithTVSignIn(for: load, order: order) }
+        if load.signedInWithoutHLS { return await tryUHDWithTVSignIn(for: load) }
         // One VisionOS request serves both AV1 and VP9; reuse the one loadAsync started.
-        let result: Result<PlayerInfo, any Error>
-        if Self.forcesBotCheck {
-            result = .failure(APIError.ipBlocked("simulated for testing"))
-        } else {
-            result = await visionOSInfo(for: load)
-        }
+        let result = await visionOSInfo(for: load)
+        if await trySurroundSound(for: load, beside: try? result.get()) { return true }
         let info: PlayerInfo
         switch result {
         case .success(let visionOSInfo):
             info = visionOSInfo
         case .failure(APIError.ipBlocked):
-            return await tryUHDWithTVSignIn(for: load, order: order)
+            load.blockLosses.refused.insert(.uhdPicture)
+            if await tryUHDWithTVSignIn(for: load) { return true }
+            return await tryUHDWithGoogleApp(for: load)
         case .failure:
             load.logStep("[VisionOS] player request failed — falling back")
             return false
         }
-        if await play(StreamPlan(visionOS: info, codecs: order, conditions: planConditions(for: load)), for: load) {
-            return true
-        }
+        let plan = StreamPlan(visionOS: info, conditions: planConditions(for: load))
+        if await play(plan, for: load) == .plays { return true }
         // For AV1 alone only its files were tried, not the answer's other streams.
-        load.visionOSStreamsFailed = order.contains(.vp9)
+        load.visionOSStreamsFailed = codecs.contains(.vp9)
         return false
     }
 
+    /// Bot check of the VisionOS request only: the Google app's client has the same VP9 HLS stream. One more
+    /// request, so only for a video whose picture the regular stream doesn't have.
+    private func tryUHDWithGoogleApp(for load: PlaybackSession) async -> Bool {
+        guard load.answerSource == .iOS, environment.codecs.contains(.vp9), offersUHD(load),
+            !load.failures.refusedSources.contains(.iOSGoogleApp)
+        else { return false }
+        do {
+            let info = try await api.fetchPlayerInfo(
+                videoId: load.video.id, client: FallbackSource.iOSGoogleApp.profile.client)
+            return await playStreams(
+                of: info, StreamAttempt(.iOSGoogleApp, .firstChoice), progressive: false, for: load) == .plays
+        } catch {
+            load.logStep("[iOSGoogleApp] player request failed: \(error)")
+            return false
+        }
+    }
+
     /// Bot check: the VisionOS request is refused, so there is no VP9 HLS stream. The TV
-    /// sign-in's adaptive formats have AV1 (played from MP4 byte ranges), used for the VP9 setting
-    /// too when the device decodes AV1, and VP9 as WebM, which `WebMRemuxServer` rewraps.
-    private func tryUHDWithTVSignIn(for load: PlaybackSession, order: [AppSettings.TVVideoCodec]) async -> Bool {
-        guard !order.isEmpty else { return false }
+    /// sign-in's adaptive formats have AV1 (played from MP4 byte ranges) and VP9 as WebM, which
+    /// `TrackServer` rewraps.
+    private func tryUHDWithTVSignIn(for load: PlaybackSession) async -> Bool {
         guard let signedInInfo = await adaptivePlayerInfoWithTVSignIn(for: load) else {
             load.logStep("[VisionOS] blocked and no TV sign-in formats — falling back")
             return false
         }
-        return await play(
-            StreamPlan(signedIn: signedInInfo, codecs: order, conditions: planConditions(for: load)), for: load)
+        return await play(StreamPlan(signedIn: signedInInfo, conditions: planConditions(for: load)), for: load)
+            == .plays
     }
 }

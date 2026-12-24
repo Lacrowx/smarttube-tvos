@@ -58,6 +58,15 @@ enum HLSPlaylistRewriting {
         return result
     }
 
+    /// Declares `exact` where YouTube rounded it to a whole number (`DASHToHLS.frameRate`).
+    static func withFrameRate(_ exact: Double, multivariant playlist: String) -> String {
+        playlist.replacing(/FRAME-RATE=(\d+)(?![\d.])/) { match in
+            guard let declared = Int(match.1) else { return String(match.0) }
+            let frameRate = DASHToHLS.frameRate(declared: declared, exact: exact)
+            return "FRAME-RATE=\(DASHToHLS.frameRateText(frameRate))"
+        }
+    }
+
     /// Audio rendition and variant playlists must go through the proxy (`scheme`), which sends the
     /// desktop-Safari User-Agent. AVFoundation's own User-Agent is rejected by manifest.googlevideo.com,
     /// which leaves loadMediaSelectionGroup empty and the audio language selector missing.

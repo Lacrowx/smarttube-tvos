@@ -17,7 +17,6 @@ extension Notification.Name {
 
 public struct VideoCardView: View {
     public let video: Video
-    public var compact: Bool = false
     /// When set, this is the `playlistId` of the list the user is currently browsing.
     /// Pass `PlaylistInfo.watchLaterID` inside the Watch Later playlist so the context menu shows
     /// "Remove from Watch Later" instead of "Save to Watch Later".
@@ -26,9 +25,13 @@ public struct VideoCardView: View {
     /// The settings the thumbnail and title follow, as plain values: a card doesn't observe
     /// every setting.
     public var thumbnails: ThumbnailOptions
+    /// About how wide the card shows: its thumbnail is loaded for that.
+    public var width: CGFloat
 
     @Environment(WatchLaterMembershipStore.self) private var watchLater
     @Environment(\.videoStates) private var videoStates
+    @Environment(\.accentChoice) private var accentChoice
+    @Environment(\.cardSize) private var cardSize
     @State private var localProgress: Double?
     @FocusState private var isFocused: Bool
 
@@ -42,26 +45,19 @@ public struct VideoCardView: View {
     }
 
     public init(
-        video: Video, compact: Bool = false, currentPlaylistId: String? = nil,
-        thumbnails: ThumbnailOptions = ThumbnailOptions(), onSelect: (() -> Void)? = nil
+        video: Video, currentPlaylistId: String? = nil,
+        thumbnails: ThumbnailOptions = ThumbnailOptions(), width: CGFloat = Self.standardWidth,
+        onSelect: (() -> Void)? = nil
     ) {
         self.video = video
-        self.compact = compact
         self.currentPlaylistId = currentPlaylistId
         self.thumbnails = thumbnails
+        self.width = width
         self.onSelect = onSelect
     }
 
     // MARK: - Shared card content (tasks + context menu)
     // Split so the body can wrap the layout in a Button, which handles Select natively.
-
-    @ViewBuilder private var layout: some View {
-        if compact {
-            compactLayout
-        } else {
-            gridLayout
-        }
-    }
 
     /// The saved progress and the context menu, whose actions would fail on a playlist.
     @ViewBuilder private func cardBehaviour(_ content: some View) -> some View {
@@ -82,16 +78,10 @@ public struct VideoCardView: View {
         .contextMenu {
             VideoActionsMenu(video: video, context: .card(playlistId: effectivePlaylistId))
         } preview: {
-            Group {
-                if compact {
-                    compactLayout
-                } else {
-                    gridLayout
-                }
-            }
-            .padding(12)
-            .frame(width: 300)
-            .background(.background)
+            gridLayout
+                .padding(12)
+                .frame(width: 300)
+                .background(.background)
         }
     }
 
@@ -105,12 +95,13 @@ public struct VideoCardView: View {
             Button {
                 onSelect?()
             } label: {
-                layout
+                gridLayout
             }
-            // Borderless: only the thumbnail lifts (`hoverEffect(.highlight)` below), the
+            // Borderless: only the thumbnail lifts (`focusedCardLift` below), the
             // text stays plain underneath, like Apple's TV app.
             .buttonStyle(.borderless)
             .focused($isFocused)
+            .returnsFocusFromSidebar()
         )
         .loadsChannelForMenu(of: video, isFocused: isFocused && !video.isPlaylist)
         .onAppear { feedLog.info("[feed] id=\(self.video.id) title=\(self.video.title)") }
@@ -125,7 +116,7 @@ public struct VideoCardView: View {
         .secondary
     }
 
-    // MARK: Grid layout (default)
+    // MARK: Layout
 
     private var gridLayout: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -148,70 +139,29 @@ public struct VideoCardView: View {
                 .overlay(alignment: .topTrailing) {
                     if watchLater.contains(video.id) { watchLaterSavedBadge }
                 }
-                .hoverEffect(.highlight)
+                .focusedCardLift()
 
             VStack(alignment: .leading, spacing: 2) {
                 VideoTitle(video: video, deArrow: thumbnails.deArrow)
-                    .font(.subheadline.weight(.medium))
+                    .font(cardSize.titleFont)
                     .lineLimit(2, reservesSpace: true)
                     .accessibilityIdentifier("video.card.title")
                 Text(video.channelTitle)
-                    .font(.caption)
+                    .font(cardSize.detailFont)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .accessibilityIdentifier("video.card.channelName")
-                Text(metadataLine)
+                VideoMetadataLine(video: video, text: metadataLine)
                     .font(.caption2)
                     .foregroundStyle(metadataStyle)
-                    .lineLimit(1)
             }
             .padding(.horizontal, 2)
-            .offset(y: isFocused ? Self.focusLiftClearance : 0)
-            .animation(.easeOut(duration: 0.2), value: isFocused)
+            .clearsFocusedCardLift()
         }
         // #153: without an explicit content shape, SwiftUI's default hit-test area for this
         // compound view leaves gaps (the VStack spacing, padding); this makes the whole frame
         // the card's hit-test region.
         .contentShape(Rectangle())
-    }
-
-    // MARK: Compact (list) layout
-
-    private var compactLayout: some View {
-        HStack(alignment: .top, spacing: 10) {
-            thumbnailView
-                .frame(width: 120, height: 68)
-                .overlay(alignment: .bottom) {
-                    if let progress = effectiveProgress, progress > 0 {
-                        watchProgressBar(progress)
-                    }
-                }
-                .clipShape(.rect(cornerRadius: TVCornerRadius.smallThumbnail))
-                .overlay(alignment: .bottomTrailing) {
-                    let dur = video.formattedDuration
-                    if !dur.isEmpty { durationBadge(dur) }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if watchLater.contains(video.id) { watchLaterSavedBadge }
-                }
-            VStack(alignment: .leading, spacing: 3) {
-                VideoTitle(video: video, deArrow: thumbnails.deArrow)
-                    .font(.subheadline)
-                    .lineLimit(2)
-                    .accessibilityIdentifier("video.card.title")
-                Text(video.channelTitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("video.card.channelName")
-                if !metadataLine.isEmpty {
-                    Text(metadataLine)
-                        .font(.caption2)
-                        .foregroundStyle(metadataStyle)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .contentShape(Rectangle())  // #153: see gridLayout's doc comment
     }
 
     // MARK: Shared
@@ -228,7 +178,7 @@ public struct VideoCardView: View {
             let primary = highRes ? video.maxResThumbnailURL : video.thumbnailURL
             ThumbnailImage(
                 urls: ([primary].compactMap { $0 } + fallbacks).uniqued(),
-                maxPointSize: compact ? Self.compactThumbnailPoints : Self.gridThumbnailPoints,
+                maxPointSize: width * Self.focusedGrowth,
                 deArrowVideoId: thumbnails.deArrowVideoId(for: video)
             ) { failed in
                 ArtworkPlaceholder(isLoading: !failed)
@@ -236,13 +186,10 @@ public struct VideoCardView: View {
         }
     }
 
-    /// How far the focused thumbnail's lift reaches below its frame: the text moves down by this
-    /// much so the thumbnail and its badges don't cover the title. Shorts cards too.
-    static let focusLiftClearance: CGFloat = 16
-
-    /// The widest a thumbnail shows, focused (a grid card is about 410 points wide).
-    private static let gridThumbnailPoints: CGFloat = 480
-    private static let compactThumbnailPoints: CGFloat = 160
+    /// A card with four to a line.
+    public static let standardWidth: CGFloat = 400
+    /// Room for the lift of a focused card, and for a card somewhat wider than `width`.
+    private static let focusedGrowth: CGFloat = 1.2
 
     private var systemPlaylistThumbnail: some View {
         ArtworkPlaceholder(
@@ -255,7 +202,7 @@ public struct VideoCardView: View {
                 Rectangle()
                     .fill(.ultraThinMaterial)
                 Rectangle()
-                    .fill(Color.red)
+                    .fill(accentChoice.resolved)
                     .frame(width: geo.size.width * fraction)
             }
         }
@@ -321,7 +268,6 @@ public struct VideoCardView: View {
 
     private var liveBadge: some View {
         Text("LIVE")
-            .foregroundStyle(.white)
             .thumbnailBadge(tint: .red)
     }
 

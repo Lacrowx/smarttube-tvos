@@ -17,9 +17,11 @@ extension CurrentQueueStoreSharedSuites {
 
         /// A player on which `route`'s first item plays; `then` is what becomes of the later ones.
         private func playing(
-            _ route: PlayerRoute, then: [ScriptedItemStatuses.Outcome] = [], passing: Set<Duration> = []
+            _ route: PlayerRoute, then: [ScriptedItemStatuses.Outcome] = [], passing: Set<Duration> = [],
+            displayHeight: Int = 2160
         ) async throws -> ScriptedPlayer {
-            let player = ScriptedPlayer(items: [.ready] + then, decoding: route.codecs, passing: passing)
+            let player = ScriptedPlayer(
+                items: [.ready] + then, decoding: route.codecs, passing: passing, displayHeight: displayHeight)
             player.stopTimeUpdates()
             try await route.prepare(player, videoId: videoId)
             player.vm.load(video: video)
@@ -85,6 +87,20 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
+        @Test("Back to Auto the stream loads no more than the display shows, as at the start")
+        func hlsAutoOnFullHD() async throws {
+            let player = try await playing(.regular, then: [.ready, .failed, .ready], displayHeight: 1080)
+            let vm = player.vm
+            vm.selectFormat(nil)
+            #expect(try await player.statuses.item(2).preferredMaximumResolution.height == 1080)
+            await waitUntil { !vm.isQualityChangePending }
+
+            vm.selectFormat(try pick720())
+            #expect(try await player.statuses.item(4).preferredMaximumResolution.height == 1080)
+            await waitUntil { !vm.isQualityChangePending }
+            vm.close()
+        }
+
         @Test("Auto that fails shows the error")
         func hlsAutoFails() async throws {
             let player = try await playing(.regular, then: [.failed])
@@ -109,6 +125,40 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.route?.description == "iOS[1]/HLS")
             #expect(await player.playerRequests(for: videoId).filter { $0.hasPrefix("iOS ") }.count == 2)
             #expect(vm.error == nil)
+            vm.close()
+        }
+
+        @Test("A quality picked while paused leaves the video paused when it never loads")
+        func pausedSwitchTimesOut() async throws {
+            let player = try await playing(.regular, then: [.neverReady, .ready], passing: Self.allWaits)
+            let vm = player.vm
+            vm.player.pause()
+            vm.isPlaying = false
+            vm.selectFormat(try pick720())
+            let item = try await player.statuses.item(3)
+            await waitUntil { !vm.isQualityChangePending && !vm.isLoading }
+
+            #expect(vm.player.currentItem === item)
+            #expect(!vm.isPlaying && vm.player.rate == 0)
+            vm.close()
+        }
+
+        @Test("An item switched in while paused that fails later is loaded again")
+        func pausedSwitchFailsLater() async throws {
+            let player = try await playing(.regular, then: [.ready, .ready])
+            let vm = player.vm
+            vm.player.pause()
+            vm.isPlaying = false
+            vm.selectFormat(try pick720())
+            let switched = try await player.statuses.item(2)
+            await waitUntil { !vm.isQualityChangePending }
+
+            vm.recoverFromPlaybackFailure(of: switched, error: nil, trigger: "item failed", wasPlaying: false)
+            let reloaded = try await player.statuses.item(3)
+            await waitUntil { !vm.isQualityChangePending && !vm.isLoading }
+
+            #expect(vm.player.currentItem === reloaded)
+            #expect(!vm.isPlaying && vm.player.rate == 0)
             vm.close()
         }
 

@@ -114,6 +114,21 @@ extension JSONNode {
     /// A command: the `UC…` ID of the channel it opens.
     var channelId: String? { browseId.flatMap { $0.hasPrefix("UC") ? $0 : nil } }
 
+    /// A base64 protobuf, such as a command's `params`: its bytes as text, to look for a string in it.
+    var decodedProtobuf: String? {
+        string?.removingPercentEncoding.flatMap(Data.init(base64URL:))
+            .flatMap { String(data: $0, encoding: .isoLatin1) }
+    }
+
     /// An author line: the page its first run opens.
     var bylineChannelId: String? { self["runs"].list.first?["navigationEndpoint"].browseId }
+}
+
+extension Data {
+    /// Base64 as YouTube writes it into addresses and answers: URL-safe, often without padding.
+    init?(base64URL text: String) {
+        let unpadded = text.prefix { $0 != "=" }
+        let base64 = unpadded.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        self.init(base64Encoded: base64 + String(repeating: "=", count: (4 - unpadded.count % 4) % 4))
+    }
 }

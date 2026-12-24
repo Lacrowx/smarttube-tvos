@@ -8,14 +8,15 @@ import SwiftUI
 // Only a submitted search is saved to the history.
 
 struct TVSearchView: View {
+    @Environment(\.cardSize) private var cardSize
     @Environment(SearchViewModel.self) private var vm
     @Environment(SettingsStore.self) private var store
+    @Environment(AIChannelStore.self) private var aiChannels
     @Environment(\.videoPlayer) private var player
     @Environment(\.navigate) private var navigate
 
     private static let keystrokeDebounce: Duration = .milliseconds(600)
     private static let historySuggestionCount = 5
-    private static let channelColumns = 6
 
     var body: some View {
         @Bindable var vm = vm
@@ -35,7 +36,9 @@ struct TVSearchView: View {
             }
         }
         .onSubmit(of: .search) { vm.search() }
-        .onChange(of: FeedFilter(store.settings, for: .search), initial: true) { _, feedFilter in
+        .onChange(
+            of: FeedFilter(store.settings, for: .search, aiChannels: aiChannels.matches), initial: true
+        ) { _, feedFilter in
             vm.feedFilter = feedFilter
         }
         .task(id: vm.query) {
@@ -94,7 +97,8 @@ struct TVSearchView: View {
 
     private func channelResults(loadsMore: Bool) -> some View {
         TVCardGrid(
-            items: vm.channels, columns: Self.channelColumns, onNearEnd: loadsMore ? { vm.loadMore() } : nil
+            items: vm.channels, columns: cardSize.columns(TVChannelCard.columns),
+            onNearEnd: loadsMore ? { vm.loadMore() } : nil
         ) { channel, width in
             TVChannelCard(channel: channel, width: width) { navigate?(.channel(id: channel.id)) }
         }
@@ -102,7 +106,8 @@ struct TVSearchView: View {
 
     private func playlistResults(loadsMore: Bool) -> some View {
         TVCardGrid(
-            items: vm.playlists, columns: VideoCardKind.video().columns, onNearEnd: loadsMore ? { vm.loadMore() } : nil
+            items: vm.playlists, columns: cardSize.columns(VideoCardKind.video().columns),
+            onNearEnd: loadsMore ? { vm.loadMore() } : nil
         ) { playlist, width in
             TVPlaylistCard(playlist: playlist, width: width) {
                 navigate?(.playlist(id: playlist.id, title: playlist.title))

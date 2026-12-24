@@ -69,18 +69,7 @@ public final class OriginalTitles: Sendable {
     }
 
     @Sendable private static func oEmbedTitle(videoId: String) async -> String? {
-        var components = URLComponents(string: "https://www.youtube.com/oembed")
-        components?.queryItems = [
-            URLQueryItem(name: "url", value: "https://www.youtube.com/watch?v=\(videoId)"),
-            URLQueryItem(name: "format", value: "json"),
-        ]
-        guard let url = components?.url else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: 10)
-        request.httpShouldHandleCookies = false
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-            (response as? HTTPURLResponse)?.statusCode == 200
-        else { return nil }
-        return title(fromOEmbed: data)
+        await OEmbed.shared.answer(videoId: videoId, timeout: 10).flatMap(title)
     }
 
     static func title(fromOEmbed data: Data) -> String? {

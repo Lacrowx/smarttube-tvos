@@ -7,9 +7,9 @@
 **A native YouTube client for Apple TV, built for the Siri Remote and the big screen.**<br/>
 No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 
-[![Release](https://img.shields.io/github/v/release/Lacrowx/smarttube-tvos?label=release&color=7b3f98)](https://github.com/Lacrowx/smarttube-tvos/releases/latest)
+[![Release](https://img.shields.io/github/v/release/Lacrowx/smarttube-tvos?label=release&color=17181a)](https://github.com/Lacrowx/smarttube-tvos/releases/latest)
 [![CI](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml/badge.svg?branch=dev)](https://github.com/Lacrowx/smarttube-tvos/actions/workflows/pr.yml)
-[![tvOS 26.6+](https://img.shields.io/badge/tvOS-26.6%2B-black?logo=apple)](#install)
+[![tvOS 27+](https://img.shields.io/badge/tvOS-27%2B-black?logo=apple)](#install)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 [Install](#install) · [Features](#features) · [Screenshots](#screenshots) · [Updates](#updates) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/Lacrowx/smarttube-tvos/discussions)
@@ -30,11 +30,14 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 - **DeArrow.** Community titles instead of clickbait, and community thumbnails if you want them.
 - **End cards and Up Next.** The creator's suggestions appear in a corner at the end of a video,
   and a countdown leads into the next one.
+- **On your phone, too.** Turn on the phone page and scan a QR code to change settings, arrange Home,
+  save a backup, and read comments and live chat on a phone in your network. No extra app.
 - **Your YouTube account.** Subscriptions, history, playlists, likes and Watch Later. You sign in
   with a code on your phone, or use the app without an account.
 - **In your language.** The app follows your Apple TV, in 16 languages.
 - **No tracking.** No analytics and no crash reports. The app talks only to YouTube, SponsorBlock,
-  DeArrow (when turned on) and, for updates, GitHub and atvloadly on your own network
+  DeArrow and AiSList's channel list on GitHub (when turned on) and, for updates, GitHub and
+  atvloadly on your own network
   ([privacy policy](PRIVACY_POLICY.md)).
 
 <details>
@@ -52,13 +55,24 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 - Stats for Nerds with the video ID, codec, resolution and bitrate
 
 ### Home, search and library
-- Home with featured videos and rows you can turn on or off: Continue Watching, New from
-  Subscriptions, Recommended, Shorts and Playlists
+- Home with featured videos and the rows you want, in your order: Continue Watching, New from
+  Subscriptions, Recommended, Shorts, Playlists, and rows of your own for a channel, a playlist or
+  a topic. Card size, videos per line and the place of See All are up to you
+- Continue Watching and New from Subscriptions in the Top Shelf, while SmartTube is in the top row of
+  the Apple TV's Home Screen. Settings › Interface › Top Shelf has your other rows of Home as well, or mixes
+  three of them into one, for example a recommendation first, then a video to continue, then one from your
+  subscriptions. They are as new as the last time the app was open
+- A Live page with the subscriptions that are streaming now and YouTube's live news, gaming and
+  sports for a region of your choice; search and your own Home rows can show only live streams too
 - Library with subscriptions, history, playlists and channels
 - Native tvOS search with suggestions and filters
 - Long-press a video to open its channel, subscribe, play it next, add it to the queue or save it
 - Don't Recommend Channel hides a channel from Home, Subscriptions and Search
 - Hide Shorts, live Shorts and premieres
+- Hide AI Channels, off by default, leaves the channels on AiSList, a community list of channels with
+  AI-generated videos, out of Home's suggestions, Search, Live and Related. Channels you subscribe to stay
+- 4K and 8K badges on the videos YouTube marks; More 4K Badges, off by default, takes Related and
+  part of Home's recommendations from a list where it marks more
 
 ### SponsorBlock and DeArrow
 - An action per category, a minimum segment length and excluded channels
@@ -67,9 +81,12 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 
 ### Settings
 - Playback Check shows what is wrong when videos don't play, or play below 4K
+- All of it on your phone as well, from a page the app serves in your network while it is open. It is
+  off until you turn on Phone Page in Settings › Phone; the QR code is there and in the player's controls
 - Parental controls: a PIN for Settings
-- Theme, accent color and thumbnail size
-- A default quality, video codec and audio language
+- Theme, accent color and card size
+- Channel Settings lists the speeds remembered per channel and the channels SponsorBlock leaves alone
+- A default quality and audio language
 
 </details>
 
@@ -92,7 +109,7 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
 
 ## Install
 
-You need an Apple TV with **tvOS 26.6 or later** and an Apple ID; a free one is enough. 4K needs an
+You need an Apple TV with **tvOS 27 or later** and an Apple ID; a free one is enough. 4K needs an
 Apple TV 4K. SmartTube is not in the App Store, so you install it yourself, in one of two ways.
 
 ### With atvloadly (recommended)
@@ -123,7 +140,7 @@ Other sideloading tools can use the unsigned `SmartTube-<version>.ipa` from the
 <details>
 <summary>Build it yourself and install it with a free Apple ID</summary>
 
-1. Clone the repository and open the workspace in Xcode 26.6 or later:
+1. Clone the repository and open the workspace in Xcode 27 or later:
    ```bash
    git clone https://github.com/Lacrowx/smarttube-tvos
    cd smarttube-tvos
@@ -203,6 +220,9 @@ SmartTube for Apple TV is an independent project.
   most of the code base comes from.
 - [SponsorBlock](https://sponsor.ajay.app) and [DeArrow](https://dearrow.ajay.app) for their
   community APIs.
+- [AiSList](https://github.com/Override92/AiSList) by Override92 for its list of channels with
+  AI-generated videos ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)). The app
+  downloads the list when Hide AI Channels is on; it isn't part of this repository.
 
 This project is not affiliated with or endorsed by YouTube, Google, or the authors above.
 The videos in the screenshots belong to their creators, among them Kurzgesagt – In a Nutshell and

@@ -4,14 +4,25 @@ import Foundation
 enum PlaybackTuning {
     /// Overall wait for the CDN to serve a freshly signed URL (it usually does after ~1.5 s).
     static let cdnReadinessDeadline: Duration = .seconds(8)
-    /// Overall time for one WebM remux download (a header, the audio index or a segment).
-    static let remuxFetchDeadline: Duration = .seconds(20)
-    /// How long a new item may stay neither ready nor failed before its route gives up.
+    /// How long a video whose stereo streams are ready waits for its surround sound (the TV sign-in's answer
+    /// comes about 2 s later at a cold start).
+    static let surroundSoundDeadline: Duration = .seconds(5)
+    /// Overall time until a stream server answers for a part of a file, retries included.
+    static let fileRequestDeadline: Duration = .seconds(20)
+    /// The same for the index of a file whose stream another one can replace.
+    static let indexDeadline: Duration = .seconds(5)
+    /// The same for the exact frame rate of an HLS stream, which also starts without it.
+    static let frameRateDeadline: Duration = .seconds(2)
+    /// How long a SABR request may go without an answer or its next bytes, in seconds.
+    static let sabrRequestTimeout: TimeInterval = 10
+    /// The longest wait YouTube may ask for before a SABR request is repeated: AVPlayer gives up on a segment then.
+    static let sabrMaximumPause: Duration = .seconds(5)
+    /// How long a file that can be had from two places may keep AVPlayer waiting at one of them. AVPlayer gives up on
+    /// a segment after about 5 s without a byte, so the other one needs its turn before that.
+    static let alternativeDeadline: Duration = .seconds(3)
+    /// How long a new item may stay neither ready nor failed before its route gives up: the last resort, as AVPlayer
+    /// doesn't report every stream that never comes.
     static let itemStatusTimeout: Duration = .seconds(30)
-    /// How long the fallback cascade may go on asking sources: each of its attempts can wait out
-    /// `itemStatusTimeout`, which on a CDN that accepts connections but serves nothing adds up
-    /// to many minutes of spinner.
-    static let fallbackCascadeDeadline: Duration = .seconds(90)
     /// How long a stalled player gets to recover on its own before a seek nudges it.
     static let stallSelfHealWait: Duration = .seconds(2)
     /// How long a new item keeps its short startup forward buffer before the system default
@@ -29,6 +40,12 @@ enum PlaybackTuning {
     static let rqhExemptTrackLoadTimeout: Duration = .seconds(2)
     /// How long the 128 KB probe of an `rqh=1` file may take before the CDN counts as stalling.
     static let rqhProbeTimeout: Duration = .milliseconds(1500)
+    /// How long a video waits for the TV to switch to its mode (Match Content), which takes a TV up to a
+    /// few seconds.
+    static let displaySwitchDeadline: Duration = .seconds(5)
+    static let displaySwitchPollInterval: Duration = .milliseconds(50)
+    /// How long after the request tvOS may take to report that the TV is switching.
+    static let displaySwitchReportDelay: Duration = .milliseconds(200)
     /// How long the Up Next card counts down before autoplay starts the recommendation.
     static let upNextCountdownSeconds = 8
 }

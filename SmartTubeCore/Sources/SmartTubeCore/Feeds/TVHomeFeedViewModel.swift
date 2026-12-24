@@ -8,8 +8,8 @@ private let tvHomeLog = Logger(subsystem: appSubsystem, category: "TVHome")
 //
 // Loads the feeds behind the tvOS Home screen and publishes the composed `HomeFeed`.
 // Subscriptions, YouTube's recommendations and the watch history come first (first paint);
-// Shorts, playlists and the recommendations based on the watch history follow. The
-// previous feed stays on screen during a refresh until the new first paint is ready.
+// Shorts, playlists, the viewer's own rows and the recommendations based on the watch history
+// follow. The previous feed stays on screen during a refresh until the new first paint is ready.
 
 @MainActor
 @Observable
@@ -23,12 +23,16 @@ public final class TVHomeFeedViewModel {
     private var hasLoadedEveryRow = false
     /// Setting these recomposes the feed only when the value changes: a recompose redraws Home.
     public var showFeatured = true { didSet { if showFeatured != oldValue { recompose() } } }
-    public var enabledRows: Set<HomeRowKind> { didSet { if enabledRows != oldValue { recompose() } } }
-    public var hideShorts: Bool { didSet { if hideShorts != oldValue { recompose() } } }
-    /// Channels left out of Home (`AppSettings.blockedChannels`).
-    public var blockedChannelIDs: Set<String> = [] {
-        didSet { if blockedChannelIDs != oldValue { recompose() } }
+    public var layout: HomeLayout {
+        didSet {
+            guard layout != oldValue else { return }
+            recompose()
+            loadMissingOwnRows()
+        }
     }
+    public var topShelf = TopShelfLayout() { didSet { if topShelf != oldValue { loadMissingOwnRows() } } }
+    /// What Home leaves out in every row. The Shorts row goes with Hide Shorts.
+    public var filter: FeedFilter { didSet { if filter != oldValue { filterDidChange(from: oldValue) } } }
     /// How old the videos in Recommended for You may be.
     public var recommendedAge = RecommendedAge.anyTime {
         didSet {
@@ -38,6 +42,10 @@ public final class TVHomeFeedViewModel {
             guard loadedAt != nil, !isLoading else { return }
             Task { await fillRecommendations() }
         }
+    }
+    /// Where the related videos in Recommended come from (`NextInfo.relatedVideos(moreResolutionBadges:)`).
+    public var moreResolutionBadges = false {
+        didSet { if moreResolutionBadges != oldValue, hasAuthToken, loadedAt != nil || isLoading { load() } }
     }
 
     /// Recommended for You is paged until this many videos show, at most
@@ -70,6 +78,8 @@ public final class TVHomeFeedViewModel {
         var accountHistory: [Video] = []
         var shorts: [Video] = []
         var playlists: [PlaylistInfo] = []
+        /// The viewer's own rows, by `HomeRowSource.id`.
+        var ownRows: [String: OwnRow] = [:]
     }
 
     let api: any InnerTubeAPIProtocol
@@ -77,12 +87,13 @@ public final class TVHomeFeedViewModel {
     /// reliably credit the app's playback to the account's history, so Continue Watching
     /// starts with these.
     private let localHistory: @MainActor () async -> [Video]
-    private var hasAuthToken = false
+    let lookUpAIChannels: AIChannelStore.LookUp
+    private(set) var hasAuthToken = false
     private var authToken: String?
     /// The last load's signed-in requests failed (e.g. an expired token after the TV slept).
-    private var lastLoadFailed = false
+    private(set) var lastLoadFailed = false
     /// `sources` are the previous account's, until the first load for this one is there.
-    private var showsPreviousAccount = false
+    private(set) var showsPreviousAccount = false
     var sources = Sources()
     var recommendationsToken: String?
     /// Videos whose related videos already went into Recommended. YouTube's TV feed ends after
@@ -92,6 +103,8 @@ public final class TVHomeFeedViewModel {
     /// The next of `trendingTopics` to fetch.
     var nextTrendingTopic = 0
     var isLoadingMoreRecommended = false
+    /// The viewer's own rows with a request under way, by `HomeRowSource.id`.
+    var loadingOwnRows = Set<String>()
     private var loadTask: Task<Void, Never>?
     /// Bumped by every `load()`. Work started for an earlier load (a Recommended page, Continue
     /// Watching, a subscription refetch) checks it after each request and drops its answer:
@@ -101,15 +114,19 @@ public final class TVHomeFeedViewModel {
 
     public init(
         api: any InnerTubeAPIProtocol,
-        enabledRows: Set<HomeRowKind> = Set(HomeRowKind.allCases),
-        hideShorts: Bool = false,
-        localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory
+        layout: HomeLayout = HomeLayout(),
+        filter: FeedFilter = FeedFilter(),
+        localHistory: @escaping @MainActor () async -> [Video] = TVHomeFeedViewModel.deviceHistory,
+        positions: VideoStateStore = .shared,
+        lookUpAIChannels: @escaping AIChannelStore.LookUp = AIChannelStore.shared.lookUp
     ) {
         self.api = api
         self.localHistory = localHistory
-        self.enabledRows = enabledRows
-        self.hideShorts = hideShorts
+        self.lookUpAIChannels = lookUpAIChannels
+        self.layout = layout
+        self.filter = filter
         observeFeedHideNotifications()
+        observeSavedPositions(in: positions)
     }
 
     // MARK: - Empty feed
@@ -127,7 +144,7 @@ public final class TVHomeFeedViewModel {
         if isLoading || loadedAt == nil { return .loading }
         // Not the history: this device's part of it is there without a connection.
         if sources.subscriptions.isEmpty, sources.recommendations.isEmpty { return .failed }
-        return hasLoadedEveryRow ? .nothingToShow : .loading
+        return hasLoadedEveryRow && loadingOwnRows.isEmpty ? .nothingToShow : .loading
     }
 
     // MARK: - Loading
@@ -154,6 +171,7 @@ public final class TVHomeFeedViewModel {
         isLoadingMoreRecommended = false
         isLoading = true
         hasLoadedEveryRow = false
+        reloadOwnRows()
         let signedIn = hasAuthToken
         let api = self.api
         loadTask = Task {
@@ -164,6 +182,7 @@ public final class TVHomeFeedViewModel {
             async let recommendations = Self.recommendations(api, token: nil, trendingTopic: Self.trendingTopics[0])
             async let shorts = Self.shorts(api)
             let (subsResult, watched, recs) = await (subscriptions, accountHistory, recommendations)
+            let aiChannels = await lookUpAIChannels(recs.videos)
             // Signed out too: what was watched on this device isn't recommended either. Read last,
             // so a history cleared while the feeds loaded is gone.
             let localVideos = await localHistory()
@@ -175,12 +194,17 @@ public final class TVHomeFeedViewModel {
             next.subscriptions = subs
             next.accountHistory = watched
             next.history = Self.merging(local: localVideos, account: watched)
-            recommendationsToken = recs.token
-            usedRelatedSeeds = []
-            nextTrendingTopic = recs.usedTrending ? 1 : 0
+            next.ownRows = sources.ownRows
+            if !showsPreviousAccount {
+                // Until this load's are there: either row can be at the top, and everything below
+                // would move up and down again.
+                next.shorts = sources.shorts
+                next.playlists = sources.playlists
+            }
             sources = next
+            filter.aiChannels = aiChannels
             showsPreviousAccount = false
-            appendRecommendations(recs.videos)
+            startRecommendations(with: recs)
             recompose()
             isLoading = false
             loadedAt = Date()
@@ -196,7 +220,7 @@ public final class TVHomeFeedViewModel {
 
             if signedIn {
                 async let playlists = Self.playlists(api)
-                let picks = await Self.historyPicks(api, history: sources.history)
+                let picks = await historyPicks(history: sources.history)
                 let userPlaylists = await playlists
                 guard !Task.isCancelled else { return }
                 // Mixed into what is already there, once: from here on cards stay put.
@@ -238,31 +262,31 @@ public final class TVHomeFeedViewModel {
         let api = self.api
         let generation = loadGeneration
         Task {
-            let local = await localHistory()
-            guard generation == loadGeneration else { return }
-            sources.history = Self.merging(local: local, account: sources.accountHistory)
-            recompose()
+            await readLocalHistory()
             let account = await Self.history(api)
-            // Read again: the player saves the final position as it closes, which can land
-            // after the first read.
-            let latest = await localHistory()
             guard generation == loadGeneration else { return }
             if !account.isEmpty { sources.accountHistory = account }
-            sources.history = Self.merging(local: latest, account: sources.accountHistory)
-            recompose()
+            await readLocalHistory()
         }
     }
 
-    /// This device's watch history was cleared: its videos leave Continue Watching at once. A
+    /// Continue Watching follows this device's history: at once after it was cleared or a position in it was saved. A
     /// load under way reads the history only once its feeds are there.
-    private func dropClearedHistory() {
+    private func readLocalHistory() async {
         let generation = loadGeneration
-        Task {
-            let local = await localHistory()
-            guard generation == loadGeneration else { return }
-            sources.history = Self.merging(local: local, account: sources.accountHistory)
-            recompose()
-        }
+        let local = await localHistory()
+        guard generation == loadGeneration else { return }
+        sources.history = Self.merging(local: local, account: sources.accountHistory)
+        recompose()
+    }
+
+    /// Not the player's closing: its last position is saved after that, and Home doesn't see it from another page.
+    private func observeSavedPositions(in positions: VideoStateStore) {
+        observerTasks.append(
+            observeNotifications(named: .watchPositionDidSave, for: self) { owner, note in
+                guard note.object as? VideoStateStore === positions, owner.loadedAt != nil else { return }
+                Task { await owner.readLocalHistory() }
+            })
     }
 
     /// This device's history first (newest first), then the account's videos not in it. A
@@ -302,28 +326,14 @@ public final class TVHomeFeedViewModel {
     // MARK: - Composition
 
     func recompose() {
-        var rows = enabledRows
-        // Whatever was saved while Home Rows had a Shorts switch, Hide Shorts decides.
-        if hideShorts { rows.remove(.shorts) } else { rows.insert(.shorts) }
-        feed = HomeFeedComposer.compose(
-            HomeFeedInput(
-                subscriptions: sources.subscriptions,
-                recommendations: sources.recommendations,
-                historyPickIDs: sources.historyPickIDs,
-                history: sources.history,
-                shorts: hideShorts ? [] : sources.shorts,
-                playlists: sources.playlists,
-                isSignedIn: hasAuthToken,
-                showFeatured: showFeatured,
-                enabledRows: rows,
-                recommendedAge: recommendedAge,
-                blockedChannelIDs: blockedChannelIDs))
+        feed = HomeFeedComposer.compose(feedInput)
     }
 
     // MARK: - Feed hiding ("Not interested", "Don't recommend channel")
 
     private func observeFeedHideNotifications() {
         observerTasks += observeFeedHides(for: self) { owner, isHidden in owner.remove(where: isHidden) }
+        observerTasks += observeOwnPlaylistChanges()
         observerTasks.append(
             observeNotifications(named: .subscriptionsDidChange, for: self) { owner, note in
                 guard let id = note.userInfo?["channelId"] as? String else { return }
@@ -333,7 +343,7 @@ public final class TVHomeFeedViewModel {
         observerTasks.append(
             observeNotifications(named: .localWatchHistoryDidClear, for: self) { owner, note in
                 guard note.object as? LocalWatchHistoryStore === LocalWatchHistoryStore.shared else { return }
-                owner.dropClearedHistory()
+                Task { await owner.readLocalHistory() }
             })
         observerTasks.append(
             observeAccountChanges(for: self) { owner, signedIn in owner.reloadForAccountChange(signedIn: signedIn) })
@@ -372,6 +382,7 @@ public final class TVHomeFeedViewModel {
         sources.accountHistory.removeAll(where: shouldRemove)
         sources.shorts.removeAll(where: shouldRemove)
         sources.historyPicks.removeAll(where: shouldRemove)
+        for id in sources.ownRows.keys { sources.ownRows[id]?.videos.removeAll(where: shouldRemove) }
         recompose()
     }
 }

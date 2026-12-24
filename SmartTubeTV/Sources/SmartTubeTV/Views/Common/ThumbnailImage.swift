@@ -35,7 +35,11 @@ struct ThumbnailImage<Placeholder: View>: View {
             }
             .clipped()
             .task(id: urls) {
-                guard cachedImage == nil else { return }
+                // It may have arrived after `body` looked: without the state change the placeholder stayed.
+                if let cachedImage {
+                    loaded = (urls, cachedImage)
+                    return
+                }
                 for url in urls {
                     guard !Task.isCancelled else { return }
                     if let image = await ThumbnailLoader.shared.image(url, maxPixelSize: maxPixelSize) {

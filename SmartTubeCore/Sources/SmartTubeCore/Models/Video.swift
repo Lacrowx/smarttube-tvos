@@ -171,6 +171,13 @@ extension [Chapter] {
 // MARK: - Convenience helpers
 
 public extension Video {
+    /// "8K" or "4K" when YouTube marks the video so. It does in the account's feeds and in search,
+    /// not on channel pages, among related videos only in `NextInfo.accountRelatedVideos`, and it
+    /// never marks HDR.
+    var resolutionBadge: String? {
+        ["8K", "4K"].first(where: badges.contains)
+    }
+
     var formattedDuration: String {
         guard let duration else { return "" }
         return formatDuration(duration)
@@ -178,13 +185,14 @@ public extension Video {
 
     var formattedViewCount: String {
         guard let viewCount else { return "" }
-        switch viewCount {
-        case 0..<1_000: return String(localized: "\(String(viewCount)) views")
-        case 1_000..<1_000_000: return String(localized: "\(String(format: "%.1fK", Double(viewCount) / 1_000)) views")
-        case 1_000_000..<1_000_000_000:
-            return String(localized: "\(String(format: "%.1fM", Double(viewCount) / 1_000_000)) views")
-        default: return String(localized: "\(String(format: "%.1fB", Double(viewCount) / 1_000_000_000)) views")
-        }
+        let count = Self.shortCount(viewCount, in: .appLanguage)
+        // For a live stream YouTube gives how many are watching now.
+        return isLive ? String(localized: "\(count) watching") : String(localized: "\(count) views")
+    }
+
+    /// As YouTube shortens it: "1.5K", "15K", "2M"; in German "2 Mio.".
+    internal static func shortCount(_ count: Int, in locale: Locale) -> String {
+        count.formatted(.number.notation(.compactName).locale(locale))
     }
 
     /// High-quality thumbnail URL using YouTube's image CDN (480×360, always available).

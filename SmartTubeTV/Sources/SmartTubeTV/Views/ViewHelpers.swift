@@ -28,16 +28,6 @@ enum PlayerPage: Identifiable, Hashable {
     }
 }
 
-// MARK: - App language
-
-extension Locale {
-    /// The language the app's text is shown in, which may not be the device's: numbers next to
-    /// that text are formatted to match it.
-    static var appLanguage: Locale {
-        Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
-    }
-}
-
 // MARK: - Shared layout constants
 
 let videoGridRowSpacing: CGFloat = 40
@@ -77,6 +67,12 @@ extension AppSettings.AccentColorChoice {
     /// with a colour there, every toggle and plain button label in the app turned red too.
     var resolved: Color { color ?? .red }
 
+    /// White text on its full colour is hard to read.
+    var isBright: Bool { self == .yellow || self == .mint }
+
+    /// A label's colour on this colour, filled in full.
+    var labelColor: Color { isBright ? .black : .white }
+
     var displayName: String {
         switch self {
         case .system: return String(localized: "Default")
@@ -97,13 +93,17 @@ extension AppSettings.AccentColorChoice {
     /// dot, not the SF Symbol: tvOS pickers draw a symbol in the label colour (black when
     /// focused) whatever its rendering mode.
     var swatch: Image {
-        let tint = color.map { UIColor($0) } ?? UIColor(named: "AccentColor") ?? .systemBlue
         let dot = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { _ in
-            tint.setFill()
+            UIColor(resolved).setFill()
             UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: 24, height: 24)).fill()
         }
         return Image(uiImage: dot.withRenderingMode(.alwaysOriginal)).renderingMode(.original)
     }
+}
+
+extension EnvironmentValues {
+    /// The accent colour chosen in Settings, for cards, which don't observe every setting.
+    @Entry var accentChoice = AppSettings.AccentColorChoice.system
 }
 
 // MARK: - DownloadAlertItem
@@ -124,14 +124,19 @@ enum AppSymbol {
     // MARK: - Navigation tabs
     static let home = "house.fill"
     static let search = "magnifyingglass"
-    static let library = "square.stack.fill"
+    static let subscriptions = "play.rectangle.on.rectangle"
+    static let channels = "person.2"
     static let channel = "person.crop.circle.fill"
+    static let live = "dot.radiowaves.left.and.right"
     static let settings = "gearshape.fill"
 
     // MARK: - Navigation / chevrons
     static let chevronLeft = "chevron.left"
     static let chevronRight = "chevron.right"
     static let chevronDown = "chevron.down"
+    /// These two turn around in Arabic.
+    static let chevronBackward = "chevron.backward"
+    static let chevronForward = "chevron.forward"
 
     // MARK: - Playback controls
     static let previousTrack = "backward.end.fill"
@@ -176,6 +181,7 @@ enum AppSymbol {
     static let views = "eye"
     static let published = "calendar"
     static let qrcode = "qrcode"
+    static let phone = "iphone"
     static let sourceCode = "chevron.left.forwardslash.chevron.right"
     static let deleteBackward = "delete.left"
     static let playlistEmpty = "list.bullet.rectangle"
@@ -200,6 +206,18 @@ enum AppSymbol {
     static let play = "play.fill"
     static let seeAll = "square.grid.2x2"
     static let filter = "line.3.horizontal.decrease"
+    static let shorts = "bolt.fill"
+    static let recommended = "sparkles"
+    static let addToHome = "house"
+    static let isOnHome = "house.fill"
+    static let moveRow = "arrow.up.and.down"
+    static let hidden = "eye.slash"
+    static let region = "globe"
+
+    // MARK: - tvOS sidebar
+    static let addToSidebar = "pin"
+    static let isInSidebar = "pin.fill"
+    static let pinnedVideo = "play.rectangle"
 
     // MARK: - tvOS Settings categories
     static let skipSegment = "forward.end.alt"
@@ -220,6 +238,14 @@ enum AppSymbol {
 // use string literals.
 
 enum AccessibilityID {
+    // MARK: Sidebar
+    static let sidebarAccount = "sidebar.account"
+    static let sidebarPageLabel = "sidebar.pageLabel"
+    static let addToSidebarButton = "sidebar.addToSidebarButton"
+
+    // MARK: Library
+    static func library(_ section: String) -> String { "library.\(section)" }
+
     // MARK: tvOS Home
     static let homeFeed = "home.feed"
     static let homeFeatured = "home.featured"
@@ -233,23 +259,61 @@ enum AccessibilityID {
     static func homeRowSeeAll(_ rowId: String) -> String { "home.row.\(rowId).seeAll" }
     static let homeSignInBanner = "home.signInBanner"
     static let homeRecommendedAge = "home.recommendedAge"
+    static let addToHomeButton = "home.addToHomeButton"
     static func homeRow(_ rowId: String) -> String { "home.row.\(rowId)" }
+
+    // MARK: Live
+    static let live = "live"
+    static let liveEmpty = "live.empty"
+    static let liveRegion = "live.region"
 
     // MARK: Search
     static let searchResults = "search.results"
     static let searchFilterBar = "search.filterBar"
 
     // MARK: tvOS Settings
-    static let settingsHomeRowsLink = "settings.homeRowsLink"
+    static let settingsHomeLayoutLink = "settings.homeLayoutLink"
+    static let settingsTopShelfLink = "settings.topShelfLink"
+    static let settingsTopShelfMixed = "settings.topShelfMixed"
+    static func settingsTopShelfSpot(_ index: Int) -> String { "settings.topShelfSpot.\(index)" }
+    static func settingsTopShelfRow(_ rowId: String) -> String { "settings.topShelfRow.\(rowId)" }
     static let settingsShowFeatured = "settings.showFeatured"
-    static func settingsHomeRow(_ rowKind: String) -> String { "settings.homeRow.\(rowKind)" }
+    static func settingsHomeRow(_ rowId: String) -> String { "settings.homeRow.\(rowId)" }
+    static let settingsCardSize = "settings.cardSize"
+    static let settingsHighResThumbnails = "settings.highResThumbnails"
+    static let settingsHomeSeeAllPosition = "settings.homeSeeAllPosition"
+    static let settingsHomeGridColumns = "settings.homeGridColumns"
+    static let settingsAddHomeChannel = "settings.addHomeChannel"
+    static let settingsAddHomePlaylist = "settings.addHomePlaylist"
+    static let settingsAddHomeTopic = "settings.addHomeTopic"
+    static let settingsHomeTopicField = "settings.homeTopicField"
+    static let settingsHomeTopicAdd = "settings.homeTopicAdd"
+    static let settingsHomeTopicPeriod = "settings.homeTopicPeriod"
+    static func settingsEditHomeRow(_ rowId: String) -> String { "settings.editHomeRow.\(rowId)" }
+    static let settingsHomeRowName = "settings.homeRowName"
+    static let settingsHomeRowSave = "settings.homeRowSave"
+    static let settingsSidebarLink = "settings.sidebarLink"
+    static let settingsSidebarGroupsPinned = "settings.sidebarGroupsPinned"
+    static func settingsSidebarEntry(_ entryId: String) -> String { "settings.sidebarEntry.\(entryId)" }
+    static let settingsAddSidebarChannel = "settings.addSidebarChannel"
+    static let settingsAddSidebarPlaylist = "settings.addSidebarPlaylist"
+    static let settingsAddSidebarVideo = "settings.addSidebarVideo"
     static func settingsCategory(_ category: String) -> String { "settings.category.\(category)" }
     static let settingsCheckForUpdates = "settings.checkForUpdates"
     static let settingsRunPlaybackCheck = "settings.runPlaybackCheck"
     static let settingsRecordAnswers = "settings.recordYouTubeAnswers"
     static func settingsPlaybackCheckFinding(_ title: String) -> String { "settings.playbackCheck.\(title)" }
+    static let settingsPhonePage = "settings.phonePage"
+    static let settingsDisconnectPhones = "settings.disconnectPhones"
+    static let settingsSendToDevice = "settings.sendToDevice"
+    static let phoneCode = "phone.code"
+    static let settingsPlaybackSpeed = "settings.playbackSpeed"
     static let settingsRememberSpeedPerChannel = "settings.rememberSpeedPerChannel"
+    static let settingsChannelSettingsLink = "settings.channelSettingsLink"
     static let settingsBlockedChannels = "settings.blockedChannels"
+    static let settingsHideAIChannels = "settings.hideAIChannelsToggle"
+    static let settingsMoreResolutionBadges = "settings.moreResolutionBadgesToggle"
+    static let settingsAIChannelList = "settings.aiChannelListRow"
     static func settingsChannelRow(_ channelId: String) -> String { "settings.channelRow.\(channelId)" }
 
     // MARK: tvOS updates
@@ -260,9 +324,11 @@ enum AccessibilityID {
 
     // MARK: Player
     static let playerEndScreen = "player.endScreen"
+    static let playerSignIn = "player.signIn"
     static let playerStatsForNerds = "player.statsForNerds"
     static func playerEndCard(_ cardId: String) -> String { "player.endCard.\(cardId)" }
     static let settingsEndCards = "settings.endCards"
+    static let settingsWhenVideoEnds = "settings.whenVideoEnds"
 
     // MARK: Cards
     static func videoCard(_ videoId: String) -> String { "video.card.\(videoId)" }

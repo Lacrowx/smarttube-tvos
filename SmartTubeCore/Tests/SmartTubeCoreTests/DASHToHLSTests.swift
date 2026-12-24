@@ -59,6 +59,48 @@ struct DASHToHLSTests {
         #expect(index.segments.map(\.duration) == [5, 5, 2.5])
     }
 
+    /// A video file whose frames last `frameDuration` at `timescale`, as YouTube writes it.
+    private func video(timescale: UInt32, frameDuration: UInt32) -> Data {
+        let mdhd = box("mdhd", be32(0) + be32(0) + be32(0) + be32(timescale) + be32(0) + be32(0))
+        let tkhd = box("tkhd", be32(0))
+        let moov = box("moov", box("mvhd", be32(0)) + box("trak", tkhd + box("mdia", mdhd)))
+        let index = sidx(version: 0, timescale: timescale, firstOffset: 0, refs: [(1000, timescale)])
+        // Flags: default-base-is-moof, default duration and sample description index.
+        let tfhd = box("tfhd", be32(0x0002_000A) + be32(1) + be32(1) + be32(frameDuration))
+        let moof = box("moof", box("mfhd", be32(0) + be32(1)) + box("traf", tfhd))
+        return Data(box("ftyp", be32(0)) + moov + index + moof)
+    }
+
+    @Test(
+        "the exact frame rate comes from the file",
+        arguments: [(24000, 1001, "23.976"), (30000, 1001, "29.970"), (60000, 1001, "59.940"), (12800, 512, "25")])
+    func frameRate(timescale: UInt32, frameDuration: UInt32, text: String) throws {
+        let data = video(timescale: timescale, frameDuration: frameDuration)
+        let rate = try #require(DASHSegmentIndex.parse(data)?.frameRate)
+        #expect(DASHToHLS.frameRateText(rate) == text)
+        // The index is complete without the first fragment, or with a part of it.
+        #expect(DASHSegmentIndex.parse(data.dropLast(4))?.frameRate == nil)
+        #expect(DASHSegmentIndex.parse(data.dropLast(4))?.segments.count == 1)
+    }
+
+    @Test("the declared frame rate stays when the file has none or quite another")
+    func declaredFrameRate() {
+        #expect(DASHToHLS.frameRate(declared: 24, exact: 23.976) == 23.976)
+        #expect(DASHToHLS.frameRate(declared: 30, exact: nil) == 30)
+        #expect(DASHToHLS.frameRate(declared: 30, exact: 1000) == 30)
+    }
+
+    @Test(
+        "whole frames in the segments tell a broadcast rate from a round one",
+        arguments: [
+            (24, [5.005, 5.33867, 2.5025], "23.976"), (24, [5, 5.33333, 2.5], "24"), (25, [5, 5.12, 1.36], "25"),
+            (30, [5.005, 4.97163, 1.001], "29.970"), (60, [10.01, 5.33867, 1.001], "59.940"), (60, [10, 5.35], "60"),
+            (30, [], "30"),
+        ])
+    func frameRateOfSegments(declared: Int, seconds: [Double], text: String) {
+        #expect(DASHToHLS.frameRateText(DASHToHLS.frameRate(declared: declared, segmentDurations: seconds)) == text)
+    }
+
     @Test("honours sidx version 1 and first_offset")
     func parsesVersion1() throws {
         let sample = file(version: 1, firstOffset: 16)
@@ -162,6 +204,40 @@ struct DASHToHLSTests {
         let fhd = try #require(text.range(of: "RESOLUTION=1920x1080"))
         #expect(uhd.lowerBound < fhd.lowerBound)
         #expect(text.contains("BANDWIDTH=20130000,AVERAGE-BANDWIDTH=15128000,CODECS=\"av01.0.12M.08,mp4a.40.2\""))
+    }
+
+    @Test("master playlist names the audio's channels when known")
+    func multivariantPlaylistChannels() {
+        let surround = DASHToHLS.multivariantPlaylist(
+            variants: [], audioURI: "a.m3u8", audioCodec: "ec-3", audioPeakBitrate: 0, audioAverageBitrate: 0,
+            audioChannels: 6)
+        let unknown = DASHToHLS.multivariantPlaylist(
+            variants: [], audioURI: "a.m3u8", audioCodec: "mp4a.40.2", audioPeakBitrate: 0, audioAverageBitrate: 0)
+
+        #expect(surround.contains("AUTOSELECT=YES,URI=\"a.m3u8\",CHANNELS=\"6\"\n"))
+        #expect(!unknown.contains("CHANNELS"))
+    }
+
+    @Test("master playlist lists the sound's languages; only the original can start by itself")
+    func multivariantPlaylistLanguages() {
+        let text = DASHToHLS.multivariantPlaylist(
+            variants: [],
+            audio: [
+                .init(uri: "1.m3u8", name: "English", language: "en-US"),
+                .init(uri: "2.m3u8", name: "Deutsch", language: "de", isOriginal: false),
+            ], audioCodec: "mp4a.40.2", audioPeakBitrate: 0, audioAverageBitrate: 0)
+        #expect(text.contains("NAME=\"English\",LANGUAGE=\"en-US\",DEFAULT=YES,AUTOSELECT=YES,URI=\"1.m3u8\"\n"))
+        #expect(text.contains("NAME=\"Deutsch\",LANGUAGE=\"de\",DEFAULT=NO,AUTOSELECT=NO,URI=\"2.m3u8\"\n"))
+    }
+
+    @Test("a playlist of keyframes names its segments where the previews are loaded")
+    func keyframesOnly() {
+        let playlist =
+            "#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:5,\n0.m4s\n#EXT-X-ENDLIST"
+        #expect(
+            TrackServerPlaylists.keyframesOnly(playlist, segmentsAt: "p://x/3/")
+                == "#EXTM3U\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-I-FRAMES-ONLY\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:5,\np://x/3/0.m4s\n#EXT-X-ENDLIST"
+        )
     }
 
     @Test("master playlist lists the keyframe track for scrub previews")

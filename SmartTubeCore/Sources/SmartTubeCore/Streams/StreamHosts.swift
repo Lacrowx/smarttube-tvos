@@ -1,10 +1,11 @@
 import Foundation
+import Network
 import os
 
 /// The servers video streams come from. Every stream URL names two that have the file
 /// (`mn=sn-aaaa,sn-bbbb`); this moves URLs off a server whose connection got stuck slow
-/// (`ThroughputDropDetector`). AVPlayer keeps one connection per server, so another server is
-/// the only way to a new one.
+/// (`ThroughputDropDetector`), or that failed a SABR stream. AVPlayer keeps one connection per
+/// server, so another server is the only way to a new one.
 public final class StreamHosts: Sendable {
     public static let shared = StreamHosts()
 
@@ -51,6 +52,21 @@ public final class StreamHosts: Sendable {
         let hosts = ["rr\(first)---\(servers[0]).googlevideo.com", "rr\(second)---\(servers[1]).googlevideo.com"]
         guard let other = hosts.last(where: { $0 != host }) else { return nil }
         return URL(string: url.absoluteString.replacingOccurrences(of: "https://\(host)/", with: "https://\(other)/"))
+    }
+
+    /// Whether YouTube gave `url` to an IPv4 address. Its servers may refuse it to any other (403),
+    /// also to the IPv6 address of the same device.
+    public static func isIssuedToIPv4(_ url: URL) -> Bool {
+        parameter("ip", of: url).flatMap { IPv4Address($0) } != nil
+    }
+
+    public static func isIssuedToIPv6(_ url: URL) -> Bool {
+        parameter("ip", of: url).flatMap { IPv6Address($0) } != nil
+    }
+
+    /// Until when YouTube serves `url`.
+    static func expiry(of url: URL) -> Date? {
+        parameter("expire", of: url).flatMap(TimeInterval.init).map(Date.init(timeIntervalSince1970:))
     }
 
     /// A stream URL's parameter, from its query or, in HLS URLs, its path (`/mn/a,b/mvi/4/`).

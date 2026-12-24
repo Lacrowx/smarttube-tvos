@@ -69,9 +69,10 @@ extension PlaybackViewModel {
         let speeds = ChannelPlaybackSpeed.remembering(
             picked, for: channelId, in: settings.channelPlaybackSpeeds, globalSpeed: settings.playbackSpeed)
         settings.channelPlaybackSpeeds = speeds
+        settings.channelPlaybackSpeedNames[channelId] = speeds[channelId] == nil ? nil : currentChannelTitle
         // The effective speed is now the pick: record it as synced so it isn't re-applied.
         syncDefaultRateWithEffectiveSpeed()
-        saveChannelPlaybackSpeeds?(speeds)
+        saveChannelPlaybackSpeeds?(speeds, settings.channelPlaybackSpeedNames)
         let outcome = speeds[channelId] != nil ? "remembered" : "back to default"
         speedLog.notice(
             "[speed] \(picked, privacy: .public)× for \(channelId, privacy: .public): \(outcome, privacy: .public)")

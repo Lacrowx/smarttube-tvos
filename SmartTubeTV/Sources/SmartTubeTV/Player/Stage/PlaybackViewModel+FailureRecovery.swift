@@ -28,6 +28,7 @@ extension PlaybackViewModel {
             for await note in failures {
                 guard let self, !Task.isCancelled else { return }
                 guard let item = note.object as? AVPlayerItem else { continue }
+                if item === self.player.currentItem, item !== self.playingItem { self.itemFailedBeforeStart = item }
                 let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
                 self.recoverFromPlaybackFailure(of: item, error: error, trigger: "failed to play to end")
             }
@@ -51,6 +52,14 @@ extension PlaybackViewModel {
                     of: item, error: item.error, trigger: "item failed", wasPlaying: self.isPlaying)
             }
         }
+    }
+
+    /// Recovers the item just started, if its stream had failed before.
+    func recoverFromFailureBeforeStart() {
+        guard let item = itemFailedBeforeStart, item === playingItem else { return }
+        itemFailedBeforeStart = nil
+        recoverFromPlaybackFailure(
+            of: item, error: item.error, trigger: "failed before the start", wasPlaying: isPlaying)
     }
 
     /// The player's item, if it has failed.
@@ -85,7 +94,14 @@ extension PlaybackViewModel {
             load.logStep("\(failure) already reloaded \(reloads) times, leaving it stopped", failed: true)
             return
         }
-        noteMidPlayFailure(of: load.route?.answeringSource, in: load)
+        let route = load.route
+        let isSound = (load.stream?.helper as? TrackServer)?.soundFailedLast == true
+        // An expired stream says nothing about its client.
+        if load.stream?.info.sabr?.hasExpired != true,
+            let refused = load.failures.noteMidPlay(route, isSound: isSound)
+        {
+            load.logStep("[recovery] \(refused) refused again — the reload does without")
+        }
         load.logStep("\(failure) reloading where it stopped")
         // Set here, not in the task: it keeps the position while the new item loads, and makes
         // the second signal of this same failure a no-op.
@@ -94,31 +110,9 @@ extension PlaybackViewModel {
         load.startLatency.startedAt = Date()
         load.run(.retry) { [weak self] in
             guard let self else { return }
-            await self.reloadAfterFailure(for: load, error: error)
+            await self.reloadInPlace(for: load, trying: LoadStage.reload(after: route))
             load.endPositionHold(hold)
         }
-    }
-
-    private func reloadAfterFailure(for load: PlaybackSession, error: Error?) async {
-        await prepareReload(of: load)
-        guard !Task.isCancelled else { return }
-        // The VP9/AV1 paths first, as on a normal load, so the reload keeps the quality. They
-        // play VisionOS's answer, unless the network is blocked.
-        if !load.refusedSources.contains(.visionOS) || load.signedInWithoutHLS,
-            await tryTVPreferredCodecPlayback(for: load)
-        {
-            return
-        }
-        await exhaustiveRetry(for: load, originalError: error)
-    }
-
-    /// A client's stream failing again after a reload with fresh URLs is refused for the rest of
-    /// the load: some videos' files are refused for a while, and another client's may play.
-    private func noteMidPlayFailure(of source: FallbackSource?, in load: PlaybackSession) {
-        guard let source else { return }
-        if load.sourcesFailedMidPlay.insert(source).inserted { return }
-        load.refusedSources.insert(source)
-        load.logStep("[recovery] \(source.profile.name) refused again — the reload asks another source")
     }
 
     /// One error-log entry for the device log: status, domain, comment, server and itag.

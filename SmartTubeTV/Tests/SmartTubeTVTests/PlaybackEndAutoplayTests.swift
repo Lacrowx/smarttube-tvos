@@ -24,10 +24,8 @@ extension CurrentQueueStoreSharedSuites {
 
             // Loading the recommendation asks the fake, never the network.
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
-            vm.settings.loopEnabled = false
             vm.settings.queueShuffleEnabled = false
-            vm.settings.shuffleEnabled = false
-            vm.settings.autoplayEnabled = true
+            vm.settings.whenVideoEnds = .playNext
 
             // currentVideo is the single queue item at index 0, tagged with playlistId/playlistIndex
             vm.currentVideo = await CurrentQueueStore.shared.videoAt(index: 0)
@@ -55,7 +53,7 @@ extension CurrentQueueStoreSharedSuites {
                 .iOS, for: recommended.id,
                 with: .success(PlaybackFixtures.streamlessInfo(recommended.id, from: "recommended")))
             let vm = PlaybackFixtures.player(api: api)
-            vm.settings.autoplayEnabled = true
+            vm.settings.whenVideoEnds = .playNext
             vm.currentVideo = PlaybackFixtures.video("ended")
             vm.relatedVideos = [recommended]
 
@@ -67,6 +65,37 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.error != nil, "an answer without a stream ends the load")
         }
 
+        @Test("Stop ends with the video, although there are related videos")
+        func stopPlaysNothing() async {
+            await CurrentQueueStore.shared.clear()
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            vm.settings.whenVideoEnds = .stop
+            vm.currentVideo = PlaybackFixtures.video("ended")
+            vm.relatedVideos = [PlaybackFixtures.video("recommended")]
+
+            vm.handlePlaybackEnd()
+            await vm.playbackEndTask?.value
+
+            #expect(vm.currentVideo?.id == "ended")
+            #expect(vm.videoEnded)
+        }
+
+        @Test("Repeat starts the video again: nothing else plays, and it hasn't ended")
+        func repeatStaysOnTheVideo() async {
+            await CurrentQueueStore.shared.clear()
+            let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
+            vm.settings.whenVideoEnds = .loop
+            vm.currentVideo = PlaybackFixtures.video("ended")
+            vm.relatedVideos = [PlaybackFixtures.video("recommended")]
+
+            vm.handlePlaybackEnd()
+
+            #expect(vm.playbackEndTask == nil)
+            #expect(vm.currentVideo?.id == "ended")
+            #expect(!vm.videoEnded)
+            vm.stop()
+        }
+
         @Test("Queue exhausted + autoplay disabled + no related videos → videoEnded becomes true")
         func queueExhaustionWithNoFallbackEndsVideo() async throws {
             await CurrentQueueStore.shared.clear()
@@ -76,10 +105,8 @@ extension CurrentQueueStoreSharedSuites {
             await CurrentQueueStore.shared.replaceAll(with: [queuedVideo])
 
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
-            vm.settings.loopEnabled = false
             vm.settings.queueShuffleEnabled = false
-            vm.settings.shuffleEnabled = false
-            vm.settings.autoplayEnabled = false
+            vm.settings.whenVideoEnds = .stop
 
             vm.currentVideo = await CurrentQueueStore.shared.videoAt(index: 0)
             vm.relatedVideos = []

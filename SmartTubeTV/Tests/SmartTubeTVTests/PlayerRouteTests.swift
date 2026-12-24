@@ -121,7 +121,7 @@ extension CurrentQueueStoreSharedSuites {
             #expect(
                 await player.playerRequests(for: videoId).sorted()
                     == ["TVSignIn \(videoId)", "VisionOS \(videoId)", "iOS \(videoId)"])
-            #expect(vm.webMRemuxServer == nil)
+            #expect(vm.trackServer == nil)
             #expect(!vm.isLoading)
             vm.close()
         }
@@ -137,7 +137,7 @@ extension CurrentQueueStoreSharedSuites {
 
             #expect(vm.player.currentItem === regular)
             #expect(vm.route?.description == "primaryHLS")
-            #expect(vm.av1PlaylistLoader == nil)
+            #expect(vm.trackServer == nil)
             #expect(vm.error == nil)
             vm.close()
         }

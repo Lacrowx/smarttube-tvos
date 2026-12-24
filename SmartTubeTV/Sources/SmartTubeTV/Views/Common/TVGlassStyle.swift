@@ -56,12 +56,15 @@ extension View {
     }
 
     /// A badge on a thumbnail (duration, LIVE, saved): a small glass capsule in its corner.
+    /// Dark in both themes: in the light theme the text was black, also on a dark picture.
     func thumbnailBadge(tint: Color? = nil) -> some View {
         font(.caption2.weight(.semibold))
             .monospacedDigit()
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
+            .foregroundStyle(.white)
             .glassEffect(.regular.tint(tint), in: .capsule)
+            .environment(\.colorScheme, .dark)
             .padding(6)
     }
 }
@@ -73,15 +76,35 @@ extension View {
 // lifts).
 
 /// Prominent glass in the accent colour (the one chosen in Settings, else red), so a screen's
-/// main action stands out from the others. On tvOS `.glassProminent` takes no accent by itself
-/// and looks like plain glass.
+/// main action stands out from the others. Not `.glassProminent`: with focus its label takes the
+/// accent colour, which is hard to read on the light glass.
 struct TVProminentGlassButtonStyle: PrimitiveButtonStyle {
     @Environment(SettingsStore.self) private var store
 
     func makeBody(configuration: Configuration) -> some View {
-        Button(configuration)
-            .buttonStyle(.glassProminent)
-            .tint(store.settings.accentColor.resolved)
+        let choice = store.settings.accentColor
+        let accent = choice.resolved
+        if #available(tvOS 26.1, *) {
+            Button(role: configuration.role, action: configuration.trigger) {
+                configuration.label.modifier(AccentGlassLabelColor(isOnBrightAccent: choice.isBright))
+            }
+            .buttonStyle(GlassButtonStyle(.regular.tint(accent)))
+        } else {
+            Button(configuration).buttonStyle(.glassProminent).tint(accent)
+        }
+    }
+}
+
+/// White on the accent colour, black on the light glass with focus. A bright accent (yellow, mint)
+/// stays bright on the light theme's glass, so black there too; the dark theme's glass dims it.
+private struct AccentGlassLabelColor: ViewModifier {
+    let isOnBrightAccent: Bool
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let isOnLightColor = isFocused || (isOnBrightAccent && colorScheme == .light)
+        content.foregroundStyle(isOnLightColor ? .black : .white)
     }
 }
 

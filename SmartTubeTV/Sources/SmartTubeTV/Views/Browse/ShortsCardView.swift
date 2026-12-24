@@ -8,6 +8,7 @@ struct ShortsCardView: View {
     /// Settings › DeArrow: community titles.
     var deArrow = false
     let onTap: () -> Void
+    @Environment(\.cardSize) private var cardSize
 
     /// Primary thumbnail URL: portrait oardefault.jpg when the API provided one
     /// (reelItemRenderer), landscape thumbnailURL otherwise.
@@ -20,24 +21,21 @@ struct ShortsCardView: View {
     /// A 9:16 card is about 360 points tall; a 16:9 image filling it is 640 wide.
     private static let thumbnailPoints: CGFloat = 640
 
-    @FocusState private var isFocused: Bool
-
     var body: some View {
         // The card is the button, so a long press reaches its context menu (inside a
         // button's label it never would) and Select plays. Only the thumbnail lifts; the title
         // sits under it, like a video card's.
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: 8) {
-                thumbnail.hoverEffect(.highlight)
+                thumbnail.focusedCardLift()
                 VideoTitle(video: video, deArrow: deArrow)
-                    .font(.caption.weight(.medium))
+                    .font(cardSize == .small ? cardSize.titleFont : .caption.weight(.medium))
                     .lineLimit(2, reservesSpace: true)
-                    .offset(y: isFocused ? VideoCardView.focusLiftClearance : 0)
-                    .animation(.easeOut(duration: 0.2), value: isFocused)
+                    .clearsFocusedCardLift()
             }
         }
         .buttonStyle(.borderless)
-        .focused($isFocused)
+        .returnsFocusFromSidebar()
         .contextMenu { VideoActionsMenu(video: video, context: .short) }
     }
 

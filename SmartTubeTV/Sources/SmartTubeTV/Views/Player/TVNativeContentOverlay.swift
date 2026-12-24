@@ -226,6 +226,11 @@ struct TVNativeControlsOverlay: View {
         .allowsHitTesting(false)
     }
 
+    /// What the title leaves to the top right corner.
+    private var titleTrailingRoom: CGFloat {
+        vm.statsForNerdsVisible ? StatsForNerdsOverlay.panelWidth + 40 : 0
+    }
+
     /// With Apple's controls (the transport bar and its tabs): they fade out as the video plays
     /// on, and the title and shade go with them.
     private var showsControls: Bool { model.transportBarVisible && model.hadItem && vm.error == nil }
@@ -247,8 +252,8 @@ struct TVNativeControlsOverlay: View {
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    /// Top left, on glass, which keeps it legible over any video. While Stats for Nerds shows, the
-    /// title leaves the top right to it and a longer title wraps sooner.
+    /// Top left, on glass, which keeps it legible over any video. While something shows in the top
+    /// right, a longer title wraps sooner.
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
@@ -262,7 +267,7 @@ struct TVNativeControlsOverlay: View {
             }
         }
         .glassPanel(insets: Self.titleGlassInsets)
-        .padding(.trailing, vm.statsForNerdsVisible ? StatsForNerdsOverlay.panelWidth + 40 : 0)
+        .padding(.trailing, titleTrailingRoom)
         .padding(Self.titleSafeInsets)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityHidden(!showsControls)

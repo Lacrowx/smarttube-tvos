@@ -69,20 +69,27 @@ extension TVHomeFeedViewModel {
         (try? await api.fetchUserPlaylists()) ?? []
     }
 
-    /// Related videos of the most recently watched videos (one per channel), taking turns.
-    nonisolated static func historyPicks(
-        _ api: any InnerTubeAPIProtocol, history: [Video]
+    nonisolated static func relatedVideos(
+        _ api: any InnerTubeAPIProtocol, of video: Video, moreResolutionBadges: Bool
     ) async -> [Video] {
+        (try? await api.fetchNextInfo(videoId: video.id))?
+            .relatedVideos(moreResolutionBadges: moreResolutionBadges) ?? []
+    }
+
+    /// Related videos of the most recently watched videos (one per channel), taking turns. Those by
+    /// several channels have no channel ID, so they are looked up like the signed-in Home's.
+    func historyPicks(history: [Video]) async -> [Video] {
+        let (api, moreResolutionBadges) = (api, moreResolutionBadges)
         // By title: a channel's ID is missing or an @handle in some feeds.
         var channels = Set<String>()
         let seeds = history.filter {
             !$0.isShort && channels.insert($0.channelTitle.isEmpty ? $0.id : $0.channelTitle).inserted
         }
-        .prefix(relatedSourceCount)
-        return await withTaskGroup(of: (Int, [Video]).self) { group in
+        .prefix(Self.relatedSourceCount)
+        let picks = await withTaskGroup(of: (Int, [Video]).self) { group in
             for (index, seed) in seeds.enumerated() {
                 group.addTask {
-                    let videos = (try? await api.fetchNextInfo(videoId: seed.id).relatedVideos) ?? []
+                    let videos = await Self.relatedVideos(api, of: seed, moreResolutionBadges: moreResolutionBadges)
                     return (index, videos.filter { !$0.isShort })
                 }
             }
@@ -90,5 +97,7 @@ extension TVHomeFeedViewModel {
             for await (index, videos) in group { lists[index] = videos }
             return HomeFeedComposer.interleaved(lists)
         }
+        filter.aiChannels = await lookUpAIChannels(picks)
+        return picks
     }
 }

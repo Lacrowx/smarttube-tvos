@@ -42,14 +42,14 @@ struct AudioTrackSelectionTests {
         #expect(selected?.languageCode == "en")
     }
 
-    /// Every video starts in its original language, even with a different Settings language.
-    @Test func originalTrackWinsOverSettingsLanguage() {
+    /// The language picked in Settings comes before the original.
+    @Test func settingsLanguageWinsOverOriginal() {
         let tracks = [
             track("en", isOriginal: true),
             track("de", isOriginal: false),
         ]
         let selected = autoSelect(tracks: tracks, preferred: "de")
-        #expect(selected?.languageCode == "en")
+        #expect(selected?.languageCode == "de")
     }
 
     /// Index 0 is not original without DEFAULT=YES: AI dubs would be mislabelled.
@@ -61,26 +61,26 @@ struct AudioTrackSelectionTests {
         #expect(tracks.allSatisfy { !$0.isOriginal })
     }
 
-    // MARK: - Task #19: "original" sentinel and independent language setting
+    // MARK: - Settings language
 
-    /// When preferredAudioLanguage == "original", the HLS DEFAULT=YES track is selected.
-    @Test func originalSentinel_selectsHLSDefaultTrack() {
+    /// Without a Settings language, the HLS DEFAULT=YES track is selected.
+    @Test func noSettingsLanguage_selectsHLSDefaultTrack() {
         let tracks = [
             track("ar", isOriginal: false),
             track("en", isOriginal: true),
             track("de", isOriginal: false),
         ]
-        let selected = autoSelect(tracks: tracks, preferred: "original")
+        let selected = autoSelect(tracks: tracks, preferred: nil)
         #expect(selected?.languageCode == "en")
     }
 
-    /// When preferredAudioLanguage == "original" and no DEFAULT=YES track exists, falls back to first track.
-    @Test func originalSentinel_fallsBackToFirstTrack_whenNoDefault() {
+    /// Without a Settings language and a DEFAULT=YES track, falls back to first track.
+    @Test func noSettingsLanguage_fallsBackToFirstTrack_whenNoDefault() {
         let tracks = [
             track("ar", isOriginal: false),
             track("de", isOriginal: false),
         ]
-        let selected = autoSelect(tracks: tracks, preferred: "original")
+        let selected = autoSelect(tracks: tracks, preferred: nil)
         #expect(selected?.languageCode == "ar")
     }
 
@@ -114,14 +114,25 @@ struct AudioTrackSelectionTests {
         #expect(selected?.languageCode == "en")
     }
 
-    /// System Default (nil) picks the original track.
-    @Test func systemDefault_picksOriginalTrack() {
+    /// The language itself comes before another region's variant of it, wherever it is in the list.
+    @Test func settingsLanguage_exactVariantFirst() {
+        let tracks = [track("en", isOriginal: true), track("pt-PT"), track("pt-BR")]
+        #expect(autoSelect(tracks: tracks, preferred: "pt-BR")?.languageCode == "pt-BR")
+        #expect(autoSelect(tracks: tracks, preferred: "pt")?.languageCode == "pt-PT")
+    }
+
+    /// A video already in the language keeps its own voice, also when it has a dub in the exact variant.
+    @Test func settingsLanguage_originalInAnotherRegionBeatsDub() {
+        let tracks = [track("es"), track("es-419", isOriginal: true)]
+        #expect(autoSelect(tracks: tracks, preferred: "es")?.languageCode == "es-419")
+    }
+
+    @Test func settingsLanguage_neverPicksAudioDescription() {
         let tracks = [
-            track("de", isOriginal: false),
+            AudioTrack(id: "de.2", name: "German", languageCode: "de", isOriginal: false, isAudioDescription: true),
             track("en", isOriginal: true),
         ]
-        let selected = autoSelect(tracks: tracks, preferred: nil)
-        #expect(selected?.languageCode == "en")
+        #expect(autoSelect(tracks: tracks, preferred: "de")?.languageCode == "en")
     }
 
     // MARK: - Device language
@@ -133,23 +144,23 @@ struct AudioTrackSelectionTests {
     // MARK: - isMainProgramContent / Bug B regression tests
 
     /// A dub marked DEFAULT=YES must not win when the creator's track is isMainProgramContent.
-    @Test func originalSentinel_picksCreatorTrack_whenDubbedTrackIsDefault() {
+    @Test func original_picksCreatorTrack_whenDubbedTrackIsDefault() {
         let tracks = [
             track("en", isOriginal: false),  // AI-dubbed English — must NOT be selected
             track("ko", isOriginal: true),  // Korean creator original
         ]
-        let selected = autoSelect(tracks: tracks, preferred: "original")
-        #expect(selected?.languageCode == "ko", "Original sentinel must pick the creator's track, not the AI dub")
+        let selected = autoSelect(tracks: tracks, preferred: nil)
+        #expect(selected?.languageCode == "ko", "Must pick the creator's track, not the AI dub")
     }
 
-    /// Regression: dubbed track must never be returned when `preferred = "original"` and
+    /// Regression: dubbed track must never be returned without a Settings language when
     /// a track with `isOriginal = true` exists.
-    @Test func originalSentinel_regression_dubbedTrackMustNotBeReturnedAsOriginal() {
+    @Test func original_regression_dubbedTrackMustNotBeReturnedAsOriginal() {
         let tracks = [
             track("en", isOriginal: false),  // dubbed — isOriginal=false after fix
             track("ko", isOriginal: true),  // original — isOriginal=true after fix
         ]
-        let selected = autoSelect(tracks: tracks, preferred: "original")
+        let selected = autoSelect(tracks: tracks, preferred: nil)
         #expect(selected?.languageCode == "ko")
         #expect(selected?.isOriginal == true)
     }

@@ -45,4 +45,17 @@ struct YTHLSProxyRewriteTests {
         let text = YTHLSProxyLoader(ua: "ua").rewritePlaylist(media, baseURL: base)
         #expect(text.contains("#EXT-X-TARGETDURATION:6"))
     }
+
+    @Test func roundedFrameRatesBecomeTheExactOne() {
+        let rounded = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:BANDWIDTH=2000,FRAME-RATE=24,RESOLUTION=1920x1080
+            https://example.invalid/1080.m3u8
+            #EXT-X-STREAM-INF:BANDWIDTH=100,RESOLUTION=256x144,FRAME-RATE=12
+            https://example.invalid/144.m3u8
+            """
+        let text = YTHLSProxyLoader(ua: "ua", exactFrameRate: 24_000 / 1001).rewritePlaylist(rounded, baseURL: base)
+        #expect(text.contains("BANDWIDTH=2000,FRAME-RATE=23.976,RESOLUTION=1920x1080"))
+        #expect(text.contains("RESOLUTION=256x144,FRAME-RATE=12\n"))
+    }
 }

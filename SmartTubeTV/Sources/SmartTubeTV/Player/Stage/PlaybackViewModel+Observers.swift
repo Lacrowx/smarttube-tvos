@@ -11,29 +11,30 @@ extension PlaybackViewModel {
 
     func setupTimeObserver() {
         let interval = CMTime(seconds: 0.5, preferredTimescale: 600)
-        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: nil) { [weak self] time in
+        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             // An item without a time yet reports NaN, which the `Int(currentTime)` log lines trap on.
-            guard let self, time.isNumeric else { return }
-            let seconds = time.seconds
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                if self.player.timeControlStatus == .playing { self.playingItem = self.player.currentItem }
-                guard !self.session.sponsorBlock.isSkippingSegment else { return }
-                // Suspend time updates during a quality-change transition: the new
-                // AVPlayerItem is not yet ready and player.currentTime() may return 0
-                // or a stale value. currentTime is restored by qualityItemDidBecomeReady.
-                guard !self.isQualityChangePending else { return }
-                self.currentTime = seconds
-                self.session.updateEndScreen(at: seconds)
-                self.checkSponsorSkip(at: seconds)
-                self.updateCaptionCue(for: seconds)
-                if self.statsForNerdsVisible { self.updateStatsSnapshot() }
-                self.keepUpWithLiveIfNeeded(position: seconds)
-                self.watchConnectionSpeed()
-                if self.isPlaying, self.settings.historyState == .enabled, self.duration > 0 {
-                    await self.tracker.checkpointIfDue(position: seconds, duration: self.duration)
-                }
-            }
+            guard time.isNumeric else { return }
+            // At once, not in a task: another video may have started by the time that ran.
+            MainActor.assumeIsolated { self?.playbackReached(time.seconds) }
+        }
+    }
+
+    private func playbackReached(_ seconds: Double) {
+        if player.timeControlStatus == .playing { playingItem = player.currentItem }
+        guard !session.sponsorBlock.isSkippingSegment else { return }
+        // Suspend time updates during a quality-change transition: the new
+        // AVPlayerItem is not yet ready and player.currentTime() may return 0
+        // or a stale value. currentTime is restored by qualityItemDidBecomeReady.
+        guard !isQualityChangePending else { return }
+        currentTime = seconds
+        session.updateEndScreen(at: seconds)
+        checkSponsorSkip(at: seconds)
+        updateCaptionCue(for: seconds)
+        if statsForNerdsVisible { updateStatsSnapshot() }
+        keepUpWithLiveIfNeeded(position: seconds)
+        watchConnectionSpeed()
+        if isPlaying, settings.historyState == .enabled, duration > 0 {
+            Task { [tracker, duration] in await tracker.checkpointIfDue(position: seconds, duration: duration) }
         }
     }
 
@@ -42,6 +43,7 @@ extension PlaybackViewModel {
     func invalidateStreamCaches(for load: PlaybackSession) async {
         let videoId = load.video.id
         load.forgetVisionOSAnswer()
+        load.forgetSurroundSoundAnswer()
         load.tvSignInAdaptive = nil
         HLSManifestCache.shared.invalidate(for: videoId)
         await preloadCache.invalidatePlayerInfo(for: videoId)
@@ -50,14 +52,14 @@ extension PlaybackViewModel {
 
     /// Reloads the load's video after a playback error with fresh stream URLs, resuming
     /// where it stopped instead of from the top (as SmartTube for Android reloads in place).
-    func reloadInPlace(for load: PlaybackSession, originalError: Error?) async {
+    func reloadInPlace(for load: PlaybackSession, trying stages: [LoadStage] = LoadStage.backup) async {
         guard !Task.isCancelled else { return }
         await prepareReload(of: load)
-        await exhaustiveRetry(for: load, originalError: originalError)
+        await tryStages(stages, for: load)
     }
 
     /// Has the load's next stream start where this one stopped, from fresh addresses.
-    func prepareReload(of load: PlaybackSession) async {
+    private func prepareReload(of load: PlaybackSession) async {
         let isLive = load.playerInfo?.video.isLive ?? load.video.isLive
         load.savedPositionToRestore = ReloadPosition.resume(
             current: load.currentTime, pending: load.savedPositionToRestore, isLive: isLive)
@@ -69,11 +71,18 @@ extension PlaybackViewModel {
         await invalidateStreamCaches(for: load)
     }
 
-    /// Settings > Keep up with live: jumps a lagging live stream back near the live edge.
+    /// Settings > Keep up with live: jumps a lagging live stream back near the live edge, unless
+    /// the viewer went back in it.
     private func keepUpWithLiveIfNeeded(position: TimeInterval) {
-        guard settings.keepUpWithLive, isPlaying, (playerInfo?.video.isLive ?? currentVideo?.isLive) == true,
-            let edge = player.currentItem?.seekableTimeRanges.last?.timeRangeValue.end.seconds
+        guard (playerInfo?.video.isLive ?? currentVideo?.isLive) == true, let item = player.currentItem,
+            let edge = item.seekableTimeRanges.last?.timeRangeValue.end.seconds
         else { return }
+        if session.liveRewindItem !== item {
+            session.liveRewindItem = item
+            session.liveRewind.streamChanged()
+        }
+        session.liveRewind.playbackReached(position, liveEdge: edge)
+        guard settings.keepUpWithLive, isPlaying, !session.liveRewind.isActive else { return }
         let since = session.lastLiveCatchUp.map { Date().timeIntervalSince($0) }
         guard let target = LiveEdgePolicy.catchUpTarget(position: position, liveEdge: edge, sinceLastCatchUp: since)
         else { return }

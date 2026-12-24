@@ -118,13 +118,20 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
     /// Audio formats of multi-language videos: `true` for the creator's original track,
     /// `false` for a dub, `nil` when YouTube gives no language info (single-track videos).
     public var isOriginalAudio: Bool?
+    /// Audio formats of multi-language videos: the BCP 47 code of the language; nil for an audio description.
+    public var audioLanguage: String?
+    /// Audio formats: how many channels they have (2 for stereo, 6 for 5.1); nil when YouTube doesn't say.
+    public var audioChannels: Int?
+    /// Audio formats: YouTube's copy of a track with loud and quiet parts brought closer together.
+    public var isVolumeLevelled: Bool
     /// A format whose URL YouTube sent scrambled (`url` is nil until it's solved, see
     /// `PlayerInfo.solvingSignatures`).
     public var signatureCipher: SignatureCipher?
 
     public init(
         id: UUID = UUID(), label: String, width: Int, height: Int, fps: Int, mimeType: String, url: URL? = nil,
-        bitrate: Int? = nil, isOriginalAudio: Bool? = nil, signatureCipher: SignatureCipher? = nil
+        bitrate: Int? = nil, isOriginalAudio: Bool? = nil, audioLanguage: String? = nil, audioChannels: Int? = nil,
+        isVolumeLevelled: Bool = false, signatureCipher: SignatureCipher? = nil
     ) {
         self.id = id
         self.label = label
@@ -135,6 +142,9 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
         self.url = url
         self.bitrate = bitrate
         self.isOriginalAudio = isOriginalAudio
+        self.audioLanguage = audioLanguage
+        self.audioChannels = audioChannels
+        self.isVolumeLevelled = isVolumeLevelled
         self.signatureCipher = signatureCipher
     }
 
@@ -144,7 +154,19 @@ public struct VideoFormat: Identifiable, Hashable, Sendable {
         Int(label.prefix(while: \.isNumber)).flatMap { $0 > 0 ? $0 : nil } ?? height
     }
 
+    /// Whether it has more pixels than any Apple TV shows. Decoding them costs power and bandwidth, and
+    /// not every Apple TV can.
+    public var exceeds4K: Bool { nominalHeight > 2160 }
+
     public var qualityLabel: String { "\(nominalHeight)p\(fps > 30 ? "\(fps)" : "")" }
+
+    /// Whether this is audio AVFoundation plays from an MP4 file: AAC, Dolby Digital or Dolby
+    /// Digital Plus. YouTube's TV answers also list IAMF (`iamf.001.001.Opus`) as `audio/mp4`.
+    public var isPlayableAudio: Bool {
+        guard mimeType.hasPrefix("audio/mp4") else { return false }
+        guard let codecs = DASHToHLS.codecs(fromMimeType: mimeType) else { return true }
+        return ["mp4a.", "ac-3", "ec-3"].contains { codecs.hasPrefix($0) }
+    }
 
     /// Short human-readable codec identifier derived from `mimeType`, e.g. "H.264", "VP9", "AV1".
     public var codecShortLabel: String {

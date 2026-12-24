@@ -27,6 +27,11 @@ extension EmptyStateView where Action == EmptyView {
     }
 }
 
+extension View {
+    /// For a page with nothing else to focus: without focus in the app, Back goes to tvOS and leaves the app.
+    func keepsBackInApp() -> some View { focusable() }
+}
+
 // MARK: - LoadFailedView
 
 struct LoadFailedView: View {

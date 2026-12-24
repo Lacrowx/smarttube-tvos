@@ -25,6 +25,7 @@ extension InnerTubeAPI {
         let likeStatus: LikeStatus
         let isSubscribed: Bool?
         let likeCount: Int?
+        let relatedVideos: [Video]?
     }
 
     /// How long a `/next` response's comments token is used instead of a new `/next`.
@@ -33,7 +34,7 @@ extension InnerTubeAPI {
     /// Fetches related/suggested videos and the current like status for a video.
     /// When authenticated, the TVHTML5 `/next` on youtubei.googleapis.com (Bearer) gives the
     /// account's like status and subscription, and the anonymous WEB `/next` — sent at the same
-    /// time — the related videos, chapters and comments token the TV response omits.
+    /// time — the chapters and comments token the TV response omits, and other related videos.
     /// Without auth, only the WEB client is asked (like status will be .none).
     public func fetchNextInfo(videoId: String) async throws -> NextInfo {
         if authToken != nil {
@@ -46,7 +47,8 @@ extension InnerTubeAPI {
                 account = try await signedIn
             } catch {
                 tubeLog.error("fetchNextInfo: TV /next failed (\(error.localizedDescription, privacy: .public))")
-                account = SignedInNextParts(likeStatus: .none, isSubscribed: nil, likeCount: nil)
+                account = SignedInNextParts(
+                    likeStatus: .none, isSubscribed: nil, likeCount: nil, relatedVideos: nil)
             }
             let parts = try await web
             let subscribedText = account.isSubscribed.map { $0 ? "yes" : "no" } ?? "unknown"
@@ -57,7 +59,8 @@ extension InnerTubeAPI {
                 relatedVideos: parts.relatedVideos, likeStatus: account.likeStatus, chapters: parts.chapters,
                 isSubscribed: account.isSubscribed, likeCount: parts.likeCount ?? account.likeCount,
                 publishedAt: parts.publishedAt, commentsContinuation: parts.commentsContinuation,
-                description: parts.description, title: parts.title)
+                description: parts.description, title: parts.title,
+                accountRelatedVideos: account.relatedVideos)
         }
         let parts = try await fetchWebNextParts(videoId: videoId)
         tubeLog.notice(
@@ -101,7 +104,7 @@ extension InnerTubeAPI {
         return try await parsed(data) { json in
             SignedInNextParts(
                 likeStatus: self.parseLikeStatus(from: json), isSubscribed: Self.parseSubscribed(from: json),
-                likeCount: Self.parseLikeCount(from: json))
+                likeCount: Self.parseLikeCount(from: json), relatedVideos: self.parseAccountRelatedVideos(from: json))
         }
     }
 

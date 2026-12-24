@@ -26,3 +26,33 @@ public enum LiveEdgePolicy {
         return max(position, liveEdge - landingOffset)
     }
 }
+
+// MARK: - LiveRewind
+
+/// Whether the viewer went back in a live stream, which "Keep up with live" must not undo.
+/// It ends once they jump back to live.
+public struct LiveRewind: Sendable {
+    public private(set) var isActive = false
+    private var lastPosition: TimeInterval?
+
+    /// Playback moves less than this (seconds) between two updates; anything more is a jump.
+    private static let jump: TimeInterval = 5
+
+    public init() {}
+
+    /// Another stream took over: its positions don't compare with the last one's.
+    public mutating func streamChanged() {
+        lastPosition = nil
+    }
+
+    public mutating func playbackReached(_ position: TimeInterval, liveEdge: TimeInterval) {
+        guard position.isFinite, liveEdge.isFinite else { return }
+        let moved = lastPosition.map { position - $0 }
+        lastPosition = position
+        if let moved, moved < -Self.jump {
+            isActive = true
+        } else if moved.map({ $0 > Self.jump }) ?? true, liveEdge - position <= LiveEdgePolicy.maxLag {
+            isActive = false
+        }
+    }
+}

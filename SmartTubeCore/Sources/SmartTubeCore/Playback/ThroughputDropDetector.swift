@@ -35,7 +35,7 @@ public struct ThroughputDropDetector: Sendable {
 
     public init() {}
 
-    /// Takes the next reading. True when the connection has become stuck.
+    /// Takes the next reading. True when the connection has become stuck, and again after as many slow readings.
     public mutating func isStuckSlow(after reading: Reading) -> Bool {
         let bytes = reading.bytes - last.bytes
         let seconds = reading.transferSeconds - last.transferSeconds
@@ -45,6 +45,8 @@ public struct ThroughputDropDetector: Sendable {
         speed = Double(bytes) * 8 / seconds
         fastest = max(fastest, speed)
         slowCount = speed < bestBitrate && speed < fastest / 4 ? slowCount + 1 : 0
-        return slowCount >= Self.slowReadings
+        guard slowCount >= Self.slowReadings else { return false }
+        slowCount = 0
+        return true
     }
 }

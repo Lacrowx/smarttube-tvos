@@ -18,8 +18,8 @@ struct BlockedChannelsTests {
     @Test("Videos of a blocked channel are left out; videos without a channel ID stay")
     func filter() {
         let videos = [video("a", channel: "UC1"), video("b", channel: "UC2"), video("c", channel: nil)]
-        #expect(videos.excludingChannels(["UC1"]).map(\.id) == ["b", "c"])
-        #expect(videos.excludingChannels([]).map(\.id) == ["a", "b", "c"])
+        #expect(FeedFilter(blockedChannelIDs: ["UC1"]).apply(videos).map(\.id) == ["b", "c"])
+        #expect(FeedFilter().apply(videos).map(\.id) == ["a", "b", "c"])
     }
 
     @Test("A channel blocked by @handle stays blocked now that feeds give its ID")
@@ -56,7 +56,7 @@ struct BlockedChannelsTests {
                 history: [Video(id: "h-blocked", title: "h", channelTitle: "", channelId: blocked, watchProgress: 0.5)],
                 shorts: [Video(id: "x-blocked", title: "x", channelTitle: "", channelId: blocked, isShort: true)],
                 isSignedIn: true,
-                blockedChannelIDs: [blocked]))
+                filter: FeedFilter(blockedChannelIDs: [blocked])))
         let ids = feed.featured.map(\.video.id) + feed.rows.flatMap(\.videos).map(\.id)
         #expect(ids.sorted() == ["r1", "s1"])
     }

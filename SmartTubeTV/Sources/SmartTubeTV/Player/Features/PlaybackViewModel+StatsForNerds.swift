@@ -17,11 +17,22 @@ extension PlaybackViewModel {
     /// `indicatedBitrate` is that variant's `BANDWIDTH` in the multivariant playlist we served.
     private func selectedHLSVariantText(logEvent: AVPlayerItemAccessLogEvent?) -> String {
         guard let logEvent,
-            let playlist = (session.stream?.helper as? InMemoryPlaylistLoader)?.multivariantPlaylist
+            let playlist = (session.stream?.helper as? any HLSServer)?.multivariantPlaylist
                 ?? session.stream?.hls?.servedPlaylist,
             let variant = hlsVariant(forBandwidth: logEvent.indicatedBitrate, inMultivariant: playlist)
         else { return "—" }
         return variant.displayText
+    }
+
+    /// The audio file played beside the video's, e.g. `ec-3 · 6 ch`; empty when the stream has its own.
+    private var playingAudioText: String {
+        guard let format = session.stream?.audio else { return "" }
+        let codec = Self.extractCodec(from: format.mimeType)
+        return format.audioChannels.map { "\(codec) · \($0) ch" } ?? codec
+    }
+
+    private static func resolutionText(_ size: CGSize) -> String {
+        size.width > 0 && size.height > 0 ? "\(Int(size.width))×\(Int(size.height))" : "—"
     }
 
     func updateStatsSnapshot() {
@@ -33,13 +44,7 @@ extension PlaybackViewModel {
         let videoId = playerInfo?.video.id ?? currentVideo?.id ?? ""
 
         // presentationSize is ground truth; selectedFormat showed 256x144 while 640x360 decoded.
-        let presentationSize = item.presentationSize
-        let res: String
-        if presentationSize.width > 0 && presentationSize.height > 0 {
-            res = "\(Int(presentationSize.width))×\(Int(presentationSize.height))"
-        } else {
-            res = "—"
-        }
+        let res = Self.resolutionText(item.presentationSize)
 
         let fps = selectedFormat?.fps ?? 0
 
@@ -101,6 +106,7 @@ extension PlaybackViewModel {
             fps: fps,
             codec: codec,
             videoStream: videoStream,
+            audio: playingAudioText,
             nominalBitrate: nominalBitrate,
             observedBitrate: observedBitrate,
             droppedFrames: droppedFrames,
@@ -155,6 +161,8 @@ public struct StatsForNerdsSnapshot: Sendable {
     public var codec: String
     /// Selected HLS variant, e.g. `vp09.02 · PQ · 3840x2160`; `—` when unknown.
     public var videoStream: String
+    /// The audio file played beside the video's, e.g. `ec-3 · 6 ch`; empty for a stream with its own audio.
+    public var audio: String
     public var nominalBitrate: String
     public var observedBitrate: String
     public var droppedFrames: Int
@@ -182,6 +190,7 @@ public struct StatsForNerdsSnapshot: Sendable {
         fps: 0,
         codec: "",
         videoStream: "",
+        audio: "",
         nominalBitrate: "",
         observedBitrate: "",
         droppedFrames: 0,

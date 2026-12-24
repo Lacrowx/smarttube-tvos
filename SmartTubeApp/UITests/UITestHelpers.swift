@@ -79,7 +79,35 @@ extension XCTestCase {
 
 // MARK: - Focus and timing
 
+/// The sidebar's entries in order, by their English labels.
+enum SidebarSection: String, CaseIterable {
+    case home = "Home"
+    case search = "Search"
+    case subscriptions = "Subscriptions"
+    case history = "History"
+    case playlists = "Playlists"
+    case channels = "Channels"
+    case live = "Live"
+    case settings = "Settings"
+}
+
 extension XCUIApplication {
+    /// The sidebar's entry for `section` while it has focus. The focused cell has no label of its
+    /// own; the button in it does.
+    func sidebarItem(_ section: SidebarSection) -> XCUIElement {
+        cells.matching(NSPredicate(format: "hasFocus == true"))
+            .containing(
+                NSPredicate(
+                    format: "elementType == %d AND label == %@", XCUIElement.ElementType.button.rawValue,
+                    section.rawValue)
+            )
+            .firstMatch
+    }
+
+    var focusedSidebarSection: SidebarSection? {
+        SidebarSection.allCases.first { sidebarItem($0).exists }
+    }
+
     func focusedElement(_ identifier: String) -> XCUIElement {
         descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == %@ AND hasFocus == true", identifier))
@@ -108,10 +136,45 @@ extension XCTestCase {
         return app.descendants(matching: .any).matching(moved).firstMatch.waitForExistence(timeout: timeout)
     }
 
+    /// The app starts with the sidebar open; tvOS closes it after a few seconds without a press.
+    func waitForSidebarToClose(in app: XCUIApplication) {
+        XCTAssertTrue(app.sidebarItem(.home).waitForNonExistence(timeout: 15), "The sidebar stayed open after launch")
+    }
+
+    /// Opens the sidebar and picks `section`.
+    func openSection(_ section: SidebarSection, in app: XCUIApplication) throws {
+        try openSidebar(in: app)
+        let order = SidebarSection.allCases
+        guard let start = app.focusedSidebarSection, let from = order.firstIndex(of: start),
+            let to = order.firstIndex(of: section)
+        else {
+            try captureAndFail("The sidebar opened without focus on a section", in: app)
+        }
+        for next in from < to ? Array(order[from...to].dropFirst()) : order[to...from].dropLast().reversed() {
+            XCUIRemote.shared.press(from < to ? .down : .up)
+            guard app.sidebarItem(next).waitForExistence(timeout: 5) else {
+                try captureAndFail("Focus did not reach \(next.rawValue) in the sidebar", in: app)
+            }
+        }
+        XCUIRemote.shared.press(.select)
+        guard app.sidebarItem(section).waitForNonExistence(timeout: 5) else {
+            try captureAndFail("The sidebar stayed open after picking \(section.rawValue)", in: app)
+        }
+    }
+
+    /// Presses Left until focus has passed the page's left edge into the sidebar.
+    func openSidebar(in app: XCUIApplication, maxPresses: Int = 8) throws {
+        for _ in 0..<maxPresses where app.focusedSidebarSection == nil { press(.left, in: app, timeout: 2) }
+        guard app.focusedSidebarSection != nil else {
+            try captureAndFail("Left did not open the sidebar", in: app)
+        }
+    }
+
     /// Moves focus down Home until a regular video card has it, as which rows come first
     /// (Continue Watching, Shorts, Playlists) depends on the account and its history. Returns the
     /// card's identifier, or nil when no press reaches one.
     func focusVideoCard(in app: XCUIApplication, maxPresses: Int = 8) -> String? {
+        waitForSidebarToClose(in: app)
         let card = app.focusedElement(prefix: "video.card.")
         for _ in 0..<maxPresses {
             if card.exists { return card.identifier }

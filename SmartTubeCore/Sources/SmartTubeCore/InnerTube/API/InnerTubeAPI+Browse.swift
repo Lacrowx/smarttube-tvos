@@ -32,7 +32,7 @@ extension InnerTubeAPI {
         let isAuth = authToken != nil
         var body = makeBody(
             client: isAuth ? .tv : .web,
-            continuationToken: continuationToken, visitorData: homeVisitorData)
+            continuationToken: continuationToken, visitorData: homeVisitorData, region: isAuth ? nil : region)
         if continuationToken == nil {
             body["browseId"] = "FEwhat_to_watch"
         }
@@ -71,8 +71,7 @@ extension InnerTubeAPI {
         return group
     }
 
-    /// Requires auth. Uses `/guide` (TV client); falls back to channels parsed from the subscription tiles
-    /// (no avatars).
+    /// Requires auth. Uses `/guide` (TV client); falls back to the channels of the subscriptions feed.
     public func fetchSubscribedChannels() async throws -> [Channel] {
         let guideBody = makeBody(client: .tv)
         let guideData = try await sendRecorded(profile: .tv, endpoint: "guide", body: guideBody)
@@ -84,8 +83,7 @@ extension InnerTubeAPI {
         tubeLog.notice("fetchSubscribedChannels guide → \(guideChannels.count, privacy: .public) channels")
         if !guideChannels.isEmpty { return guideChannels }
 
-        // Fallback: TV subscription video-tile feed — extract unique channels (no avatars)
-        tubeLog.notice("fetchSubscribedChannels: guide returned 0 — falling back to video tile parse")
+        tubeLog.notice("fetchSubscribedChannels: guide returned 0 — falling back to the subscriptions feed")
         var tvBody = makeBody(client: .tv)
         tvBody["browseId"] = "FEsubscriptions"
         let tvData = try await sendRecorded(profile: .tv, endpoint: "browse", body: tvBody)
@@ -112,7 +110,7 @@ extension InnerTubeAPI {
         continuationToken: String? = nil,
         filter: SearchFilter = .default
     ) async throws -> VideoGroup {
-        var body = makeBody(client: .web, continuationToken: continuationToken)
+        var body = makeBody(client: .web, continuationToken: continuationToken, region: region)
         if continuationToken == nil {
             body["query"] = query
             if let params = filter.encodedParams() {
@@ -170,6 +168,24 @@ extension InnerTubeAPI {
         let results = suggestions.compactMap { $0[safe: 0] as? String }
         tubeLog.debug("[Suggestions] parsed \(results.count, privacy: .public)")
         return results
+    }
+
+    // MARK: - Live
+
+    /// YouTube's own Live channel: live streams have no feed (`FE…`) of their own any more.
+    private static let liveChannelID = "UC4R8DWoMoI7CAwX8_LjQHig"
+
+    public func fetchLive(region: String) async throws -> [LiveShelf] {
+        var body = makeBody(client: .web, region: region)
+        body["browseId"] = Self.liveChannelID
+        let data = try await sendRecorded(profile: .web, endpoint: "browse", body: body)
+        return try await parsedFeed(data, of: .videos, isEmpty: \.isEmpty) {
+            self.parseVideoGroupRows(from: $0).compactMap { row in
+                LiveShelf.Kind(youTubeTitle: row.title).map {
+                    LiveShelf(kind: $0, videos: row.videos.filter(\.isLive))
+                }
+            }
+        }
     }
 
     // MARK: - Shorts

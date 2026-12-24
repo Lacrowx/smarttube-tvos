@@ -39,6 +39,7 @@ private struct ChannelPage: View {
     @State private var shortsPresentation: ShortsPresentation?
     @State private var filter: ChannelFilter = .all
     @State private var isFollowedLocally = false
+    @State private var compactButtons = false
     @Environment(SettingsStore.self) private var store
     @Environment(AuthService.self) private var auth
     @Environment(SubscriptionStateStore.self) private var subscriptions
@@ -96,27 +97,36 @@ private struct ChannelPage: View {
                     channelHeader(channel)
                 }
 
-                HStack(spacing: 16) {
+                HStack(spacing: 24) {
                     filterChips
                     Spacer()
-                    if let channel = vm.channel { channelButtons(channel) }
+                    if let channel = vm.channel {
+                        // In longer languages Add to Home and Add to Sidebar show only their symbols.
+                        // Hidden copies find the line that fits, and one shown line follows them: with
+                        // the shown lines swapped, a label that changed the width took the focus away.
+                        ViewThatFits(in: .horizontal) {
+                            channelButtons(channel, compact: false).hidden()
+                                .onAppear { compactButtons = false }
+                            channelButtons(channel, compact: true).hidden()
+                                .onAppear { compactButtons = true }
+                        }
+                        .overlay(alignment: .trailing) { channelButtons(channel, compact: compactButtons) }
+                    }
                 }
                 .padding(.horizontal)
-                .padding(.vertical, 10)
+                .padding(.top, 10)
+                // Room for a focused card's lift and outline, which would cover the buttons.
+                .padding(.bottom, 32)
                 .focusSection()
 
-                // Lines of this stack, not a grid stack nested in it.
-                if filter == .shorts {
-                    VideoGridLines(
-                        videos: vm.shorts, kind: .shorts, horizontalPadding: nil,
-                        onSelect: { selectShort($0, from: vm.shorts) })
-                } else {
-                    // Compact cards bring their own padding.
-                    let compact = store.settings.compactThumbnails
-                    VideoGridLines(
-                        videos: vm.displayedVideos, compact: compact, horizontalPadding: compact ? 0 : nil,
-                        onSelect: { player?.play($0) }, onNearEnd: { vm.loadMore() })
-                }
+                // Lines of this stack, not a grid stack nested in it. One view for both filters: with
+                // one each, the stack took their first lines for the same one and kept the old.
+                let showsShorts = filter == .shorts
+                VideoGridLines(
+                    videos: showsShorts ? vm.shorts : vm.displayedVideos, kind: showsShorts ? .shorts : .video(),
+                    horizontalPadding: nil,
+                    onSelect: { showsShorts ? selectShort($0, from: vm.shorts) : player?.play($0) },
+                    onNearEnd: showsShorts ? nil : { vm.loadMore() })
 
                 if filter == .shorts, vm.hasNoShorts {
                     EmptyStateView(symbol: AppSymbol.stackLayers, title: "No Shorts on this channel's home page")
@@ -133,13 +143,14 @@ private struct ChannelPage: View {
                 if vm.isLoading { NextPageSpinner() }
             }
         }
+        // The banner runs to the screen's top edge, also under the sidebar's label.
+        .ignoresSafeArea(edges: vm.channel?.bannerURL == nil ? [] : .top)
         .accessibilityIdentifier("channel.view")
     }
 
-    /// The same glass chips as Library.
     private var filterChips: some View {
         GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
+            HStack(spacing: 24) {
                 ForEach(ChannelFilter.allCases, id: \.self) { tab in
                     Button {
                         filter = tab
@@ -194,36 +205,56 @@ private struct ChannelPage: View {
         .accessibilityIdentifier("channel.header")
     }
 
-    /// On the chips' line and as high as they are.
-    @ViewBuilder private func channelButtons(_ channel: Channel) -> some View {
+    /// On the chips' line and as high as they are: the channel's own settings, then, past a
+    /// line, the buttons that put it on Home or in the sidebar.
+    private func channelButtons(_ channel: Channel, compact: Bool) -> some View {
+        HStack(spacing: 24) {
+            sponsorButton(channel)
+            if auth.isSignedIn {
+                subscribeButton(channel)
+            }
+            if !auth.isSignedIn {
+                followButton(channel)
+            }
+            Capsule()
+                .fill(.tertiary)
+                .frame(width: 2, height: 44)
+                .padding(.horizontal, 12)
+            AddToLayoutButton(source: HomeRowSource.channel(id: channel.id, title: channel.title), iconOnly: compact)
+            AddToLayoutButton(source: SidebarEntry.channel(id: channel.id, title: channel.title), iconOnly: compact)
+        }
+    }
+
+    private func sponsorButton(_ channel: Channel) -> some View {
         let isExcluded = store.settings.sponsorBlockExcludedChannels[channel.id] != nil
-        Button {
+        return Button {
             toggleSponsorBlockExclusion(for: channel)
         } label: {
             Label(isExcluded ? "Skip Sponsors: Off" : "Skip Sponsors: On", systemImage: AppSymbol.skipSegment)
                 .font(.headline)
+                // On one line, as high as the line's other buttons.
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .secondaryActionButtonStyle()
         .accessibilityHint(
             isExcluded ? "Skips sponsors on this channel again" : "Stops skipping sponsors on this channel"
         )
         .accessibilityIdentifier(AccessibilityID.channelSponsorBlockButton)
-        if auth.isSignedIn {
-            subscribeButton(channel)
+    }
+
+    private func followButton(_ channel: Channel) -> some View {
+        Button {
+            Task { await toggleFollow(channel) }
+        } label: {
+            Label(
+                isFollowedLocally ? "Unfollow" : "Follow",
+                systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
+            )
+            .font(.headline)
         }
-        if !auth.isSignedIn {
-            Button {
-                Task { await toggleFollow(channel) }
-            } label: {
-                Label(
-                    isFollowedLocally ? "Unfollow" : "Follow",
-                    systemImage: isFollowedLocally ? AppSymbol.unfollow : AppSymbol.follow
-                )
-                .font(.headline)
-            }
-            .secondaryActionButtonStyle()
-            .accessibilityIdentifier(AccessibilityID.channelFollowButton)
-        }
+        .secondaryActionButtonStyle()
+        .accessibilityIdentifier(AccessibilityID.channelFollowButton)
     }
 
     /// Subscribe / Subscribed for the signed-in account; hidden until the subscriptions list
@@ -247,19 +278,18 @@ private struct ChannelPage: View {
         }
     }
 
-    /// The channel art, full width; the background extension carries it to the screen edges,
-    /// and it fades into the page below.
+    /// The channel art, out to the screen's edges; it fades into the page below.
     private func channelBanner(_ url: URL) -> some View {
         AsyncImage(url: url) { image in
             image.resizable().scaledToFill()
         } placeholder: {
             Color.clear
         }
-        .frame(height: 300)
+        .frame(height: 360)
         .frame(maxWidth: .infinity)
         .clipped()
-        .backgroundExtensionEffect()
         .fadesIntoPage(fadeStart: 0.6)
+        .padding(.horizontal, -TVHomeRowView.horizontalInset)
         .accessibilityHidden(true)
     }
 

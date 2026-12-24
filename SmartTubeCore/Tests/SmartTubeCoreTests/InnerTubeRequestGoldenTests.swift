@@ -75,12 +75,13 @@ struct InnerTubeRequestGoldenTests {
     private static let webKey = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"  // gitleaks:allow
     private static let tvKey = "AIzaSyDCU8mBbAkSfXX4txZFpEpPEBoAOUMCxkU"  // gitleaks:allow
 
-    private func makeAPI(token: String? = nil, pageId: String? = nil) async -> InnerTubeAPI {
+    private func makeAPI(token: String? = nil, pageId: String? = nil, region: String = "US") async -> InnerTubeAPI {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [GoldenURLProtocol.self]
         let channel = ActiveChannel()
         channel.set(pageId: pageId)
-        let api = InnerTubeAPI(authToken: token, session: URLSession(configuration: config), activeChannel: channel)
+        let api = InnerTubeAPI(
+            authToken: token, session: URLSession(configuration: config), activeChannel: channel, region: region)
         await api.setVisitorDataForGoldenTests("visitor-1")
         GoldenURLProtocol.reset()
         return api
@@ -218,6 +219,23 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
+    @Test("Google app for Android /player")
+    func androidGoogleAppPlayer() async throws {
+        let api = await makeAPI(token: "tv-token")
+        _ = try? await api.fetchPlayerInfo(videoId: "vid", client: .androidGoogleApp)
+        typealias Client = InnerTubeClients.AndroidGoogleApp
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://www.youtube.com/youtubei/v1/player?key=\(Self.webKey)&prettyPrint=false
+            Content-Type: application/json
+            Origin: https://www.youtube.com
+            User-Agent: \(Client.userAgent)
+            X-Goog-Visitor-Id: visitor-1
+            {"contentCheckOk":true,"context":{"client":{"androidSdkVersion":34,"clientName":"ANDROID_GOOGLE_APP","clientVersion":"\(Client.version)","deviceMake":"Google","deviceModel":"Pixel 8","osName":"Android","osVersion":"14","visitorData":"visitor-1"}},"playbackContext":{"contentPlaybackContext":{"html5Preference":"HTML5_PREF_WANTS"}},"racyCheckOk":true,"videoId":"vid"}
+            """)
+    }
+
     @Test("Samsung TV /player with the TV sign-in")
     func tvSamsungPlayer() async throws {
         let api = await makeAPI(token: "tv-token", pageId: "page-1")
@@ -235,6 +253,27 @@ struct InnerTubeRequestGoldenTests {
             X-YouTube-Client-Name: 7
             X-YouTube-Client-Version: \(Client.version)
             {"contentCheckOk":true,"context":{"client":{"clientName":"TVHTML5","clientVersion":"\(Client.version)","deviceMake":"Samsung","deviceModel":"UKS9800","gl":"US","hl":"en","osName":"Tizen","osVersion":"2.4.0","userAgent":"\(userAgent)"}},"playbackContext":{"contentPlaybackContext":{"html5Preference":"HTML5_PREF_WANTS","signatureTimestamp":20437}},"racyCheckOk":true,"videoId":"vid"}
+            """)
+    }
+
+    @Test("Samsung TV /player for SABR names the version asked for, in the header and the body")
+    func tvSamsungSABRPlayer() async throws {
+        let api = await makeAPI(token: "tv-token", pageId: "page-1")
+        _ = try? await api.fetchSABRInfo(
+            videoId: "vid", client: .tvSamsungSABR(version: "8.1", signatureTimestamp: 20437))
+        typealias Client = InnerTubeClients.TVSamsung
+        let userAgent = Client.userAgent.replacingOccurrences(of: "/", with: "\\/")
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://youtubei.googleapis.com/youtubei/v1/player
+            Authorization: Bearer tv-token
+            Content-Type: application/json
+            User-Agent: \(Client.userAgent)
+            X-Goog-Pageid: page-1
+            X-YouTube-Client-Name: 7
+            X-YouTube-Client-Version: 8.1
+            {"contentCheckOk":true,"context":{"client":{"clientName":"TVHTML5","clientVersion":"8.1","deviceMake":"Samsung","deviceModel":"UKS9800","gl":"US","hl":"en","osName":"Tizen","osVersion":"2.4.0","userAgent":"\(userAgent)"}},"playbackContext":{"contentPlaybackContext":{"html5Preference":"HTML5_PREF_WANTS","signatureTimestamp":20437}},"racyCheckOk":true,"videoId":"vid"}
             """)
     }
 
@@ -276,9 +315,9 @@ struct InnerTubeRequestGoldenTests {
             """)
     }
 
-    @Test("WEB /browse, signed out")
+    @Test("WEB /browse, signed out, for the viewer's region")
     func webBrowse() async throws {
-        let api = await makeAPI()
+        let api = await makeAPI(region: "DE")
         _ = try? await api.fetchHomeRows()
         try expectLines(
             onlyRequest(),
@@ -288,13 +327,45 @@ struct InnerTubeRequestGoldenTests {
             Origin: https://www.youtube.com
             X-YouTube-Client-Name: 1
             X-YouTube-Client-Version: \(InnerTubeClients.Web.version)
-            {"browseId":"FEwhat_to_watch","context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"US","hl":"en","visitorData":"visitor-1"}}}
+            {"browseId":"FEwhat_to_watch","context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"DE","hl":"en","utcOffsetMinutes":0,"visitorData":"visitor-1"}}}
             """)
     }
 
-    @Test("TV /browse, signed in")
+    @Test("WEB /search, for the viewer's region")
+    func webSearch() async throws {
+        let api = await makeAPI(region: "DE")
+        _ = try? await api.search(query: "news")
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://www.youtube.com/youtubei/v1/search?key=\(Self.webKey)
+            Content-Type: application/json
+            Origin: https://www.youtube.com
+            X-YouTube-Client-Name: 1
+            X-YouTube-Client-Version: \(InnerTubeClients.Web.version)
+            {"context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"DE","hl":"en","utcOffsetMinutes":0}},"query":"news"}
+            """)
+    }
+
+    @Test("WEB /browse of the Live page, for the region asked for")
+    func webBrowseLive() async throws {
+        let api = await makeAPI()
+        _ = try? await api.fetchLive(region: "DE")
+        try expectLines(
+            onlyRequest(),
+            """
+            POST https://www.youtube.com/youtubei/v1/browse?key=\(Self.webKey)
+            Content-Type: application/json
+            Origin: https://www.youtube.com
+            X-YouTube-Client-Name: 1
+            X-YouTube-Client-Version: \(InnerTubeClients.Web.version)
+            {"browseId":"UC4R8DWoMoI7CAwX8_LjQHig","context":{"client":{"clientName":"WEB","clientVersion":"\(InnerTubeClients.Web.version)","gl":"DE","hl":"en","utcOffsetMinutes":0}}}
+            """)
+    }
+
+    @Test("TV /browse, signed in: the account has a region of its own")
     func tvBrowseSignedIn() async throws {
-        let api = await makeAPI(token: "tv-token", pageId: "page-1")
+        let api = await makeAPI(token: "tv-token", pageId: "page-1", region: "DE")
         _ = try? await api.fetchHomeRows()
         try expectLines(
             onlyRequest(),
@@ -305,7 +376,7 @@ struct InnerTubeRequestGoldenTests {
             X-Goog-Pageid: page-1
             X-YouTube-Client-Name: 7
             X-YouTube-Client-Version: \(InnerTubeClients.TV.version)
-            {"browseId":"FEwhat_to_watch","context":{"client":{"clientName":"TVHTML5","clientVersion":"\(InnerTubeClients.TV.version)","gl":"US","hl":"en","visitorData":"visitor-1"}}}
+            {"browseId":"FEwhat_to_watch","context":{"client":{"clientName":"TVHTML5","clientVersion":"\(InnerTubeClients.TV.version)","gl":"US","hl":"en","utcOffsetMinutes":0,"visitorData":"visitor-1"}}}
             """)
     }
 

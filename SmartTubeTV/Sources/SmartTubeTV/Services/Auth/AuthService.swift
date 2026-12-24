@@ -43,6 +43,11 @@ public final class AuthService {
         public let verificationURL: URL
         /// When this activation attempt expires.
         public let expiresAt: Date
+
+        /// Google's page with the code filled in: https://www.google.com/device?user_code=XXXX-XXXX
+        var approvalURL: URL {
+            verificationURL.appending(queryItems: [URLQueryItem(name: "user_code", value: userCode)])
+        }
     }
 
     // MARK: - Internal state
@@ -181,7 +186,6 @@ public final class AuthService {
 
     /// Call when the app returns to the foreground while a sign-in is in progress.
     public func handleForeground() {
-        guard !isSignedIn, accessToken == nil else { return }
         guard let pending = pendingActivation, pending.expiresAt > Date() else { return }
         guard let deviceCode = currentDeviceCode, let creds = currentCreds else { return }
         authLog.notice("handleForeground() — restarting poll immediately")
@@ -232,6 +236,13 @@ public final class AuthService {
     public func validAccessToken() async throws -> String {
         if let t = accessToken, let exp = tokenExpiry, exp > Date() { return t }
         return try await sharedRefresh(maxAttempts: 2)
+    }
+
+    /// The access token a feed loads with. At the app's start the stored one has often expired: this
+    /// waits for the next one, or the feed would first load signed out. Nil when there is none to get.
+    public func tokenForFeeds() async -> String? {
+        guard isSignedIn, accessToken == nil else { return accessToken }
+        return try? await sharedRefresh(maxAttempts: 1)
     }
 
     // MARK: - Proactive token refresh

@@ -5,7 +5,7 @@ import SwiftUI
 //
 // "Don't Recommend Channel" in a card's context menu. The channel goes on the local block list
 // (`AppSettings.blockedChannels`), which Home, the Library feeds and Search leave out on every
-// load, signed in or out; Settings › Home & Feeds › Blocked Channels takes it off again. Signed
+// load, signed in or out; Settings › Feeds › Blocked Channels takes it off again. Signed
 // in, YouTube is told as well.
 
 struct DontRecommendChannelButton: View {

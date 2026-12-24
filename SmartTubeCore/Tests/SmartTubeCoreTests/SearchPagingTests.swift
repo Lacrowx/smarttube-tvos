@@ -141,4 +141,20 @@ struct SearchPagingTests {
         #expect(searchTokens(mock).count == 1 + VideoPaging.maxHiddenPagesInARow)
         #expect(!vm.isLoading)
     }
+
+    @Test("Hide AI Channels: a page's channels are looked up before it shows")
+    func looksUpAIChannels() async {
+        let mock = MockInnerTubeAPI()
+        mock.searchResult = group([
+            Video(id: "v1", title: "v1", channelTitle: "Slop and Fine"),
+            Video(id: "v2", title: "v2", channelTitle: "Fine"),
+        ])
+        let vm = SearchViewModel(
+            api: mock, historyStore: SearchHistoryStore(suiteName: scratchSuiteName("test")),
+            lookUpAIChannels: { _ in ["name:Slop and Fine"] })
+        vm.query = "q"
+        vm.search(recordHistory: false)
+        await vm.searchTask?.value
+        #expect(vm.displayedResults.map(\.id) == ["v2"])
+    }
 }

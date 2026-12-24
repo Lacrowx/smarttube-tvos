@@ -28,7 +28,7 @@ struct WebMRemuxTests {
         element([0x1F, 0x43, 0xB6, 0x75], uint([0xE7], timecode) + blocks.flatMap { $0 })
     }
 
-    /// 3840×2160, 10-bit PQ colour, two cues (0 ms and 5000 ms), 10 s long. With
+    /// 3840×2160, 23.976 fps, 10-bit PQ colour, two cues (0 ms and 5000 ms), 10 s long. With
     /// `sameCluster`, both cues point to the first cluster.
     private func webM(hdrColour: Bool = true, sameCluster: Bool = false) -> (bytes: [UInt8], firstClusterOffset: Int) {
         let durationBits = Double(10_000).bitPattern
@@ -41,7 +41,8 @@ struct WebMRemuxTests {
                 [0x55, 0xB0],
                 uint([0x55, 0xB2], 10) + uint([0x55, 0xBA], 16) + uint([0x55, 0xBB], 9) + uint([0x55, 0xB1], 9))
         }
-        let tracks = element([0x16, 0x54, 0xAE, 0x6B], element([0xAE], element([0xE0], video)))
+        let tracks = element(
+            [0x16, 0x54, 0xAE, 0x6B], element([0xAE], uint([0x23, 0xE3, 0x83], 41_708_333) + element([0xE0], video)))
         let clusterA = cluster(
             timecode: 0,
             blocks: [
@@ -79,6 +80,7 @@ struct WebMRemuxTests {
         let index = try index(bytes)
         #expect(index.width == 3840 && index.height == 2160)
         #expect(index.durationMs == 10_000)
+        #expect(DASHToHLS.frameRateText(try #require(index.frameRate)) == "23.976")
         #expect(
             index.colour
                 == WebMIndex.Colour(
@@ -103,12 +105,136 @@ struct WebMRemuxTests {
         }
     }
 
-    @Test func readsFramesFromClusters() throws {
+    @Test func readsAHeaderThatCameWithoutTheFirstCluster() throws {
         let (bytes, firstCluster) = webM()
-        let frames = try index(bytes).frames(inClusters: Array(bytes[firstCluster...]))
+        let header = Array(bytes[..<firstCluster])
+        #expect(WebMIndex.parse(header, isWholeHeader: true) == .complete(try index(bytes)))
+        guard case .needsBytes = WebMIndex.parse(header) else {
+            Issue.record("expected needsBytes")
+            return
+        }
+    }
+
+    @Test func readsFramesFromClusters() {
+        let (bytes, firstCluster) = webM()
+        var reader = WebMFrameReader(timecodeScale: 1_000_000)
+        let frames = reader.frames(in: Data(bytes[firstCluster...]))
         #expect(frames.map(\.timeMs) == [0, 40, 5000])
         #expect(frames.map(\.isKey) == [true, false, true])
         #expect(frames.map { Array($0.data) } == [[1, 2, 3], [4, 5], [6]])
+    }
+
+    @Test("The frames are the same however the bytes are cut, a block's group included")
+    func readsFramesFromPieces() {
+        let group = element([0xA0], element([0xA1], [0x81, 0, 80, 0, 7, 8]) + uint([0xFB], 1))
+        let bytes = cluster(
+            timecode: 1000, blocks: [simpleBlock(relativeMs: 0, key: true, data: [1, 2, 3]), group])
+        var reader = WebMFrameReader(timecodeScale: 1_000_000)
+        let frames = bytes.flatMap { reader.frames(in: Data([$0])) }
+        #expect(frames.map(\.timeMs) == [1000, 1080])
+        #expect(frames.map(\.isKey) == [true, false])
+        #expect(frames.map { Array($0.data) } == [[1, 2, 3], [7, 8]])
+    }
+
+    // MARK: Rewrapping
+
+    /// Ten frames of 100 ms, from 5 s on; each holds its number.
+    private var tenFrames: [UInt8] {
+        cluster(
+            timecode: 5000,
+            blocks: (0..<10).map { simpleBlock(relativeMs: Int16($0 * 100), key: $0 == 0, data: [UInt8($0)]) })
+    }
+
+    private let segment = WebMIndex.Segment(start: 0, end: nil, startMs: 5000, endMs: 6000)
+
+    private func rewrapper(length: Int? = nil, frameRate: Double? = 10) -> WebMRewrapper {
+        var index = WebMIndex()
+        index.frameRate = frameRate
+        let length = length ?? WebMRewrapper.length(of: segment, bytes: tenFrames.count)
+        return WebMRewrapper(segment, number: 2, of: index, length: length)
+    }
+
+    /// The start time and the number of frames of each `moof`, and what the `mdat`s hold.
+    private struct Fragments {
+        var starts: [Int] = []
+        var counts: [Int] = []
+        var payload: [UInt8] = []
+    }
+
+    private func fragments(_ bytes: Data) -> Fragments {
+        var result = Fragments()
+        let bytes = [UInt8](bytes)
+        func number(at offset: Int, length: Int) -> Int {
+            bytes[offset..<offset + length].reduce(0) { $0 << 8 | Int($1) }
+        }
+        var position = 0
+        for box in boxes(bytes) {
+            defer { position += box.size }
+            if box.type == "mdat" { result.payload += bytes[position + 8..<position + box.size] }
+            guard box.type == "moof" else { continue }
+            for offset in position..<position + box.size - 4 {
+                switch String(bytes: bytes[offset..<offset + 4], encoding: .ascii) {
+                case "tfdt": result.starts.append(number(at: offset + 8, length: 8))
+                case "trun": result.counts.append(number(at: offset + 8, length: 4))
+                default: break
+                }
+            }
+        }
+        return result
+    }
+
+    @Test("A segment becomes fragments that hold every frame once, the first one alone, and has the length announced")
+    func rewrapsInFragments() throws {
+        var rewrapper = rewrapper()
+        var bytes = Data()
+        for byte in tenFrames { bytes += rewrapper.fragments(from: Data([byte])) }
+        let last = rewrapper.lastFragment()
+        bytes += try #require(last)
+        let result = fragments(bytes)
+        #expect(result.starts == [5000, 5100, 5500, 5900])
+        #expect(result.counts == [1, 4, 4, 1])
+        #expect(result.payload == Array(0..<10))
+        // Ten 14-byte blocks after 25 bytes of the cluster, one second of 4800 bytes to spare, and 256 more.
+        #expect(bytes.count == 25 + 10 * 14 + 4800 + 256)
+        #expect(boxes([UInt8](bytes)).last?.type == "free")
+    }
+
+    @Test("Without a frame rate the first frame waits for its successors like the others")
+    func rewrapsWithoutAFrameRate() throws {
+        var rewrapper = rewrapper(frameRate: nil)
+        let first = rewrapper.fragments(from: Data(tenFrames))
+        let last = rewrapper.lastFragment()
+        let bytes = first + (try #require(last))
+        #expect(fragments(bytes).counts == [4, 4, 2])
+        #expect(fragments(bytes).payload == Array(0..<10))
+    }
+
+    @Test("The first frame goes out while it arrives")
+    func passesTheFirstFrameOn() {
+        let keyFrame = [UInt8](repeating: 7, count: 1000)
+        let bytes = cluster(timecode: 5000, blocks: [simpleBlock(relativeMs: 0, key: true, data: keyFrame)])
+        var rewrapper = rewrapper()
+        let begun = rewrapper.fragments(from: Data(bytes.dropLast(600)))
+        #expect(boxes([UInt8](begun)).map(\.type) == ["moof", "mdat"])
+        #expect(boxes([UInt8](begun)).last?.size == 1008)
+        #expect(begun.suffix(400) == Data(keyFrame.prefix(400)))
+        let next = rewrapper.fragments(from: Data(bytes.suffix(600).prefix(500)))
+        #expect(next == Data(keyFrame.prefix(500)))
+        let rest = rewrapper.fragments(from: Data(bytes.suffix(100)))
+        #expect(rest == Data(keyFrame.prefix(100)))
+    }
+
+    @Test("A segment without frames, or one longer than announced, has no end")
+    func rewrapsNothing() {
+        var empty = rewrapper()
+        let nothing = empty.fragments(from: Data([1, 2, 3]))
+        #expect(nothing.isEmpty)
+        let end = empty.lastFragment()
+        #expect(end == nil)
+        var tooLong = rewrapper(length: 100)
+        _ = tooLong.fragments(from: Data(tenFrames))
+        let endOfTooLong = tooLong.lastFragment()
+        #expect(endOfTooLong == nil)
     }
 
     // MARK: VP9 configuration
@@ -150,7 +276,8 @@ struct WebMRemuxTests {
 
     @Test func mediaSegmentPointsTrunAtTheMdatPayload() throws {
         let (bytes, firstCluster) = webM()
-        let frames = try index(bytes).frames(inClusters: Array(bytes[firstCluster...]))
+        var reader = WebMFrameReader(timecodeScale: 1_000_000)
+        let frames = reader.frames(in: Data(bytes[firstCluster...]))
         let segment = FragmentedMP4.mediaSegment(sequence: 1, frames: Array(frames.prefix(2)), endMs: 5000)
         let top = boxes(segment)
         #expect(top.map(\.type) == ["moof", "mdat"])

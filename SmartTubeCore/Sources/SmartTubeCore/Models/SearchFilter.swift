@@ -16,6 +16,7 @@ import Foundation
 //   field 1 (uploadDate): varint — UploadDate raw value (0 = omit)
 //   field 2 (type):       varint — VideoType raw value  (0 = omit)
 //   field 3 (duration):   varint — Duration raw value   (0 = omit)
+//   field 8 (live):       varint — 1 for `VideoType.live`
 
 public struct SearchFilter: Sendable, Equatable {
 
@@ -62,6 +63,8 @@ public struct SearchFilter: Sendable, Equatable {
         case channel = 2
         case playlist = 3
         case movie = 4
+        /// Live now. Not one of YouTube's types but a field of its own, so this value is never sent.
+        case live = -1
 
         public var label: String {
             switch self {
@@ -71,6 +74,7 @@ public struct SearchFilter: Sendable, Equatable {
             case .channel: return "Channel"
             case .playlist: return "Playlist"
             case .movie: return "Movie"
+            case .live: return "Live"
             }
         }
     }
@@ -133,11 +137,14 @@ public struct SearchFilter: Sendable, Equatable {
         if uploadDate != .anytime {
             inner.appendVarintField(fieldNumber: 1, value: uploadDate.rawValue)
         }
-        if type != .any {
+        if type != .any, type != .live {
             inner.appendVarintField(fieldNumber: 2, value: type.rawValue)
         }
         if duration != .any {
             inner.appendVarintField(fieldNumber: 3, value: duration.rawValue)
+        }
+        if type == .live {
+            inner.appendVarintField(fieldNumber: 8, value: 1)
         }
 
         if !inner.isEmpty {
@@ -146,33 +153,5 @@ public struct SearchFilter: Sendable, Equatable {
 
         guard !outer.isEmpty else { return nil }
         return outer.base64EncodedString()
-    }
-}
-
-// MARK: - Protobuf encoding helpers (minimal, private to this file)
-
-private extension Data {
-    /// Encode a varint tag + varint value: `(fieldNumber << 3) | 0`, then the value.
-    mutating func appendVarintField(fieldNumber: Int, value: Int) {
-        appendVarint(UInt64((fieldNumber << 3) | 0))
-        appendVarint(UInt64(value))
-    }
-
-    /// Encode a length-delimited tag + embedded bytes: `(fieldNumber << 3) | 2`, length, bytes.
-    mutating func appendLenField(fieldNumber: Int, value: Data) {
-        appendVarint(UInt64((fieldNumber << 3) | 2))
-        appendVarint(UInt64(value.count))
-        append(value)
-    }
-
-    /// Append a base-128 (LEB128) varint.
-    mutating func appendVarint(_ value: UInt64) {
-        var v = value
-        repeat {
-            var byte = UInt8(v & 0x7F)
-            v >>= 7
-            if v != 0 { byte |= 0x80 }
-            append(byte)
-        } while v != 0
     }
 }

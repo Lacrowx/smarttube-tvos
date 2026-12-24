@@ -29,7 +29,7 @@ extension PlaybackCheck {
             backups: [@Sendable (String) async throws -> PlayerInfo],
             usesIPv4: @escaping @Sendable () async -> Bool,
             signedInStreams: (@Sendable (String) async -> Bool)?,
-            download: @escaping @Sendable (URL) async -> Download = Network.measureDownload
+            download: @escaping @Sendable (URL) async -> Download = { await Network.measureDownload($0) }
         ) {
             self.streams = streams
             self.backups = backups
@@ -185,9 +185,12 @@ extension PlaybackCheck {
 
         /// Downloads up to 4 MB of `url` on a connection of its own and times it. A fresh URL
         /// is refused for about 1.5 s, so a 403 is retried for a few seconds first.
-        public static func measureDownload(_ url: URL) async -> Download {
-            let session = URLSession(configuration: .ephemeral)
-            defer { session.finishTasksAndInvalidate() }
+        /// - Parameter overIPv4: for a URL that plays only there (`InnerTubeAPI.playsOnlyOverIPv4`).
+        public static func measureDownload(_ url: URL, overIPv4: Bool = false) async -> Download {
+            let relay = ConnectRelay(ipv4Only: true)
+            defer { relay.reset() }
+            let relayed = overIPv4 ? await relay.session(configuration: .ephemeral) : nil
+            let session = relayed ?? RelaySession(URLSession(configuration: .ephemeral))
             return await FreshURLRetry.run(deadline: .seconds(6)) { remaining in
                 var request = URLRequest(
                     url: url, timeoutInterval: FreshURLRetry.requestTimeout(remaining: remaining, cap: 15))

@@ -14,6 +14,11 @@ extension PlaybackViewModel {
         return channelId?.isEmpty == false ? channelId : nil
     }
 
+    /// Some player answers leave it out.
+    var currentChannelTitle: String? {
+        [playerInfo?.video.channelTitle, currentVideo?.channelTitle].compactMap(\.self).first { !$0.isEmpty }
+    }
+
     /// Whether the account subscribes to the playing video's channel (unknown counts as not);
     /// `nil` when signed out or the channel isn't known.
     var subscribedToCurrentChannel: Bool? {

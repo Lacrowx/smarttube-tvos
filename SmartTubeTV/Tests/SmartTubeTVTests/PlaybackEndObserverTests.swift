@@ -13,9 +13,7 @@ extension CurrentQueueStoreSharedSuites {
     struct PlaybackEndObserverTests {
         private func endingViewModel() -> PlaybackViewModel {
             let vm = PlaybackViewModel()
-            vm.settings.loopEnabled = false
-            vm.settings.shuffleEnabled = false
-            vm.settings.autoplayEnabled = false
+            vm.settings.whenVideoEnds = .stop
             vm.currentVideo = Video(id: "end-1", title: "Video", channelTitle: "Ch")
             vm.relatedVideos = []
             return vm

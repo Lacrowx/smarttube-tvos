@@ -79,6 +79,25 @@ struct PlaylistActionsTests {
         #expect(requests == [["addToPlaylist", "PL2", "v1"], ["removeFromPlaylist", "PL1", "entry"]])
     }
 
+    @Test("a moved video leaves the open playlist it came from, its other entry there stays")
+    func moveUpdatesTheOpenPlaylist() async {
+        var repeated = video(entryToken: "entry-2")
+        repeated.title = "Again"
+        mock.playlistVideosResult = VideoGroup(title: "", videos: [video(entryToken: "entry-1"), repeated])
+        let open = PlaylistViewModel(api: mock)
+        open.load(playlistId: "PL1")
+        let other = PlaylistViewModel(api: mock)
+        other.load(playlistId: "PL3")
+        await waitForTasks { open.videos.count == 2 && other.videos.count == 2 }
+
+        _ = await actions.add(
+            video(entryToken: "entry-1"), to: PlaylistInfo(id: "PL2", title: "Two"), mode: .move, source: "PL1")
+        await waitForTasks { open.videos.count == 1 }
+
+        #expect(open.videos.map(\.title) == ["Again"])
+        #expect(other.videos.count == 2)
+    }
+
     @Test("Watch Later as the picked or the left playlist changes the saved mark")
     func watchLaterInPicker() async {
         let watchLater = PlaylistInfo(id: "WL", title: "Watch Later")

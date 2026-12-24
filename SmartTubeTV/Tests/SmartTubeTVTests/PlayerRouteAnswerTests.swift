@@ -78,7 +78,7 @@ extension CurrentQueueStoreSharedSuites {
             vm.close()
         }
 
-        @Test("Streams the codec setting has tried aren't tried again by the cascade")
+        @Test("Streams tried for their VP9 or AV1 aren't tried again by the cascade")
         func answerIsTriedOnce() async throws {
             let player = ScriptedPlayer(items: [.failed, .failed], decoding: [.vp9])
             try await PlayerRoute.clientHLS.prepare(player, videoId: videoId)

@@ -71,7 +71,7 @@ extension CurrentQueueStoreSharedSuites {
             await api.answer(.tvSignIn, with: .success(PlaybackFixtures.streamlessInfo(videoId, from: "TVSignIn")))
             let vm = PlaybackFixtures.player(api: api, cache: cache)
             vm.hasAuthToken = true
-            vm.tvSignInFormatsForTesting = { id in
+            vm.tvSignIn.formatsForTesting = { id in
                 try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
 
@@ -96,7 +96,7 @@ extension CurrentQueueStoreSharedSuites {
             await api.hold("TVSignIn \(videoId)")
             let vm = PlaybackFixtures.player(api: api)
             vm.hasAuthToken = true
-            vm.tvSignInFormatsForTesting = { id in
+            vm.tvSignIn.formatsForTesting = { id in
                 try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
             vm.load(video: PlaybackFixtures.video(videoId))
@@ -161,24 +161,6 @@ extension CurrentQueueStoreSharedSuites {
             #expect(vm.player.currentItem == nil)
         }
 
-        @Test("A cascade out of time asks no further client and shows the error")
-        func cascadePastDeadlineStops() async {
-            let api = FakePlaybackAPI()
-            let vm = PlaybackFixtures.player(api: api)
-            let video = PlaybackFixtures.video(videoId)
-            vm.currentVideo = video
-            vm.fallbackCascadeDeadline = .zero
-
-            await vm.exhaustiveRetry(video: video, originalError: nil)
-
-            #expect(await api.requests == [request(FallbackCascade.sources[0])])
-            guard case .unavailable = vm.error as? APIError else {
-                Issue.record("expected the unplayable error, got \(String(describing: vm.error))")
-                return
-            }
-            #expect(!vm.isLoading)
-        }
-
         @Test("A block that only the fallback cascade meets plays through the TV sign-in too")
         func blockInCascadeUsesTVSignIn() async {
             let api = FakePlaybackAPI()
@@ -187,14 +169,14 @@ extension CurrentQueueStoreSharedSuites {
             await api.answer(.tvSignIn, with: .success(PlaybackFixtures.streamlessInfo(videoId, from: "TVSignIn")))
             let vm = PlaybackFixtures.player(api: api, cache: cache)
             vm.hasAuthToken = true
-            vm.tvSignInFormatsForTesting = { id in
+            vm.tvSignIn.formatsForTesting = { id in
                 try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
 
             let video = PlaybackFixtures.video(videoId)
             vm.currentVideo = video
 
-            await vm.exhaustiveRetry(video: video, originalError: nil)
+            await vm.tryBackupStages()
 
             #expect(await api.requests == ["VisionOS \(videoId)", "TVSignIn \(videoId)"])
             #expect(await cache.pausedForNetworkBlock)
@@ -210,7 +192,7 @@ extension CurrentQueueStoreSharedSuites {
             vm.currentVideo = video
             vm.session.answerSource = .iOS
 
-            await vm.exhaustiveRetry(video: video, originalError: nil)
+            await vm.tryBackupStages()
 
             #expect(await api.requests == FallbackCascade.sources.map(request))
             guard case .unavailable = vm.error as? APIError else {

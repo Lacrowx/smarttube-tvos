@@ -18,10 +18,10 @@ import? 'local.just'
 
 # --- quality gates ---------------------------------------------------------
 format:
-    xcrun swift-format format --in-place --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{tv}}/Sources {{tv}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
+    xcrun swift-format format --in-place --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{tv}}/Sources {{tv}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS" {{root}}/SmartTubeApp/TopShelf
 
 format-check:
-    xcrun swift-format lint --strict --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{tv}}/Sources {{tv}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS"
+    xcrun swift-format lint --strict --recursive --configuration {{root}}/.swift-format {{core}}/Sources {{core}}/Tests {{tv}}/Sources {{tv}}/Tests {{root}}/SmartTubeApp/UITests "{{root}}/SmartTubeApp/SmartTube tvOS" {{root}}/SmartTubeApp/TopShelf
 
 lint:
     cd {{root}} && swiftlint lint --strict --baseline lint/swiftlint-baseline.json --config .swiftlint.yml
@@ -59,9 +59,11 @@ test-unit: test-core test-tv
 test-core:
     log=$(mktemp); trap 'rm -f "$log"' EXIT; cd {{core}} && if swift test --parallel > "$log" 2>&1; then tail -30 "$log"; {{root}}/scripts/failing-tests.sh clear core; else grep -m 100 -E "✘|recorded an issue|error:" "$log" || true; tail -5 "$log"; {{root}}/scripts/failing-tests.sh add core "$log"; exit 1; fi
 
+# The app's own log lines have a "[" before their "error:"; they would use up the limit of 100.
+
 # SmartTubeTV unit tests on the tvOS Simulator; prints the summary, plus every failure when a test fails
 test-tv:
-    log=$(mktemp); trap 'rm -f "$log"' EXIT; cd {{tv}} && if xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}}-tv > "$log" 2>&1; then grep -E "Test run with|Executed [0-9]+ tests|TEST SUCCEEDED" "$log" | tail -5; {{root}}/scripts/failing-tests.sh clear tv; else grep -m 100 -E "✘|recorded an issue|error:|TEST FAILED" "$log" || true; tail -5 "$log"; {{root}}/scripts/failing-tests.sh add tv "$log"; exit 1; fi
+    log=$(mktemp); trap 'rm -f "$log"' EXIT; cd {{tv}} && if xcodebuild test -scheme SmartTubeTV -destination "platform=tvOS Simulator,name={{sim}}" -derivedDataPath {{derived}}-tv > "$log" 2>&1; then grep -E "Test run with|Executed [0-9]+ tests|TEST SUCCEEDED" "$log" | tail -5; {{root}}/scripts/failing-tests.sh clear tv; else grep -m 100 -E "✘|recorded an issue|^[^[]*error:|TEST FAILED" "$log" || true; tail -5 "$log"; {{root}}/scripts/failing-tests.sh add tv "$log"; exit 1; fi
 
 # filter: `just test-unit-filter HLSManifestParserTests` (SmartTubeCore)
 test-unit-filter name:

@@ -20,8 +20,10 @@ public struct SettingsView: View {
     /// coming back re-locks Settings. Opening a category inside Settings does not.
     @State private var isUnlocked = false
     @State var parentalControlsSheetMode: ParentalControlsMode?
+    /// What the tab's stack has pushed.
+    @Binding private var path: [SettingsRoute]
 
-    public init() {}
+    init(path: Binding<[SettingsRoute]>) { _path = path }
 
     public var body: some View {
         Group {
@@ -31,7 +33,12 @@ public struct SettingsView: View {
                 tvSettingsRoot
             }
         }
-        .navigationDestination(for: SettingsRoute.self) { page(for: $0) }
+        .navigationDestination(for: SettingsRoute.self) { route in
+            // Not on the stack: in the sidebar's tabs, pages it pushes don't get its environment.
+            page(for: route)
+                .environment(\.openSettingsChoice, OpenSettingsChoiceAction { path.append(.choice($0)) })
+                .toggleStyle(PlatterLabelToggleStyle())
+        }
         // A PIN set during this visit doesn't lock the screen it was set on.
         .onChange(of: store.settings.settingsPINHash) { old, new in
             if old == nil, new != nil { isUnlocked = true }
@@ -50,7 +57,16 @@ public struct SettingsView: View {
         @Bindable var store = store
         switch route {
         case .category(let category): tvCategoryPage(category)
-        case .homeRows: TVHomeRowsSettingsView()
+        case .homeLayout: TVHomeLayoutSettingsView().environment(\.settingsCategory, .interface)
+        case .topShelf: TVTopShelfSettingsView().environment(\.settingsCategory, .interface)
+        case .addHomeRow(let kind):
+            TVAddOwnRowView<HomeRowSource>(kind: kind).environment(\.settingsCategory, .interface)
+        case .editHomeRow(let source):
+            let name = store.settings.tvHomeLayout.rows.first { $0.id == source.id }?.name
+            TVEditHomeRowView(source: source, name: name).environment(\.settingsCategory, .interface)
+        case .sidebar: TVSidebarSettingsView().environment(\.settingsCategory, .interface)
+        case .addSidebarEntry(let kind):
+            TVAddOwnRowView<SidebarEntry>(kind: kind).environment(\.settingsCategory, .interface)
         case .choice(let page): page.view.environment(\.settingsCategory, page.category)
         case .channelSwitcher: ChannelSwitcherView()
         case .blockedChannels:
@@ -59,13 +75,10 @@ public struct SettingsView: View {
                 emptyDescription:
                     "Choose \u{201C}Don't Recommend Channel\u{201D} on a video to hide its channel from Home, Subscriptions and Search.",
                 emptySymbol: AppSymbol.blockChannel, footer: "Select a channel to show its videos again.",
-                channels: $store.settings.blockedChannels)
-        case .excludedChannels:
-            ChannelListSettingsView(
-                title: "Excluded Channels", emptyTitle: "No Excluded Channels",
-                emptyDescription: "Open a channel and select \u{201C}Skip Sponsors: On\u{201D} to add it here.",
-                emptySymbol: AppSymbol.unsubscribe, footer: "Select a channel to skip sponsors on it again.",
-                channels: $store.settings.sponsorBlockExcludedChannels)
+                channels: $store.settings.blockedChannels
+            )
+            .environment(\.settingsCategory, .feeds)
+        case .channelSettings(let category): ChannelSettingsView().environment(\.settingsCategory, category)
         }
     }
 
@@ -154,32 +167,6 @@ public struct SettingsView: View {
 
     // MARK: - UI
 
-    private enum ThumbnailStyle: Hashable, CaseIterable {
-        case standard, highResolution, compact
-
-        var title: LocalizedStringKey {
-            switch self {
-            case .standard: return "Standard"
-            case .highResolution: return "High Resolution"
-            case .compact: return "Compact"
-            }
-        }
-    }
-
-    /// UI-only view over the two independent `compactThumbnails` / `highResThumbnails` flags.
-    private var thumbnailStyle: Binding<ThumbnailStyle> {
-        Binding(
-            get: {
-                if store.settings.compactThumbnails { return .compact }
-                return store.settings.highResThumbnails ? .highResolution : .standard
-            },
-            set: { style in
-                store.settings.compactThumbnails = style == .compact
-                store.settings.highResThumbnails = style == .highResolution
-            }
-        )
-    }
-
     @ViewBuilder var appearanceRows: some View {
         @Bindable var store = store
         SettingsPicker(
@@ -187,6 +174,7 @@ public struct SettingsView: View {
         ) { theme in
             Text(theme.title)
         }
+        .showingSample { theme in AppearanceSample { $0.themeName = theme } }
         .accessibilityIdentifier("settings.themeRow")
         SettingsPicker(
             "Accent Color", selection: $store.settings.accentColor, options: AppSettings.AccentColorChoice.allCases
@@ -197,11 +185,15 @@ public struct SettingsView: View {
                 choice.swatch
             }
         }
+        .showingSample { choice in AppearanceSample { $0.accentColor = choice } }
         .accessibilityIdentifier("settings.accentColorPicker")
-        SettingsPicker("Thumbnails", selection: thumbnailStyle, options: ThumbnailStyle.allCases) { style in
-            Text(style.title)
+        SettingsPicker("Card Size", selection: $store.settings.cardSize, options: CardSize.allCases) {
+            Text($0.title)
         }
-        .accessibilityIdentifier("settings.thumbnailStylePicker")
+        .showingSample { size in AppearanceSample { $0.cardSize = size } }
+        .accessibilityIdentifier(AccessibilityID.settingsCardSize)
+        Toggle("High-Resolution Thumbnails", isOn: $store.settings.highResThumbnails)
+            .accessibilityIdentifier(AccessibilityID.settingsHighResThumbnails)
     }
 
     @ViewBuilder var feedRows: some View {
@@ -212,10 +204,25 @@ public struct SettingsView: View {
             .accessibilityIdentifier("settings.hideLiveShortsToggle")
         Toggle("Hide Video Premieres", isOn: $store.settings.hideVideoPremieres)
             .accessibilityIdentifier("settings.hideVideoPremieresToggle")
+        Toggle("Hide AI Channels", isOn: $store.settings.hideAIChannels)
+            .accessibilityIdentifier(AccessibilityID.settingsHideAIChannels)
+        if store.settings.hideAIChannels { AIChannelListRow() }
         NavigationLink(
             "Blocked Channels (\(store.settings.blockedChannels.count))", value: SettingsRoute.blockedChannels
         )
         .accessibilityIdentifier(AccessibilityID.settingsBlockedChannels)
+    }
+
+    var moreResolutionBadgesSection: some View {
+        @Bindable var store = store
+        return Section {
+            Toggle("More 4K Badges", isOn: $store.settings.moreResolutionBadges)
+                .accessibilityIdentifier(AccessibilityID.settingsMoreResolutionBadges)
+        } footer: {
+            Text(
+                "Takes Related and some of Home's recommendations from a YouTube list that marks 4K and 8K videos. It suggests other videos and only works while you are signed in."
+            )
+        }
     }
 
     // MARK: - About
@@ -239,7 +246,9 @@ public struct SettingsView: View {
                     Button("Reset All Settings", role: .destructive) { store.reset() }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text("This also removes the Settings PIN and your lists of excluded and blocked channels.")
+                    Text(
+                        "This also removes the Settings PIN, your lists of excluded and blocked channels, your Home layout and your sidebar with its pinned entries."
+                    )
                 }
         } header: {
             Text("About")

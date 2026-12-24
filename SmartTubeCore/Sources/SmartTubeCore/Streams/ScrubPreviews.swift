@@ -55,32 +55,13 @@ public enum ScrubPreviews {
     }
 
     /// The file to make the previews of an app-built playlist from: the best small H.264 one.
-    public static func source(among formats: [VideoFormat]) -> VideoFormat? {
+    /// - Parameter needsAddress: false for the files of a `SABRStream`.
+    public static func source(among formats: [VideoFormat], needsAddress: Bool = true) -> VideoFormat? {
         formats.filter {
             $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("\"avc1") && !$0.mimeType.contains(", ")
-                && $0.url != nil && $0.nominalHeight <= maximumHeight
+                && ($0.url != nil || !needsAddress) && $0.nominalHeight <= maximumHeight
         }
         .max { ($0.height, $0.bitrate ?? 0) < ($1.height, $1.bitrate ?? 0) }
-    }
-
-    /// The keyframe playlist of one MP4 file, with its fragments requested with `scheme`. The
-    /// range is part of each URL, so that a redirect to it keeps it.
-    public static func keyframePlaylist(url: URL, index: DASHSegmentIndex, scheme: String) -> String {
-        let file = url.absoluteString
-        let segment = scheme + file.dropFirst("https".count)
-        var lines = [
-            "#EXTM3U",
-            "#EXT-X-VERSION:7",
-            "#EXT-X-TARGETDURATION:\(DASHToHLS.targetDuration(index.segments.map(\.duration)))",
-            "#EXT-X-PLAYLIST-TYPE:VOD",
-            "#EXT-X-I-FRAMES-ONLY",
-            "#EXT-X-MAP:URI=\"\(file)\",BYTERANGE=\"\(index.initLength)@0\"",
-        ]
-        for part in index.segments {
-            lines.append("#EXTINF:\(DASHToHLS.fixedPoint5(part.duration)),")
-            lines.append("\(segment)&range=\(part.offset)-\(part.offset + part.length - 1)&\(segmentMarker)")
-        }
-        return (lines + ["#EXT-X-ENDLIST"]).joined(separator: "\n") + "\n"
     }
 
     /// A variant's playlist marked as keyframes only, which takes at least HLS version 4, with

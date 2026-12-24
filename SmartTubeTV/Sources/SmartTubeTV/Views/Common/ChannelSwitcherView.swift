@@ -7,9 +7,12 @@ import SwiftUI
 // active one. Feed view models reload on `.accountDidChange`.
 
 struct ChannelSwitcherView: View {
+    /// A channel was clicked, also the one already active.
+    var onSelect: () -> Void = {}
     @Environment(AuthService.self) private var auth
     @State private var showSignIn = false
     @State private var isLoading = false
+    @FocusState private var focusedChannel: YouTubeChannel.ID?
 
     var body: some View {
         Group {
@@ -22,17 +25,21 @@ struct ChannelSwitcherView: View {
                 }
             } else if auth.channels.isEmpty {
                 if isLoading {
-                    PageSpinner()
+                    PageSpinner().keepsBackInApp()
                 } else {
                     EmptyStateView(
                         symbol: AppSymbol.channel, title: "No Channels",
-                        message: "Could not load the channels of this account.")
+                        message: "Could not load the channels of this account."
+                    )
+                    .keepsBackInApp()
                 }
             } else {
                 List(auth.channels.filter(\.isPrimary) + auth.channels.filter { !$0.isPrimary }) { channel in
                     channelRow(channel)
+                        .focused($focusedChannel, equals: channel.id)
                 }
                 .unclippedFocusedRows()
+                .onAppear { focusedChannel = auth.activeChannel?.id }
             }
         }
         .navigationTitle("Channel")
@@ -47,6 +54,7 @@ struct ChannelSwitcherView: View {
     private func channelRow(_ channel: YouTubeChannel) -> some View {
         Button {
             auth.selectChannel(channel)
+            onSelect()
         } label: {
             HStack(spacing: 12) {
                 AvatarImage(url: channel.avatarURL, size: 40)

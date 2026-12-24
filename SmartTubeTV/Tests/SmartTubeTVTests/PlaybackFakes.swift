@@ -14,7 +14,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     enum Client: String {
         case iOS, visionOS = "VisionOS", iOSGoogleApp = "iOSGoogleApp", iOSProducer = "iOSProducer"
         case androidVR = "AndroidVR", android = "Android", tvSignIn = "TVSignIn"
-        case tvDowngraded = "TVDowngraded"
+        case tvDowngraded = "TVDowngraded", androidGoogleApp, tvSamsungSABR
 
         init(_ client: PlayerClient) {
             switch client {
@@ -22,19 +22,23 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
             case .visionOS: self = .visionOS
             case .iOSGoogleApp: self = .iOSGoogleApp
             case .iOSProducer: self = .iOSProducer
+            case .androidGoogleApp: self = .androidGoogleApp
             case .androidVR: self = .androidVR
             case .android: self = .android
             case .tvSamsung: self = .tvSignIn
             case .tvDowngraded: self = .tvDowngraded
+            case .tvSamsungSABR: self = .tvSamsungSABR
             }
         }
     }
 
     private(set) var requests: [String] = []
     private var answers: [String: Result<PlayerInfo, any Error>] = [:]
+    private var isOnlyOverIPv4: @Sendable (URL) -> Bool = { _ in false }
     private var searchVideos: [Video] = []
     private var watchPageEndCards: [EndCard] = []
     private var nextInfo: NextInfo?
+    private var channels: [String: Channel] = [:]
     private var heldKeys: Set<String> = []
     private var held: [String: CheckedContinuation<Void, Never>] = [:]
     private var arrivalWaiters: [String: [CheckedContinuation<Void, Never>]] = [:]
@@ -44,9 +48,14 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
         answers[[client.rawValue, videoId].compactMap { $0 }.joined(separator: " ")] = result
     }
 
+    /// The streams AVPlayer can't load itself.
+    func onlyOverIPv4(_ streams: @escaping @Sendable (URL) -> Bool) { isOnlyOverIPv4 = streams }
+
     func answerSearch(with videos: [Video]) { searchVideos = videos }
 
     func answerEndCards(with cards: [EndCard]) { watchPageEndCards = cards }
+
+    func answerChannel(with channel: Channel) { channels[channel.id] = channel }
 
     func answerNext(with info: NextInfo) { nextInfo = info }
 
@@ -83,6 +92,26 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func fetchPlayerInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo {
         try await respond(Client(client), videoId)
     }
+    func fetchSABRInfo(videoId: String, client: PlayerClient) throws -> PlayerInfo {
+        sabrRequests.append(client)
+        guard let result = sabrAnswers[client] else { throw APIError.missingStreamURLs }
+        return try result.get()
+    }
+    /// The clients asked for a SABR stream; `requests` leaves them out.
+    private(set) var sabrRequests: [PlayerClient] = []
+    private var sabrAnswers: [PlayerClient: Result<PlayerInfo, any Error>] = [:]
+    func answerSABR(_ client: PlayerClient, with result: Result<PlayerInfo, any Error>) { sabrAnswers[client] = result }
+
+    /// The version YouTube's TV page names; without, the page doesn't load.
+    func serveTVApp(_ version: String) { tvAppVersion = version }
+    private var tvAppVersion: String?
+    private(set) var tvAppVersionRequests = 0
+    func fetchTVAppVersion() throws -> String {
+        tvAppVersionRequests += 1
+        guard let tvAppVersion else { throw URLError(.cannotParseResponse) }
+        return tvAppVersion
+    }
+
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         await record("next \(videoId)")
         guard let nextInfo else { throw APIError.unavailable("no /next") }
@@ -92,6 +121,7 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
         await record("search \(query)")
         return VideoGroup(title: query, videos: searchVideos)
     }
+    func playsOnlyOverIPv4(_ stream: URL) -> Bool { isOnlyOverIPv4(stream) }
     func fetchEndCards(videoId: String) throws -> [EndCard] { watchPageEndCards }
     func fetchAuthenticatedTrackingURLs(videoId: String) -> PlaybackTrackingURLs? { nil }
     // swiftlint:disable:next function_parameter_count
@@ -113,13 +143,17 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func removeLike(videoId: String) throws { if let voteError { throw voteError } }
     func fetchComments(videoId: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
     func fetchMoreComments(continuation: String) throws -> CommentsPage { throw APIError.unavailable("no comments") }
+    func fetchLiveChat(videoId: String) throws -> LiveChatPage? { nil }
+    func fetchMoreLiveChat(continuation: String) throws -> LiveChatPage { throw APIError.unavailable("no chat") }
 
     // MARK: Feeds (unused by the player)
 
-    func setAuthToken(_ token: String?) {}
+    func setAuthToken(_ token: String?) { authTokens.append(token) }
+    private(set) var authTokens: [String?] = []
     func fetchHomeRows(continuationToken: String?) -> [VideoGroup] { [] }
     func fetchSubscriptions(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
     func fetchHistory(continuationToken: String?) throws -> VideoGroup { throw APIError.unavailable("feed") }
+    func fetchLive(region: String) -> [LiveShelf] { [] }
     func fetchShorts() throws -> VideoGroup { throw APIError.unavailable("feed") }
     func fetchUserPlaylists() -> [PlaylistInfo] { [] }
     func addToPlaylist(playlistId: String, videoId: String) {}
@@ -130,7 +164,8 @@ actor FakePlaybackAPI: InnerTubeAPIProtocol {
     func unsubscribe(channelId: String) {}
     func fetchChannelThumbnailURL(channelId: String) -> URL? { nil }
     func fetchChannel(channelId: String) throws -> (channel: Channel, videos: VideoGroup) {
-        throw APIError.unavailable("feed")
+        guard let channel = channels[channelId] else { throw APIError.unavailable("feed") }
+        return (channel, VideoGroup(title: channel.title, videos: []))
     }
     func fetchChannelVideos(channelId: String, continuationToken: String?) throws -> VideoGroup {
         throw APIError.unavailable("feed")
@@ -171,6 +206,7 @@ actor FakePreloadCache: PlaybackPreloadCache {
     func invalidatePlayerInfo(for videoId: String) {}
     var isPausedForNetworkBlock: Bool { pausedForNetworkBlock }
     func pauseForNetworkBlock() { pausedForNetworkBlock = true }
+    func resumeAfterNetworkBlock() { pausedForNetworkBlock = false }
     func prefetch(
         videoId: String, sponsorCategories: Set<SponsorSegment.Category>, authToken: String?,
         deArrowEnabled: Bool, priority: PrefetchPriority
@@ -184,15 +220,17 @@ actor FakePreloadCache: PlaybackPreloadCache {
 @MainActor
 enum PlaybackFixtures {
     /// A player on the fakes, with nothing that writes device state (history, SponsorBlock)
-    /// and the H.264 codec setting, so no VP9/AV1 path runs.
+    /// and, by default, no decoder for VP9 or AV1, so none of their paths run.
+    /// - Parameter environment: by default the real one, with a stereo output whatever the Simulator's.
     static func player(
         api: FakePlaybackAPI, cache: FakePreloadCache = FakePreloadCache(),
-        environment: PlaybackEnvironment = PlaybackEnvironment()
+        environment: PlaybackEnvironment = PlaybackEnvironment(
+            decoders: VideoDecoders(vp9: { false }, av1: { false }), audioOutput: AudioOutput(channels: { 2 }),
+            playerScript: { ScriptedMedia.playerScript })
     ) -> PlaybackViewModel {
         var settings = AppSettings()
         settings.historyState = .disabled
         settings.sponsorBlockEnabled = false
-        settings.tvVideoCodec = .h264
         let player = PlaybackViewModel(
             api: api, preloadCache: cache, settings: settings, environment: environment)
         player.upNextCountdownSeconds = 0

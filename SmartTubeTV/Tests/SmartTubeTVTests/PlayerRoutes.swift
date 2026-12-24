@@ -17,7 +17,7 @@ enum PlayerRoute: CaseIterable, Sendable {
     case webM
     case audioOnly
 
-    var codecs: [AppSettings.TVVideoCodec] {
+    var codecs: [VideoCodec] {
         switch self {
         case .av1: [.av1]
         case .webM: [.vp9]
@@ -89,7 +89,7 @@ enum PlayerRoute: CaseIterable, Sendable {
             await api.answer(.visionOS, for: videoId, with: .failure(APIError.ipBlocked("blocked")))
             await api.answer(.tvSignIn, for: videoId, with: ScriptedMedia.answer(videoId, formats: formats))
             player.vm.hasAuthToken = true
-            player.vm.tvSignInFormatsForTesting = { id in
+            player.vm.tvSignIn.formatsForTesting = { id in
                 try? await api.fetchPlayerInfo(videoId: id, client: .tvSamsung(signatureTimestamp: 0))
             }
         case .audioOnly:

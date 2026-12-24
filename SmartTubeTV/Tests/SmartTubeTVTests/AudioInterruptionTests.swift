@@ -44,70 +44,73 @@ struct AudioInterruptionFlagTests {
     }
 }
 
-// Serialized: every view model observes the interruption notifications.
-@Suite("Audio interruption — AVAudioSession notification handling (#244)", .serialized, .timeLimit(.minutes(1)))
-@MainActor
-struct AudioInterruptionNotificationTests {
+// Every view model in the process observes the interruption notifications: beside the other player suites
+// they would pause those suites' players.
+extension CurrentQueueStoreSharedSuites {
+    @Suite("Audio interruption — AVAudioSession notification handling (#244)", .timeLimit(.minutes(1)))
+    @MainActor
+    struct AudioInterruptionNotificationTests {
 
-    @Test("Interruption .began pauses the player and sets interruption flags")
-    func interruptionBeganPausesAndSetsFlags() async {
-        let vm = PlaybackViewModel()
-        vm.isPlaying = true
+        @Test("Interruption .began pauses the player and sets interruption flags")
+        func interruptionBeganPausesAndSetsFlags() async {
+            let vm = PlaybackViewModel()
+            vm.isPlaying = true
 
-        NotificationCenter.default.post(
-            name: AVAudioSession.interruptionNotification,
-            object: AVAudioSession.sharedInstance(),
-            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
-        )
+            NotificationCenter.default.post(
+                name: AVAudioSession.interruptionNotification,
+                object: AVAudioSession.sharedInstance(),
+                userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
+            )
 
-        await waitUntil { vm.isHandlingAudioInterruption }
+            await waitUntil { vm.isHandlingAudioInterruption }
 
-        #expect(vm.wasPlayingBeforeInterruption)
-        #expect(!vm.isPlaying)
-    }
+            #expect(vm.wasPlayingBeforeInterruption)
+            #expect(!vm.isPlaying)
+        }
 
-    @Test("Interruption .ended with shouldResume resumes playback")
-    func interruptionEndedResumesWhenShouldResume() async {
-        let vm = PlaybackViewModel()
-        vm.isPlaying = true
+        @Test("Interruption .ended with shouldResume resumes playback")
+        func interruptionEndedResumesWhenShouldResume() async {
+            let vm = PlaybackViewModel()
+            vm.isPlaying = true
 
-        NotificationCenter.default.post(
-            name: AVAudioSession.interruptionNotification,
-            object: AVAudioSession.sharedInstance(),
-            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
-        )
+            NotificationCenter.default.post(
+                name: AVAudioSession.interruptionNotification,
+                object: AVAudioSession.sharedInstance(),
+                userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
+            )
 
-        await waitUntil { vm.isHandlingAudioInterruption }
+            await waitUntil { vm.isHandlingAudioInterruption }
 
-        NotificationCenter.default.post(
-            name: AVAudioSession.interruptionNotification,
-            object: AVAudioSession.sharedInstance(),
-            userInfo: [
-                AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue,
-                AVAudioSessionInterruptionOptionKey: AVAudioSession.InterruptionOptions.shouldResume.rawValue,
-            ]
-        )
+            NotificationCenter.default.post(
+                name: AVAudioSession.interruptionNotification,
+                object: AVAudioSession.sharedInstance(),
+                userInfo: [
+                    AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue,
+                    AVAudioSessionInterruptionOptionKey: AVAudioSession.InterruptionOptions.shouldResume.rawValue,
+                ]
+            )
 
-        await waitUntil { !vm.isHandlingAudioInterruption }
+            await waitUntil { !vm.isHandlingAudioInterruption }
 
-        #expect(vm.isPlaying, "playback resumes after .ended with shouldResume")
-    }
+            #expect(vm.isPlaying, "playback resumes after .ended with shouldResume")
+        }
 
-    @Test("An interruption after stop() and resume() (Shorts leaving and coming back) is still handled")
-    func interruptionAfterStopAndResumeIsHandled() async {
-        let vm = PlaybackViewModel()
-        vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
-        vm.stop()
-        vm.resume()
-        #expect(vm.audioSessionObserver != nil)
+        @Test("An interruption after stop() and resume() (Shorts leaving and coming back) is still handled")
+        func interruptionAfterStopAndResumeIsHandled() async {
+            let vm = PlaybackViewModel()
+            vm.player.replaceCurrentItem(with: AVPlayerItem(url: URL(fileURLWithPath: "/dev/null")))
+            vm.stop()
+            vm.resume()
+            #expect(vm.audioSessionObserver != nil)
 
-        NotificationCenter.default.post(
-            name: AVAudioSession.interruptionNotification,
-            object: AVAudioSession.sharedInstance(),
-            userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
-        )
+            NotificationCenter.default.post(
+                name: AVAudioSession.interruptionNotification,
+                object: AVAudioSession.sharedInstance(),
+                userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue]
+            )
 
-        // The suite's time limit bounds this wait when the observer is missing.
-        await waitUntil { vm.isHandlingAudioInterruption }
+            // The suite's time limit bounds this wait when the observer is missing.
+            await waitUntil { vm.isHandlingAudioInterruption }
+        }
     }
 }

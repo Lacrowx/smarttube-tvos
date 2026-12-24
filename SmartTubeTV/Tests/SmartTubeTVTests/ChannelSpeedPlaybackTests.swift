@@ -49,13 +49,28 @@ struct ChannelSpeedPlaybackTests {
     @Test func speedMenuPickIsRememberedForTheChannel() {
         let vm = makePlayer()
         var saved: [String: Double]?
-        vm.saveChannelPlaybackSpeeds = { saved = $0 }
+        var savedNames: [String: String]?
+        vm.saveChannelPlaybackSpeeds = { (saved, savedNames) = ($0, $1) }
         vm.player.defaultRate = 1.5  // what AVKit's speed menu sets
         vm.rememberSpeedPickIfNeeded(rate: 1.5)
         #expect(vm.settings.channelPlaybackSpeeds == ["UCpodcast": 1.5])
         #expect(saved == ["UCpodcast": 1.5])
+        #expect(savedNames == ["UCpodcast": "C"])
         #expect(vm.settings.playbackSpeed == 1.0)
         #expect(vm.effectivePlaybackSpeed == 1.5)
+    }
+
+    @Test func missingChannelNamesAreFetched() async throws {
+        let store = SettingsStore(defaults: try #require(UserDefaults(suiteName: "ChannelSpeedPlaybackTests")))
+        store.settings = AppSettings()
+        store.settings.channelPlaybackSpeeds = ["UCknown": 1.5, "UCnew": 2, "UCgone": 2]
+        store.settings.channelPlaybackSpeedNames = ["UCknown": "Known"]
+        let api = FakePlaybackAPI()
+        await api.answerChannel(with: Channel(id: "UCknown", title: "Renamed"))
+        await api.answerChannel(with: Channel(id: "UCnew", title: "New"))
+        await store.fetchMissingSpeedChannelNames(from: api)
+        #expect(store.settings.channelPlaybackSpeedNames == ["UCknown": "Known", "UCnew": "New"])
+        #expect(store.settings.channelsWithSpeed["UCgone"]?.isEmpty == true)
     }
 
     @Test func pickingTheDefaultForgetsTheChannel() {
@@ -65,12 +80,13 @@ struct ChannelSpeedPlaybackTests {
         vm.player.defaultRate = 1.0
         vm.rememberSpeedPickIfNeeded(rate: 1.0)
         #expect(vm.settings.channelPlaybackSpeeds.isEmpty)
+        #expect(vm.settings.channelPlaybackSpeedNames.isEmpty)
     }
 
     @Test func pauseAndAppRateChangesAreNotRemembered() {
         let vm = makePlayer()
         var saveCount = 0
-        vm.saveChannelPlaybackSpeeds = { _ in saveCount += 1 }
+        vm.saveChannelPlaybackSpeeds = { _, _ in saveCount += 1 }
         vm.rememberSpeedPickIfNeeded(rate: 0)  // pause
         vm.rememberSpeedPickIfNeeded(rate: 1.0)  // stall recovery restores the effective speed
         vm.rememberSpeedPickIfNeeded(rate: 2.0)  // the app's own boost: defaultRate untouched

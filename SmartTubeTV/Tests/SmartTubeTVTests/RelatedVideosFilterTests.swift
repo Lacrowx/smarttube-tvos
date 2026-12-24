@@ -4,7 +4,7 @@ import Testing
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
-@Suite("Related videos follow Home & Feeds")
+@Suite("Related videos follow Feeds")
 @MainActor
 struct RelatedVideosFilterTests {
     private let wanted = Video(id: "wanted", title: "Wanted", channelTitle: "Good", channelId: "UCgood")

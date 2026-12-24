@@ -7,31 +7,17 @@ private typealias VideoFormat = SmartTubeCore.VideoFormat
 
 private let playerLog = AppLogger(category: "Player")
 
-// MARK: - Exhaustive Playback Retry
+// MARK: - The other clients
 
 extension PlaybackViewModel {
 
-    // MARK: - Entry Points
-
-    /// Main retry entry point: the fallback after the primary routes, and the target of the
-    /// recovery reloads.
-    ///
-    /// One pass asks the clients in `FallbackCascade.sources` order; the first stream that plays ends the cascade.
+    /// Asks the clients in `FallbackCascade.sources` order; the first stream that plays ends the cascade.
     ///
     /// The first pass reuses the VisionOS answer this load already has (the stand-in for an
     /// iOS answer without URLs, or the VP9/AV1 path's); a later pass asks again for fresh URLs.
-    func exhaustiveRetry(for load: PlaybackSession, originalError: Error?) async {
-        let failure = await runCascade(for: load)
-        // A reload that took over still shows this load: its spinner and error are that one's now.
-        guard let failure, !Task.isCancelled else { return }
-        load.error = failure
-        load.isLoading = false
-    }
-
-    /// Returns why no client's stream plays; nil when one does, or when the task was cancelled.
-    private func runCascade(for load: PlaybackSession) async -> (any Error)? {
-        let deadline = environment.clock.now() + fallbackCascadeDeadline
+    func askOtherClients(for load: PlaybackSession) async -> StageOutcome {
         var pass = 1
+        var silentClients = 0
         passes: while !Task.isCancelled {
             load.retryAttempts = pass
             load.isLoading = true
@@ -42,26 +28,31 @@ extension PlaybackViewModel {
             await preloadCache.invalidatePlayerInfo(for: load.video.id)
 
             var sawNetworkError = false
-            for source in FallbackCascade.sources where !load.refusedSources.contains(source) {
-                guard !Task.isCancelled else { return nil }
+            for source in FallbackCascade.sources where !load.failures.refusedSources.contains(source) {
+                guard !Task.isCancelled else { return .goesOn }
                 if source.profile.reusesLoadAnswer, load.visionOSStreamsFailed { continue }
                 do {
-                    if try await playFallbackSource(source, for: load, pass: pass) { return nil }
+                    switch try await playFallbackSource(source, for: load, pass: pass) {
+                    case .plays: return .plays
+                    case .staysSilent: silentClients += 1
+                    case .fails: break
+                    }
                 } catch {
-                    guard !Task.isCancelled else { return nil }
+                    guard !Task.isCancelled else { return .goesOn }
                     // VisionOS is refused more often than iOS (compare the VP9/AV1 path).
-                    let blocksOnlyVisionOS = source == .visionOS && load.answerSource == .iOS
+                    let blocksOnlyVisionOS =
+                        source == .visionOS && (load.answerSource == .iOS || load.sabr.isServedSignedOut)
                     if FallbackCascade.stopsCascade(error), !blocksOnlyVisionOS {
                         load.logStep(
                             "❌ blocked network reported by \(String(describing: source)) — \(error)", failed: true)
                         await stopRequestsAfterBlock(of: load)
-                        return await playWithTVSignIn(load, as: .tvSignIn) ? nil : error
+                        return .blocked(error)
                     }
                     if FallbackCascade.isNetworkError(error) { sawNetworkError = true }
                     load.logStep("[\(String(describing: source))] player request failed: \(error)")
                 }
-                guard environment.clock.now() < deadline else {
-                    load.logStep("❌ fallback cascade out of time after \(String(describing: source))", failed: true)
+                guard silentClients < FallbackCascade.maxSilentClients else {
+                    load.logStep("❌ no stream arrives — fallback cascade ends", failed: true)
                     break passes
                 }
             }
@@ -69,40 +60,44 @@ extension PlaybackViewModel {
             guard FallbackCascade.runsAnotherPass(after: pass, sawNetworkError: sawNetworkError) else { break }
             pass += 1
         }
-        guard !Task.isCancelled else { return nil }
-        if await playWithTVSignIn(load, as: .tvSignInAsLastResort) { return nil }
-        guard !Task.isCancelled else { return nil }
-        load.logStep("❌ All fallback clients failed for \(load.video.id)", failed: true)
-        return APIError.unavailable(String(localized: "Unable to play this video"))
+        return .goesOn
     }
 
-    /// Asks one fallback client for the video and tries to play its answer. Returns whether a
-    /// stream started; throws the client's request error.
-    private func playFallbackSource(_ source: FallbackSource, for load: PlaybackSession, pass: Int) async throws -> Bool
-    {
+    /// Asks one fallback client for the video and tries to play its answer. Throws the client's request error.
+    private func playFallbackSource(
+        _ source: FallbackSource, for load: PlaybackSession, pass: Int
+    ) async throws -> StreamResult {
         let profile = source.profile
-        let info =
-            profile.reusesLoadAnswer
-            ? try await visionOSInfo(for: load).get()
-            : try await api.fetchPlayerInfo(videoId: load.video.id, client: profile.client)
+        let info: PlayerInfo
+        if profile.reusesLoadAnswer {
+            info = try await visionOSInfo(for: load).get()
+        } else if source == .iOSGoogleApp, let answer = load.sabr.googleAppAnswer {
+            // Its addresses are too old for another pass.
+            load.sabr.googleAppAnswer = nil
+            info = answer
+        } else {
+            info = try await api.fetchPlayerInfo(videoId: load.video.id, client: profile.client)
+        }
+        await preloadCache.resumeAfterNetworkBlock()
         if profile.cacheable { await preloadCache.store(playerInfo: info, for: load.video.id) }
         let attempt = StreamAttempt(source, .cascade(pass: pass))
         guard profile.playsProgressiveFile else {
             return await playStreams(of: info, attempt, progressive: false, for: load)
         }
-        guard info.bestMuxedDownloadURL != nil, !Task.isCancelled else { return false }
+        guard info.bestMuxedDownloadURL != nil, !Task.isCancelled else { return .fails }
         load.retryStatusMessage = String(localized: "Using fallback stream\u{2026}")
-        guard await playStreams(of: info, attempt, progressive: true, for: load) else { return false }
+        let result = await playStreams(of: info, attempt, progressive: true, for: load)
+        guard result == .plays else { return result }
         // The progressive file is low quality: try AndroidVR again in the background.
         load.run(.upgrade) { [weak self] in
             await self?.backgroundQualityUpgrade(for: load)
         }
-        return true
+        return .plays
     }
 
     /// Some videos' HLS playlists name audio that YouTube's server doesn't have, whichever client
     /// asks. The TV sign-in gets the files themselves. Returns whether a stream started.
-    private func playWithTVSignIn(_ load: PlaybackSession, as source: LoadAnswer.Source) async -> Bool {
+    func playWithTVSignIn(_ load: PlaybackSession, as source: LoadAnswer.Source) async -> Bool {
         guard !load.signedInWithoutHLS, let info = await adaptivePlayerInfoWithTVSignIn(for: load),
             !Task.isCancelled
         else { return false }
@@ -139,18 +134,22 @@ extension PlaybackViewModel {
             let vrPos = load.currentTime
             if vrPos > 0.5 { load.savedPositionToRestore = vrPos }
             let progressive = player.currentItem
+            load.progressiveStream = load.stream
+            defer { load.progressiveStream = nil }
             // Keeps the position while the new item loads.
             let hold = beginPositionHold()
             defer { load.endPositionHold(hold) }
+            load.startsPaused = !load.playsAfterQualityChange
             if await playStreams(
-                of: vrInfo, StreamAttempt(.androidVR, .upgrade), progressive: false, for: load)
+                of: vrInfo, StreamAttempt(.androidVR, .upgrade), progressive: false, for: load) == .plays
             {
                 load.logStep("[upgrade] ✅ quality upgrade via AndroidVR adaptive complete")
                 return
             }
             load.savedPositionToRestore = nil
+            load.startsPaused = false
             restoreProgressiveItem(progressive, for: load)
-            let files = PlaybackQualityManager.deduplicatedVideoFormats(vrInfo.formats)
+            let files = environment.qualityMenu(of: vrInfo)
             guard !Task.isCancelled, !files.isEmpty else { return }
             // They stay in the menu, so picking one can try again.
             load.playerInfo = vrInfo
@@ -172,6 +171,7 @@ extension PlaybackViewModel {
         let time = progressive.currentTime()
         let position = time.isNumeric ? time.seconds : load.currentTime
         load.logStep("[upgrade] back to the progressive file at \(Int(position))s")
+        load.stream = load.progressiveStream
         // Stopped or suspended meanwhile: the player resumes it, if at all.
         putBack(progressive, at: position, playing: !Task.isCancelled && load.playsAfterQualityChange)
     }
@@ -182,16 +182,17 @@ extension PlaybackViewModel {
     /// - Parameter progressive: also tries its 360p file, the last resort.
     func playStreams(
         of info: PlayerInfo, _ attempt: StreamAttempt, progressive: Bool, for load: PlaybackSession
-    ) async -> Bool {
+    ) async -> StreamResult {
         await play(
             StreamPlan(info, attempt, progressive: progressive, conditions: planConditions(for: load)), for: load)
     }
 
     // MARK: - Helpers
 
-    static func displayMaxVideoHeight() -> Int {
+    /// Nil with no scene.
+    static func reportedDisplayHeight() -> Int? {
         let screen = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.screen }.first
-        return displayMaxVideoHeight(nativeBounds: screen?.nativeBounds)
+        return screen.map { displayMaxVideoHeight(nativeBounds: $0.nativeBounds) }
     }
 
     /// The shorter native dimension is the height of 16:9 content; 2160 with no scene.

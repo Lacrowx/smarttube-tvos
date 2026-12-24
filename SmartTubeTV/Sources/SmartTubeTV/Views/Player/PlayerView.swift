@@ -14,29 +14,31 @@ import os
 public struct PlayerView: View {
     public let video: Video
     let api: InnerTubeAPI
+    /// Gets the ID of the video on screen; nil while a page covers it.
+    private let onVideoChange: (String?) -> Void
     @State private var vmHolder = PlaybackViewModelHolder()
     var vm: PlaybackViewModel { vmHolder.viewModel(api: api) }
     @Environment(\.scenePhase) var scenePhase
     @Environment(\.dismiss) var dismiss
     @Environment(SettingsStore.self) var store
     @Environment(AuthService.self) var authService
+    @Environment(AppServices.self) var services
     @State var pageOverPlayer: PlayerPage?
-    /// True while the app is backgrounded. Prevents `onDisappear` from calling
-    /// `suspend()` when the system fires it as a side-effect of backgrounding rather
-    /// than actual navigation away from the player.
-    @State var isInBackground = false
     /// True while this PlayerView instance is the top-most visible view.
     /// Guards scenePhase handlers so only the visible instance calls handleForeground/handleBackground,
     /// preventing ghost VMs from resuming audio when a new PlayerView is pushed on top.
     @State var isVisible = false
 
-    public init(video: Video, api: InnerTubeAPI) {
+    public init(video: Video, api: InnerTubeAPI, onVideoChange: @escaping (String?) -> Void = { _ in }) {
         self.video = video
         self.api = api
+        self.onVideoChange = onVideoChange
     }
 
     public var body: some View {
         bodyWithLifecycleModifiers
             .blockedNetworkRouteToast(vm.blockedNetworkRoute)
+            .signInPrompt(for: vm)
+            .onChange(of: pageOverPlayer == nil ? vm.currentVideo?.id : nil, initial: true) { onVideoChange($1) }
     }
 }

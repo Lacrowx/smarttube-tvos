@@ -8,6 +8,9 @@ private let nativeLog = AppLogger(category: "NativePlayer")
 extension TVNativePlayerView {
     @MainActor
     final class Coordinator: NSObject, @preconcurrency AVPlayerViewControllerDelegate {
+        /// AVKit's loading spinner on tvOS 26 and later.
+        private static let spinnerClassName = "AVLoadingIndicatorView"
+
         let services: AppServices
         let overlayModel = TVNativeOverlayModel()
         private let segmentStrip = TVSegmentMarkerStrip()
@@ -93,6 +96,7 @@ extension TVNativePlayerView {
             let previous = lastState
             lastState = state
 
+            if (previous?.hasError ?? false) != state.hasError { setSpinnerHidden(state.hasError) }
             if previous?.menuState != state.menuState { rebuildMenus() }
             let countsAppeared = (previous?.voteCounts == nil) != (state.voteCounts == nil)
             if controller.customInfoViewControllers.isEmpty || previous?.description != state.description
@@ -121,6 +125,13 @@ extension TVNativePlayerView {
         ) {
             chapterShortcut?.transportBarVisible = visible
             overlayModel.transportBarVisible = visible
+        }
+
+        /// AVKit shows its spinner while the player has no item, also once loading has failed, and
+        /// has no API to hide it.
+        private func setSpinnerHidden(_ isHidden: Bool) {
+            guard let controller else { return }
+            UIView.find(Self.spinnerClassName, in: controller.view)?.isHidden = isHidden
         }
 
         private func itemChanged() {

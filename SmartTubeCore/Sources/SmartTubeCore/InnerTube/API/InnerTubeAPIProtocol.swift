@@ -23,6 +23,8 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func fetchSubscriptions(continuationToken: String?) async throws -> VideoGroup
     func fetchHistory(continuationToken: String?) async throws -> VideoGroup
     func fetchShorts() async throws -> VideoGroup
+    /// What is live on YouTube now in `region` (one of `LiveRegion.codes`).
+    func fetchLive(region: String) async throws -> [LiveShelf]
 
     /// What a TV home tile's long-press panel offers.
     func fetchFeedbackPanelTokens(_ panel: FeedbackPanelRef) async throws -> FeedbackPanelTokens
@@ -61,6 +63,9 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
 
     // MARK: Playback (the player's stream requests, tracking and video actions)
     func fetchPlayerInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo
+    func fetchSABRInfo(videoId: String, client: PlayerClient) async throws -> PlayerInfo
+    func fetchTVAppVersion() async throws -> String
+    func playsOnlyOverIPv4(_ stream: URL) async -> Bool
     func fetchEndCards(videoId: String) async throws -> [EndCard]
     func fetchAuthenticatedTrackingURLs(videoId: String) async -> PlaybackTrackingURLs?
     // swiftlint:disable:next function_parameter_count
@@ -76,6 +81,8 @@ public protocol InnerTubeAPIProtocol: AnyObject, Sendable {
     func removeLike(videoId: String) async throws
     func fetchComments(videoId: String) async throws -> CommentsPage
     func fetchMoreComments(continuation: String) async throws -> CommentsPage
+    func fetchLiveChat(videoId: String) async throws -> LiveChatPage?
+    func fetchMoreLiveChat(continuation: String) async throws -> LiveChatPage
 }
 
 // MARK: - Default-parameter convenience wrappers

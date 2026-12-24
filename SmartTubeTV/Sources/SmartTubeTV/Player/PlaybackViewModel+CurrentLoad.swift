@@ -60,7 +60,8 @@ extension PlaybackViewModel {
         set { session.fetchedRelatedVideos = newValue }
     }
     func relatedVideos(of load: PlaybackSession) -> [Video] {
-        FeedFilter(settings, for: .related).apply(load.fetchedRelatedVideos)
+        FeedFilter(settings, for: .related, aiChannels: AIChannelStore.shared.matches)
+            .apply(load.fetchedRelatedVideos)
     }
     public internal(set) var hasNext: Bool {
         get { session.hasNext }

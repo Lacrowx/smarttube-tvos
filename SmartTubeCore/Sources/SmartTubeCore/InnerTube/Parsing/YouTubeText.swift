@@ -58,12 +58,12 @@ enum YouTubeText {
         }
     }
 
-    /// Parses "Scheduled for 5/27/26, 4:00 PM" style strings from upcoming video tiles.
+    /// Parses "Scheduled for 5/27/26, 4:00 PM" or "Premieres 5/27/26, 4:00 PM" of an upcoming video.
     /// Returns the scheduled future date, or nil if the format is not recognised.
     static func scheduledDate(_ text: String) -> Date? {
-        let prefix = "Scheduled for"
-        guard text.hasPrefix(prefix) else { return nil }
+        guard let prefix = ["Scheduled for", "Premieres"].first(where: text.hasPrefix) else { return nil }
         let stripped = text.dropFirst(prefix.count).trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\u{202F}", with: " ")
         if let date = TextFormats.scheduledDate.date(from: stripped) {
             tubeLog.debug("parseScheduledDate '\(text, privacy: .public)' → \(date.ISO8601Format(), privacy: .public)")
             return date
@@ -166,10 +166,11 @@ enum YouTubeText {
 
 /// Formatters and patterns the text parsers use for every item, built once.
 enum TextFormats {
-    /// "5/27/26, 4:00 PM" of "Scheduled for 5/27/26, 4:00 PM".
+    /// "5/27/26, 4:00 PM" of "Scheduled for 5/27/26, 4:00 PM" (UTC, as the requests ask for).
     static let scheduledDate: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "M/d/yy, h:mm a"
         return formatter
     }()

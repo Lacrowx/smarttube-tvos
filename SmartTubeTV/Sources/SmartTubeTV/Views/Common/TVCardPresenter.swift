@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - TVCardPresenter
 //
-// Shows a video card's alert ("Saved to Watch Later") and playlist picker once, at the root,
+// Shows a video card's alert ("Saved to Watch Later"), playlist picker and Add to Sidebar once, at the root,
 // instead of one `.alert` and one `.sheet` per card: SwiftUI merges every card's sheet and
 // alert preferences on each focus move, so per-card modifiers cost scroll time on every card
 // that has been built (measured ~12% of main-thread time per press in the simulator).
@@ -19,6 +19,8 @@ final class TVCardPresenter {
     }
 
     var alert: DownloadAlertItem?
+    /// A video to find a place for in the sidebar.
+    var sidebarVideo: SidebarEntry?
     var playlistPicker: PlaylistPickerRequest? {
         didSet { if playlistPicker != nil { isPickerOnScreen = true } }
     }
@@ -43,7 +45,7 @@ final class TVCardPresenter {
 }
 
 extension View {
-    /// Installs the shared card presenter and shows its alert and playlist picker.
+    /// Installs the shared card presenter and shows its alert, playlist picker and Add to Sidebar.
     func tvCardPresenter(_ presenter: TVCardPresenter, api: InnerTubeAPI) -> some View {
         @Bindable var presenter = presenter
         return
@@ -57,6 +59,16 @@ extension View {
                     mode: request.mode, video: request.video, sourcePlaylistId: request.sourcePlaylistId, api: api,
                     onFinished: { presenter.show($0) })
             }
+            .sheet(item: $presenter.sidebarVideo) { AddVideoToSidebarSheet(video: $0) }
+    }
+}
+
+private struct AddVideoToSidebarSheet: View {
+    let video: SidebarEntry
+    @Environment(SettingsStore.self) private var store
+
+    var body: some View {
+        AddToLayoutSheet(source: video, layout: store.settings.tvSidebarLayout)
     }
 }
 

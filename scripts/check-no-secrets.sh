@@ -17,7 +17,10 @@ leaks=(
   '"[A-Za-z0-9_%=-]{60,}"( *[,}]|$)'
 )
 for pattern in "${leaks[@]}"; do
-  if grep -rnoE "$pattern" "$fixtures" | cut -c1-160 | head -5 | grep . ; then
+  # Not piped into head: cut short, grep fails, and with pipefail that reads as nothing found.
+  found=$(grep -rnoE "$pattern" "$fixtures" | cut -c1-160 || true)
+  if [[ -n "$found" ]]; then
+    head -5 <<<"$found"
     echo "ERROR: a fixture holds something its cleaning should have removed ($pattern)" >&2; exit 1
   fi
 done

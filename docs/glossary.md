@@ -12,28 +12,27 @@ Naming a new module after a concept not listed here requires adding the term in 
 - **Feed / Feed row / Continuation** — a screen section (Home, Subscriptions, Search results, …)
   is a *feed*; a horizontal group within it is a *row*; the pagination token to fetch more of a
   feed is a *continuation*.
-- **Feed filter** — which videos a feed leaves out (`FeedFilter`), from Settings › Home & Feeds;
+- **Top Shelf** — the area above the top row of the Apple TV's Home Screen. The app leaves it a
+  snapshot of the Home rows its `TopShelfLayout` chooses (`TopShelfSnapshot`), which the extension `TopShelf` shows.
+- **Feed filter** — which videos a feed leaves out (`FeedFilter`), from Settings › Feeds;
   every feed filters through it.
 - **Stream source / Stream method** — one way of resolving a playable stream for a video: an HLS
   manifest, a DASH composition of separate video and audio streams, or a progressive (muxed) file.
   *Rejected*: "playback method", "fallback path" — both blur the distinction between a method and
   the cascade that orders them.
 - **Client profile** — one InnerTube client identity (`InnerTubeClients`, sent as a
-  `ClientProfile`), each with its own host, API key, headers and sign-in rule: WEB (signed-out
-  feeds, search, channels), TVHTML5 (every signed-in request), iOS, VisionOS, AndroidVR and
-  Android (stream requests), and TVHTML5 with a Samsung TV identity (the signed-in stream
-  request used after a network block). A load asks iOS first; an iOS answer without stream URLs
-  goes to VisionOS at once. When the answer doesn't play, the fallback cascade
-  (`FallbackCascade.sources`) asks VisionOS, AndroidVR, iOS, then Android's progressive file.
-  MWEB and WebSafari only lend their browser user agents: MWEB's for the WebM route's file
-  requests, WebSafari's for the watch page that sets up the VisionOS session and for the CDN
-  readiness checks.
+  `ClientProfile`), each with its own host, API key, headers and sign-in rule. Signed-in requests
+  use TVHTML5, signed-out feeds, search and channels WEB.
+- **SABR stream** — YouTube's own way of streaming, with a request per segment instead of an address per file
+  (`SABRStream`). Every video starts with it; the other stream sources are the backup.
+- **Fallback cascade** — the order in which other clients are asked for a stream when the first
+  answer doesn't play (`FallbackCascade`).
 - **AVPlayer path** — how every video plays: resolve a raw stream URL and hand it to AVPlayer,
   shown in AVKit's native tvOS player.
 - **Playback session** — the state of one load of a video (`PlaybackSession`): its generation,
   answers, stream, menus, position and running work. The next load replaces it whole.
 - **Playback route** — what plays the current video (`PlaybackRoute`): the load's own answer, a
-  stream attempt, or a route used after a network block. Set when its item starts.
+  stream attempt, or one of the AV1 and VP9 routes. Set when its item starts.
 - **Stream route** — a way to play an answer (`StreamRoute`): it prepares the item and whatever serves it
   as a *prepared stream* (`PreparedStream`), which the player then installs.
 - **Stream plan** — which stream routes are tried for an answer, best first, and why others are left
@@ -51,6 +50,8 @@ Naming a new module after a concept not listed here requires adding the term in 
   `SponsorBlockDecisionEngine.decide` returns for a given playback position (skip / show toast /
   do nothing).
 - **DeArrow branding** — community-submitted alternative titles/thumbnails from the DeArrow API.
+- **AI channels** — the channels on the community list AiSList (`AIChannelStore`), which publish
+  AI-generated videos; Hide AI Channels leaves them out of what YouTube suggests.
 - **Local subscription** — a followed channel that doesn't require Google sign-in (as opposed to
   a YouTube-account subscription).
 - **Quality (ABR hint, cap, override)** — *ABR hint* nudges adaptive bitrate selection; a *cap*

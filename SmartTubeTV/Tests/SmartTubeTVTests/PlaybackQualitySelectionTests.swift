@@ -264,14 +264,6 @@ struct PlaybackQualitySelectionTests {
         }
     }
 
-    /// ABR auto-quality: in Auto the composition cap is the display's height, at least 1080p
-    /// (2160 when no window scene is connected, as in the unit-test host).
-    @Test func autoQuality_displayMaxVideoHeight_atLeast1080p() {
-        #expect(
-            PlaybackViewModel.displayMaxVideoHeight() >= 1080,
-            "Auto-quality display cap must be at least 1080p to allow HD HLS variants")
-    }
-
     @Test func abrHints_explicitQuality_usesCappedHeight() {
         let preferredQuality = AppSettings.VideoQuality.q720
         guard let maxH = preferredQuality.maxHeight else {

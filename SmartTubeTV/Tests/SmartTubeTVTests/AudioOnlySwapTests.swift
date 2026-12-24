@@ -86,7 +86,7 @@ extension CurrentQueueStoreSharedSuites {
         func turningOffBeforeNextLoadChangesNothing() async throws {
             let vm = PlaybackFixtures.player(api: FakePlaybackAPI())
             vm.currentVideo = first
-            vm.route = PlaybackRoute(.webM(hdr: false))
+            vm.route = PlaybackRoute(.webM(hdr: false, tvSignIn: .networkBlock))
             vm.route?.audioOnly = true
             vm.session.videoItemBeforeAudioOnly = AVPlayerItem(url: try PlaybackFixtures.localAudioFile(seconds: 1))
             vm.isAudioOnlyMode = true
@@ -103,7 +103,7 @@ extension CurrentQueueStoreSharedSuites {
         func turningOffRestoresVideoItem() async throws {
             let api = FakePlaybackAPI()
             let (vm, swap) = try await playerSwappingToAudio(api: api)
-            vm.route = PlaybackRoute(.webM(hdr: false))
+            vm.route = PlaybackRoute(.webM(hdr: false, tvSignIn: .networkBlock))
             let videoItem = AVPlayerItem(url: try PlaybackFixtures.localAudioFile(seconds: 1))
             vm.player.replaceCurrentItem(with: videoItem)
             await api.release("AndroidVR \(first.id)")
@@ -114,7 +114,7 @@ extension CurrentQueueStoreSharedSuites {
             for _ in 0..<10_000 where vm.player.currentItem !== videoItem { await Task.yield() }
 
             #expect(vm.player.currentItem === videoItem)
-            #expect(vm.route?.stream == .webM(hdr: false))
+            #expect(vm.route?.stream == .webM(hdr: false, tvSignIn: .networkBlock))
         }
 
         @Test("The stream named in the logs is the audio file's while it plays, then the video's again")

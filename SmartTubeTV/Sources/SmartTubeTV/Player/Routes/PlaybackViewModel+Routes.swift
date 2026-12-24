@@ -7,35 +7,42 @@ private let playerLog = AppLogger(category: "Player")
 
 extension PlaybackViewModel {
     var routeContext: RouteContext {
-        RouteContext(settings: settings, environment: environment, preloadCache: preloadCache)
+        RouteContext(api: api, settings: settings, environment: environment, preloadCache: preloadCache)
     }
 
-    /// Plays the first stream of `plan` that works: true once it plays.
-    func play(_ plan: StreamPlan, for load: PlaybackSession) async -> Bool {
+    /// Plays the first stream of `plan` that works, and returns once it plays.
+    func play(_ plan: StreamPlan, for load: PlaybackSession) async -> StreamResult {
         for reason in plan.leftOut { load.logStep("left out — \(reason)") }
+        var failure = StreamResult.fails
         for route in plan.routes {
-            guard !Task.isCancelled else { return false }
-            if await play(route, for: load) { return true }
+            guard !Task.isCancelled else { return .fails }
+            switch await play(route, for: load) {
+            case .plays: return .plays
+            case .staysSilent: failure = .staysSilent
+            case .fails: break
+            }
         }
-        return false
+        return failure
     }
-
-    var decodesAV1: Bool { environment.decoders.av1() && !Self.forcesWebMRemux }
 
     /// What the choice of a stream for the load depends on.
     func planConditions(for load: PlaybackSession) -> StreamPlan.Conditions {
-        let maximumHeight = load.quality.effectiveQuality(preferred: settings.preferredQuality).maxHeight
+        let maximumHeight = environment.maximumHeight(
+            for: load.quality.effectiveQuality(preferred: settings.preferredQuality))
         return StreamPlan.Conditions(
             maximumHeight: maximumHeight,
-            compositionHeight: maximumHeight ?? Self.displayMaxVideoHeight(),
-            allowsHDR: AVPlayer.eligibleForHDRPlayback,
-            decodesAV1: decodesAV1,
-            minimumUHDHeight: load.signedInWithoutHLS ? 0 : 1081)
+            compositionHeight: maximumHeight ?? environment.displayHeight(),
+            allowsHDR: environment.allowsHDR(),
+            codecs: environment.codecs,
+            minimumUHDHeight: load.signedInWithoutHLS ? 0 : 1081,
+            audioChannels: audioChannels,
+            audioLanguage: settings.preferredAudioLanguage)
     }
 
-    /// Plays `route`'s stream for the load: true once it plays and the load's second phase has begun.
-    func play(_ route: any StreamRoute, for load: PlaybackSession) async -> Bool {
+    /// Plays `route`'s stream for the load; returns once it plays and the load's second phase has begun.
+    func play(_ route: any StreamRoute, for load: PlaybackSession) async -> StreamResult {
         let label = route.route.description
+        var failure = StreamResult.fails
         do {
             let stream = try await route.prepare(for: load, in: routeContext)
             let resumePosition = load.savedPositionToRestore
@@ -44,12 +51,13 @@ extension PlaybackViewModel {
             switch outcome {
             case .ready:
                 loadedItemBecameReady(stream.item, for: load, label: label)
-                guard await didStartPlayback(stream.item, for: load, info: stream.info, route: stream.route) else {
-                    return false
-                }
-                startQualityPrefetch(for: load, info: stream.info)
-                return true
+                guard
+                    await didStartPlayback(
+                        stream.item, for: load, info: stream.info, route: stream.route, resumingAt: resumePosition)
+                else { return .fails }
+                return .plays
             case .failed, .timedOut:
+                if case .timedOut = outcome { failure = .staysSilent }
                 logFailure(outcome, label: label, in: load)
                 load.stream = nil
                 show(before, in: load)
@@ -62,11 +70,12 @@ extension PlaybackViewModel {
             if stream.startsAtResumePosition { load.savedPositionToRestore = resumePosition }
         } catch {
             // A cancelled request's error says nothing about the stream.
-            guard !Task.isCancelled else { return false }
+            guard !Task.isCancelled else { return .fails }
+            if (error as? URLError)?.code == .timedOut { failure = .staysSilent }
             let isExpected = error is StreamUnavailable
             load.logStep("\(isExpected ? "⚠️" : "❌") [\(label)] \(error)", failed: !isExpected)
         }
-        return false
+        return failure
     }
 
     /// Has the load show `stream`, whose item the player gets: its answer, captions and quality menu.

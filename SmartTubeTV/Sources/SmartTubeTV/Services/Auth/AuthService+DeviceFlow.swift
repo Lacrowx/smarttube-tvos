@@ -52,6 +52,7 @@ extension AuthService {
         pollImmediately: Bool = false
     ) async {
         authLog.notice("Starting poll loop (interval \(Int(interval))s, immediate=\(pollImmediately))")
+        let account = accountGeneration
         var interval = interval
         var skipInitialSleep = pollImmediately
         while !Task.isCancelled {
@@ -86,7 +87,8 @@ extension AuthService {
                 continue
             } catch {
                 authLog.error("❌ Poll error: \(String(describing: error))")
-                if isSignedIn { return }
+                // Another poll signed in meanwhile.
+                if accountGeneration != account { return }
                 self.error = error
                 pendingActivation = nil
                 pollTask = nil
@@ -138,6 +140,8 @@ extension AuthService {
 
         guard (200..<300).contains(statusCode) else { throw AuthError.tokenExchangeFailed }
 
+        // Signing in again: a refresh of the old sign-in still under way would replace this one.
+        endSession()
         accessToken = json["access_token"] as? String
         if let r = json["refresh_token"] as? String { refreshToken = r }
         if let exp = json["expires_in"] as? TimeInterval {

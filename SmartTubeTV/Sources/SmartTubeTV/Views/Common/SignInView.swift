@@ -11,8 +11,9 @@ public struct SignInView: View {
     @Environment(AuthService.self) private var auth
     @Environment(\.dismiss) private var dismiss
     @State private var showError = false
-    /// The activation code takes focus once it's shown: it is the screen's one focusable view.
+    /// Without a button on the screen, the activation code takes focus once it's shown.
     @FocusState private var codeFocused: Bool
+    @State private var devicePrompt = DevicePrompt()
 
     public init() {}
 
@@ -29,6 +30,8 @@ public struct SignInView: View {
                 tvLoadingView
             }
         }
+        // A sheet is as large as its content, which is the spinner first.
+        .frame(width: 1560, height: 860)
         .alert("Sign-In Failed", isPresented: $showError, presenting: auth.error) { _ in
             Button("Try Again") { Task { await auth.beginSignIn() } }
             // The failed sign-in left no code to show, only a spinner with nothing to press.
@@ -43,9 +46,15 @@ public struct SignInView: View {
             if hasError == 1 { showError = true }
         }
         .task { await auth.beginSignIn() }
-        .onDisappear { if !auth.isSignedIn { auth.cancelSignIn() } }
-        .onChange(of: auth.isSignedIn) { _, signedIn in
-            if signedIn { dismiss() }
+        .onDisappear { auth.cancelSignIn() }
+        // Not `isSignedIn`, which stays true for a user who signs in again.
+        .onChange(of: auth.accountGeneration) {
+            if auth.isSignedIn {
+                dismiss()
+            } else {
+                // The old sign-in ended meanwhile, and the code with it.
+                Task { await auth.beginSignIn() }
+            }
         }
         .onChange(of: auth.pendingActivation?.userCode) { _, code in
             if code != nil { codeFocused = true }
@@ -62,21 +71,27 @@ public struct SignInView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var activationHeading: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: AppSymbol.tvMediabox)
+                .font(.system(size: 56))
+
+            Text("Sign in to SmartTube")
+                .font(.largeTitle).fontWeight(.bold)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+
+            Text("On any device, open the link below and enter the code.")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func tvActivationView(info: AuthService.ActivationInfo) -> some View {
         HStack(alignment: .center, spacing: 80) {
             VStack(alignment: .leading, spacing: 32) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Image(systemName: AppSymbol.tvMediabox)
-                        .font(.system(size: 56))
-                        .foregroundStyle(.tint)
-
-                    Text("Sign in to SmartTube")
-                        .font(.largeTitle).fontWeight(.bold)
-
-                    Text("On any device, open the link below and enter the code.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                }
+                activationHeading
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Go to:")
@@ -84,7 +99,6 @@ public struct SignInView: View {
                         .foregroundStyle(.secondary)
                     Text(info.verificationURL.absoluteString)
                         .font(.title3).fontWeight(.semibold)
-                        .foregroundStyle(.tint)
                 }
 
                 Text(info.userCode)
@@ -93,7 +107,7 @@ public struct SignInView: View {
                     .padding(.vertical, 20)
                     .padding(.horizontal, 32)
                     .focusPlatter(isFocused: codeFocused)
-                    .focusable()
+                    .focusable(!DevicePrompt.isAvailable)
                     .focused($codeFocused)
                     .accessibilityIdentifier("signIn.userCode")
 
@@ -111,29 +125,29 @@ public struct SignInView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(spacing: 16) {
-                QRCodePlate(content: activationQRURL(info: info))
+                QRCodePlate(content: info.approvalURL.absoluteString)
 
                 Text("Scan to open activation page")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+
+                if DevicePrompt.isAvailable {
+                    Button("Sign in with iPhone or iPad") { devicePrompt.open(info.approvalURL) }
+                        .padding(.top, 32)
+
+                    Text(
+                        "Close the page on your device when you're done. Your Apple TV then says that signing in failed, but you're signed in."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 600)
+                }
             }
         }
         .padding(60)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-
-    // MARK: - Activation code screen
-
-    /// Google's verification URL that pre-fills the code: https://www.google.com/device?user_code=XXXX-XXXX
-    private func activationQRURL(info: AuthService.ActivationInfo) -> String {
-        guard var components = URLComponents(url: info.verificationURL, resolvingAgainstBaseURL: false) else {
-            return info.verificationURL.absoluteString
-        }
-        let existing = components.queryItems ?? []
-        components.queryItems = existing + [URLQueryItem(name: "user_code", value: info.userCode)]
-        return components.url?.absoluteString ?? info.verificationURL.absoluteString
-    }
-
 }
 
 // MARK: - QRCodePlate

@@ -64,6 +64,7 @@ struct TileRenderer {
             isShort: isShort(id: id),
             watchProgress: overlays.watchProgress,
             setVideoId: setVideoId,
+            badges: details.compactMap { $0["badge", "metadataBadgeRenderer", "label"].string },
             feedbackPanel: tile.object.flatMap(FeedbackPanelRef.parse(fromTile:))
         )
     }
@@ -92,8 +93,9 @@ struct TileRenderer {
     // MARK: - The channel
 
     /// The tile's channel: in its watchEndpoint, else the "Go to channel" item of its long-press menu,
-    /// else the @handle in that menu's subtitle ("ChannelName • @handle"). The TV home feed's tiles
-    /// have none of them, only a panel to load (`FeedbackPanelRef`, `VideoChannelStore`).
+    /// else the page its name opens (related videos), else the @handle in that menu's subtitle
+    /// ("ChannelName • @handle"). The TV home feed's tiles have none of them, only a panel to load
+    /// (`FeedbackPanelRef`, `VideoChannelStore`).
     var channelId: String? {
         if let id = watchEndpoint["channelId"].string ?? tile["onSelectCommand"].browseId { return id }
         let menuItems = showMenu["menu", "menuRenderer", "items"].list
@@ -102,6 +104,7 @@ struct TileRenderer {
         }).first {
             return id
         }
+        if let id = channelLine.bylineChannelId { return id }
         guard let subtitle = menuSubtitle, let at = subtitle.lastIndex(of: "@")
         else { return nil }
         return subtitle[at...].components(separatedBy: .whitespacesAndNewlines).first

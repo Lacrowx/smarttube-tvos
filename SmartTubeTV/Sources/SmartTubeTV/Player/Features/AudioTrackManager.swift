@@ -26,6 +26,8 @@ final class AudioTrackManager {
     // AVMediaSelectionGroup is not Sendable — keep nonisolated(unsafe) on MainActor class
     @ObservationIgnored nonisolated(unsafe) var audioSelectionGroup: AVMediaSelectionGroup?
     @ObservationIgnored var audioOptionsByID: [String: AVMediaSelectionOption] = [:]
+    /// Finds the tracks of the current item and picks one.
+    @ObservationIgnored private(set) var tracksTask: Task<Void, Never>?
 
     /// Called when the user selects a language track via the YT-EXT-AUDIO-CONTENT-ID path
     /// (YouTube HLS with per-language variant streams, not #EXT-X-MEDIA groups).
@@ -46,7 +48,7 @@ final class AudioTrackManager {
     // MARK: - Interface
 
     /// Switches to `track`, or resets to the HLS default when `nil`.
-    /// Applies to the current video only: every video starts in its original language.
+    /// Applies to the current video only: every video starts in the language from Settings.
     /// For the YT-EXT-AUDIO-CONTENT-ID HLS path (no audioSelectionGroup), fires
     /// onHLSLanguageChange so the caller can reload the AVPlayerItem with the right language.
     func selectAudioTrack(_ track: AudioTrack?) {
@@ -67,7 +69,7 @@ final class AudioTrackManager {
     /// Loads alternate audio renditions from the HLS manifest of `item` and auto-applies
     /// the user's saved language preference.
     func loadAudioTracks(from item: AVPlayerItem) {
-        Task { [weak self] in
+        tracksTask = Task { [weak self] in
             guard let self else { return }
             let asset = item.asset
             // A single-track variant manifest still needs its track applied: !isEmpty, not count > 1.

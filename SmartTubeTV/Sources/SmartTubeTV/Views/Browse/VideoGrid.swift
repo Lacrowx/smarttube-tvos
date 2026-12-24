@@ -34,12 +34,10 @@ struct VideoGrid: View {
     let onSelect: (Video) -> Void
     var onNearEnd: (() -> Void)?
 
-    @Environment(SettingsStore.self) private var store
-
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             VideoGridLines(
-                videos: videos, kind: kind, compact: store.settings.compactThumbnails, onSelect: onSelect,
+                videos: videos, kind: kind, onSelect: onSelect,
                 onNearEnd: onNearEnd)
         }
         .padding(.vertical, 8)
@@ -48,31 +46,31 @@ struct VideoGrid: View {
 }
 
 /// The grid's lines, without a stack of their own. `lineSpacing` goes below each line (a stack
-/// with spacing of its own passes 0), `horizontalPadding` on both sides of it (`nil`: the
+/// with spacing of its own passes 0; `nil`: as between cards), `horizontalPadding` on both sides of it (`nil`: the
 /// system's padding).
 struct VideoGridLines: View {
     let videos: [Video]
     var kind: VideoCardKind = .video()
-    /// Settings › Compact Thumbnails: a list of small video cards, one to a line.
-    var compact = false
-    var lineSpacing: CGFloat = videoGridRowSpacing
+    /// Medium cards on a line; `nil`: the kind's own number.
+    var columns: Int?
+    var lineSpacing: CGFloat?
     var horizontalPadding: CGFloat? = 0
     let onSelect: (Video) -> Void
     var onNearEnd: (() -> Void)?
 
     @Environment(SettingsStore.self) private var store
+    @Environment(\.cardSize) private var cardSize
     @State private var actions = VideoGridActions()
 
     var body: some View {
-        let compact = compact && kind != .shorts
         let thumbnails = ThumbnailOptions(store.settings)
-        let columns = compact ? 1 : kind.columns
+        let columns = cardSize.columns(columns ?? kind.columns)
         actions.update(onSelect: onSelect, onNearEnd: onNearEnd)
         return ForEach(Array(stride(from: 0, to: videos.count, by: columns)), id: \.self) { start in
             VideoGridLine(
                 videos: Array(videos[start..<min(start + columns, videos.count)]),
-                kind: kind, compact: compact, thumbnails: thumbnails, columns: columns,
-                spacing: compact ? 0 : lineSpacing,
+                kind: kind, thumbnails: thumbnails, columns: columns,
+                spacing: lineSpacing ?? cardSize.spacing,
                 horizontalPadding: horizontalPadding,
                 isNearEnd: VideoPaging.isNearEnd(lineStart: start, itemCount: videos.count, columns: columns),
                 actions: actions
@@ -99,16 +97,19 @@ final class VideoGridActions {
 private struct VideoGridLine: View, Equatable {
     let videos: [Video]
     let kind: VideoCardKind
-    let compact: Bool
     let thumbnails: ThumbnailOptions
     let columns: Int
     let spacing: CGFloat
     let horizontalPadding: CGFloat?
     let isNearEnd: Bool
     let actions: VideoGridActions
+    @Environment(\.cardSize) private var cardSize
+
+    /// A card's width with three to a line, for its thumbnail.
+    private static let wideCardWidth: CGFloat = 560
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.videos == rhs.videos && lhs.kind == rhs.kind && lhs.compact == rhs.compact
+        lhs.videos == rhs.videos && lhs.kind == rhs.kind
             && lhs.thumbnails == rhs.thumbnails
             && lhs.columns == rhs.columns && lhs.spacing == rhs.spacing
             && lhs.horizontalPadding == rhs.horizontalPadding && lhs.isNearEnd == rhs.isNearEnd
@@ -132,32 +133,20 @@ private struct VideoGridLine: View, Equatable {
     }
 
     @ViewBuilder private var content: some View {
-        if compact {
-            VStack(spacing: 0) {
-                ForEach(videos, id: \.gridID) { video in
-                    VideoCardView(
-                        video: video, compact: true, currentPlaylistId: playlistId, thumbnails: thumbnails,
-                        onSelect: { actions.onSelect(video) }
-                    )
-                    .padding(.horizontal)
-                    .padding(.vertical, 6)
-                    .accessibilityIdentifier(AccessibilityID.videoCard(video.id))
-                    Divider().padding(.horizontal)
-                }
-            }
-        } else if kind == .shorts {
-            HStack(alignment: .top, spacing: TVHomeRowView.cardSpacing) {
+        if kind == .shorts {
+            HStack(alignment: .top, spacing: cardSize.spacing) {
                 ForEach(videos, id: \.gridID) { video in
                     ShortsCardView(video: video, deArrow: thumbnails.deArrow, onTap: { actions.onSelect(video) })
-                        .frame(width: TVHomeRowView.shortsCardWidth)
+                        .frame(width: cardSize.shortsGridWidth)
                         .accessibilityIdentifier(AccessibilityID.shortsCard(video.id))
                 }
             }
         } else {
-            HStack(alignment: .top, spacing: videoGridRowSpacing) {
+            HStack(alignment: .top, spacing: cardSize.spacing) {
                 ForEach(videos, id: \.gridID) { video in
                     VideoCardView(
-                        video: video, compact: false, currentPlaylistId: playlistId, thumbnails: thumbnails,
+                        video: video, currentPlaylistId: playlistId, thumbnails: thumbnails,
+                        width: columns < kind.columns ? Self.wideCardWidth : VideoCardView.standardWidth,
                         onSelect: { actions.onSelect(video) }
                     )
                     .frame(maxWidth: .infinity)

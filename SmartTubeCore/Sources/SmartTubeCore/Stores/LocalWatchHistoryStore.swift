@@ -88,6 +88,6 @@ extension Video {
         Video(
             id: id, title: title, channelTitle: channelTitle,
             channelId: channelId, thumbnailURL: thumbnailURL,
-            duration: duration, isLive: isLive, isShort: isShort)
+            duration: duration, isLive: isLive, isShort: isShort, badges: badges)
     }
 }

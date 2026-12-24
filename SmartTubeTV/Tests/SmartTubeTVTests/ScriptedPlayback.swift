@@ -147,10 +147,20 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
     private let lock = NSLock()
     private var answers: [URL: (status: Int, body: Data)] = [:]
     private var received: [Request] = []
+    private var receivedOverIPv4: [URLRequest] = []
+    private var timeout: TimeInterval?
+    private var breaksOff = false
 
     var requests: [Request] { lock.withLock { received } }
+    var requestsOverIPv4: [URLRequest] { lock.withLock { receivedOverIPv4 } }
+
+    /// How long the last streamed request may take.
+    var lastTimeout: TimeInterval? { lock.withLock { timeout } }
 
     func answer(_ url: URL, status: Int, with body: Data) { lock.withLock { answers[url] = (status, body) } }
+
+    /// The next streamed body loses its connection halfway.
+    func breakOffNext() { lock.withLock { breaksOff = true } }
 
     func data(for request: URLRequest, over connections: MediaConnections) async throws -> (Data, URLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
@@ -162,6 +172,46 @@ final class ScriptedMediaHTTP: MediaHTTP, @unchecked Sendable {
             throw URLError(.badServerResponse)
         }
         return (body, response)
+    }
+
+    func renewSABRConnection(overIPv4: Bool) {}
+
+    /// Sends the body, or the part of it the request asks for, in two pieces.
+    func stream(_ request: URLRequest, overIPv4: Bool) async throws -> StreamedResponse {
+        guard let url = request.url else { throw URLError(.badURL) }
+        lock.withLock {
+            timeout = request.timeoutInterval
+            if overIPv4 { receivedOverIPv4.append(request) }
+            let range = request.value(forHTTPHeaderField: "Range")
+            received.append(Request(url: url, range: range, connections: overIPv4 ? .ipv4 : .shared))
+        }
+        await gate.pass(url.absoluteString)
+        var (status, body) = lock.withLock { answers[url] } ?? (404, Data())
+        let type = ["mp4": "video/mp4", "m4a": "audio/mp4"][url.pathExtension] ?? "video/mp2t"
+        var fields = ["Content-Type": type, "Accept-Ranges": "bytes"]
+        if case .partial(let range) = ByteRange.resolve(
+            request.value(forHTTPHeaderField: "Range"), length: body.count)
+        {
+            fields["Content-Range"] = "bytes \(range.lowerBound)-\(range.upperBound)/\(body.count)"
+            body = Data(body[range])
+        }
+        fields["Content-Length"] = "\(body.count)"
+        guard let head = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: fields) else {
+            throw URLError(.badServerResponse)
+        }
+        let half = body.count / 2
+        let breaksOff = lock.withLock {
+            defer { self.breaksOff = false }
+            return self.breaksOff
+        }
+        return StreamedResponse(
+            head: head,
+            body: AsyncThrowingStream { pieces in
+                pieces.yield(body.prefix(half))
+                if breaksOff { return pieces.finish(throwing: URLError(.networkConnectionLost)) }
+                pieces.yield(body.suffix(from: body.startIndex + half))
+                pieces.finish()
+            })
     }
 }
 
@@ -205,21 +255,30 @@ final class ScriptedPlayer {
 
     /// - Parameters:
     ///   - items: what becomes of the items, in the order they are put in the player.
-    ///   - decoding: the codecs this device decodes besides H.264; the first is the Video Codec setting.
+    ///   - decoding: the codecs this device decodes besides H.264.
     ///   - passing: the waits that pass at once; by default the deadline of an item's status.
+    ///   - audioChannels: how many channels the audio output plays.
+    ///   - allowsHDR: whether the TV shows HDR.
+    ///   - displayHeight: the lines of the TV's picture.
+    ///   - displaySwitch: whether the TV still switches its mode.
+    ///   - http: what answers instead of the player's own `http`.
     init(
-        items: [ScriptedItemStatuses.Outcome], decoding: [AppSettings.TVVideoCodec] = [],
-        passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout]
+        items: [ScriptedItemStatuses.Outcome], decoding: [VideoCodec] = [],
+        passing: Set<Duration> = [PlaybackTuning.itemStatusTimeout], audioChannels: Int = 2,
+        allowsHDR: Bool = false, displayHeight: Int = 2160,
+        displaySwitch: DisplaySwitch = DisplaySwitch(isPending: { _ in false }),
+        http: (any MediaHTTP)? = nil
     ) {
         statuses = ScriptedItemStatuses(items)
         clock = ScriptedClock(passing: passing)
         vm = PlaybackFixtures.player(
             api: api, cache: cache,
             environment: PlaybackEnvironment(
-                itemStatuses: statuses, clock: clock.clock, http: http,
+                itemStatuses: statuses, clock: clock.clock, http: http ?? self.http,
                 decoders: VideoDecoders(vp9: { decoding.contains(.vp9) }, av1: { decoding.contains(.av1) }),
-                tracks: tracks))
-        vm.settings.tvVideoCodec = decoding.first ?? .h264
+                tracks: tracks, audioOutput: AudioOutput(channels: { audioChannels }), allowsHDR: { allowsHDR },
+                displayHeight: { displayHeight }, displaySwitch: displaySwitch,
+                playerScript: { ScriptedMedia.playerScript }))
         vm.player.isMuted = true
     }
 
@@ -264,6 +323,9 @@ enum ScriptedMedia {
         return url
     }
 
+    nonisolated static let playerScript = YouTubePlayerScript(
+        version: "scripted", variant: .main, signatureTimestamp: 20437, source: "")
+
     static func remote(_ path: String) throws -> URL { try #require(URL(string: "https://example.invalid/\(path)")) }
 
     static func video(_ height: Int, codec: String, url: URL) -> VideoFormat {
@@ -278,6 +340,13 @@ enum ScriptedMedia {
     static func audio(url: URL) -> VideoFormat {
         VideoFormat(
             label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"mp4a.40.2\"", url: url)
+    }
+
+    /// Dolby Digital Plus 5.1, as the TV sign-in's answer lists a video's surround sound.
+    static func surroundAudio(url: URL) -> VideoFormat {
+        VideoFormat(
+            label: "audio", width: 0, height: 0, fps: 0, mimeType: "audio/mp4; codecs=\"ec-3\"", url: url,
+            bitrate: 384_000, audioChannels: 6)
     }
 
     static func answer(
@@ -314,7 +383,7 @@ extension ScriptedPlayer {
         #expect(vm.availableFormats.isEmpty, sourceLocation: sourceLocation)
         #expect(vm.hlsVariantURLs.isEmpty, sourceLocation: sourceLocation)
         #expect(vm.session.savedPositionToRestore == nil, sourceLocation: sourceLocation)
-        #expect(vm.av1PlaylistLoader == nil && vm.webMRemuxServer == nil, sourceLocation: sourceLocation)
+        #expect(vm.trackServer == nil, sourceLocation: sourceLocation)
         #expect(!vm.isLoading, sourceLocation: sourceLocation)
     }
 }

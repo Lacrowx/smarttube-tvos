@@ -32,7 +32,8 @@ struct HomeFeedComposerTests {
     ) -> HomeFeedInput {
         HomeFeedInput(
             subscriptions: subscriptions, recommendations: recommendations, historyPickIDs: historyPickIDs,
-            history: history, shorts: shorts, playlists: playlists, isSignedIn: isSignedIn, enabledRows: enabledRows)
+            history: history, shorts: shorts, playlists: playlists, isSignedIn: isSignedIn,
+            rows: HomeRowKind.allCases.filter(enabledRows.contains).map(HomeRowSource.builtIn))
     }
 
     private func row(_ kind: HomeRowKind, in feed: HomeFeed) -> HomeRow? {
@@ -87,7 +88,7 @@ struct HomeFeedComposerTests {
 
     // MARK: - Rows
 
-    @Test("Rows appear in the fixed order, Recommended last, and empty rows are hidden")
+    @Test("Rows appear in their default order, Recommended last, and empty rows are hidden")
     func rowOrder() {
         let feed = HomeFeedComposer.compose(
             input(
@@ -97,6 +98,52 @@ struct HomeFeedComposerTests {
                 shorts: [video("x1", short: true)],
                 playlists: [PlaylistInfo(id: "PL1", title: "Mix")]))
         #expect(feed.rows.map(\.kind) == [.continueWatching, .subscriptions, .shorts, .playlists, .recommended])
+    }
+
+    @Test("Rows follow the viewer's order, and Recommended is only a grid as the last one")
+    func viewersRowOrder() {
+        var input = input(
+            subscriptions: (1...8).map { video("s\($0)", channel: "sub") },
+            recommendations: (1...8).map { video("r\($0)") })
+        input.rows = [.builtIn(.recommended), .builtIn(.subscriptions)]
+        let feed = HomeFeedComposer.compose(input)
+        #expect(feed.rows.map(\.kind) == [.recommended, .subscriptions])
+        #expect(feed.rows.map(\.isGrid) == [false, false])
+
+        input.rows.reverse()
+        #expect(HomeFeedComposer.compose(input).rows.map(\.isGrid) == [false, true])
+    }
+
+    @Test("Signed out, Recommended is the grid when only personal rows are below it")
+    func gridAbovePersonalRows() {
+        var input = input(recommendations: (1...8).map { video("r\($0)") }, isSignedIn: false)
+        input.rows = [.builtIn(.recommended), .builtIn(.playlists)]
+        #expect(HomeFeedComposer.compose(input).rows.map(\.isGrid) == [true])
+    }
+
+    @Test("Recommended above Subscriptions doesn't take its uploads")
+    func recommendedOnTopLeavesUploads() {
+        let uploads = (1...8).map { video("s\($0)", channel: "sub") }
+        var input = input(subscriptions: uploads, recommendations: uploads + [video("r1"), video("r2")])
+        input.showFeatured = false
+        input.rows = [.builtIn(.recommended), .builtIn(.subscriptions)]
+        let feed = HomeFeedComposer.compose(input)
+        #expect(row(.recommended, in: feed)?.videos.map(\.id) == ["r1", "r2"])
+        #expect(row(.subscriptions, in: feed)?.videos.count == 8)
+    }
+
+    @Test("The viewer's own row shows all its videos but a blocked channel's, also ones shown elsewhere")
+    func ownRowShowsEverything() {
+        let own = HomeRowSource.channel(id: "sub", title: "Sub")
+        let uploads = (1...8).map { video("s\($0)", channel: "sub") }
+        var input = input(subscriptions: uploads)
+        input.rows = [own, .builtIn(.subscriptions)]
+        input.ownRowVideos = [own.id: uploads + [video("b1", channel: "blocked")]]
+        input.filter = FeedFilter(blockedChannelIDs: ["blocked"])
+        let feed = HomeFeedComposer.compose(input)
+        #expect(feed.rows.map(\.source) == [own, .builtIn(.subscriptions)])
+        #expect(feed.rows[0].videos.map(\.id) == ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"])
+        #expect(feed.rows[1].videos.map(\.id) == ["s6", "s7", "s8"])
     }
 
     @Test("A video shows once: featured first, then the higher row")
@@ -170,6 +217,19 @@ struct HomeFeedComposerTests {
         #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == ["started"])
     }
 
+    @Test("A video started on this device isn't featured, although the feeds don't know it was", arguments: [0.5, 1])
+    func startedHereNotFeatured(progress: Double) {
+        let feed = HomeFeedComposer.compose(
+            input(
+                subscriptions: [video("s1", channel: "sub"), video("s2", channel: "sub")],
+                recommendations: [video("r1"), video("r2")],
+                history: [
+                    video("s1", progress: progress), video("r1", progress: progress), video("s2", progress: 0.01),
+                ]))
+        #expect(feed.featured.map(\.video.id) == ["s2", "r2"])
+        #expect(row(.continueWatching, in: feed)?.videos.map(\.id) == (progress == 1 ? nil : ["s1", "r1"]))
+    }
+
     private func recommended(_ id: String, daysOld: Double?) -> Video {
         var video = video(id)
         video.publishedAt = daysOld.map { Date(timeIntervalSinceNow: -$0 * 86_400) }
@@ -197,7 +257,7 @@ struct HomeFeedComposerTests {
         input.recommendedAge = .sevenDays
         #expect(row(.recommended, in: HomeFeedComposer.compose(input))?.videos.isEmpty == true)
 
-        input.enabledRows.remove(.recommended)
+        input.rows.removeAll { $0 == .builtIn(.recommended) }
         #expect(row(.recommended, in: HomeFeedComposer.compose(input)) == nil)
     }
 

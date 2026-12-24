@@ -74,27 +74,30 @@ public extension Array where Element == AudioTrack {
 extension String {
     /// Whether this language code is `base` in any region: "en-US" is "en", "fil" isn't "fi".
     func isLanguage(_ base: String) -> Bool { self == base || hasPrefix(base + "-") }
+
+    /// How well a track in this language suits the one wanted: 0 for another language, more for a
+    /// closer match. The original comes before a dub into another region's variant of its language.
+    func audioFit(for wanted: String, isOriginal: Bool) -> Int {
+        guard isLanguage(wanted.components(separatedBy: "-").first ?? wanted) else { return 0 }
+        if isOriginal { return 3 }
+        return self == wanted ? 2 : 1
+    }
 }
 
 public extension AudioTrack {
-    /// The track a video starts with. Every video starts in its original language. The Settings
-    /// language (`preferredLanguage`) is only a fallback for when no track is marked original;
-    /// then English, then the first track. The device language is deliberately not used: on a
-    /// German Apple TV it picked German AI dubs. Audio description tracks are never picked
-    /// automatically unless they are the only tracks.
+    /// The track a video starts with: in the language picked in Settings (`preferredLanguage`), else
+    /// the original, then English, then the first track. The device language is deliberately not
+    /// used: on a German Apple TV it picked German AI dubs. Audio description tracks are never
+    /// picked automatically unless they are the only tracks.
     static func autoSelect(from allTracks: [AudioTrack], preferredLanguage: String?) -> AudioTrack? {
         let regular = allTracks.filter { !$0.isAudioDescription }
         let tracks = regular.isEmpty ? allTracks : regular
-        if let original = tracks.first(where: \.isOriginal) { return original }
-        if let lang = preferredLanguage, lang != "original" {
-            let base = lang.components(separatedBy: "-").first ?? lang
-            if let match = tracks.first(where: { $0.languageCode == lang })
-                ?? tracks.first(where: { $0.languageCode.isLanguage(base) })
-            {
-                return match
-            }
+        if let preferredLanguage {
+            let fits = tracks.map { $0.languageCode.audioFit(for: preferredLanguage, isOriginal: $0.isOriginal) }
+            if let best = fits.max(), best > 0, let index = fits.firstIndex(of: best) { return tracks[index] }
         }
-        return tracks.first(where: { $0.languageCode.isLanguage("en") })
+        return tracks.first(where: \.isOriginal)
+            ?? tracks.first(where: { $0.languageCode.isLanguage("en") })
             ?? tracks.first
     }
 }

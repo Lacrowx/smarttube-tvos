@@ -9,6 +9,8 @@ struct AudioOnlyStream {
     let url: URL
     /// Serves a rendition of YouTube's HLS stream (the asset holds it weakly).
     let proxy: YTHLSProxyLoader?
+    /// Serves a file AVPlayer can't load itself.
+    var server: IPv4StreamServer?
 }
 
 // MARK: - Audio-Only Playback Mode
@@ -67,11 +69,29 @@ extension PlaybackViewModel {
             return
         }
 
+        // Which language to play is known once the video's tracks are.
+        await load.audio.tracksTask?.value
+        guard swapsToAudio(for: load) else { return }
+
+        // The local server has the sound as a stream of its own.
+        if let server = load.stream?.helper as? TrackServer,
+            let url = server.audioPlaylist(in: load.audio.selectedAudioTrack?.languageCode)
+        {
+            let stream = AudioOnlyStream(url: url, proxy: nil)
+            if await tryLoadAudio(
+                AVURLAsset(url: url), of: stream, for: load, seekTo: seekTime, liveToggle: liveToggle)
+            {
+                return
+            }
+            guard swapsToAudio(for: load) else { return }
+        }
+
         // Attempt 1: the playing HLS stream's audio rendition, which starts within seconds. The
         // adaptive audio file below takes about a minute per 20 minutes of video to open.
         if let hls = load.stream?.hls, let manifest = hls.servedPlaylist,
             let url = hlsAudioRenditionURL(in: manifest, for: load.audio.selectedAudioTrack),
-            let (asset, proxy) = hls.policy.makeAudioRenditionAsset(url: url)
+            let (asset, proxy) = hls.policy.makeAudioRenditionAsset(
+                url: url, segmentServer: load.stream?.ipv4Server)
         {
             let stream = AudioOnlyStream(url: url, proxy: proxy)
             if await tryLoadAudio(asset, of: stream, for: load, seekTo: seekTime, liveToggle: liveToggle) { return }
@@ -80,7 +100,7 @@ extension PlaybackViewModel {
         }
 
         // Attempt 2: iOS client URL (already in memory, zero extra network cost).
-        if let url = info.bestAdaptiveAudioURL {
+        if let url = audioOnlyURL(in: info) {
             let success = await tryLoadAudioURL(
                 url, userAgent: InnerTubeClients.iOS.userAgent, for: load, seekTo: seekTime, liveToggle: liveToggle)
             if success { return }
@@ -90,6 +110,10 @@ extension PlaybackViewModel {
 
         // Attempt 3: android_vr client — no PO Token required for unauthenticated users.
         await retryAudioOnlyWithAndroidVR(for: load, seekTo: seekTime, liveToggle: liveToggle)
+    }
+
+    private func audioOnlyURL(in info: PlayerInfo) -> URL? {
+        info.bestAdaptiveAudioFormat(upToChannels: 2, preferredLanguage: settings.preferredAudioLanguage)?.url
     }
 
     /// Whether the load's swap to audio may still go on: no other load came, and
@@ -104,9 +128,12 @@ extension PlaybackViewModel {
         _ url: URL, userAgent: String, for load: PlaybackSession, seekTo seekTime: TimeInterval = 0,
         liveToggle: Bool = false
     ) async -> Bool {
-        await tryLoadAudio(
-            AVURLAsset(url: url, options: StreamHeaders(userAgent: userAgent).assetOptions),
-            of: AudioOnlyStream(url: url, proxy: nil), for: load, seekTo: seekTime, liveToggle: liveToggle)
+        let headers = StreamHeaders(userAgent: userAgent)
+        let server = await routeContext.streamServer(for: url, headers: headers)
+        return await tryLoadAudio(
+            AVURLAsset(url: server?.address(of: url) ?? url, options: headers.assetOptions),
+            of: AudioOnlyStream(url: url, proxy: nil, server: server), for: load, seekTo: seekTime,
+            liveToggle: liveToggle)
     }
 
     /// Checks that `asset` plays and replaces the current player item with it. Returns `true` on success.
@@ -174,16 +201,19 @@ extension PlaybackViewModel {
     /// when it has none. An item replaced before it was ready still has to end the load and leave
     /// its fast-start quality.
     private func returnToVideo(of load: PlaybackSession, at time: TimeInterval) {
+        load.audioOnlyStream = nil
         guard let videoItem = load.videoItemBeforeAudioOnly,
             environment.itemStatuses.status(of: videoItem) != .failed
         else {
             if load.isLoading || load.playerInfo?.hlsURL == nil {
                 load.startsPaused = !load.isLoading && !load.isPlaying
                 load.savedPositionToRestore = time
-                reloadAfterPrimaryFailure(of: load, error: load.videoItemBeforeAudioOnly?.error)
+                load.run(.retry) { [route = load.route] in
+                    await self.reloadInPlace(for: load, trying: LoadStage.reload(after: route))
+                }
             } else {
                 let quality = load.quality.effectiveQuality(preferred: settings.preferredQuality)
-                reloadHLS(of: load, in: quality, upTo: quality.maxHeight, seekTo: time)
+                reloadHLS(of: load, in: quality, seekTo: time)
             }
             return
         }
@@ -213,7 +243,7 @@ extension PlaybackViewModel {
         } else {
             do {
                 let vrInfo = try await api.fetchPlayerInfo(videoId: load.video.id, client: .androidVR)
-                if let url = vrInfo.bestAdaptiveAudioURL, swapsToAudio(for: load) {
+                if let url = audioOnlyURL(in: vrInfo), swapsToAudio(for: load) {
                     let success = await tryLoadAudioURL(
                         url, userAgent: InnerTubeClients.AndroidVR.userAgent, for: load, seekTo: seekTime,
                         liveToggle: liveToggle)

@@ -13,20 +13,23 @@ private let playerLog = AppLogger(category: "Player")
 extension PlaybackViewModel {
     /// Starts playing `item`, the player's new item for the load from the answer `info` on
     /// `route`: records the route, swaps in the audio-only stream when that mode is on, watches
-    /// the playing item for stalls, sets the rate and starts the second loading phase (once per
+    /// the playing item for stalls, waits for the TV's mode switch, sets the rate and starts the second loading phase (once per
     /// load, with the data the load found prefetched). False once another load took the player
-    /// over during the audio-only swap: the route must then drop what it prepared.
+    /// over meanwhile: the route must then drop what it prepared.
+    /// - Parameter resumePosition: where the load resumes, if `item` has already taken that over.
     @discardableResult
     func didStartPlayback(
-        _ item: AVPlayerItem, for load: PlaybackSession, info: PlayerInfo, route: PlaybackRoute
+        _ item: AVPlayerItem, for load: PlaybackSession, info: PlayerInfo, route: PlaybackRoute,
+        resumingAt resumePosition: TimeInterval? = nil
     ) async -> Bool {
         load.route = route
         load.logStep("playing through \(route)")
         // Audio-only mode: replaces `item` with the audio stream; keeps it on any failure. The
-        // audio starts where the load resumes: the saved position `item` hasn't applied yet,
-        // else where `item` already is.
+        // audio starts where the load resumes: the saved position, else where `item` already is.
         load.isStarting = true
-        await loadAudioOnlyItemIfEnabled(for: load, seekTo: load.savedPositionToRestore ?? load.currentTime)
+        await loadAudioOnlyItemIfEnabled(
+            for: load, seekTo: resumePosition ?? load.savedPositionToRestore ?? load.currentTime)
+        if !load.startsPaused { await displaySwitchEnds(for: load) }
         load.isStarting = false
         // The audio stream took the position over; `item`, now replaced, never applies it.
         if load.route?.audioOnly == true { load.savedPositionToRestore = nil }
@@ -41,11 +44,14 @@ extension PlaybackViewModel {
             player.rate = Float(effectivePlaybackSpeed)
             load.isPlaying = true
         }
+        playingItem = player.currentItem
         updateNowPlayingInfo()
         // Only reschedule the auto-hide timer when controls are already visible: an
         // unconditional call would cancel a timer a tap during loading started.
         if controlsVisible { scheduleControlsHide() }
         launchPhase2(for: load, info: info)
+        noteBlockLosses(of: load)
+        recoverFromFailureBeforeStart()
         return true
     }
 

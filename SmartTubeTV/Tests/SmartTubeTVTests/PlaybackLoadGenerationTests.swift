@@ -126,8 +126,8 @@ extension CurrentQueueStoreSharedSuites {
             vm.session.savedPositionToRestore = 600
 
             await replaced.run(.retry) {
-                await vm.retryWith403Recovery(for: replaced, originalError: nil)
-                await vm.reloadInPlace(for: replaced, originalError: nil)
+                await vm.retryWith403Recovery(for: replaced)
+                await vm.reloadInPlace(for: replaced)
             }.value
 
             #expect(vm.session.savedPositionToRestore == 600)

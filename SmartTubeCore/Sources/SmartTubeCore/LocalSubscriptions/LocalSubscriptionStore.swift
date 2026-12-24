@@ -52,10 +52,16 @@ public actor LocalSubscriptionStore: UserDefaultsBackedStore {
 
     /// Follows a channel. Idempotent — following the same ID again is a no-op.
     public func follow(_ channel: LocalChannel) {
-        guard channels[channel.id] == nil else { return }
-        channels[channel.id] = channel
+        follow([channel])
+    }
+
+    /// Saves once; channels that are followed already stay as they are.
+    public func follow(_ newChannels: [LocalChannel]) {
+        let added = newChannels.filter { channels[$0.id] == nil }
+        guard !added.isEmpty else { return }
+        for channel in added { channels[channel.id] = channel }
         persist()
-        postChange(channelId: channel.id, followed: true)
+        for channel in added { postChange(channelId: channel.id, followed: true) }
     }
 
     /// Unfollows a channel by ID. No-op if the channel is not currently followed.

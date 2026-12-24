@@ -84,23 +84,24 @@ struct MediaParserEdgeCaseTests {
 
     @Test func unknownSizeClusterGivesNoFramesInsteadOfTrapping() {
         let cluster: [UInt8] = [0x1F, 0x43, 0xB6, 0x75, 0xFF, 0xE7, 0x81, 0x00] + simpleBlock([1, 2])
-        #expect(WebMIndex().frames(inClusters: cluster).isEmpty)
+        var reader = WebMFrameReader(timecodeScale: 1_000_000)
+        #expect(reader.frames(in: Data(cluster)).isEmpty)
     }
 
     @Test func truncatedLastClusterKeepsTheEarlierFrames() {
         let content: [UInt8] = [0xE7, 0x81, 0x00] + simpleBlock([1, 2])
         let whole: [UInt8] = [0x1F, 0x43, 0xB6, 0x75, 0x80 | UInt8(content.count)] + content
-        let frames = WebMIndex().frames(inClusters: whole + whole.dropLast(2))
+        var reader = WebMFrameReader(timecodeScale: 1_000_000)
+        let frames = reader.frames(in: Data(whole + whole.dropLast(2)))
         #expect(frames.map { Array($0.data) } == [[1, 2]])
     }
 
     @Test func outOfRangeNumbersDoNotTrap() {
-        var index = WebMIndex()
-        index.timecodeScale = UInt64.max
+        var reader = WebMFrameReader(timecodeScale: .max)
         // Cluster time and block offsets that overflow when scaled.
         let content: [UInt8] = [0xE7, 0x88] + [UInt8](repeating: 0xFF, count: 8) + simpleBlock([7])
         let cluster: [UInt8] = [0x1F, 0x43, 0xB6, 0x75, 0x80 | UInt8(content.count)] + content
-        _ = index.frames(inClusters: cluster)
+        _ = reader.frames(in: Data(cluster))
     }
 
     @Test func oversizedHeaderNumbersDoNotTrap() {

@@ -7,6 +7,9 @@ import SmartTubeCore
 // 480p although the internet is fine. AVPlayer keeps using that connection, even across
 // reloads, so this reloads the video from the other server its URLs name (`StreamHosts`),
 // but only once a test download from there has proved faster.
+//
+// A SABR stream needs no reload: its next segment comes over a new connection, and from the
+// other server when the new connection is slow as well.
 
 /// The current item's speed readings, and the reloads tried for its video.
 struct ConnectionWatch {
@@ -20,6 +23,8 @@ struct ConnectionWatch {
     var nextReading = Date.distantPast
     var attempts = 0
     var lastAttempt = Date.distantPast
+    /// A SABR stream already goes over a new connection, so the next remedy is the other server.
+    var hasNewConnection = false
 
     /// Whether a reading is due; starts over for a new item or video.
     mutating func isDue(item newItem: ObjectIdentifier, videoId newVideoId: String, now: Date) -> Bool {
@@ -40,18 +45,37 @@ extension PlaybackViewModel {
     /// Called on every time-observer tick: takes a speed reading when one is due and reloads
     /// the video when its connection got stuck.
     func watchConnectionSpeed(now: Date = Date()) {
-        // Only the VP9/AV1/H.264 streams up to 4K; not the local server, live streams or a pause.
-        guard isPlaying, route?.isLocallyServed != true,
-            route?.isAV1 == true || session.stream?.hls?.servedPlaylist != nil,
-            let video = currentVideo, playerInfo?.video.isLive != true, let item = player.currentItem,
+        guard isPlaying, watchesConnectionSpeed, let video = currentVideo, let item = player.currentItem,
             connectionWatch.isDue(item: ObjectIdentifier(item), videoId: video.id, now: now),
             let events = item.accessLog()?.events
         else { return }
+        let playingBitrate = events.last?.indicatedBitrate ?? 0
+        let transferred =
+            session.stream?.helper?.transferred
+            ?? Transferred(
+                bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
+                seconds: events.reduce(0) { $0 + max(0, $1.transferDuration) })
         let reading = ThroughputDropDetector.Reading(
-            bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
-            transferSeconds: events.reduce(0) { $0 + max(0, $1.transferDuration) },
-            playingBitrate: events.last?.indicatedBitrate ?? 0)
+            bytes: transferred.bytes, transferSeconds: transferred.seconds, playingBitrate: playingBitrate)
         recoverIfStuckSlow(after: reading, of: item, for: session, now: now)
+    }
+
+    /// Only the VP9/AV1/H.264 streams up to 4K, also those a local server passes on (as the bytes arrive, so the
+    /// item's speed is still the connection's, or `StreamHelper.transferred` has it); of live streams only those that
+    /// go on without a reload.
+    var watchesConnectionSpeed: Bool {
+        playsSABR(session)
+            || (playsSeparateFiles(session) || session.stream?.hls?.servedPlaylist != nil)
+                && playerInfo?.video.isLive != true
+    }
+
+    private func playsSeparateFiles(_ load: PlaybackSession) -> Bool {
+        load.route?.isAV1 == true || load.route?.isLocallyServed == true
+    }
+
+    private func playsSABR(_ load: PlaybackSession) -> Bool {
+        if case .sabr = load.route?.stream { return true }
+        return false
     }
 
     /// Reloads the load's video when its `item`'s next `reading` shows that the connection got stuck.
@@ -59,10 +83,28 @@ extension PlaybackViewModel {
         after reading: ThroughputDropDetector.Reading, of item: AVPlayerItem, for load: PlaybackSession, now: Date
     ) {
         guard connectionWatch.detector.isStuckSlow(after: reading) else { return }
+        let isSABR = playsSABR(load)
+        if isSABR, !connectionWatch.hasNewConnection {
+            connectionWatch.hasNewConnection = true
+            load.logStep("[recovery] \(load.video.id) stuck slow — going on over a new connection")
+            environment.http.renewSABRConnection(overIPv4: load.stream?.loadsOverIPv4 == true)
+            return
+        }
         connectionWatch.attempts += 1
         connectionWatch.lastAttempt = now
+        guard !isSABR else { return leaveSlowServer(of: load) }
         // Cancelled like any other retry when another video loads or the player closes.
         load.run(.retry) { await self.reloadFromMirror(for: load, item: item) }
+    }
+
+    /// The SABR stream's next segment comes from the other server.
+    private func leaveSlowServer(of load: PlaybackSession) {
+        connectionWatch.hasNewConnection = false
+        guard let stream = load.stream?.info.sabr, let host = stream.url.host() else { return }
+        StreamHosts.shared.markSlow(host)
+        stream.move(to: StreamHosts.shared.reroute(stream.url))
+        load.logStep("[recovery] \(load.video.id) still slow — \(host) → \(stream.url.host() ?? "?")")
+        environment.http.renewSABRConnection(overIPv4: load.stream?.loadsOverIPv4 == true)
     }
 
     private func reloadFromMirror(for load: PlaybackSession, item: AVPlayerItem) async {
@@ -77,7 +119,8 @@ extension PlaybackViewModel {
             load.logStep("[recovery] no other server for \(load.video.id)")
             return
         }
-        let speed = await Self.downloadSpeed(of: mirror, in: environment)
+        let speed = await Self.downloadSpeed(
+            of: mirror, over: load.stream?.loadsOverIPv4 == true ? .freshIPv4 : .fresh, in: environment)
         guard speed > max(bestBitrate, slowSpeed * 2) else {
             load.logStep("[recovery] \(mirror.host() ?? "?") isn't faster: \(Int(speed / 1000)) kbit/s")
             return
@@ -91,12 +134,12 @@ extension PlaybackViewModel {
         let hold = beginPositionHold()
         defer { load.endPositionHold(hold) }
         if await tryTVPreferredCodecPlayback(for: load) { return }
-        await reloadInPlace(for: load, originalError: nil)
+        await reloadInPlace(for: load)
     }
 
     /// A media file of the stream playing now, on the server it comes from.
     private func currentStreamFileURL(of load: PlaybackSession) async -> URL? {
-        if load.route?.isAV1 == true { return load.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
+        if playsSeparateFiles(load) { return load.lastAttemptedStreamURL.map { StreamHosts.shared.reroute($0) } }
         guard let variant = load.quality.hlsVariantURLs.max(by: { $0.key < $1.key })?.value else { return nil }
         var request = URLRequest(url: variant, timeoutInterval: 8)
         request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))
@@ -109,12 +152,14 @@ extension PlaybackViewModel {
     }
 
     /// Bits per second of a test download of up to 4 MB, 0 when it fails.
-    nonisolated private static func downloadSpeed(of url: URL, in environment: PlaybackEnvironment) async -> Double {
+    nonisolated private static func downloadSpeed(
+        of url: URL, over connections: MediaConnections, in environment: PlaybackEnvironment
+    ) async -> Double {
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setHeaders(StreamHeaders(userAgent: InnerTubeClients.VisionOS.userAgent))
         request.setValue("bytes=0-4194303", forHTTPHeaderField: "Range")
         let start = environment.clock.now()
-        guard let (data, response) = try? await environment.http.data(for: request, over: .fresh),
+        guard let (data, response) = try? await environment.http.data(for: request, over: connections),
             let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
         else { return 0 }
         let elapsed = start.duration(to: environment.clock.now()) / .seconds(1)

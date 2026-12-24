@@ -41,7 +41,13 @@ struct TVSignInIdentityTests {
             2160, codec: "video/mp4; codecs=\"av01.0.12M.08\"", url: try ScriptedMedia.remote("av1"))
         let vp9 = ScriptedMedia.video(2160, codec: "video/webm; codecs=\"vp9\"", url: try ScriptedMedia.remote("vp9"))
         let info = try ScriptedMedia.answer("v", formats: [av1, vp9]).get()
-        let checked = PlaybackViewModel.checkedLadder(of: info, decodesAV1: decodesAV1)
+        let checked = TVSignIn.checkedLadder(of: info, decodesAV1: decodesAV1)
         #expect(checked.map(\.url) == [decodesAV1 ? av1.url : vp9.url])
+    }
+
+    @Test("An identity that was already asked for the video isn't asked again")
+    func withoutTheFailedOne() {
+        #expect(TVSignInIdentity.order(preferring: .samsung, without: .samsung) == [.downgraded])
+        #expect(TVSignInIdentity.order(preferring: .downgraded, without: .downgraded) == [.samsung])
     }
 }

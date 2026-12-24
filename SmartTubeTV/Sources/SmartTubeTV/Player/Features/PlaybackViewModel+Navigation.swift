@@ -92,7 +92,7 @@ extension PlaybackViewModel {
     }
 
     public func handlePlaybackEnd() {
-        if settings.loopEnabled {
+        if settings.whenVideoEnds == .loop {
             player.seek(to: .zero)
             player.rate = Float(effectivePlaybackSpeed)
             return
@@ -108,7 +108,7 @@ extension PlaybackViewModel {
     /// SponsorBlock skips the rest of the video: it stops where it is and ends as if it had
     /// played out, so the outro doesn't play on under the Up Next card.
     public func skipToPlaybackEnd() {
-        if !settings.loopEnabled {
+        if settings.whenVideoEnds != .loop {
             player.pause()
             isPlaying = false
         }
@@ -153,19 +153,14 @@ extension PlaybackViewModel {
     }
 
     /// Falls back to a recommended video when there's no active queue (or the
-    /// queue has just been exhausted): shuffles from `relatedVideos` if shuffle
-    /// is enabled, otherwise autoplays the first related video after the Up Next
-    /// countdown if autoplay is enabled, otherwise marks the video as ended.
+    /// queue has just been exhausted): plays the first related video, or with
+    /// shuffle any of them, after the Up Next countdown; otherwise marks the
+    /// video as ended.
     private func autoplayFromRecommendations() async {
         guard !Task.isCancelled else { return }
-        if settings.shuffleEnabled, !relatedVideos.isEmpty {
-            let pick = relatedVideos[Int.random(in: 0..<relatedVideos.count)]
-            playerLog.notice("Shuffle: loading id=\(pick.id)")
-            AppLogger.logIntendedVideo(id: pick.id, title: pick.title)
-            load(video: pick)
-            return
-        }
-        guard settings.autoplayEnabled, let next = relatedVideos.first else {
+        guard settings.whenVideoEnds.playsRecommendation,
+            let next = settings.whenVideoEnds == .shuffle ? relatedVideos.randomElement() : relatedVideos.first
+        else {
             videoEnded = true
             return
         }

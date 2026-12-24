@@ -36,6 +36,14 @@ struct ThroughputDropDetectorTests {
         #expect(results == [false, false, false, true])
     }
 
+    @Test("Once stuck, it takes as many slow readings again to say that nothing helped")
+    func startsOver() {
+        let feed = Feed()
+        #expect(!feed.add(200, active: 0.5, playing: 19))
+        let results = (0..<8).map { _ in feed.add(2, active: 5, playing: 19) }
+        #expect(results == [false, false, false, true, false, false, false, true])
+    }
+
     @Test("A slower connection that still carries the stream is fine")
     func ignoresFastEnough() {
         let feed = Feed()

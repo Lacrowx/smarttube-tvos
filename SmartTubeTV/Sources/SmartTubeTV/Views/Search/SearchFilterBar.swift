@@ -12,8 +12,8 @@ struct SearchFilterBar: View {
     @Environment(SettingsStore.self) private var store
 
     var body: some View {
-        GlassEffectContainer(spacing: 16) {
-            HStack(spacing: 16) {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 24) {
                 menu("Sort by", \.sortOrder, default: .relevance)
                 menu("Upload date", \.uploadDate, default: .anytime)
                 menu("search.filter.type", \.type, default: .any)

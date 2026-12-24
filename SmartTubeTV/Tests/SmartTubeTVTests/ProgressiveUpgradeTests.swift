@@ -95,4 +95,36 @@ struct ProgressiveUpgradeTests {
 
         #expect(vm.session.savedPositionToRestore == 600)
     }
+
+    @Test("The progressive file put back after a failed upgrade still loads through its server")
+    func restoredFileKeepsItsServer() async throws {
+        let player = ScriptedPlayer(items: [.ready, .failed])
+        let file = try #require(URL(string: "https://rr4---sn-aaaa.googlevideo.com/videoplayback/video.mp4"))
+        await player.api.onlyOverIPv4 { $0 == file }
+        player.http.answer(file, status: 206, with: try ScriptedMedia.data("video.mp4"))
+        let vm = player.vm
+        vm.currentVideo = PlaybackFixtures.video("v")
+        let load = vm.session
+        let route = ProgressiveRoute(
+            attempt: StreamAttempt(.androidVR, .firstChoice),
+            info: PlaybackFixtures.streamlessInfo("v", from: "Android"),
+            file: file)
+        try #require(await vm.play(route, for: load))
+        let progressive = try #require(load.stream)
+        let server = try #require(progressive.ipv4Server)
+        let files = [
+            ScriptedMedia.h264(1080, url: try ScriptedMedia.copy("video.mp4")),
+            ScriptedMedia.audio(url: try ScriptedMedia.copy("audio.m4a")),
+        ]
+        await player.api.answer(.androidVR, for: "v", with: ScriptedMedia.answer("v", formats: files))
+
+        await load.run(.upgrade) { await vm.upgradeToAdaptive(for: load) }.value
+
+        #expect(player.statuses.items.count == 2)
+        #expect(vm.player.currentItem === progressive.item)
+        #expect(load.stream === progressive)
+        #expect(server.address(of: file) != file)
+        vm.close()
+        #expect(server.address(of: file) == file)
+    }
 }

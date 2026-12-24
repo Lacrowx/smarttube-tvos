@@ -5,7 +5,7 @@ import XCTest
 // Regression test: pressing DOWN from the Shorts row must leave it and reach the next row.
 //
 // Navigation path (Home rows, Shorts visible):
-//   tab bar →(↓)→ featured Play →(↓ …)→ Shorts row →(↓)→ next row
+//   featured Play →(↓ …)→ Shorts row →(↓)→ next row
 //
 // Run:
 //   xcodebuild test -workspace SmartTube.xcworkspace -scheme "SmartTube tvOS" \
@@ -61,6 +61,7 @@ final class TVShortsDownNavigationUITests: XCTestCase {
             try captureAndSkip("No featured videos after 30 s — network unavailable or feed empty", in: app)
         }
 
+        waitForSidebarToClose(in: app)
         var downs = 0
         while !anyFocused(prefix: "shorts.card."), downs < maxDownsToShorts {
             press(.down, in: app)

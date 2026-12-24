@@ -48,12 +48,11 @@ public final class PlaybackViewModel {
     @ObservationIgnored nonisolated(unsafe) var itemStatusObserver: NSKeyValueObservation?
     /// Reloads spent on the current video after mid-play stream failures.
     @ObservationIgnored var failureRecovery = PlaybackFailureRecovery()
-    /// The last item seen playing, so a mid-play failure is told apart from a stream that
-    /// never started (whose failure the loading code handles).
+    /// The last item seen playing, or ready in place of a paused one, so a mid-play failure is told
+    /// apart from a stream that never started (whose failure the loading code handles).
     @ObservationIgnored weak var playingItem: AVPlayerItem?
-    /// Tests only: stands in for the TV sign-in's prepared formats, which in the app need YouTube's
-    /// player script (to solve `n`) and the CDN. Nil in the app.
-    @ObservationIgnored var tvSignInFormatsForTesting: ((String) async -> PlayerInfo?)?
+    /// The item whose stream failed before it was started, e.g. while the TV switched its mode. AVPlayer says so once.
+    @ObservationIgnored weak var itemFailedBeforeStart: AVPlayerItem?
     /// The state of the current load (`PlaybackSession`), replaced by every `load()`.
     var session: PlaybackSession {
         didSet {
@@ -70,8 +69,6 @@ public final class PlaybackViewModel {
     var upNextCountdownSeconds = PlaybackTuning.upNextCountdownSeconds
     /// Shorts sets false: at a short's end its list plays on, not a "Play Next" pick.
     @ObservationIgnored var playsPlayNextPickAtEnd = true
-    /// Tests set `.zero`: the cascade then stops after its first source.
-    @ObservationIgnored var fallbackCascadeDeadline = PlaybackTuning.fallbackCascadeDeadline
     @ObservationIgnored private var hideObserverTasks: [Task<Void, Never>] = []
     /// True while an AVAudioSession interruption (e.g. Siri or another app's audio) is in
     /// progress. Suppresses the rate-observer's stall detection/recovery so a
@@ -92,7 +89,8 @@ public final class PlaybackViewModel {
     @ObservationIgnored var speedMenuPick: Double?
     /// Saves the per-channel speeds after the user picks a speed (the settings store's copy;
     /// `settings` here is the view model's own).
-    @ObservationIgnored var saveChannelPlaybackSpeeds: (@MainActor ([String: Double]) -> Void)?
+    @ObservationIgnored var saveChannelPlaybackSpeeds:
+        (@MainActor (_ speeds: [String: Double], _ names: [String: String]) -> Void)?
     /// Takes the player out of Apple's player view (set by that view).
     @ObservationIgnored var detachPlayerView: (@MainActor () -> Void)?
     /// Captures `isPlaying` at the start of an audio interruption so playback can be
@@ -142,6 +140,7 @@ public final class PlaybackViewModel {
     @ObservationIgnored public var persistCaptionLanguage: (@MainActor (String?) -> Void)?
     var hasAuthToken: Bool = false
     var currentAuthToken: String?
+    let tvSignIn: TVSignIn
 
     init(
         api: any InnerTubeAPIProtocol = InnerTubeAPI(),
@@ -158,6 +157,7 @@ public final class PlaybackViewModel {
         self.deArrow = deArrow
         self.settings = settings
         self.environment = environment
+        tvSignIn = TVSignIn(api: api, environment: environment)
 
         self.session = PlaybackSession(
             of: PlaybackSession.noVideo, generation: 0, api: api, stage: stage)
@@ -171,6 +171,8 @@ public final class PlaybackViewModel {
             // other apps before the user starts a video (GitHub issue #54).
             // setCategory alone does not interrupt other apps per AVAudioSession docs.
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+            // Spatial Audio renders surround sound in headphones instead of the stereo mix.
+            try AVAudioSession.sharedInstance().setSupportsMultichannelContent(true)
         } catch {
             playerLog.error("AVAudioSession category setup failed: \(error.localizedDescription)")
         }

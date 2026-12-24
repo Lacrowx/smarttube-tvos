@@ -7,11 +7,12 @@ private let tubeLog = Logger(subsystem: appSubsystem, category: "InnerTube")
 //
 // YouTube's bot check can hit a network's IPv6 address while its IPv4 address is still served
 // (seen 2026-12-14: every client refused over IPv6, all of them served over IPv4). The stream
-// URLs an IPv4 request gets also play over IPv6, so only the `/player` request needs IPv4.
+// servers then refuse the URLs of most videos over IPv6 too (seen 2026-12-20), so the player
+// loads those over IPv4 as well (`playsOnlyOverIPv4`).
 
 extension InnerTubeAPI {
 
-    /// Set while a request should go out over IPv4 (`IPv4Relay`).
+    /// Set while a request should go out over IPv4 (`ConnectRelay`).
     @TaskLocal static var sendsOverIPv4 = false
 
     /// How long `/player` keeps going over IPv4 first after IPv6 was bot-checked.
@@ -19,6 +20,8 @@ extension InnerTubeAPI {
     /// How long `/player` isn't retried over IPv4 after IPv4 failed too: every retry is one
     /// more request from a refused network, or a wait for a connection that doesn't come.
     static let ipv4SkipInterval: TimeInterval = 30 * 60
+    /// How long after an answer over IPv4 a refusal there is taken as the one client's, not the network's.
+    static let ipv4ServedInterval: TimeInterval = 60
 
     /// Sends `send`'s request: over IPv4 inside `withIPv4Fallback`'s second try.
     func transportData(for request: URLRequest) async throws -> (Data, URLResponse) {
@@ -48,13 +51,22 @@ extension InnerTubeAPI {
     func withIPv4Fallback(_ request: () async throws -> PlayerInfo) async throws -> PlayerInfo {
         if let until = ipv4PreferredUntil, until > Date(), await canSendOverIPv4() {
             do {
-                return try await Self.$sendsOverIPv4.withValue(true) { try await request() }
+                let info = try await Self.$sendsOverIPv4.withValue(true) { try await request() }
+                ipv4ServedAt = Date()
+                return info
             } catch APIError.ipBlocked(let reason) {
+                if let ipv4ServedAt, Date().timeIntervalSince(ipv4ServedAt) < Self.ipv4ServedInterval {
+                    throw APIError.ipBlocked(reason)
+                }
                 tubeLog.error("/player bot-checked over IPv4 as well — asking over IPv6 first again")
                 ipv4PreferredUntil = nil
                 skipIPv4()
                 throw APIError.ipBlocked(reason)
-            } catch let error where !(error is APIError) && !Task.isCancelled {
+            } catch let error as APIError {
+                // Served over IPv4: the error is about the video or the client, not the network.
+                ipv4ServedAt = Date()
+                throw error
+            } catch let error where !Task.isCancelled {
                 // The relay may have lost its listener while the app was suspended: a new one
                 // is started for the retry below.
                 tubeLog.error(
@@ -92,6 +104,7 @@ extension InnerTubeAPI {
     private func preferIPv4() {
         tubeLog.notice("/player served over IPv4 — asking there first for \(Int(Self.ipv4PreferenceInterval / 60)) min")
         ipv4PreferredUntil = Date().addingTimeInterval(Self.ipv4PreferenceInterval)
+        ipv4ServedAt = Date()
     }
 
     private func skipIPv4() {
@@ -104,5 +117,11 @@ extension InnerTubeAPI {
     /// Whether player requests go over IPv4 first right now (Settings → Playback Check).
     public func playerRequestsUseIPv4() -> Bool {
         ipv4PreferredUntil.map { $0 > Date() } ?? false
+    }
+
+    /// Whether `stream` was issued to this network's IPv4 address while the system would load it
+    /// over IPv6.
+    public func playsOnlyOverIPv4(_ stream: URL) -> Bool {
+        pathHasIPv6 && pathHasIPv4 && StreamHosts.isIssuedToIPv4(stream)
     }
 }

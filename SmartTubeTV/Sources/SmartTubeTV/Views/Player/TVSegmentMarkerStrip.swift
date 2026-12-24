@@ -41,8 +41,8 @@ final class TVSegmentMarkerStrip: UIView {
     @discardableResult
     func attach(in playerView: UIView) -> Bool {
         if let bar, bar.window != nil, superview?.isDescendant(of: bar) == true { return true }
-        guard let bar = Self.find(Self.barClassName, in: playerView),
-            let track = Self.find(Self.trackClassName, in: bar)?.superview
+        guard let bar = UIView.find(Self.barClassName, in: playerView),
+            let track = UIView.find(Self.trackClassName, in: bar)?.superview
         else { return false }
         removeFromSuperview()
         track.insertSubview(self, at: 0)
@@ -75,8 +75,11 @@ final class TVSegmentMarkerStrip: UIView {
             segment.backgroundColor = UIColor(span.category.color).cgColor
         }
     }
+}
 
-    private static func find(_ className: String, in view: UIView) -> UIView? {
+extension UIView {
+    /// One of AVKit's own views, by its class name.
+    static func find(_ className: String, in view: UIView) -> UIView? {
         if String(describing: type(of: view)) == className { return view }
         for subview in view.subviews {
             if let match = find(className, in: subview) { return match }

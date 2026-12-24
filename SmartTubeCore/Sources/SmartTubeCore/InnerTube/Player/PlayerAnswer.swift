@@ -41,6 +41,8 @@ struct PlayerAnswer {
         )
     }
 
+    var isLiveNow: Bool { answer["videoDetails", "isLive"].bool ?? false }
+
     // MARK: - Streams
 
     var hlsURL: URL? { streams["hlsManifestUrl"].url }
@@ -54,6 +56,36 @@ struct PlayerAnswer {
             .compactMap(Self.format).filter { seen.insert($0.deduplicationKey).inserted }
     }
 
+    /// Nil for a live stream that has ended and isn't a regular video yet: its formats still have no date. Also for one
+    /// that can't be rewound: whatever time is asked for, the newest segments come.
+    func sabrStream(for client: SABRClient) -> SABRStream? {
+        let config = answer["playerConfig", "mediaCommonConfig", "mediaUstreamerRequestConfig"]
+        guard !isLiveNow || answer["videoDetails", "isLiveDvrEnabled"].bool != false,
+            let url = streams["serverAbrStreamingUrl"].url,
+            let configuration = config["videoPlaybackUstreamerConfig"].string.flatMap(Data.init(base64URL:))
+        else { return nil }
+        let entries = streams["adaptiveFormats"].list
+        let formats = entries.compactMap { Self.sabrFormat($0, isLive: isLiveNow) }
+        guard !formats.isEmpty else { return nil }
+        var stream = SABRStream(url: url, formats: formats, client: client, configuration: configuration)
+        if isLiveNow {
+            guard let seconds = entries.lazy.compactMap({ $0["targetDurationSec"].int }).first, seconds > 0 else {
+                return nil
+            }
+            stream.liveSegmentMs = seconds * 1000
+        }
+        return stream
+    }
+
+    private static func sabrFormat(_ entry: JSONNode, isLive: Bool) -> SABRStream.Format? {
+        let lastModified = entry["lastModified"].string.flatMap { Int($0) }
+        guard let itag = entry["itag"].int, let description = format(entry), isLive || lastModified != nil
+        else { return nil }
+        return SABRStream.Format(
+            id: SABRStream.FormatID(itag: itag, lastModified: lastModified, tags: entry["xtags"].string),
+            description: description, length: entry["contentLength"].string.flatMap { Int64($0) })
+    }
+
     private static func format(_ entry: JSONNode) -> VideoFormat? {
         guard let fields = entry.object, entry["itag"].int != nil else { return nil }
         let quality = entry["qualityLabel"].string ?? entry["quality"].string ?? "unknown"
@@ -63,7 +95,10 @@ struct PlayerAnswer {
         return VideoFormat(
             label: quality, width: entry["width"].int ?? 0, height: height ?? 0, fps: entry["fps"].int ?? 30,
             mimeType: entry["mimeType"].string ?? "", url: url, bitrate: entry["bitrate"].int,
-            isOriginalAudio: isOriginalAudio(entry), signatureCipher: url == nil ? SignatureCipher(format: fields) : nil
+            isOriginalAudio: isOriginalAudio(entry), audioLanguage: audioLanguage(entry),
+            audioChannels: entry["audioChannels"].int,
+            isVolumeLevelled: entry["xtags"].decodedProtobuf?.contains("drc") == true,
+            signatureCipher: url == nil ? SignatureCipher(format: fields) : nil
         )
     }
 
@@ -74,17 +109,22 @@ struct PlayerAnswer {
         let track = format["audioTrack"]
         guard track.object != nil else { return nil }
         let name = (track["displayName"].string ?? "").lowercased()
-        let tags = format["xtags"].string.flatMap(decodedTags) ?? ""
+        let tags = format["xtags"].decodedProtobuf ?? ""
         if name.contains("original") || tags.contains("original") { return true }
         if name.contains("dubbed") || tags.contains("dubbed") { return false }
         return track["audioIsDefault"].bool
     }
 
-    private static func decodedTags(_ xtags: String) -> String? {
-        let base64 =
-            xtags.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-            + String(repeating: "=", count: (4 - xtags.count % 4) % 4)
-        return Data(base64Encoded: base64).flatMap { String(data: $0, encoding: .isoLatin1) }
+    /// The language of the same entry: its `audioTrack` has the ID "en-US.4".
+    static func audioLanguage(_ format: JSONNode) -> String? {
+        let track = format["audioTrack"]
+        let isAudioDescription =
+            track["displayName"].string?.lowercased().contains("descriptive") == true
+            || format["xtags"].decodedProtobuf?.contains("descriptive") == true
+        guard !isAudioDescription, let code = track["id"].string?.prefix(while: { $0 != "." }), !code.isEmpty
+        else { return nil }
+        // YouTube still uses Hebrew's old code; AVFoundation names the same track "he".
+        return code == "iw" ? "he" : String(code)
     }
 
     // MARK: - Captions
@@ -181,7 +221,7 @@ extension InnerTubeAPI {
     }
 
     nonisolated func parsePlayerInfo(
-        from json: [String: Any], videoId: String, acceptsSignatureCipher: Bool = false
+        from json: [String: Any], videoId: String, acceptsSignatureCipher: Bool = false, sabrClient: SABRClient? = nil
     ) throws -> PlayerInfo {
         let answer = PlayerAnswer(json)
         let (playability, reason) = (answer.playability, answer.playabilityReason)
@@ -194,10 +234,16 @@ extension InnerTubeAPI {
             tubeLog.error("❌ parsePlayerInfo: unplayable — \(reason, privacy: .public)")
             throw Self.unplayableError(status: playability, reason: reason)
         }
+        if let stream = sabrClient.flatMap(answer.sabrStream) {
+            return PlayerInfo(
+                video: answer.video(id: videoId), sabr: stream, hlsURL: answer.hlsURL,
+                captionTracks: answer.captionTracks, trackingURLs: answer.trackingURLs,
+                endCards: parseEndCards(from: json))
+        }
         let info = PlayerInfo(
             video: answer.video(id: videoId), formats: answer.formats, hlsURL: answer.hlsURL,
             dashURL: answer.dashURL, captionTracks: answer.captionTracks, trackingURLs: answer.trackingURLs,
-            endCards: parseEndCards(from: json))
+            endCards: parseEndCards(from: json), isLiveNow: answer.isLiveNow)
         tubeLog.notice(
             "parsePlayerInfo id=\(videoId, privacy: .public) hls=\(info.hlsURL != nil, privacy: .public) dash=\(info.dashURL != nil, privacy: .public) formats=\(info.formats.count, privacy: .public) captions=\(info.captionTracks.count, privacy: .public) endCards=\(info.endCards.count, privacy: .public) tracking=\(info.trackingURLs != nil, privacy: .public) muxed=[\(answer.muxedSummary, privacy: .public)] \(answer.adaptiveSummary, privacy: .public)"
         )

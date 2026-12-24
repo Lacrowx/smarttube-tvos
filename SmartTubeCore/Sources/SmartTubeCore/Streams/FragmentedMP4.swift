@@ -156,22 +156,38 @@ public enum FragmentedMP4 {
 
     /// A `moof` + `mdat` for `frames` (decode order). The last frame lasts until `endMs`.
     public static func mediaSegment(sequence: UInt32, frames: [WebMFrame], endMs: Int64) -> [UInt8] {
-        guard let first = frames.first else { return [] }
+        guard !frames.isEmpty else { return [] }
+        let samples = frames.map { Sample(timeMs: $0.timeMs, isKey: $0.isKey, size: $0.data.count) }
+        // One buffer: moof, the mdat header, then the frame data, with no intermediate copies.
+        var segment = mediaSegmentStart(sequence: sequence, samples: samples, endMs: endMs)
+        segment.reserveCapacity(segment.count + samples.reduce(0) { $0 + $1.size })
+        for frame in frames { segment += frame.data }
+        return segment
+    }
+
+    struct Sample {
+        let timeMs: Int64
+        let isKey: Bool
+        let size: Int
+    }
+
+    /// A media segment up to the data of its `samples`, which follows.
+    static func mediaSegmentStart(sequence: UInt32, samples: [Sample], endMs: Int64) -> [UInt8] {
         func moof(dataOffset: Int32) -> [UInt8] {
             var mfhd = Writer()
             mfhd.u32(sequence)
             var tfhd = Writer()
             tfhd.u32(trackID)
             var tfdt = Writer()
-            tfdt.u64(UInt64(max(0, first.timeMs)))
+            tfdt.u64(UInt64(max(0, samples.first?.timeMs ?? 0)))
             var trun = Writer()
-            trun.u32(UInt32(frames.count))
+            trun.u32(UInt32(samples.count))
             trun.u32(UInt32(bitPattern: dataOffset))
-            for (position, frame) in frames.enumerated() {
-                let next = position + 1 < frames.count ? frames[position + 1].timeMs : endMs
-                trun.u32(UInt32(clamping: max(1, next - frame.timeMs)))
-                trun.u32(UInt32(clamping: frame.data.count))
-                trun.u32(frame.isKey ? 0x0200_0000 : 0x0101_0000)
+            for (position, sample) in samples.enumerated() {
+                let next = position + 1 < samples.count ? samples[position + 1].timeMs : endMs
+                trun.u32(UInt32(clamping: max(1, next - sample.timeMs)))
+                trun.u32(UInt32(clamping: sample.size))
+                trun.u32(sample.isKey ? 0x0200_0000 : 0x0101_0000)
             }
             // tfhd: default-base-is-moof; trun: data offset + per-sample duration, size, flags.
             let traf = box(
@@ -181,16 +197,10 @@ public enum FragmentedMP4 {
             return box("moof", fullBox("mfhd", mfhd.bytes) + traf)
         }
         let moofSize = moof(dataOffset: 0).count
-        // One buffer: moof, the mdat header, then the frame data, with no intermediate copies.
-        let payload = frames.reduce(0) { $0 + $1.data.count }
-        var segment = moof(dataOffset: Int32(moofSize + 8))
-        segment.reserveCapacity(segment.count + 8 + payload)
         var mdatHeader = Writer()
-        mdatHeader.u32(UInt32(clamping: 8 + payload))
+        mdatHeader.u32(UInt32(clamping: 8 + samples.reduce(0) { $0 + $1.size }))
         mdatHeader.fourcc("mdat")
-        segment += mdatHeader.bytes
-        for frame in frames { segment += frame.data }
-        return segment
+        return moof(dataOffset: Int32(moofSize + 8)) + mdatHeader.bytes
     }
 
     static let timescale: UInt32 = 1000
@@ -232,11 +242,9 @@ extension PlayerInfo {
     public func vp9VideoLadder(hdr: Bool, minimumHeight: Int = 480, maximumHeight: Int?) -> [VideoFormat] {
         let codec = hdr ? "\"vp9.2\"" : "\"vp9\""
         let candidates = formats.filter {
-            $0.mimeType.hasPrefix("video/webm") && $0.mimeType.contains(codec) && $0.url != nil
-                && $0.height >= minimumHeight && $0.height <= (maximumHeight ?? .max)
+            $0.mimeType.hasPrefix("video/webm") && $0.mimeType.contains(codec) && canLoad($0)
+                && $0.height >= minimumHeight && $0.height <= (maximumHeight ?? .max) && !$0.exceeds4K
         }
-        return Dictionary(grouping: candidates, by: \.height).values
-            .compactMap { group in group.max { ($0.fps, $0.bitrate ?? 0) < ($1.fps, $1.bitrate ?? 0) } }
-            .sorted { $0.height > $1.height }
+        return Self.bestPerHeight(candidates)
     }
 }

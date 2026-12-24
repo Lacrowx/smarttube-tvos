@@ -68,6 +68,7 @@ public actor VideoStateStore: UserDefaultsBackedStore {
             states.removeValue(forKey: videoId)
         }
         persist()
+        NotificationCenter.default.post(name: .watchPositionDidSave, object: self)
     }
 
     public func clear(videoId: String) {

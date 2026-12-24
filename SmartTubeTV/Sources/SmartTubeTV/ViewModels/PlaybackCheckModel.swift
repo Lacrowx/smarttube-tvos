@@ -1,4 +1,4 @@
-import AVFoundation
+import AVKit
 import Foundation
 import Observation
 import SmartTubeCore
@@ -22,12 +22,15 @@ final class PlaybackCheckModel {
         networkCheck?.cancel()
     }
 
-    /// Read each time: the display mode and the Video Codec setting can change.
-    func deviceFindings(codecSetting: AppSettings.TVVideoCodec) -> [PlaybackCheck.Finding] {
+    /// Read each time: the display mode can change.
+    func deviceFindings() -> [PlaybackCheck.Finding] {
         PlaybackCheck.Device(
-            modelIdentifier: Self.modelIdentifier, displayHeight: PlaybackViewModel.displayMaxVideoHeight(),
-            hdrDisplay: AVPlayer.eligibleForHDRPlayback, vp9Decoder: HLSPlaybackPolicy.vp9DecoderAvailable,
-            av1Decoder: HLSPlaybackPolicy.av1DecoderAvailable, codecSetting: codecSetting
+            modelIdentifier: Self.modelIdentifier, displayHeight: TVCapabilities.shared.displayHeight,
+            hdrDisplay: TVCapabilities.shared.allowsHDR,
+            matchesContent: PlayerDisplayMatcher.appWindow()?.avDisplayManager.isDisplayCriteriaMatchingEnabled
+                ?? false,
+            vp9Decoder: HLSPlaybackPolicy.vp9DecoderAvailable,
+            av1Decoder: HLSPlaybackPolicy.av1DecoderAvailable
         ).findings
     }
 
@@ -41,7 +44,10 @@ final class PlaybackCheckModel {
                 { try await api.fetchPlayerInfo(videoId: $0, client: .iOSProducer) },
             ],
             usesIPv4: { await api.playerRequestsUseIPv4() },
-            signedInStreams: signedIn ? Self.signedInStreams(api: api) : nil)
+            signedInStreams: signedIn ? Self.signedInStreams(api: api) : nil,
+            download: {
+                await PlaybackCheck.Network.measureDownload($0, overIPv4: await api.playsOnlyOverIPv4($0))
+            })
         // Holds the model only weakly, so leaving the page can release it.
         networkCheck = Task { [weak self] in
             let findings = await check.run()
@@ -51,7 +57,7 @@ final class PlaybackCheckModel {
 
     /// Whether a TV identity with the sign-in gets formats, the one that last worked first.
     private static func signedInStreams(api: InnerTubeAPI) -> @Sendable (String) async -> Bool {
-        let order = TVSignInIdentity.order(preferring: PlaybackViewModel.preferredTVSignInIdentity)
+        let order = TVSignInIdentity.order(preferring: TVSignIn.preferredIdentity)
         return { videoId in
             for identity in order {
                 guard let player = try? await NChallengeSolver.shared.currentPlayer(identity.playerVariant),

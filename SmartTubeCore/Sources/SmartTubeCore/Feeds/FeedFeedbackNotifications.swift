@@ -18,6 +18,10 @@ public extension Notification.Name {
     /// so an open Watch Later list updates without a refresh (#157).
     /// userInfo keys: "videoId" (String), "added" (Bool)
     static let watchLaterDidChange = Notification.Name("com.smarttube.watchLaterDidChange")
+    /// Posted by PlaylistActions after a video was moved out of a playlist other than Watch Later, so
+    /// that playlist's open page drops it.
+    /// userInfo keys: "playlistId" (String), "entryToken" (String)
+    static let playlistEntryDidLeave = Notification.Name("com.smarttube.playlistEntryDidLeave")
     /// Posted by AuthService when the user switches to another channel (Brand Account), so the
     /// app goes back to Home. Feeds reload on `accountDidChange`, which follows it.
     static let activeChannelDidChange = Notification.Name("com.smarttube.activeChannelDidChange")
@@ -31,6 +35,8 @@ public extension Notification.Name {
     static let subscriptionsDidChange = Notification.Name("com.smarttube.subscriptionsDidChange")
     /// Posted by LocalWatchHistoryStore (the object) after this device's history was cleared.
     static let localWatchHistoryDidClear = Notification.Name("com.smarttube.localWatchHistoryDidClear")
+    /// Posted by VideoStateStore (the object) after the position in a video was saved.
+    static let watchPositionDidSave = Notification.Name("com.smarttube.watchPositionDidSave")
     /// Posted by LocalSubscriptionStore (the object) after a channel was followed or unfollowed on this device
     /// (signed out). userInfo keys: "channelId" (String), "followed" (Bool)
     static let localSubscriptionsDidChange = Notification.Name("com.smarttube.localSubscriptionsDidChange")

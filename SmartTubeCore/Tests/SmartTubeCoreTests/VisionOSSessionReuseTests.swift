@@ -17,6 +17,8 @@ private final class VisionOSStubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var rejectNextPlayerRequests = 0
     nonisolated(unsafe) static var rejectionReason = "Sign in to confirm"
     nonisolated(unsafe) static var watchPageHasSession = true
+    /// Gets what sends the first watch page, instead of it being sent at once.
+    nonisolated(unsafe) static var holdFirstPage: ((@escaping @Sendable () -> Void) -> Void)?
 
     static func reset() {
         watchPageLoads = 0
@@ -25,6 +27,7 @@ private final class VisionOSStubURLProtocol: URLProtocol, @unchecked Sendable {
         rejectNextPlayerRequests = 0
         rejectionReason = "Sign in to confirm"
         watchPageHasSession = true
+        holdFirstPage = nil
     }
 
     override static func canInit(with request: URLRequest) -> Bool { true }
@@ -59,9 +62,17 @@ private final class VisionOSStubURLProtocol: URLProtocol, @unchecked Sendable {
             let response = HTTPURLResponse(
                 url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": contentType])
         else { return }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: body)
-        client?.urlProtocolDidFinishLoading(self)
+        let send: @Sendable () -> Void = {
+            self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            self.client?.urlProtocol(self, didLoad: body)
+            self.client?.urlProtocolDidFinishLoading(self)
+        }
+        if url.path == "/watch", let hold = Self.holdFirstPage {
+            Self.holdFirstPage = nil
+            hold(send)
+        } else {
+            send()
+        }
     }
 
     override func stopLoading() {}
@@ -86,6 +97,21 @@ struct VisionOSSessionReuseTests {
 
         #expect(VisionOSStubURLProtocol.watchPageLoads == 1)
         #expect(VisionOSStubURLProtocol.playerRequests == 2)
+    }
+
+    @Test("a session prepared ahead serves the first video, also while it still loads", arguments: [true, false])
+    func preparedSession(isThere: Bool) async throws {
+        VisionOSStubURLProtocol.reset()
+        let api = makeStubbedAPI()
+
+        async let preparing: Void = api.preparePlayerSession()
+        if isThere { await preparing }
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
+        await preparing
+        await api.preparePlayerSession()
+
+        #expect(VisionOSStubURLProtocol.watchPageLoads == 1)
+        #expect(VisionOSStubURLProtocol.visitors == ["visitor-1"])
     }
 
     @Test("reseeds and retries once when YouTube rejects the reused session")
@@ -208,6 +234,30 @@ struct VisionOSSessionReuseTests {
         await api.networkPathChanged(isSatisfied: true, hasIPv6: false, hasIPv4: true)
 
         #expect(await api.playerSession == nil)
+    }
+
+    @Test("a video opened after a network change doesn't wait for the session of the network before")
+    func networkChangeWhileLoading() async throws {
+        VisionOSStubURLProtocol.reset()
+        let api = makeStubbedAPI()
+        await api.networkPathChanged(isSatisfied: true, hasIPv6: false, hasIPv4: true)
+        let (held, hold) = AsyncStream.makeStream(of: (@Sendable () -> Void).self)
+        VisionOSStubURLProtocol.holdFirstPage = { hold.yield($0) }
+        let preparing = Task { await api.preparePlayerSession() }
+        var sendFirstPage: (@Sendable () -> Void)?
+        for await send in held {
+            sendFirstPage = send
+            break
+        }
+
+        await api.networkPathChanged(isSatisfied: true, hasIPv6: false, hasIPv4: true)
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
+        sendFirstPage?()
+        await preparing.value
+        _ = try await api.fetchPlayerInfo(videoId: "video-b", client: .visionOS)
+
+        #expect(VisionOSStubURLProtocol.watchPageLoads == 2)
+        #expect(VisionOSStubURLProtocol.visitors == ["visitor-2", "visitor-2"])
     }
 
     @Test("a session older than an hour is replaced")

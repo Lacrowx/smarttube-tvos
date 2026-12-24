@@ -17,7 +17,7 @@ extension CurrentQueueStoreSharedSuites {
             defer { opener.finish() }
             let retry = Task<Void, Never> { for await _ in gate {} }
             last.exhaustiveRetryTask = retry
-            last.route = PlaybackRoute(.av1(blocked: true))
+            last.route = PlaybackRoute(.av1(tvSignIn: .networkBlock))
 
             vm.load(video: PlaybackFixtures.video("next"))
 

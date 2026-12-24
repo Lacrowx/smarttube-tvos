@@ -7,6 +7,8 @@ public enum PlayerClient: Hashable, Sendable {
     case iOSGoogleApp
     /// YouTube Studio for iOS.
     case iOSProducer
+    /// The Google app for Android, for a video's surround sound.
+    case androidGoogleApp
     /// The Oculus app. Asked for `HTML5_PREF_WANTS` it answers with an HLS manifest; without, with
     /// SABR only, which AVPlayer can't play.
     case androidVR
@@ -21,6 +23,11 @@ public enum PlayerClient: Hashable, Sendable {
     case tvSamsung(signatureTimestamp: Int)
     /// The generic Cobalt client, the second identity: it takes the `tcl` player script.
     case tvDowngraded(signatureTimestamp: Int)
+    /// `tvSamsung` as a current `version` of YouTube's TV app: SABR only, surround sound included.
+    case tvSamsungSABR(version: String, signatureTimestamp: Int)
+
+    /// Whom every video asks for its SABR stream first, so its answer is the one to prefetch.
+    public static let first = PlayerClient.iOSGoogleApp
 
     var profile: ClientProfile {
         switch self {
@@ -28,17 +35,19 @@ public enum PlayerClient: Hashable, Sendable {
         case .visionOS: .visionOS
         case .iOSGoogleApp: .iOSGoogleApp
         case .iOSProducer: .iOSProducer
+        case .androidGoogleApp: .androidGoogleApp
         case .androidVR: .androidVR
         case .android: .android
         case .tvSamsung: .tvSamsung
         case .tvDowngraded: .tvDowngraded
+        case .tvSamsungSABR(let version, _): .tvSamsungSABR(version: version)
         }
     }
 
     /// The player script its scrambled streams are solved with; nil for a client that has none.
     var signatureTimestamp: Int? {
         switch self {
-        case .tvSamsung(let timestamp), .tvDowngraded(let timestamp): timestamp
+        case .tvSamsung(let timestamp), .tvDowngraded(let timestamp), .tvSamsungSABR(_, let timestamp): timestamp
         default: nil
         }
     }

@@ -1,13 +1,14 @@
 # SmartTube for Apple TV — agent guide
 
-Native Swift/SwiftUI YouTube client for tvOS (26.6+). The only supported app is the tvOS one
+Native Swift/SwiftUI YouTube client for tvOS (27+). The only supported app is the tvOS one
 (scheme `SmartTube tvOS`). The iPhone/iPad/Mac app, its extensions and all iOS/macOS code paths were
 removed (the app was last at tag `ios-app-final`); don't add any back.
 Two local packages: `SmartTubeCore/` (Foundation-only models/API/stores and the feed view models; builds
 for tvOS and, as the unit-test host, macOS) and `SmartTubeTV/` (SwiftUI views, the player's view models,
-services; re-exports SmartTubeCore), plus the Xcode project `SmartTubeApp/` (tvOS app and its UI-test
-target `SmartTubeTVUITests`). Shared services (the one `InnerTubeAPI`, auth, settings, the app-long view
-models) are built once in `AppServices` and reach views through the environment; don't build another client.
+services; re-exports SmartTubeCore), plus the Xcode project `SmartTubeApp/` (tvOS app, its Top Shelf
+extension `TopShelf` and its UI-test target `SmartTubeTVUITests`). Shared services (the one `InnerTubeAPI`,
+auth, settings, the app-long view models) are built once in `AppServices` and reach views through the
+environment; don't build another client.
 Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, specs and research are local only
 (gitignored): never commit them or link to them from tracked files.
 
@@ -32,6 +33,7 @@ Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, sp
 - Never hand-edit `project.pbxproj` (a hook blocks it): there is no project generator to recreate a broken file. New Swift files under synchronized folders are picked up automatically; UI-test files must be added in Xcode.
 - Tests: Swift Testing for unit tests; no `Task.sleep`, no live network, fakes at protocol seams. UI tests use `AccessibilityID` and `waitForExistence`, never `sleep`. Sleeps and network calls make tests slow and flaky, above all on the CI runner, which is about twice as slow as a local Mac.
 - A failing test means the code is wrong until shown otherwise. Don't edit, loosen, skip or delete a test to make it pass: fix the code, or stop and say which test fails and why its expectation looks wrong. Expected values are literals or fixtures, never computed with the code under test. While a test fails, a Claude Code hook asks before any existing test file changes. A fix comes with a test that fails without it (`just prove-red`).
+- A new setting in `AppSettings` also gets a `PhoneSetting`, so the phone page can change it, unless it has a reason to stay off the phone; `PhoneSettingsTests` lists those and fails on any other.
 - Logging via `os.Logger` (subsystem `appSubsystem`; `AppLogger` in SmartTubeTV), never `print`: only the unified log can be collected from an Apple TV (docs/how-to/device-logs.md).
 - Commits: Conventional Commits, e.g. `fix(player): …` (see `git log`); release notes are grouped by commit scope (`scripts/release-notes.sh`), and `scripts/hooks/commit-msg.sh` checks the subject.
 
@@ -39,6 +41,7 @@ Glossary: docs/glossary.md · Docs index: docs/README.md. Design docs, plans, sp
 - The Simulator cannot decode VP9/AV1; assert stream *selection* in tests, not decoding.
 - Authenticated InnerTube calls use the TVHTML5 client on youtubei.googleapis.com with a Bearer token and no API key; the WEB client rejects Bearer tokens. Never call `/oauth2/v3/userinfo` for account info (the TV OAuth client isn't Data-API-v3-enabled) — use `account/accounts_list` with the TVHTML5 context instead.
 - More than 3 parallel simulator clones stall a 16 GB Mac; `just` hardcodes 3.
+- What a load tries after what, and when it gives up, lives in `LoadStage`; what failed so far in `LoadFailures`.
 - The playback fallback clients and their order live in `FallbackCascade`. Add a client as a `FallbackSource` case with its `profile` there, not as a new branch in `PlaybackViewModel+Fallback.swift`.
 - The streams tried for an answer and their order live in `StreamPlan`. Add a way to play as a `StreamRoute` in its own file in `SmartTubeTV/.../Player/Routes/` plus a line in the plan; `prepare` changes nothing in the load or the player.
 

@@ -57,6 +57,7 @@ extension PlayerView {
         .onAppear {
             swipeLog.notice("[PlayerView] onAppear id=\(video.id)")
             isVisible = true
+            services.phonePage.answers?.playerOpened(vm)
             // Before loading: the first video's history, SponsorBlock and requests need them.
             vm.updateSettings(store.settings)
             vm.updateAuthToken(authService.accessToken)
@@ -67,6 +68,7 @@ extension PlayerView {
         }
         .onChange(of: store.settings) { _, settings in vm.updateSettings(settings) }
         .onDisappear {
+            let isInBackground = UIApplication.shared.isInBackground
             swipeLog.notice("[PlayerView] onDisappear id=\(video.id) isInBackground=\(isInBackground)")
             isVisible = false
             guard !isInBackground else { return }
@@ -76,16 +78,14 @@ extension PlayerView {
             if pageShown {
                 vm.suspend()
             } else {
-                returnFromPage()
+                vm.returnFromPage()
             }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background:
-                isInBackground = true
                 if isVisible { vm.handleBackground() }
             case .active:
-                isInBackground = false
                 if isVisible { vm.handleForeground() }
             default:
                 break
@@ -121,18 +121,5 @@ extension PlayerView {
                 }
                 return .systemAction
             })
-    }
-
-    /// Keeps the video autoplay or Next moved on to, and resumes only if it was playing, so an
-    /// intentional pause is not overridden.
-    private func returnFromPage() {
-        if vm.restartLoadStoppedBySuspend() { return }
-        guard let current = vm.currentVideo, vm.player.currentItem != nil else { return }
-        swipeLog.notice("[PlayerView] back on \(current.id)")
-        if vm.wasPlayingBeforeSuspend {
-            vm.resume()
-        } else {
-            vm.reattach()
-        }
     }
 }

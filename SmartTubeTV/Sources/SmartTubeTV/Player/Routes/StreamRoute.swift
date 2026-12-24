@@ -13,6 +13,15 @@ protocol StreamRoute {
     func prepare(for load: PlaybackSession, in context: RouteContext) async throws -> PreparedStream
 }
 
+/// What became of the attempt to play a stream.
+enum StreamResult {
+    case plays
+    case fails
+    /// Nothing came: neither the stream nor a refusal. Another client's stream from the same servers would most
+    /// likely stay away as well.
+    case staysSilent
+}
+
 /// Why a route has nothing to play: expected now and then, unlike other errors.
 struct StreamUnavailable: Error, CustomStringConvertible {
     let description: String
@@ -21,17 +30,25 @@ struct StreamUnavailable: Error, CustomStringConvertible {
 
 /// What the routes read besides the load.
 struct RouteContext {
+    let api: any InnerTubeAPIProtocol
     let settings: AppSettings
     let environment: PlaybackEnvironment
     let preloadCache: any PlaybackPreloadCache
 
-    /// Whether VP9 is chosen over H.264 where there is both.
-    @MainActor var allowsVP9: Bool { settings.tvVideoCodec != .h264 && environment.decoders.vp9() }
-
     /// How `source`'s HLS stream is played.
     @MainActor
     func hlsPolicy(of source: FallbackSource) -> HLSPlaybackPolicy {
-        .resolve(source: source, isHLS: true, allowsVP9: allowsVP9, allowsHDR: AVPlayer.eligibleForHDRPlayback)
+        .resolve(
+            source: source, isHLS: true, allowsVP9: environment.decoders.vp9(), allowsHDR: environment.allowsHDR())
+    }
+
+    /// What loads the segments of the playlist at `stream`, or that file and the others of its answer,
+    /// with `headers`; nil when AVPlayer can.
+    @MainActor
+    func streamServer(for stream: URL, headers: StreamHeaders) async -> IPv4StreamServer? {
+        guard await api.playsOnlyOverIPv4(stream) else { return nil }
+        let server = IPv4StreamServer(headers: headers, http: environment.http)
+        return await server.start() ? server : nil
     }
 }
 
@@ -47,11 +64,17 @@ final class PreparedStream {
     let url: URL?
     /// What the quality menu offers with it.
     let formats: [VideoFormat]
+    /// The answer's audio file it plays, where it plays one beside the video's files.
+    let audio: VideoFormat?
     /// How an HLS stream of YouTube's is played; nil for the others.
     let hls: HLS?
 
     /// What serves the item; stopped when the load lets go of the stream.
     let helper: (any StreamHelper)?
+    var ipv4Server: IPv4StreamServer? { helper as? IPv4StreamServer }
+    var loadsOverIPv4: Bool {
+        ipv4Server != nil || (helper as? any HLSServer)?.loadsOverIPv4 == true
+    }
     /// The item itself starts at the load's resume position, so nothing seeks there afterwards.
     let startsAtResumePosition: Bool
 
@@ -68,13 +91,15 @@ final class PreparedStream {
 
     init(
         item: AVPlayerItem, route: PlaybackRoute, info: PlayerInfo, url: URL?, formats: [VideoFormat],
-        hls: HLS? = nil, helper: (any StreamHelper)? = nil, startsAtResumePosition: Bool = false
+        audio: VideoFormat? = nil, hls: HLS? = nil, helper: (any StreamHelper)? = nil,
+        startsAtResumePosition: Bool = false
     ) {
         self.item = item
         self.route = route
         self.info = info
         self.url = url
         self.formats = formats
+        self.audio = audio
         self.hls = hls
         self.helper = helper
         self.startsAtResumePosition = startsAtResumePosition
@@ -83,11 +108,26 @@ final class PreparedStream {
 
 /// Something an item plays through besides its asset, which holds it weakly or not at all.
 protocol StreamHelper: AnyObject {
+    /// Yields when AVPlayer waits for the stream's beginning in vain; nil when the helper can't tell.
+    var silence: AsyncStream<Void>? { get }
+    /// What came from YouTube so far, where AVPlayer can't tell how fast; nil when its access log can.
+    var transferred: Transferred? { get }
     func stop()
 }
 
-extension WebMRemuxServer: StreamHelper {}
+/// Makes an HLS stream of files the app loads itself.
+protocol HLSServer: StreamHelper {
+    var loadsOverIPv4: Bool { get }
+    var multivariantPlaylist: String { get }
+}
 
-extension InMemoryPlaylistLoader: StreamHelper {
-    func stop() {}
+/// Bytes, and the seconds they took.
+struct Transferred: Equatable, Sendable {
+    var bytes: Int64 = 0
+    var seconds = 0.0
+}
+
+extension StreamHelper {
+    var silence: AsyncStream<Void>? { nil }
+    var transferred: Transferred? { nil }
 }

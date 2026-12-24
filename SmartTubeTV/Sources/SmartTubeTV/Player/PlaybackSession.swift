@@ -116,12 +116,14 @@ final class PlaybackSession {
     var timeline = LoadTimeline()
 
     @ObservationIgnored var startLatency = StartLatency()
-    /// Fallback passes run (0 = no retry yet), set by `exhaustiveRetry`.
+    /// Fallback passes run (0 = no retry yet), set by `askOtherClients`.
     @ObservationIgnored var retryAttempts = 0
     /// The last video stream URL handed to AVPlayer (primary or fallback).
     @ObservationIgnored var lastAttemptedStreamURL: URL?
     /// The stream of the audio-only item. Apart from the video's, which plays on once audio-only ends.
-    @ObservationIgnored var audioOnlyStream: AudioOnlyStream?
+    @ObservationIgnored var audioOnlyStream: AudioOnlyStream? {
+        didSet { if oldValue?.server !== audioOnlyStream?.server { oldValue?.server?.stop() } }
+    }
     /// The stream the player is on, added to logged player errors so the exact URL that failed
     /// is visible.
     var playingStreamURL: URL? { route?.audioOnly == true ? audioOnlyStream?.url : lastAttemptedStreamURL }
@@ -131,12 +133,19 @@ final class PlaybackSession {
     var stallCount = 0
     /// When "Keep up with live" last jumped to the live edge.
     @ObservationIgnored var lastLiveCatchUp: Date?
+    @ObservationIgnored var liveRewind = LiveRewind()
+    /// The item `liveRewind` follows.
+    @ObservationIgnored weak var liveRewindItem: AVPlayerItem?
 
     // MARK: Stream
 
     /// The stream whose item the player got last, also while audio-only plays over it.
     @ObservationIgnored var stream: PreparedStream? {
-        didSet { if oldValue !== stream { oldValue?.helper?.stop() } }
+        didSet { stopHelper(of: oldValue) }
+    }
+    /// The progressive file's stream while a better one is tried: its item comes back when that fails.
+    @ObservationIgnored var progressiveStream: PreparedStream? {
+        didSet { stopHelper(of: oldValue) }
     }
     /// True from when a quality-change replaceCurrentItem fires until readyToPlay is
     /// handled. The time observer skips currentTime updates during this window so the
@@ -162,6 +171,11 @@ final class PlaybackSession {
     @ObservationIgnored var ownVariants: [Int: URL] = [:]
     /// The TV sign-in's answer after a network block, so the AV1 and VP9 paths share one request.
     @ObservationIgnored var tvSignInAdaptive: TVSignInAnswer?
+    /// What a network block keeps from this load (`PlaybackViewModel.signInReason`).
+    var blockLosses = BlockLosses()
+    /// The TV sign-in's request for the video's surround sound, started with the regular request.
+    /// After a network block its answer is the blocked path's too.
+    @ObservationIgnored var surroundSoundFetch: Task<SurroundSoundAnswer?, Never>?
     /// Where the load's answer came from; nil until it is there.
     @ObservationIgnored var answerSource: LoadAnswer.Source?
     /// The video came through the TV sign-in's Samsung TV request (after a network block, or as the
@@ -175,19 +189,18 @@ final class PlaybackSession {
     @ObservationIgnored var trackingInputs: TrackingInputs?
     /// Phase 2 has been started: once per load.
     @ObservationIgnored var startedPhase2 = false
-    /// The item is ready, but audio-only still looks for the stream to play instead.
+    /// The item is installed, but audio-only still looks for the stream to play instead, or the TV
+    /// still switches its mode.
     @ObservationIgnored var isStarting = false
     /// `suspend()` stopped this load, a reload, a quality change or the swap to audio before its
     /// item played.
     @ObservationIgnored var stoppedBySuspend = false
-    /// A reload of a video whose item failed while paused: the new item stays paused.
+    /// The video was paused when its item was given up for a new one: the new one stays paused.
     @ObservationIgnored var startsPaused = false
-    /// The clients whose stream failed mid-play once; a second failure puts the client in
-    /// `refusedSources`.
-    @ObservationIgnored var sourcesFailedMidPlay: Set<FallbackSource> = []
-    /// The clients whose files the CDN kept refusing mid-play, even after a reload with fresh
-    /// URLs: the reloads of this load ask the others.
-    @ObservationIgnored var refusedSources: Set<FallbackSource> = []
+    /// What failed so far, for the load's reloads.
+    @ObservationIgnored var failures = LoadFailures()
+    /// How far the clients were asked for a SABR stream.
+    @ObservationIgnored var sabr = SABRProgress()
     /// The video's item while the audio-only item plays, to go back to.
     @ObservationIgnored var videoItemBeforeAudioOnly: AVPlayerItem?
 
@@ -261,11 +274,6 @@ final class PlaybackSession {
 
     func isRunning(_ kind: Work) -> Bool { running[kind] != nil && work[kind]?.isCancelled == false }
 
-    /// Waits for what becomes of `item`, which the player got for this load.
-    func outcome(of item: AVPlayerItem, in environment: PlaybackEnvironment) async -> InstallOutcome {
-        await environment.outcome(of: item) { isCurrent }
-    }
-
     /// What names this load in the log and the journal.
     var label: LoadGeneration { LoadGeneration(number: generation, videoId: video.id) }
 
@@ -282,6 +290,11 @@ final class PlaybackSession {
         tvCodecInfoFetch?.cancel()
         tvCodecInfoFetch = nil
         visionOSStreamsFailed = false
+    }
+
+    func forgetSurroundSoundAnswer() {
+        surroundSoundFetch?.cancel()
+        surroundSoundFetch = nil
     }
 
     /// Notes where playback is: whether the creator's end screen shows.
@@ -350,7 +363,17 @@ final class PlaybackSession {
         audio.delegate = nil
         sponsorBlock.delegate = nil
         forgetVisionOSAnswer()
+        forgetSurroundSoundAnswer()
         stream = nil
+        progressiveStream = nil
+        audioOnlyStream = nil
+    }
+
+    /// Stops what served `stream`, unless one of the load's streams still uses it.
+    private func stopHelper(of stream: PreparedStream?) {
+        guard let helper = stream?.helper, helper !== self.stream?.helper, helper !== progressiveStream?.helper
+        else { return }
+        helper.stop()
     }
 
     /// No new item is on its way any more: a switched item's handlers would restart playback or a

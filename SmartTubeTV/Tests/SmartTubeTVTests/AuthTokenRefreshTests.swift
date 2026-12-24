@@ -13,10 +13,16 @@ private final class GatedTokenURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var pending = AsyncStream<GatedTokenURLProtocol>.makeStream()
     /// Requests started since `reset()`.
     nonisolated(unsafe) static var requestCount = 0
+    private static let testHeader = "X-Test"
+    nonisolated(unsafe) private static var test = ""
 
-    static func reset() {
+    /// Starts a test. Requests of the tests before, which can still arrive, are left without an answer.
+    /// - Returns: the header that marks the test's own requests.
+    static func reset() -> [String: String] {
+        test = UUID().uuidString
         pending = AsyncStream<GatedTokenURLProtocol>.makeStream()
         requestCount = 0
+        return [testHeader: test]
     }
 
     override static func canInit(with request: URLRequest) -> Bool { true }
@@ -40,6 +46,7 @@ private final class GatedTokenURLProtocol: URLProtocol, @unchecked Sendable {
     }
 
     override func startLoading() {
+        guard request.value(forHTTPHeaderField: Self.testHeader) == Self.test else { return }
         Self.requestCount += 1
         nonisolated(unsafe) let held = self
         Self.pending.continuation.yield(held)
@@ -70,10 +77,11 @@ private func signedInAuth(
     expiresIn: TimeInterval = 60,
     tokenManager: TokenManager = TokenManager(keychainService: "test-auth-refresh-\(UUID().uuidString)")
 ) -> AuthService {
-    GatedTokenURLProtocol.reset()
+    let testHeader = GatedTokenURLProtocol.reset()
     let auth = AuthService(tokenManager: tokenManager, notificationCenter: NotificationCenter())
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [GatedTokenURLProtocol.self]
+    config.httpAdditionalHeaders = testHeader
     auth.tokenSession = URLSession(configuration: config)
     // The current OAuth client's page fetch goes to the stub too: no live network.
     auth.credentialsFetcher = YouTubeClientCredentialsFetcher(session: auth.tokenSession)
@@ -193,6 +201,27 @@ struct AuthTokenRefreshTests {
         let auth = signedInAuth(expiresIn: 3000)
         #expect(await auth.refreshAfterUnauthorized(rejecting: "older-token") == "old-token")
         #expect(GatedTokenURLProtocol.requestCount == 0)
+    }
+
+    @Test("a feed waits for the token of a sign-in that expired while the app was closed")
+    func feedWaitsForTheToken() async throws {
+        let auth = signedInAuth(expiresIn: 0)
+        auth.accessToken = nil
+        let feed = Task { await auth.tokenForFeeds() }
+        try await nextRequest().respond(status: 200, json: freshToken)
+        #expect(await feed.value == "fresh-token")
+        auth.signOut()
+    }
+
+    @Test("without a connection a feed goes on signed out, and the sign-in stays")
+    func feedWithoutAConnection() async throws {
+        let auth = signedInAuth(expiresIn: 0)
+        auth.accessToken = nil
+        let feed = Task { await auth.tokenForFeeds() }
+        try await nextRequest().fail()
+        #expect(await feed.value == nil)
+        #expect(auth.isSignedIn)
+        auth.signOut()
     }
 
     @Test("refreshes use the OAuth client that issued the token")
@@ -338,6 +367,45 @@ struct AuthTokenRefreshTests {
         #expect(auth.isSignedIn)
         #expect(auth.pendingActivation == nil)
         #expect(auth.pollTask == nil)
+        auth.signOut()
+    }
+
+    /// Signed in, waiting for the user to enter a code for a new sign-in.
+    private func signingInAgainAuth() -> AuthService {
+        let auth = signedInAuth()
+        auth.pendingActivation = AuthService.ActivationInfo(
+            userCode: "ABCD-1234", verificationURL: URL(fileURLWithPath: "/activate"),
+            expiresAt: Date().addingTimeInterval(600))
+        return auth
+    }
+
+    @Test("signing in again replaces the old sign-in, also when its refresh ends later", .timeLimit(.minutes(1)))
+    func signingInAgain() async throws {
+        let auth = signingInAgainAuth()
+        let account = auth.accountGeneration
+        let refresh = Task { await auth.refreshIfNeeded() }
+        let oldRefresh = try await nextRequest()
+        let polling = poll(auth)
+        try await nextRequest().respond(
+            status: 200, json: #"{"access_token":"new","refresh_token":"new-refresh","expires_in":3600}"#)
+        try await nextRequest().respond(status: 200, json: accountsList)
+        await polling.value
+        oldRefresh.respond(status: 200, json: freshToken)
+        await refresh.value
+        #expect(auth.accessToken == "new")
+        #expect(auth.accountGeneration == account + 1)
+        auth.signOut()
+    }
+
+    @Test("a refused new sign-in says so, and the old one stays", .timeLimit(.minutes(1)))
+    func signingInAgainRefused() async throws {
+        let auth = signingInAgainAuth()
+        let polling = poll(auth)
+        try await nextRequest().respond(status: 403, json: #"{"error":"access_denied"}"#)
+        await polling.value
+        #expect(auth.error as? AuthError == .cancelled)
+        #expect(auth.pendingActivation == nil)
+        #expect(auth.accessToken == "old-token")
         auth.signOut()
     }
 

@@ -10,6 +10,10 @@ extension MockInnerTubeAPI {
     func fetchPlayerInfo(videoId: String, client: PlayerClient) throws -> PlayerInfo {
         throw APIError.unavailable("mock")
     }
+    func fetchSABRInfo(videoId: String, client: PlayerClient) throws -> PlayerInfo {
+        throw APIError.unavailable("mock")
+    }
+    func fetchTVAppVersion() throws -> String { throw APIError.unavailable("mock") }
     func fetchEndCards(videoId: String) throws -> [EndCard] { [] }
     func fetchAuthenticatedTrackingURLs(videoId: String) -> PlaybackTrackingURLs? { nil }
     // swiftlint:disable:next function_parameter_count
@@ -27,4 +31,6 @@ extension MockInnerTubeAPI {
     func removeLike(videoId: String) throws {}
     func fetchComments(videoId: String) throws -> CommentsPage { throw APIError.unavailable("mock") }
     func fetchMoreComments(continuation: String) throws -> CommentsPage { throw APIError.unavailable("mock") }
+    func fetchLiveChat(videoId: String) throws -> LiveChatPage? { nil }
+    func fetchMoreLiveChat(continuation: String) throws -> LiveChatPage { throw APIError.unavailable("mock") }
 }

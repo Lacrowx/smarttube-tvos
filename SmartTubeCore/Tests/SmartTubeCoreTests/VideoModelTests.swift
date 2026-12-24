@@ -28,6 +28,11 @@ struct VideoModelTests {
         #expect(video.formattedViewCount == "1.5K views")
     }
 
+    @Test func liveStreamCountsViewers() {
+        let video = Video(id: "v", title: "T", channelTitle: "C", viewCount: 1_500, isLive: true)
+        #expect(video.formattedViewCount == "1.5K watching")
+    }
+
     @Test func formattedViewCountBillions() {
         let video = Video(id: "1", title: "T", channelTitle: "C", viewCount: 1_400_000_000)
         #expect(video.formattedViewCount == "1.4B views")
@@ -35,7 +40,17 @@ struct VideoModelTests {
 
     @Test func formattedViewCountMillions() {
         let video = Video(id: "v", title: "T", channelTitle: "C", viewCount: 2_000_000)
-        #expect(video.formattedViewCount == "2.0M views")
+        #expect(video.formattedViewCount == "2M views")
+    }
+
+    @Test(
+        "View counts are shortened the way each language does",
+        arguments: [
+            ("en", 118_400_000, "118M"), ("de", 1_500_000, "1,5\u{A0}Mio."), ("ja", 15_000, "1.5万"),
+            ("es", 2_000_000, "2\u{A0}M"),
+        ])
+    func shortCount(language: String, count: Int, text: String) {
+        #expect(Video.shortCount(count, in: Locale(identifier: language)) == text)
     }
 
     @Test func highQualityThumbnailURL() {

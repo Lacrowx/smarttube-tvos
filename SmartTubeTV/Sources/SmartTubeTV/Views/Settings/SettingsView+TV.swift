@@ -37,14 +37,20 @@ struct GitHubQRView: View {
 
 // MARK: - SettingsRoute
 
-/// The pages the Settings stack can push, so Back in the tab bar can close them
+/// The pages the Settings stack can push, so Back in the sidebar can close them
 /// (`MainTVTabView.closeTopPage`).
 enum SettingsRoute: Hashable {
     case category(SettingsView.TVCategory)
-    case homeRows
+    case homeLayout
+    case topShelf
+    case addHomeRow(OwnRowKind)
+    case editHomeRow(HomeRowSource)
+    case sidebar
+    case addSidebarEntry(OwnRowKind)
     case channelSwitcher
     case blockedChannels
-    case excludedChannels
+    /// From the page of the category.
+    case channelSettings(SettingsView.TVCategory)
     case choice(SettingsChoicePage)
 }
 
@@ -53,17 +59,18 @@ enum SettingsRoute: Hashable {
 extension SettingsView {
     /// The top level of tvOS Settings; each category opens its own page.
     enum TVCategory: String, CaseIterable, Identifiable {
-        case account, homeAndFeeds, player, sponsorBlock, interface, playbackCheck, about
+        case account, feeds, player, sponsorBlock, interface, phone, playbackCheck, about
 
         var id: Self { self }
 
         var title: LocalizedStringKey {
             switch self {
             case .account: return "Account"
-            case .homeAndFeeds: return "Home & Feeds"
+            case .feeds: return "Feeds"
             case .player: return "Player"
             case .sponsorBlock: return "SponsorBlock & DeArrow"
             case .interface: return "Interface"
+            case .phone: return "Phone"
             case .playbackCheck: return "Playback Check"
             case .about: return "About"
             }
@@ -72,10 +79,11 @@ extension SettingsView {
         var symbol: String {
             switch self {
             case .account: return AppSymbol.personCircle
-            case .homeAndFeeds: return AppSymbol.home
+            case .feeds: return AppSymbol.stackLayers
             case .player: return AppSymbol.tvPlay
             case .sponsorBlock: return AppSymbol.skipSegment
             case .interface: return AppSymbol.appearance
+            case .phone: return AppSymbol.phone
             case .playbackCheck: return AppSymbol.playbackCheck
             case .about: return AppSymbol.info
             }
@@ -114,7 +122,7 @@ extension SettingsView {
     /// A category's page, laid out like the top level: the category's symbol and name on the
     /// left (where you are), its options on the right. Back (Menu) returns to the categories.
     func tvCategoryPage(_ category: TVCategory) -> some View {
-        SettingsPageLayout(symbol: category.symbol) {
+        SettingsPageLayout(symbol: category.symbol, sample: sample(for: category)) {
             Text("Settings")
         } title: {
             Text(category.title)
@@ -124,27 +132,44 @@ extension SettingsView {
         .environment(\.settingsCategory, category)
     }
 
+    private func sample(for category: TVCategory) -> AnyView? {
+        switch category {
+        case .interface: AnyView(AppearanceSample())
+        case .phone where store.settings.phonePageEnabled: AnyView(PhoneCode())
+        default: nil
+        }
+    }
+
     private func tvCategoryForm(_ category: TVCategory) -> some View {
         Form {
             switch category {
             case .account:
                 accountSection
                 parentalControlsSection
-            case .homeAndFeeds:
+            case .feeds:
                 Section {
-                    homeRowsLink
                     feedRows
+                } footer: {
+                    Text(
+                        "Hide AI Channels leaves out the channels on AiSList, a community list of channels that publish AI-generated videos. Your subscriptions, and the channels and playlists you open, still show them."
+                    )
                 }
+                moreResolutionBadgesSection
                 generalSection
             case .player:
-                playerSection
+                playerSections
             case .sponsorBlock:
                 sponsorBlockSection
                 deArrowSection
             case .interface:
                 Section {
+                    homeLayoutLink
+                    topShelfLink
+                    sidebarLink
                     appearanceRows
                 }
+            case .phone:
+                PhoneSettingsSections()
             case .playbackCheck:
                 PlaybackCheckSections()
             case .about:
@@ -156,9 +181,24 @@ extension SettingsView {
     }
 
     /// tvOS Home is rows, not chips.
-    var homeRowsLink: some View {
-        NavigationLink("Home Rows", value: SettingsRoute.homeRows)
-            .accessibilityIdentifier(AccessibilityID.settingsHomeRowsLink)
+    var homeLayoutLink: some View {
+        NavigationLink("Home Layout", value: SettingsRoute.homeLayout)
+            .accessibilityIdentifier(AccessibilityID.settingsHomeLayoutLink)
+    }
+
+    private var topShelfLink: some View {
+        NavigationLink("Top Shelf", value: SettingsRoute.topShelf)
+            .accessibilityIdentifier(AccessibilityID.settingsTopShelfLink)
+    }
+
+    func channelSettingsLink(from category: TVCategory) -> some View {
+        NavigationLink("Channel Settings", value: SettingsRoute.channelSettings(category))
+            .accessibilityIdentifier(AccessibilityID.settingsChannelSettingsLink)
+    }
+
+    var sidebarLink: some View {
+        NavigationLink("Sidebar", value: SettingsRoute.sidebar)
+            .accessibilityIdentifier(AccessibilityID.settingsSidebarLink)
     }
 }
 
@@ -168,6 +208,8 @@ extension SettingsView {
 /// on the right its rows. Back returns to the page before.
 struct SettingsPageLayout<Caption: View, Title: View, Content: View>: View {
     let symbol: String?
+    /// Takes the symbol's place: a drawing of what the page's settings change, or the phone page's QR code.
+    var sample: AnyView?
     @ViewBuilder let caption: Caption
     @ViewBuilder let title: Title
     @ViewBuilder let content: Content
@@ -175,7 +217,9 @@ struct SettingsPageLayout<Caption: View, Title: View, Content: View>: View {
     var body: some View {
         HStack(spacing: 80) {
             VStack(spacing: 40) {
-                if let symbol {
+                if let sample {
+                    sample
+                } else if let symbol {
                     Image(systemName: symbol)
                         .font(.system(size: 220, weight: .light))
                         .foregroundStyle(.secondary)
@@ -197,6 +241,22 @@ struct SettingsPageLayout<Caption: View, Title: View, Content: View>: View {
                 .frame(maxWidth: .infinity)
         }
         .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+extension SettingsPageLayout where Caption == Text {
+    /// A page opened from a category's page.
+    init(
+        category: SettingsView.TVCategory?, sample: AnyView? = nil, @ViewBuilder title: () -> Title,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(symbol: category?.symbol, sample: sample) {
+            Text(category?.title ?? "Settings")
+        } title: {
+            title()
+        } content: {
+            content()
+        }
     }
 }
 

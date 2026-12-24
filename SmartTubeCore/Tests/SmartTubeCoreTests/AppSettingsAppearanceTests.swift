@@ -35,6 +35,24 @@ struct AppSettingsAppearanceTests {
         #expect(try decode(#"{"highResThumbnails": true}"#).highResThumbnails == true)
     }
 
+    @Test("The card size is saved")
+    func cardSizeRoundTrip() throws {
+        var settings = AppSettings()
+        settings.cardSize = .large
+        #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings)).cardSize == .large)
+    }
+
+    @Test(
+        "Compact thumbnails become small cards, else Home's card size is the app's",
+        arguments: [
+            (#"{}"#, CardSize.medium), (#"{"compactThumbnails": true, "tvHomeCardSize": "large"}"#, .small),
+            (#"{"compactThumbnails": false, "tvHomeCardSize": "large"}"#, .large),
+            (#"{"tvHomeCardSize": "huge"}"#, .medium), (#"{"cardSize": "medium", "compactThumbnails": true}"#, .medium),
+        ])
+    func cardSizeMigration(json: String, size: CardSize) throws {
+        #expect(try decode(json).cardSize == size)
+    }
+
     @Test("High-res fallback chain starts at hq720 and ends at mqdefault")
     func highResFallbackChain() {
         let names = Video(id: "abc", title: "t", channelTitle: "c").highResThumbnailFallbackURLs.map(

@@ -24,6 +24,21 @@ extension TVNativePlayerView.Coordinator {
         presentOverPlayer(page)
     }
 
+    /// The phone page's QR code, large enough to scan from the couch, above the button that
+    /// opened it.
+    func presentPhoneCode() {
+        let page = PlayerHostingController<PhoneCodePopover>(services: services)
+        page.page = PhoneCodePopover(anchor: overlayModel.focusedControl?.frame) { [weak page] in
+            // Only this page: dismiss on a controller that isn't presented would close the player.
+            guard let page, page.presentingViewController != nil else { return }
+            page.dismiss(animated: true)
+        }
+        // Over the video, which keeps playing around the panel.
+        page.modalPresentationStyle = .overFullScreen
+        page.modalTransitionStyle = .crossDissolve
+        presentOverPlayer(page)
+    }
+
     /// The result of a Watch Later or playlist action, in a toast over the video.
     func show(_ outcome: PlaylistActions.Outcome) {
         overlayModel.notice = outcome.notice

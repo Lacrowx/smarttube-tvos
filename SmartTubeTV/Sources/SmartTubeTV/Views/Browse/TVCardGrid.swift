@@ -12,6 +12,7 @@ struct TVCardGrid<Item: Identifiable, Card: View>: View {
     let card: (Item, CGFloat) -> Card
 
     @State private var width: CGFloat = 0
+    @Environment(\.cardSize) private var cardSize
 
     init(
         items: [Item], columns: Int, onNearEnd: (() -> Void)? = nil,
@@ -24,13 +25,13 @@ struct TVCardGrid<Item: Identifiable, Card: View>: View {
     }
 
     private var cardWidth: CGFloat {
-        max((width - videoGridRowSpacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
+        max((width - cardSize.spacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
     }
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: videoGridRowSpacing) {
+        LazyVStack(alignment: .leading, spacing: cardSize.spacing) {
             ForEach(Array(stride(from: 0, to: items.count, by: columns)), id: \.self) { start in
-                HStack(alignment: .top, spacing: videoGridRowSpacing) {
+                HStack(alignment: .top, spacing: cardSize.spacing) {
                     ForEach(items[start..<min(start + columns, items.count)]) { card($0, cardWidth) }
                 }
                 .focusSection()
@@ -56,21 +57,25 @@ struct TVCardGrid<Item: Identifiable, Card: View>: View {
 
 /// A channel as a card: its picture in a circle, its name and subscribers.
 struct TVChannelCard: View {
+    static let columns = 6
+
     let channel: Channel
     let width: CGFloat
     let action: () -> Void
+    @Environment(\.cardSize) private var cardSize
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 12) {
                 AvatarImage(url: channel.thumbnailURL, size: width)
+                    .modifier(FocusRing(cornerRadius: width / 2))
                 VStack(spacing: 2) {
-                    Text(channel.title)
-                        .font(.subheadline.weight(.medium))
+                    Text(channel.title.isEmpty ? String(localized: "Unknown channel") : channel.title)
+                        .font(cardSize.titleFont)
                         .lineLimit(1)
                     if let subscribers = channel.subscriberCount {
                         Text(subscribers)
-                            .font(.caption)
+                            .font(cardSize.detailFont)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -79,6 +84,7 @@ struct TVChannelCard: View {
             .frame(width: width)
         }
         .buttonStyle(LiftWhenFocused())
+        .returnsFocusFromSidebar()
         .accessibilityIdentifier(AccessibilityID.channelCard(channel.id))
     }
 }

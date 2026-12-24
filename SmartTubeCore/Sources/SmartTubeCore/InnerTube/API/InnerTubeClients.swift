@@ -97,15 +97,28 @@ public enum InnerTubeClients {
     /// The YouTube player inside the Google app for iOS. Its HLS manifest has VisionOS's ladder
     /// (VP9 up to 2160p, SDR and HDR, plus H.264 up to 1080p); it sends no direct adaptive URLs.
     /// The accepted versions follow the Google app's releases (439.0–457.0 on 2026-12-14).
-    /// YouTube ignores the client-name header, and this client's numeric ID is not known.
+    /// YouTube ignores the client-name header, so `/player` is asked without it.
     public enum IOSGoogleApp {
         public static let name = "IOS_GOOGLE_APP"
+        public static let nameID = "106"
         public static let version = "457.0"
         public static let osVersion = "18.5"
         public static let userAgent =
             "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/\(version) Mobile/15E148 Safari/604.1"
         /// Its H.264 HLS ladder tops out at 1080p.
         public static let maximumHLSHeight = 1080
+    }
+
+    /// The Google app for Android, asked for a video's sound only: signed out it lists the surround sound, but no
+    /// picture above 30 fps or in HDR. YouTube accepts few of its versions.
+    public enum AndroidGoogleApp {
+        public static let name = "ANDROID_GOOGLE_APP"
+        public static let nameID = "105"
+        public static let version = "17.31"
+        public static let osVersion = "14"
+        public static let androidSdkVersion = 34
+        public static let userAgent =
+            "Mozilla/5.0 (Linux; Android \(osVersion); Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Mobile Safari/537.36 GSA/\(version)"
     }
 
     /// Mobile web client (YouTube m.youtube.com, iPad Safari). Only its browser user agent

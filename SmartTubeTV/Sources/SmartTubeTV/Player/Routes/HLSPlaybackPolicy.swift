@@ -9,6 +9,8 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
     let filtersMasterManifest: Bool
     /// Video codecs the master manifest is filtered to (substring of `CODECS`); `nil` = no filter.
     let allowedVideoCodecs: [String]?
+    /// The video's exact frame rate, for the filtered master manifest; `nil` = as YouTube rounds it.
+    var exactFrameRate: Double?
 
     /// The load's own HLS stream: as served, asked for like a browser does.
     static let webPage = Self(
@@ -49,7 +51,7 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
     /// reports no VP9 decoder; with it, Apple TV 4K plays YouTube's VP9 HLS variants at 2160p
     /// (measured: 3840×2160, 0 dropped frames). `AVURLAsset.isPlayableExtendedMIMEType` still
     /// says `false` for `vp09` afterwards, so it is not used as a gate. The availability check
-    /// always passes in the app (tvOS 26.6); it is there for the package's lower minimum.
+    /// always passes in the app (tvOS 27); it is there for the package's lower minimum.
     @MainActor static let vp9DecoderAvailable: Bool = {
         if #available(tvOS 26.2, *) {
             VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
@@ -57,20 +59,22 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
         return VTIsHardwareDecodeSupported(kCMVideoCodecType_VP9)
     }()
 
-    /// Whether AV1 can be hardware-decoded (the tvOS "AV1" Video Codec choice).
+    /// Whether AV1 can be hardware-decoded.
     static var av1DecoderAvailable: Bool { VTIsHardwareDecodeSupported(kCMVideoCodecType_AV1) }
 
     var headers: StreamHeaders { StreamHeaders(userAgent: userAgent, fromYouTubePage: true) }
 
     /// The asset of the playlist at `url`, and the proxy that filters it when only some codecs are
-    /// allowed. Keep the proxy as long as the asset plays: the resource loader holds it weakly.
+    /// allowed, or leads to `segmentServer`. Keep the proxy as long as the asset plays: the
+    /// resource loader holds it weakly.
     @MainActor
-    func makeAsset(url: URL) -> (asset: AVURLAsset, proxy: YTHLSProxyLoader?) {
-        guard let allowedVideoCodecs, let proxyURL = url.proxyURL else {
+    func makeAsset(url: URL, segmentServer: IPv4StreamServer?) -> (asset: AVURLAsset, proxy: YTHLSProxyLoader?) {
+        guard allowedVideoCodecs != nil || segmentServer != nil, let proxyURL = url.proxyURL else {
             return (AVURLAsset(url: url, options: headers.assetOptions), nil)
         }
         let proxy = YTHLSProxyLoader(
-            ua: userAgent, maximumVideoHeight: maximumHeight, allowedVideoCodecs: allowedVideoCodecs)
+            ua: userAgent, maximumVideoHeight: maximumHeight, allowedVideoCodecs: allowedVideoCodecs,
+            exactFrameRate: exactFrameRate, segmentServer: segmentServer)
         let asset = AVURLAsset(url: proxyURL, options: headers.assetOptions)
         asset.resourceLoader.setDelegate(proxy, queue: .global(qos: .userInitiated))
         return (asset, proxy)
@@ -79,9 +83,11 @@ struct HLSPlaybackPolicy: Equatable, Sendable {
     /// An asset for an audio rendition playlist of the stream, requested as the stream's own playlists
     /// are, with a proxy of its own: the video item's must outlive a rendition that fails to open.
     @MainActor
-    func makeAudioRenditionAsset(url: URL) -> (asset: AVURLAsset, proxy: YTHLSProxyLoader)? {
+    func makeAudioRenditionAsset(
+        url: URL, segmentServer: IPv4StreamServer?
+    ) -> (asset: AVURLAsset, proxy: YTHLSProxyLoader)? {
         guard let proxyURL = url.proxyURL else { return nil }
-        let proxy = YTHLSProxyLoader(ua: userAgent)
+        let proxy = YTHLSProxyLoader(ua: userAgent, segmentServer: segmentServer)
         let asset = AVURLAsset(url: proxyURL, options: headers.assetOptions)
         asset.resourceLoader.setDelegate(proxy, queue: .global(qos: .userInitiated))
         return (asset, proxy)

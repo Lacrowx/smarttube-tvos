@@ -10,8 +10,10 @@ import SwiftUI
 enum AppRoute: Hashable {
     case channel(id: String)
     case playlist(id: String, title: String)
-    /// Home's See All for a Shorts or Recommended row.
+    /// Home's See All for a Shorts, Recommended or topic row.
     case homeSeeAll(rowID: String)
+    /// A Library section that isn't in the sidebar.
+    case library(LibraryView.LibrarySection)
     case signIn
 }
 
@@ -78,6 +80,7 @@ private struct AppRouteDestination: View {
         case .channel(let id): ChannelView(channelId: id, api: api)
         case .playlist(let id, let title): PlaylistView(playlistId: id, playlistTitle: title)
         case .homeSeeAll(let rowID): TVHomeSeeAllView(rowID: rowID)
+        case .library(let section): LibraryView(section: section, picks: 0)
         case .signIn: SignInView()
         }
     }

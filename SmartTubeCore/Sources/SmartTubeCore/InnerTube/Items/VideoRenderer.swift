@@ -12,6 +12,8 @@ enum VideoRenderer {
         // Some answers leave out viewCountText; a few compact ones have a plain number.
         let views = video["viewCountText"].text ?? video["shortViewCountText"].text
         let age = video["publishedTimeText"].text
+        let start = video["upcomingEventData", "startTime"].string.flatMap(TimeInterval.init)
+            .map(Date.init(timeIntervalSince1970:))
         let tokens = feedbackTokens(in: video)
         return Video(
             id: id,
@@ -21,9 +23,10 @@ enum VideoRenderer {
             thumbnailURL: video["thumbnail", "thumbnails"].lastImageURL,
             duration: duration,
             viewCount: views.flatMap(YouTubeText.number) ?? video["viewCount"].int,
-            publishedAt: age.flatMap(YouTubeText.relativeDate),
+            publishedAt: start ?? age.flatMap(YouTubeText.relativeDate),
             publishedTimeText: age,
-            isLive: badges.isLive,
+            isLive: badges.isLive || overlays.hasStyle("LIVE"),
+            isUpcoming: start != nil || overlays.hasStyle("UPCOMING"),
             isShort: isShort(video, duration: duration),
             watchProgress: overlays.watchProgress,
             badges: badges.labels,

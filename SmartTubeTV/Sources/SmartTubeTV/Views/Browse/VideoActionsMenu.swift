@@ -28,6 +28,7 @@ struct VideoActionsMenu: View {
     @Environment(\.innerTubeAPI) private var api
     @Environment(\.openChannel) private var openChannel
     @Environment(TVCardPresenter.self) private var presenter: TVCardPresenter?
+    @Environment(SettingsStore.self) private var store
 
     var body: some View {
         if let channelId = videoChannels.channelId(of: video) {
@@ -75,6 +76,10 @@ struct VideoActionsMenu: View {
                 Label("Play Next", systemImage: AppSymbol.playNext)
             }
         }
+        // A Short in the sidebar would play in the player for long videos.
+        if context != .short {
+            sidebarButton
+        }
         if auth.isSignedIn {
             Button(role: .destructive) {
                 sendFeedback("NOT_INTERESTED")
@@ -91,6 +96,23 @@ struct VideoActionsMenu: View {
         }
         if context != .featured {
             DontRecommendChannelButton(video: video)
+        }
+    }
+
+    @ViewBuilder private var sidebarButton: some View {
+        let entry = SidebarEntry.video(id: video.id, title: video.title)
+        if store.settings.isInSidebar(entry) {
+            Button {
+                store.settings.setInSidebar(false, entry)
+            } label: {
+                Label("Remove from Sidebar", systemImage: AppSymbol.isInSidebar)
+            }
+        } else {
+            Button {
+                presenter?.sidebarVideo = entry
+            } label: {
+                Label("Add to Sidebar", systemImage: AppSymbol.addToSidebar)
+            }
         }
     }
 

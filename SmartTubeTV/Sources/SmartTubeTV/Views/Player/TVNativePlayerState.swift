@@ -41,6 +41,9 @@ struct TVNativePlayerState: Equatable {
     /// The end-screen bubble's cards (0 while it isn't shown) and the highlighted one.
     var endScreenPickCount: Int
     var endScreenPick: Int?
+    var hasError: Bool
+    /// Settings: the phone page is on, so the transport bar has a button for its QR code.
+    var offersPhoneCode: Bool
 
     @MainActor init(vm: PlaybackViewModel, video: Video, settings: AppSettings) {
         formats = vm.availableFormats
@@ -71,6 +74,8 @@ struct TVNativePlayerState: Equatable {
         upNextVideoId = vm.upNext?.video.id
         endScreenPickCount = vm.showsEndScreenBubble ? vm.endScreenCards.count : 0
         endScreenPick = vm.endScreenPick
+        hasError = vm.error != nil
+        offersPhoneCode = settings.phonePageEnabled
     }
 
     /// The state without what the transport bar's menus don't show: while it stays the same,
@@ -84,6 +89,7 @@ struct TVNativePlayerState: Equatable {
         state.upNextVideoId = nil
         state.endScreenPickCount = 0
         state.endScreenPick = nil
+        state.hasError = false
         return state
     }
 }
@@ -112,5 +118,5 @@ struct TVNativePlayerActions {
     /// A playlist or channel from an end card.
     var openPage: (PlayerPage) -> Void
     /// Settings › Remember Speed per Channel: saves the speeds after a pick in the speed menu.
-    var saveChannelPlaybackSpeeds: @MainActor ([String: Double]) -> Void
+    var saveChannelPlaybackSpeeds: @MainActor (_ speeds: [String: Double], _ names: [String: String]) -> Void
 }

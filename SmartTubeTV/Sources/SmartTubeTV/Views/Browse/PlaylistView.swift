@@ -65,7 +65,8 @@ public struct PlaylistView: View {
         }
     }
 
-    /// The playlist's title, and the queue's Clear button, scrolling with the videos.
+    /// The playlist's title, Add to Home and Add to Sidebar, or the queue's Clear button, scrolling with the
+    /// videos.
     private var header: some View {
         HStack(spacing: 40) {
             Text(playlistTitle)
@@ -86,6 +87,11 @@ public struct PlaylistView: View {
                     Button("Clear Queue", role: .destructive) { clearQueue() }
                     Button("Cancel", role: .cancel) {}
                 }
+            } else {
+                AddToLayoutButton(source: HomeRowSource.playlist(id: playlistId, title: playlistTitle))
+                    .fixedSize()
+                AddToLayoutButton(source: SidebarEntry.playlist(id: playlistId, title: playlistTitle))
+                    .fixedSize()
             }
         }
         .padding(.horizontal)
@@ -105,8 +111,7 @@ public struct PlaylistView: View {
                     videos: displayVideos, kind: .video(playlistId: playlistId), onSelect: play,
                     onNearEnd: { vm.loadMore() }
                 )
-                // Compact cards bring their own padding.
-                .padding(.horizontal, store.settings.compactThumbnails ? 0 : nil)
+                .padding(.horizontal)
             }
             if vm.isLoading { NextPageSpinner() }
         }

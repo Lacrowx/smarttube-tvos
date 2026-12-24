@@ -40,8 +40,7 @@ extension PlaybackViewModel {
             for: session, cached: cached, info: info, tracking: tracking, sponsorCached: sponsorCached)
     }
 
-    var webMRemuxServer: WebMRemuxServer? { session.stream?.helper as? WebMRemuxServer }
-    var av1PlaylistLoader: InMemoryPlaylistLoader? { session.stream?.helper as? InMemoryPlaylistLoader }
+    var trackServer: TrackServer? { session.stream?.helper as? TrackServer }
 
     var playsAfterQualityChange: Bool {
         get { session.playsAfterQualityChange }
@@ -62,7 +61,7 @@ extension PlaybackViewModel {
 
     var qualityManager: PlaybackQualityManager { session.quality }
     func reloadHLSItem(seekTo time: TimeInterval, quality: AppSettings.VideoQuality) {
-        reloadHLS(of: session, in: quality, upTo: quality.maxHeight, seekTo: time)
+        reloadHLS(of: session, in: quality, seekTo: time)
     }
     func reloadHLSItemH264Capped(seekTo time: TimeInterval) {
         reloadHLS(of: session, in: .auto, upTo: 1080, seekTo: time)
@@ -78,9 +77,7 @@ extension PlaybackViewModel {
     var likeDislike: LikeDislikeController { session.likeDislike }
     func updateEndScreen(at time: TimeInterval) { session.updateEndScreen(at: time) }
 
-    func exhaustiveRetry(video: Video, originalError: Error?) async {
-        await exhaustiveRetry(for: session, originalError: originalError)
-    }
+    func tryBackupStages() async { await tryStages(LoadStage.backup, for: session) }
 
     func recoverIfStuckSlow(
         after reading: ThroughputDropDetector.Reading, of item: AVPlayerItem, for video: Video, now: Date

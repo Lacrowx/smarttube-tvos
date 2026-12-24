@@ -1,5 +1,12 @@
 import Foundation
 
+// MARK: - CardSize
+
+/// How large the cards of videos, Shorts, channels and playlists are on every page.
+public enum CardSize: String, Codable, CaseIterable, Sendable {
+    case small, medium, large
+}
+
 // MARK: - AppSettings
 
 /// Persisted app-wide preferences.
@@ -13,13 +20,20 @@ public struct AppSettings: Codable, Equatable {
     /// Channel ID → speed picked in the player for that channel. Only speeds that differ from
     /// `playbackSpeed` are kept (see `ChannelPlaybackSpeed`).
     public var channelPlaybackSpeeds: [String: Double]
-    public var autoplayEnabled: Bool
+    /// Channel ID → name of the channels in `channelPlaybackSpeeds`, for their list in Settings.
+    public var channelPlaybackSpeedNames: [String: String]
     /// Seconds before the player controls auto-hide after the last interaction.
     /// Mirrors Android's `PlayerData.controlsHideTimeoutMs`. Default: 4.
     public var controlsHideTimeout: Int
 
-    /// When `true`, the current video replays from the start instead of advancing.
-    public var loopEnabled: Bool
+    public enum VideoEndAction: String, Codable, CaseIterable, Sendable {
+        case stop, playNext, shuffle, loop
+
+        /// Whether a recommendation plays: the first one, or with `shuffle` any of them.
+        public var playsRecommendation: Bool { self == .playNext || self == .shuffle }
+    }
+    /// What follows a video. The queue and "Play Next" picks come first, except with `loop`.
+    public var whenVideoEnds: VideoEndAction
     /// When `true`, a live stream that falls behind the live edge jumps back to it
     /// (see `LiveEdgePolicy`). Off by default.
     public var keepUpWithLive: Bool
@@ -29,14 +43,12 @@ public struct AppSettings: Codable, Equatable {
     /// When `true` (default), a video's end cards (the creator's end screen) are offered in a
     /// bubble in a corner. Off skips loading them.
     public var endCardsEnabled: Bool
-    /// When `true`, autoplay picks a random video from the related-videos list.
-    public var shuffleEnabled: Bool
     /// When `true`, playing from the Current Queue picks a random remaining video instead of the next sequential one.
-    /// Independent from `shuffleEnabled` (which shuffles YouTube recommendations after non-queue playback).
+    /// Independent from `whenVideoEnds` (whose `shuffle` picks from YouTube recommendations after non-queue playback).
     public var queueShuffleEnabled: Bool
 
     // MARK: UI
-    public var compactThumbnails: Bool
+    public var cardSize: CardSize
     /// Loads 1280×720 CDN thumbnails instead of the smaller API-provided ones.
     public var highResThumbnails: Bool
     /// #126: SHA256 hex digest of the Settings-screen parental-control PIN (see
@@ -46,6 +58,10 @@ public struct AppSettings: Codable, Equatable {
     public var hideShorts: Bool
     public var hideLiveShorts: Bool
     public var hideVideoPremieres: Bool
+    /// Leaves out the channels of `AIChannelStore`.
+    public var hideAIChannels: Bool
+    /// Shows `NextInfo.accountRelatedVideos` as related videos, in the player and on Home.
+    public var moreResolutionBadges: Bool
     public var themeName: ThemeName
     public var accentColor: AccentColorChoice
 
@@ -100,9 +116,9 @@ public struct AppSettings: Codable, Equatable {
     }
 
     // MARK: Audio
-    /// BCP 47 language code of the user's preferred audio track (e.g. "es", "fr", "pt-BR").
-    /// Only a fallback for videos with no track marked original: playback always starts in the
-    /// original language. Set in Settings; picking a track in the player does not change it.
+    /// BCP 47 language code of the audio track videos start with where they have it (e.g. "es",
+    /// "pt-BR"); nil for the original language. Set in Settings; picking a track in the player does
+    /// not change it.
     public var preferredAudioLanguage: String?
 
     /// BCP 47 language code of the user's last selected caption track (e.g. "en", "es").
@@ -116,6 +132,11 @@ public struct AppSettings: Codable, Equatable {
     /// unlike the title lookup, which sends only part of a hash of it.
     public var deArrowThumbnailsEnabled: Bool
 
+    // MARK: Phone page
+    /// Serves a page on the local network, for settings, comments and live chat on a phone. Off by
+    /// default: not everyone wants a server on their Apple TV.
+    public var phonePageEnabled: Bool
+
     // MARK: Diagnostics
     /// Keeps every answer of YouTube in the `ResponseJournal`, not only the broken ones.
     public var recordsYouTubeAnswers: Bool
@@ -125,43 +146,9 @@ public struct AppSettings: Codable, Equatable {
     /// ~90% data reduction vs 1080p. Live streams are excluded automatically.
     public var audioOnlyMode: Bool
 
-    /// tvOS video codec for playback above 1080p. YouTube's HLS streams carry H.264 only up
-    /// to 1080p; higher tiers are VP9 (needs Apple's supplemental VP9 decoder, tvOS 26.2+)
-    /// or, outside HLS, AV1. A choice the device cannot decode falls back: AV1 to VP9, VP9 to
-    /// H.264.
-    public enum TVVideoCodec: String, Codable, CaseIterable, Sendable {
-        /// YouTube's HLS stream limited to H.264 (up to 1080p).
-        case h264
-        /// YouTube's HLS stream with SDR VP9 variants (up to 2160p).
-        case vp9
-        /// AV1 adaptive files played through an app-built HLS playlist (up to 2160p).
-        case av1
-
-        /// Codecs to try before the regular H.264 path, best first, limited to what the device
-        /// decodes. Empty means the regular path plays (H.264 up to 1080p).
-        public func playbackOrder(vp9Supported: Bool, av1Supported: Bool = false) -> [TVVideoCodec] {
-            let vp9: [TVVideoCodec] = vp9Supported ? [.vp9] : []
-            switch self {
-            case .h264: return []
-            case .vp9: return vp9
-            case .av1: return (av1Supported ? [.av1] : []) + vp9
-            }
-        }
-
-        /// Settings picker label; names what plays instead when the device can't decode it.
-        public func pickerLabel(vp9Supported: Bool, av1Supported: Bool = false) -> String {
-            let plays = playbackOrder(vp9Supported: vp9Supported, av1Supported: av1Supported).first ?? .h264
-            switch (self, plays) {
-            case (.h264, _): return String(localized: "H.264 (up to 1080p)")
-            case (.vp9, .vp9): return String(localized: "VP9 (up to 4K)")
-            case (.vp9, _): return String(localized: "VP9 (not supported, plays H.264)")
-            case (.av1, .av1): return String(localized: "AV1 (up to 4K, experimental)")
-            case (.av1, .vp9): return String(localized: "AV1 (not supported, plays VP9)")
-            case (.av1, _): return String(localized: "AV1 (not supported, plays H.264)")
-            }
-        }
-    }
-    public var tvVideoCodec: TVVideoCodec
+    /// tvOS: plays a video's surround sound (5.1) where the Apple TV's output has more than two
+    /// channels: a receiver or soundbar, or headphones with Spatial Audio.
+    public var surroundSound: Bool
 
     /// tvOS display mode: which dynamic range the app asks the TV for (takes effect with the
     /// Apple TV's Match Content settings on). YouTube serves HDR as HDR10/HLG, never Dolby
@@ -205,21 +192,28 @@ public struct AppSettings: Codable, Equatable {
     }
     public var tvDisplayMode: TVDisplayMode
 
-    /// tvOS: Home starts with the featured videos. Not a `HomeRowKind`: `tvHomeRows` saved before
-    /// this setting existed would lack it and turn them off.
+    /// tvOS: Home starts with the featured videos. Not a row of `tvHomeLayout`: they are always on
+    /// top.
     public var tvShowFeatured: Bool
 
-    /// tvOS: the rows shown on Home (Settings › Home & Feeds › Home Rows). All by default.
-    /// `hideShorts` alone decides about the Shorts row.
-    public var tvHomeRows: Set<HomeRowKind>
+    /// tvOS: Home's rows and their order (Settings › Interface › Home Layout).
+    public var tvHomeLayout: HomeLayout
+    public var tvHomeSeeAll: HomeSeeAllPosition
+    /// Videos on a line of Home's Recommended for You grid (one of `homeGridColumnOptions`).
+    public var tvHomeGridColumns: Int
+    /// tvOS: what is above the Apple TV's Home Screen (Settings › Interface › Top Shelf).
+    public var tvTopShelf: TopShelfLayout
 
     /// tvOS: how old the videos in Home's Recommended for You may be.
     public var tvRecommendedAge: RecommendedAge
+    /// tvOS: the country the Live page shows streams of (`LiveRegion.codes`); nil for the Apple TV's.
+    public var tvLiveRegion: String?
 
-    /// Whether adaptive-format selection prefers H.264. On tvOS the Video Codec picker
-    /// replaces the "Prefer H.264 Codec" toggle, so choosing H.264 there is the preference.
-    public var prefersH264Formats: Bool {
-        tvVideoCodec == .h264
+    /// tvOS: the sidebar's entries and their order (Settings › Interface › Sidebar).
+    public var tvSidebarLayout: SidebarLayout
+    /// tvOS: the pinned entries go under a heading of their own, below the app's pages.
+    public var tvSidebarGroupsPinned: Bool {
+        didSet { if tvSidebarGroupsPinned { tvSidebarLayout.moveOwnRowsLast() } }
     }
 
     // MARK: Types
@@ -279,20 +273,21 @@ public struct AppSettings: Codable, Equatable {
         playbackSpeed = 1.0
         rememberSpeedPerChannel = true
         channelPlaybackSpeeds = [:]
-        autoplayEnabled = true
+        channelPlaybackSpeedNames = [:]
         controlsHideTimeout = 4
-        loopEnabled = false
+        whenVideoEnds = .playNext
         keepUpWithLive = false
         upSkipsToNextChapter = false
         endCardsEnabled = true
-        shuffleEnabled = false
         queueShuffleEnabled = false
-        compactThumbnails = false
+        cardSize = .medium
         highResThumbnails = false
         settingsPINHash = nil
         hideShorts = false
         hideLiveShorts = false
         hideVideoPremieres = false
+        hideAIChannels = false
+        moreResolutionBadges = false
         themeName = .system
         accentColor = .system
         historyState = .enabled
@@ -317,12 +312,19 @@ public struct AppSettings: Codable, Equatable {
         preferredCaptionLanguage = nil
         deArrowEnabled = false
         deArrowThumbnailsEnabled = false
+        phonePageEnabled = false
         recordsYouTubeAnswers = false
         audioOnlyMode = false
-        tvVideoCodec = .vp9
+        surroundSound = true
         tvDisplayMode = .matchVideo
         tvShowFeatured = true
-        tvHomeRows = Set(HomeRowKind.allCases)
+        tvHomeLayout = HomeLayout()
+        tvHomeSeeAll = .end
+        tvHomeGridColumns = 4
+        tvTopShelf = TopShelfLayout()
         tvRecommendedAge = .anyTime
+        tvLiveRegion = nil
+        tvSidebarLayout = SidebarLayout()
+        tvSidebarGroupsPinned = true
     }
 }

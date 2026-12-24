@@ -19,6 +19,8 @@ public actor InnerTubeAPI {
     var homeVisitorData: String?
     /// The session of the signed-out player requests.
     var playerSession: WatchPageSession?
+    /// The request for a new one, which everyone who needs it waits for.
+    var playerSessionLoad: Task<Void, Never>?
     /// Goes up with each network change: a session loaded before one is tied to the old address.
     var networkChanges = 0
     var authToken: String?
@@ -27,16 +29,20 @@ public actor InnerTubeAPI {
     var tokenRefresher: (@Sendable (String) async -> String?)?
     /// Selected Brand Account, sent as `X-Goog-Pageid` on authenticated requests.
     let activeChannel: ActiveChannel
+    /// The viewer's country, for answers that don't come from an account, which has its own.
+    let region: String
     /// Where every request leaves its outcome.
     let journal: ResponseJournal
 
     // MARK: - IPv4 for bot-checked player requests (InnerTubeAPI+IPv4.swift)
 
     /// Gives the IPv4 session in the app; nil in tests, which set `ipv4Session` instead.
-    let ipv4Relay: IPv4Relay?
+    let ipv4Relay: ConnectRelay?
     let ipv4Session: URLSession?
     /// Until then `/player` goes over IPv4 first: IPv6 was bot-checked and IPv4 was not.
     var ipv4PreferredUntil: Date?
+    /// When YouTube last served a player request over IPv4.
+    var ipv4ServedAt: Date?
     /// Until then `/player` isn't asked again over IPv4: IPv4 was bot-checked or unreachable too.
     var ipv4SkippedUntil: Date?
     /// Whether the network has an IPv6 route; without one a request already went over IPv4.
@@ -86,11 +92,12 @@ public actor InnerTubeAPI {
         // Offline: fail at once with an error instead of waiting out the resource timeout.
         config.waitsForConnectivity = false
         self.session = URLSession(configuration: config)
-        self.ipv4Relay = IPv4Relay()
+        self.ipv4Relay = ConnectRelay(ipv4Only: true)
         self.ipv4Session = nil
         self.homepage = .shared
         self.authToken = authToken
         self.activeChannel = activeChannel
+        self.region = LiveRegion.code(chosen: nil)
         self.journal = journal
         // Callbacks arrive on pathMonitor's private queue; actor re-entry via Task is safe.
         pathMonitor.pathUpdateHandler = { [weak self] path in
@@ -106,7 +113,7 @@ public actor InnerTubeAPI {
     /// Accepts a custom `URLSession` so tests can inject a mock via `URLProtocol`.
     init(
         authToken: String?, session: URLSession, activeChannel: ActiveChannel = ActiveChannel(),
-        ipv4Session: URLSession? = nil, journal: ResponseJournal = ResponseJournal(folder: nil)
+        region: String = "US", ipv4Session: URLSession? = nil, journal: ResponseJournal = ResponseJournal(folder: nil)
     ) {
         self.session = session
         self.ipv4Relay = nil
@@ -116,6 +123,7 @@ public actor InnerTubeAPI {
         self.homepage = YouTubeHomepage(session: session)
         self.authToken = authToken
         self.activeChannel = activeChannel
+        self.region = region
         self.journal = journal
     }
 
@@ -134,9 +142,13 @@ public actor InnerTubeAPI {
         }
         homeVisitorData = nil
         playerSession = nil
+        playerSessionLoad = nil
         networkChanges += 1
         ipv4PreferredUntil = nil
+        ipv4ServedAt = nil
         ipv4SkippedUntil = nil
+        // Their connections belong to the old path, and requests would wait for them in vain.
+        for relay in [ipv4Relay, .streams, .ipv4Streams] { relay?.reset() }
         tubeLog.notice("visitorData cleared — network path changed (VPN/WiFi transition)")
     }
 

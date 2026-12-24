@@ -18,7 +18,7 @@ extension PlaybackViewModel {
 
     /// Plays `playlist`, the HLS stream of the load's answer `info`.
     func startRegularStream(for load: PlaybackSession, info: PlayerInfo, playlist: URL) async {
-        let stream = RegularRoute(info: info, playlist: playlist).prepare(for: load, in: routeContext)
+        let stream = await RegularRoute(info: info, playlist: playlist).prepare(for: load, in: routeContext)
         let item = stream.item
         let label = stream.route.description
         install(item, for: load) {
@@ -53,7 +53,7 @@ extension PlaybackViewModel {
             if awaitsQualityRamp(item) { rampQuality(of: item, for: load) }
         case .failed, .timedOut:
             logFailure(outcome, label: label, in: load)
-            reloadAfterPrimaryFailure(of: load, error: outcome.error)
+            load.run(.retry) { await self.reloadInPlace(for: load) }
         case .superseded:
             break
         }
@@ -62,7 +62,7 @@ extension PlaybackViewModel {
     /// Lifts the fast start's cap to the preferred quality shortly after the first frame: new hints
     /// for the same item.
     private func rampQuality(of item: AVPlayerItem, for load: PlaybackSession) {
-        let height = settings.preferredQuality.maxHeight
+        let height = environment.maximumHeight(for: settings.preferredQuality)
         Task { [weak item, clock = environment.clock] in
             await clock.sleep(PlaybackTuning.fastStartRampDelay)
             load.startLatency.toHighQualityMs = load.startLatency.elapsedMs
@@ -72,11 +72,5 @@ extension PlaybackViewModel {
             playerLog.notice(
                 "[fast-start] ABR ramp → \(height.map { "\($0)p" } ?? "Auto (unconstrained)") + buffer unconstrained")
         }
-    }
-
-    /// The regular path's item failed or never became ready: reload the video with fresh
-    /// URLs where it stopped.
-    func reloadAfterPrimaryFailure(of load: PlaybackSession, error: Error?) {
-        load.run(.retry) { await self.reloadInPlace(for: load, originalError: error) }
     }
 }

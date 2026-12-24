@@ -18,7 +18,8 @@ extension PlaybackViewModel {
         if !sponsorCached { await loadSponsorSegments(for: load, cached: cached) }
         let nextInfo = await nextInfo(for: load, cached: cached)
         guard !Task.isCancelled else { return }
-        await showRelatedVideos(nextInfo?.relatedVideos ?? [], of: load)
+        await showRelatedVideos(
+            nextInfo?.relatedVideos(moreResolutionBadges: settings.moreResolutionBadges) ?? [], of: load)
         if let nextInfo { apply(nextInfo, to: load) }
         if hasAuthToken {
             Task { [api] in await SubscriptionStateStore.shared.loadListIfNeeded(api: api) }
@@ -109,6 +110,7 @@ extension PlaybackViewModel {
                 load.fetchedRelatedVideos = Array(others.prefix(InnerTubeClients.maxVideoResults))
             }
         }
+        _ = await AIChannelStore.shared.lookUp(load.fetchedRelatedVideos)
         load.hasNext = !relatedVideos(of: load).isEmpty
         // The queue goes on even without related videos.
         if !load.hasNext, load.video.isInQueue,
@@ -169,8 +171,7 @@ extension PlaybackViewModel {
 
     /// Prefetches the video autoplay will play next: none with shuffle or loop, or from a queue.
     private func prefetchAutoplayVideo(after load: PlaybackSession) {
-        guard settings.autoplayEnabled, !settings.shuffleEnabled, !settings.loopEnabled,
-            !load.video.isInQueue,
+        guard settings.whenVideoEnds == .playNext, !load.video.isInQueue,
             let nextId = relatedVideos(of: load).first?.id
         else { return }
         let (categories, deArrowEnabled, token) = (

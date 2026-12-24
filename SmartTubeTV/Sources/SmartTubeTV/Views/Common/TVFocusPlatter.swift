@@ -11,12 +11,13 @@ extension View {
     /// label colour on it, and the small lift of a focused row.
     func focusPlatter(isFocused: Bool, isPressed: Bool = false, scale: CGFloat = 1.02) -> some View {
         foregroundStyle(isFocused ? Color.black : Color.primary)
-            .background(
-                isFocused ? Color.white : Color.clear,
-                in: .rect(cornerRadius: TVCornerRadius.row, style: .continuous)
-            )
+            .background {
+                // The shadow belongs to the platter: on the whole row, text and pictures cast their own.
+                RoundedRectangle(cornerRadius: TVCornerRadius.row, style: .continuous)
+                    .fill(isFocused ? Color.white : Color.clear)
+                    .shadow(color: .black.opacity(isFocused ? 0.3 : 0), radius: 18, y: 10)
+            }
             .scaleEffect(isPressed ? 0.98 : (isFocused ? scale : 1))
-            .shadow(color: .black.opacity(isFocused ? 0.3 : 0), radius: 18, y: 10)
             .animation(.easeOut(duration: 0.15), value: isFocused)
     }
 
@@ -25,6 +26,25 @@ extension View {
     /// otherwise.
     func platterLabelColor() -> some View {
         modifier(PlatterLabelColor())
+    }
+}
+
+/// A row that stands on its own outside a List or Form, with their look: a filled shape, and the
+/// white platter with focus.
+struct TVPlatterRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Row(configuration: configuration)
+    }
+
+    private struct Row: View {
+        let configuration: Configuration
+        @Environment(\.isFocused) private var isFocused
+
+        var body: some View {
+            configuration.label
+                .focusPlatter(isFocused: isFocused, isPressed: configuration.isPressed)
+                .background(.fill.tertiary, in: .rect(cornerRadius: TVCornerRadius.row, style: .continuous))
+        }
     }
 }
 

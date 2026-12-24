@@ -65,6 +65,17 @@ struct SignatureCipherTests {
         #expect(solved.signatureChallenges.isEmpty)
     }
 
+    @Test("A copy of a live stream's answer is still live")
+    func copiesStayLive() {
+        var info = PlayerInfo(
+            video: Video(id: "v", title: "", channelTitle: ""), formats: [], hlsURL: nil, dashURL: nil,
+            captionTracks: [], trackingURLs: nil, endCards: [])
+        info.isLiveNow = true
+        #expect(info.solvingSignatures([:]).isLiveNow)
+        #expect(info.solvingNChallenges([:]).isLiveNow)
+        #expect(info.droppingFormats(at: []).isLiveNow)
+    }
+
     @Test("Dropping refused files keeps the others and formats without a URL")
     func droppingFormats() throws {
         let refused = try #require(URL(string: "https://x.test/top"))

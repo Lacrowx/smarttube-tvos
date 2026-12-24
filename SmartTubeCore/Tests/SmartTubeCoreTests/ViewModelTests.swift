@@ -26,6 +26,9 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
     var subscriptionsResult = VideoGroup(title: "Subs", videos: [])
     var historyResult = VideoGroup(title: "History", videos: [])
     var shortsResult = VideoGroup(title: "Shorts", videos: [])
+    var liveResult: [LiveShelf] = []
+    /// Thrown only by `fetchLive`.
+    var liveError: Error?
     var playlistsResult: [PlaylistInfo] = []
     var channelsResult: [Channel] = []
     var channelThumbnailResult: URL?
@@ -99,6 +102,12 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
         return shortsResult
     }
 
+    func fetchLive(region: String) throws -> [LiveShelf] {
+        calls.append(Call(method: "fetchLive", args: [region]))
+        if let e = liveError ?? errorToThrow { throw e }
+        return liveResult
+    }
+
     func fetchUserPlaylists() async throws -> [PlaylistInfo] {
         calls.append(Call(method: "fetchUserPlaylists", args: []))
         if let e = errorToThrow { throw e }
@@ -132,11 +141,17 @@ final class MockInnerTubeAPI: InnerTubeAPIProtocol {
 
     /// Related videos per video ID for `fetchNextInfo`.
     var relatedResults: [String: [Video]] = [:]
+    /// The same from the list that marks 4K and 8K.
+    var accountRelatedResults: [String: [Video]] = [:]
+
+    func playsOnlyOverIPv4(_ stream: URL) -> Bool { false }
 
     func fetchNextInfo(videoId: String) async throws -> NextInfo {
         calls.append(Call(method: "fetchNextInfo", args: [videoId]))
         if let e = errorToThrow { throw e }
-        return NextInfo(relatedVideos: relatedResults[videoId] ?? [], likeStatus: .none, chapters: [])
+        return NextInfo(
+            relatedVideos: relatedResults[videoId] ?? [], likeStatus: .none, chapters: [],
+            accountRelatedVideos: accountRelatedResults[videoId])
     }
 
     func fetchChannelThumbnailURL(channelId: String) async throws -> URL? {

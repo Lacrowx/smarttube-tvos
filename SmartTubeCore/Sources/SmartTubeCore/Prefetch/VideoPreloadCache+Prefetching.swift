@@ -97,9 +97,18 @@ extension VideoPreloadCache {
         cacheLog.notice("[prefetch] PAUSED — YouTube is blocking this network; queue dropped")
     }
 
+    /// Ends the pause. Call when YouTube answers a `/player` request without a sign-in.
+    public func resumeAfterNetworkBlock() {
+        guard isPausedForNetworkBlock else { return }
+        gate.noteNetworkServed()
+        cacheLog.notice("[prefetch] RESUMED — YouTube answers this network, or it is another one")
+    }
+
     // MARK: - Private: worker pool drain
 
     func updatePath(_ path: NWPath) {
+        // The first path is the one the app started on.
+        if currentPath != nil, path.status == .satisfied { resumeAfterNetworkBlock() }
         currentPath = path
         drainQueue()
     }
@@ -176,7 +185,7 @@ extension VideoPreloadCache {
         let task = Task<PlayerInfo?, Never>(priority: .userInitiated) {
             let result: PlayerInfo?
             do {
-                result = try await self.api.fetchPlayerInfo(videoId: videoId, client: .iOS)
+                result = try await self.fetchPlayerInfo(videoId: videoId)
             } catch APIError.ipBlocked {
                 self.pauseForNetworkBlock()
                 result = nil
@@ -188,6 +197,19 @@ extension VideoPreloadCache {
         }
         inFlightPlayerFetches[videoId] = task
         return task
+    }
+
+    /// The answer the player asks for first; the regular one for a video without its `sabr` stream.
+    private func fetchPlayerInfo(videoId: String) async throws -> PlayerInfo {
+        do {
+            let info = try await api.fetchSABRInfo(videoId: videoId, client: .first)
+            if info.sabr != nil { return info }
+        } catch APIError.ipBlocked(let reason) {
+            throw APIError.ipBlocked(reason)
+        } catch {
+            cacheLog.notice("[prefetch] no SABR stream for \(videoId, privacy: .public)")
+        }
+        return try await api.fetchPlayerInfo(videoId: videoId, client: .iOS)
     }
 
     /// The running prefetch for `videoId`, so tests can wait for it.

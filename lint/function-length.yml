@@ -4,6 +4,7 @@ included:
   - ../SmartTubeCore/Sources
   - ../SmartTubeTV/Sources
   - ../SmartTubeApp/SmartTube tvOS
+  - ../SmartTubeApp/TopShelf
 only_rules:
   - function_body_length
 function_body_length:

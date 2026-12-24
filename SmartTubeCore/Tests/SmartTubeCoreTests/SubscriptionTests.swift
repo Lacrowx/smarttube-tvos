@@ -222,7 +222,7 @@ struct SubscriptionStateStoreTests {
     func precedence() async {
         let (store, _) = makeStore()
         let mock = MockInnerTubeAPI()
-        store.updateList(channelIds: ["UCa"])
+        store.updateList([Channel(id: "UCa", title: "A")])
         #expect(store.isSubscribed(to: "UCa", reported: false) == false)
 
         await store.setSubscribed(false, channelId: "UCb", api: mock)
@@ -242,7 +242,7 @@ struct SubscriptionStateStoreTests {
             posted.userInfos.append(note.userInfo ?? [:])
         }
         defer { center.removeObserver(observer) }
-        store.updateList(channelIds: [])
+        store.updateList([])
 
         let request = Task { await store.setSubscribed(true, channelId: "UCa", api: mock) }
         for _ in 0..<5_000 where !mock.calls.contains(where: { $0.method == "subscribe" }) { await Task.yield() }
@@ -255,7 +255,7 @@ struct SubscriptionStateStoreTests {
         open.yield()
         #expect(await request.value == true)
         #expect(store.isSubscribed(to: "UCa") == true)
-        #expect(store.listedChannelIds?.contains("UCa") == true)
+        #expect(store.listedChannels?["UCa"] != nil)
         #expect(store.pending.isEmpty)
         #expect(posted.userInfos.count == 1)
         #expect(posted.userInfos.first?["channelId"] as? String == "UCa")
@@ -273,7 +273,7 @@ struct SubscriptionStateStoreTests {
             posted.userInfos.append(note.userInfo ?? [:])
         }
         defer { center.removeObserver(observer) }
-        store.updateList(channelIds: ["UCa"])
+        store.updateList([Channel(id: "UCa", title: "A")])
 
         let succeeded = await store.toggle(channelId: "UCa", api: mock)
         #expect(succeeded == false)
@@ -297,10 +297,10 @@ struct SubscriptionStateStoreTests {
     func reset() async {
         let (store, _) = makeStore()
         let mock = MockInnerTubeAPI()
-        store.updateList(channelIds: ["UCa"])
+        store.updateList([Channel(id: "UCa", title: "A")])
         await store.setSubscribed(true, channelId: "UCb", api: mock)
         store.reset()
-        #expect(store.listedChannelIds == nil)
+        #expect(store.listedChannels == nil)
         #expect(store.localChanges.isEmpty)
         #expect(store.isSubscribed(to: "UCa") == nil)
     }

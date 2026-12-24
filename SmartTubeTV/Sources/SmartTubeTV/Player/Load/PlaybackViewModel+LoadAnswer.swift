@@ -28,25 +28,32 @@ extension PlaybackViewModel {
         // Closed or covered by a page before this began.
         guard !Task.isCancelled else { return }
         preparePlayer(for: load)
+        // Fresh hits skip the network call entirely; partial hits fill only the missing pieces.
+        let cached = await preloadCache.consume(videoId: load.video.id)
+        guard !Task.isCancelled else { return }
+        note(cached, in: load)
+        // cached.trackingURLs is .some(nil) when the prefetch kept none; treat that as a miss.
+        await startTrackingURLs(for: load, cached: cached.trackingURLs ?? nil)
+        applyCachedSponsorSegments(cached, to: load)
+        await restorePosition(of: load)
+        let prefetched = await prefetchedAnswer(for: load, cached: cached.playerInfo)
+        await tryStages(LoadStage.newVideo, prefetched: prefetched, for: load)
+    }
+
+    /// Gets the regular request's answer and plays the best stream there is for it.
+    func playRegularAnswer(prefetched: PlayerInfo?, for load: PlaybackSession) async -> StageOutcome {
+        startTVCodecInfoFetch(for: load)
+        startSurroundSoundFetch(for: load)
         do {
-            // Fresh hits skip the network call entirely; partial hits fill only the missing pieces.
-            let cached = await preloadCache.consume(videoId: load.video.id)
-            guard !Task.isCancelled else { return }
-            note(cached, in: load)
-            // cached.trackingURLs is .some(nil) when the prefetch kept none; treat that as a miss.
-            await startTrackingURLs(for: load, cached: cached.trackingURLs ?? nil)
-            let answer = try await answer(for: load, cached: cached.playerInfo)
+            let answer = try await answer(for: load, prefetched: prefetched)
             guard !Task.isCancelled else {
                 playerLog.notice("[loadAsync] superseded: discarding playerInfo for \(load.video.id)")
-                return
+                return .ends(nil)
             }
             apply(answer, to: load)
-            applyCachedSponsorSegments(cached, to: load)
-            await restorePosition(of: load)
-            guard !Task.isCancelled else { return }
-            try await play(answer, for: load)
+            return try await play(answer, for: load)
         } catch {
-            loadFailed(error, load: load)
+            return outcome(of: error, for: load)
         }
     }
 
@@ -58,7 +65,8 @@ extension PlaybackViewModel {
         playerLog.notice(
             "[loadAsync] start id=\(load.video.id) title=\(load.video.title) player.rate=\(self.player.rate) timeControlStatus=\(self.player.timeControlStatus.rawValue)"
         )
-        startTVCodecInfoFetch(for: load)
+        load.forgetVisionOSAnswer()
+        load.forgetSurroundSoundAnswer()
 
         // Seed the Now Playing info BEFORE the ~10 s network phase so the title/channel
         // show in Control Center immediately.
@@ -93,20 +101,26 @@ extension PlaybackViewModel {
 
     // MARK: - Getting an answer
 
-    /// The prefetched answer, one that is being prefetched, or a new one.
-    private func answer(for load: PlaybackSession, cached: PlayerInfo?) async throws -> LoadAnswer {
+    /// The prefetched answer, or the one that is being prefetched.
+    private func prefetchedAnswer(for load: PlaybackSession, cached: PlayerInfo?) async -> PlayerInfo? {
         if let cached {
             playerLog.notice(
                 "PREFETCH_HIT: playerInfo for \(load.video.id) — skipping network (hls=\(cached.hlsURL != nil) dash=\(cached.dashURL != nil) formats=\(cached.formats.count))"
             )
-            return LoadAnswer(info: cached, source: .iOS)
+            return cached
         }
         if let inFlight = await preloadCache.inFlightPlayerFetch(videoId: load.video.id),
             let coalesced = await inFlight.value
         {
             playerLog.notice("PREFETCH_COALESCE: playerInfo for \(load.video.id) — joined in-flight prefetch task")
-            return LoadAnswer(info: coalesced, source: .iOS)
+            return coalesced
         }
+        return nil
+    }
+
+    /// The prefetched answer when it is a regular one, else a new one.
+    private func answer(for load: PlaybackSession, prefetched: PlayerInfo?) async throws -> LoadAnswer {
+        if let prefetched, prefetched.sabr == nil { return LoadAnswer(info: prefetched, source: .iOS) }
         let answer = try await fetchAnswer(for: load)
         // A TV sign-in stream after a block needs this load's solved n; don't cache it for
         // prefetch. Nor a VisionOS one: a cached answer is played as an iOS one.
@@ -119,18 +133,22 @@ extension PlaybackViewModel {
             if Self.forcesBotCheck { throw APIError.ipBlocked("simulated for testing") }
             let (info, isVisionOS) = try await api.fetchPlayerInfo(
                 videoId: load.video.id, withoutURLs: { await self.visionOSInfo(for: load) })
+            await preloadCache.resumeAfterNetworkBlock()
             return LoadAnswer(info: info, source: isVisionOS ? .visionOS : .iOS)
         } catch APIError.ipBlocked(let reason) {
             // An IP block: every extra /player call can extend it, so no retries; try the TV
             // sign-in, else report the block.
             load.logStep("⚠️ iOS client detected IP block — reason: \(reason)", failed: true)
-            await stopRequestsAfterBlock(of: load)
-            // The TV sign-in still gets adaptive formats (see `PlayerClient.tvSamsung`);
-            // that is the only way to play.
-            guard let info = await adaptivePlayerInfoWithTVSignIn(for: load) else {
-                throw APIError.ipBlocked(reason)
+            if !load.sabr.isServedSignedOut { await stopRequestsAfterBlock(of: load) }
+            // The TV sign-in still gets adaptive formats (see `PlayerClient.tvSamsung`).
+            if let info = await adaptivePlayerInfoWithTVSignIn(for: load) {
+                return LoadAnswer(info: info, source: .tvSignIn)
             }
-            return LoadAnswer(info: info, source: .tvSignIn)
+            // The VP9/AV1 paths' request was sent before the block was known, and may have been served.
+            if load.tvCodecInfoFetch != nil, case .success(let info) = await visionOSInfo(for: load) {
+                return LoadAnswer(info: info, source: .visionOS)
+            }
+            throw APIError.ipBlocked(reason)
         }
     }
 
@@ -147,7 +165,7 @@ extension PlaybackViewModel {
         let info = answer.info
         load.answerSource = answer.source
         load.playerInfo = info
-        load.quality.availableFormats = PlaybackQualityManager.deduplicatedVideoFormats(info.formats)
+        load.quality.availableFormats = environment.qualityMenu(of: info)
         load.logStep(
             "answer: \(info.formats.count) formats, \(load.quality.availableFormats.count) in the menu, up to \(load.quality.availableFormats.map(\.height).max() ?? 0)p, HLS \(info.hlsURL == nil ? "no" : "yes")"
         )
@@ -198,36 +216,32 @@ extension PlaybackViewModel {
 
     // MARK: - Playing it
 
-    /// Plays the best stream there is for the answer: the chosen codec's, else the answer's own,
-    /// else another client's.
-    private func play(_ answer: LoadAnswer, for load: PlaybackSession) async throws {
+    /// Plays the VP9 or AV1 stream, else the answer's own.
+    private func play(_ answer: LoadAnswer, for load: PlaybackSession) async throws -> StageOutcome {
         let info = answer.info
         if let playlist = info.hlsURL, answer.source != .visionOS {
             load.run(.menu) { await self.fetchOwnVariants(of: playlist, for: load) }
         }
-        // Settings → video codec (VP9 / AV1): try before the regular path, which caps at 1080p H.264.
-        if await tryTVPreferredCodecPlayback(for: load) { return }
-        guard !Task.isCancelled else { return }
-        if answer.source == .visionOS {
-            // Starts with VisionOS's streams, unless the codec setting has just tried them.
-            await exhaustiveRetry(for: load, originalError: nil)
-        } else if let playlist = info.hlsURL {
+        // VP9 and AV1: try before the regular path, which caps at 1080p H.264.
+        if await tryTVPreferredCodecPlayback(for: load) { return .plays }
+        guard !Task.isCancelled else { return .ends(nil) }
+        // The other clients start with VisionOS's streams, unless they have just been tried.
+        if answer.source == .visionOS { return .goesOn }
+        if let playlist = info.hlsURL {
             await startRegularStream(for: load, info: info, playlist: playlist)
-        } else if info.preferredStreamURL != nil {
-            // Muxed-only (360p) answers go through exhaustiveRetry so AndroidVR adaptive is tried before settling.
-            load.logStep(
-                "⚠️ iOS response: no HLS — routing to exhaustiveRetry for adaptive quality before muxed fallback")
-            await exhaustiveRetry(for: load, originalError: nil)
-        } else if !info.formats.isEmpty {
-            load.logStep("⚠️ adaptive-only iOS response — trying adaptive composition (c=IOS may be rqh=0)")
-            let attempt = StreamAttempt(.iOS, .firstChoice)
-            if await playStreams(of: info, attempt, progressive: false, for: load) { return }
-            load.logStep("⚠️ iOS adaptive composition failed — retrying exhaustively")
-            await exhaustiveRetry(for: load, originalError: nil)
-        } else {
+            return .plays
+        }
+        if info.preferredStreamURL != nil {
+            load.logStep("⚠️ iOS response: no HLS, only 360p — asking the other clients first")
+            return .goesOn
+        }
+        guard !info.formats.isEmpty else {
             load.logStep("❌ No stream URL after successful parse (should not happen)", failed: true)
             throw APIError.decodingError("No stream URL")
         }
+        load.logStep("⚠️ adaptive-only iOS response — trying adaptive composition (c=IOS may be rqh=0)")
+        let attempt = StreamAttempt(.iOS, .firstChoice)
+        return StageOutcome(plays: await playStreams(of: info, attempt, progressive: false, for: load) == .plays)
     }
 
     /// Notes the heights of the load's own HLS stream and cuts its menu to them. Runs beside the
@@ -260,23 +274,14 @@ extension PlaybackViewModel {
 
     // MARK: - Failing
 
-    /// Asks the other clients when they may still play the video, else shows the error.
-    private func loadFailed(_ error: any Error, load: PlaybackSession) {
-        // A load replaced or stopped meanwhile leaves the spinner and error to the next one.
-        guard !Task.isCancelled else { return }
-        load.isLoading = false
+    /// Whether another stage may still play the video after the regular request failed.
+    private func outcome(of error: any Error, for load: PlaybackSession) -> StageOutcome {
         // Expected when stop() or a new load() cancels a request: no error to show.
-        guard !(error is CancellationError) else { return }
+        guard !Task.isCancelled, !(error is CancellationError) else { return .ends(nil) }
         load.logStep("❌ loadAsync error: \(String(describing: error))", failed: true)
-        guard otherClientsMayPlay(after: error) else {
-            load.error = error
-            return
-        }
-        load.logStep(
-            "⚠️ \(error.localizedDescription) from primary client — routing to exhaustiveRetry for fallback clients")
-        load.run(.retry) { [weak self] in
-            await self?.exhaustiveRetry(for: load, originalError: error)
-        }
+        if load.sabr.isServedSignedOut { return .goesOn }
+        if case APIError.ipBlocked = error { return .blocked(error) }
+        return otherClientsMayPlay(after: error) ? .goesOn : .ends(error)
     }
 
     private func otherClientsMayPlay(after error: any Error) -> Bool {

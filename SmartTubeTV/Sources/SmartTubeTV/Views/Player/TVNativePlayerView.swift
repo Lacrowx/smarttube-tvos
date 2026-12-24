@@ -99,7 +99,10 @@ extension PlayerView {
                     }
                 },
                 openPage: { page in pageOverPlayer = page },
-                saveChannelPlaybackSpeeds: { speeds in store.settings.channelPlaybackSpeeds = speeds }
+                saveChannelPlaybackSpeeds: { speeds, names in
+                    store.settings.channelPlaybackSpeeds = speeds
+                    store.settings.channelPlaybackSpeedNames = names
+                }
             ),
             video: video
         )
