@@ -32,6 +32,7 @@ struct SmartTubeTVApp: App {
                     services.auth.handleForeground()
                 }
                 warmUpSolverIfSignedIn()
+                services.prepareForPlayback()
             }
         }
     }

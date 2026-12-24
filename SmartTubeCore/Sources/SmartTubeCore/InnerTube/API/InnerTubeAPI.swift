@@ -19,6 +19,8 @@ public actor InnerTubeAPI {
     var homeVisitorData: String?
     /// The session of the signed-out player requests.
     var playerSession: WatchPageSession?
+    /// The request for a new one, which everyone who needs it waits for.
+    var playerSessionLoad: Task<Void, Never>?
     /// Goes up with each network change: a session loaded before one is tied to the old address.
     var networkChanges = 0
     var authToken: String?

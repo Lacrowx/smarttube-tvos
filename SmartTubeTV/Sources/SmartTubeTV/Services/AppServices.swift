@@ -47,6 +47,12 @@ public final class AppServices {
             page: phonePage, api: api, settings: settings, auth: auth, localSubscriptions: localSubscriptions)
     }
 
+    /// Loads ahead what this Apple TV needs for some videos' 4K. Call it when the app comes to the front.
+    public func prepareForPlayback() {
+        guard PlaybackEnvironment().needsSecondClient(for: settings.settings) else { return }
+        Task(priority: .utility) { await api.preparePlayerSession() }
+    }
+
     /// The signed-in account changed (or its token was refreshed).
     func authTokenChanged(_ token: String?) async {
         await api.setAuthToken(token)

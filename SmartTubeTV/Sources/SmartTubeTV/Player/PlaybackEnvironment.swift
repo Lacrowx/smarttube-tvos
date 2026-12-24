@@ -36,6 +36,15 @@ extension PlaybackEnvironment {
         let display = displayHeight()
         return quality.maxHeight ?? (display < 2160 ? display : nil)
     }
+
+    /// Whether `PlayerClient.first` lacks some videos' 4K for this device: it has SDR in AV1 only, and HDR videos in
+    /// nothing but HDR.
+    @MainActor
+    func needsSecondClient(for settings: AppSettings) -> Bool {
+        let codecs = playbackOrder(for: settings.tvVideoCodec)
+        guard !codecs.isEmpty, maximumHeight(for: settings.preferredQuality) ?? 2160 > 1080 else { return false }
+        return !codecs.contains(.av1) || !allowsHDR()
+    }
 }
 
 /// The time the player's deadlines and delays go by.

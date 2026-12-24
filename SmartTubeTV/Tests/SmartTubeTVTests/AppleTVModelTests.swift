@@ -157,6 +157,28 @@ extension CurrentQueueStoreSharedSuites {
             player.vm.close()
         }
 
+        @Test("The second client is prepared for only where some video needs it", arguments: Model.allCases)
+        func secondClient(model: Model) {
+            func isNeeded(
+                hdr: Bool = true, height: Int = 2160, _ codec: AppSettings.TVVideoCodec = .auto,
+                _ quality: AppSettings.VideoQuality = .auto
+            ) -> Bool {
+                let vm = ScriptedPlayer(
+                    items: [], decoding: model.decodes, allowsHDR: hdr, displayHeight: height, http: http
+                ).vm
+                defer { vm.close() }
+                vm.settings.tvVideoCodec = codec
+                vm.settings.preferredQuality = quality
+                return vm.environment.needsSecondClient(for: vm.settings)
+            }
+            #expect(isNeeded() == (model != .fourthGeneration))
+            #expect(isNeeded(hdr: false))
+            #expect(isNeeded(.vp9))
+            #expect(!isNeeded(hdr: false, .h264))
+            #expect(!isNeeded(hdr: false, height: 1080))
+            #expect(!isNeeded(hdr: false, .auto, .q1080))
+        }
+
         @Test("Also on a network where only the sign-in is answered", arguments: Model.allCases, [Clip.sdr, .hdr])
         func onlyTheSignInIsAnswered(model: Model, clip: Clip) async throws {
             let player = await player(model)

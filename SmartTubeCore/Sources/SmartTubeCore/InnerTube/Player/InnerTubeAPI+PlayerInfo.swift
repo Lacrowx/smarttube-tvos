@@ -71,14 +71,33 @@ extension InnerTubeAPI {
 
     // MARK: - visionOS's session
 
+    /// Loads visionOS's session unless there is a fresh one, so that the first video that needs visionOS doesn't
+    /// wait for it.
+    public func preparePlayerSession() async {
+        guard playerSession?.isFresh != true else { return }
+        // Any public video's page will do: YouTube's first.
+        await loadPlayerSession(videoId: "jNQXAC9IVRw")
+    }
+
+    private func loadPlayerSession(videoId: String) async {
+        let load =
+            playerSessionLoad
+            ?? Task {
+                let change = networkChanges
+                keep(await seededWatchPageSession(videoId: videoId), loadedAt: change)
+                playerSessionLoad = nil
+            }
+        playerSessionLoad = load
+        await load.value
+    }
+
     /// visionOS needs the session of a watch page, a full HTML download, so a seeded one is reused
     /// until it gets old, the network changes or YouTube rejects it.
     private func fetchPlayerInfoWithSeededSession(
         videoId: String, sabrClient: SABRClient? = nil
     ) async throws -> PlayerInfo {
         guard let session = playerSession, session.isFresh else {
-            let change = networkChanges
-            keep(await seededWatchPageSession(videoId: videoId), loadedAt: change)
+            await loadPlayerSession(videoId: videoId)
             return try await requestPlayerInfo(videoId: videoId, client: .visionOS, sabrClient: sabrClient)
         }
         do {

@@ -88,6 +88,21 @@ struct VisionOSSessionReuseTests {
         #expect(VisionOSStubURLProtocol.playerRequests == 2)
     }
 
+    @Test("a session prepared ahead serves the first video, also while it still loads", arguments: [true, false])
+    func preparedSession(isThere: Bool) async throws {
+        VisionOSStubURLProtocol.reset()
+        let api = makeStubbedAPI()
+
+        async let preparing: Void = api.preparePlayerSession()
+        if isThere { await preparing }
+        _ = try await api.fetchPlayerInfo(videoId: "video-a", client: .visionOS)
+        await preparing
+        await api.preparePlayerSession()
+
+        #expect(VisionOSStubURLProtocol.watchPageLoads == 1)
+        #expect(VisionOSStubURLProtocol.visitors == ["visitor-1"])
+    }
+
     @Test("reseeds and retries once when YouTube rejects the reused session")
     func reseedsWhenReusedSessionIsRejected() async throws {
         VisionOSStubURLProtocol.reset()
