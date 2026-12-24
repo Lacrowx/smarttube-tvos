@@ -5,25 +5,36 @@ import Testing
 
 // MARK: - TVVideoCodecSettingTests
 //
-// tvOS Settings → Video Codec: H.264 (up to 1080p), VP9 or AV1 (up to 4K).
+// tvOS Settings → Video Codec: Auto, H.264 (up to 1080p), VP9 or AV1 (up to 4K).
 
 @Suite("TV video codec setting")
 struct TVVideoCodecSettingTests {
 
-    @Test("video codec setting defaults to VP9 and survives a round trip")
-    func settingRoundTrip() throws {
-        #expect(AppSettings().tvVideoCodec == .vp9)
+    @Test(
+        "video codec setting defaults to Auto and survives a round trip", arguments: AppSettings.TVVideoCodec.allCases)
+    func settingRoundTrip(codec: AppSettings.TVVideoCodec) throws {
+        #expect(AppSettings().tvVideoCodec == .auto)
         var settings = AppSettings()
-        settings.tvVideoCodec = .h264
+        settings.tvVideoCodec = codec
         let decoded = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
-        #expect(decoded.tvVideoCodec == .h264)
+        #expect(decoded.tvVideoCodec == codec)
     }
 
-    @Test("older settings without the key, or an unknown value, decode as VP9")
-    func settingMissingOrUnknown() throws {
-        #expect(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).tvVideoCodec == .vp9)
-        let unknown = Data(#"{"tvVideoCodec":"hevc"}"#.utf8)
-        #expect(try JSONDecoder().decode(AppSettings.self, from: unknown).tvVideoCodec == .vp9)
+    @Test(
+        "Settings without the key, with an unknown value or with the former default decode as Auto",
+        arguments: ["{}", #"{"tvVideoCodec":"hevc"}"#, #"{"tvVideoCodec":"vp9"}"#])
+    func settingMissingOrUnknown(json: String) throws {
+        #expect(try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8)).tvVideoCodec == .auto)
+    }
+
+    @Test("Auto tries whatever the device decodes")
+    func autoPlaybackOrder() {
+        let auto = AppSettings.TVVideoCodec.auto
+        #expect(auto.playbackOrder(vp9Supported: true, av1Supported: true) == [.vp9, .av1])
+        #expect(auto.playbackOrder(vp9Supported: true, av1Supported: false) == [.vp9])
+        #expect(auto.playbackOrder(vp9Supported: false, av1Supported: true) == [.av1])
+        #expect(auto.playbackOrder(vp9Supported: false, av1Supported: false).isEmpty)
+        #expect(auto.pickerLabel(vp9Supported: true, av1Supported: true) == "Auto")
     }
 
     @Test("H.264 and VP9: VP9 is tried only when the decoder is available")

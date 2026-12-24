@@ -10,8 +10,10 @@ struct TVCapabilitiesTests {
     private final class Reports {
         var hdr = true
         var sound = TVCapabilities.Sound(destination: .hdmi, channels: 32)
+        var height: Int? = 2160
         private(set) lazy var capabilities = TVCapabilities(
-            reportedHDR: { [unowned self] in hdr }, reportedSound: { [unowned self] in sound })
+            reportedHDR: { [unowned self] in hdr }, reportedSound: { [unowned self] in sound },
+            reportedHeight: { [unowned self] in height })
 
         /// What tvOS reports while the TV switches its mode.
         func startSwitch(_ destination: TVCapabilities.Sound.Destination = .hdmi) {
@@ -57,6 +59,21 @@ struct TVCapabilitiesTests {
         reports.startSwitch()
         #expect(!reports.capabilities.allowsHDR)
         #expect(reports.capabilities.audioChannels == 2)
+    }
+
+    @Test("The most lines reported count, and 4K while none are")
+    func displayHeight() {
+        let reports = Reports()
+        reports.height = nil
+        #expect(reports.capabilities.displayHeight == 2160)
+        reports.height = 1080
+        #expect(reports.capabilities.displayHeight == 1080)
+        reports.height = 2160
+        reports.capabilities.read()
+        reports.height = 1080
+        #expect(reports.capabilities.displayHeight == 2160)
+        reports.capabilities.forget()
+        #expect(reports.capabilities.displayHeight == 1080)
     }
 
     @Test("A stream is chosen by what the player's surroundings say about HDR", arguments: [true, false])

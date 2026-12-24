@@ -163,8 +163,8 @@ extension PlaybackViewModel {
         }
     }
 
-    /// Whether `info` has its picture above 1080p only in files this device can't show, such as AV1 without a decoder
-    /// for it. Another client can have it in VP9.
+    /// Whether `info` has its picture above 1080p only in files that this device can't show or the setting leaves
+    /// out, such as AV1 without a decoder for it. Another client can have it in VP9.
     private func lacksPlayableUHD(_ info: PlayerInfo, for load: PlaybackSession) -> Bool {
         let codecs = tvCodecPlaybackOrder
         guard !codecs.isEmpty, info.sabr?.liveSegmentMs == nil, offersUHD(info, for: load) else { return false }

@@ -1,4 +1,5 @@
 import AVFoundation
+import SmartTubeCore
 
 /// What the player waits for and asks outside the app: the status of its items, the time, the
 /// stream servers, this device's decoders and the TV's mode. Tests script them.
@@ -10,9 +11,30 @@ struct PlaybackEnvironment: Sendable {
     var tracks: any TrackSource = AssetTracks()
     var audioOutput = AudioOutput()
     var allowsHDR: @MainActor @Sendable () -> Bool = { TVCapabilities.shared.allowsHDR }
+    var displayHeight: @MainActor @Sendable () -> Int = { TVCapabilities.shared.displayHeight }
     var displaySwitch = DisplaySwitch()
     var playerScript: @Sendable () async throws -> YouTubePlayerScript = {
         try await NChallengeSolver.shared.currentPlayer(.main)
+    }
+}
+
+// MARK: - What suits this Apple TV, its TV and the settings
+//
+// Every choice of a stream asks here, whatever route or client it is for.
+
+extension PlaybackEnvironment {
+    /// The codecs to try for `setting`, skipping ones this device can't decode. Empty when only the regular H.264
+    /// path applies.
+    @MainActor
+    func playbackOrder(for setting: AppSettings.TVVideoCodec) -> [AppSettings.TVVideoCodec] {
+        setting.playbackOrder(vp9Supported: decoders.vp9(), av1Supported: decoders.av1())
+    }
+
+    /// The most lines worth loading: those of `quality`, for Auto those of the display; nil when any will do.
+    @MainActor
+    func maximumHeight(for quality: AppSettings.VideoQuality) -> Int? {
+        let display = displayHeight()
+        return quality.maxHeight ?? (display < 2160 ? display : nil)
     }
 }
 

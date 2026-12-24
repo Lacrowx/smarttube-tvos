@@ -140,7 +140,7 @@ extension PlaybackCheck {
             let height = min(displayHeight, 2160)
             let value = "\(height)p \(hdrDisplay ? "HDR" : "SDR") (\(codec == .av1 ? "AV1" : "VP9"))"
             let detail =
-                av1Decoder && codec != .av1
+                av1Decoder && codecSetting == .vp9
                 ? String(
                     localized:
                         "This Apple TV also decodes AV1, which you can choose in Settings → Player → Video Codec.")

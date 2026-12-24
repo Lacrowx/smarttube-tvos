@@ -29,10 +29,11 @@ extension PlaybackViewModel {
 
     /// What the choice of a stream for the load depends on.
     func planConditions(for load: PlaybackSession) -> StreamPlan.Conditions {
-        let maximumHeight = load.quality.effectiveQuality(preferred: settings.preferredQuality).maxHeight
+        let maximumHeight = environment.maximumHeight(
+            for: load.quality.effectiveQuality(preferred: settings.preferredQuality))
         return StreamPlan.Conditions(
             maximumHeight: maximumHeight,
-            compositionHeight: maximumHeight ?? Self.displayMaxVideoHeight(),
+            compositionHeight: maximumHeight ?? environment.displayHeight(),
             allowsHDR: environment.allowsHDR(),
             decodesAV1: decodesAV1,
             minimumUHDHeight: load.signedInWithoutHLS ? 0 : 1081,

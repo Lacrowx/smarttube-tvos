@@ -62,7 +62,7 @@ extension PlaybackViewModel {
     /// Lifts the fast start's cap to the preferred quality shortly after the first frame: new hints
     /// for the same item.
     private func rampQuality(of item: AVPlayerItem, for load: PlaybackSession) {
-        let height = settings.preferredQuality.maxHeight
+        let height = environment.maximumHeight(for: settings.preferredQuality)
         Task { [weak item, clock = environment.clock] in
             await clock.sleep(PlaybackTuning.fastStartRampDelay)
             load.startLatency.toHighQualityMs = load.startLatency.elapsedMs

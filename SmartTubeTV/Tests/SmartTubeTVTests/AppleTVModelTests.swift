@@ -64,8 +64,12 @@ extension CurrentQueueStoreSharedSuites {
         }
 
         nonisolated private static let examples = [
-            Example(clip: .sdr, tvShowsHDR: true, setting: .vp9, withoutAV1: .vp9, withAV1: .av1),
-            Example(clip: .sdr, tvShowsHDR: false, setting: .vp9, withoutAV1: .vp9, withAV1: .av1),
+            Example(clip: .sdr, tvShowsHDR: true, setting: .auto, withoutAV1: .vp9, withAV1: .av1),
+            Example(clip: .sdr, tvShowsHDR: false, setting: .auto, withoutAV1: .vp9, withAV1: .av1),
+            Example(clip: .hdr, tvShowsHDR: true, setting: .auto, withoutAV1: .vp9HDR, withAV1: .vp9HDR),
+            Example(clip: .hdr, tvShowsHDR: false, setting: .auto, withoutAV1: .vp9, withAV1: .vp9),
+            Example(clip: .sdr, tvShowsHDR: true, setting: .vp9, withoutAV1: .vp9, withAV1: .vp9),
+            Example(clip: .sdr, tvShowsHDR: false, setting: .vp9, withoutAV1: .vp9, withAV1: .vp9),
             Example(clip: .hdr, tvShowsHDR: true, setting: .vp9, withoutAV1: .vp9HDR, withAV1: .vp9HDR),
             Example(clip: .hdr, tvShowsHDR: false, setting: .vp9, withoutAV1: .vp9, withAV1: .vp9),
             Example(clip: .sdr, tvShowsHDR: true, setting: .av1, withoutAV1: .vp9, withAV1: .av1),
@@ -94,9 +98,12 @@ extension CurrentQueueStoreSharedSuites {
         }
 
         private func player(
-            _ model: Model, tvShowsHDR: Bool = true, setting: AppSettings.TVVideoCodec = .vp9
+            _ model: Model, tvShowsHDR: Bool = true, displayHeight: Int = 2160,
+            setting: AppSettings.TVVideoCodec = .auto
         ) async -> ScriptedPlayer {
-            let player = ScriptedPlayer(items: [.ready], decoding: model.decodes, allowsHDR: tvShowsHDR, http: http)
+            let player = ScriptedPlayer(
+                items: [.ready], decoding: model.decodes, allowsHDR: tvShowsHDR, displayHeight: displayHeight,
+                http: http)
             player.vm.settings.tvVideoCodec = setting
             await player.api.answer(.iOS, with: .failure(APIError.missingStreamURLs))
             return player
@@ -121,6 +128,32 @@ extension CurrentQueueStoreSharedSuites {
             await player.api.answerSABR(.visionOS, with: try answer(example.clip.otherClients))
             try await play(player)
             expect(player, plays: example.plays(on: model))
+            player.vm.close()
+        }
+
+        @Test(
+            "No more is loaded than the TV shows or the settings allow, and no other client asked for it",
+            arguments: Model.allCases,
+            [(1080, AppSettings.VideoQuality.auto), (2160, .q1080), (1080, .q1080)])
+        func upToFullHD(model: Model, limit: (display: Int, quality: AppSettings.VideoQuality)) async throws {
+            let player = await player(model, displayHeight: limit.display)
+            player.vm.settings.preferredQuality = limit.quality
+            await player.api.answerSABR(.iOSGoogleApp, with: try answer(Clip.sdr.firstClient))
+            await player.api.answerSABR(.visionOS, with: try answer(Clip.sdr.otherClients))
+            try await play(player)
+            #expect(player.vm.availableFormats.map(\.height) == [1080])
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp])
+            player.vm.close()
+        }
+
+        @Test("4K picked in Settings plays on a 1080p TV too", arguments: Model.allCases)
+        func pickedUHD(model: Model) async throws {
+            let player = await player(model, displayHeight: 1080)
+            player.vm.settings.preferredQuality = .q2160
+            await player.api.answerSABR(.iOSGoogleApp, with: try answer(Clip.sdr.firstClient))
+            await player.api.answerSABR(.visionOS, with: try answer(Clip.sdr.otherClients))
+            try await play(player)
+            expect(player, plays: model == .fourthGeneration ? .av1 : .vp9)
             player.vm.close()
         }
 

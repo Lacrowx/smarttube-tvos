@@ -8,9 +8,7 @@ extension PlaybackViewModel {
     /// The codecs to try for `settings.tvVideoCodec`, skipping ones this device can't decode.
     /// Empty when only the regular H.264 path applies.
     var tvCodecPlaybackOrder: [AppSettings.TVVideoCodec] {
-        settings.tvVideoCodec.playbackOrder(
-            vp9Supported: environment.decoders.vp9(),
-            av1Supported: environment.decoders.av1())
+        environment.playbackOrder(for: settings.tvVideoCodec)
     }
 
     /// Starts the VisionOS player request for `tryTVPreferredCodecPlayback`, so it runs
@@ -54,11 +52,9 @@ extension PlaybackViewModel {
         // used even when the Video Codec setting is H.264.
         let order =
             load.signedInWithoutHLS && tvCodecPlaybackOrder.isEmpty
-            ? AppSettings.TVVideoCodec.av1.playbackOrder(
-                vp9Supported: environment.decoders.vp9(),
-                av1Supported: environment.decoders.av1())
+            ? environment.playbackOrder(for: .av1)
             : tvCodecPlaybackOrder
-        if order.first != choice, choice != .h264 {
+        if order.first != choice, choice != .h264, choice != .auto {
             load.logStep(
                 "[VisionOS] \(choice.rawValue) not decodable on this device — trying \(order.map(\.rawValue))")
         }

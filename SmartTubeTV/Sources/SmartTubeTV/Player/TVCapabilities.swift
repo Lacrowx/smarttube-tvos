@@ -19,20 +19,30 @@ final class TVCapabilities {
 
     private let reportedHDR: @MainActor () -> Bool
     private let reportedSound: @MainActor () -> Sound
+    private let reportedHeight: @MainActor () -> Int?
     private var hasShownHDR = false
+    private var mostLines: Int?
     private var mostHDMIChannels = 0
 
     init(
         reportedHDR: @escaping @MainActor () -> Bool = { AVPlayer.eligibleForHDRPlayback },
-        reportedSound: @escaping @MainActor () -> Sound = { .ofSession }
+        reportedSound: @escaping @MainActor () -> Sound = { .ofSession },
+        reportedHeight: @escaping @MainActor () -> Int? = { PlaybackViewModel.reportedDisplayHeight() }
     ) {
         self.reportedHDR = reportedHDR
         self.reportedSound = reportedSound
+        self.reportedHeight = reportedHeight
     }
 
     var allowsHDR: Bool {
         hasShownHDR = hasShownHDR || reportedHDR()
         return hasShownHDR
+    }
+
+    /// The lines of the picture the Apple TV sends; 2160 while tvOS doesn't report any.
+    var displayHeight: Int {
+        mostLines = [mostLines, reportedHeight()].compactMap(\.self).max()
+        return mostLines ?? 2160
     }
 
     /// How many channels the output plays: more than two for a receiver or soundbar with surround
@@ -48,12 +58,13 @@ final class TVCapabilities {
         }
     }
 
-    /// Reads both now, so that they are known before the TV is asked for another mode.
-    func read() { _ = (allowsHDR, audioChannels) }
+    /// Reads all now, so that they are known before the TV is asked for another mode.
+    func read() { _ = (allowsHDR, audioChannels, displayHeight) }
 
     func forget() {
         hasShownHDR = false
         mostHDMIChannels = 0
+        mostLines = nil
     }
 }
 

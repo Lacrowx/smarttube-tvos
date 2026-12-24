@@ -186,6 +186,10 @@ struct PlaybackCheckDeviceTests {
         let best = finding("Best Quality Here", in: device("AppleTV18,1", av1: true).findings)
         #expect(best?.value == "2160p HDR (VP9)")
         #expect(best?.detail?.contains("AV1") == true)
+        // Auto plays it already where a video needs it.
+        let auto = finding("Best Quality Here", in: device("AppleTV18,1", av1: true, codec: .auto).findings)
+        #expect(auto?.value == "2160p HDR (VP9)")
+        #expect(auto?.detail == nil)
     }
 
     @Test("An unknown model shows its identifier")

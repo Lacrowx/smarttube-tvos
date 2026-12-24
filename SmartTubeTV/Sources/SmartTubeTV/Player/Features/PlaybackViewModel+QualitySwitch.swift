@@ -25,7 +25,7 @@ extension PlaybackViewModel {
             // Its playlist holds every height; a reload only accepts MP4 or YouTube's HLS.
             item.capResolution(at: quality.maxHeight)
         } else if load.playerInfo?.hlsURL != nil {
-            reloadHLS(of: load, in: quality, upTo: quality.maxHeight, seekTo: load.currentTime)
+            reloadHLS(of: load, in: quality, upTo: environment.maximumHeight(for: quality), seekTo: load.currentTime)
         } else {
             let position = load.currentTime
             load.run(.qualitySwitch) { [weak self] in

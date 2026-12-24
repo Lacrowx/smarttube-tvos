@@ -21,7 +21,8 @@ struct HLSRoute: StreamRoute {
         policy.exactFrameRate = await exactFrameRate
         let variants = policy.maximumHeight.map { cap in allVariants.filter { $0.key <= cap } } ?? allVariants
         let height = policy.cappedHeight(
-            requested: load.quality.effectiveQuality(preferred: context.settings.preferredQuality).maxHeight)
+            requested: context.environment.maximumHeight(
+                for: load.quality.effectiveQuality(preferred: context.settings.preferredQuality)))
         let url = streamURL(variants: variants, areCached: fromCache, policy: policy, height: height)
 
         let segmentServer = await context.streamServer(for: playlist, headers: policy.headers)

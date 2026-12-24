@@ -39,19 +39,17 @@ struct SABRRoute: StreamRoute {
         self.surroundSound = languages.isEmpty ? surroundSound : nil
     }
 
-    /// The files of the codec that reaches highest, of several the first in `codecs`. AV1 also counts for the VP9
-    /// setting: some clients have 4K in nothing else.
+    /// The files of the codec that reaches highest, of several the first in `codecs`.
     static func ladder(
         of info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: StreamPlan.Conditions
     ) -> [VideoFormat] {
         let (height, allowsHDR) = (conditions.maximumHeight, conditions.allowsHDR)
-        let av1: [AppSettings.TVVideoCodec] = conditions.decodesAV1 && !codecs.isEmpty ? [.av1] : []
-        let ladders = (codecs + av1 + [.h264]).flatMap { codec in
+        let ladders = (codecs + [.h264]).flatMap { codec in
             switch codec {
             case .av1: [info.av1VideoLadder(maximumHeight: height, allowsHDR: allowsHDR)]
             case .vp9:
                 (allowsHDR ? [true, false] : [false]).map { info.vp9VideoLadder(hdr: $0, maximumHeight: height) }
-            case .h264: [info.h264VideoLadder(maximumHeight: height)]
+            case .h264, .auto: [info.h264VideoLadder(maximumHeight: height)]
             }
         }
         return ladders.reduce([]) { $1.first?.height ?? 0 > $0.first?.height ?? 0 ? $1 : $0 }

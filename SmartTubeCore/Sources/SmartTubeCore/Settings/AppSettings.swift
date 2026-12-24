@@ -151,10 +151,13 @@ public struct AppSettings: Codable, Equatable {
     /// or, outside HLS, AV1. A choice the device cannot decode falls back: AV1 to VP9, VP9 to
     /// H.264.
     public enum TVVideoCodec: String, Codable, CaseIterable, Sendable {
+        /// Whatever the device decodes, so that a video plays in the best picture there is of it.
+        case auto
         /// YouTube's HLS stream limited to H.264 (up to 1080p).
         case h264
-        /// YouTube's HLS stream with SDR VP9 variants (up to 2160p).
-        case vp9
+        /// YouTube's HLS stream with SDR VP9 variants (up to 2160p). `vp9` was the default before `auto` and is saved
+        /// for everyone who never chose, so it is read as an unknown value: the default.
+        case vp9 = "vp9Only"
         /// AV1 adaptive files played through an app-built HLS playlist (up to 2160p).
         case av1
 
@@ -162,10 +165,12 @@ public struct AppSettings: Codable, Equatable {
         /// decodes. Empty means the regular path plays (H.264 up to 1080p).
         public func playbackOrder(vp9Supported: Bool, av1Supported: Bool = false) -> [TVVideoCodec] {
             let vp9: [TVVideoCodec] = vp9Supported ? [.vp9] : []
+            let av1: [TVVideoCodec] = av1Supported ? [.av1] : []
             switch self {
+            case .auto: return vp9 + av1
             case .h264: return []
             case .vp9: return vp9
-            case .av1: return (av1Supported ? [.av1] : []) + vp9
+            case .av1: return av1 + vp9
             }
         }
 
@@ -173,6 +178,7 @@ public struct AppSettings: Codable, Equatable {
         public func pickerLabel(vp9Supported: Bool, av1Supported: Bool = false) -> String {
             let plays = playbackOrder(vp9Supported: vp9Supported, av1Supported: av1Supported).first ?? .h264
             switch (self, plays) {
+            case (.auto, _): return String(localized: "Auto")
             case (.h264, _): return String(localized: "H.264 (up to 1080p)")
             case (.vp9, .vp9): return String(localized: "VP9 (up to 4K)")
             case (.vp9, _): return String(localized: "VP9 (not supported, plays H.264)")
@@ -359,7 +365,7 @@ public struct AppSettings: Codable, Equatable {
         phonePageEnabled = false
         recordsYouTubeAnswers = false
         audioOnlyMode = false
-        tvVideoCodec = .vp9
+        tvVideoCodec = .auto
         surroundSound = true
         tvDisplayMode = .matchVideo
         tvShowFeatured = true

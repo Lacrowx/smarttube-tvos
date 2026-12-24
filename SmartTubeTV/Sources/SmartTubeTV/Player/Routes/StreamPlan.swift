@@ -10,7 +10,7 @@ struct StreamPlan {
 
     /// What the choice depends on besides the answer.
     struct Conditions {
-        /// The quality picked for the video, else the default; nil for Auto.
+        /// `PlaybackEnvironment.maximumHeight(for:)` of the quality picked for the video, else of the default.
         var maximumHeight: Int?
         /// The same for a composition, which has one quality: for Auto the display's height.
         var compositionHeight: Int
@@ -79,7 +79,7 @@ struct StreamPlan {
                     info, StreamAttempt(.visionOS, .firstChoice), progressive: false, conditions: conditions)
                 routes += vp9.routes
                 leftOut += vp9.leftOut
-            case .h264: break
+            case .h264, .auto: break
             }
         }
     }
@@ -134,7 +134,7 @@ struct StreamPlan {
                         WebMRoute(info, hdr: hdr, tvSignIn: .surroundSound, conditions: conditions),
                         else: hdr ? "no HDR VP9" : "no VP9")
                 }
-            case .h264: break
+            case .h264, .auto: break
             }
         }
     }
