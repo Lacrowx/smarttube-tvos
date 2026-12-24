@@ -60,6 +60,15 @@ public final class StreamHosts: Sendable {
         parameter("ip", of: url).flatMap { IPv4Address($0) } != nil
     }
 
+    public static func isIssuedToIPv6(_ url: URL) -> Bool {
+        parameter("ip", of: url).flatMap { IPv6Address($0) } != nil
+    }
+
+    /// Until when YouTube serves `url`.
+    static func expiry(of url: URL) -> Date? {
+        parameter("expire", of: url).flatMap(TimeInterval.init).map(Date.init(timeIntervalSince1970:))
+    }
+
     /// A stream URL's parameter, from its query or, in HLS URLs, its path (`/mn/a,b/mvi/4/`).
     private static func parameter(_ name: String, of url: URL) -> String? {
         if let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,

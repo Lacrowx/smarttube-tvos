@@ -34,6 +34,7 @@ struct SABRFile: Sendable {
         var passedOn = PassedOnBytes()
         var retries = 0
         while true {
+            await stream.renewIfExpiring()
             let grant = stream.grant
             let before = passedOn.count
             let failure: any Error
@@ -49,7 +50,7 @@ struct SABRFile: Sendable {
             let isCutShort = passedOn.count > before
             retries = isCutShort ? 0 : retries + 1
             guard retries <= Self.maximumRetries else { throw failure }
-            if findsAnotherWay(after: failure, with: grant, isCutShort: isCutShort) { continue }
+            if await findsAnotherWay(after: failure, with: grant, isCutShort: isCutShort) { continue }
             guard let pause = pause(after: failure) else { throw failure }
             try await Task.sleep(for: pause)
         }
@@ -73,7 +74,9 @@ struct SABRFile: Sendable {
         _ piece: SABRStream.Piece, of length: Int?, with grant: SABRStream.Grant, from passedOn: inout PassedOnBytes,
         to receive: (Data) async throws -> Void
     ) async throws -> (answer: SABRAnswer, isComplete: Bool) {
-        let response = try await http.stream(request(for: piece, with: grant), overIPv4: overIPv4)
+        // A renewed stream can have been issued to the other IP address.
+        let response = try await http.stream(
+            request(for: piece, with: grant), overIPv4: overIPv4 && !StreamHosts.isIssuedToIPv6(grant.url))
         guard response.head.statusCode == 200 else {
             throw StreamFile.HTTPRefusal(status: response.head.statusCode)
         }
@@ -101,19 +104,25 @@ struct SABRFile: Sendable {
         return (answer, isComplete || piece == .liveHead && answer.liveHead != nil)
     }
 
-    /// Whether the stream can be asked for on another server after a request that went by `grant` failed.
+    /// Whether the stream can be asked for on another server, or with a new player answer, after a request that went
+    /// by `grant` failed.
     /// - Parameter isCutShort: some of the piece had come.
     private func findsAnotherWay(
         after failure: any Error, with grant: SABRStream.Grant, isCutShort: Bool
-    ) -> Bool {
+    ) async -> Bool {
         if case SABRAnswer.Refusal.movedTo(let address) = failure, stream.follow(address) { return true }
-        guard !hasAlternative, isServersFault(failure, isCutShort: isCutShort), let host = grant.url.host() else {
-            return false
+        guard !hasAlternative else { return false }
+        switch failure {
+        case SABRAnswer.Refusal.streamEnded, SABRAnswer.Refusal.refused("sabr.malformed_config"):
+            return await stream.renew(after: grant)
+        case _ where isServersFault(failure, isCutShort: isCutShort):
+            guard let host = grant.url.host() else { return false }
+            StreamHosts.shared.markSlow(host)
+            guard stream.leave(host) else { return false }
+            fileLog.notice("\(host, privacy: .public) failed: \(stream.url.host() ?? "?", privacy: .public) is next")
+            return true
+        default: return false
         }
-        StreamHosts.shared.markSlow(host)
-        guard stream.leave(host) else { return false }
-        fileLog.notice("\(host, privacy: .public) failed: \(stream.url.host() ?? "?", privacy: .public) is next")
-        return true
     }
 
     /// Whether another server could do better.

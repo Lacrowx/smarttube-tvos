@@ -22,6 +22,8 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
     static func pause(milliseconds: Int) -> (type: Int, payload: Data) { (35, number(milliseconds, field: 4)) }
     static func move(to address: String) -> (type: Int, payload: Data) { (43, text(address)) }
     static func error(_ name: String) -> (type: Int, payload: Data) { (44, text(name)) }
+    /// The part that asks for the video's player answer anew.
+    static let reload: (type: Int, payload: Data) = (46, Data())
 
     let files = ScriptedMediaHTTP()
     private let lock = NSLock()

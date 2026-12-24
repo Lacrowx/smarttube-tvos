@@ -96,7 +96,10 @@ extension PlaybackViewModel {
         }
         let route = load.route
         let isSound = (load.stream?.helper as? TrackServer)?.soundFailedLast == true
-        if let refused = load.failures.noteMidPlay(route, isSound: isSound) {
+        // An expired stream says nothing about its client.
+        if load.stream?.info.sabr?.hasExpired != true,
+            let refused = load.failures.noteMidPlay(route, isSound: isSound)
+        {
             load.logStep("[recovery] \(refused) refused again — the reload does without")
         }
         load.logStep("\(failure) reloading where it stopped")

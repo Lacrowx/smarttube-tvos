@@ -4,7 +4,7 @@ import Testing
 @testable import SmartTubeCore
 @testable import SmartTubeTV
 
-// A SABR stream whose server fails goes on from another one.
+// A SABR stream whose server fails goes on from another one, and one that has expired with the next player answer.
 
 @Suite("SABR stream that fails on the way", .timeLimit(.minutes(1)))
 struct SABRFailoverTests {
@@ -99,5 +99,99 @@ struct SABRFailoverTests {
         ])
         #expect(try await segment(of: file(http)) == media)
         #expect(hosts(asked: http) == [first, elsewhere, first])
+    }
+
+    @Test("A stream YouTube wants a new player answer for goes on with it, once")
+    func renewed() async throws {
+        let http = SABRServer([.parts([SABRServer.reload]), .media(media), .parts([SABRServer.reload])])
+        let file = try file(http)
+        let new = SABRStream.scripted([format], at: try #require(URL(string: "https://example.invalid/new")))
+        file.stream.renews { new }
+        #expect(try await segment(of: file) == media)
+        #expect(http.requests.map(\.request.url?.path) == ["/videoplayback", "/new"])
+        await #expect(throws: SABRAnswer.Refusal.streamEnded) { try await segment(of: file) }
+        #expect(http.requests.count == 3)
+    }
+
+    @Test("One issued to IPv4 stays on it on the other server, and leaves it with an answer issued to IPv6")
+    func ipVersion() async throws {
+        let http = SABRServer([.media(media), .parts([SABRServer.reload]), .media(media)])
+        http.fail(first, with: .timedOut)
+        let old = try #require(URL(string: try address(on: first).absoluteString + "&ip=203.0.113.7"))
+        let stream = SABRStream.scripted([format], at: old)
+        let new = SABRStream.scripted(
+            [format], at: try #require(URL(string: "https://example.invalid/new?ip=2001%3Adb8%3A%3A7")))
+        stream.renews { new }
+        let file = SABRFile(stream: stream, format: format, http: http, overIPv4: true)
+        for _ in 0..<2 { #expect(try await segment(of: file) == media) }
+        #expect(hosts(asked: http) == [first, second, second, "example.invalid"])
+        #expect(http.requests.map(\.overIPv4) == [true, true, true, false])
+    }
+
+    @Test("An expired stream isn't asked for before it is renewed")
+    func expired() async throws {
+        let http = SABRServer([.media(media)])
+        let stream = SABRStream.scripted(
+            [format], at: try #require(URL(string: "https://example.invalid/old?expire=1000000000")))
+        let new = SABRStream.scripted([format], at: try #require(URL(string: "https://example.invalid/new")))
+        stream.renews { new }
+        let file = SABRFile(stream: stream, format: format, http: http, overIPv4: false)
+        #expect(try await segment(of: file) == media)
+        #expect(http.requests.map(\.request.url?.path) == ["/new"])
+    }
+}
+
+extension CurrentQueueStoreSharedSuites {
+    @Suite("SABR stream that expires", .timeLimit(.minutes(1)))
+    @MainActor
+    struct SABRExpiryTests {
+        private let videoId = "expiring"
+        private let http = SABRServer()
+
+        private func answer(at address: String) throws -> Result<PlayerInfo, any Error> {
+            let formats = [
+                SABRStream.format(137, height: 1080, "video/mp4; codecs=\"avc1.640028\""),
+                SABRStream.format(140, "audio/mp4; codecs=\"mp4a.40.2\""),
+            ]
+            let header = try ScriptedMedia.data("indexed.m4a").prefix(764)
+            for format in formats { http.serve(header: header, of: format) }
+            return .success(
+                PlayerInfo(
+                    video: Video(id: videoId, title: "", channelTitle: ""),
+                    sabr: .scripted(formats, at: try ScriptedMedia.remote(address)), captionTracks: [],
+                    trackingURLs: nil, endCards: []))
+        }
+
+        @Test(
+            "A stream that failed because it had expired is asked for from the same client again",
+            arguments: [(true, [PlayerClient.iOSGoogleApp, .iOSGoogleApp]), (false, [.iOSGoogleApp, .visionOS])])
+        func reload(hasExpired: Bool, asked: [PlayerClient]) async throws {
+            let player = ScriptedPlayer(items: [.ready, .ready], http: http)
+            let vm = player.vm
+            await player.api.answerSABR(
+                .iOSGoogleApp, with: try answer(at: hasExpired ? "google?expire=1000000000" : "google"))
+            await player.api.answerSABR(.visionOS, with: try answer(at: "vision"))
+            vm.load(video: PlaybackFixtures.video(videoId))
+            let failed = try await player.statuses.item(1)
+            await waitUntil { !vm.isLoading }
+            vm.playingItem = failed
+
+            vm.recoverFromPlaybackFailure(of: failed, error: nil, trigger: "failed to play to end")
+            _ = try await player.statuses.item(2)
+            await vm.session.exhaustiveRetryTask?.value
+            #expect(await player.api.sabrRequests == asked)
+            vm.close()
+        }
+
+        @Test("The sign-in's stream is renewed with the sign-in")
+        func signIn() async throws {
+            let player = ScriptedPlayer(items: [])
+            let client = PlayerClient.tvSamsungSABR(
+                version: TVSignIn.appVersion, signatureTimestamp: ScriptedMedia.playerScript.signatureTimestamp)
+            await player.api.answerSABR(client, with: try answer(at: "tv"))
+            let stream = try #require(try await player.vm.tvSignIn.sabrInfo(videoId: videoId).sabr)
+            #expect(await stream.renew(after: stream.grant))
+            #expect(await player.api.sabrRequests == [client, client])
+        }
     }
 }

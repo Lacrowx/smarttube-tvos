@@ -23,6 +23,7 @@ extension InnerTubeAPI {
             ? try await fetchPlayerInfoWithSeededSession(videoId: videoId, sabrClient: .visionOS)
             : try await requestPlayerInfo(videoId: videoId, client: client, sabrClient: SABRClient(client))
         guard info.sabr != nil || info.isLiveNow else { throw APIError.missingStreamURLs }
+        info.sabr?.renews { [weak self] in try await self?.fetchSABRInfo(videoId: videoId, client: client).sabr }
         return info
     }
 

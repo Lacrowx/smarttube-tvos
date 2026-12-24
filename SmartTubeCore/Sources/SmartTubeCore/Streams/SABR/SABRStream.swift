@@ -67,6 +67,8 @@ public struct SABRStream: Sendable {
         public let url: URL
         /// Opaque; passed on from the player answer.
         let configuration: Data
+        /// Counts the player answers the stream has had.
+        let answer: Int
     }
 
     public let formats: [Format]
@@ -104,6 +106,19 @@ extension SABRStream {
 
     /// Every request from now on goes to another server than `host`, which failed. False when none is left.
     public func leave(_ host: String) -> Bool { access.leave(host) }
+
+    /// `ask` gets the stream's next player answer, for when this one expires.
+    public func renews(with ask: @escaping @Sendable () async throws -> SABRStream?) { access.renews(with: ask) }
+
+    /// YouTube serves the stream no longer than some hours after its player answer.
+    public var hasExpired: Bool { access.hasExpired(now: Date()) }
+
+    /// Gets the next player answer when this one is about to expire, and waits for it only when it has.
+    public func renewIfExpiring() async { await access.renewIfExpiring(self, now: Date()) }
+
+    /// Gets the next player answer after YouTube refused a request that went by `grant` for want of one. False when
+    /// there is none: a stream refused again and again doesn't ask each time.
+    public func renew(after grant: Grant) async -> Bool { await access.renew(self, after: grant) }
 }
 
 /// The app a stream was issued to. Its requests have to name the same one.

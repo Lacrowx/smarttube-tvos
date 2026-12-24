@@ -224,6 +224,7 @@ final class TVSignIn {
                 let solutions = try await NChallengeSolver.shared.solve([challenge], player: player)
                 stream.correctAddress(to: HLSNChallenge.solvingQueryValue(in: stream.url, with: solutions))
             }
+            info.sabr?.renews { [weak self] in try await self?.sabrInfo(videoId: videoId).sabr }
             return info
         } catch {
             if Self.refuses(error) { isRefused = true }
