@@ -71,11 +71,18 @@ extension PlaybackViewModel {
         await invalidateStreamCaches(for: load)
     }
 
-    /// Settings > Keep up with live: jumps a lagging live stream back near the live edge.
+    /// Settings > Keep up with live: jumps a lagging live stream back near the live edge, unless
+    /// the viewer went back in it.
     private func keepUpWithLiveIfNeeded(position: TimeInterval) {
-        guard settings.keepUpWithLive, isPlaying, (playerInfo?.video.isLive ?? currentVideo?.isLive) == true,
-            let edge = player.currentItem?.seekableTimeRanges.last?.timeRangeValue.end.seconds
+        guard (playerInfo?.video.isLive ?? currentVideo?.isLive) == true, let item = player.currentItem,
+            let edge = item.seekableTimeRanges.last?.timeRangeValue.end.seconds
         else { return }
+        if session.liveRewindItem !== item {
+            session.liveRewindItem = item
+            session.liveRewind.streamChanged()
+        }
+        session.liveRewind.playbackReached(position, liveEdge: edge)
+        guard settings.keepUpWithLive, isPlaying, !session.liveRewind.isActive else { return }
         let since = session.lastLiveCatchUp.map { Date().timeIntervalSince($0) }
         guard let target = LiveEdgePolicy.catchUpTarget(position: position, liveEdge: edge, sinceLastCatchUp: since)
         else { return }

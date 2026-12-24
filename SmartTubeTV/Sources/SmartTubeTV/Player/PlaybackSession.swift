@@ -133,6 +133,9 @@ final class PlaybackSession {
     var stallCount = 0
     /// When "Keep up with live" last jumped to the live edge.
     @ObservationIgnored var lastLiveCatchUp: Date?
+    @ObservationIgnored var liveRewind = LiveRewind()
+    /// The item `liveRewind` follows.
+    @ObservationIgnored weak var liveRewindItem: AVPlayerItem?
 
     // MARK: Stream
 
