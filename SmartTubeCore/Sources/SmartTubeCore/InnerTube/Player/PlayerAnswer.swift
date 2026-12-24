@@ -56,10 +56,12 @@ struct PlayerAnswer {
             .compactMap(Self.format).filter { seen.insert($0.deduplicationKey).inserted }
     }
 
-    /// Nil for a live stream that has ended and isn't a regular video yet: its formats still have no date.
+    /// Nil for a live stream that has ended and isn't a regular video yet: its formats still have no date. Also for one
+    /// that can't be rewound: whatever time is asked for, the newest segments come.
     func sabrStream(for client: SABRClient) -> SABRStream? {
         let config = answer["playerConfig", "mediaCommonConfig", "mediaUstreamerRequestConfig"]
-        guard let url = streams["serverAbrStreamingUrl"].url,
+        guard !isLiveNow || answer["videoDetails", "isLiveDvrEnabled"].bool != false,
+            let url = streams["serverAbrStreamingUrl"].url,
             let configuration = config["videoPlaybackUstreamerConfig"].string.flatMap(Data.init(base64URL:))
         else { return nil }
         let entries = streams["adaptiveFormats"].list

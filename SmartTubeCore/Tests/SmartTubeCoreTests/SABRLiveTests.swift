@@ -44,6 +44,21 @@ struct SABRLiveTests {
         await #expect(throws: APIError.self) { try await stream(ended) }
     }
 
+    @Test("one that can't be rewound has none, only its HLS stream")
+    func withoutRewinding() async throws {
+        func answer(isRewindable: Bool) async throws -> PlayerInfo {
+            let json = Self.live.replacingOccurrences(
+                of: "\"isLive\": true", with: "\"isLive\": true, \"isLiveDvrEnabled\": \(isRewindable)")
+            return try await answeringAPI(ResponseJournal(folder: nil), answer: json)
+                .fetchSABRInfo(videoId: "v", client: .iOSGoogleApp)
+        }
+        let info = try await answer(isRewindable: false)
+        #expect(info.sabr == nil)
+        #expect(info.isLiveNow)
+        #expect(info.hlsURL?.absoluteString == "https://example.com/hls")
+        #expect(try await answer(isRewindable: true).sabr != nil)
+    }
+
     @Test("a segment is asked for by its time, with only the audio reported as buffered")
     func request() async throws {
         let stream = try #require(try await stream())
