@@ -65,7 +65,9 @@ struct SABRRoute: StreamRoute {
         }
         let audioFile = file(of: audio)
         if let segmentMs = stream.liveSegmentMs, let audioFile {
-            return try await prepareLive(ladder.compactMap(file), with: audioFile, segmentMs: segmentMs, for: load)
+            return try await prepareLive(
+                ladder.compactMap(file), with: audioFile, segmentMs: segmentMs, for: load,
+                clock: context.environment.clock)
         }
         async let anyAudioTrack = Self.loaded { try await audioFile?.mp4Track() }
         let (video, audioTrack): ([VideoTrack], StreamTrack?)
@@ -105,11 +107,11 @@ struct SABRRoute: StreamRoute {
     }
 
     private func prepareLive(
-        _ video: [SABRFile], with audio: SABRFile, segmentMs: Int, for load: PlaybackSession
+        _ video: [SABRFile], with audio: SABRFile, segmentMs: Int, for load: PlaybackSession, clock: PlaybackClock
     ) async throws -> PreparedStream {
         let timeline = LiveTimeline(upTo: try await audio.liveHead(), segmentMs: segmentMs)
         load.logStep("[\(route)] live tracks=\(video.map { "\($0.format.description.height)p" })")
-        let server = LiveServer(video: video, audio: audio, timeline: timeline)
+        let server = LiveServer(video: video, audio: audio, timeline: timeline, clock: clock)
         guard let item = await server.startItem() else { throw StreamUnavailable("server could not start") }
         return PreparedStream(
             item: item, route: route, info: info, url: stream.url, formats: video.map(\.format.description),

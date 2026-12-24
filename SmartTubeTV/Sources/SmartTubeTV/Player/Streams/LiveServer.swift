@@ -11,9 +11,12 @@ private let liveLog = Logger(subsystem: appSubsystem, category: "LiveServer")
 final class LiveServer: HLSServer, Sendable {
     let multivariantPlaylist: String
     let loadsOverIPv4: Bool
+    /// YouTube holds a segment until it is there. AVPlayer would count that wait as part of the transfer.
+    var transferred: Transferred? { transfers.withLock { $0 } }
+    private let transfers = OSAllocatedUnfairLock(initialState: Transferred())
     private let server: LoopbackHTTPServer
 
-    init(video: [SABRFile], audio: SABRFile, timeline: LiveTimeline) {
+    init(video: [SABRFile], audio: SABRFile, timeline: LiveTimeline, clock: PlaybackClock = PlaybackClock()) {
         loadsOverIPv4 = audio.overIPv4
         let sound = audio.format.description
         let playlist = DASHToHLS.multivariantPlaylist(
@@ -23,7 +26,15 @@ final class LiveServer: HLSServer, Sendable {
             audioChannels: sound.audioChannels)
         multivariantPlaylist = playlist
         let broadcast = LiveBroadcast(timeline, of: audio)
-        let tracks = (video + [audio]).map { LiveTrack(file: $0, broadcast: broadcast) }
+        let transfers = transfers
+        let tracks = (video + [audio]).map { file in
+            LiveTrack(file: file, broadcast: broadcast, clock: clock) { segment in
+                transfers.withLock {
+                    $0.bytes += segment.bytes
+                    $0.seconds += segment.seconds
+                }
+            }
+        }
         server = LoopbackHTTPServer { request, connection in
             await Self.respond(
                 to: request, on: connection, multivariantPlaylist: playlist, tracks: tracks, broadcast: broadcast)
@@ -109,14 +120,26 @@ private actor LiveBroadcast {
 private struct LiveTrack: Sendable {
     let file: SABRFile
     let broadcast: LiveBroadcast
+    let clock: PlaybackClock
+    let count: @Sendable (Transferred) -> Void
 
     func initSegment() async throws -> Data { try await file.liveInitSegment(from: await broadcast.newest) }
 
     func pass(on piece: SABRStream.Piece, to connection: NWConnection) async throws {
         var start = LiveSegmentStart()
         var headerIsOut = false
+        var firstBytesCame: ContinuousClock.Instant?
+        var transferred = Transferred()
+        defer { count(transferred) }
         do {
             try await file.deliver(piece) { bytes in
+                let now = clock.now()
+                if let firstBytesCame {
+                    transferred.bytes += Int64(bytes.count)
+                    transferred.seconds = firstBytesCame.duration(to: now) / .seconds(1)
+                } else {
+                    firstBytesCame = now
+                }
                 let media = start.media(in: bytes)
                 guard !media.isEmpty else { return }
                 if !headerIsOut {

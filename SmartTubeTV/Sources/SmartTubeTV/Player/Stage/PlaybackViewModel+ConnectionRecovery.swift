@@ -50,15 +50,19 @@ extension PlaybackViewModel {
             let events = item.accessLog()?.events
         else { return }
         let playingBitrate = events.last?.indicatedBitrate ?? 0
+        let transferred =
+            session.stream?.helper?.transferred
+            ?? Transferred(
+                bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
+                seconds: events.reduce(0) { $0 + max(0, $1.transferDuration) })
         let reading = ThroughputDropDetector.Reading(
-            bytes: events.reduce(0) { $0 + max(0, $1.numberOfBytesTransferred) },
-            transferSeconds: events.reduce(0) { $0 + max(0, $1.transferDuration) },
-            playingBitrate: playingBitrate)
+            bytes: transferred.bytes, transferSeconds: transferred.seconds, playingBitrate: playingBitrate)
         recoverIfStuckSlow(after: reading, of: item, for: session, now: now)
     }
 
     /// Only the VP9/AV1/H.264 streams up to 4K, also those a local server passes on (as the bytes arrive, so the
-    /// item's speed is still the connection's); of live streams only those that go on without a reload.
+    /// item's speed is still the connection's, or `StreamHelper.transferred` has it); of live streams only those that
+    /// go on without a reload.
     var watchesConnectionSpeed: Bool {
         playsSABR(session)
             || (playsSeparateFiles(session) || session.stream?.hls?.servedPlaylist != nil)

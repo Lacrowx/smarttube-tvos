@@ -22,6 +22,8 @@ final class LiveSABRServer: MediaHTTP {
                 bitrate: 100_000))
     }
 
+    /// Called before each half of an answer is sent, with its index.
+    private let beforeHalf: @Sendable (Int) -> Void
     private let segments: [Int: [Data]]
     private let state: OSAllocatedUnfairLock<State>
     private struct State {
@@ -31,7 +33,8 @@ final class LiveSABRServer: MediaHTTP {
     }
 
     /// - Parameter newest: the segment it has got to before it is first asked.
-    @MainActor init(newest: Int) throws {
+    @MainActor init(newest: Int, beforeHalf: @escaping @Sendable (Int) -> Void = { _ in }) throws {
+        self.beforeHalf = beforeHalf
         segments = [
             137: try Self.segments(of: ScriptedMedia.data("live-video.mp4")),
             140: try Self.segments(of: ScriptedMedia.data("live-audio.mp4")),
@@ -85,10 +88,24 @@ final class LiveSABRServer: MediaHTTP {
         }
         return StreamedResponse(
             head: response,
-            body: AsyncThrowingStream { continuation in
-                continuation.yield(answer)
-                continuation.finish()
-            })
+            body: Self.body(
+                of: [answer.prefix(answer.count / 2), answer.dropFirst(answer.count / 2)], before: beforeHalf))
+    }
+
+    /// Sends a part once the one before was read.
+    private static func body(
+        of parts: [Data], before send: @escaping @Sendable (Int) -> Void
+    ) -> AsyncThrowingStream<Data, any Error> {
+        let next = OSAllocatedUnfairLock(initialState: 0)
+        return AsyncThrowingStream {
+            let index = next.withLock { next in
+                defer { next += 1 }
+                return next
+            }
+            guard parts.indices.contains(index) else { return nil }
+            send(index)
+            return parts[index]
+        }
     }
 
     private func head(upTo last: Int) throws -> (type: Int, payload: Data) {
@@ -106,7 +123,7 @@ final class LiveSABRServer: MediaHTTP {
         return (31, head)
     }
 
-    /// Without its length, as live segments come.
+    /// In two parts and without its length, as live segments come.
     private static func media(_ media: Data, itag: Int, isWhole: Bool) -> [(type: Int, payload: Data)] {
         var id = Data()
         id.appendVarintField(fieldNumber: 1, value: itag)
@@ -114,6 +131,8 @@ final class LiveSABRServer: MediaHTTP {
         header.appendVarintField(fieldNumber: 1, value: 0)
         header.appendVarintField(fieldNumber: 9, value: 1)
         header.appendLenField(fieldNumber: 13, value: id)
-        return [(20, header), (21, Data([0]) + media)] + (isWhole ? [(22, Data([0]))] : [])
+        let start = media.count / 3
+        return [(20, header), (21, Data([0]) + media.prefix(start)), (21, Data([0]) + media.dropFirst(start))]
+            + (isWhole ? [(22, Data([0]))] : [])
     }
 }

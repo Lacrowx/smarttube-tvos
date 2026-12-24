@@ -10,11 +10,13 @@ import Testing
 @Suite("Live server", .timeLimit(.minutes(1)))
 @MainActor
 struct LiveServerTests {
-    private func server(_ http: LiveSABRServer) async throws -> LiveServer {
+    private func server(
+        _ http: LiveSABRServer, clock: PlaybackClock = PlaybackClock()
+    ) async throws -> LiveServer {
         let stream = LiveSABRServer.stream
         let files = stream.formats.map { SABRFile(stream: stream, format: $0, http: http, overIPv4: false) }
         let timeline = LiveTimeline(upTo: try await files[1].liveHead(), segmentMs: 1000)
-        return LiveServer(video: [files[0]], audio: files[1], timeline: timeline)
+        return LiveServer(video: [files[0]], audio: files[1], timeline: timeline, clock: clock)
     }
 
     private func load(_ path: String, from item: AVPlayerItem) async throws -> (body: Data, status: Int) {
@@ -81,6 +83,20 @@ struct LiveServerTests {
         let item = try #require(await server.startItem())
         http.breakOff()
         await #expect(throws: URLError.self) { try await load("0/0.m4s", from: item) }
+    }
+
+    @Test("The wait for a segment that isn't there yet doesn't make the connection look slow")
+    func transferred() async throws {
+        let clock = ScriptedClock(passing: [])
+        let http = try LiveSABRServer(newest: 2) { half in clock.advance(by: .seconds(half == 0 ? 5 : 1)) }
+        let server = try await server(http, clock: clock.clock)
+        defer { server.stop() }
+        let item = try #require(await server.startItem())
+        #expect(server.transferred == Transferred())
+        let segment = try await load("0/0.m4s", from: item).body
+        let transferred = try #require(server.transferred)
+        #expect(transferred.seconds == 1)
+        #expect((1..<Int64(segment.count)).contains(transferred.bytes))
     }
 
     @Test("Unknown paths and segments that aren't there are not found", arguments: ["0/99.m4s", "2/init.mp4", "x"])

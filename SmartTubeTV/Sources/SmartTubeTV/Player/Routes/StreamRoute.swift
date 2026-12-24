@@ -112,6 +112,8 @@ final class PreparedStream {
 protocol StreamHelper: AnyObject {
     /// Yields when AVPlayer waits for the stream's beginning in vain; nil when the helper can't tell.
     var silence: AsyncStream<Void>? { get }
+    /// What came from YouTube so far, where AVPlayer can't tell how fast; nil when its access log can.
+    var transferred: Transferred? { get }
     func stop()
 }
 
@@ -121,6 +123,13 @@ protocol HLSServer: StreamHelper {
     var multivariantPlaylist: String { get }
 }
 
+/// Bytes, and the seconds they took.
+struct Transferred: Equatable, Sendable {
+    var bytes: Int64 = 0
+    var seconds = 0.0
+}
+
 extension StreamHelper {
     var silence: AsyncStream<Void>? { nil }
+    var transferred: Transferred? { nil }
 }
