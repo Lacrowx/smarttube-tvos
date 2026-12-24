@@ -2,18 +2,20 @@ import Foundation
 
 extension SABRStream {
     /// Asks for one piece of `format`; `SABRAnswer` reads what comes back.
-    public func request(for piece: Piece, of format: Format) -> URLRequest {
-        var request = URLRequest(url: url)
+    /// - Parameter grant: the stream's by default.
+    public func request(for piece: Piece, of format: Format, with grant: Grant? = nil) -> URLRequest {
+        let grant = grant ?? self.grant
+        var request = URLRequest(url: grant.url)
         request.httpMethod = "POST"
         request.setValue("application/x-protobuf", forHTTPHeaderField: "Content-Type")
         request.setValue("application/vnd.yt-ump", forHTTPHeaderField: "Accept")
         request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
         request.setValue(client.userAgent, forHTTPHeaderField: "User-Agent")
-        request.httpBody = body(for: piece, of: format)
+        request.httpBody = body(for: piece, of: format, with: grant)
         return request
     }
 
-    func body(for piece: Piece, of format: Format) -> Data {
+    func body(for piece: Piece, of format: Format, with grant: Grant? = nil) -> Data {
         // There is no way to ask for video alone, so the audio is reported as buffered.
         let companion = format.isAudio ? nil : formats.first(where: \.isAudio)
         var buffered = companion.map { [BufferedRange.everything(of: $0.id)] } ?? []
@@ -37,7 +39,7 @@ extension SABRStream {
             append(playerStateAtMs: ms)
         }
         for range in buffered { body.appendLenField(fieldNumber: 3, value: range.encoded) }
-        body.appendLenField(fieldNumber: 5, value: configuration)
+        body.appendLenField(fieldNumber: 5, value: grant?.configuration ?? configuration)
         for (field, id) in [(16, format.isAudio ? format.id : companion?.id), (17, format.isAudio ? nil : format.id)] {
             if let id { body.appendLenField(fieldNumber: field, value: id.encoded) }
         }

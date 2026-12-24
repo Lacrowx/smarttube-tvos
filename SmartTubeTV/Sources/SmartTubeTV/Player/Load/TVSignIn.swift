@@ -222,7 +222,7 @@ final class TVSignIn {
             isRefused = false
             if let stream = info.sabr, let challenge = HLSNChallenge.queryValue(in: stream.url) {
                 let solutions = try await NChallengeSolver.shared.solve([challenge], player: player)
-                stream.move(to: HLSNChallenge.solvingQueryValue(in: stream.url, with: solutions))
+                stream.correctAddress(to: HLSNChallenge.solvingQueryValue(in: stream.url, with: solutions))
             }
             return info
         } catch {

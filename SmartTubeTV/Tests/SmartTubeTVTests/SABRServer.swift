@@ -20,11 +20,8 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
     /// The parts that say an attestation will be needed, or that the media waits for one.
     static func protection(_ status: Int) -> (type: Int, payload: Data) { (58, number(status, field: 1)) }
     static func pause(milliseconds: Int) -> (type: Int, payload: Data) { (35, number(milliseconds, field: 4)) }
-    static func move(to address: String) -> (type: Int, payload: Data) {
-        var payload = Data()
-        payload.appendLenField(fieldNumber: 1, value: Data(address.utf8))
-        return (43, payload)
-    }
+    static func move(to address: String) -> (type: Int, payload: Data) { (43, text(address)) }
+    static func error(_ name: String) -> (type: Int, payload: Data) { (44, text(name)) }
 
     let files = ScriptedMediaHTTP()
     private let lock = NSLock()
@@ -34,6 +31,7 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
     private var hanging: Set<Int> = []
     private var hangingSegments: Set<Int> = []
     private var silent: Set<Int> = []
+    private var failing: [String: URLError] = [:]
     private var received: [(request: URLRequest, overIPv4: Bool)] = []
 
     init(_ script: [Answer] = []) { self.script = script }
@@ -50,6 +48,9 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
 
     /// Requests for `format` time out, as URLSession's do when nothing comes.
     func timeOut(_ format: SABRStream.Format) { lock.withLock { _ = silent.insert(format.id.itag) } }
+
+    /// Requests to `host` end in `error`.
+    func fail(_ host: String, with error: URLError.Code) { lock.withLock { failing[host] = URLError(error) } }
 
     /// The streams at `address` ask for an attestation.
     func stopAfterAMinute(_ address: URL) { lock.withLock { _ = stopping.insert(address) } }
@@ -68,10 +69,12 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
         guard let url = request.url, let asked = request.httpBody.flatMap(ProtobufMessage.init),
             let id = asked.message(17) ?? asked.message(16), let itag = id.number(1)
         else { throw URLError(.badURL) }
-        let answer = lock.withLock {
+        let (answer, failure) = lock.withLock {
             received.append((request, overIPv4))
-            return script.isEmpty ? nil : script.removeFirst()
+            let failure = url.host().flatMap { failing[$0] }
+            return (failure != nil || script.isEmpty ? nil : script.removeFirst(), failure)
         }
+        if let failure { throw failure }
         // Only a request for a segment names the files the player has the header of.
         let isForSegment = asked.message(2) != nil
         if lock.withLock({ hanging.contains(itag) || isForSegment && hangingSegments.contains(itag) }) {
@@ -127,6 +130,12 @@ final class SABRServer: MediaHTTP, @unchecked Sendable {
         header.appendVarintField(fieldNumber: 14, value: media.count)
         let bodies = stride(from: 0, to: sent, by: 10).map { Data([0]) + media[$0..<min(sent, $0 + 10)] }
         return [(20, header)] + bodies.map { (21, $0) } + (sent == media.count ? [(22, Data([0]))] : [])
+    }
+
+    private static func text(_ value: String) -> Data {
+        var data = Data()
+        data.appendLenField(fieldNumber: 1, value: Data(value.utf8))
+        return data
     }
 
     private static func number(_ value: Int, field: Int) -> Data {

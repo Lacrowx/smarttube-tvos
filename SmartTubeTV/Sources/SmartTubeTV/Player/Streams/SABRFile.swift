@@ -34,41 +34,50 @@ struct SABRFile: Sendable {
         var passedOn = PassedOnBytes()
         var retries = 0
         while true {
+            let grant = stream.grant
             let before = passedOn.count
             let failure: any Error
             do {
-                var answer = SABRAnswer(to: piece, of: format)
-                guard try await !pass(piece, of: length, through: &answer, from: &passedOn, to: receive) else {
-                    return answer
-                }
+                let (answer, isComplete) = try await pass(
+                    piece, of: length, with: grant, from: &passedOn, to: receive)
+                if isComplete { return answer }
                 failure = passedOn.count > before ? URLError(.networkConnectionLost) : answer.refusal
             } catch {
                 failure = error
             }
             try Task.checkCancellation()
-            retries = passedOn.count > before ? 0 : retries + 1
-            guard retries <= Self.maximumRetries, let pause = pause(after: failure) else { throw failure }
-            if case SABRAnswer.Refusal.movedTo(let address) = failure { stream.move(to: address) }
+            let isCutShort = passedOn.count > before
+            retries = isCutShort ? 0 : retries + 1
+            guard retries <= Self.maximumRetries else { throw failure }
+            if findsAnotherWay(after: failure, with: grant, isCutShort: isCutShort) { continue }
+            guard let pause = pause(after: failure) else { throw failure }
             try await Task.sleep(for: pause)
         }
     }
 
-    /// Sends one request. Returns whether `piece` was complete.
-    private func pass(
-        _ piece: SABRStream.Piece, of length: Int?, through answer: inout SABRAnswer,
-        from passedOn: inout PassedOnBytes,
-        to receive: (Data) async throws -> Void
-    ) async throws -> Bool {
-        var request = stream.request(for: piece, of: format)
+    private func request(for piece: SABRStream.Piece, with grant: SABRStream.Grant) -> URLRequest {
+        var request = stream.request(for: piece, of: format, with: grant)
+        // A live segment that isn't there yet is held until it is, so silence says nothing about the server.
+        let isHeld = if case .moment = piece { true } else { false }
+        // The other place needs its turn before AVPlayer gives up.
         request.timeoutInterval =
-            hasAlternative
+            hasAlternative || stream.hasOtherServer && !isHeld
             ? FreshURLRetry.requestTimeout(
                 remaining: PlaybackTuning.alternativeDeadline, cap: PlaybackTuning.sabrRequestTimeout)
             : PlaybackTuning.sabrRequestTimeout
-        let response = try await http.stream(request, overIPv4: overIPv4)
+        return request
+    }
+
+    /// Sends one request.
+    private func pass(
+        _ piece: SABRStream.Piece, of length: Int?, with grant: SABRStream.Grant, from passedOn: inout PassedOnBytes,
+        to receive: (Data) async throws -> Void
+    ) async throws -> (answer: SABRAnswer, isComplete: Bool) {
+        let response = try await http.stream(request(for: piece, with: grant), overIPv4: overIPv4)
         guard response.head.statusCode == 200 else {
             throw StreamFile.HTTPRefusal(status: response.head.statusCode)
         }
+        var answer = SABRAnswer(to: piece, of: format)
         var isComplete = false
         do {
             for try await data in response.body {
@@ -89,13 +98,40 @@ struct SABRFile: Sendable {
             // Nothing of the segment is missing. A header's answer has to be whole: what follows says whether the
             // stream will ask for an attestation.
         }
-        return isComplete || piece == .liveHead && answer.liveHead != nil
+        return (answer, isComplete || piece == .liveHead && answer.liveHead != nil)
+    }
+
+    /// Whether the stream can be asked for on another server after a request that went by `grant` failed.
+    /// - Parameter isCutShort: some of the piece had come.
+    private func findsAnotherWay(
+        after failure: any Error, with grant: SABRStream.Grant, isCutShort: Bool
+    ) -> Bool {
+        if case SABRAnswer.Refusal.movedTo(let address) = failure, stream.follow(address) { return true }
+        guard !hasAlternative, isServersFault(failure, isCutShort: isCutShort), let host = grant.url.host() else {
+            return false
+        }
+        StreamHosts.shared.markSlow(host)
+        guard stream.leave(host) else { return false }
+        fileLog.notice("\(host, privacy: .public) failed: \(stream.url.host() ?? "?", privacy: .public) is next")
+        return true
+    }
+
+    /// Whether another server could do better.
+    private func isServersFault(_ failure: any Error, isCutShort: Bool) -> Bool {
+        switch failure {
+        case URLError.timedOut, SABRAnswer.Refusal.movedTo: true
+        // Also what `ConnectRelay`'s session reports for a server that can't be reached.
+        case URLError.networkConnectionLost: !isCutShort
+        case SABRAnswer.Refusal.refused: stream.isRedirected
+        case let refusal as StreamFile.HTTPRefusal:
+            refusal.status >= 500 || stream.isRedirected && refusal.status != 403
+        default: false
+        }
     }
 
     /// How long to wait before asking again after `failure`; nil when that is no use.
     private func pause(after failure: any Error) -> Duration? {
         switch failure {
-        case SABRAnswer.Refusal.movedTo: return .zero
         case _ where hasAlternative: return nil
         // AVPlayer has given the segment up by then, and a header that doesn't come is left out.
         case URLError.timedOut: return nil

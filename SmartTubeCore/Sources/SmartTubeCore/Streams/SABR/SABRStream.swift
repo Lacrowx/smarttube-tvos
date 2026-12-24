@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// A video's files as YouTube serves them to its own apps: without an address for each file, only one
 /// that is asked for media by POST. YouTube's apps report what they have buffered there and get what they
@@ -63,26 +62,48 @@ public struct SABRStream: Sendable {
         let isWhole: Bool
     }
 
-    public let formats: [Format]
-    let client: SABRClient
-    /// Opaque; passed on from the player answer.
-    let configuration: Data
-    /// How long a segment is, for a live stream.
-    public var liveSegmentMs: Int?
-    /// Shared by the stream's copies, so that a move counts for all its files.
-    private let address: OSAllocatedUnfairLock<URL>
-
-    init(url: URL, formats: [Format], client: SABRClient, configuration: Data) {
-        address = OSAllocatedUnfairLock(initialState: url)
-        self.formats = formats
-        self.client = client
-        self.configuration = configuration
+    /// What a request goes by.
+    public struct Grant: Sendable {
+        public let url: URL
+        /// Opaque; passed on from the player answer.
+        let configuration: Data
     }
 
-    public var url: URL { address.withLock { $0 } }
+    public let formats: [Format]
+    let client: SABRClient
+    /// How long a segment is, for a live stream.
+    public var liveSegmentMs: Int?
+    let access: SABRAccess
+
+    init(url: URL, formats: [Format], client: SABRClient, configuration: Data) {
+        access = SABRAccess(url: url, configuration: configuration)
+        self.formats = formats
+        self.client = client
+    }
+}
+
+extension SABRStream {
+    public var grant: Grant { access.grant }
+    public var url: URL { grant.url }
+    var configuration: Data { grant.configuration }
+
+    /// `url` is the address the player answer should have had.
+    public func correctAddress(to url: URL) { access.correct(to: url) }
 
     /// Every request from now on goes to `url`.
-    public func move(to url: URL) { address.withLock { $0 = url } }
+    public func move(to url: URL) { access.move(to: url) }
+
+    /// Every request from now on goes to `redirect`, where YouTube sent one. False when that server has failed before.
+    public func follow(_ redirect: URL) -> Bool { access.follow(redirect) }
+
+    /// Whether the requests go to a server the player answer doesn't name.
+    public var isRedirected: Bool { access.isRedirected }
+
+    /// Whether `leave` has a server to go to.
+    public var hasOtherServer: Bool { access.hasOtherServer }
+
+    /// Every request from now on goes to another server than `host`, which failed. False when none is left.
+    public func leave(_ host: String) -> Bool { access.leave(host) }
 }
 
 /// The app a stream was issued to. Its requests have to name the same one.

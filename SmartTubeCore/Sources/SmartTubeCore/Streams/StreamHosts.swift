@@ -4,8 +4,8 @@ import os
 
 /// The servers video streams come from. Every stream URL names two that have the file
 /// (`mn=sn-aaaa,sn-bbbb`); this moves URLs off a server whose connection got stuck slow
-/// (`ThroughputDropDetector`). AVPlayer keeps one connection per server, so another server is
-/// the only way to a new one.
+/// (`ThroughputDropDetector`), or that failed a SABR stream. AVPlayer keeps one connection per
+/// server, so another server is the only way to a new one.
 public final class StreamHosts: Sendable {
     public static let shared = StreamHosts()
 
