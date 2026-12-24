@@ -41,7 +41,7 @@ struct SABRRoute: StreamRoute {
 
     /// The files of the codec that reaches highest, of several the first in `codecs`. AV1 also counts for the VP9
     /// setting: some clients have 4K in nothing else.
-    private static func ladder(
+    static func ladder(
         of info: PlayerInfo, codecs: [AppSettings.TVVideoCodec], conditions: StreamPlan.Conditions
     ) -> [VideoFormat] {
         let (height, allowsHDR) = (conditions.maximumHeight, conditions.allowsHDR)

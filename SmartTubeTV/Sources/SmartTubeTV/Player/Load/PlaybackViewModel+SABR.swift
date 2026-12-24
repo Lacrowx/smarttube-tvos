@@ -38,7 +38,7 @@ extension PlaybackViewModel {
         from sources: [SABRSource], prefetched: PlayerInfo? = nil, beforeOthers: Bool, for load: PlaybackSession
     ) async -> Bool {
         var sources = sources.filter { !load.sabr.asked.contains($0) && ($0 != .tvSignIn || hasAuthToken) }
-        guard !load.sabr.isLiveWithoutStream, !sources.isEmpty || !load.sabr.inOtherLanguages.isEmpty else {
+        guard !load.sabr.isLiveWithoutStream, !sources.isEmpty || !load.sabr.waiting.isEmpty else {
             return false
         }
         // The TV sign-in's stream has the surround sound itself, a live one has none.
@@ -69,8 +69,8 @@ extension PlaybackViewModel {
                 sound = nil
             }
         }
-        let setAside = withoutDubs + (beforeOthers ? [] : load.sabr.inOtherLanguages)
-        if !beforeOthers { load.sabr.inOtherLanguages = [] }
+        let setAside = withoutDubs + (beforeOthers ? [] : load.sabr.waiting)
+        if !beforeOthers { load.sabr.waiting = [] }
         for answer in setAside where !Task.isCancelled {
             switch await playSABR(answer.info, from: answer.source, with: sound, for: load) {
             case .plays: return true
@@ -85,7 +85,7 @@ extension PlaybackViewModel {
         case plays
         /// It only has the original of a video with several languages.
         case withoutDubs(PlayerInfo)
-        /// It has its turn after all others (`SABRProgress.inOtherLanguages`).
+        /// It has its turn after all others (`SABRProgress.waiting`).
         case waits
         case failed
         /// Nothing came (`StreamResult.staysSilent`).
@@ -144,7 +144,12 @@ extension PlaybackViewModel {
         }
         guard !info.lacksAudio(in: settings.preferredAudioLanguage) else {
             load.logStep("[\(source.rawValue)/SABR] not in the preferred language — asking the others first")
-            load.sabr.inOtherLanguages.append(SABRAnswerSetAside(source: source, info: info))
+            load.sabr.waiting.append(SABRAnswerSetAside(source: source, info: info))
+            return .waits
+        }
+        guard !lacksPlayableUHD(info, for: load) else {
+            load.logStep("[\(source.rawValue)/SABR] no 4K for this device — asking the others first")
+            load.sabr.waiting.append(SABRAnswerSetAside(source: source, info: info))
             return .waits
         }
         guard !info.hidesDubs, info.isDubbed || !needsDubs else {
@@ -156,6 +161,15 @@ extension PlaybackViewModel {
         case .fails: .failed
         case .staysSilent: .silent
         }
+    }
+
+    /// Whether `info` has its picture above 1080p only in files this device can't show, such as AV1 without a decoder
+    /// for it. Another client can have it in VP9.
+    private func lacksPlayableUHD(_ info: PlayerInfo, for load: PlaybackSession) -> Bool {
+        let codecs = tvCodecPlaybackOrder
+        guard !codecs.isEmpty, info.sabr?.liveSegmentMs == nil, offersUHD(info, for: load) else { return false }
+        let ladder = SABRRoute.ladder(of: info, codecs: codecs, conditions: planConditions(for: load))
+        return ladder.first?.nominalHeight ?? 0 <= 1080
     }
 
     private func sabrInfo(from source: SABRSource, for load: PlaybackSession) async throws -> PlayerInfo {
@@ -206,8 +220,8 @@ extension PlaybackViewModel {
 /// How far a load's clients were asked for a SABR stream. A reload starts over, but for `isServedSignedOut`.
 struct SABRProgress {
     var asked: Set<SABRSource> = []
-    /// Answers without the language picked in Settings.
-    var inOtherLanguages: [SABRAnswerSetAside] = []
+    /// Answers that cost quality or the language picked in Settings.
+    var waiting: [SABRAnswerSetAside] = []
     /// The video has a picture above 1080p, or may have one: a client that doesn't has to wait.
     var leavesOutHD = false
     /// The video is live and an answer had no such stream for it.

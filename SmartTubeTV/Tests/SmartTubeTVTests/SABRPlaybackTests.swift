@@ -55,8 +55,10 @@ extension CurrentQueueStoreSharedSuites {
         }
 
         /// A player whose regular request gets no stream addresses, and whose other clients don't answer.
-        private func player(items: [ScriptedItemStatuses.Outcome]) async -> ScriptedPlayer {
-            let player = ScriptedPlayer(items: items, http: http)
+        private func player(
+            items: [ScriptedItemStatuses.Outcome], decoding: [AppSettings.TVVideoCodec] = []
+        ) async -> ScriptedPlayer {
+            let player = ScriptedPlayer(items: items, decoding: decoding, http: http)
             await player.api.answer(.iOS, with: .failure(APIError.missingStreamURLs))
             return player
         }
@@ -188,6 +190,65 @@ extension CurrentQueueStoreSharedSuites {
 
             #expect(vm.route?.stream == .sabr(.iOSGoogleApp))
             vm.close()
+        }
+
+        /// A client's answer with 1080p in H.264 and 2160p in `codec`.
+        private func uhdAnswer(from client: PlayerClient, in codec: String) throws -> Result<PlayerInfo, any Error> {
+            let isWebM = codec.hasPrefix("video/webm")
+            let file = try ScriptedMedia.data(isWebM ? "video.webm" : "indexed.m4a")
+            let uhd = SABRStream.format(
+                isWebM ? 313 : 401, height: 2160, codec, length: isWebM ? Int64(file.count) : nil)
+            http.serve(header: isWebM ? file : file.prefix(764), of: uhd)
+            let (address, info) = try answer(from: client)
+            let formats = [uhd] + (try #require(try info.get().sabr).formats)
+            return .success(answer(formats, audio: [], from: "\(client)", at: address))
+        }
+
+        @Test("A client whose 4K this Apple TV can't show makes way for one whose 4K it can", arguments: [av1, vp9HDR])
+        func otherCodec(codec: String) async throws {
+            let player = await player(items: [.ready], decoding: [.vp9])
+            await player.api.answerSABR(.iOSGoogleApp, with: try uhdAnswer(from: .iOSGoogleApp, in: codec))
+            await player.api.answerSABR(.visionOS, with: try uhdAnswer(from: .visionOS, in: Self.vp9))
+            player.vm.load(video: PlaybackFixtures.video(videoId))
+            _ = try await player.statuses.item(1)
+            await waitUntil { !player.vm.isLoading }
+
+            #expect(player.vm.route?.stream == .sabr(.visionOS))
+            #expect(player.vm.availableFormats.map(\.height) == [2160])
+            #expect(player.vm.availableFormats.map(\.mimeType) == [Self.vp9])
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS])
+            #expect(await player.playerRequests(for: videoId).isEmpty)
+            player.vm.close()
+        }
+
+        @Test("With 4K that nobody has in a codec this Apple TV decodes, the first client's 1080p plays")
+        func noOtherCodec() async throws {
+            let player = await player(items: [.ready], decoding: [.vp9])
+            await player.api.answerSABR(.iOSGoogleApp, with: try uhdAnswer(from: .iOSGoogleApp, in: Self.av1))
+            player.vm.load(video: PlaybackFixtures.video(videoId))
+            _ = try await player.statuses.item(1)
+            await waitUntil { !player.vm.isLoading }
+
+            #expect(player.vm.route?.stream == .sabr(.iOSGoogleApp))
+            #expect(player.vm.availableFormats.map(\.height) == [1080, 480])
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp, .visionOS, .iOSProducer])
+            #expect(player.vm.error == nil)
+            player.vm.close()
+        }
+
+        @Test(
+            "No other client is asked for a codec when this Apple TV decodes AV1, or plays only H.264",
+            arguments: [([AppSettings.TVVideoCodec.vp9, .av1], [2160]), ([], [1080, 480])])
+        func firstCodecIsFine(decoding: [AppSettings.TVVideoCodec], heights: [Int]) async throws {
+            let player = await player(items: [.ready], decoding: decoding)
+            await player.api.answerSABR(.iOSGoogleApp, with: try uhdAnswer(from: .iOSGoogleApp, in: Self.av1))
+            player.vm.load(video: PlaybackFixtures.video(videoId))
+            _ = try await player.statuses.item(1)
+            await waitUntil { !player.vm.isLoading }
+
+            #expect(player.vm.availableFormats.map(\.height) == heights)
+            #expect(await player.api.sabrRequests == [.iOSGoogleApp])
+            player.vm.close()
         }
 
         @Test("A video with one audio track isn't asked for in another language")
