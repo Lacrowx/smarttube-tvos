@@ -4,6 +4,246 @@ All notable changes to SmartTube for Apple TV are documented here.
 
 ---
 
+## [6.2] – 2026-12-24
+
+SmartTube 6.2 lets you make the app your own, with a new sidebar and a Home you arrange yourself.
+It plays videos and live streams in a new, more reliable way, with surround sound, and adds a Live
+page, the Top Shelf, a page for your phone and a new icon.
+
+**SmartTube now needs tvOS 27.** The app offers this update on tvOS 26 too, but it can't be
+installed there. Update your Apple TV first, or stay on 6.1.1.
+
+### Make it yours
+- **Your Home.** Put the rows in your order and turn off the ones you don't need. Add rows of your
+  own for a channel, a playlist or a topic, such as Cooking, and give them your own names. Choose
+  the videos per line and whether See All comes first or last. It's all in Settings › Interface ›
+  Home Layout, which replaces Home Rows
+  ([7879819](https://github.com/Lacrowx/smarttube-tvos/commit/7879819),
+   [227bba7](https://github.com/Lacrowx/smarttube-tvos/commit/227bba7))
+- **Your sidebar.** A sidebar replaces the tab bar. It opens from the left edge, each part of the
+  Library is a page of its own, and your account is at the bottom. Settings › Interface › Sidebar
+  moves its entries, turns them off and pins channels, playlists and videos. The app opens on the
+  top entry
+  ([d411877](https://github.com/Lacrowx/smarttube-tvos/commit/d411877),
+   [9e351ad](https://github.com/Lacrowx/smarttube-tvos/commit/9e351ad))
+- **Add things where you find them.** Channel and playlist pages have Add to Home and Add to
+  Sidebar, and a video's long-press menu has Add to Sidebar
+  ([7879819](https://github.com/Lacrowx/smarttube-tvos/commit/7879819),
+   [9e351ad](https://github.com/Lacrowx/smarttube-tvos/commit/9e351ad))
+- **Your look.** One Card Size counts in the whole app, and High-Resolution Thumbnails is a switch
+  of its own. Your accent colour is also on the new outline around the focused card and on the bar
+  of a watched video. The old list with one video per line is gone
+  ([a2b23c8](https://github.com/Lacrowx/smarttube-tvos/commit/a2b23c8),
+   [0d74505](https://github.com/Lacrowx/smarttube-tvos/commit/0d74505),
+   [f6b2b59](https://github.com/Lacrowx/smarttube-tvos/commit/f6b2b59))
+- **See it before you leave Settings.** Home Layout, Sidebar, Top Shelf and Interface show a small
+  drawing of the app that follows every setting as you change it
+  ([f6b2b59](https://github.com/Lacrowx/smarttube-tvos/commit/f6b2b59),
+   [b589157](https://github.com/Lacrowx/smarttube-tvos/commit/b589157),
+   [6c51f17](https://github.com/Lacrowx/smarttube-tvos/commit/6c51f17))
+
+### On your phone
+- Turn on Phone Page in Settings › Phone and scan the QR code there, or later the one in the
+  player's controls. A page opens in your phone's browser with the comments or live chat of the
+  video that plays, all settings, and your Home and sidebar to arrange. There is no app to install
+  and nothing to sign in to
+  ([201d2f3](https://github.com/Lacrowx/smarttube-tvos/commit/201d2f3),
+   [5e53cda](https://github.com/Lacrowx/smarttube-tvos/commit/5e53cda))
+- **It stays in your network.** Your Apple TV serves the page itself while SmartTube is open, and
+  only to devices nearby that have the key in the QR code. Your phone never gets your YouTube
+  sign-in. The page is off until you turn it on. It uses plain HTTP, so use it only in a network
+  you trust
+  ([201d2f3](https://github.com/Lacrowx/smarttube-tvos/commit/201d2f3),
+   [801fd18](https://github.com/Lacrowx/smarttube-tvos/commit/801fd18))
+- **Backup.** Save all settings, your Home, your sidebar and your channel lists to a file, and
+  restore them later or on another Apple TV. Your PIN is not in the file
+  ([ff7fd37](https://github.com/Lacrowx/smarttube-tvos/commit/ff7fd37),
+   [ed8609f](https://github.com/Lacrowx/smarttube-tvos/commit/ed8609f))
+
+### New
+- **Live page.** The sidebar has a Live entry with your subscriptions that are streaming now, then
+  YouTube's live streams, news, gaming and sports for a region of your choice. Search and your own
+  topic rows on Home can show only live streams, too
+  ([ab32186](https://github.com/Lacrowx/smarttube-tvos/commit/ab32186),
+   [40d110a](https://github.com/Lacrowx/smarttube-tvos/commit/40d110a))
+- **Top Shelf.** While SmartTube is in the top row of the Home Screen, the area above the apps
+  shows Continue Watching and New from Subscriptions, and picking a video plays it. Settings ›
+  Interface › Top Shelf has more rows, or mixes three of them into one. It shows what was there
+  the last time SmartTube was open
+  ([6c51f17](https://github.com/Lacrowx/smarttube-tvos/commit/6c51f17))
+- **5.1 surround sound** in Dolby Digital Plus or Dolby Digital, when your Apple TV's sound output
+  has more than two channels. Many videos have it without a sign-in, more of them with one.
+  Settings › Player › Surround Sound turns it off
+  ([8aa166d](https://github.com/Lacrowx/smarttube-tvos/commit/8aa166d),
+   [d384fd5](https://github.com/Lacrowx/smarttube-tvos/commit/d384fd5),
+   [86a531b](https://github.com/Lacrowx/smarttube-tvos/commit/86a531b),
+   [9b72e5b](https://github.com/Lacrowx/smarttube-tvos/commit/9b72e5b))
+- **4K and 8K badges** on the videos YouTube marks. Related videos are rarely marked, so More 4K
+  Badges in Settings › Feeds takes them from another list, which also suggests other videos. It is
+  off by default and needs a sign-in
+  ([4f748f0](https://github.com/Lacrowx/smarttube-tvos/commit/4f748f0),
+   [2bc5af9](https://github.com/Lacrowx/smarttube-tvos/commit/2bc5af9))
+- **Hide AI Channels** leaves the channels on AiSList, a community list of channels with
+  AI-generated videos, out of Home's suggestions, Search, Live and Related. Channels you subscribe
+  to stay. It is off by default, in Settings › Feeds
+  ([eac3355](https://github.com/Lacrowx/smarttube-tvos/commit/eac3355),
+   [334f617](https://github.com/Lacrowx/smarttube-tvos/commit/334f617))
+- **Quicker sign-in.** Sign in with iPhone or iPad opens Google's page on a device near your Apple
+  TV, with the code already filled in. When you close that page, your Apple TV says that signing
+  in failed. You can ignore that, you're signed in. The QR code and the typed code are still there
+  ([428839f](https://github.com/Lacrowx/smarttube-tvos/commit/428839f))
+- **A new app icon**
+  ([60d432d](https://github.com/Lacrowx/smarttube-tvos/commit/60d432d))
+
+### Playback
+- **A new way to play videos and live streams.** They now start with YouTube's own way of
+  streaming, and everything SmartTube could do before is still there as a backup. If a stream
+  fails, the next one takes over where the video stopped. Live streams, which had stopped playing
+  for many, work again
+  ([3a4c37c](https://github.com/Lacrowx/smarttube-tvos/commit/3a4c37c),
+   [0eb2f0e](https://github.com/Lacrowx/smarttube-tvos/commit/0eb2f0e),
+   [8ab78c7](https://github.com/Lacrowx/smarttube-tvos/commit/8ab78c7))
+- When a video can't play, or not in full quality, and signing in would help, the player offers it
+  right there. The video then goes on where it was. After Not Now it doesn't ask about the quality
+  again for a day
+  ([7a65da0](https://github.com/Lacrowx/smarttube-tvos/commit/7a65da0))
+- **The best picture without a setting.** Video Codec is gone from Settings › Player. SmartTube now
+  picks the best picture your Apple TV can decode and your TV can show. Where several are equally
+  good, it takes AV1, which needs the least data, if your Apple TV decodes it. If you had chosen
+  H.264, your default quality is now 1080p at most, which you can change in Settings › Player
+  ([6d09aeb](https://github.com/Lacrowx/smarttube-tvos/commit/6d09aeb),
+   [fec017b](https://github.com/Lacrowx/smarttube-tvos/commit/fec017b))
+- Less waiting when something goes wrong: a stream that stays silent is given up after about 10
+  seconds instead of more than 30, and a video whose server is slow or fails moves to another one
+  without a reload
+  ([216d26a](https://github.com/Lacrowx/smarttube-tvos/commit/216d26a),
+   [cb5024c](https://github.com/Lacrowx/smarttube-tvos/commit/cb5024c),
+   [f5a5147](https://github.com/Lacrowx/smarttube-tvos/commit/f5a5147))
+- A video paused for more than six hours, or a very long one, goes on without loading again
+  ([25e50b8](https://github.com/Lacrowx/smarttube-tvos/commit/25e50b8))
+- Videos go on after your router reconnects or your network changes, instead of hanging
+  ([c05f145](https://github.com/Lacrowx/smarttube-tvos/commit/c05f145))
+- Preferred Audio Language works: a video that has your language now starts in it. The list has 27
+  languages instead of eight. Everyone starts at Original, so pick your language again if you had
+  set one
+  ([fcec76f](https://github.com/Lacrowx/smarttube-tvos/commit/fcec76f),
+   [b154554](https://github.com/Lacrowx/smarttube-tvos/commit/b154554))
+- With Match Content on, a video waits until your TV has switched its mode, so you no longer miss
+  the first seconds
+  ([e6c62df](https://github.com/Lacrowx/smarttube-tvos/commit/e6c62df))
+- Every video gets its own frame rate and HDR mode. Before, one could now and then play in the
+  mode of the video before it
+  ([3cdf57b](https://github.com/Lacrowx/smarttube-tvos/commit/3cdf57b))
+- Films in 23.976 fps play at exactly that rate. Before, the TV switched to 24 Hz and repeated a
+  frame every 42 seconds
+  ([12f2c0e](https://github.com/Lacrowx/smarttube-tvos/commit/12f2c0e),
+   [5e22a40](https://github.com/Lacrowx/smarttube-tvos/commit/5e22a40))
+- The TV switches its mode less often: once instead of twice when the app starts with a video, not
+  between two videos or after closing one if it doesn't have to, and not at all for Shorts
+  ([ccffc75](https://github.com/Lacrowx/smarttube-tvos/commit/ccffc75),
+   [7742f86](https://github.com/Lacrowx/smarttube-tvos/commit/7742f86),
+   [4492752](https://github.com/Lacrowx/smarttube-tvos/commit/4492752))
+- A video that starts while the HDMI connection is being set up again keeps HDR
+  ([86e57d8](https://github.com/Lacrowx/smarttube-tvos/commit/86e57d8))
+- Keep Up with Live no longer takes you back to live after you rewind a live stream yourself
+  ([edb1f16](https://github.com/Lacrowx/smarttube-tvos/commit/edb1f16))
+- The sound is no longer sometimes the version with levelled volume, and the player no longer
+  picks audio your Apple TV can't play, such as Eclipsa Audio
+  ([7d3f2d0](https://github.com/Lacrowx/smarttube-tvos/commit/7d3f2d0),
+   [a25a1ed](https://github.com/Lacrowx/smarttube-tvos/commit/a25a1ed))
+- VP9 videos cope with a slow connection: they adapt their quality to it and move to a faster
+  server
+  ([99eba06](https://github.com/Lacrowx/smarttube-tvos/commit/99eba06),
+   [f34288b](https://github.com/Lacrowx/smarttube-tvos/commit/f34288b))
+- Streams no longer fail now and then because another program used the same port
+  ([bca7b6a](https://github.com/Lacrowx/smarttube-tvos/commit/bca7b6a))
+- With a fixed quality, a video no longer loads up to a gigabyte that is never played
+  ([e6e02bc](https://github.com/Lacrowx/smarttube-tvos/commit/e6e02bc))
+- Auto quality no longer loads more than you can see: it ends at 4K, or at 1080p when your Apple TV
+  sends 1080p to the TV
+  ([596e7c6](https://github.com/Lacrowx/smarttube-tvos/commit/596e7c6),
+   [6d09aeb](https://github.com/Lacrowx/smarttube-tvos/commit/6d09aeb),
+   [dd31652](https://github.com/Lacrowx/smarttube-tvos/commit/dd31652))
+- A paused video stays paused when a quality change fails, and a video playing in 360p goes on
+  when switching to a better stream fails
+  ([ab4f794](https://github.com/Lacrowx/smarttube-tvos/commit/ab4f794),
+   [461170d](https://github.com/Lacrowx/smarttube-tvos/commit/461170d))
+- A video no longer sometimes starts at the position of the one before
+  ([1e4d26d](https://github.com/Lacrowx/smarttube-tvos/commit/1e4d26d))
+- Audio-only starts where you left off in every video, keeps the quality after the video failed
+  and keeps a Hebrew audio track
+  ([b87c463](https://github.com/Lacrowx/smarttube-tvos/commit/b87c463),
+   [8714dcf](https://github.com/Lacrowx/smarttube-tvos/commit/8714dcf),
+   [2ec3821](https://github.com/Lacrowx/smarttube-tvos/commit/2ec3821))
+- Shuffle respects Autoplay and shows the same countdown
+  ([93874ec](https://github.com/Lacrowx/smarttube-tvos/commit/93874ec))
+- No more loading spinner over an error message
+  ([1bf03d7](https://github.com/Lacrowx/smarttube-tvos/commit/1bf03d7))
+
+### Home and search
+- A video you start shows in Continue Watching as soon as you close it, at the right position,
+  also when you opened it from Search or the featured videos
+  ([a528c07](https://github.com/Lacrowx/smarttube-tvos/commit/a528c07))
+- Search, and Home without a sign-in, show results for your country instead of the US
+  ([ff690b9](https://github.com/Lacrowx/smarttube-tvos/commit/ff690b9))
+- Hide Video Premieres and Hide Live Shorts work everywhere. Upcoming videos show their start
+  time, in your time zone
+  ([0ecd0e1](https://github.com/Lacrowx/smarttube-tvos/commit/0ecd0e1),
+   [fc6b388](https://github.com/Lacrowx/smarttube-tvos/commit/fc6b388))
+- Live streams say how many people are watching, and view counts are shortened the way your
+  language does it, such as 2 Mio. in German
+  ([ec12006](https://github.com/Lacrowx/smarttube-tvos/commit/ec12006),
+   [d0659b6](https://github.com/Lacrowx/smarttube-tvos/commit/d0659b6))
+- Thumbnails no longer stay on the loading spinner
+  ([b189e07](https://github.com/Lacrowx/smarttube-tvos/commit/b189e07))
+- The Shorts filter on a channel page shows only Shorts
+  ([a7dd780](https://github.com/Lacrowx/smarttube-tvos/commit/a7dd780))
+- A channel's banner reaches the edges of the screen, and the buttons on channel pages and in
+  search have more room, so a focused card no longer covers them
+  ([f7aa7ce](https://github.com/Lacrowx/smarttube-tvos/commit/f7aa7ce),
+   [f3c3233](https://github.com/Lacrowx/smarttube-tvos/commit/f3c3233))
+- The duration and LIVE badges are readable in the light theme, and so are the main buttons in
+  both themes, also with a yellow or mint accent colour
+  ([df58308](https://github.com/Lacrowx/smarttube-tvos/commit/df58308),
+   [4bca73b](https://github.com/Lacrowx/smarttube-tvos/commit/4bca73b))
+- In Arabic, Left goes to the next featured video
+  ([03d506c](https://github.com/Lacrowx/smarttube-tvos/commit/03d506c))
+
+### Account and library
+- The list of channels has all your subscriptions, not only those with a new video, and shows them
+  as cards, like in search results
+  ([c3c2295](https://github.com/Lacrowx/smarttube-tvos/commit/c3c2295),
+   [7e7ca4c](https://github.com/Lacrowx/smarttube-tvos/commit/7e7ca4c))
+- After a longer break, Home and the Library no longer load as if you were signed out
+  ([cc641bb](https://github.com/Lacrowx/smarttube-tvos/commit/cc641bb))
+- A video you move to another playlist leaves the open page of the old one
+  ([df5bf18](https://github.com/Lacrowx/smarttube-tvos/commit/df5bf18))
+- The sign-in screen fits on the screen, and its address is readable in the light theme
+  ([1f5a42e](https://github.com/Lacrowx/smarttube-tvos/commit/1f5a42e))
+- With a PIN for Settings, the channel switcher asks for it again after you leave the app
+  ([6dc807e](https://github.com/Lacrowx/smarttube-tvos/commit/6dc807e))
+
+### Language and settings
+- The Player page is in groups, and When a Video Ends replaces the switches for Loop, Autoplay and
+  Shuffle. If you had Shuffle on with Autoplay off, it is now Stop
+  ([12e8b16](https://github.com/Lacrowx/smarttube-tvos/commit/12e8b16))
+- Channel Settings lists the speeds saved per channel and the channels SponsorBlock leaves alone
+  ([358175c](https://github.com/Lacrowx/smarttube-tvos/commit/358175c))
+- Playback Check shows whether Match Content is on in your Apple TV's settings
+  ([2039b28](https://github.com/Lacrowx/smarttube-tvos/commit/2039b28))
+- The question before a reset names everything it removes
+  ([c708fd7](https://github.com/Lacrowx/smarttube-tvos/commit/c708fd7))
+- Back no longer leaves the app on settings pages without entries
+  ([73e605a](https://github.com/Lacrowx/smarttube-tvos/commit/73e605a))
+- The theme goes back to System without a restart
+  ([a6292a1](https://github.com/Lacrowx/smarttube-tvos/commit/a6292a1))
+- Playback Speed shows both decimals, such as 1.25×
+  ([42881e5](https://github.com/Lacrowx/smarttube-tvos/commit/42881e5))
+
+[All changes since 6.1.1](https://github.com/Lacrowx/smarttube-tvos/compare/v6.1.1...v6.2)
+
+---
+
 ## [6.1.1] – 2026-12-20
 
 SmartTube 6.1.1 puts DeArrow titles and thumbnails on every screen, makes the search filters work
