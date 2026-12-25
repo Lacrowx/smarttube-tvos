@@ -1,0 +1,17 @@
+// Opt-in: the app runs as the Apple TV's current user, so each user has their own sign-in, settings
+// and history, and tvOS restarts the app when the user changes. Pass it to xcodebuild with
+// -xcconfig (scripts/install-on-tv.sh does).
+//
+// Not in the project's own settings: the User Management capability needs a paid developer team, and
+// a free Apple ID or atvloadly could not sign the app with it.
+
+APPLE_TV_USERS_SmartTube_tvOS = AppleTVUsers/App.entitlements
+APPLE_TV_USERS_TopShelf = AppleTVUsers/TopShelf.entitlements
+// Empty for every other target, such as the packages.
+CODE_SIGN_ENTITLEMENTS = $(APPLE_TV_USERS_$(TARGET_NAME:c99extidentifier))
+
+// The capability also needs an app ID registered to the team, so not the project's com.lacrowx one.
+// APPLE_TV_USERS_APP_ID comes from the command line.
+APPLE_TV_USERS_ID_SmartTube_tvOS = $(APPLE_TV_USERS_APP_ID)
+APPLE_TV_USERS_ID_TopShelf = $(APPLE_TV_USERS_APP_ID).topshelf
+PRODUCT_BUNDLE_IDENTIFIER = $(APPLE_TV_USERS_ID_$(TARGET_NAME:c99extidentifier):default=$(inherited))
