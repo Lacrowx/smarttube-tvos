@@ -55,6 +55,14 @@ extension View {
             .glassEffect(.regular.tint(tint), in: .capsule)
     }
 
+    /// A label that Select presses without moving the focus to it: it looks like a focused button.
+    func focusedCapsule() -> some View {
+        padding(GlassCapsuleSize.regular.insets)
+            .foregroundStyle(.black)
+            .background(.white, in: .capsule)
+            .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+    }
+
     /// A badge on a thumbnail (duration, LIVE, saved): a small glass capsule in its corner.
     /// Dark in both themes: in the light theme the text was black, also on a dark picture.
     func thumbnailBadge(tint: Color? = nil) -> some View {

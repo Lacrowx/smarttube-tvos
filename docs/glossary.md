@@ -48,7 +48,8 @@ Naming a new module after a concept not listed here requires adding the term in 
 - **SponsorBlock segment / Skip decision** — a *segment* is a timestamped range from the
   SponsorBlock API (sponsor, intro, outro, …); a *skip decision* is what
   `SponsorBlockDecisionEngine.decide` returns for a given playback position (skip / show toast /
-  do nothing).
+  do nothing). A *skipped range* (`SkippedRange`) is what was skipped and Undo Skip
+  goes back to.
 - **DeArrow branding** — community-submitted alternative titles/thumbnails from the DeArrow API.
 - **AI channels** — the channels on the community list AiSList (`AIChannelStore`), which publish
   AI-generated videos; Hide AI Channels leaves them out of what YouTube suggests.

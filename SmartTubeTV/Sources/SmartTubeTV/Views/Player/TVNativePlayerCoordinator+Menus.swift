@@ -8,14 +8,21 @@ extension TVNativePlayerView.Coordinator {
         for state: TVNativePlayerState, vm: PlaybackViewModel, actions: TVNativePlayerActions
     ) -> [UIMenuElement] {
         let liked = state.likeStatus == .like
-        var items: [UIMenuElement] = [
+        var items: [UIMenuElement] = []
+        // First, where Up from the scrubber goes.
+        if state.canReturnToSkipped {
+            items.append(
+                UIAction(
+                    title: String(localized: "Undo Skip"), image: UIImage(systemName: AppSymbol.undoSkip)
+                ) { _ in vm.press(.goBack) })
+        }
+        items.append(
             UIAction(
                 title: Self.title(
                     liked ? String(localized: "Liked") : String(localized: "Like"), count: state.voteCounts?.likes),
                 image: UIImage(systemName: liked ? AppSymbol.thumbsUpFilled : AppSymbol.thumbsUp),
                 state: liked ? .on : .off
-            ) { _ in vm.like() }
-        ]
+            ) { _ in vm.like() })
         if let captions = captionsMenu(for: state, vm: vm) { items.append(captions) }
         if let audio = audioLanguageMenu(for: state, vm: vm) { items.append(audio) }
         if let quality = qualityMenu(for: state, vm: vm) { items.append(quality) }

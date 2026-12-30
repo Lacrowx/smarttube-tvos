@@ -11,12 +11,23 @@ final class TVNativeOverlayModel {
     /// The current item has subtitle renditions, shown by Apple's Subtitles menu instead of
     /// the app's own captions.
     var itemHasSubtitles = false
-    /// Apple's controls are on screen: Select belongs to them, so the Skip button hides.
+    /// Apple's controls are on screen.
     var transportBarVisible = false
+    /// AVKit's full-width focus container has focus, not one of its buttons.
+    var videoOrScrubberFocused = false
     /// Something shows over the player (AVKit's info panel, a menu, the comments panel).
     var panelOverPlayer = false
     /// The transport bar's focused icon button, named above it.
     var focusedControl: TVNativeFocusedControl?
+
+    /// A segment's button shows only while Select presses it. Under Apple's controls that is on the
+    /// scrubber, for going back only, and not while paused: Select then ends the scrubbing.
+    func showsSegmentButton(for vm: PlaybackViewModel) -> Bool {
+        guard let button = vm.segmentButton, !panelOverPlayer else { return false }
+        guard transportBarVisible else { return true }
+        return button == .goBack && videoOrScrubberFocused && (vm.isPlaying || vm.playbackHasEnded)
+    }
+
     /// The result of a Watch Later or playlist action, shown as a toast.
     var notice: String?
 }
@@ -80,12 +91,14 @@ struct TVNativeContentOverlay: View {
                     .padding(.bottom, 40)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
-            // A "show Skip button" segment. Not focusable and not one of AVKit's contextual actions:
-            // those take focus, and with it every press but Select. Select is `selectShortcut`.
-            if vm.currentToastSegment != nil, !model.transportBarVisible {
-                Text("Skip")
+            // A "show Skip button" segment, or one that was just skipped. Not focusable and not one
+            // of AVKit's contextual actions: those take focus, and with it every press but Select.
+            // Select is `selectShortcut`.
+            if let button = vm.segmentButton, model.showsSegmentButton(for: vm) {
+                Text(button == .skip ? "Skip" : "Undo Skip")
                     .font(.callout.weight(.semibold))
-                    .glassCapsule()
+                    .focusedCapsule()
+                    .accessibilityIdentifier(AccessibilityID.playerSegmentButton)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
             if showsEndScreen {

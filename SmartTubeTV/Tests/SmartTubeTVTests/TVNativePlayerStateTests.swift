@@ -17,6 +17,7 @@ struct TVNativePlayerStateTests {
         var after = before
         after.description = "Updated description"
         after.upNextVideoId = "next"
+        after.segmentButton = .goBack
         after.endScreenPickCount = 4
         after.endScreenPick = 1
         after.upSkipsToNextChapter = true
