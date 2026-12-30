@@ -17,18 +17,24 @@ public enum SponsorSkipDecision: Equatable {
 
 public enum SponsorBlockDecisionEngine {
     /// `duration <= 0` means unknown duration and disables the end-of-video case.
+    /// `returnedTo`: the skips the viewer went back on. Their segments play, with a Skip button.
     public static func decide(
         at time: Double,
         segments: [SponsorSegment],
         settings: AppSettings,
+        returnedTo: [SkippedRange] = [],
         isSkipInProgress: Bool,
         duration: Double
     ) -> SponsorSkipDecision {
         guard settings.sponsorBlockEnabled else { return .clearToast }
+        func action(for segment: SponsorSegment) -> AppSettings.SponsorBlockAction {
+            let action = settings.sponsorAction(for: segment.category)
+            return action == .skip && returnedTo.contains { $0.overlaps(segment) } ? .showToast : action
+        }
         // Overlapping segments: a skip wins over a toast (the furthest skip first), so a sponsor
         // inside a self-promo segment set to toast is still skipped.
         func rank(_ segment: SponsorSegment) -> Int {
-            switch settings.sponsorAction(for: segment.category) {
+            switch action(for: segment) {
             case .skip: 2
             case .showToast: 1
             case .nothing: 0
@@ -38,7 +44,7 @@ public enum SponsorBlockDecisionEngine {
         guard let seg = matching.max(by: { (rank($0), $0.end) < (rank($1), $1.end) }) else {
             return .clearToast
         }
-        switch settings.sponsorAction(for: seg.category) {
+        switch action(for: seg) {
         case .skip:
             guard !isSkipInProgress else { return .none }
             if duration > 0 && seg.end >= duration - 2.0 {

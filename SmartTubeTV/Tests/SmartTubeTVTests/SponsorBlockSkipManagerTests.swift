@@ -29,6 +29,7 @@ private final class SpyDelegate: SponsorBlockDelegate {
         playbackEndCalled = true
         playbackEndCount += 1
     }
+    func playSkipped(from seconds: Double) {}
     func showControls() { showControlsCalled = true }
     func snapCurrentTime(to seconds: Double) { snapCalled = seconds }
 }

@@ -26,7 +26,8 @@ No ads. SponsorBlock and DeArrow built in. Up to 4K. Apple's own player.
   Siri Remote gesture you already know.
 - **Up to 4K.** VP9 and HDR, a quality menu, and a display mode that matches each video's frame
   rate and HDR.
-- **SponsorBlock.** Skip, show a Skip button or do nothing, for each category.
+- **SponsorBlock.** Skip, show a Skip button or do nothing, for each category. Undo Skip goes back to
+  what was skipped, right after it or later from the player's controls.
 - **DeArrow.** Community titles instead of clickbait, and community thumbnails if you want them.
 - **End cards and Up Next.** The creator's suggestions appear in a corner at the end of a video,
   and a countdown leads into the next one.

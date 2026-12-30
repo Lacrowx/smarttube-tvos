@@ -25,7 +25,7 @@ extension TVNativePlayerView {
         private var displayID: ObjectIdentifier?
         private var subtitleCheck: Task<Void, Never>?
         private var chapterShortcut: TVNativePressShortcut?
-        /// Select for the end screen, the Up Next card and the skip button: one recognizer, as two
+        /// Select for the end screen, the Up Next card and a segment's button: one recognizer, as two
         /// on the same press run in no set order.
         private var selectShortcut: TVNativePressShortcut?
         /// What `selectShortcut` does, decided when the press starts (`selectAction`).
@@ -35,7 +35,12 @@ extension TVNativePlayerView {
         var endScreenShortcuts: [TVNativePressShortcut] = []
         /// AVKit's full-width focus container: the video while the transport bar is hidden, the
         /// scrubber while it shows.
-        var videoOrScrubberFocused = false
+        var videoOrScrubberFocused: Bool {
+            get { overlayModel.videoOrScrubberFocused }
+            set { if newValue != videoOrScrubberFocused { overlayModel.videoOrScrubberFocused = newValue } }
+        }
+        /// Whether the transport bar has Undo Skip now.
+        private var hasReturnItem = false
         private var focusObservation: Task<Void, Never>?
         /// Back closes Stats for Nerds before it closes the player.
         private var statsShortcut: TVNativePressShortcut?
@@ -98,6 +103,7 @@ extension TVNativePlayerView {
 
             if (previous?.hasError ?? false) != state.hasError { setSpinnerHidden(state.hasError) }
             if previous?.menuState != state.menuState { rebuildMenus() }
+            updateReturnItem()
             let countsAppeared = (previous?.voteCounts == nil) != (state.voteCounts == nil)
             if controller.customInfoViewControllers.isEmpty || previous?.description != state.description
                 || countsAppeared
@@ -110,7 +116,7 @@ extension TVNativePlayerView {
             chapterShortcut?.isEnabled =
                 state.upSkipsToNextChapter && !state.chapters.isEmpty && state.endScreenPickCount == 0
             selectShortcut?.isEnabled =
-                state.endScreenPick != nil || state.upNextVideoId != nil || state.skipSegment != nil
+                state.endScreenPick != nil || state.upNextVideoId != nil || state.segmentButton != nil
             for shortcut in endScreenShortcuts { shortcut.isEnabled = state.endScreenPickCount > 0 }
             statsShortcut?.isEnabled = state.statsVisible
             segmentStrip.spans = state.segmentMarkers
@@ -164,7 +170,17 @@ extension TVNativePlayerView {
 
         private func rebuildMenus() {
             guard let controller, let vm, let lastState, let actions else { return }
+            hasReturnItem = lastState.canReturnToSkipped
             controller.transportBarCustomMenuItems = menuItems(for: lastState, vm: vm, actions: actions)
+        }
+
+        /// Adds or removes the transport bar's Undo Skip. Waits while a menu or panel is open, which
+        /// new menu items would close, and while a button has focus: the next press would hit another.
+        func updateReturnItem() {
+            guard let lastState, lastState.canReturnToSkipped != hasReturnItem,
+                controller?.presentedViewController == nil, overlayModel.focusedControl == nil
+            else { return }
+            rebuildMenus()
         }
     }
 }

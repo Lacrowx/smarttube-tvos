@@ -16,7 +16,9 @@ struct TVNativePlayerState: Equatable {
     var selectedCaptionID: String?
     var chapters: [Chapter]
     var segmentMarkers: [SegmentMarkerSpan]
-    var skipSegment: SponsorSegment?
+    var segmentButton: SegmentButton?
+    /// The transport bar's Undo Skip.
+    var canReturnToSkipped: Bool
     var hasNext: Bool
     var hasPrevious: Bool
     var statsVisible: Bool
@@ -55,7 +57,8 @@ struct TVNativePlayerState: Equatable {
         selectedCaptionID = vm.selectedCaption?.id
         chapters = vm.chapters
         segmentMarkers = SegmentMarkerLayout.spans(for: vm.sponsorSegments, duration: vm.duration)
-        skipSegment = vm.currentToastSegment
+        segmentButton = vm.segmentButton
+        canReturnToSkipped = vm.canReturnToSkipped
         hasNext = vm.hasNext
         hasPrevious = vm.hasPrevious
         statsVisible = vm.statsForNerdsVisible
@@ -83,7 +86,8 @@ struct TVNativePlayerState: Equatable {
     var menuState: TVNativePlayerState {
         var state = self
         state.segmentMarkers = []
-        state.skipSegment = nil
+        state.segmentButton = nil
+        state.canReturnToSkipped = false  // rebuilt by `updateReturnItem`, never under an open menu
         state.description = ""
         state.upSkipsToNextChapter = false
         state.upNextVideoId = nil

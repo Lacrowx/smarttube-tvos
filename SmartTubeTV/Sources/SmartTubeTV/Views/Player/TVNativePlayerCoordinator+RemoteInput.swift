@@ -39,7 +39,7 @@ extension TVNativePlayerView.Coordinator {
     }
 
     /// What Select does now, first match: opens the highlighted end card, plays the Up Next
-    /// video, skips the segment. Nil leaves the press to AVKit.
+    /// video, skips the segment or goes back to it. Nil leaves the press to AVKit.
     func selectAction() -> (() -> Void)? {
         guard let vm, let state = lastState else { return nil }
         if state.endScreenPick != nil, endScreenTakesPresses {
@@ -50,8 +50,8 @@ extension TVNativePlayerView.Coordinator {
         if state.upNextVideoId != nil, state.endScreenPick == nil, videoOrScrubberFocused {
             return { vm.playUpNextNow() }
         }
-        if state.skipSegment != nil, !overlayModel.transportBarVisible {
-            return { vm.skipToastSegment() }
+        if let button = state.segmentButton, overlayModel.showsSegmentButton(for: vm) {
+            return { vm.press(button) }
         }
         return nil
     }
@@ -68,6 +68,7 @@ extension TVNativePlayerView.Coordinator {
     /// AVKit labels none of the transport bar's icon buttons; the overlay shows the focused
     /// one's name above it. Wider controls (the info panel's tabs, menu rows) show their own.
     func focusMoved(to view: UIView?) {
+        defer { updateReturnItem() }
         overlayModel.panelOverPlayer = controller?.presentedViewController != nil
         guard let view, let controller, view.isDescendant(of: controller.view) else {
             videoOrScrubberFocused = false

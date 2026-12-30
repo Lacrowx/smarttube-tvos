@@ -48,4 +48,6 @@ enum PlaybackTuning {
     static let displaySwitchReportDelay: Duration = .milliseconds(200)
     /// How long the Up Next card counts down before autoplay starts the recommendation.
     static let upNextCountdownSeconds = 8
+    /// How many seconds of the video the button that goes back to a skipped segment stays.
+    static let skipReturnSeconds: TimeInterval = 8
 }
